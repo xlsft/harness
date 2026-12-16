@@ -16,6 +16,8 @@ import { MODELS } from '~~/modules/rpc/runtime/scenario'
 import type { ModelInfo } from '~~/modules/rpc/runtime/types'
 import { tt } from '~~/modules/locales/runtime'
 
+vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => ({ version: 1 }) }))
+
 const states = new Map<string, unknown>()
 
 function makeStore(models: ModelInfo[]) {
@@ -90,7 +92,6 @@ beforeEach(async () => {
   vi.stubGlobal('MENTION_EXTRAS', [])
   vi.stubGlobal('composerFile', (file: File) => ({ file }))
   vi.stubGlobal('fileMentionOptions', () => [])
-  vi.stubGlobal('composerRoute', () => undefined)
   const transport = new MockTransport({ tick: 0 })
   const info = (await transport.listSessions()).find(s => s.id === 's-proto')!
   session = createSessionState(info.id, sessionMeta(info))

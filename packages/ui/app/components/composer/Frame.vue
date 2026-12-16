@@ -10,22 +10,15 @@ import { isBusyStatus } from '~/lib/session/turnState'
 import { useComposerInput } from '~/composables/composer/useComposerInput'
 import { useComposerDraft } from '~/composables/composer/useComposerDraft'
 import type { Hint } from '~/components/composer/Footer.vue'
-import { readAttachments } from '~/lib/session/attachments'
+import { useComposerSubmission } from '~/composables/composer/useComposerSubmission'
 import type { SessionState } from '~/lib/session/types'
-import type { ComposerFile, ComposerMode, ComposerPreset, MenuOption } from '~/utils/composer'
+import type { ComposerMode, ComposerPreset, MenuOption } from '~/utils/composer'
 
 const props = defineProps<{ session: SessionState, preset?: ComposerPreset }>()
 const store = useSessionStore()
 
 const { box, text, files, focusEnd } = useComposerInput('session', props.preset)
 const mode = ref<ComposerMode>('normal')
-
-const error = ref(props.preset?.error ?? '')
-const failedText = ref('')
-// The failed submission's files, and whether it was a shell command (Retry runs it again).
-const failedFiles = ref<ComposerFile[]>([])
-const failedShell = ref(false)
-const memoryTarget = ref('AGENTS.md')
 
 const id = computed<string>(() => props.session.meta.id)
 useComposerDraft(id, { text, mode }, () => !!props.preset)
@@ -127,62 +120,9 @@ const hint = computed<Hint>(() => {
   return [{ keys: 'enter', text: 'send' }, { keys: 'meta+enter', text: 'queue' }]
 })
 
-async function submit() {
-  const body = text.value
-  if ((!body.trim() && (mode.value !== 'normal' || !files.value.length)) || ended.value || modelUnavailable.value) return
-  error.value = ''
-  if (mode.value !== 'normal') {
-    const route = composerRoute(mode.value, body, memoryTarget.value)
-    text.value = ''
-    mode.value = 'normal'
-    if (route?.kind === 'shell') await safeRun(route.command)
-    else if (route) await safeSend(route.text)
-    return
-  }
-  text.value = ''
-  const sent = files.value
-  files.value = []
-  await safeSend(body, sent)
-}
-
-async function safeSend(body: string, sent: ComposerFile[] = []) {
-  failedShell.value = false
-  try {
-    await store.send(id.value, body, await readAttachments(sent))
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
-    failedText.value = body
-    failedFiles.value = sent
-    text.value = body
-    files.value = sent
-  }
-}
-
-// Shell mode: the client runs the command right away (even while a turn runs); a refusal puts it back.
-async function safeRun(command: string) {
-  failedShell.value = false
-  try {
-    await store.runShell(id.value, command)
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
-    failedText.value = command
-    failedShell.value = true
-    text.value = command
-    mode.value = 'shell'
-  }
-}
-
-function retry() {
-  error.value = ''
-  text.value = ''
-  if (failedShell.value) {
-    mode.value = 'normal'
-    safeRun(failedText.value)
-  } else {
-    files.value = []
-    safeSend(failedText.value, failedFiles.value)
-  }
-}
+const { memoryTarget, error, submit, retry } = useComposerSubmission(
+  id, { text, mode, files }, () => ended.value || modelUnavailable.value, props.preset?.error
+)
 </script>
 
 <template>

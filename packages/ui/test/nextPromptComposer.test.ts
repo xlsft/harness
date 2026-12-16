@@ -9,9 +9,12 @@ import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { MODELS } from '~~/modules/rpc/runtime/scenario'
 import { tt } from '~~/modules/locales/runtime'
 
+const connection = reactive({ version: 1 })
+vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
+
 const states = new Map<string, unknown>()
 const BoxStub = defineComponent({
-  props: { busy: Boolean, suggestion: { type: String, default: '' } },
+  props: { busy: Boolean, text: String, mode: String, files: Array, error: Boolean, suggestion: { type: String, default: '' } },
   setup(props, { expose }) {
     expose({ focusEnd: () => {} })
     return () => h('div', { 'data-next-prompt': true }, props.suggestion)
@@ -32,6 +35,7 @@ let wrapper: VueWrapper | undefined
 
 beforeEach(async () => {
   states.clear()
+  connection.version = 1
   localStorage.clear()
   for (const [name, fn] of Object.entries({ ref, computed, watch, nextTick, onBeforeUnmount })) vi.stubGlobal(name, fn)
   vi.stubGlobal('tt', tt)
@@ -44,7 +48,6 @@ beforeEach(async () => {
   vi.stubGlobal('MENTION_EXTRAS', [])
   vi.stubGlobal('composerFile', (file: File) => ({ file }))
   vi.stubGlobal('fileMentionOptions', () => [])
-  vi.stubGlobal('composerRoute', () => undefined)
   store = reactive({
     models: [MODELS[0]!],
     drafts: {} as Record<string, string>,
@@ -130,5 +133,84 @@ describe('next-prompt suggestion in the composer', () => {
     await mountComposer()
     expect(store.suggestNextPrompt).not.toHaveBeenCalled()
     expect(wrapper!.get('[data-next-prompt]').text()).toBe('')
+  })
+})
+
+describe('session draft delivery', () => {
+  it('retries a rejected message once without clearing the next draft', async () => {
+    const pending = Promise.withResolvers<undefined>()
+    store.send = vi.fn().mockReturnValueOnce(pending.promise)
+    await mountComposer()
+    const box = wrapper!.getComponent(BoxStub)
+    box.vm.$emit('update:text', 'first')
+    box.vm.$emit('submit')
+    await flushPromises()
+    box.vm.$emit('update:text', 'next')
+    pending.reject(new Error('rejected'))
+    await flushPromises()
+    expect(box.props('text')).toBe('next')
+    expect(box.props('error')).toBe(true)
+    box.vm.$emit('retry')
+    box.vm.$emit('retry')
+    await flushPromises()
+    expect(store.send).toHaveBeenCalledTimes(2)
+    expect(store.send).toHaveBeenLastCalledWith('s-proto', 'first', [])
+    expect(box.props('text')).toBe('next')
+  })
+
+  it('restores a refused shell command and keeps a later edit when retrying it', async () => {
+    store.runShell = vi.fn().mockRejectedValueOnce(new Error('refused'))
+    await mountComposer()
+    const box = wrapper!.getComponent(BoxStub)
+    box.vm.$emit('update:mode', 'shell')
+    box.vm.$emit('update:text', ' pwd ')
+    box.vm.$emit('submit')
+    await flushPromises()
+    expect(box.props('mode')).toBe('shell')
+    expect(box.props('text')).toBe('pwd')
+    box.vm.$emit('update:text', 'next')
+    box.vm.$emit('retry')
+    await flushPromises()
+    expect(store.runShell).toHaveBeenCalledTimes(2)
+    expect(store.runShell).toHaveBeenLastCalledWith('s-proto', 'pwd')
+    expect(box.props('text')).toBe('next')
+    expect(box.props('error')).toBe(false)
+  })
+
+  it('allows a second queued message while the first is pending and retains its retry', async () => {
+    const pending = Promise.withResolvers<undefined>()
+    store.send = vi.fn().mockReturnValueOnce(pending.promise)
+    await mountComposer()
+    const box = wrapper!.getComponent(BoxStub)
+    box.vm.$emit('update:text', 'first')
+    box.vm.$emit('submit')
+    await flushPromises()
+    box.vm.$emit('update:text', 'second')
+    box.vm.$emit('submit')
+    await flushPromises()
+    expect(store.send).toHaveBeenCalledTimes(2)
+    pending.reject(new Error('rejected'))
+    await flushPromises()
+    expect(box.props('error')).toBe(true)
+    box.vm.$emit('retry')
+    await flushPromises()
+    expect(store.send).toHaveBeenLastCalledWith('s-proto', 'first', [])
+  })
+
+  it('does not dispatch an attachment to a replacement connection', async () => {
+    const pending = Promise.withResolvers<ArrayBuffer>()
+    const file = new File(['a'], 'a.txt', { type: 'text/plain' })
+    const read = vi.spyOn(file, 'arrayBuffer').mockReturnValue(pending.promise)
+    store.send = vi.fn()
+    await mountComposer()
+    const box = wrapper!.getComponent(BoxStub)
+    box.vm.$emit('update:files', [{ name: file.name, size: file.size, file }])
+    box.vm.$emit('submit')
+    expect(read).toHaveBeenCalledOnce()
+    connection.version++
+    pending.resolve(new ArrayBuffer(1))
+    await flushPromises()
+    expect(store.send).not.toHaveBeenCalled()
+    expect(box.props('error')).toBe(false)
   })
 })
