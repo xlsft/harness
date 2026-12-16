@@ -29,7 +29,6 @@ import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import { contextUsageFromProto } from '~/lib/session/context'
 import { backgroundReasonPb } from '~/lib/session/protocol/backgroundReason'
 import { ConnectProvidersApi } from '~/lib/providers/connect'
-import { ConnectImagesApi } from '~/lib/images/connect'
 import { ConnectUsersApi } from '~/lib/users/connect'
 import { ConnectEnterpriseApi } from '~/lib/enterprise/connect'
 import { ConnectHostsApi } from '~/lib/hosts/connect'
@@ -91,7 +90,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
   private transport: Transport
 
   private providersApi: ConnectProvidersApi
-  private imagesApi: ConnectImagesApi
   private usersApi: ConnectUsersApi
   private enterpriseApi: ConnectEnterpriseApi
   private hostsApi: ConnectHostsApi
@@ -106,7 +104,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     this.rpc = rpc
     this.transport = transport
     this.providersApi = new ConnectProvidersApi(transport)
-    this.imagesApi = new ConnectImagesApi(transport)
     this.usersApi = new ConnectUsersApi(transport)
     this.enterpriseApi = new ConnectEnterpriseApi(transport)
     this.hostsApi = new ConnectHostsApi(transport)
@@ -176,10 +173,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
 
   providers() {
     return this.providersApi
-  }
-
-  images() {
-    return this.imagesApi
   }
 
   enterprise() {

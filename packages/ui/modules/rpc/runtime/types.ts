@@ -29,7 +29,6 @@ import type { ComputerPermissionVM, ComputerProfileVM, ComputerTierName, Questio
 import type { Effort } from '~/gen/harness/llm/v1/content_pb'
 import type { SubagentTranscriptItem } from '~/gen/harness/agent/v1/subagents_pb'
 import type { ProvidersApi } from '~/lib/providers/types'
-import type { ImagesApi } from '~/lib/images/types'
 import type { UsersApi } from '~/lib/users/types'
 import type { EnterpriseApi } from '~/lib/enterprise/types'
 import type { UsageApi } from '~/lib/usage/types'
@@ -358,8 +357,6 @@ export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>,
   // LLM providers and the auto-mode classifier for the settings screens (harness.llm.v1.ProviderService,
   // forwarded to the server by the client).
   providers(): ProvidersApi
-  // Settings > Images: image models, their allowlist and price, and the server default (harness.llm.v1.ImageService).
-  images(): ImagesApi
 
   // User administration and LDAP for admins (harness.auth.v1.AdminService, forwarded to the server by the client).
   users(): UsersApi

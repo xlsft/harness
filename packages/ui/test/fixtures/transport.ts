@@ -56,7 +56,6 @@ import type { Effort } from '~/gen/harness/llm/v1/content_pb'
 import type { OutgoingAttachment } from '~/lib/session/attachments'
 import { runMockShell } from '~~/test/fixtures/session/shell'
 import { MockProvidersApi } from '~~/test/fixtures/settings/providers'
-import { MockImagesApi } from '~~/test/fixtures/settings/images'
 import { MockUsersApi } from '~~/test/fixtures/settings/users'
 import { MockEnterpriseApi } from '~~/test/fixtures/settings/enterprise'
 import { MockAccountApi, registerAccount } from '~~/test/fixtures/settings/account'
@@ -443,11 +442,6 @@ export class MockTransport implements SessionTransport {
 
   providers() {
     return this.providersApi
-  }
-
-  private imagesApi = new MockImagesApi()
-  images() {
-    return this.imagesApi
   }
 
   private enterpriseApi = new MockEnterpriseApi()

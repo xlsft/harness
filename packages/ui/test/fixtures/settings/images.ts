@@ -1,7 +1,7 @@
-// In-memory ImagesApi for the mock transport (demo and tests). The mock user is an admin.
-import type { AddImageModelInput, ImageModelPatch, ImageModelView, ImagesApi, ImageSettingsView } from '~/lib/images/types'
+import type { AddImageModelInput, ImageModelPatch, ImageModelView, ImageSettingsView } from '~/lib/images/types'
 
-export class MockImagesApi implements ImagesApi {
+/** Editable catalog for isolated settings form tests. */
+export class MockImagesApi {
   private models: ImageModelView[] = [
     { id: 'gpt-image', name: 'GPT Image', providerId: 'openai', providerName: 'OpenAI', upstreamModel: 'gpt-image-1', api: 'openai', edits: true, roles: [], enabled: true, editable: true, pricing: { perImage: 0, input: 5, output: 40 }, personal: false, usable: true }
   ]

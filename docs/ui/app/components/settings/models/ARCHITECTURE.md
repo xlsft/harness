@@ -113,3 +113,9 @@ Local and Custom use UiField for endpoint inputs and SettingsProviderForm for ca
 [useAcpRegistry](../../../../../../packages/ui/app/composables/settings/useAcpRegistry.ts) resolves installed and available agents into rows with separate pending states, progress and sign-in instructions. Verifying or uninstalling one agent leaves the others intact. Reconnecting clears all three collections.
 
 [Enabled](../../../../../../packages/ui/app/components/settings/models/Enabled.vue) retains edits while discovery hides the list. Removing a model retires its price and effort editors. Reintroducing the same ID starts from the new catalog values.
+
+## Image model edits
+
+[Images](../../../../../../packages/ui/app/components/settings/models/Images.vue) owns the draft. The [image store](../../../../../../packages/ui/app/stores/images.store.ts) resolves the generated ImageService on the active connection for each operation. [Editor types](../../../../../../packages/ui/app/lib/images/types.ts) derive the shared fields from the generated messages.
+
+Omitting pricing keeps the current price. A null draft sets `clearPricing`. A zero price sends a present pricing message. An empty role selection sends a present list with no entries. The [store test](../../../../../../packages/ui/test/images.store.test.ts) checks these distinctions after Connect serialization.
