@@ -2,6 +2,12 @@
 // BillingService, DirectoryService, MfaService, PolicyService and SsoService. The rules live on the server; these screens show
 // what it answers.
 
+import type { ScimToken } from '~/gen/harness/auth/v1/directory_pb'
+import type { PolicyChoice as PolicyChoiceMessage } from '~/gen/harness/auth/v1/managed_policy_pb'
+import type { GetMfaStatusResponse, StartMfaEnrollmentResponse } from '~/gen/harness/auth/v1/mfa_pb'
+import type { CreateRoleRequest, Permission } from '~/gen/harness/auth/v1/roles_pb'
+import type { SsoCheck as SsoCheckMessage, SsoSettings as SsoSettingsMessage, TestSsoProviderResponse } from '~/gen/harness/auth/v1/sso_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import type { UserRole } from '~/lib/users/types'
 
 export interface Access {
@@ -52,37 +58,22 @@ export function emptySsoProvider(protocol: SsoProtocol = 'oidc'): SsoProviderVie
   return { id: '', name: '', protocol, enabled: false, issuer: '', clientId: '', clientSecret: '', clientSecretSet: false, clearClientSecret: false, scopes: [], idpEntityId: '', idpSsoUrl: '', idpCertificate: '', emailAttribute: '', nameAttribute: '', usernameAttribute: '', groupsAttribute: '', autoCreateUsers: true, allowedDomains: [], allowedGroups: [], roleMappings: [], redirectUri: '', samlAcsUrl: '', samlEntityId: '', samlMetadataUrl: '' }
 }
 
-export interface SsoCheck {
-  name: string
-  ok: boolean
-  message: string
-}
+/** One configuration check reported by the identity provider test. */
+export type SsoCheck = MessageFields<SsoCheckMessage>
 
-export interface SsoTestResult {
-  ok: boolean
-  checks: SsoCheck[]
-  signInTestUrl: string
-}
+/** Identity provider diagnostics and their individual checks. */
+export type SsoTestResult = MessageFields<TestSsoProviderResponse>
 
-export interface SsoSettings {
-  requireSso: boolean
-  breakGlassLogins: string[]
-}
+/** Server sign-in settings for the organization. */
+export type SsoSettings = MessageFields<SsoSettingsMessage>
 
 // --- second factor -------------------------------------------------------------------------------------------
 
-export interface MfaStatus {
-  enabled: boolean
-  enabledAt: string
-  recoveryCodesLeft: number
-  required: boolean
-}
+/** Current MFA policy and remaining recovery codes. */
+export type MfaStatus = MessageFields<GetMfaStatusResponse>
 
-export interface MfaEnrollment {
-  secret: string
-  uri: string
-  qrSvg: string
-}
+/** Setup secret and QR code for the current enrollment. */
+export type MfaEnrollment = MessageFields<StartMfaEnrollmentResponse>
 
 export interface MfaPolicy {
   required: boolean
@@ -100,12 +91,8 @@ export interface GroupView {
   memberIds: string[]
 }
 
-export interface ScimTokenView {
-  id: string
-  name: string
-  createdAt: string
-  lastUsedAt: string
-}
+/** Provisioning token metadata visible after creation. */
+export type ScimTokenView = MessageFields<ScimToken>
 
 export interface ScimState {
   roleMappings: RoleMapping[]
@@ -216,10 +203,8 @@ export interface ManagedPolicy {
   releaseChannel: string
 }
 
-export interface PolicyChoice {
-  id: string
-  label: string
-}
+/** One selectable option from the managed policy. */
+export type PolicyChoice = MessageFields<PolicyChoiceMessage>
 
 export interface ManagedPolicyState {
   policy: ManagedPolicy
@@ -234,13 +219,8 @@ export function emptyManagedPolicy(): ManagedPolicy {
 
 // --- roles (roles.proto, docs/design/roles.md) -------------------------------------------------------------
 
-export interface PermissionView {
-  id: string
-  area: string
-  areaLabel: string
-  label: string
-  description: string
-}
+/** Permission available to the role editor. */
+export type PermissionView = MessageFields<Permission>
 
 export interface RoleView {
   id: string
@@ -253,11 +233,8 @@ export interface RoleView {
   memberCount: number
 }
 
-export interface RoleInput {
-  name: string
-  description: string
-  permissions: string[]
-}
+/** Role creation fields shared with the role editor. */
+export type RoleInput = MessageFields<CreateRoleRequest>
 
 export interface EnterpriseApi {
   access(): Promise<Access>
