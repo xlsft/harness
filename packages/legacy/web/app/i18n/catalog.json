@@ -2532,6 +2532,7 @@
   "Try again",
   "Try deleting “{0}” permanently again? Detached sub-sessions stay in the list.",
   "Try setting reasoning effort to {1} again in “{0}”?",
+  "Try signing out of {0} again? This stops the local agent and forgets its credentials.",
   "Tune speed and cost for new chats. Available options depend on the model.",
   "Turn limit reached",
   "Turn off",

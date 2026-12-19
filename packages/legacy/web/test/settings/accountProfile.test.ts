@@ -5,6 +5,8 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { computed, markRaw, onMounted, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import * as desktop from '~~/modules/platform/desktop'
+import { useRecoveryStore } from '~/stores/recovery.store'
 import AccountMenu from '~/components/account/Menu.vue'
 import Profile from '~/components/settings/account/Profile.vue'
 import { useAccountStore } from '~/stores/account.store'
@@ -39,7 +41,7 @@ async function mountProfile() {
       stubs: {
         UiMenu: { template: '<div><slot name="trigger" /></div>' },
         UiMenuItem: true, UiAvatar: true, UiIcon: true, UiGroupChip: true,
-        UiSettingsRow: true, SettingsAccountMfa: true, SettingsAccountPassword: { name: 'Password', emits: ['changed'], template: '<div />' }
+        UiSettingsRow: { template: '<div><slot /></div>' }, SettingsAccountMfa: true, SettingsAccountPassword: { name: 'Password', emits: ['changed'], template: '<div />' }
       }
     }
   })
@@ -193,4 +195,24 @@ it('reloads a standalone profile when the connection store was initialized befor
   await flushPromises()
   expect(read).toHaveBeenCalledOnce()
   expect(wrapper.text()).toBe('Next account')
+})
+
+it('recovers a failed desktop sign-out after confirmation', async () => {
+  const mode = vi.spyOn(desktop, 'isDesktop').mockReturnValue(true)
+  const logout = vi.spyOn(desktop, 'logout').mockRejectedValue(new Error('offline'))
+  try {
+    const { wrapper } = await mountProfile()
+    const button = wrapper.getComponent(Profile).findAll('button').filter(row => row.text() === 'Sign out').at(-1)!
+    await button.trigger('click')
+    await flushPromises()
+    const recovery = useRecoveryStore()
+    expect(recovery.active?.title).toBe('Could not sign out')
+    expect(logout).toHaveBeenCalledOnce()
+    await recovery.confirm()
+    expect(logout).toHaveBeenCalledTimes(2)
+    recovery.cancel()
+  } finally {
+    mode.mockRestore()
+    logout.mockRestore()
+  }
 })

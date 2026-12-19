@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
+import { canRetry, useRecoveryStore } from '~/stores/recovery.store'
 import { useAccountDevices } from '~/composables/account/useAccountDevices'
 import { useAccountProfile } from '~/composables/account/useAccountProfile'
 import { useAccountSession } from '~/composables/account/useAccountSession'
@@ -11,6 +13,21 @@ const ROLE_NAME: Partial<Record<User_Role, string>> = { [User_Role.ADMIN]: 'Admi
 
 const store = useSessionStore()
 const { desktop, host, signOut } = useAccountSession()
+const recovery = useRecoveryStore()
+const { pending: signingOut, error: signOutError, submit: leave } = useFormSubmission(async () => {
+  const version = store.connectionVersion
+  try {
+    await signOut()
+  } catch (cause) {
+    if (!canRetry(cause)) throw cause
+    await recovery.offer(cause, {
+      title: tt('Could not sign out'),
+      explanation: tt('Try signing out of {0} again? This stops the local agent and forgets its credentials.', [host.value]),
+      current: () => store.connectionVersion === version,
+      perform: signOut
+    })
+  }
+})
 const { profile, error, draft, busy, editName, saveName, changeAvatar } = useAccountProfile()
 const { devices, devicesError, loadDevices, revoke, revoking, confirming } = useAccountDevices()
 const picker = ref<HTMLInputElement | null>(null)
@@ -240,9 +257,17 @@ const signIn = computed<typeof SIGN_IN[UserSource.LOCAL]>(() => SIGN_IN[profile.
     <UiButton
       size="md"
       tone="danger"
-      @click="signOut"
+      :disabled="signingOut"
+      @click="leave"
     >
       {{ tt('Sign out') }}
     </UiButton>
   </UiSettingsRow>
+  <p
+    v-if="signOutError"
+    role="alert"
+    class="text-xs text-bad"
+  >
+    {{ tt('Could not sign out') }} · {{ signOutError }}
+  </p>
 </template>
