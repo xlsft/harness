@@ -9,6 +9,7 @@ export interface RouteDef {
 }
 
 export const routes: RouteDef[] = [
+  { route: "/.well-known/oauth-cimd", method: "get", handler: "./src/http/routes/oauth-cimd.ts" },
   { route: "/api/health", method: "get", handler: "./src/http/routes/health.ts" },
 
   // Connect services (proto/harness/**): DeviceAuthService, AdminService, GatewayService, ProviderService, UsageService,

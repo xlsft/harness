@@ -163,6 +163,17 @@ describe("auth guards", () => {
     }
   });
 
+  it("publishes public OAuth metadata for the local Hugging Face callback", async () => {
+    const url = `${ts.url}/.well-known/oauth-cimd`;
+    const res = await fetch(url);
+    expect(await res.json()).toEqual({
+      client_id: url,
+      client_name: "Harness",
+      redirect_uris: ["http://127.0.0.1/auth/callback"],
+      token_endpoint_auth_method: "none",
+    });
+  });
+
   it("reports its version in the health check", async () => {
     const res = await fetch(`${ts.url}/api/health`);
     expect((await res.json()).version).toBe(process.env.HARNESS_VERSION || "0.0.0-dev");
