@@ -3,6 +3,7 @@ import { useCopyText } from '~/composables/platform/useCopyText'
 import { errorText } from '~/lib/error'
 import { readAttachment, type OutgoingAttachment } from '~/lib/session/attachments'
 import { speakable } from '~/lib/speech/speakable'
+import { rewindSession } from '~/lib/session/recovery'
 import { resolveTurn } from '~/lib/session/turn'
 import type { SessionState } from '~/lib/session/types'
 import { tt } from '~~/modules/locales/runtime'
@@ -35,7 +36,7 @@ export function useTranscriptActions(session: () => SessionState) {
       return copyText(text, tt('Message copied'))
     },
     rewind(messageId: string) {
-      return run(tt('Could not rewind'), () => store.rewind(id.value, messageId))
+      return run(tt('Could not rewind'), () => rewindSession(id.value, messageId))
     },
     fork(text: string, at?: string) {
       return run(tt('Could not fork'), async () => {
