@@ -8,8 +8,9 @@ const { tt, language } = useLanguage()
       <img src="/logo-animated.svg" alt="" class="w-9 md:w-13">
     </a>
     <nav class="flex items-center gap-3 text-sm font-medium sm:gap-5 lg:gap-9 lg:text-base">
-      <a class="nav hidden sm:block" href="#developers">{{ tt('Developers') }}</a>
-      <a class="nav hidden sm:block" href="#enterprise">{{ tt('Enterprise') }}</a>
+      <a class="nav hidden sm:block" href="#workspace">{{ tt('Workspace') }}</a>
+      <a class="nav hidden sm:block" href="#models">{{ tt('Models') }}</a>
+      <a class="nav hidden sm:block" href="#teams">{{ tt('Teams') }}</a>
       <a class="nav" href="https://github.com/xlsft/harness#readme">{{ tt('Docs') }}</a>
       <a class="nav hidden lg:block" href="https://github.com/xlsft/harness/releases">{{ tt('Changelog') }}</a>
       <a class="nav flex items-center gap-2" href="https://github.com/xlsft/harness">

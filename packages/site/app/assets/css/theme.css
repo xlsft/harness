@@ -38,7 +38,6 @@
   &[data-model="1"] { --start: 28.57%; --end: 71.43%; }
   &[data-model="2"] { --start: 0%; --end: 28.57%; }
   &[data-model="3"] { --start: 42.86%; --end: 85.71%; }
-  &[data-model="4"] { --start: 14.29%; --end: 57.14%; }
   & text {
     font-size: 350px;
     font-weight: 650;
@@ -66,4 +65,12 @@
   @media (width < 34rem) {
     [data-model="2"] & { right: auto; left: 0; }
   }
+}
+
+@utility demo-title {
+  @apply text-2xl font-medium tracking-tighter text-balance sm:text-3xl xl:text-4xl;
+}
+
+@utility section-title {
+  @apply text-3xl font-medium tracking-tighter text-balance xl:text-4xl;
 }
