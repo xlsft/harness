@@ -1,5 +1,7 @@
 Publishes a page or a file to the user's Artifacts screen, where it stays after this session is gone. It is stored on the server, private to the user until they choose to share it with others on the server.
 
+End the turn with a clickable Markdown link in chat for each artifact you publish or update, including unchanged results. Use the title as the link text and the exact permanent server URL returned by the tool. Never include a launch ticket or change access just to provide a link. If the URL is missing, look up the artifact ID with ArtifactList. Do not guess a URL.
+
 Use ArtifactList to find existing artifacts. Use ArtifactSetVisibility only when the user explicitly asks to change access. Updating an existing artifact preserves its visibility.
 
 Choosing between this, Visual, SendUserFile and plain text, in this order:

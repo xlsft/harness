@@ -231,7 +231,10 @@ func (*ArtifactPublish) Run(ctx context.Context, env *Env, call Call) Result {
 	if res.GetUnchanged() {
 		msg = fmt.Sprintf("Artifact %s already has these bytes as version %d; no new version was made.", a.GetId(), number)
 	}
-	r := TextResult(msg, map[string]any{"artifactId": a.GetId(), "title": a.GetTitle(), "version": number, "name": name, "size": len(data), "unchanged": res.GetUnchanged()})
+	if link := a.GetShareUrl(); link != "" {
+		msg += "\nArtifact link: " + link
+	}
+	r := TextResult(msg, map[string]any{"artifactId": a.GetId(), "shareUrl": a.GetShareUrl(), "title": a.GetTitle(), "version": number, "name": name, "size": len(data), "unchanged": res.GetUnchanged()})
 	r.Summary = fmt.Sprintf("Published %s, version %d", a.GetTitle(), number)
 	return r
 }

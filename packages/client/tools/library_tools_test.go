@@ -108,7 +108,7 @@ func (f *fakeLibrary) PublishArtifact(_ context.Context, req *libraryv1.PublishA
 	if id == "" {
 		id = "art_1"
 	}
-	return &libraryv1.PublishArtifactResponse{Artifact: &libraryv1.Artifact{Id: id, Title: req.GetTitle(), Visibility: libraryv1.ArtifactVisibility_ARTIFACT_VISIBILITY_PRIVATE, Current: &libraryv1.ArtifactVersion{Number: int32(len(f.publish))}}}, nil
+	return &libraryv1.PublishArtifactResponse{Artifact: &libraryv1.Artifact{Id: id, ShareUrl: "https://server.test/artifact/" + id, Title: req.GetTitle(), Visibility: libraryv1.ArtifactVisibility_ARTIFACT_VISIBILITY_PRIVATE, Current: &libraryv1.ArtifactVersion{Number: int32(len(f.publish))}}}, nil
 }
 
 func (f *fakeLibrary) ListKnowledgeDocuments(context.Context, *libraryv1.ListKnowledgeDocumentsRequest) (*libraryv1.ListKnowledgeDocumentsResponse, error) {
@@ -301,7 +301,7 @@ func TestArtifactPublish(t *testing.T) {
 	if p.GetTitle() != "Report" || p.GetName() != "report.html" || p.GetSessionId() != "sess-1" || p.GetSha256() != "sha-report.html" || !strings.HasPrefix(p.GetContentType(), "text/html") {
 		t.Fatalf("%v", p)
 	}
-	if !strings.Contains(text(r), "art_1") || !strings.Contains(text(r), "private") {
+	if !strings.Contains(text(r), "https://server.test/artifact/art_1") || !strings.Contains(text(r), "private") {
 		t.Fatalf("%s", text(r))
 	}
 
