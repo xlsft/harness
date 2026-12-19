@@ -183,4 +183,4 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 
 - [x] **Application-wide file drop** — The active composer accepts files across the window, retains the original indicator and ignores internal text and card drags. Covered by composer tests.
 - [x] **Artifacts panel width** — The desktop catalog and browser share a resize handle with persistent widths. Narrow web layouts keep the overlay. Covered by the artifact page tests.
-- [x] **Embedded browser scrolling** — The browser socket combines queued wheel distances while Chromium is busy. It dispatches the first event immediately and separates clicks, positions and modifier changes. Covered by TestWheelBacklogPreservesInputOrder.
+- [x] **Embedded browser scrolling** — The browser socket combines queued wheel distances while Chromium is busy. It dispatches the first event immediately and separates clicks, positions and modifier changes. The surface updates reactive dimensions only on size changes and converts line and page input to CSS pixels. Covered by TestWheelBacklogPreservesInputOrder and browserSurface.test.ts.

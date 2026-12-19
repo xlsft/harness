@@ -85,6 +85,32 @@ describe('browser surface', () => {
     wrapper.unmount()
   })
 
+  it('draws new pixels without invalidating the viewport on every scroll frame', async () => {
+    const { draw, decode, screen, wrapper } = surface()
+    decode.mockResolvedValue({ width: 640, height: 480, close: vi.fn() })
+    screen.render(frame)
+    await flushPromises()
+    const initial = screen.view.frame.value
+    screen.render({ ...frame, seq: 2, scrollY: 80 })
+    await flushPromises()
+    expect(draw).toHaveBeenCalledTimes(2)
+    expect(screen.view.frame.value).toBe(initial)
+    wrapper.unmount()
+  })
+
+  it('preserves trackpad precision and converts line and page scrolling to browser pixels', async () => {
+    const { connection, decode, screen, wrapper } = surface()
+    const mouse = vi.spyOn(connection, 'mouse')
+    decode.mockResolvedValue({ width: 640, height: 480, close: vi.fn() })
+    screen.render(frame)
+    await flushPromises()
+    for (const [deltaMode, x, y] of [[0, 0.25, -2], [1, 4, -32], [2, 160, -960]] as const) {
+      screen.view.onWheel(new WheelEvent('wheel', { clientX: 170, clientY: 140, deltaMode, deltaX: 0.25, deltaY: -2 }))
+      expect(mouse).toHaveBeenLastCalledWith(expect.objectContaining({ event: 'wheel', deltaX: x, deltaY: y }))
+    }
+    wrapper.unmount()
+  })
+
   it('does not overwrite a newly selected viewport with a delayed resize', () => {
     vi.useFakeTimers()
     const { connection, resize, screen, wrapper } = surface()

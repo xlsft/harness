@@ -3,6 +3,9 @@ import { useBrowserViewport } from './useBrowserViewport'
 import type { BrowserConnection } from '~/lib/browser/connection'
 import { modifierMask, type BrowserFrame } from '~/lib/browser/state'
 
+// Chromium accepts wheel distances in CSS pixels even when the host reports lines.
+const WHEEL_LINE_PX = 16
+
 /** Owns screencast rendering and input dispatch for a browser surface. */
 export function useBrowserSurface(connection: () => BrowserConnection | null) {
   const frame = ref<Pick<BrowserFrame, 'width' | 'height'> | null>(null)
@@ -47,7 +50,9 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
           }
           c.getContext('2d')?.drawImage(bitmap, 0, 0)
         }
-        frame.value = { width: f.width, height: f.height }
+        if (frame.value?.width !== f.width || frame.value.height !== f.height) {
+          frame.value = { width: f.width, height: f.height }
+        }
       } catch {
         // A broken frame is replaced by the next one.
       } finally {
@@ -76,7 +81,13 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
   }
   function onWheel(e: WheelEvent) {
     const p = point(e)
-    if (p) connection()?.mouse({ event: 'wheel', ...p, deltaX: e.deltaX, deltaY: e.deltaY, modifiers: modifierMask(e) })
+    const size = frame.value
+    if (!p || !size) return
+    const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE_PX : 1
+    const page = e.deltaMode === WheelEvent.DOM_DELTA_PAGE
+    const deltaX = e.deltaX * (page ? size.width : unit)
+    const deltaY = e.deltaY * (page ? size.height : unit)
+    connection()?.mouse({ event: 'wheel', ...p, deltaX, deltaY, modifiers: modifierMask(e) })
   }
   function onKey(event: 'down' | 'up', e: KeyboardEvent) {
     // ⌘ shortcuts stay with the app, except paste (the paste event sends the text).
