@@ -235,20 +235,22 @@ it('offers only same-scope lenders and excludes personal credentials when borrow
 })
 
 it('limits row actions to editors and delegates removal to the owning list', async () => {
+  const remove = vi.fn().mockResolvedValue(true)
   const row = mount(SettingsConnectionsRow, {
     global: setup({}),
     props: {
       connection: { ...tracker, auth: TrackerAuthMethod.OAUTH },
-      editable: false, confirming: false, description: 'Tracker', status: 'Working', monogram: 'T'
+      editable: false, remove, description: 'Tracker', status: 'Working', monogram: 'T'
     }
   })
   expect(row.find('button').exists()).toBe(false)
   await row.setProps({ editable: true })
   expect(row.text()).toContain(tt('Authorize'))
   await row.get('[aria-label="Remove My tracker"]').trigger('click')
-  expect(row.emitted('remove')).toHaveLength(1)
-  await row.setProps({ confirming: true })
-  expect(row.text()).toContain(tt('Remove for good'))
+  expect(remove).not.toHaveBeenCalled()
+  await row.get('[aria-label="Confirm name"]').setValue('My tracker')
+  await row.findAll('button').find(item => item.text() === 'Confirm')!.trigger('click')
+  expect(remove).toHaveBeenCalledOnce()
 })
 
 it('keeps retired providers visible and company rows read-only outside admin settings', async () => {
@@ -272,7 +274,8 @@ it('keeps retired providers visible and company rows read-only outside admin set
   const remove = local.get('[aria-label="Remove My tracker"]')
   await remove.trigger('click')
   expect(deleteConnection).not.toHaveBeenCalled()
-  await remove.trigger('click')
+  await local.get('[aria-label="Confirm name"]').setValue('My tracker')
+  await local.findAll('button').find(item => item.text() === 'Confirm')!.trigger('click')
   expect(deleteConnection).toHaveBeenCalledExactlyOnceWith(scope, 'device')
 })
 

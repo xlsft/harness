@@ -7,7 +7,7 @@ import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 type Connection = TrackerConnection | KnowledgeConnection
 
 const props = defineProps<{ variant: 'tracker' | 'knowledge' }>()
-const { groups, trackers, pending, confirming, error, refresh, toggle, remove } = useConnectionCatalog(props.variant)
+const { groups, trackers, pending, error, refresh, toggle, remove } = useConnectionCatalog(props.variant)
 const { notes, authorize, test } = useTrackerAuthorization(props.variant, refresh)
 const editor = ref<{ scope: TrackerConnectionScope, provider: string, connection?: Connection }>()
 const picking = ref<TrackerConnectionScope>()
@@ -130,13 +130,12 @@ const sections = computed(() => groups.value.map(({ scope, editable, providers }
           :description="describe(c)"
           :status="item.capability ? status(c) : item.description"
           :editable="group.editable"
-          :confirming="confirming === c.id"
           :pending="pending(c.id)"
           @authorize="authorize(c)"
           @test="test(c)"
           @edit="editor = { scope: c.scope, provider: c.provider, connection: c }"
           @toggle="toggle(c)"
-          @remove="remove(c)"
+          :remove="() => remove(c)"
         />
         <SettingsAddDialog
           v-if="item.draft && group.editable"

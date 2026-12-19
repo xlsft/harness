@@ -7,10 +7,10 @@ defineProps<{
   description: string
   status: string
   editable: boolean
-  confirming: boolean
+  remove: () => Promise<boolean>
   pending?: boolean
 }>()
-const emit = defineEmits<{ authorize: [], test: [], edit: [], toggle: [], remove: [] }>()
+const emit = defineEmits<{ authorize: [], test: [], edit: [], toggle: [] }>()
 </script>
 
 <template>
@@ -68,15 +68,14 @@ const emit = defineEmits<{ authorize: [], test: [], edit: [], toggle: [], remove
       >
         {{ connection.enabled ? tt('Disable') : tt('Enable') }}
       </UiButton>
-      <UiButton
-        size="md"
-        tone="danger"
-        :aria-label="tt('Remove {0}', [connection.name])"
+      <SettingsProviderRemove
+        :label="tt('Remove {0}', [connection.name])"
+        :target="connection.name"
         :disabled="pending"
-        @click="emit('remove')"
-      >
-        {{ confirming ? tt('Remove for good') : tt('Remove') }}
-      </UiButton>
+        :action="tt('Remove')"
+        :warning="tt('This removes the connection and its saved credentials.')"
+        :remove="remove"
+      />
     </div>
   </div>
 </template>
