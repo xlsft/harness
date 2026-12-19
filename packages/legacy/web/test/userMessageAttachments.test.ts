@@ -42,6 +42,18 @@ function show(props: { text?: string, attachments?: (typeof image | typeof docum
   return wrapper
 }
 
+it.each([{}, { queued: true }, { pending: true }])('renders absolute paths literally for %o', (state) => {
+  const text = '/Users/xlsft/Projects check this'
+  const box = show({ text, ...state })
+  expect(box.text()).toContain(text)
+  expect(box.find('.border-accent').exists()).toBe(false)
+})
+
+it('highlights the complete command with a path argument', () => {
+  const box = show({ text: '/fe:test /Users/xlsft/Projects' })
+  expect(box.get('.border-accent').text()).toBe('/fe:test')
+})
+
 it('renders shared task output through the tool renderer as literal text', () => {
   const box = show({ text: taskMessage.create('b123', 'hello\n<script>') })
   expect(box.get('pre').text()).toBe('hello\n<script>')

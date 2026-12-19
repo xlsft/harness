@@ -2,6 +2,7 @@
 // User message (User.dc.html): right-aligned bubble. Slash commands and @mentions are highlighted,
 // a leading "> quote" line renders as a reply-to fragment, `queued` uses the dashed waiting style (a click takes it
 // back into the composer: `edit`), `pending` (handed to the client, not read yet) a plain muted one.
+import { resolveSlashCommand } from '~/lib/session/slashCommands'
 import type { Attachment } from '~/lib/session/types'
 import { imageSrc } from '~/lib/session/objects'
 import { FROM_VISUAL } from '~/lib/visual'
@@ -45,12 +46,14 @@ const fromPlugin = computed(() => fromVisual.value ? '' : props.text.match(FROM_
 type Part = { t: string, kind: 'text' | 'command' | 'mention' }
 function partsOf(body: string): Part[] {
   const parts: Part[] = []
-  const re = /(^\/[\w-]+)|(@[\w./-]+)/g
-  let last = 0
+  const command = resolveSlashCommand(body)
+  if (command) parts.push({ t: command, kind: 'command' })
+  const re = /@[\w./-]+/g
+  let last = command.length
   let m: RegExpExecArray | null
   while ((m = re.exec(body))) {
     if (m.index > last) parts.push({ t: body.slice(last, m.index), kind: 'text' })
-    parts.push({ t: m[0], kind: m[1] ? 'command' : 'mention' })
+    parts.push({ t: m[0], kind: 'mention' })
     last = m.index + m[0].length
   }
   if (last < body.length) parts.push({ t: body.slice(last), kind: 'text' })

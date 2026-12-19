@@ -142,6 +142,14 @@ describe('composer menu navigation', () => {
     expect(box.emitted('update:text')?.at(-1)).toEqual(['see @src/beta '])
   })
 
+  it.each(['/Users/xlsft/Projects', '/help/', '//comment', '/.config'])('submits %s literally on Enter', async (path) => {
+    const box = mountBox(path, [{ key: 'help', label: '/help', detail: '' }])
+    const input = box.get('textarea')
+    expect(input.classes()).not.toContain('text-accent')
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(box.emitted('submit')).toHaveLength(1)
+  })
+
   it('keeps a selectable command after the slash list shrinks', async () => {
     const first = { key: 'one', label: '/one', detail: '' }
     const box = mountBox('/', [first, { key: 'two', label: '/two', detail: '' }])
