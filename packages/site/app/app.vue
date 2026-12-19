@@ -1,6 +1,7 @@
 <script setup lang="ts">
-const { language } = useLanguage()
+const { language, initialize } = useLanguage()
 
+onMounted(initialize)
 useHead({ htmlAttrs: { lang: language } })
 </script>
 

@@ -1,11 +1,11 @@
 <script setup lang="ts">
-const { tt, language, languages } = useLanguage()
+const { tt, language, languages, select } = useLanguage()
 
 const items = computed(() => languages.map(({ code, label }) => ({
   label,
   active: language.value === code,
   icon: language.value === code ? 'i-lucide-check' : undefined,
-  onSelect: () => { language.value = code }
+  onSelect: () => select(code)
 })))
 </script>
 
