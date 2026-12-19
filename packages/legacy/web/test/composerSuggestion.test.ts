@@ -238,32 +238,26 @@ describe('composer field lifetime and submission', () => {
     expect(box.emitted('submit')).toHaveLength(1)
   })
 
-  it('reconnects size observation when a drop target replaces the field', async () => {
-    const observe = vi.fn()
-    const disconnect = vi.fn()
-    vi.stubGlobal('ResizeObserver', class {
-      observe = observe
-      disconnect = disconnect
-    })
-    const box = mountBox('draft')
+  it('restores the sizing mirror when a drop target replaces the field', async () => {
+    const box = mountBox('draft\nsecond line')
     await nextTick()
     const first = box.get('textarea').element
-    expect(observe).toHaveBeenCalledWith(first)
+    const mirror = first.parentElement!.querySelector('[aria-hidden="true"]')
+    expect(mirror?.textContent).toBe('draft\nsecond line\u200b')
     const data = new DataTransfer()
     data.items.add(new File(['note'], 'note.txt'))
     const event = new DragEvent('dragenter')
     Object.defineProperty(event, 'dataTransfer', { value: data })
     window.dispatchEvent(event)
     await nextTick()
-    expect(disconnect).toHaveBeenCalledOnce()
+    expect(box.find('textarea').exists()).toBe(false)
     expect(box.find('.border-dashed').exists()).toBe(true)
     window.dispatchEvent(new DragEvent('dragleave'))
     await nextTick()
     const next = box.get('textarea').element
     expect(next).not.toBe(first)
-    expect(observe).toHaveBeenLastCalledWith(next)
+    expect(next.parentElement!.querySelector('[aria-hidden="true"]')?.textContent).toBe(mirror?.textContent)
     box.unmount()
-    expect(disconnect).toHaveBeenCalledTimes(2)
   })
 
   it('does not activate an input mode on a partial composition', async () => {

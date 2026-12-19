@@ -318,15 +318,18 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
           class="hidden"
           @change="attachments.pick"
         >
-        <div class="relative grid max-h-[167px] min-w-0 flex-1 overflow-y-auto">
-          <!-- What the field shows when it has quotes: quote lines dimmed with a rule, under the transparent text -->
+        <div class="relative grid max-h-[167px] min-w-0 flex-1 grid-cols-1 overflow-y-auto overscroll-y-none">
+          <!-- The mirror sizes the grid row without collapsing the editor during input. -->
           <div
-            v-if="hasQuotes"
+            :class="{ invisible: !hasQuotes }"
             aria-hidden="true"
             class="pointer-events-none col-start-1 row-start-1 py-[3px] leading-[1.6] break-words whitespace-pre-wrap text-strong"
           >
+            <template v-if="!hasQuotes">
+              {{ text + '\u200b' }}
+            </template>
             <span
-              v-for="(l, i) in quoteLines"
+              v-for="(l, i) in hasQuotes ? quoteLines : []"
               :key="i"
               :class="l.quote && 'text-muted shadow-[inset_2px_0_0_var(--color-accent)]'"
             ><span
@@ -358,7 +361,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
             rows="1"
             :placeholder="fieldPlaceholder"
             :aria-label="tt('Message')"
-            class="col-start-1 row-start-1 min-w-0 resize-none overflow-hidden bg-transparent py-[3px] leading-[1.6] outline-none placeholder:truncate placeholder:text-muted"
+            class="col-start-1 row-start-1 min-h-0 min-w-0 resize-none self-stretch overflow-hidden bg-transparent py-[3px] leading-[1.6] outline-none placeholder:truncate placeholder:text-muted"
             :class="[hasQuotes ? 'text-transparent caret-(--color-strong) selection:bg-accent/40 selection:text-strong' : menu === 'slash' ? 'text-accent' : 'text-strong']"
             @input="onInput"
             @keydown="onKeydown"

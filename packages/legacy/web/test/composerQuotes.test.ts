@@ -89,7 +89,12 @@ describe('the quote mirror and the caret', () => {
     const textarea = box.get('textarea')
     expect(textarea.classes()).toContain('text-strong')
     expect(textarea.classes()).not.toContain('text-transparent')
-    expect(textarea.element.parentElement!.querySelector('div[aria-hidden="true"]')).toBeNull()
+    const mirror = textarea.element.parentElement!.querySelector('div[aria-hidden="true"]')
+    expect(mirror?.classList.contains('invisible')).toBe(true)
+    await box.setProps({ text: 'plain reply\n\n' })
+    expect(mirror?.textContent).toBe('plain reply\n\n\u200b')
+    expect(textarea.element.style.height).toBe('')
+    expect(textarea.element.parentElement!.classList.contains('overscroll-y-none')).toBe(true)
   })
 })
 

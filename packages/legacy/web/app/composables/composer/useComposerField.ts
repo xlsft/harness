@@ -32,14 +32,6 @@ export function useComposerField(
     })
   }
 
-  function autosize() {
-    const el = input.value
-    if (!el) return
-    // Keep the quote mirror and editor in one scroll box. An empty field ignores a wrapping placeholder.
-    el.style.height = 'auto'
-    el.style.height = text.value ? `${el.scrollHeight}px` : ''
-  }
-
   function send() {
     if (canSend.value) submit()
   }
@@ -69,17 +61,18 @@ export function useComposerField(
     text.value = ''
   }
 
-  watch(text, autosize, { flush: 'post' })
+  watch(text, () => {
+    const field = input.value
+    const viewport = field?.parentElement
+    if (!field || !viewport || field !== document.activeElement) return
+    if (field.selectionStart === field.value.length) viewport.scrollTop = viewport.scrollHeight
+  }, { flush: 'post' })
   // Drag targets, recording and offline notices all replace the textarea without remounting the box.
-  watch(input, (element, previous, cleanup) => {
+  watch(input, (element, previous) => {
     if (!element) {
       focused.value = false
       return
     }
-    const observer = new ResizeObserver(autosize)
-    cleanup(() => observer.disconnect())
-    observer.observe(element)
-    autosize()
     if (!previous && focused.value) element.focus()
   }, { flush: 'post' })
 
