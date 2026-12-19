@@ -28,6 +28,7 @@ defineProps<{ name: string, logo?: string, mask?: string, icon?: 'box' | 'server
       v-if="status"
       class="flex items-center gap-1.5 text-xs text-muted"
     ><span class="size-2 rounded-chip bg-accent" />{{ status }}</span>
+    <slot />
     <UiIcon
       name="right"
       :size="14"

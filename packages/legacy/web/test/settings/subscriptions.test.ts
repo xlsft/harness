@@ -5,6 +5,8 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import SettingsModelsSubscriptions from '~/components/settings/models/Subscriptions.vue'
 import SettingsModelsPlan from '~/components/settings/models/Plan.vue'
+import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
+import SettingsProviderFilter from '~/components/settings/provider/Filter.vue'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
@@ -18,30 +20,47 @@ it('connects and removes a device key, clears the draft and offers the ACP path'
   const pinia = createPinia()
   useSessionStore(pinia).transport = new MockTransport({ tick: 0 })
   const wrapper = mount(SettingsModelsSubscriptions, {
+    attachTo: document.body,
     global: {
       plugins: [pinia],
       mocks: { tt },
-      components: { SettingsModelsPlan, UiButton, UiInput },
-      stubs: { UiIcon: true, UiMonogram: true, AppExternalLink: true, SettingsLoader: true }
+      components: { SettingsProviderEntry, SettingsProviderFilter, SettingsModelsPlan, UiButton, UiInput },
+      stubs: { UiIconButton: true, UiIcon: true, UiMonogram: true, AppExternalLink: true, SettingsLoader: true }
     }
   })
   await flushPromises()
-  const row = wrapper.findAllComponents(SettingsModelsPlan).find(plan => plan.props('plan').id === 'kimi-code-global')!
-  const click = (label: string) => row.findAll('button').find(button => button.text() === label)!.trigger('click')
-  await click('Connect')
-  await row.get('input[type=password]').setValue('test')
-  await click('Cancel')
-  await click('Connect')
-  expect(row.get<HTMLInputElement>('input').element.value).toBe('')
-  await row.get('input').setValue('personal-test')
-  await click('Connect')
+  const entry = (name: string) => wrapper.findAllComponents(SettingsProviderEntry).find(item => item.props('name') === name)!
+  expect(wrapper.findAllComponents(UiButton)).toHaveLength(0)
+  const chat = entry('ChatGPT')
+  await chat.trigger('click')
   await flushPromises()
-  expect(row.find('input').exists()).toBe(false)
+  expect(chat.text()).toContain('Disconnect')
+  await chat.trigger('click')
+  await flushPromises()
+  expect(chat.text()).not.toContain('Disconnect')
+  const filter = wrapper.get('input[type=search]')
+  await filter.setValue('KIMI')
+  expect(chat.isVisible()).toBe(false)
+  const row = entry('kimi-code-global')
+  expect(row.isVisible()).toBe(true)
+  await row.trigger('click')
+  const key = () => wrapper.get<HTMLInputElement>('input[type=password]')
+  await key().setValue('test')
+  await row.trigger('click')
+  await row.trigger('click')
+  expect(key().element.value).toBe('')
+  await key().setValue('personal-test')
+  await wrapper.getComponent(UiButton).trigger('click')
+  await flushPromises()
+  expect(wrapper.find('input[type=password]').exists()).toBe(false)
   expect(row.text()).toContain('Disconnect')
-  await click('Disconnect')
+  await row.trigger('click')
   await flushPromises()
-  expect(row.text()).toContain('Connect')
-  await wrapper.findAll('button').find(b => b.text() === 'Set up in ACP')!.trigger('click')
+  expect(row.text()).not.toContain('Disconnect')
+  await filter.setValue('unknown')
+  expect(wrapper.text()).toContain('No available providers match.')
+  await filter.setValue('')
+  await entry('GitHub Copilot').trigger('click')
   expect(wrapper.emitted('copilot')).toHaveLength(1)
   wrapper.unmount()
 })

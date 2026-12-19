@@ -13,6 +13,11 @@ const state = ref<{ editing?: boolean, pending?: boolean, authorization?: string
 let active: AbortController | undefined
 
 const methods = {
+  select() {
+    if (!props.plan.connected && (state.value.pending || state.value.editing)) return methods.cancel()
+    if (props.plan.connected || props.plan.oauth) return methods.submit()
+    state.value.editing = true
+  },
   cancel() {
     active?.abort()
     request.value.apiKey = undefined
@@ -43,68 +48,48 @@ onScopeDispose(methods.cancel)
 </script>
 
 <template>
-  <div class="space-y-2 border-t border-line pt-3">
-    <div class="flex flex-wrap items-center gap-3">
-      <UiMonogram :text="plan.name" />
-      <div class="min-w-0 flex-1">
-        <h4 class="text-sm font-medium text-strong">
-          {{ plan.name }}
-        </h4>
-        <p aria-live="polite">
-          <template v-if="plan.disabled">
-            {{ tt('Unavailable for this device or account.') }}
-          </template>
-          <template v-else-if="state.authorization">
-            {{ tt('Finish signing in on this device in your browser.') }}
-          </template>
-          <template v-else-if="state.pending && !plan.connected">
-            {{ tt('Connecting…') }}
-          </template>
-          <template v-else-if="plan.connected && plan.id === 'ollama-cloud'">
-            {{ tt('Key saved. The first chat verifies access.') }}
-          </template>
-          <template v-else-if="plan.connected">
-            {{ tt('Connected · {0} models', [plan.modelCount]) }}
-          </template>
-          <template v-else-if="plan.id === 'huggingface'">
-            {{ tt('Usage beyond included credits may cost extra.') }}
-          </template>
-          <template v-else-if="plan.id === 'minimax-plan'">
-            {{ tt('Use your Token Plan key starting with sk-cp.') }}
-          </template>
-          <template v-else>
-            {{ tt('Personal key · This device only') }}
-          </template>
-        </p>
-      </div>
-      <UiButton
-        v-if="plan.connected"
-        size="md"
-        :disabled="!!state.pending"
-        @click="methods.submit"
-      >
-        {{ state.pending ? tt('Disconnecting…') : tt('Disconnect') }}
-      </UiButton>
-      <UiButton
-        v-else-if="state.pending || state.editing"
-        size="md"
-        @click="methods.cancel"
-      >
-        {{ tt('Cancel') }}
-      </UiButton>
-      <UiButton
-        v-else
-        size="md"
-        :disabled="plan.disabled"
-        @click="plan.oauth ? methods.submit() : state.editing = true"
-      >
-        {{ tt('Connect') }}
-      </UiButton>
-    </div>
+  <div>
+    <SettingsProviderEntry
+      :name="plan.name"
+      :logo="plan.name"
+      :disabled="plan.connected ? !!state.pending : plan.disabled"
+      @click="methods.select"
+    >
+      <span aria-live="polite">
+        <template v-if="plan.connected">
+          {{ state.pending ? tt('Disconnecting…') : tt('Disconnect') }}
+        </template>
+        <template v-else-if="state.pending || state.editing">
+          {{ tt('Cancel') }}
+        </template>
+        <template v-else-if="plan.disabled">
+          {{ tt('Unavailable for this device or account.') }}
+        </template>
+      </span>
+    </SettingsProviderEntry>
+    <p
+      v-if="state.authorization"
+      class="px-2"
+    >
+      {{ tt('Finish signing in on this device in your browser.') }}
+    </p>
+    <p
+      v-else-if="plan.connected"
+      class="px-2"
+    >
+      {{ plan.id === 'ollama-cloud' ? tt('Key saved. The first chat verifies access.') : tt('Connected · {0} models', [plan.modelCount]) }}
+    </p>
+    <p
+      v-else-if="plan.id === 'huggingface' && !plan.disabled"
+      class="px-2"
+    >
+      {{ tt('Usage beyond included credits may cost extra.') }}
+    </p>
     <div
       v-if="state.editing"
-      class="space-y-2"
+      class="space-y-2 p-2"
     >
+      <p>{{ plan.id === 'minimax-plan' ? tt('Use your Token Plan key starting with sk-cp.') : tt('Personal key · This device only') }}</p>
       <label class="flex flex-col gap-1">
         {{ tt('Personal API key') }}
         <UiInput
@@ -134,13 +119,12 @@ onScopeDispose(methods.cancel)
     >
       {{ tt('Open sign-in page') }}
     </AppExternalLink>
-    <UiButton
-      v-else-if="plan.oauth && !plan.disabled && !plan.connected && !state.pending"
-      variant="ghost"
-      @click="state.editing = true"
-    >
-      {{ tt('Use a token instead') }}
-    </UiButton>
+    <SettingsProviderEntry
+      v-if="plan.oauth && !plan.disabled && !plan.connected && !state.editing && (state.pending || error)"
+      :name="tt('Use a token instead')"
+      :logo="plan.name"
+      @click="methods.cancel(); state.editing = true"
+    />
     <p
       v-if="error && !state.pending"
       role="alert"
