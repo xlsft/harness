@@ -63,6 +63,13 @@ async function mountSsh() {
   return { wrapper, ssh }
 }
 
+it('opens the connection dialog from the saved host name', async () => {
+  const { wrapper } = await mountSsh()
+  await wrapper.get('[aria-label="Connect to user@box"]').trigger('click')
+  expect(wrapper.find('ssh-connect-modal-stub').exists()).toBe(true)
+  wrapper.unmount()
+})
+
 it('requires the destination when removing an unnamed SSH host', async () => {
   const { wrapper, ssh } = await mountSsh()
   await wrapper.get('[aria-label="Remove user@box"]').trigger('click')

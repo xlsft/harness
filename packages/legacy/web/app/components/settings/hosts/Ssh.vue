@@ -65,7 +65,13 @@ void run(ssh.list)
           icon="terminal"
           :dim="ssh.host?.hostId !== h.id"
         />
-        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+        <button
+          type="button"
+          class="flex min-w-0 flex-1 flex-col gap-0.5 text-left enabled:cursor-pointer"
+          :disabled="ssh.host?.hostId === h.id"
+          :aria-label="tt('Connect to {0}', [h.name || h.destination])"
+          @click="state.connecting = h"
+        >
           <span class="flex items-center gap-2 text-[12.5px] text-strong">
             {{ h.name || h.destination }}
             <span
@@ -74,7 +80,7 @@ void run(ssh.list)
             >{{ tt('connected') }}</span>
           </span>
           <span class="truncate text-[11.5px] text-muted">{{ h.destination }}{{ h.port ? `:${h.port}` : '' }}</span>
-        </span>
+        </button>
         <UiButton
           size="md"
           :disabled="ssh.host?.hostId === h.id"

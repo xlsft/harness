@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { SshHost } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { useSessionDraft } from '~/composables/session/useSessionDraft'
 import { workStateText } from '~/lib/hosts/types'
 
@@ -28,6 +29,7 @@ const environmentMenu = computed(() => ({
   remote: !forkOf.value,
   onPick: pickHost,
   onRemote: openRemote,
+  onSsh: openSsh,
   onClose: closeMenu
 }))
 
@@ -36,6 +38,14 @@ const commands = useSlashMenu(() => engine.value ? null : { cwd: cwd.value }, ()
 
 // Start on a machine: the session runs on another of the user's machines (phone dispatch).
 const remoteOpen = ref(false)
+const connecting = ref<SshHost>()
+
+async function openSsh(selected: SshHost) {
+  closeMenu()
+  await nextTick()
+  connecting.value = selected
+}
+
 // Opened from the environment menu: wait until the menu has closed and given focus back, or the dialog takes that as a
 // click outside and closes at once.
 function openRemote() {
@@ -376,6 +386,11 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
       </div>
     </div>
 
+    <SshConnectModal
+      v-if="connecting"
+      :host="connecting"
+      @close="connecting = undefined"
+    />
     <UiModal
       :open="remoteOpen"
       :label="tt('Start on a machine')"

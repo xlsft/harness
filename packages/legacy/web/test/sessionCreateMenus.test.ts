@@ -3,6 +3,7 @@ import { create } from '@bufbuild/protobuf'
 import { mount } from '@vue/test-utils'
 import { computed, onMounted, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SshHostSchema } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import EnvMenu from '~/components/session/create/EnvMenu.vue'
 import FolderMenu from '~/components/environment/FolderMenu.vue'
 import { BranchSchema, RecentFolderSchema } from '~/gen/harness/agent/v1/agent_pb'
@@ -26,6 +27,16 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('session creation menus', () => {
+  it('hands the selected SSH host to the page so the dialog survives menu dismissal', async () => {
+    const host = create(SshHostSchema, { id: 'one', name: 'Builder' })
+    vi.stubGlobal('useSshStore', () => ({ hosts: [host], list: async () => [] }))
+    const wrapper = mount(EnvMenu, { global })
+    await wrapper.findAll('button').find(button => button.text() === 'Builder')!.trigger('click')
+    expect(wrapper.emitted('ssh')).toEqual([[host]])
+    expect(wrapper.emitted('pick')).toBeUndefined()
+    wrapper.unmount()
+  })
+
   it('keeps the local selection separate from starting on another machine', async () => {
     vi.stubGlobal('useSshStore', () => ({ hosts: [], list: async () => [] }))
     const wrapper = mount(EnvMenu, { global, props: { remote: true } })

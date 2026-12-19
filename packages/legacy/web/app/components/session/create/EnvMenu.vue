@@ -8,10 +8,9 @@ import { CLOUD_HOST, hostLoadText, type HostView } from '~/lib/hosts/types'
 
 // remote: offers "Another machine…", a session started on one of the user's other machines (docs/design/chat.md).
 const props = defineProps<{ agentHosts?: HostView[], current?: string, remote?: boolean }>()
-const emit = defineEmits<{ close: [], pick: [hostId: string], remote: [] }>()
+const emit = defineEmits<{ close: [], pick: [hostId: string], remote: [], ssh: [host: SshHost] }>()
 const ssh = useSshStore()
 const query = ref('')
-const connecting = ref<SshHost>()
 const shown = computed<SshHost[]>(() => ssh.hosts.filter(h => `${h.name} ${h.destination}`.toLowerCase().includes(query.value.trim().toLowerCase())))
 const shownAgentHosts = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -132,7 +131,7 @@ function pickLocal() {
     :checked="ssh.host?.hostId === h.id"
     :highlight="ssh.host?.hostId === h.id"
     icon="terminal"
-    @click="ssh.host?.hostId === h.id ? emit('close') : connecting = h"
+    @click="ssh.host?.hostId === h.id ? emit('close') : emit('ssh', h)"
   >
     <span class="min-w-0 truncate">{{ h.name || h.destination }}</span>
   </UiMenuItem>
@@ -142,9 +141,4 @@ function pickLocal() {
   >
     {{ tt('Add an SSH host…') }}
   </UiMenuItem>
-  <SshConnectModal
-    v-if="connecting"
-    :host="connecting"
-    @close="connecting = undefined"
-  />
 </template>
