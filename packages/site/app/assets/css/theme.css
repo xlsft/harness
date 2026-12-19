@@ -40,33 +40,10 @@
     font-size: 350px;
     font-weight: 650;
     letter-spacing: -0.038em;
-  }
-}
-
-@utility collaborators {
-  @apply pointer-events-none absolute inset-x-0 bottom-0 top-1/5 select-none;
-  & > span {
-    @apply absolute inset-y-0 border-r-2 sm:border-r-3;
-    left: calc(100% / 7);
-    width: calc(200% / 7);
-    background: color-mix(in srgb, currentColor 18%, transparent);
     @media (prefers-reduced-motion: no-preference) {
-      animation: select-letters 8s cubic-bezier(.22,.8,.3,1) infinite;
-    }
-    &:last-child {
-      left: calc(500% / 7);
-      animation-delay: -4s;
-    }
-    & > span {
-      @apply absolute -right-0.5 bottom-full text-white px-2 py-1 text-xs font-medium sm:-right-0.75 sm:px-4 sm:py-2 sm:text-base;
+      fill: url(#hero-ink);
     }
   }
-}
-
-@keyframes select-letters {
-  0%, 10%, 90%, 100% { width: 0; }
-  17%, 27%, 78% { width: calc(100% / 7); }
-  36%, 70% { width: calc(200% / 7); }
 }
 
 @utility demo-title {

@@ -4,15 +4,22 @@ const { tt } = useLanguage()
 
 <template>
   <section class="gutter relative pt-18 pb-12 lg:pt-20 lg:pb-16">
-    <div class="word relative">
+    <div class="word select-none">
       <h1 class="sr-only">Harness</h1>
       <svg aria-hidden="true" viewBox="0 0 1200 290" class="block w-full overflow-visible" fill="currentColor">
+        <linearGradient id="hero-ink" gradientUnits="userSpaceOnUse" x1="0" y1="290" x2="150" y2="440">
+          <stop stop-color="var(--color-ink)" />
+          <stop stop-color="var(--color-azure)" />
+          <stop offset=".2" stop-color="var(--color-azure)" />
+          <stop offset=".2" stop-color="var(--color-ink)" />
+          <stop offset=".35" stop-color="var(--color-ink)" />
+          <stop offset=".35" stop-color="var(--color-azure)" />
+          <stop offset="1" stop-color="var(--color-azure)" />
+          <stop offset="1" stop-color="var(--color-ink)" />
+          <animateTransform attributeName="gradientTransform" type="translate" values="-600 0;650 0;650 0;1200 0;1200 0" keyTimes="0;.32;.58;.72;1" dur="5s" repeatCount="indefinite" />
+        </linearGradient>
         <text x="-7" y="265" textLength="1200" lengthAdjust="spacingAndGlyphs">harness</text>
       </svg>
-      <div aria-hidden="true" class="collaborators">
-        <span class="text-azure *:bg-azure"><span>Mia</span></span>
-        <span class="text-violet-600 *:bg-violet-600"><span>Alex</span></span>
-      </div>
     </div>
     <div class="mt-9 flex flex-col gap-7 lg:mt-12 xl:flex-row xl:items-end xl:justify-between">
       <div>
