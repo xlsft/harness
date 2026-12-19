@@ -12,6 +12,7 @@ import { isInterruptMarker, RAN_PREFIX, taskMessage } from '~/lib/session/delive
 
 const props = withDefaults(defineProps<{
   text: string
+  commands?: ReadonlySet<string>
   attachments?: Attachment[]
   queued?: boolean
   pending?: boolean
@@ -46,7 +47,8 @@ const fromPlugin = computed(() => fromVisual.value ? '' : props.text.match(FROM_
 type Part = { t: string, kind: 'text' | 'command' | 'mention' }
 function partsOf(body: string): Part[] {
   const parts: Part[] = []
-  const command = resolveSlashCommand(body)
+  const token = resolveSlashCommand(body)
+  const command = token && props.commands?.has(token) ? token : ''
   if (command) parts.push({ t: command, kind: 'command' })
   const re = /@[\w./-]+/g
   let last = command.length

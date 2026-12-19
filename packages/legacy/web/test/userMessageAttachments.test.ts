@@ -26,7 +26,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function show(props: { text?: string, attachments?: (typeof image | typeof document)[], queued?: boolean, pending?: boolean }) {
+function show(props: { text?: string, commands?: ReadonlySet<string>, attachments?: (typeof image | typeof document)[], queued?: boolean, pending?: boolean }) {
   wrapper = mount(TranscriptMessageUser, {
     props: { text: '', ...props },
     global: {
@@ -49,8 +49,14 @@ it.each([{}, { queued: true }, { pending: true }])('renders absolute paths liter
   expect(box.find('.border-accent').exists()).toBe(false)
 })
 
+it.each(['/tmp', '/Users', '/unlisted text'])('requires an exact catalog match for %s', (text) => {
+  const box = show({ text, commands: new Set(['/help', '/user']) })
+  expect(box.find('.border-accent').exists()).toBe(false)
+  expect(box.text()).toContain(text)
+})
+
 it('highlights the complete command with a path argument', () => {
-  const box = show({ text: '/fe:test /Users/xlsft/Projects' })
+  const box = show({ text: '/fe:test /Users/xlsft/Projects', commands: new Set(['/fe:test']) })
   expect(box.get('.border-accent').text()).toBe('/fe:test')
 })
 

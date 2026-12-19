@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Transcript (Main.dc.html): bottom-anchored column (column-reverse keeps it pinned to the newest item),
 // 790px max, 15px between items. Parallel tool calls of one message collapse into a ToolGroup.
+import { resolveSlashCommand } from '~/lib/session/slashCommands'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { isBusyStatus } from '~/lib/session/turnState'
 import { useTranscriptActions } from '~/composables/transcript/useTranscriptActions'
@@ -17,6 +18,22 @@ provide('md-session-id', computed(() => props.session.meta.id))
 // Messages not read by the agent yet: handed to the client (sending, sent), in the client's queue, then in this
 // browser's queue (lib/session/delivery.ts).
 const queued = computed(() => pendingMessages(props.session, store.outbox[props.session.meta.id]))
+// A single folder such as /tmp is syntactically a command. Consult the
+// session catalog only for transcripts with a possible command.
+const commandCandidate = computed<string>(() => {
+  for (const item of props.session.items) {
+    if (item.kind !== 'user') continue
+    const token = resolveSlashCommand(item.text.trimStart())
+    if (token) return token
+  }
+  for (const item of queued.value) {
+    const token = resolveSlashCommand(item.text.trimStart())
+    if (token) return token
+  }
+  return ''
+})
+const menu = useSlashMenu(() => ({ sessionId: props.session.meta.id }), () => commandCandidate.value)
+const commands = computed(() => new Set(menu.value.map(option => option.label)))
 const waiting = computed(() => queued.value.filter(q => isWaiting(q.delivery)).length)
 const working = computed(() => props.session.meta.status === 'working')
 const now = useNow()
@@ -145,6 +162,7 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
               class="group/msg flex flex-col gap-1"
             >
               <TranscriptMessageUser
+                :commands="commands"
                 :text="b.item.text"
                 :attachments="b.item.attachments"
               />
@@ -330,6 +348,7 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
           :data-pending="q.delivery"
         >
           <TranscriptMessageUser
+            :commands="commands"
             :text="q.text"
             :attachments="q.attachments"
             :queued="isWaiting(q.delivery)"

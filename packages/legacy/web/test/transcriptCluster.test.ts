@@ -30,6 +30,7 @@ beforeEach(() => {
   vi.stubGlobal('useNow', () => ref(Date.now()))
   vi.stubGlobal('useState', (key: string, init: () => unknown) => ref(init()))
   vi.stubGlobal('usePickerRequest', () => ref(''))
+  vi.stubGlobal('useSlashMenu', () => ref([]))
   vi.stubGlobal('useRoute', () => ({ query: {}, path: '/' }))
   vi.stubGlobal('usePanes', () => ({ openPane: vi.fn() }))
   vi.stubGlobal('useToast', () => ({ add: vi.fn() }))
