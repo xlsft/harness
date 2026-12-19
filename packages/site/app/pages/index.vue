@@ -14,8 +14,8 @@ useSeoMeta({
       <HomeHero />
       <HomeWorkspace />
       <HomeModels />
-      <HomeTeams />
       <HomeInstall />
+      <HomeTeams />
     </main>
     <footer class="gutter flex flex-wrap items-center justify-between gap-4 border-t border-line py-8 text-sm text-mutedcopy">
       <a class="nav" href="https://cv.xlsft.com/en/projects/harness">© xlsft</a>

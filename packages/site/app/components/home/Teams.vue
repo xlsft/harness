@@ -3,7 +3,7 @@ const { tt } = useLanguage()
 </script>
 
 <template>
-  <section id="teams" class="grid border-y border-line lg:grid-cols-2">
+  <section id="teams" class="grid lg:grid-cols-2">
     <div class="gutter flex flex-col items-start justify-center gap-5 py-12">
       <h2 class="section-title">{{ tt('One server for the whole team.') }}</h2>
       <p class="max-w-xl leading-relaxed text-mutedcopy">
