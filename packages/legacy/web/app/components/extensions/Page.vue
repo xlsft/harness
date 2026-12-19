@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { watch } from 'vue'
+import { useConnectionStore } from '~/stores/connection.store'
 import { errorText } from '~/lib/error'
 import { storeToRefs } from 'pinia'
 import { useExtensionFolder } from '~/composables/extensions/useExtensionFolder'
@@ -34,6 +36,16 @@ const addOption = ref<ConnectorOption | null>(null)
 const { cwd, openFolder } = useExtensionFolder(store.cwd, () => {
   addMode.value = 'folder'
 })
+
+const connection = useConnectionStore()
+watch(() => connection.version, () => {
+  cwd.value = ''
+  detail.value = null
+  addMode.value = null
+  addOption.value = null
+  info.value = undefined
+  managing.value = undefined
+}, { flush: 'sync' })
 
 const { skills, plugins, connectors } = storeToRefs(store)
 const {
