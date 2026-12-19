@@ -186,6 +186,7 @@ const MOCK_BRANCHES = [
 export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
   private subscription?: boolean
+  private plan?: string
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
     registerAccount(router, () => this.account())
     registerFiles(router, () => this.files())
@@ -209,6 +210,22 @@ export class MockTransport implements SessionTransport {
     registerMcp(router, () => this.mcp())
     registerEnvironment(router, () => this.environment())
     registerExtensions(router, () => this.extensions())
+    router.rpc(AgentService.method.listSubscriptions, () => ({
+      providers: ['kimi-code-global', 'huggingface'].map(id => ({
+        id, name: id, connected: this.plan === id, oauth: id === 'huggingface', keyUrl: 'https://example.com/keys'
+      }))
+    }))
+    router.rpc(AgentService.method.connectSubscription, ({ providerId, apiKey }) => {
+      if (!apiKey) throw new Error('Missing key')
+      this.plan = providerId
+      return (async function* () {
+        yield { connected: true }
+      })()
+    })
+    router.rpc(AgentService.method.disconnectSubscription, () => {
+      this.plan = undefined
+      return {}
+    })
     router.rpc(AgentService.method.getChatGptSubscription, () => ({ connected: this.subscription }))
     router.rpc(AgentService.method.connectChatGpt, () => {
       this.subscription = true
@@ -446,6 +463,7 @@ export class MockTransport implements SessionTransport {
 
   async listModels() {
     const models = [...MODELS, ...this.localModels().pickerModels()]
+    if (this.plan) models.push({ id: `local:${this.plan}/test`, provider: this.plan, contextWindow: 8192, price: '', local: true })
     if (this.subscription) models.push({ id: 'local:chatgpt/test', provider: 'ChatGPT', contextWindow: 8192, price: '', local: true })
     return models
   }

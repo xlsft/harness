@@ -1,3 +1,5 @@
+import type { MessageInitShape } from '@bufbuild/protobuf'
+import type { ConnectSubscriptionRequestSchema } from '~/gen/harness/agent/v1/localmodels_pb'
 import { defineStore } from 'pinia'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { useSessionClient } from '~/lib/session/client'
@@ -8,6 +10,29 @@ export const useSubscriptionStore = defineStore('subscription', () => {
   const { client, session } = useSessionClient()
 
   const methods = {
+    list(signal: AbortSignal) {
+      return client().rpc(AgentService).listSubscriptions({}, { signal })
+    },
+    async add(request: MessageInitShape<typeof ConnectSubscriptionRequestSchema>, signal: AbortSignal, onAuthorize: (url: string) => void) {
+      const source = client()
+      for await (const event of source.rpc(AgentService).connectSubscription(request, { signal })) {
+        if (signal.aborted || source !== session.transport) return
+        if (event.connected) {
+          await session.refreshModels({ reconcile: false })
+          return
+        }
+        const url = new URL(event.authorizationUrl)
+        if (request.providerId !== 'huggingface' || url.origin !== 'https://huggingface.co' || url.pathname !== '/oauth/authorize') throw new Error('Invalid authorization URL')
+        onAuthorize(url.href)
+        await openExternal(url.href)
+      }
+      throw new Error('Subscription connection ended early')
+    },
+    async remove(providerId: string, signal: AbortSignal) {
+      const source = client()
+      await source.rpc(AgentService).disconnectSubscription({ providerId }, { signal })
+      if (!signal.aborted && source === session.transport) await session.refreshModels({ reconcile: false })
+    },
     read(signal: AbortSignal) {
       return client().rpc(AgentService).getChatGptSubscription({}, { signal })
     },

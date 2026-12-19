@@ -25,6 +25,7 @@ defineSlots<{
 
 const store = useProvidersStore()
 const state = ref<{
+  agent?: string
   tab?: 'api' | 'subscriptions' | 'local' | 'acp'
   error?: string
   adding?: boolean
@@ -200,11 +201,17 @@ const available = computed<PresetView[]>(() => {
             :tabs="tabs"
             :label="tt('Provider type')"
             class="overflow-x-auto px-5 pt-4"
-            @update:model-value="state.tab = $event"
+            @update:model-value="state.agent = undefined; state.tab = $event"
           />
-          <SettingsModelsSubscriptions v-if="device && state.tab === 'subscriptions'" />
+          <SettingsModelsSubscriptions
+            v-if="device && state.tab === 'subscriptions'"
+            @copilot="state.agent = 'github-copilot-cli'; state.tab = 'acp'"
+          />
           <SettingsModelsLocal v-else-if="device && state.tab === 'local'" />
-          <SettingsModelsAcp v-else-if="device && state.tab === 'acp'" />
+          <SettingsModelsAcp
+            v-else-if="device && state.tab === 'acp'"
+            :agent-id="state.agent"
+          />
           <template v-else>
             <SettingsProviderFilter
               v-model="state.query"
