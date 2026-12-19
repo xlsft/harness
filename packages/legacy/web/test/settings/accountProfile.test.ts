@@ -40,6 +40,7 @@ async function mountProfile() {
       components: { UiInput, UiButton },
       stubs: {
         UiMenu: { template: '<div><slot name="trigger" /></div>' },
+        UiSettingsSelect: { name: 'Language', props: ['options', 'modelValue'], emits: ['update:modelValue'], template: '<div />' },
         UiMenuItem: true, UiAvatar: true, UiIcon: true, UiGroupChip: true,
         UiSettingsRow: { template: '<div><slot /></div>' }, SettingsAccountMfa: true, SettingsAccountPassword: { name: 'Password', emits: ['changed'], template: '<div />' }
       }
@@ -223,5 +224,36 @@ it('recovers a failed desktop sign-out after confirmation', async () => {
   } finally {
     mode.mockRestore()
     logout.mockRestore()
+  }
+})
+
+it('offers the device language in the desktop account only', async () => {
+  const mode = vi.spyOn(desktop, 'isDesktop').mockReturnValue(false)
+  try {
+    const { wrapper } = await mountProfile()
+    expect(wrapper.findComponent({ name: 'Language' }).exists()).toBe(false)
+    await wrapper.setData({ open: false })
+    mode.mockReturnValue(true)
+    await wrapper.setData({ open: true })
+    const language = wrapper.getComponent({ name: 'Language' })
+    expect(language.props('modelValue')).toBe('en')
+    expect(language.props('options')).toEqual([
+      { value: 'en', label: 'English' },
+      { value: 'ru', label: 'Русский' },
+      { value: 'zh-Hans', label: '简体中文' }
+    ])
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+    try {
+      language.vm.$emit('update:modelValue', 'en')
+      expect(reload).not.toHaveBeenCalled()
+      language.vm.$emit('update:modelValue', 'ru')
+      expect(localStorage.getItem('harness-locale')).toBe('ru')
+      expect(reload).toHaveBeenCalledOnce()
+    } finally {
+      localStorage.removeItem('harness-locale')
+      reload.mockRestore()
+    }
+  } finally {
+    mode.mockRestore()
   }
 })

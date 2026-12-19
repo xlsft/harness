@@ -23,7 +23,7 @@ export function createSettings() {
   const sections = [
     {
       key: 'account', label: tt('Account'), icon: 'lock', group: 'you', web: true,
-      keywords: 'sign out server user'
+      keywords: `sign out server user language locale ${tt('Language')}`
     },
     {
       key: 'usage', label: tt('Usage'), icon: 'chart', group: 'you', web: true,

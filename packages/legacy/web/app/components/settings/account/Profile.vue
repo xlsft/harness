@@ -7,11 +7,13 @@ import { useAccountSession } from '~/composables/account/useAccountSession'
 import { formatAccountActivity, formatAccountDate } from '~/lib/account/time'
 import { User_Role, UserSource } from '~/gen/harness/auth/v1/auth_pb'
 import { AVATAR_TYPES, resolveAvatar } from '~/lib/account/avatar'
+import { availableLocales, chooseLocale, currentLocale } from '~~/modules/locales/runtime'
 import { avatarColor } from '~~/modules/ui/utils/avatarColor'
 
-const ROLE_NAME: Partial<Record<User_Role, string>> = { [User_Role.ADMIN]: 'Admin', [User_Role.AUDITOR]: 'Auditor', [User_Role.BILLING]: 'Billing' }
+const ROLE_NAME: Partial<Record<User_Role, string>> = { [User_Role.ADMIN]: tt('Admin'), [User_Role.AUDITOR]: tt('Auditor'), [User_Role.BILLING]: tt('Billing') }
 
 const store = useSessionStore()
+const toast = useToast()
 const { desktop, host, signOut } = useAccountSession()
 const recovery = useRecoveryStore()
 const { pending: signingOut, error: signOutError, submit: leave } = useFormSubmission(async () => {
@@ -33,18 +35,25 @@ const { devices, devicesError, loadDevices, revoke, revoking, confirming } = use
 const picker = ref<HTMLInputElement | null>(null)
 
 const SIGN_IN = {
-  [UserSource.LOCAL]: { label: 'Password', description: tt('A password stored on this server.') },
-  [UserSource.LDAP]: { label: 'LDAP', description: 'The directory (LDAP) manages your name and password.' },
-  [UserSource.SSO]: { label: 'SSO', description: 'Your identity provider manages your name and password.' },
+  [UserSource.LOCAL]: { label: tt('Password'), description: tt('A password stored on this server.') },
+  [UserSource.LDAP]: { label: 'LDAP', description: tt('The directory (LDAP) manages your name and password.') },
+  [UserSource.SSO]: { label: 'SSO', description: tt('Your identity provider manages your name and password.') },
   [UserSource.SCIM]: { label: 'SSO', description: tt('Provisioned by your organization. You sign in through SSO.') },
   [UserSource.UNSPECIFIED]: undefined
 }
 
-function pickAvatar(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  if (file) return changeAvatar(file)
+const methods = {
+  pickLocale(value: string) {
+    if (value === currentLocale()) return
+    if (chooseLocale(value)) return window.location.reload()
+    toast.add({ title: tt('Could not save the language on this device.'), color: 'error' })
+  },
+  pickAvatar(event: Event) {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (file) return changeAvatar(file)
+  }
 }
 
 const displayName = computed<string>(() => profile.value?.name || profile.value?.username || store.userEmail)
@@ -57,7 +66,7 @@ const signIn = computed<typeof SIGN_IN[UserSource.LOCAL]>(() => SIGN_IN[profile.
     {{ tt('Account') }}
   </h2>
   <p class="set-sub">
-    {{ tt('Manage your profile, sign-in methods and devices on {0}.', [host || 'this server']) }}
+    {{ tt('Manage your profile, sign-in methods and devices on {0}.', [host || tt('this server')]) }}
   </p>
   <p
     v-if="error"
@@ -97,7 +106,7 @@ const signIn = computed<typeof SIGN_IN[UserSource.LOCAL]>(() => SIGN_IN[profile.
       type="file"
       :accept="AVATAR_TYPES.join(',')"
       class="hidden"
-      @change="pickAvatar"
+      @change="methods.pickAvatar"
     >
     <div class="flex min-w-0 flex-1 flex-col gap-1">
       <div
@@ -180,6 +189,14 @@ const signIn = computed<typeof SIGN_IN[UserSource.LOCAL]>(() => SIGN_IN[profile.
       {{ tt('Remove picture') }}
     </UiButton>
   </div>
+  <UiSettingsSelect
+    v-if="desktop"
+    :label="tt('Language')"
+    :description="tt('Changing the language reloads the app on this device.')"
+    :model-value="currentLocale()"
+    :options="availableLocales()"
+    @update:model-value="methods.pickLocale"
+  />
   <UiSettingsRow
     :label="tt('Signs in with')"
     :description="signIn.description"

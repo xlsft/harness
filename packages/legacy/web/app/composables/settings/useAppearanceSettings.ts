@@ -1,13 +1,13 @@
 import { computed } from 'vue'
 import { useAppearance } from './useAppearance'
 import { CODE_SIZE_DEFAULT, DEFAULT_MATH_FONT, MATH_FONTS, MATH_FONT_LABELS, UI_SIZE_DEFAULT, isMathFont, resolveThemeFont, themeById } from '~/themes'
-import { availableLocales, chooseLocale, currentLocale, tt } from '~~/modules/locales/runtime'
+import { tt } from '~~/modules/locales/runtime'
 
 function sizeOptions(sizes: number[], defaultSize?: number) {
   return sizes.map(n => ({ value: String(n), label: `${n} px`, hint: n === defaultSize ? 'default' : undefined }))
 }
 
-/** @returns Appearance controls, light and dark previews and browser-local import and language actions. */
+/** @returns Appearance controls, light and dark previews. */
 export function useAppearanceSettings() {
   const settings = useAppearance()
   const { appearance, theme, themes, setSizes } = settings
@@ -59,14 +59,9 @@ export function useAppearanceSettings() {
     if (value !== appearance.value[key]) setSizes({ [key]: value })
   }
 
-  function pickLocale(value: string) {
-    chooseLocale(value)
-    window.location.reload()
-  }
-
   return {
     appearance,
     mode, uiSize: sizeField('uiSize'), codeSize: sizeField('codeSize'), uiSizes, codeSizes, mathFont, mathOptions,
-    fontFields, saveFont, previews, locales: availableLocales(), locale: currentLocale(), pickLocale
+    fontFields, saveFont, previews
   }
 }

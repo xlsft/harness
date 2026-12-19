@@ -4,7 +4,7 @@ import { CODE_SIZE_DEFAULT } from '~/themes'
 
 const {
   appearance, mode, uiSize, codeSize,
-  uiSizes, codeSizes, mathFont, mathOptions, fontFields, saveFont, previews, locales, locale, pickLocale
+  uiSizes, codeSizes, mathFont, mathOptions, fontFields, saveFont, previews
 } = useAppearanceSettings()
 const screenReader = useScreenReader()
 const access = useAccess()
@@ -52,20 +52,13 @@ const MODES = [
         {{ tt('Accessibility') }}
       </h2>
       <p class="set-sub">
-        {{ tt('Choose your language and screen reader preferences. Color-blind themes are available above.') }}
+        {{ tt('Choose your screen reader preferences. Color-blind themes are available above.') }}
       </p>
       <UiSettingsToggle
         :label="tt('Screen reader mode')"
         :description="tt('Says when the agent starts, finishes or needs you, and reads its answers; takes away motion and decoration. For this browser.')"
         :model-value="screenReader.enabled.value"
         @update:model-value="screenReader.set"
-      />
-      <UiSettingsSelect
-        v-if="locales.length > 1"
-        :label="tt('Language')"
-        :model-value="locale"
-        :options="locales"
-        @update:model-value="pickLocale"
       />
 
       <h2 class="set-h mt-8">
