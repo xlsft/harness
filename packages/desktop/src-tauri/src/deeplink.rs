@@ -3,6 +3,7 @@
 //! the UI says above it. Every part of a link is checked here, before the UI hears of it; a link that doesn't pass is
 //! dropped whole.
 //!
+//!   harness://focus                                 foreground the current window without navigation
 //!   harness://session/<id>                          open a session
 //!   harness://new?prompt=<text>&folder=<abs path>   the new-session screen with a draft (both optional)
 //!   harness://settings/<section>                    a section of Settings
@@ -183,12 +184,22 @@ fn percent_decode(s: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-/// Queues the links that pass and tells the UI there is something to take.
+// OAuth returns must not navigate away from the in-flight subscription dialog.
+fn is_focus_link(url: &str) -> bool {
+    matches!(url, "harness://focus" | "harness://focus/")
+}
+
+/// Queues navigation links and handles focus-only requests in the shell.
 pub fn receive(app: &AppHandle, urls: impl IntoIterator<Item = String>) {
     let links = app.state::<Links>();
     let mut queue = links.0.lock().unwrap();
     let before = queue.len();
+    let mut focus = false;
     for url in urls {
+        if is_focus_link(&url) {
+            focus = true;
+            continue;
+        }
         if let Some(link) = parse(&url, |p| p.is_dir()) {
             if queue.len() < MAX_QUEUE {
                 queue.push(link);
@@ -199,7 +210,10 @@ pub fn receive(app: &AppHandle, urls: impl IntoIterator<Item = String>) {
     drop(queue);
     if added {
         let _ = app.emit("deep-link", ());
+    }
+    if added || focus {
         if let Some(w) = app.get_webview_window("main") {
+            let _ = w.show();
             let _ = w.unminimize();
             let _ = w.set_focus();
         }
@@ -226,6 +240,22 @@ mod tests {
             folder: folder.into(),
             folder_dropped: dropped,
         })
+    }
+
+    #[test]
+    fn focus_only() {
+        for url in ["harness://focus", "harness://focus/"] {
+            assert!(is_focus_link(url));
+            assert_eq!(parse(url, dirs), None);
+        }
+        for url in [
+            "harness://focus?code=test",
+            "harness://focus#token",
+            "harness://focus/path",
+            "https://focus",
+        ] {
+            assert!(!is_focus_link(url));
+        }
     }
 
     #[test]
