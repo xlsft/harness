@@ -197,9 +197,33 @@ describe('session draft delivery', () => {
     expect(store.send).toHaveBeenLastCalledWith('s-proto', 'first', [])
   })
 
+  it('keeps independent retries without dispatching the next failure on double click', async () => {
+    store.send = vi.fn().mockRejectedValueOnce(new Error('one')).mockRejectedValueOnce(new Error('two'))
+    await mountComposer()
+    const box = wrapper!.getComponent(BoxStub)
+    for (const text of ['first', 'second']) {
+      box.vm.$emit('update:text', text)
+      box.vm.$emit('submit')
+      await flushPromises()
+    }
+    box.vm.$emit('retry')
+    box.vm.$emit('retry')
+    await flushPromises()
+    expect(store.send).toHaveBeenCalledTimes(3)
+    expect(store.send).toHaveBeenLastCalledWith('s-proto', 'first', [])
+    expect(box.props('text')).toBe('second')
+    box.vm.$emit('retry')
+    await flushPromises()
+    expect(store.send).toHaveBeenLastCalledWith('s-proto', 'second', [])
+    expect(box.props('text')).toBe('')
+    expect(box.props('error')).toBe(false)
+  })
+
   it('does not dispatch an attachment to a replacement connection', async () => {
     const pending = Promise.withResolvers<ArrayBuffer>()
     const file = new File(['a'], 'a.txt', { type: 'text/plain' })
+    store.account = { server: 'https://example.test' }
+    store.userEmail = 'me@example.test'
     const read = vi.spyOn(file, 'arrayBuffer').mockReturnValue(pending.promise)
     store.send = vi.fn()
     await mountComposer()
@@ -211,6 +235,7 @@ describe('session draft delivery', () => {
     pending.resolve(new ArrayBuffer(1))
     await flushPromises()
     expect(store.send).not.toHaveBeenCalled()
+    expect(box.props('files')).toMatchObject([{ name: 'a.txt' }])
     expect(box.props('error')).toBe(false)
   })
 })

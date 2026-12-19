@@ -158,7 +158,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 
 ## Delivery and recovery
 
-- [ ] **Multiple failed submissions** — The composer offers one retry slot. Should it keep all failures and recover attachments when a reconnect interrupts file reads?
+- [x] **Multiple failed submissions** — Independent failures keep separate manual retries with a preview and count. Interrupted file reads restore the draft only for the same account and session, without sending it.
 - [x] **Missing artifact previews** — Allow manual retry after a failed preview without creating an automatic capture loop. Covered by artifactsPage.test.ts.
 - [x] **Skill removal without a handler** — Match the list and hide the removal action when neither a command nor an external installation is available.
 
