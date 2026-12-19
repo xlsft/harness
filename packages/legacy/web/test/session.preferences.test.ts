@@ -1,5 +1,6 @@
 import { createPinia } from 'pinia'
 import { expect, it, vi } from 'vitest'
+import { useRecoveryStore } from '~/stores/recovery.store'
 import { useSessionStore } from '~/stores/session.store'
 import { MockTransport } from '~~/test/fixtures/transport'
 
@@ -144,5 +145,32 @@ it('ignores a remote start refusal from a previous connection', async () => {
   save.reject(new Error('refused'))
   await expect(pending).rejects.toThrow('refused')
   expect(store.deviceSettings.allowRemoteStarts).toBe(true)
+  store.$dispose()
+})
+
+it('recognizes a saved device change after a lost response without a duplicate write', async () => {
+  const { store, client } = setup()
+  const save = client.updateDeviceSettings.bind(client)
+  const update = vi.spyOn(client, 'updateDeviceSettings').mockImplementationOnce(async (patch) => {
+    await save(patch)
+    throw new Error('connection lost')
+  })
+  await store.updateDeviceSettings({ notifications: false })
+  expect(update).toHaveBeenCalledOnce()
+  expect(store.deviceSettings.notifications).toBe(false)
+  store.$dispose()
+})
+
+it('restores the confirmed preference and resends only after confirmation', async () => {
+  const { store, client } = setup()
+  const recovery = useRecoveryStore()
+  const update = vi.spyOn(client, 'updateDeviceSettings').mockRejectedValueOnce(new Error('offline'))
+  const pending = store.updateDeviceSettings({ notifications: false })
+  await vi.waitFor(() => expect(recovery.active?.explanation).toContain('Notifications'))
+  expect(store.deviceSettings.notifications).toBe(true)
+  await recovery.confirm()
+  await pending
+  expect(update).toHaveBeenCalledTimes(2)
+  expect(store.deviceSettings.notifications).toBe(false)
   store.$dispose()
 })
