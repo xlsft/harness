@@ -33,7 +33,7 @@ test('all four connection methods are visible together', () => {
 test('the cloud diagram has no interactive controls', () => {
   const cloud = page.split('id="example-session"')[1].split('id="example-remote"')[0]
   assert.doesNotMatch(cloud, /<button|aria-pressed|tabindex=/)
-  assert.equal(cloud.match(/viewBox="0 0 600 44"/gi)?.length, 2)
+  assert.equal(cloud.match(/<path d="M(?:0|210) /g)?.length, 8)
 })
 
 test('Ask Agent is a passive annotation on the report', () => {

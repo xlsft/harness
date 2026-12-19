@@ -76,16 +76,51 @@
 }
 
 @keyframes cloud-signal {
-  from { stroke-dashoffset: 10; }
-  to { stroke-dashoffset: -100; }
+  0% { stroke-dashoffset: 16; }
+  100% { stroke-dashoffset: -100; }
 }
 
-@utility cloud-pulse {
-  stroke-dasharray: 10 110;
-  stroke-dashoffset: 10;
+@keyframes cloud-route {
+  0% { stroke-dashoffset: 100; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@keyframes cloud-server {
+  0%, 30%, 60%, 100% { scale: 1; }
+  39% { scale: .91; }
+  45% { scale: 1.08; background: var(--color-blue-400); }
+}
+
+@keyframes cloud-activity {
+  0%, 100% { transform: scaleY(.12); }
+  25% { transform: scaleY(.5); }
+  46% { transform: scaleY(.25); }
+  68% { transform: scaleY(1); }
+}
+
+@utility cloud-map {
+  background-image: radial-gradient(#ffffff12 1px, transparent 1px);
+  background-size: 16px 16px;
+  & .cloud-outbound { --delay: 1.1s; }
   @media (prefers-reduced-motion: no-preference) {
-    animation: cloud-signal 1.2s ease-in-out both;
-    &.cloud-outbound { animation-delay: 1.2s; }
+    .demo-scene:not([inert]) & {
+      & .cloud-hub { animation: cloud-server 2.4s ease-in-out; }
+      & .cloud-trace {
+        stroke-dasharray: 100;
+        animation: cloud-route .92s var(--delay, 0s) ease-in-out both;
+      }
+      & .cloud-pulse {
+        stroke-dasharray: 16 100;
+        animation: cloud-signal 1s var(--delay, 0s) ease-in-out both;
+      }
+      & .cloud-meter > span {
+        animation: cloud-activity .72s 1.55s ease-in-out infinite;
+        &:nth-child(2n) { animation-duration: .51s; }
+        &:nth-child(3n) { animation-delay: 1.68s; }
+        &:nth-child(5n) { animation-duration: .32s; }
+        &:nth-child(7n) { animation-delay: 1.8s; }
+      }
+    }
   }
 }
 
