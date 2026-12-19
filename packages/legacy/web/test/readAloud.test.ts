@@ -28,6 +28,22 @@ afterEach(() => {
 })
 
 describe('read aloud cancellation', () => {
+  it('keeps previews from interrupting a loading or speaking message', async () => {
+    const reader = useReadAloud()
+    speech.getSettings.mockResolvedValue({ tts: { providerId: 'browser' } })
+    const reading = reader.toggle('turn', 'Answer')
+    expect(reader.previewBlocked.value).toBe(true)
+    await reader.preview('Preview')
+    await reading
+    await reader.preview('Preview')
+    expect(speak).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: 'Answer' }))
+    reader.stop()
+    await reader.preview('Preview')
+    expect(reader.previewing.value).toBe(true)
+    await reader.preview('Preview')
+    expect(reader.previewing.value).toBe(false)
+  })
+
   it('does not start synthesis if stopped while provider settings were loading', async () => {
     const reader = useReadAloud()
     const settings = Promise.withResolvers<unknown>()

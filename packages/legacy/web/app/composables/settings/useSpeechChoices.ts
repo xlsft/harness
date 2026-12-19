@@ -1,6 +1,4 @@
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { errorText } from '~/lib/error'
-import { createSpeechPlayer } from '~/lib/speech/player'
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { BROWSER_SPEECH_PROVIDER, type SpeechKindName, type SpeechModelView, type SpeechProviderView, type SpeechSettings, type SpeechSettingsPatch, type SpeechVoiceView } from '~/lib/speech/types'
 import { tt } from '~~/modules/locales/runtime'
 import type { useSpeechProviders } from './useSpeechProviders'
@@ -143,31 +141,13 @@ export function useSpeechChoices(props: {
     return rows
   })
 
-  const previewing = ref<boolean>(false)
-  const player = createSpeechPlayer()
-  async function preview() {
-    if (previewing.value) {
-      player.stop()
-      previewing.value = false
-      return
-    }
-    previewing.value = true
-    try {
-      if (effective.value.providerId === BROWSER_SPEECH_PROVIDER) {
-        void useReadAloud().toggle('speech-preview', SPEECH_PREVIEW_TEXT)
-        previewing.value = false
-        return
-      }
-      const handle = speechStore.synthesize(SPEECH_PREVIEW_TEXT, { plainText: true })
-      await player.play(handle, () => {
-        previewing.value = false
-      })
-    } catch (e) {
-      previewing.value = false
-      emit('error', errorText(e))
-    }
+  const reader = useReadAloud()
+  function preview() {
+    return reader.preview(SPEECH_PREVIEW_TEXT)
   }
-  onBeforeUnmount(player.stop)
+  onBeforeUnmount(() => {
+    if (reader.previewing.value) reader.stop()
+  })
 
-  return { stt, provider, fields, select, preview, previewing }
+  return { stt, provider, fields, select, preview, previewing: reader.previewing, previewBlocked: reader.previewBlocked }
 }

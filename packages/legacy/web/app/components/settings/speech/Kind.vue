@@ -18,7 +18,7 @@ const { groups, providerRows, draft, keys, models: modelActions } = useSpeechPro
   failure.value = message ?? ''
   emit('error', failure.value)
 })
-const { stt, provider, fields, select, preview, previewing } = useSpeechChoices(props, groups, emit)
+const { stt, provider, fields, select, preview, previewing, previewBlocked } = useSpeechChoices(props, groups, emit)
 
 const picking = ref(false)
 const selected = ref<string>()
@@ -115,7 +115,7 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
       >
         <UiButton
           size="md"
-          :disabled="!provider.available"
+          :disabled="!provider.available || previewBlocked"
           @click="preview"
         >
           <UiIcon
@@ -228,6 +228,7 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
           <UiButton
             size="md"
             class="self-end"
+            :disabled="previewBlocked"
             @click="preview"
           >
             <UiIcon

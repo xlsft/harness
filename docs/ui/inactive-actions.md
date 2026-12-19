@@ -107,7 +107,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Refused manual model addition** — The model editor retains failed identifiers and edits made during submission. See [provider model tests](../../packages/legacy/web/test/settings/providerModels.test.ts).
 - [ ] **Remote defaults during unrelated saves** — [Remote](../../packages/legacy/web/app/components/settings/hosts/Remote.vue) now preserves the local destination when chat identities refresh. Decide how to surface a conflicting default changed by another client.
 - [x] **ACP agent removal** — Require the installed agent name and keep the action locked during changes.
-- [ ] **Preview during narration** — [Speech](../../packages/legacy/web/app/components/settings/speech/Kind.vue) uses separate audio for some previews and shares the browser speech engine for others. Decide whether to interrupt active reading or disable preview while reading.
+- [x] **Preview during narration** — Use shared playback and disable previews while a message is loading or playing. Covered by readAloud.test.ts.
 - [x] **Hook list after saving** — Keep the confirmed switch if the list refresh fails. Offer to reload the list without resending the write. Covered by settings/session.test.ts.
 - [x] **Rapid sandbox changes** — Lock the sandbox controls during a write and recover from a rejected update. Covered by settings/session.test.ts.
 - [x] **Audit export on server change** — Discard results for a previous server before downloading. Covered by auditLog.test.ts.

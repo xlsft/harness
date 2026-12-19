@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { createSpeechPlayer } from '~/lib/speech/player'
 import { errorText } from '~/lib/error'
 import { useSpeechStore } from '~/stores/speech.store'
@@ -12,6 +12,7 @@ import { BROWSER_SPEECH_PROVIDER } from '~/lib/speech/types'
 let playbackVersion = 0
 const player = createSpeechPlayer()
 
+const SPEECH_PREVIEW_KEY = 'speech-preview'
 const AUTO_KEY = 'harness-read-aloud-auto'
 
 /** @returns The device preference for reading new answers aloud. */
@@ -86,14 +87,16 @@ export function useReadAloud() {
     const text = speakable(markdown)
     if (!text) return
     const version = playbackVersion
+    loading.value = key
     let providerId = ''
     try {
       providerId = (await speech.getSettings())?.tts.providerId ?? ''
     } catch { /* no settings: the browser's voice */ }
     if (version !== playbackVersion) return
-    if (!speech.connected || !providerId || providerId === BROWSER_SPEECH_PROVIDER) return browser(key, text)
-
-    loading.value = key
+    if (!speech.connected || !providerId || providerId === BROWSER_SPEECH_PROVIDER) {
+      loading.value = ''
+      return browser(key, text)
+    }
     speaking.value = key
     try {
       const handle = speech.synthesize(text, { plainText: true })
@@ -109,5 +112,12 @@ export function useReadAloud() {
     }
   }
 
-  return { speaking, loading, supported, available, toggle, stop }
+  const previewing = computed<boolean>(() => (speaking.value || loading.value) === SPEECH_PREVIEW_KEY)
+  const previewBlocked = computed<boolean>(() => !previewing.value && !!(speaking.value || loading.value))
+  function preview(text: string) {
+    if (previewBlocked.value) return
+    return toggle(SPEECH_PREVIEW_KEY, text)
+  }
+
+  return { speaking, loading, supported, available, toggle, stop, preview, previewing, previewBlocked }
 }
