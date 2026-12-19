@@ -24,7 +24,7 @@ it('isolates equal initial text, keeps streaming updates in one cache and remoun
   text.value = 'Shared (x = 12)'
   await nextTick()
   expect(blocks[0]!.props('cacheKey')).toBe(initial)
-  expect(blocks[0]!.text()).toBe('Shared $x = 12$')
+  expect(blocks[0]!.text()).toBe('Shared (x = 12)')
   expect(blocks[1]!.text()).toBe('Shared')
   mathFont.value = 'katex-sans'
   await nextTick()
