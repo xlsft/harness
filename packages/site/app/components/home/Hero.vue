@@ -3,7 +3,7 @@ const { tt } = useLanguage()
 </script>
 
 <template>
-  <section class="gutter relative pt-7 pb-12 lg:pt-9 lg:pb-16">
+  <section class="gutter relative pt-7 pb-19 lg:pt-9 lg:pb-16">
     <div class="word select-none">
       <h1 class="sr-only">Harness</h1>
       <svg aria-hidden="true" viewBox="0 0 1200 290" class="block w-full overflow-visible" fill="currentColor">
@@ -37,6 +37,6 @@ const { tt } = useLanguage()
         <HomeDownload />
       </div>
     </div>
-    <img src="/mascot-cat.svg" alt="" width="240" height="136" draggable="false" class="pointer-events-none absolute right-[9%] bottom-0 w-20 lg:w-24">
+    <img src="/mascot-cat.svg" alt="" width="240" height="136" draggable="false" class="pointer-events-none absolute right-[9%] bottom-0 w-30 lg:w-48 xl:w-37.5">
   </section>
 </template>
