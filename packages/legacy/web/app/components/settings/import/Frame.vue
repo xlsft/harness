@@ -15,7 +15,10 @@ const { scan: sources, busy: loading, error, refresh } = useImportScan(
   }
 )
 
-watch(() => connection.version, () => refresh(), { immediate: true })
+watch(() => connection.version, () => {
+  open.value = undefined
+  void refresh()
+}, { immediate: true, flush: 'sync' })
 
 function where(s: ImportSourceInfo) {
   if (s.userLevel && s.folderLevel) return tt('This computer or a folder')

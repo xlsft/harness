@@ -29,7 +29,7 @@ export function useImportForm<Scan, Selection>(source: {
   const selection = ref<Selection>(source.createSelection())
   const ready = computed<boolean>(() => !!scan.value && source.ready(scan.value))
   let version = connection.version
-  const { run, start, cancel, reset } = useImportRun(
+  const { run, start, cancel, reset, detach } = useImportRun(
     () => imports.connected && ready.value,
     (handlers) => {
       version = connection.version
@@ -56,6 +56,7 @@ export function useImportForm<Scan, Selection>(source: {
   }
 
   onMounted(loadComputer)
-  watch(() => connection.version, loadComputer)
+  // The catalog closes this editor. Let the old machine finish independently.
+  watch(() => connection.version, detach, { flush: 'sync' })
   return { selection, ready, scan, scanning, error, load, run, start, cancel, again }
 }

@@ -113,3 +113,18 @@ it('shows one scan state at a time and exposes choices only while idle', async (
   expect(wrapper.text()).not.toContain('Choose items')
   wrapper.unmount()
 })
+
+it('detaches a previous machine without cancelling its import or publishing its result', async () => {
+  const task = Promise.withResolvers<ImportReport | null>()
+  const cancel = vi.fn()
+  const settled = vi.fn()
+  const scope = effectScope()
+  const form = scope.run(() => useImportRun(() => true, () => ({ cancel, done: task.promise }), settled))!
+  const pending = form.start()
+  form.detach()
+  scope.stop()
+  task.resolve(null)
+  await pending
+  expect(cancel).not.toHaveBeenCalled()
+  expect(settled).not.toHaveBeenCalled()
+})
