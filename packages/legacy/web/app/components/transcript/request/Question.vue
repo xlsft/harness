@@ -147,7 +147,7 @@ const resolved = computed(() => ({
       v-if="chatCount"
       class="border-t border-default px-3 py-1.5 text-[11.5px] text-muted"
     >
-      {{ tt('{0} queued chat message{1} can answer the question, or will follow your answer.', [chatCount, chatCount > 1 ? 's' : '']) }}
+      {{ tt('Queued messages: {0}. Use them to answer the question or send them after your answer.', [chatCount]) }}
     </div>
     <div class="flex flex-wrap items-center gap-2 border-t border-default px-3 py-2">
       <UiButton

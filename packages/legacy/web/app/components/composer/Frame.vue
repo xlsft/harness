@@ -204,7 +204,7 @@ const { memoryTarget, error, submit, retry } = useComposerSubmission(
         class="flex min-h-11 items-center gap-2 border border-default bg-default px-2.5 text-muted"
       >
         <UiIcon name="wifi" />
-        <span class="flex-1">{{ tt('Reconnecting to {0} client…', [session.meta.deviceName || 'the']) }}</span>
+        <span class="flex-1">{{ session.meta.deviceName ? tt('Reconnecting to {0} client…', [session.meta.deviceName]) : tt('Reconnecting to the client…') }}</span>
         <UiButton
           size="sm"
           @click="store.open(id)"
@@ -219,7 +219,7 @@ const { memoryTarget, error, submit, retry } = useComposerSubmission(
         class="flex min-h-11 items-center gap-2 border border-default px-2.5 text-muted"
       >
         <UiIcon name="lock" />
-        <span class="flex-1">{{ tt('Session ended · {0}', [session.endedReason || 'closed']) }}</span>
+        <span class="flex-1">{{ tt('Session ended · {0}', [session.endedReason || tt('closed')]) }}</span>
         <span
           v-if="state.failure"
           role="alert"

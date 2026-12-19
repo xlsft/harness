@@ -40,7 +40,7 @@ const RULES: { value: string, label: string }[] = [
           <span
             v-else-if="inspection?.connected"
             class="text-[11px] text-muted"
-          >{{ tt('{0} tool{1}', [toolCount, toolCount === 1 ? '' : 's']) }}</span>
+          >{{ toolCount === 1 ? tt('1 tool') : tt('{0} tools', [toolCount]) }}</span>
           <span
             v-else-if="failed"
             class="text-[11px] text-bad"

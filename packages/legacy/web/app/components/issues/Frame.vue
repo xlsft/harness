@@ -400,7 +400,7 @@ await loadProjects()
             class="truncate text-[11px]"
             :class="i.lastError ? 'text-bad' : 'text-muted'"
             :title="i.lastError || i.query"
-          >{{ i.lastError ? tt('Input failing: {0}', [i.lastError]) : tt('From {0}', [i.query]) }}</span>
+          >{{ i.lastError ? tt('Input failing: {0}', [i.lastError]) : tt('Source: {0}', [i.query]) }}</span>
           <span
             v-for="o in s.outputs"
             :key="o.id"

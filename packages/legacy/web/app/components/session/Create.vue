@@ -70,7 +70,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
           class="shrink-0 text-muted"
         />
         <span class="min-w-0 flex-1 truncate text-strong">{{ forkOf.meta.title }}</span>
-        <span class="shrink-0 text-[11px] text-muted">{{ tt('from {0}', [forkOf.meta.deviceName || 'another machine']) }}</span>
+        <span class="shrink-0 text-[11px] text-muted">{{ forkOf.meta.deviceName ? tt('from {0}', [forkOf.meta.deviceName]) : tt('from another machine') }}</span>
       </div>
       <div
         v-if="host"

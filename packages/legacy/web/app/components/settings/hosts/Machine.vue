@@ -27,7 +27,7 @@ function lines(value: string) {
       <span class="flex min-w-0 flex-1 flex-col gap-0.5">
         <span class="flex flex-wrap items-center gap-2 text-[12.5px] text-strong">
           {{ host.name }}
-          <span class="border border-default px-1 text-[10px] leading-[14px] text-muted">{{ host.scope === 'team' ? tt('Team: {0}', [host.groupName || 'no group']) : tt('Personal') }}</span>
+          <span class="border border-default px-1 text-[10px] leading-[14px] text-muted">{{ host.scope === 'team' ? tt('Team: {0}', [host.groupName || tt('no group')]) : tt('Personal') }}</span>
           <span
             class="text-[11px]"
             :class="host.online ? 'text-ok' : 'text-dimmed'"
@@ -38,7 +38,7 @@ function lines(value: string) {
           >{{ tt('draining') }}</span>
         </span>
         <span class="truncate text-[11.5px] text-muted">
-          {{ isolationText(host) }} · {{ tt('Sandbox: {0}', [host.sandboxDriver || 'none on this host']) }}<template v-if="host.os"> · {{ host.os }}/{{ host.arch }}<template v-if="host.cpuCount">{{ tt(', {0} CPUs, load {1}', [host.cpuCount, host.loadAverage.toFixed(1)]) }}</template></template><template v-if="host.diskFreeBytes"> · {{ tt('{0} free', [formatBytes(host.diskFreeBytes)]) }}</template><template v-if="host.clientVersion"> · {{ host.clientVersion }}</template>
+          {{ isolationText(host) }} · {{ tt('Sandbox: {0}', [host.sandboxDriver || tt('none on this host')]) }}<template v-if="host.os"> · {{ host.os }}/{{ host.arch }}<template v-if="host.cpuCount">{{ tt(', {0} CPUs, load {1}', [host.cpuCount, host.loadAverage.toFixed(1)]) }}</template></template><template v-if="host.diskFreeBytes"> · {{ tt('{0} free', [formatBytes(host.diskFreeBytes)]) }}</template><template v-if="host.clientVersion"> · {{ host.clientVersion }}</template>
         </span>
       </span>
       <span

@@ -18,7 +18,7 @@ const SEVERITY_CLASS: Record<Finding['severity'], string> = {
   medium: 'text-strong',
   low: 'text-muted'
 }
-const OUTCOME_LABEL: Record<string, string> = { fixed: 'fixed', wont_fix: 'won\'t fix', deferred: 'deferred' }
+const OUTCOME_LABEL: Record<string, string> = { fixed: tt('fixed'), wont_fix: tt('won\'t fix'), deferred: tt('deferred') }
 
 function location(f: Finding) {
   return f.line ? `${f.file}:${f.line}` : f.file
@@ -39,7 +39,7 @@ function openFile(f: Finding) {
       />
       <span class="min-w-0 flex-1 text-strong">
         <template v-if="findings.length">
-          {{ tt('{0} {1}, {2} open', [findings.length, findings.length === 1 ? 'finding' : 'findings', open]) }}
+          {{ tt('Findings: {0} · Open: {1}', [findings.length, open]) }}
         </template>
         <template v-else>{{ tt('No findings') }}</template>
       </span>

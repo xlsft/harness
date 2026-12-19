@@ -123,7 +123,7 @@ export function useSessionCommands(props: { session: SessionState, sub: boolean,
     }
     rows.push({
       key: 'archive', divider: true, icon: 'archive', shortcut: 'A', label: tt('Archive'),
-      title: props.children ? tt('Its {0} sub-session{1} are archived too', [props.children, props.children === 1 ? '' : 's']) : undefined,
+      title: props.children ? tt('Sub-sessions that will also be archived: {0}', [props.children]) : undefined,
       run: () => store.archive(id)
     }, {
       key: 'delete', icon: 'trash', shortcut: 'D', label: tt('Delete'),

@@ -112,7 +112,7 @@ const { query, groups, options, section, select, managed, version } = useSetting
         >
           {{ tt('Set by your administrator:') }}
           <template v-if="managed?.restrictProviders">
-            {{ tt('only {0} may be used.', [managed.allowedProviders.join(', ') || 'no providers']) }}
+            {{ managed.allowedProviders.length ? tt('only {0} may be used.', [managed.allowedProviders.join(', ')]) : tt('No providers are allowed.') }}
           </template>
           <template v-if="managed?.personalProvidersDisabled">
             {{ tt('Personal providers are not allowed.') }}

@@ -172,7 +172,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
         :size="20"
         class="text-accent"
       />
-      {{ tt('Drop {0} to attach', [dragging > 1 ? `${dragging} files` : 'files']) }}<span class="text-[11px] text-muted">{{ tt('images, PDFs and text files') }}</span>
+      {{ dragging > 1 ? tt('Drop {0} files to attach', [dragging]) : tt('Drop files to attach') }}<span class="text-[11px] text-muted">{{ tt('images, PDFs and text files') }}</span>
     </div>
 
     <!-- voice recording -->

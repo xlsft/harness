@@ -42,7 +42,7 @@ export function useFileActions(
     },
     copyPath(path: string, relative = false) {
       const text = relative ? relativePath(path, workspace.roots.value) : path
-      return copyText(text, tt('Copied {0}', [relative ? 'relative path' : 'path']))
+      return copyText(text, relative ? tt('Relative path copied') : tt('Path copied'))
     },
     mention(path: string) {
       // Only strip the primary working directory. Other roots need an absolute mention.

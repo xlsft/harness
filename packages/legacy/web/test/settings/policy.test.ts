@@ -164,7 +164,7 @@ it('displays the effective policy already loaded by Settings without another pre
   const rows = () => wrapper.findAll('dt').map(term => [term.text(), term.element.nextElementSibling?.textContent?.trim()])
   expect(rows()).toEqual([
     ['Denied', 'Write'], ['Always asks', 'Read'], ['Allowed', 'List'],
-    ['Providers', 'none'], ['Skills', 'Only none. Blocked: build. External skill search is off.'],
+    ['Providers', 'none'], ['Skills', 'No skills are allowed. Blocked: build. External skill search is off.'],
     ['Plugin panes', 'Off.'], ['MCP servers', 'none'], ['Client versions', 'Up to 0.9.0'], ['Release channel', 'Prerelease']
   ])
   await wrapper.setProps({ managed: { ...managed, deferBuiltinTools: false, minClientVersion: '0.2.0' } })

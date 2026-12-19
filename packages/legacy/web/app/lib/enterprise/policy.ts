@@ -48,13 +48,13 @@ export function resolvePolicyRows(policy: ManagedPolicyView) {
   if (policy.managedRulesOnly) add(tt('Your rules'), tt('Ignored: only these rules count.'))
   add(tt('Modes off'), policy.disabledModes.join(', '))
   add(tt('Sandbox'), [
-    policy.sandboxRequired && 'required',
-    policy.sandboxOutsideRefused && 'no running outside it'
+    policy.sandboxRequired && tt('required'),
+    policy.sandboxOutsideRefused && tt('no running outside it')
   ].filter(Boolean).join(', '))
-  if (policy.restrictProviders) add(tt('Providers'), policy.allowedProviders.join(', ') || 'none')
+  if (policy.restrictProviders) add(tt('Providers'), policy.allowedProviders.join(', ') || tt('none'))
   if (policy.personalProvidersDisabled) add(tt('Personal providers'), tt('Not allowed.'))
   add(tt('Skills'), [
-    policy.restrictSkills && tt('Only {0}.', [policy.allowedSkills.join(', ') || 'none']),
+    policy.restrictSkills && (policy.allowedSkills.length ? tt('Only {0}.', [policy.allowedSkills.join(', ')]) : tt('No skills are allowed.')),
     policy.blockedSkills.length > 0 && tt('Blocked: {0}.', [policy.blockedSkills.join(', ')]),
     policy.externalSkillSearchDisabled && tt('External skill search is off.')
   ].filter(Boolean).join(' '))
@@ -62,7 +62,7 @@ export function resolvePolicyRows(policy: ManagedPolicyView) {
     add(tt('Plugin panes'), policy.pluginUiDisabled ? tt('Off.') : tt('No network.'))
   }
   if (policy.localModelsDisabled) add(tt('Local models'), tt('Not allowed.'))
-  if (policy.restrictMcpServers) add(tt('MCP servers'), policy.allowedMcpServers.join(', ') || 'none')
+  if (policy.restrictMcpServers) add(tt('MCP servers'), policy.allowedMcpServers.join(', ') || tt('none'))
   if (policy.deferBuiltinTools !== undefined) {
     add(tt('Rarely used tools'), policy.deferBuiltinTools ? tt('Loaded on demand.') : tt('Always loaded.'))
   }

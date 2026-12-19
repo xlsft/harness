@@ -151,7 +151,7 @@ const usageLine = computed(() => {
   >
     <div class="flex items-center gap-3 text-[11.5px] text-muted">
       <span class="h-px flex-1 bg-line" />
-      {{ tt('Context compacted{0} · {1} → {2} tokens', [compact.trigger === 'idle' ? ' while idle' : '', formatTokens(compact.tokensBefore), formatTokens(compact.tokensAfter)]) }}
+      {{ tt('Context compacted{0} · {1} → {2} tokens', [compact.trigger === 'idle' ? tt(' while idle') : '', formatTokens(compact.tokensBefore), formatTokens(compact.tokensAfter)]) }}
       <button
         v-if="compact.summary"
         type="button"

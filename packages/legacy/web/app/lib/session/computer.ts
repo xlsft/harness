@@ -1,5 +1,6 @@
 // Computer use: wire mapping (computer_use.proto → view models). What is allowed is decided by the client; this only
 // renders it and sends the user's answer.
+import { tt } from '~~/modules/locales/runtime'
 import { ComputerAccessTier } from '~/gen/harness/agent/v1/computer_use_pb'
 import type { ComputerAccessRequested, ComputerUsePermission, ComputerUseProfile, ComputerUseState } from '~/gen/harness/agent/v1/computer_use_pb'
 import type { ContentBlock } from '~/gen/harness/llm/v1/content_pb'
@@ -55,7 +56,8 @@ export function profileMessage(p: ComputerProfileVM) {
   }
 }
 
-export const TIER_LABELS: Record<ComputerTierName, string> = { blocked: 'Blocked', read: 'Read only', click: 'Click only', full: 'Full control' }
+/** Localized permission levels for computer access requests and settings. */
+export const TIER_LABELS: Record<ComputerTierName, string> = { blocked: tt('Access blocked'), read: tt('Read only'), click: tt('Click only'), full: tt('Full control') }
 
 export function permissionVM(p: ComputerUsePermission): ComputerPermissionVM {
   return { id: p.id, name: p.name, granted: p.granted, howToGrant: p.howToGrant, description: p.description, settingsUrl: p.settingsUrl }

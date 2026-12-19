@@ -135,7 +135,7 @@ const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item 
       v-if="remote"
       variant="panel"
       tone="muted"
-      :title="tt('This session runs on {0}; terminals open on the computer a session runs on.', [session.meta.deviceName || 'another computer'])"
+      :title="tt('This session runs on {0}; terminals open on the computer a session runs on.', [session.meta.deviceName || tt('another computer')])"
     />
     <UiEmpty
       v-else-if="state.error && !state.tabs.length"

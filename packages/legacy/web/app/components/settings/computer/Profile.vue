@@ -10,10 +10,10 @@ const {
 } = useComputerSettings()
 
 const PROFILE_NOTES: Record<string, string> = {
-  strict: 'Browsers are read-only. Terminals and IDEs take clicks only. Everything else stays blocked.',
-  standard: 'Browsers can be clicked and typed in. Terminals and IDEs take clicks only. Everything else stays blocked.',
-  full: 'Full control of every app you approve, terminals included, so typed text can run commands. Password managers, system settings and the other rules stay blocked.',
-  custom: 'Your own choices, below. Anything you lift here applies at once.'
+  strict: tt('Browsers are read-only. Terminals and IDEs take clicks only. Everything else stays blocked.'),
+  standard: tt('Browsers can be clicked and typed in. Terminals and IDEs take clicks only. Everything else stays blocked.'),
+  full: tt('Full control of every app you approve, terminals included, so typed text can run commands. Password managers, system settings and the other rules stay blocked.'),
+  custom: tt('Your own choices, below. Anything you lift here applies at once.')
 }
 
 const profileOptions = computed<UiSelectOption[]>(() => (status.value?.profiles ?? []).map(p => ({ value: p.id, label: p.name })))
@@ -27,10 +27,10 @@ const KINDS = [
 ] as const
 
 const SWITCHES = [
-  { key: 'allowSecureTyping', label: tt('Type into secure fields'), warning: 'The agent could type into password boxes. Text it reads on screen could steer what it types there.' },
-  { key: 'allowRemoteOrigin', label: tt('Work on messages from other devices'), warning: 'The agent could control this machine while nobody is here to see it or press Stop. Access cards can still only be answered here.' },
-  { key: 'allowSystemShortcuts', label: tt('Press system shortcuts'), warning: 'The agent could use app switching, system search, log out and the system menu, which act outside the apps you approved.' },
-  { key: 'allowSettingsEdit', label: tt('Let the agent edit these settings'), warning: 'The agent could give itself more access. While this is off, its file tools always ask you first. Its shell commands ask only when the path shows in the command: a shell can write any of your files, so this is not a hard stop.' }
+  { key: 'allowSecureTyping', label: tt('Type into secure fields'), warning: tt('The agent could type into password boxes. Text it reads on screen could steer what it types there.') },
+  { key: 'allowRemoteOrigin', label: tt('Work on messages from other devices'), warning: tt('The agent could control this machine while nobody is here to see it or press Stop. Access cards can still only be answered here.') },
+  { key: 'allowSystemShortcuts', label: tt('Press system shortcuts'), warning: tt('The agent could use app switching, system search, log out and the system menu, which act outside the apps you approved.') },
+  { key: 'allowSettingsEdit', label: tt('Let the agent edit these settings'), warning: tt('The agent could give itself more access. While this is off, its file tools always ask you first. Its shell commands ask only when the path shows in the command: a shell can write any of your files, so this is not a hard stop.') }
 ] as const
 
 const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a => ({

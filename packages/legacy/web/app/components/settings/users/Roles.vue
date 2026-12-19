@@ -132,7 +132,7 @@ const grantable = (id: string) => access.can(id) || draft.value.permissions.incl
               class="text-xs font-normal text-muted"
             >{{ tt('Built-in') }}</span>
           </span>
-          <span class="set-desc">{{ tt('{0} permissions', [role.permissions.length]) }} · {{ role.memberCount }} {{ role.memberCount === 1 ? tt('member') : tt('members') }}</span>
+          <span class="set-desc">{{ tt('{0} permissions', [role.permissions.length]) }} · {{ tt('Members: {0}', [role.memberCount]) }}</span>
         </span>
         <span
           v-if="canReadLimits && limits[role.id]?.dailyUsd == null && limits[role.id]?.monthlyUsd == null"

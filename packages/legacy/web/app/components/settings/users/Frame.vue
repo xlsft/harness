@@ -273,7 +273,7 @@ function resolveDetails(user: UserView) {
           v-else-if="u.source === 'ldap' || u.source === 'sso'"
           class="m-0 text-[11.5px] text-muted"
         >
-          {{ tt('The password is managed in {0}.', [u.source === 'ldap' ? 'the directory' : 'the identity provider']) }}
+          {{ tt('The password is managed in {0}.', [u.source === 'ldap' ? tt('the directory') : tt('the identity provider')]) }}
         </p>
 
         <SettingsUsersConnections

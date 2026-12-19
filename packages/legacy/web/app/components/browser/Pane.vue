@@ -310,7 +310,7 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
         v-if="remote"
         variant="panel"
         tone="muted"
-        :title="tt('This session runs on {0}; its browser opens there.', [session.meta.deviceName || 'another computer'])"
+        :title="tt('This session runs on {0}; its browser opens there.', [session.meta.deviceName || tt('another computer')])"
         class="absolute inset-0"
       />
       <UiEmpty

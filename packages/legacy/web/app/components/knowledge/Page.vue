@@ -75,7 +75,7 @@ function pickFile(event: Event) {
         v-if="editing.sourceLabel"
         class="flex flex-wrap items-center gap-2 text-[12px] text-muted"
       >
-        <span>{{ tt('From {0}', [editing.sourceLabel]) }}</span>
+        <span>{{ tt('Source: {0}', [editing.sourceLabel]) }}</span>
         <AppExternalLink
           v-if="editing.url"
           as="button"

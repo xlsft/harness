@@ -62,7 +62,9 @@ describe('desktop languages', () => {
   it.each(['ru', 'zh-Hans'])('covers the catalog and preserves substitutions in %s', (locale) => {
     const catalog = JSON.parse(readFileSync(new URL('../app/i18n/catalog.json', import.meta.url), 'utf8')) as string[]
     const pack = JSON.parse(readFileSync(new URL(`../app/i18n/locales/${locale}.json`, import.meta.url), 'utf8')) as Record<string, string>
+    const literals = /\\n|\$\{secret:NAME\}|~\/\.ssh\/(?:config|known_hosts)|\/bestof|chrome:\/\/inspect\/#remote-debugging|NAME=value/g
     for (const key of catalog) {
+      expect(pack[key]?.match(literals)?.sort(), key).toEqual(key.match(literals)?.sort())
       expect(pack[key]?.trim(), key).toBeTruthy()
       expect(pack[key]!.match(/\{\d+\}/g)?.sort(), key).toEqual(key.match(/\{\d+\}/g)?.sort())
     }

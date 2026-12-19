@@ -21,8 +21,8 @@ const SPEEDS = [
 ]
 const TTLS = [
   { value: '', label: tt('Provider default') },
-  { value: '1h', label: '1 hour', hint: tt('Costs more to write; worth it with long pauses') },
-  { value: '24h', label: '24 hours' }
+  { value: '1h', label: tt('1 hour'), hint: tt('Costs more to write; worth it with long pauses') },
+  { value: '24h', label: tt('24 hours') }
 ]
 
 // What the models here take, so a choice nothing has is not offered (unless it is already set).

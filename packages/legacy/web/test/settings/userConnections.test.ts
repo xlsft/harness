@@ -3,7 +3,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import Connections from '~/components/settings/users/Connections.vue'
-import { tt } from '~~/modules/locales/runtime'
+import { tt, useTestPack } from '~~/modules/locales/runtime'
+import ru from '~/i18n/locales/ru.json'
+import zhHans from '~/i18n/locales/zh-Hans.json'
 
 const session = vi.hoisted(() => ({ transport: { rpc: vi.fn() } }))
 vi.mock('~/stores/session.store', () => ({ useSessionStore: () => session }))
@@ -23,6 +25,7 @@ function setup(writable = true) {
     global: {
       mocks: { tt },
       stubs: {
+        SettingsLoader: true,
         UiButton: { template: '<button><slot /></button>' },
         UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
         UiNotice: { template: '<div role="alert"><slot /></div>' }
@@ -33,7 +36,20 @@ function setup(writable = true) {
 }
 
 afterEach(() => {
+  useTestPack(null)
   vi.resetAllMocks()
+})
+
+it.each([
+  [ru, 'Веб-сессий: 0.', '1 модель'],
+  [zhHans, '网页会话数：0。', '1 个模型']
+] as const)('localizes web sessions and provider counts together', async (pack, sessions, models) => {
+  useTestPack(pack)
+  const { wrapper } = setup()
+  await flushPromises()
+  expect(wrapper.text()).toContain(sessions)
+  expect(wrapper.text()).toContain(models)
+  wrapper.unmount()
 })
 
 it('never refreshes or shows the previous account after a delayed revocation', async () => {

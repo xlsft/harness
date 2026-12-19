@@ -22,7 +22,7 @@ const limits = computed(() => [
         {{ tt('Container') }}
       </h3>
       <label class="min-w-0 flex flex-col gap-1">
-        {{ tt('Image') }}
+        {{ tt('Container image') }}
         <UiInput
           v-model="form.image"
           size="regular"

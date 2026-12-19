@@ -15,8 +15,8 @@ const cwdParent = computed(() => props.session.meta.cwd.replace(/\/[^/]+$/, ''))
 // environment is per-session on the client; editing it is not offered here.
 const noFolder = computed(() => props.session.meta.noFolder)
 const device = computed<string>(() => props.session.meta.remote
-  ? tt('remote · {0}', [props.session.meta.deviceName || 'another machine'])
-  : tt('local · {0}', [props.session.meta.deviceName || 'this machine']))
+  ? tt('remote · {0}', [props.session.meta.deviceName || tt('another machine')])
+  : tt('local · {0}', [props.session.meta.deviceName || tt('this machine')]))
 
 const editing = ref<boolean>(false)
 const { show } = useShow()

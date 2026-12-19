@@ -86,7 +86,7 @@ async function copyShareLink() {
         <span
           v-if="artifact && !artifact.mine"
           class="ml-1 text-[11.5px] text-muted"
-        >{{ tt('by {0}', [artifact.ownerName || 'someone else']) }}</span>
+        >{{ tt('by {0}', [artifact.ownerName || tt('someone else')]) }}</span>
       </span>
     </template>
     <template #actions>

@@ -137,7 +137,7 @@ const BTN = 'flex shrink-0 items-center gap-[5px] px-2 py-1 text-[11.5px] whites
             v-else
             class="m-0 text-muted"
           >
-            {{ tt('{0}{1} tokens', [context.used.toLocaleString(), context.ringWindow ? ` of ${context.ringWindow.toLocaleString()}` : '']) }}
+            {{ context.ringWindow ? tt('{0} of {1} tokens', [context.used.toLocaleString(), context.ringWindow.toLocaleString()]) : tt('{0} tokens', [context.used.toLocaleString()]) }}
           </p>
           <LimitsBlock :session="session" />
         </div>
