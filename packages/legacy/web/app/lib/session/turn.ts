@@ -7,7 +7,7 @@ import type { TranscriptItem } from './types'
  * @returns The preceding prompt, assistant text and the first message excluded from a fork.
  */
 export function resolveTurn(items: readonly TranscriptItem[], turnId: string) {
-  const end = items.findIndex(item => item.kind === 'turn' && item.id === turnId)
+  const end = items.findIndex(item => (item.kind === 'turn' || item.kind === 'notice') && item.id === turnId)
   let start = end
   while (start > 0 && items[start - 1]!.kind !== 'user') start--
   const prompt = items[start - 1]

@@ -42,6 +42,7 @@ const lastUser = computed(() => {
 })
 
 const { messages, turns, speaking, speechLoading } = useTranscriptActions(() => props.session)
+const picker = usePickerRequest()
 const { pending: retrying, run: submitRetry } = useSubmissionLock()
 const canTryAgain = computed(() => {
   const { meta, items } = props.session
@@ -263,6 +264,10 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
             <TranscriptSessionEvent
               v-else-if="b.item.kind === 'notice'"
               :notice="b.item"
+              :retrying="retrying"
+              :read-only="readOnly"
+              @retry="submitRetry(async () => turns.retry(b.item.id))"
+              @switch-model="picker = 'model'"
             />
             <TranscriptSessionEvent
               v-else-if="b.item.kind === 'hook'"
@@ -283,8 +288,9 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
               :speaking="speaking === b.item.id"
               :speech-loading="speechLoading === b.item.id"
               :no-fork="session.meta.unsupported.includes('fork')"
+              :retrying="retrying"
               @copy="turns.copy(b.item.id)"
-              @retry="turns.retry(b.item.id)"
+              @retry="submitRetry(async () => turns.retry(b.item.id))"
               @fork="turns.fork(b.item.id)"
               @read-aloud="turns.read(b.item.id)"
             />

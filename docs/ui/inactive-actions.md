@@ -15,8 +15,8 @@ The UI entries cover enabled controls reachable through the application. Disable
 
 Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib/session/reducer.ts#L686). The mock session [Referral bonus regression](../../packages/legacy/web/test/fixtures/session/scenario.ts#L59) includes a [provider overload notice](../../packages/legacy/web/test/fixtures/session/scenario.ts#L313). Use the buttons inside that notice. Its [parent](../../packages/legacy/web/app/components/transcript/Frame.vue#L254) passes only the notice. The separate turn footer has its own retry listener.
 
-- [ ] **Retry now** — Click the [notice button](../../packages/legacy/web/app/components/transcript/session/Event.vue#L99). It emits `retry` without a listener. No retry starts.
-- [ ] **Switch model** — Click the [adjacent button](../../packages/legacy/web/app/components/transcript/session/Event.vue#L105). It emits `switchModel` without a listener. No model picker opens and the model stays unchanged.
+- [x] **Retry now** — Retry uses the prompt preceding the notice, including attachments, and prevents duplicate clicks.
+- [x] **Switch model** — Error notices open the composer model picker. Both actions have transcript regression tests.
 
 ## Actions that silently stop for specific inputs
 

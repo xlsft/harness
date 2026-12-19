@@ -5,6 +5,8 @@ import type { CompactItem, HookItem, NoticeItem, TurnItem } from '~/lib/session/
 
 const props = defineProps<{
   notice?: NoticeItem
+  retrying?: boolean
+  readOnly?: boolean
   hook?: HookItem
   compact?: CompactItem
   turn?: TurnItem
@@ -95,9 +97,13 @@ const usageLine = computed(() => {
       v-if="error.detail"
       class="text-[12px] text-muted select-text"
     >{{ error.detail }}</span>
-    <div class="flex gap-2">
+    <div
+      v-if="!readOnly"
+      class="flex gap-2"
+    >
       <UiButton
         size="sm"
+        :disabled="retrying"
         @click="emit('retry')"
       >
         {{ tt('Retry now') }}
@@ -182,6 +188,7 @@ const usageLine = computed(() => {
     />
     <UiIconButton
       icon="retry"
+      :disabled="retrying"
       :label="tt('Retry')"
       :size="26"
       :icon-size="14"

@@ -29,6 +29,7 @@ beforeEach(() => {
   vi.stubGlobal('tt', tt)
   vi.stubGlobal('useNow', () => ref(Date.now()))
   vi.stubGlobal('useState', (key: string, init: () => unknown) => ref(init()))
+  vi.stubGlobal('usePickerRequest', () => ref(''))
   vi.stubGlobal('useRoute', () => ({ query: {}, path: '/' }))
   vi.stubGlobal('usePanes', () => ({ openPane: vi.fn() }))
   vi.stubGlobal('useToast', () => ({ add: vi.fn() }))
@@ -192,6 +193,25 @@ describe('turn commands', () => {
       expect.objectContaining({ name: 'one.pdf', kind: 'document', data: new Uint8Array([1, 2]) }),
       expect.objectContaining({ name: 'notes', kind: 'text', data: new Uint8Array([65]) })
     ]))
+  })
+
+  it('retries the prompt before an error notice and opens the model menu', async () => {
+    const store = useSessionStore()
+    const picker = ref('')
+    vi.stubGlobal('usePickerRequest', () => picker)
+    vi.stubGlobal('useSessionStore', () => store)
+    const page = mountTranscript(sessionWith([
+      { kind: 'user', id: 'u1', text: 'first', attachments: [] },
+      { kind: 'notice', id: 'n1', level: 'error', noticeKind: 'provider', text: 'Overloaded' },
+      { kind: 'user', id: 'u2', text: 'next', attachments: [] }
+    ]))
+    const row = page.getComponent({ name: 'TranscriptSessionEvent' })
+    row.vm.$emit('retry')
+    row.vm.$emit('retry')
+    row.vm.$emit('switchModel')
+    await flushPromises()
+    expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', 'first')
+    expect(picker.value).toBe('model')
   })
 
   it('uses the preceding prompt for retry and the following prompt as the fork boundary', async () => {
