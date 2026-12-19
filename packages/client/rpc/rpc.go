@@ -52,6 +52,8 @@ func HTTPClient(baseURL string) *http.Client {
 }
 
 func newTransport(http1, http2, h2c bool) *http.Transport {
+	dialer := net.Dialer{KeepAlive: 30 * time.Second}
+	tcp := tcpDialer{dial: dialer.DialContext}
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(http1)
 	protocols.SetHTTP2(http2)
@@ -60,7 +62,7 @@ func newTransport(http1, http2, h2c bool) *http.Transport {
 		Protocols:           protocols,
 		IdleConnTimeout:     90 * time.Second,
 		Proxy:               http.ProxyFromEnvironment,
-		DialContext:         (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		DialContext:         tcp.DialContext,
 		TLSHandshakeTimeout: 15 * time.Second,
 		ForceAttemptHTTP2:   true,
 		TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12},
