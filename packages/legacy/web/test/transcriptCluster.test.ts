@@ -280,6 +280,38 @@ describe('automatic speech in the transcript', () => {
 })
 
 describe('transcript viewport', () => {
+  it('holds the reading position while streaming and leaves prepended history anchored', async () => {
+    vi.stubGlobal('CSS', { supports: () => false })
+    let resize: () => void
+    let column: HTMLElement
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) {
+        resize = callback
+      }
+
+      observe(element: HTMLElement) {
+        column = element
+      }
+
+      disconnect() {}
+    })
+    const w = mountTranscript(sessionWith([assistant('a', [{ type: 'text', text: 'First' }])]))
+    await nextTick()
+    const viewport = w.get<HTMLElement>('[role="log"]').element
+    let height = 1000
+    Object.defineProperty(column!, 'offsetHeight', { get: () => height })
+    resize!()
+    expect(viewport.scrollTop).toBe(0)
+    viewport.scrollTop = -40
+    height += 80
+    resize!()
+    expect(viewport.scrollTop).toBe(-120)
+    column!.prepend(document.createElement('div'))
+    height += 200
+    resize!()
+    expect(viewport.scrollTop).toBe(-120)
+  })
+
   it('distinguishes sessions and queued messages even when ids contain colons', async () => {
     const first = createSessionState('host:one')
     first.items.push(assistant('assistant:1', [{ type: 'text', text: 'First' }]))

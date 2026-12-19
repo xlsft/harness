@@ -15,6 +15,7 @@ const LATEST_EDGE_PX = 120
  */
 export function useTranscriptViewport(session: () => SessionState, pendingCount: () => number) {
   const scroller = ref<HTMLElement | null>(null)
+  const content = ref<HTMLElement | null>(null)
   const scrolledUp = ref<boolean>(false)
   const limit = ref<number>(HISTORY_PAGE_SIZE)
   const sessionId = computed<string>(() => session().meta.id)
@@ -48,6 +49,25 @@ export function useTranscriptViewport(session: () => SessionState, pendingCount:
     scroller.value?.querySelector(`[data-chapter="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
+  // WebViews without scroll anchoring keep the bottom fixed even while reading
+  // history. Compensate for streamed growth there, except when prepending a page.
+  watch([content, sessionId], ([column], _, cleanup) => {
+    const viewport = scroller.value
+    if (!column || !viewport || CSS.supports('overflow-anchor', 'auto')) return
+    let height = column.offsetHeight
+    let first = column.firstElementChild
+    const observer = new ResizeObserver(() => {
+      const next = column.offsetHeight
+      if (viewport.scrollTop < 0 && first === column.firstElementChild) {
+        viewport.scrollTop -= next - height
+      }
+      height = next
+      first = column.firstElementChild
+    })
+    observer.observe(column)
+    cleanup(() => observer.disconnect())
+  }, { flush: 'post' })
+
   watch(sessionId, () => {
     limit.value = HISTORY_PAGE_SIZE
     scrolledUp.value = false
@@ -56,8 +76,8 @@ export function useTranscriptViewport(session: () => SessionState, pendingCount:
   watch([sessionId, () => latest.value?.kind, () => latest.value?.id, pendingCount],
     ([id, kind, , count], [previousId, , , previousCount]) => {
       if (id !== previousId) toBottom('auto')
-      else if (kind === 'user' || count > previousCount || !scrolledUp.value) toBottom()
+      else if (kind === 'user' || count > previousCount || scroller.value?.scrollTop === 0) toBottom()
     }, { flush: 'post' })
 
-  return { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBottom }
+  return { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBottom }
 }

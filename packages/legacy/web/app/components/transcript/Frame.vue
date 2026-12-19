@@ -90,7 +90,7 @@ const nextStep = computed(() => {
   }
   return null
 })
-const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBottom } = useTranscriptViewport(
+const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBottom } = useTranscriptViewport(
   () => props.session, () => queued.value.length
 )
 </script>
@@ -103,7 +103,7 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
       aria-live="off"
       :aria-label="tt('Conversation')"
       :aria-busy="session.meta.status !== 'idle'"
-      class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-5 pt-[21px] pb-[144px]"
+      class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-y-none px-5 pt-[21px] pb-[144px]"
       @scroll="onScroll"
     >
       <TranscriptMessageSelection :root="scroller" />
@@ -119,7 +119,8 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
       </div>
       <div
         v-else
-        class="mx-auto flex w-full max-w-[790px] flex-col gap-[15px]"
+        ref="content"
+        class="mx-auto flex w-full max-w-[790px] shrink-0 flex-col gap-[15px]"
       >
         <template
           v-for="b in blocks"
