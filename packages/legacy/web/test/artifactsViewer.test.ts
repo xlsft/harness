@@ -14,6 +14,7 @@ import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 
+const notify = vi.fn()
 const artifact = { id: 'a', title: 'Report', mine: true, kind: ArtifactKind.PAGE, visibility: ArtifactVisibility.PRIVATE }
 const api = {
   listArtifacts: async () => [artifact],
@@ -37,7 +38,7 @@ function click(wrapper: VueWrapper, label: string) {
 }
 
 function setup() {
-  for (const [name, value] of Object.entries({ computed, onBeforeUnmount, ref, watch, tt, useToast: () => ({}) })) vi.stubGlobal(name, value)
+  for (const [name, value] of Object.entries({ computed, onBeforeUnmount, ref, watch, tt, useToast: () => ({ add: notify }) })) vi.stubGlobal(name, value)
   return {
     plugins: [createPinia()],
     mocks: { tt },
@@ -111,6 +112,7 @@ it('keeps a new draft when an earlier rename finishes after leaving and returnin
   await wrapper.get('input').setValue('Fresh draft')
   rename.resolve({ ...artifact, title: 'Old rename' })
   await flushPromises()
+  expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: 'Report', color: 'success' }))
   expect(wrapper.get('input').element.value).toBe('Fresh draft')
   expect(wrapper.emitted('changed')).toBeUndefined()
   wrapper.unmount()

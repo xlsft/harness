@@ -4,6 +4,7 @@ import { saveFile } from '~/lib/download'
 import { createFilePreview } from '~/lib/files/preview'
 import { ArtifactKind, ArtifactVisibility, errorText, type Artifact, type ArtifactVersion } from '~/lib/library/types'
 import { useConnectionStore } from '~/stores/connection.store'
+import { tt } from '~~/modules/locales/runtime'
 import { useLibraryStore } from '~/stores/library.store'
 
 /**
@@ -86,16 +87,23 @@ export function useArtifactViewer(id: () => string, changed: () => void, deleted
 
   function change(action: () => Promise<Artifact | undefined>) {
     const owner = selection.value
+    const title = artifact.value?.title || owner.key
     return owner.writes.run(async () => {
       error.value = ''
       try {
         const updated = await action()
-        if (disposed || owner !== selection.value) return
+        if (owner.source !== connection.version) return
+        if (disposed || owner !== selection.value) {
+          toast.add({ title, description: updated ? tt('Saved') : tt('Deleted'), color: 'success' })
+          return
+        }
         if (!updated) return deleted()
         artifact.value = updated
         changed()
       } catch (cause) {
+        if (owner.source !== connection.version) return
         if (!disposed && owner === selection.value) error.value = errorText(cause)
+        else toast.add({ title, description: errorText(cause), color: 'error' })
       }
     })
   }

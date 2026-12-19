@@ -117,7 +117,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Price input constraints** — Validate model and image rates using the same nonnegative decimal parser as balance estimates. Preserve empty cache rates, zero amounts and explicit clearing. Covered by providerPricing.test.ts and imageModels.test.ts.
 - [x] **First side chat draft** — Transfer pending text once when the first tab is selected or created by model, effort, quote or send. Keep quotes separate. Covered by sidechat.test.ts.
 - [x] **Account menu after a server switch** — The [menu](../../packages/legacy/web/app/components/account/Menu.vue) reloads on connection version changes. A late response cannot replace the new profile or an open draft.
-- [ ] **Artifact edits during navigation** — [Viewer](../../packages/legacy/web/app/components/artifacts/Viewer.vue) ignores late responses after selection changes. Decide where to show completion for the previous item and whether switching versions should reset deletion confirmation.
+- [x] **Artifact edits during navigation** — Late edits report success or failure by artifact name on the original connection. The current selection and its draft stay intact.
 - [x] **Socket creation failure** — Reject invalid socket construction immediately without exposing tickets. Retain the existing backoff for network interruptions. Covered by socketReconnect.test.ts.
 - [x] **Cloud checkout after a machine selection** — Clear the full-copy flag when Cloud hides the control. Covered by sessionLaunch.test.ts.
 - [x] **Removing a saved SSH host** — After name confirmation and successful deletion, the local service disconnects the active tunnel and the window reopens locally. Failures preserve the selection.
