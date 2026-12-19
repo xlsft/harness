@@ -130,6 +130,9 @@ it('keeps manual entries visible and the search draft intact across catalog togg
   expect(wrapper.find('[aria-label="Use offer-1"]').exists()).toBe(false)
   expect(wrapper.find('[aria-label="Use offer-11"]').exists()).toBe(true)
   await wrapper.get('[aria-label="Use manual"]').trigger('click')
+  expect(store.removeModel).not.toHaveBeenCalled()
+  await wrapper.get('input[aria-label="Confirm name"]').setValue('Custom')
+  await click('Confirm')
   expect(store.removeModel).toHaveBeenCalledExactlyOnceWith({ modelId: 'custom' })
 })
 
@@ -177,4 +180,18 @@ it('returns to the provider grid on Escape in the model catalog', async () => {
   await click('Add model')
   await click('Back to models')
   expect(wrapper.text()).not.toContain('Back to models')
+})
+
+it('shows saved aliases separately and removes only the confirmed one', async () => {
+  const { wrapper, provider, store, click } = mountProviderCard()
+  const models = ['One', 'Two'].map(name => ({ id: name.toLowerCase(), upstream: 'shared', name, contextWindow: 0, efforts: [] }))
+  await wrapper.setProps({ provider: { ...provider, models } })
+  store.discover.mockResolvedValue([candidate('shared')])
+  await click('Add model')
+  await flushPromises()
+  await wrapper.findAll('[aria-label="Use shared"]')[1]!.trigger('click')
+  expect(store.removeModel).not.toHaveBeenCalled()
+  await wrapper.get('input[aria-label="Confirm name"]').setValue('Two')
+  await click('Confirm')
+  expect(store.removeModel).toHaveBeenCalledExactlyOnceWith({ modelId: 'two' })
 })

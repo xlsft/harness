@@ -15,6 +15,9 @@ const emit = defineEmits<{ changed: [], error: [message: string] }>()
 
 const { open, toggle, refresh, discovering, candidates, canFilter, filter, manual, shown, enabledIds, pending, setModel, addManual } = useProviderModels(props, emit)
 
+const removing = ref<string>()
+const selected = computed(() => props.provider.models.find(model => model.id === removing.value))
+
 defineExpose({ open, toggle, refresh })
 </script>
 
@@ -32,7 +35,18 @@ defineExpose({ open, toggle, refresh })
         :enabled-ids="enabledIds"
         :can-filter="canFilter"
         :pending="pending"
-        @toggle="setModel"
+        @toggle="(model, enabled) => enabled ? setModel(model, true) : removing = 'id' in model ? model.id : undefined"
+      />
+      <SettingsProviderRemove
+        v-if="selected && provider.editable"
+        :key="selected.id"
+        external
+        open
+        :target="selected.name || selected.upstream"
+        :action="tt('Remove model')"
+        :warning="provider.scope === 'global' ? tt('Everyone on this server will lose access to this model through this provider.') : tt('This model will disappear from your model picker.')"
+        :remove="async () => !!(selected && await setModel(selected, false))"
+        @update:open="removing = undefined"
       />
       <form
         class="flex flex-col gap-2"

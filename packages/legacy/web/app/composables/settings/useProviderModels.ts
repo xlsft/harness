@@ -21,7 +21,7 @@ export function useProviderModels(props: { provider: ProviderView, autoOpen?: bo
   const manual = ref<string>('')
   let revision = 0
 
-  // The first enabled alias identifies the upstream model when removing it.
+  // Aggregate availability by upstream, but display each saved alias as its own removal target.
   const enabledIds = computed<Map<string, string>>(() => {
     const ids = new Map<string, string>()
     for (const { upstream, id } of props.provider.models) {
@@ -40,7 +40,18 @@ export function useProviderModels(props: { provider: ProviderView, autoOpen?: bo
     const q = canFilter.value ? filter.value.trim().toLowerCase() : ''
     const matches = (c: ProviderModelView | ModelCandidateView) => !q || c.upstream.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)
     const manual = props.provider.group === 'classifier' ? unlisted.value.filter(matches) : unlisted.value
-    return [...(candidates.value ?? []).filter(matches).slice(0, MODEL_RESULT_LIMIT), ...manual]
+    const byUpstream = new Map<string, ProviderModelView[]>()
+    for (const model of props.provider.models) {
+      const entries = byUpstream.get(model.upstream) ?? []
+      entries.push(model)
+      byUpstream.set(model.upstream, entries)
+    }
+    const offered = (candidates.value ?? []).flatMap<ProviderModelView | ModelCandidateView>((item) => {
+      const aliases = byUpstream.get(item.upstream)
+      if (matches(item)) return aliases ?? [item]
+      return aliases?.filter(matches) ?? []
+    })
+    return [...offered.slice(0, MODEL_RESULT_LIMIT), ...manual]
   })
 
   async function discover(refreshCatalog: boolean) {
@@ -79,15 +90,15 @@ export function useProviderModels(props: { provider: ProviderView, autoOpen?: bo
     return props.busy.has('decision-models') || props.busy.has(resolveModelKey(upstream))
   }
 
-  function setModel({ upstream, name, contextWindow }: NewModel, on: boolean) {
-    const id = enabledIds.value.get(upstream)
-    if (!props.provider.editable || on === !!id) return
+  function setModel({ id, upstream, name, contextWindow }: NewModel, on: boolean) {
+    if (!props.provider.editable || on === enabledIds.value.has(upstream)) return
+    if (!on && (!id || !props.provider.models.some(model => model.id === id && model.upstream === upstream))) return
     if (props.provider.group === 'classifier') {
       const ids = [...enabledIds.value.keys()]
       const decisionModels = on ? [...ids, upstream] : ids.filter(value => value !== upstream)
       return props.mutate('decision-models', () => providersStore.update(props.provider.id, { decisionModels }))
     }
-    return props.mutate(resolveModelKey(upstream), () => id
+    return props.mutate(resolveModelKey(upstream), () => !on && id
       ? providersStore.removeModel({ modelId: id })
       : providersStore.addModel(props.provider.id, { upstream, name: name && name !== upstream ? name : undefined, contextWindow: contextWindow || undefined }))
   }
