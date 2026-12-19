@@ -107,6 +107,14 @@ it('keeps both code host editors independent and exposes them only to administra
   await github!.get('button').trigger('click')
   expect(group.get<HTMLInputElement>('[aria-label="Organization"]').element.value).toBe('team')
   expect(group.get<HTMLInputElement>('[aria-label="Webhook secret"]').element.value).toBe('secret')
+  const form = group.get('form[aria-label="Connect GitLab"]')
+  await form.get('[aria-label="Group or project access token"]').setValue('token')
+  await form.get('[aria-label="OAuth application secret"]').setValue('oauth')
+  await form.findAll('button').find(button => button.text() === 'Cancel')!.trigger('click')
+  await gitlab!.get('button').trigger('click')
+  for (const label of ['Group or project access token', 'OAuth application secret', 'Webhook secret']) {
+    expect(group.get<HTMLInputElement>(`[aria-label="${label}"]`).element.value).toBe('')
+  }
 })
 
 it('keeps GitLab drafts on failure and clears credentials after saving even when CLI discovery fails', async () => {

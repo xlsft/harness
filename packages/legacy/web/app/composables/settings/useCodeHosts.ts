@@ -25,6 +25,7 @@ export function useCodeHosts() {
   const pending = computed<boolean>(() => directory.pending('global'))
 
   function reset() {
+    forms.resetForms()
     clis.value = []
     accounts.value = []
     connections.value = []

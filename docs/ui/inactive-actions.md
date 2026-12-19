@@ -96,7 +96,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Image model removal** — Require the model name for personal and shared models. Explain the scope in the dialog.
 - [x] **Legacy admin fallback** — Use the legacy admin check only for unimplemented discovery. Leave grants empty and retryable if the check fails. Covered by access.store.test.ts.
 - [x] **Group membership edits** — Lock the affected membership list until refresh. Preserve confirmed changes if refresh fails and keep edited quota fields during updates. Covered by quota.test.ts.
-- [ ] **Cancelled GitLab setup** — Reopening [code host setup](../../packages/legacy/web/app/components/settings/connections/CodeHosts.vue) after cancelling can restore the OAuth secret, token and webhook secret. Decide which fields to clear on cancellation or when switching servers with the editor still mounted.
+- [x] **Cancelled GitLab setup** — Clear OAuth, access and webhook secrets on cancellation. Reset both code host editors when the server changes. Covered by connectionForm.test.ts.
 - [x] **Concurrent MFA policy changes** — Lock only the MFA policy while saving its complete snapshot. Preserve the independent SSO draft. Covered by identitySettings.test.ts.
 - [x] **Removed plugin details** — Close the detail sheet and name the removed plugin if the refreshed catalog or the local plugin list no longer contains it.
 - [x] **Opening disabled schedules** — Opening or refreshing the page leaves automatic runs off and history accessible. Only Enable writes the preference. Covered by scheduledPage and store tests.
