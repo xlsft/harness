@@ -109,6 +109,16 @@ describe('composer menu navigation', () => {
     expect(box.emitted('submit')).toBeUndefined()
   })
 
+  it('submits the literal mention when Enter precedes suggestions', async () => {
+    const box = mountBox('see @alpha')
+    const pending = Promise.withResolvers<MenuOption[]>()
+    await box.setProps({ suggest: () => pending.promise })
+    await box.get('textarea').trigger('keydown', { key: 'Enter' })
+    expect(box.emitted('submit')).toHaveLength(1)
+    expect(box.emitted('update:text')).toBeUndefined()
+    pending.resolve([])
+  })
+
   it('discards old mention rows while the token or source changes', async () => {
     const box = mountBox('see @a')
     const input = box.get('textarea')
