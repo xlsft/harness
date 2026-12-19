@@ -83,7 +83,7 @@ export function useUserActions(directory: Pick<ReturnType<typeof useUserDirector
     create() {
       const version = permissionVersion
       const draft = form.value
-      if (!draft || !writable.value) return
+      if (!draft || !writable.value || (draft.generatePassword && !draft.ldap && revealed.value)) return
       return submit(() => run(async () => {
         const { user, generatedPassword } = await users.create({ ...draft })
         if (version === permissionVersion && generatedPassword) revealed.value = { email: user.email, password: generatedPassword }
@@ -99,12 +99,15 @@ export function useUserActions(directory: Pick<ReturnType<typeof useUserDirector
       // A pending reset belongs to this draft even if the same account is reopened.
       const version = permissionVersion
       const submitted = reset.value
-      return change(user, async () => {
+      if (generate && revealed.value) return
+      const update = () => change(user, async () => {
         const { generatedPassword } = await users.resetPassword(generate ? { userId: submitted.userId, generate } : submitted)
         submitted.password = ''
         if (version !== permissionVersion) return
-        revealed.value = generate ? { email: user.email, password: generatedPassword } : undefined
+        if (generate) revealed.value = { email: user.email, password: generatedPassword }
+        else if (revealed.value?.email === user.email) revealed.value = undefined
       })
+      return generate ? submit(update) : update()
     },
     resolveActions(user: UserView) {
       function createAction(id: 'enable' | 'disable' | 'delete' | 'mfa', label: string, action: () => Promise<void>, confirmation?: string) {

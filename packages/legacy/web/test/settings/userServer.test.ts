@@ -199,6 +199,26 @@ it('locks password changes per account and never clears a different user’s dra
   expect(field.element.value).toBe('second draft')
 })
 
+it('protects the one-time password across account switches until acknowledged', async () => {
+  const transport = server()
+  const pending = Promise.withResolvers<string>()
+  const reset = vi.spyOn(transport.users(), 'resetPassword').mockReturnValueOnce(pending.promise)
+  const { wrapper, select } = setup(transport)
+  await flushPromises()
+  const generate = () => wrapper.findAll('button').find(button => button.text() === tt('Generate new'))!
+  await select('Bob')
+  await generate().trigger('click')
+  await select('You')
+  expect(generate().element.disabled).toBe(true)
+  pending.resolve('temporary')
+  await flushPromises()
+  expect(generate().element.disabled).toBe(true)
+  expect(reset).toHaveBeenCalledOnce()
+  wrapper.getComponent({ name: 'SettingsSecret' }).vm.$emit('done')
+  await flushPromises()
+  expect(generate().element.disabled).toBe(false)
+})
+
 it('keeps the newly selected row open when a confirmed deletion refreshes the directory', async () => {
   const transport = server()
   const pending = Promise.withResolvers<undefined>()

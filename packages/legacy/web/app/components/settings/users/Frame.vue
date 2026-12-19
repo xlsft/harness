@@ -107,7 +107,7 @@ function resolveDetails(user: UserView) {
             size="md"
             variant="primary"
             type="submit"
-            :disabled="saving"
+            :disabled="saving || (!!revealed && form.generatePassword && !form.ldap)"
           >
             {{ tt('Add') }}
           </UiButton>
@@ -262,7 +262,7 @@ function resolveDetails(user: UserView) {
             </UiButton>
             <UiButton
               size="md"
-              :disabled="busy"
+              :disabled="busy || saving || !!revealed"
               @click="actions.resetPassword(u, true)"
             >
               {{ tt('Generate new') }}
