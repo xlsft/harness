@@ -1918,6 +1918,7 @@
   "Refused",
   "Register a GitHub App",
   "Register on GitHub",
+  "Registration was not confirmed. Check the machine list before retrying. If a new entry was created without a token, remove that entry before registering again.",
   "Relates to",
   "Relation",
   "Relations",

@@ -89,7 +89,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Policy edits during save** — Merge the response with edits made after submission. Covered by policy.test.ts.
 - [x] **Server change during import** — Detach progress and completion from the previous machine without sending a cancellation. A new source can run independently. Covered by importRun.test.ts and importCatalog.test.ts.
 - [x] **Speech downloads on close** — Keep progress and the active promise in the machine store. Reopen the section to observe completion without starting a duplicate download. Covered by speech.test.ts.
-- [ ] **Lost registration reply** — If [machine registration](../../packages/legacy/web/app/composables/hosts/useHostSettings.ts) succeeds but the token response is lost, should the user recover the existing entry or explicitly replace it before retrying?
+- [x] **Lost registration reply** — After a lost reply, refresh the machine directory and retain the form. Explain how to explicitly replace an entry that has no usable token. Never auto-register or delete a machine.
 - [x] **Account and machine state on reconnect** — Close a previous account name draft and discard late registration tokens. Only allow name edits for accounts the server lets rename. Covered by accountProfile.test.ts and hostDirectory.test.ts.
 - [x] **Managed names** — Close a previous account name draft and discard late registration tokens. Only allow name edits for accounts the server lets rename. Covered by accountProfile.test.ts and hostDirectory.test.ts.
 - [x] **Switching SSO providers** — Keep the current editor when a previous provider check or save finishes. Covered by identitySettings.test.ts.

@@ -32,6 +32,18 @@ it('retains a refused draft and resets it before refreshing the host list on suc
   expect(reset).toHaveBeenCalledBefore(refresh)
 })
 
+it('refreshes the directory without replaying a registration after losing the reply', async () => {
+  const { hosts, refresh, section } = setup()
+  const create = vi.spyOn(hosts, 'create').mockRejectedValueOnce(new Error('Offline'))
+  section.draft.value.name = 'builder'
+  await section.addMachine()
+  expect(create).toHaveBeenCalledOnce()
+  expect(refresh).toHaveBeenCalledOnce()
+  expect(section.draft.value.name).toBe('builder')
+  expect(section.error.value).toContain('Check the machine list')
+  expect(section.token.value).toBe('')
+})
+
 it('keeps removal confirmation and update failures scoped to the initiating section', async () => {
   const { hosts, section, refresh } = setup()
   const runners = useHostSettings(refresh)

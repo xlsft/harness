@@ -5,6 +5,8 @@ import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { useAccess } from '~/composables/users/useAccess'
 import { runnerConfigFromForm, type HostChanges, type NewHost, type RunnerConfigForm } from '~/lib/hosts/types'
 import { useConnectionStore } from '~/stores/connection.store'
+import { canRetry } from '~/stores/recovery.store'
+import { tt } from '~~/modules/locales/runtime'
 import { useHostsStore } from '~/stores/hosts.store'
 
 /**
@@ -46,7 +48,14 @@ export function useHostSettings(refresh: () => void | Promise<void>, runner?: Re
     loadAccess: access.load,
     create(input: NewHost, reset: () => void) {
       return registration.value.run(() => change(async (version) => {
-        const result = await hosts.create(input)
+        let result
+        try {
+          result = await hosts.create(input)
+        } catch (cause) {
+          if (!current(version) || !canRetry(cause)) throw cause
+          await refresh()
+          throw new Error(tt('Registration was not confirmed. Check the machine list before retrying. If a new entry was created without a token, remove that entry before registering again.'), { cause })
+        }
         if (!current(version)) return
         token.value = result.deviceToken
         reset()
