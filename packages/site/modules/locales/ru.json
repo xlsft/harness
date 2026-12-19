@@ -55,15 +55,8 @@
   "Use an existing ChatGPT, Kimi Code or GLM Coding Plan subscription": "Подойдёт подписка ChatGPT, Kimi Code или GLM Coding Plan",
   "Run models on your machine or a server on your network": "Запускайте модели на компьютере или сервере в вашей сети",
   "Connect agents from the ACP registry with their own tools and sign-in": "Подключайте агентов из реестра ACP с их инструментами и авторизацией",
-  "Local Docker": "Локально в Docker",
-  "Team server": "Сервер команды",
-  "Open in browser": "Открыть в браузере",
-  "Enter server URL": "Введите адрес сервера",
   "Desktop app": "Приложение",
   "macOS · Beta": "macOS · Бета",
-  "Choose a Harness server": "Выберите сервер Harness",
-  "Use the server address from your team.": "Укажите адрес сервера вашей команды.",
-  "Enter an HTTPS address without credentials.": "Введите HTTPS-адрес без логина и пароля.",
   "Sign in to Harness": "Войдите в Harness",
   "And more...": "И другие...",
   "Median is 120 ms. What else should I check?": "Медиана 120 мс. Что ещё проверить?",
@@ -92,5 +85,8 @@
   "Your agent searches shared notes and opens the original documents right where your team keeps them.": "Агент ищет по общим заметкам и открывает документы там, где команда их ведёт.",
   "Download client": "Скачать клиент",
   "Choose platform": "Выбрать платформу",
-  "Soon": "Скоро"
+  "Soon": "Скоро",
+  "Run Harness with Docker": "Запустите Harness в Docker",
+  "Learn more": "Подробнее",
+  "Open locally": "Открыть локально"
 }

@@ -4,25 +4,28 @@ import { test } from 'node:test'
 
 const page = readFileSync(new URL('../.output/public/index.html', import.meta.url), 'utf8')
 
-for (const id of ['workspace', 'install']) {
-  test(`${id} reserves space for every panel before hydration`, () => {
-    const section = page.split(`<section id="${id}"`)[1].split('</section>')[0]
-    const controls = [...section.matchAll(/aria-controls="([^"]+)"/g)].map(match => match[1])
-    const panels = section.match(/<[^>]*\binert:invisible\b[^>]*>/g)
-    assert.ok(controls.length > 1)
-    assert.deepEqual(panels.map(tag => tag.match(/id="([^"]+)"/)?.[1]), controls)
-    assert.equal(panels.filter(tag => !/\sinert(?:\s|=|>)/.test(tag)).length, 1)
-    for (const panel of panels) {
-      assert.match(panel, /\bcol-start-1\b/)
-      assert.match(panel, /\brow-start-1\b/)
-      if (id === 'workspace') {
-        assert.match(panel, /\bgrid-rows-subgrid\b/)
-        assert.match(panel, /\brow-span-2\b/)
-      }
-      assert.doesNotMatch(panel, /\bhidden\b/)
-    }
-  })
-}
+test('workspace reserves space for every panel before hydration', () => {
+  const section = page.split('<section id="workspace"')[1].split('</section>')[0]
+  const controls = [...section.matchAll(/aria-controls="([^"]+)"/g)].map(match => match[1])
+  const panels = section.match(/<[^>]*\binert:invisible\b[^>]*>/g)
+  assert.equal(controls.length, 5)
+  assert.deepEqual(panels.map(tag => tag.match(/id="([^"]+)"/)?.[1]), controls)
+  assert.equal(panels.filter(tag => !/\sinert(?:\s|=|>)/.test(tag)).length, 1)
+  for (const panel of panels) {
+    assert.match(panel, /\bcol-start-1\b/)
+    assert.match(panel, /\brow-start-1\b/)
+    assert.match(panel, /\bgrid-rows-subgrid\b/)
+    assert.match(panel, /\brow-span-2\b/)
+    assert.doesNotMatch(panel, /\bhidden\b/)
+  }
+})
+
+test('installation has one Docker command and links to the deployment guide', () => {
+  const install = page.split('<section id="install"')[1].split('</section>')[0]
+  assert.equal(install.match(/docker run/g)?.length, 1)
+  assert.ok(install.includes('https://github.com/xlsft/harness/blob/main/deploy/README.md#run'))
+  assert.doesNotMatch(install, /team-url|Install the CLI|aria-controls=/)
+})
 
 test('all four connection methods are visible together', () => {
   const models = page.split('<section id="models"')[1].split('</section>')[0]
