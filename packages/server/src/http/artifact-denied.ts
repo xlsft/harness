@@ -1,10 +1,12 @@
-import { ARTIFACT_THEME } from "./artifact-theme.ts";
+import { randomBytes } from "node:crypto";
+import { PAGE_THEME, PAGE_THEME_SCRIPT } from "./page-theme.ts";
 /**
  * @param method Browser navigation or header probe.
  * @param expired Whether a single-use launch needs to be renewed.
  * @returns A private error page that discloses no artifact or account metadata.
  */
 export function renderArtifactDenied(method: string, expired: boolean): Response {
+  const nonce = randomBytes(18).toString("base64");
   const title = expired ? "This link has expired" : "Access required";
   const hint = expired
     ? "Open this artifact again from Harness to get a fresh link."
@@ -12,8 +14,8 @@ export function renderArtifactDenied(method: string, expired: boolean): Response
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>403 · ${title} · Harness</title>
-<style>
-${ARTIFACT_THEME}
+<style nonce="${nonce}">
+${PAGE_THEME}
 body{margin:0;background:var(--color-ground);color:var(--color-text);font:14px/1.65 var(--font-sans)}
 main{box-sizing:border-box;min-height:100dvh;display:grid;place-content:center;justify-items:center;padding:32px 20px;text-align:center}
 svg{color:var(--color-accent);width:112px;height:auto;margin-bottom:8px}
@@ -21,7 +23,7 @@ h1{color:var(--color-strong);font-size:clamp(21px,5vw,28px);letter-spacing:-.035
 p{max-width:40ch;text-wrap:balance;color:var(--color-muted);margin:0 0 24px}
 a{background:var(--color-strong);color:var(--color-ground);font-weight:550;font-size:14px;padding:8px 18px;border-radius:var(--radius-control);text-decoration:none}
 a:hover{opacity:.86}
-</style></head><body><main>
+</style><script nonce="${nonce}">${PAGE_THEME_SCRIPT}</script></head><body><main>
 <svg viewBox="0 0 112 94" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
 <rect x="28" y="16" width="44" height="46" rx="9" stroke-opacity=".35"/>
 <rect x="40" y="30" width="44" height="46" rx="9" fill="var(--color-ground)"/>
@@ -36,7 +38,7 @@ a:hover{opacity:.86}
       "cache-control": "no-store",
       "referrer-policy": "no-referrer",
       "x-robots-tag": "noindex",
-      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+      "content-security-policy": `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; frame-ancestors 'none'; base-uri 'none'`,
     },
   });
 }

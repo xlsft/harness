@@ -14,13 +14,13 @@ import { record } from "../../audit/log.ts";
 import { config } from "../../env.ts";
 import { decideDeviceAuthorization, findPendingByUserCode } from "../../services/devices.ts";
 import { getPrincipal } from "../util.ts";
+import { PAGE_THEME, PAGE_THEME_SCRIPT } from "../page-theme.ts";
 import { WORDMARK_SVG } from "../wordmark.ts";
 
 function esc(s: string | null | undefined): string {
   return (s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-// Styled like the apps (docs/design/brand.md): black, monospace, square, blue accent; no external assets.
 interface PageParts {
   heading: string;
   text: string;
@@ -33,42 +33,41 @@ function page(title: string, parts: PageParts, status = 200): Response {
 <meta name="color-scheme" content="light dark">
 <title>${esc(title)} · xlsft\`s harness</title>
 <style>
-:root{color-scheme:dark;--bg:#000;--line:#2b2b2b;--line-strong:#454545;--text:#d4d4d4;--muted:#8f8f8f;--white:#fff;--on-accent:#fff;--accent:#2b7fff;--bad:#ff2056}
-@media (prefers-color-scheme:light){:root{color-scheme:light;--bg:#fff;--line:#e3e3e3;--line-strong:#c7c7c7;--text:#2b2b2b;--muted:#6b6b6b;--white:#000;--accent:#1f6feb;--bad:#e0003f}}
+${PAGE_THEME}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
-body{font:13px/1.6 "Cascadia Code","JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;min-height:100vh;display:flex;flex-direction:column;padding:0 20px}
+html,body{margin:0;background:var(--color-ground);color:var(--color-text);-webkit-font-smoothing:antialiased}
+body{font:13px/1.6 var(--font-sans);min-height:100vh;display:flex;flex-direction:column;padding:0 20px}
 main{flex:1;display:flex;align-items:center;justify-content:center}
 .col{width:100%;max-width:420px;display:flex;flex-direction:column;gap:24px}
 .head{display:flex;flex-direction:column;gap:16px}
 .title{display:flex;flex-direction:column;gap:6px}
-.wordmark{height:22px;width:auto;align-self:flex-start;color:var(--white)}
-h1{margin:0;font-size:17px;line-height:1.4;font-weight:600;color:var(--white)}
-p{margin:0}.title p{color:var(--text)}
+.wordmark{height:22px;width:auto;align-self:flex-start;color:var(--color-strong)}
+h1{margin:0;font-size:17px;line-height:1.4;font-weight:600;color:var(--color-strong)}
+p{margin:0}.title p{color:var(--color-text)}
 form{display:flex;flex-direction:column;gap:12px}
-label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
-input{height:36px;padding:0 10px;border:1px solid var(--line-strong);border-radius:0;background:var(--bg);color:var(--white);font:inherit;font-size:12.5px;outline:none}
-input:-webkit-autofill{-webkit-box-shadow:0 0 0 40px var(--bg) inset;-webkit-text-fill-color:var(--white)}
-input:focus{border-color:var(--accent)}
-button{height:36px;border:1px solid var(--line);border-radius:0;background:transparent;color:var(--text);font:inherit;font-size:12.5px;cursor:pointer}
-button:hover{color:var(--white)}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--color-muted)}
+input{height:36px;padding:0 10px;border:1px solid var(--color-line-strong);border-radius:var(--radius-control);background:var(--color-ground);color:var(--color-strong);font:inherit;font-size:12.5px;outline:none}
+input:-webkit-autofill{-webkit-box-shadow:0 0 0 40px var(--color-ground) inset;-webkit-text-fill-color:var(--color-strong)}
+input:focus{border-color:var(--color-accent)}
+button{height:36px;border:1px solid var(--color-line);border-radius:var(--radius-control);background:transparent;color:var(--color-text);font:inherit;font-size:12.5px;cursor:pointer}
+button:hover{color:var(--color-strong)}
+button.primary{background:var(--color-accent);border-color:var(--color-accent);color:var(--color-on-accent)}
 .row{display:flex;gap:8px}.row button{flex:1}
-.code{font-size:24px;letter-spacing:.2em;color:var(--white);text-align:center;padding:14px;border:1px solid var(--line-strong);background:var(--bg)}
+.code{border-radius:var(--radius-box);font-size:24px;letter-spacing:.2em;color:var(--color-strong);text-align:center;padding:14px;border:1px solid var(--color-line-strong);background:var(--color-ground)}
 .code.small{font-size:15px;padding:8px}
-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0;font-size:12px}dt{color:var(--muted)}dd{margin:0;color:var(--white)}
-.err{color:var(--bad)}.err:empty{display:none}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0;font-size:12px}dt{color:var(--color-muted)}dd{margin:0;color:var(--color-strong)}
+.err{color:var(--color-bad)}.err:empty{display:none}
 .sso{display:flex;flex-direction:column;gap:8px}
-a.btn{display:flex;align-items:center;justify-content:center;height:36px;border:1px solid var(--line-strong);color:var(--white);text-decoration:none;font-size:12.5px}
-a.btn:hover{border-color:var(--accent)}
-.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11.5px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
-details summary{cursor:pointer;color:var(--muted);font-size:12px;margin-bottom:12px}
+a.btn{border-radius:var(--radius-control);display:flex;align-items:center;justify-content:center;height:36px;border:1px solid var(--color-line-strong);color:var(--color-strong);text-decoration:none;font-size:12.5px}
+a.btn:hover{border-color:var(--color-accent)}
+.or{display:flex;align-items:center;gap:10px;color:var(--color-muted);font-size:11.5px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--color-line)}
+details summary{cursor:pointer;color:var(--color-muted);font-size:12px;margin-bottom:12px}
 .qr{display:flex;justify-content:center;padding:12px;background:#fff}.qr svg{width:180px;height:180px}
-.secret{font-size:12px;overflow-wrap:anywhere;color:var(--white);text-align:center}
-ul.codes{list-style:none;margin:0;padding:12px;border:1px solid var(--line-strong);display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:12.5px;color:var(--white)}
+.secret{font-size:12px;overflow-wrap:anywhere;color:var(--color-strong);text-align:center}
+ul.codes{list-style:none;margin:0;padding:12px;border:1px solid var(--color-line-strong);display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:12.5px;color:var(--color-strong)}
 footer{display:flex;justify-content:center;gap:16px;padding:16px 0;font-size:11.5px}
-footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--white)}
-</style></head><body><main><div class="col"><div class="head">${WORDMARK_SVG}<div class="title"><h1>${parts.heading}</h1><p>${parts.text}</p></div></div>${parts.body ?? ""}</div></main>
+footer a{color:var(--color-muted);text-decoration:none}footer a:hover{color:var(--color-strong)}
+</style><script>${PAGE_THEME_SCRIPT}</script></head><body><main><div class="col"><div class="head">${WORDMARK_SVG}<div class="title"><h1>${parts.heading}</h1><p>${parts.text}</p></div></div>${parts.body ?? ""}</div></main>
 <footer><a href="https://harness.xlsft.com">harness.xlsft.com ↗</a><a href="https://github.com/xlsft/harness">GitHub ↗</a></footer>
 </body></html>`;
   return new Response(html, {
