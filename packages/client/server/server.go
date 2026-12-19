@@ -553,7 +553,7 @@ func (s *Server) CreateSession(ctx context.Context, req *connect.Request[agentv1
 	}
 	opts.OnEvent = ls.onEvent
 	opts.Logger = s.log()
-	usage := s.newUsageMonitor()
+	usage := s.newUsageMonitor(ls)
 	opts.UsageMonitor = usage
 	ls.usage.monitor = usage
 	sess, err := bootstrap.Open(ctx, opts)
