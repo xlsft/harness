@@ -55,12 +55,13 @@ export async function readArtifactDraft(href: string, server: string, sessionId:
     const decrypted = await crypto.subtle.decrypt({
       name: 'AES-GCM', iv: bytes.slice(0, ARTIFACT_IV_BYTES), additionalData: new TextEncoder().encode(url.pathname)
     }, key, bytes.slice(ARTIFACT_IV_BYTES))
-    const { text, at } = JSON.parse(new TextDecoder().decode(decrypted))
+    const { text, at, sessionId: editor } = JSON.parse(new TextDecoder().decode(decrypted))
     if (typeof at !== 'number' || Math.abs(Date.now() - at) > ARTIFACT_DRAFT_TTL || consumed.has(url.hash)) return
     if (typeof text !== 'string' || !text.length || text.length > ARTIFACT_DRAFT_LIMIT) return
+    if (editor !== undefined && (typeof editor !== 'string' || !/^[a-zA-Z0-9_-]{0,128}$/.test(editor))) return
     consumed.add(url.hash)
     setTimeout(() => consumed.delete(url.hash), ARTIFACT_DRAFT_TTL)
-    return text
+    return { text, editor: editor ?? sessionId }
   } catch {
     // Untrusted links and stale tabs must never modify a draft.
     return

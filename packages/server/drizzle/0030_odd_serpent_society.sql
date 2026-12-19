@@ -1,0 +1,1 @@
+ALTER TABLE "artifact_version" ADD COLUMN "session_id" text;

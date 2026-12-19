@@ -5,11 +5,10 @@ import { injectHarness } from "../src/services/artifact-script.ts";
 
 it("offers selected content only from the displayed sandbox and opens a draft on request", () => {
   const listen = vi.fn();
-  const page = { contentWindow: {}, addEventListener: vi.fn(), src: "https://example.org/content?version=3" };
-  const question = { showModal: vi.fn() };
-  const draft = { value: "", focus: vi.fn(), setSelectionRange: vi.fn() };
+  const page = { dataset: { session: "editor-3" }, contentWindow: {}, addEventListener: vi.fn(), src: "https://example.org/content?version=3" };
   const ask = { hidden: true, onclick: () => {} };
-  const elements = { page, question, draft, ask, title: { textContent: "Sales" } };
+  const askPage = { onclick: () => {} };
+  const elements = { page, askPage, ask, title: { textContent: "Sales" } };
   const location = { pathname: "/artifact/art_1", href: "" };
   runInNewContext(ARTIFACT_ASK_SCRIPT, {
     get: (id: keyof typeof elements) => elements[id] ?? {}, closeMenus: vi.fn(), document: { querySelector: () => null },
@@ -21,10 +20,18 @@ it("offers selected content only from the displayed sandbox and opens a draft on
   expect(ask.hidden).toBe(true);
   message({ data, origin: "null", source: page.contentWindow });
   expect(ask.hidden).toBe(false);
-  expect(question.showModal).not.toHaveBeenCalled();
-  ask.onclick();
-  expect(draft.value).toContain("art_1 · v3 · Sales\n> Revenue\n> 20 USD");
   expect(location.href).toBe("");
+  ask.onclick();
+  const link = new URL(location.href);
+  expect(link.protocol).toBe("harness:");
+  expect(link.host).toBe("session");
+  expect(link.pathname).toBe("/editor-3");
+  expect(link.searchParams.get("prompt")).toContain("art_1 · v3 · Sales\n> Revenue\n> 20 USD");
+  page.dataset.session = "editor-1";
+  page.src = "https://example.org/content?version=1";
+  askPage.onclick();
+  expect(new URL(location.href).pathname).toBe("/editor-1");
+  expect(new URL(location.href).searchParams.get("prompt")).toContain("art_1 · v1");
 });
 
 it("installs the SDK before author scripts and targets only its trusted viewer", () => {

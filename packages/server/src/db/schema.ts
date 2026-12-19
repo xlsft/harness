@@ -1373,6 +1373,7 @@ export const artifactVersion = pgTable(
     artifactId: text("artifact_id")
       .notNull()
       .references(() => artifact.id, { onDelete: "cascade" }),
+    sessionId: text("session_id"),
     number: integer("number").notNull(),
     sha256: text("sha256").notNull(),
     name: text("name").notNull().default(""),

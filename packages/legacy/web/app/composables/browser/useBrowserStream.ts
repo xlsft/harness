@@ -1,4 +1,5 @@
 import { ref, watch, type Ref } from 'vue'
+import { useOpenDeepLink } from '~/composables/navigation/useDeepLinks'
 import { useAppearance } from '~/composables/settings/useAppearance'
 import { isArtifactViewer, readArtifactDraft } from '~/lib/library/artifactAsk'
 import { resolveArtifactThemeUrl } from '~/lib/library/artifactTheme'
@@ -24,7 +25,7 @@ export function useBrowserStream(error: Ref<string>) {
   const { accept, controls } = useBrowserNavigation(() => active, surface.view.canvas)
 
   const { theme } = useAppearance()
-  const appended = useState<string>('composer-append', () => '')
+  const openLink = useOpenDeepLink()
   watch(() => controls.tab.value?.url, async (href, _, cleanup) => {
     const sessionId = controls.state.value?.sessionId
     if (!active || !href?.includes('#harness-ask=') || controls.realChrome.value || !sessionId || sessions.currentId !== sessionId) return
@@ -34,10 +35,12 @@ export function useBrowserStream(error: Ref<string>) {
     cleanup(() => {
       current = false
     })
-    const text = await readArtifactDraft(href, sessions.account.server, sessionId)
-    if (!current || !text || active !== connection || sessions.currentId !== sessionId || controls.tab.value?.id !== tabId) return
-    appended.value = text + '\n\n'
+    const draft = await readArtifactDraft(href, sessions.account.server, sessionId)
+    if (!current || !draft || active !== connection || sessions.currentId !== sessionId || controls.tab.value?.id !== tabId) return
     connection.navigate(resolveArtifactThemeUrl(href, theme.value, sessionId))
+    await openLink(draft.editor
+      ? { kind: 'session', id: draft.editor, prompt: draft.text }
+      : { kind: 'new', prompt: draft.text, folder: '', folder_dropped: false })
   })
   watch(theme, (next) => {
     const tab = controls.tab.value

@@ -455,5 +455,11 @@ export const migrations: { id: string; statements: string[] }[] = [
       "ALTER TABLE \"artifact\" ADD COLUMN \"thumbnail_owner_id\" text;",
       "ALTER TABLE \"artifact\" ADD CONSTRAINT \"artifact_thumbnail_owner_id_user_id_fk\" FOREIGN KEY (\"thumbnail_owner_id\") REFERENCES \"public\".\"user\"(\"id\") ON DELETE set null ON UPDATE no action;"
     ]
+  },
+  {
+    "id": "0030_odd_serpent_society",
+    "statements": [
+      "ALTER TABLE \"artifact_version\" ADD COLUMN \"session_id\" text;"
+    ]
   }
 ];
