@@ -1,3 +1,4 @@
+import { useModelRemoval } from '~/composables/settings/useProviderRemoval'
 import { computed, onMounted, onScopeDispose, ref, shallowRef } from 'vue'
 import { errorText } from '~/lib/error'
 import type { ModelCandidateView, NewModel, ProviderModelView, ProviderView } from '~/lib/providers/types'
@@ -14,6 +15,7 @@ const MODEL_RESULT_LIMIT = 80
  */
 export function useProviderModels(props: { provider: ProviderView, autoOpen?: boolean } & ProviderMutations, emit: Parameters<typeof useProviderCard>[1]) {
   const providersStore = useProvidersStore()
+  const remove = useModelRemoval(() => props.provider)
   const open = ref<boolean>(false)
   const candidates = shallowRef<ModelCandidateView[]>()
   const discovering = ref<boolean>(false)
@@ -99,7 +101,7 @@ export function useProviderModels(props: { provider: ProviderView, autoOpen?: bo
       return props.mutate('decision-models', () => providersStore.update(props.provider.id, { decisionModels }))
     }
     return props.mutate(resolveModelKey(upstream), () => !on && id
-      ? providersStore.removeModel({ modelId: id })
+      ? remove(id)
       : providersStore.addModel(props.provider.id, { upstream, name: name && name !== upstream ? name : undefined, contextWindow: contextWindow || undefined }))
   }
 

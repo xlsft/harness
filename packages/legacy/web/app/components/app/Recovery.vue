@@ -29,6 +29,14 @@ const recovery = useRecoveryStore()
       <p class="whitespace-pre-line text-toned">
         {{ recovery.active.explanation }}
       </p>
+      <UiSelect
+        v-if="recovery.active.options"
+        v-model="recovery.choice"
+        :options="recovery.active.options"
+        :disabled="recovery.pending"
+        :aria-label="tt('Choose an action')"
+        :placeholder="tt('Choose an action')"
+      />
     </div>
     <div class="dialog-actions">
       <UiButton
@@ -41,7 +49,7 @@ const recovery = useRecoveryStore()
       <UiButton
         size="md"
         :tone="recovery.active.destructive ? 'danger' : undefined"
-        :disabled="recovery.pending"
+        :disabled="recovery.pending || !recovery.ready"
         @click="recovery.confirm"
       >
         {{ tt('Confirm') }}

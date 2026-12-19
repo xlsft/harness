@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useModelRemoval } from '~/composables/settings/useProviderRemoval'
 import { watch } from 'vue'
 import type { ProviderMutations } from '~/composables/settings/useProviderCard'
 import { useModelPricing } from '~/composables/settings/useModelPricing'
@@ -35,12 +36,13 @@ watch(() => props.provider.models.map(model => model.id), (ids) => {
 const menu = ref<string>()
 const removing = ref<string>()
 const providers = useProvidersStore()
+const remove = useModelRemoval(() => props.provider)
 function removeModel(model: ProviderModelView) {
   if (decision.value) {
     const decisionModels = props.provider.models.filter(item => item.id !== model.id).map(item => item.upstream)
     return props.mutate('decision-models', () => providers.update(props.provider.id, { decisionModels }))
   }
-  return props.mutate(`m:${model.upstream}`, () => providers.removeModel({ modelId: model.id }))
+  return props.mutate(`m:${model.upstream}`, () => remove(model.id))
 }
 function effortLabel(value: string) {
   const label = tt(value)

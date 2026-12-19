@@ -10,7 +10,8 @@ interface Recovery {
   explanation: string
   destructive?: boolean
   current: () => boolean
-  perform: () => Promise<unknown>
+  options?: { label: string, value: string }[]
+  perform: (choice: string) => Promise<unknown>
 }
 
 /**
@@ -27,11 +28,14 @@ export const useRecoveryStore = defineStore('recovery', () => {
   const connection = useConnectionStore()
   const queue = shallowRef<(Recovery & { reason: string, finish: (ok: boolean) => void })[]>([])
   const active = computed(() => queue.value[0])
+  const choice = ref('')
+  const ready = computed(() => !!active.value && (!active.value.options || active.value.options.some(option => option.value === choice.value)))
   const pending = ref(false)
   const failure = ref<string>()
 
   function finish(ok: boolean) {
     const action = active.value
+    choice.value = ''
     failure.value = undefined
     pending.value = false
     queue.value = queue.value.slice(1)
@@ -57,11 +61,11 @@ export const useRecoveryStore = defineStore('recovery', () => {
 
   async function confirm() {
     const action = active.value
-    if (!action || pending.value) return
+    if (!action || pending.value || !ready.value) return
     if (!action.current()) return finish(false)
     pending.value = true
     try {
-      await action.perform()
+      await action.perform(choice.value)
       if (active.value === action) finish(true)
     } catch (cause) {
       if (active.value !== action) return
@@ -75,5 +79,5 @@ export const useRecoveryStore = defineStore('recovery', () => {
     if (!pending.value) finish(false)
   }
 
-  return { active, pending, failure, offer, confirm, cancel }
+  return { active, pending, choice, ready, failure, offer, confirm, cancel }
 })

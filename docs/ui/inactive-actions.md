@@ -199,3 +199,7 @@ The 72-hour sample ending at 14:46 UTC on 19 December covered 29 session IDs, in
 
 Read and Bash contributed 7,672,508 and 3,905,846 of 14,097,294 text characters respectively. Repeated identical Read results accounted for only 7,355 characters. For larger savings, prioritize narrower line ranges and targeted command output. Replaying the text shortening rules on 94 TaskOutput replies suggests a saving of 4,779 of 145,746 characters (3.3% of those replies). This estimate excludes structured payloads and does not measure billed tokens.
 - [x] **SSH reconnection** — The lost connection bar reopens the same verification and sign-in dialog, including the remote device approval code. Covered by sshConnectModal.test.ts.
+
+## Confirmed corrective actions · 19 December 2026
+
+- [x] **Models and providers** — The shared dialog waits for an explicit choice between moving the listed models to another enabled global provider or deleting them. The server checks the confirmed IDs in the same transaction as the change. After a lost response, confirm a catalog check before retrying a single model or provider removal. Covered by providerRemoval.test.ts and the server ProviderService tests.

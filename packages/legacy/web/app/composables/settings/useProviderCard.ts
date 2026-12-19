@@ -2,6 +2,7 @@ import { computed, onScopeDispose, reactive, ref } from 'vue'
 import { useConnectionActions } from '~/composables/connections/useConnectionActions'
 import type { TestProviderResponse } from '~/gen/harness/llm/v1/providers_pb'
 import type { ProviderPatch, ProviderView } from '~/lib/providers/types'
+import { useProviderRemoval } from './useProviderRemoval'
 import { errorText } from '~/lib/error'
 
 /**
@@ -17,6 +18,7 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
 }, saved?: () => void) {
   const providersStore = useProvidersStore()
   const provider = computed<ProviderView>(() => props.provider)
+  const remove = useProviderRemoval(() => provider.value)
   const busy = reactive(new Set<string>())
   const editing = ref<boolean>(false)
   const test = ref<TestProviderResponse>()
@@ -79,8 +81,13 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
       await mutate('toggle', () => providersStore.update(id, { enabled: !enabled }))
     },
     async disconnect() {
-      const { id } = provider.value
-      return mutate('remove', () => providersStore.deleteProvider({ id }))
+      let removed = false
+      const ok = await run('remove', async () => {
+        removed = await remove()
+      })
+      if (!ok || !removed || disposed) return false
+      emit('changed')
+      return true
     }
   })
   return { provider, providersStore, actions, run, mutate, busy, editing, save, commit }

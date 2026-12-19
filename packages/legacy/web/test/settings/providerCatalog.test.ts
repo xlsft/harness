@@ -1,3 +1,5 @@
+import { create } from '@bufbuild/protobuf'
+import { DeleteProviderRequestSchema } from '~/gen/harness/llm/v1/providers_pb'
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, markRaw, nextTick } from 'vue'
 import { flushPromises } from '@vue/test-utils'
@@ -82,6 +84,6 @@ it('uses generated provider actions on each active connection and preserves pric
     expect(price).toHaveBeenNthCalledWith(1, id, expect.objectContaining({ input: 0, output: 0 }))
     expect(price).toHaveBeenNthCalledWith(2, id, null)
     await store.deleteProvider({ id })
-    expect(remove).toHaveBeenCalledExactlyOnceWith(id)
+    expect(remove).toHaveBeenCalledExactlyOnceWith(id, create(DeleteProviderRequestSchema, { id }))
   }
 })
