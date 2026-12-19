@@ -143,7 +143,7 @@ export function useSpeechChoices(props: {
 
   const reader = useReadAloud()
   function preview() {
-    return reader.preview(SPEECH_PREVIEW_TEXT)
+    return reader.preview(SPEECH_PREVIEW_TEXT, message => emit('error', message))
   }
   onBeforeUnmount(() => {
     if (reader.previewing.value) reader.stop()

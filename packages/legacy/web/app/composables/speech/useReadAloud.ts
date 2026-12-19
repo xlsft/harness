@@ -80,7 +80,7 @@ export function useReadAloud() {
     window.speechSynthesis.speak(u)
   }
 
-  async function toggle(key: string, markdown: string) {
+  async function toggle(key: string, markdown: string, onError?: (message: string) => void) {
     if (!supported) return
     if (speaking.value === key || loading.value === key) return stop()
     stop()
@@ -108,15 +108,16 @@ export function useReadAloud() {
     } catch (e) {
       if (version !== playbackVersion) return
       stop()
+      if (onError) return onError(errorText(e))
       toast.add({ title: 'Could not read aloud', description: errorText(e), color: 'error' })
     }
   }
 
   const previewing = computed<boolean>(() => (speaking.value || loading.value) === SPEECH_PREVIEW_KEY)
   const previewBlocked = computed<boolean>(() => !previewing.value && !!(speaking.value || loading.value))
-  function preview(text: string) {
+  function preview(text: string, onError?: (message: string) => void) {
     if (previewBlocked.value) return
-    return toggle(SPEECH_PREVIEW_KEY, text)
+    return toggle(SPEECH_PREVIEW_KEY, text, onError)
   }
 
   return { speaking, loading, supported, available, toggle, stop, preview, previewing, previewBlocked }
