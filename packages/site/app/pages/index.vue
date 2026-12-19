@@ -1,10 +1,11 @@
 <script setup lang="ts">
 const { tt, language } = useLanguage()
 
-useSeoMeta({
-  title: () => tt('Harness — Your own cloud for AI agents'),
-  description: () => tt('Free, open-source infrastructure for agentic development. Run cloud sessions on your hardware, share artifacts and connect your preferred model.')
-})
+useSiteMeta(() => ({
+  path: '/',
+  title: tt('Harness — Your own cloud for AI agents'),
+  description: tt('Free, open-source infrastructure for agentic development. Run cloud sessions on your hardware, share artifacts and connect your preferred model.')
+}))
 </script>
 
 <template>

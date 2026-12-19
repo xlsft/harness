@@ -29,10 +29,11 @@ const neighbors = computed(() => [
   { target: guides.value[index.value + 1], label: tt('Next'), icon: 'i-lucide-arrow-right' }
 ])
 
-useSeoMeta({
-  title: () => `${guide.value.title} · Harness ${tt('Docs')}`,
-  description: () => guide.value.intro
-})
+useSiteMeta(() => ({
+  path: guide.value.path,
+  title: `${guide.value.title} · Harness ${tt('Docs')}`,
+  description: guide.value.intro
+}))
 </script>
 
 <template>

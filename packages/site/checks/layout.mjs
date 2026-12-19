@@ -91,3 +91,15 @@ test('static pages preload the local font without fetching another payload or sp
   }
   assert.match(page, /src="\/_nuxt\/mascot-cat\.[\w-]+\.svg"/)
 })
+
+test('canonical links and structured data identify each public page', () => {
+  for (const path of ['/', '/docs', '/docs/deployment']) {
+    const html = readFileSync(new URL('../.output/public' + path.replace(/\/$/, '') + '/index.html', import.meta.url), 'utf8')
+    const url = 'https://harness.xlsft.com' + path
+    assert.ok(html.includes(`rel="canonical" href="${url}"`))
+    const schema = JSON.parse(html.match(/<script[^>]+type="application\/ld\+json"[^>]*>(.*?)<\/script>/)?.[1])
+    assert.equal(schema.url, url)
+    assert.equal(schema['@type'], path === '/' ? 'SoftwareApplication' : 'TechArticle')
+    assert.equal(schema.inLanguage, 'en')
+  }
+})
