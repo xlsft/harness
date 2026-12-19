@@ -83,5 +83,11 @@
   "Replay demo": "Повторить демо",
   "To do": "В плане",
   "Done": "Готово",
-  "Choose a column to move WEB-42.": "Выберите колонку, чтобы переместить WEB-42."
+  "Choose a column to move WEB-42.": "Выберите колонку, чтобы переместить WEB-42.",
+  "Release checklist": "Чек-лист релиза",
+  "Attach the checkout report and flag any p95 regression before rollout.": "Перед релизом приложите отчёт по оформлению заказа и отметьте любое ухудшение p95.",
+  "Testing on mobile": "Тестирование на телефоне",
+  "Measure checkout p95 on a slow mobile connection with a full cart.": "Измерьте p95 оформления заказа с полной корзиной при медленном мобильном соединении.",
+  "Search": "Поиск",
+  "No matches. Show all documents.": "Ничего не найдено. Показать все документы."
 }

@@ -52,12 +52,7 @@ const state = ref<{ panel: typeof panels[number]['id'] }>({ panel: 'artifact' })
           <HomeCloud v-else-if="panel.id === 'session'" />
           <HomeRemote v-else-if="panel.id === 'remote'" />
           <HomeIssues v-else-if="panel.id === 'issues'" />
-          <template v-else>
-            <h3 class="demo-title">{{ tt('Search the docs your team already uses.') }}</h3>
-            <p class="text-zinc-300">{{ tt('Agents can search shared notes and read current pages directly from Confluence, Linear and YouTrack.') }}</p>
-            <div class="flex items-center gap-3 text-blue-300"><UIcon name="i-simple-icons-confluence" /> Confluence / {{ tt('Performance targets') }}</div>
-            <blockquote>{{ tt('For mobile checkout, keep p95 under 500 ms. Include both median and p95 in release reports.') }}</blockquote>
-          </template>
+          <HomeKnowledge v-else />
         </div>
       </div>
     </div>
