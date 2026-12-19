@@ -13,7 +13,7 @@ const stages = [
     <p class="leading-relaxed text-zinc-300">{{ tt('Bring your team’s issues into one board. Move a task here and its status updates in your tracker.') }}</p>
   </div>
   <div class="mb-5 space-y-3 self-start">
-    <div class="border border-zinc-700">
+    <div class="demo-board border border-zinc-700">
       <div class="flex flex-wrap items-center justify-between gap-2 bg-zinc-800 px-4 py-2 text-sm">
         <span class="flex items-center gap-2"><UIcon name="i-simple-icons-jira" class="text-blue-400" /> Jira / WEB-42</span>
         <span class="flex items-center gap-2 text-blue-300">
@@ -23,16 +23,24 @@ const stages = [
           </span>
         </span>
       </div>
-      <div class="grid grid-cols-3 divide-x divide-zinc-700 text-sm">
+      <div class="relative grid grid-cols-3 text-sm">
+        <div class="absolute inset-0 grid grid-cols-3 divide-x divide-zinc-700" aria-hidden="true">
+          <div v-for="stage in stages" :key="stage.icon" />
+        </div>
         <div v-for="(stage, index) in stages" :key="stage.icon" class="flex flex-wrap items-center gap-2 p-2 sm:p-3">
           <UIcon :name="stage.icon" class="size-4" :class="['text-zinc-400', 'text-amber-300', 'text-green-300'][index]" />
           {{ stage.label() }}
         </div>
-      </div>
-      <div class="demo-ticket w-1/3 px-2 pb-3 sm:px-3">
-        <div class="flex flex-col gap-2 bg-azure p-2 text-sm wrap-anywhere sm:p-3">
-          <span class="font-medium">WEB-42</span>
-          {{ tt('Slow checkout on mobile') }}
+        <div class="demo-ticket relative min-w-0 px-2 pb-3 sm:px-3">
+          <div class="flex flex-col gap-2 bg-azure p-2 wrap-anywhere sm:p-3">
+            <span class="flex flex-wrap items-center justify-between gap-1 font-medium">
+              WEB-42
+              <span class="demo-cycle grid" aria-hidden="true">
+                <UIcon v-for="stage in stages" :key="stage.icon" :name="stage.icon" class="col-start-1 row-start-1 size-4" />
+              </span>
+            </span>
+            {{ tt('Slow checkout on mobile') }}
+          </div>
         </div>
       </div>
     </div>
