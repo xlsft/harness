@@ -41,6 +41,8 @@ export function useAccountMfa() {
   function select(kind?: Management) {
     if (pending.value) return
     if (kind && (!status.value?.enabled || (kind === 'disable' && status.value.required))) return
+    code.value = ''
+    recovery.value = []
     action.value = kind && action.value?.kind !== kind ? { kind } : undefined
   }
 
@@ -54,7 +56,7 @@ export function useAccountMfa() {
     else if (kind === 'regenerate') codes = (await enterprise.regenerateRecoveryCodes({ code: value })).recoveryCodes
     else await enterprise.disableMfa({ code: value })
     if (owner !== form.value) return
-    if (codes) recovery.value = codes
+    recovery.value = codes ?? []
     code.value = ''
     action.value = undefined
     await load()
