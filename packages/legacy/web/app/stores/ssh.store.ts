@@ -15,6 +15,7 @@ export const useSshStore = defineStore('ssh', () => {
   let appliedCheck = 0
   const hosts = shallowRef<SshHost[]>([])
   const host = shallowRef<ActiveSshHost | null>(null)
+  const unavailable = shallowRef(false)
   const lost = shallowRef<boolean>(false)
 
   function client() {
@@ -29,13 +30,14 @@ export const useSshStore = defineStore('ssh', () => {
       hosts.value = []
       host.value = null
       lost.value = false
+      unavailable.value = false
     },
     async restore() {
       const saved = readActiveHost()
       if (!saved) return
       const source = client()
       try {
-        const { connections } = await source.listSshConnections({})
+        const { connections } = await source.listSshConnections({}, { timeoutMs: SSH_CHECK_INTERVAL_MS })
         if (source !== local) return
         const active = connections.find(item => item.hostId === saved.hostId)
         if (active) {
@@ -43,9 +45,12 @@ export const useSshStore = defineStore('ssh', () => {
           return active
         }
       } catch {
-        // A failed discovery also falls back to the local client on reload.
+        // An unverified tunnel must never redirect session traffic to this machine.
+        if (source !== local) return
       }
-      if (source === local) writeActiveHost(null)
+      unavailable.value = true
+      lost.value = true
+      host.value = saved
     },
     async list() {
       if (!local) return
@@ -105,17 +110,18 @@ export const useSshStore = defineStore('ssh', () => {
     },
     async checkConnection() {
       const active = host.value
-      if (!active || !local) return
+      if (!active || !local || unavailable.value) return
       const check = ++checkSequence
       try {
-        const { connections } = await local.listSshConnections({})
-        // A slow poll is useful until a newer successful poll has superseded it.
+        const { connections } = await local.listSshConnections({}, { timeoutMs: SSH_CHECK_INTERVAL_MS })
+        // A newer failure also invalidates older successful replies.
         if (active !== host.value || check < appliedCheck) return
         appliedCheck = check
         lost.value = !connections.some(item => item.hostId === active.hostId)
       } catch {
-        // The session layer handles a local client outage. Keep the last known tunnel state.
-        return
+        if (active !== host.value || check < appliedCheck) return
+        appliedCheck = check
+        lost.value = true
       }
     },
     async reconnect() {
@@ -125,10 +131,10 @@ export const useSshStore = defineStore('ssh', () => {
     }
   }
   watch(host, (active, _, cleanup) => {
-    if (!active) return
+    if (!active || unavailable.value) return
     const timer = setInterval(methods.checkConnection, SSH_CHECK_INTERVAL_MS)
     cleanup(() => clearInterval(timer))
   }, { flush: 'sync' })
 
-  return { hosts: hosts as Readonly<typeof hosts>, host: host as Readonly<typeof host>, lost: lost as Readonly<typeof lost>, ...methods }
+  return { unavailable: unavailable as Readonly<typeof unavailable>, hosts: hosts as Readonly<typeof hosts>, host: host as Readonly<typeof host>, lost: lost as Readonly<typeof lost>, ...methods }
 })

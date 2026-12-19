@@ -10,6 +10,7 @@ useSeoMeta({
 })
 
 const store = useSessionStore()
+const ssh = useSshStore()
 const desktop = useDesktopStartup()
 const desktopState = desktop?.state
 const dev = import.meta.dev
@@ -33,7 +34,7 @@ if (web) {
       webConsole.value = {}
     } else {
       await store.connect(endpoint.url, endpoint.token)
-      if (!store.ready) {
+      if (!store.ready && !ssh.unavailable) {
         // Forgotten, so a reload is not stuck on it; the form offers it again.
         webConsole.value = { error: store.error || 'no answer' }
         forgetClientEndpoint()
@@ -56,8 +57,9 @@ if (web) {
       aria-hidden="true"
       class="pointer-events-none fixed inset-0 z-[100] rounded-[14px] shadow-[inset_0_0_18px_var(--color-warn)] opacity-35"
     />
+    <SshHostBar v-if="ssh.unavailable" />
     <DesktopSignIn
-      v-if="desktopState?.phase === 'signin'"
+      v-else-if="desktopState?.phase === 'signin'"
       :error="desktopState.error"
       :incompatible="desktopState.incompatible"
       @signed-in="desktop?.connect()"

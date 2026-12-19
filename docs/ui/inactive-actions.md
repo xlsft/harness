@@ -132,7 +132,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [ ] **Changing issue projects** — The previous board and edit controls can remain available while the new board list loads or if it fails. Decide how to represent the transition and whether to preserve edits.
 - [x] **Switching servers during usage export** — Invalidate the account lookup and discard downloads if the active connection changes.
 - [ ] **LDAP edits during checks and saves** — The last check can remain visible for another login or URL. A successful save can replace newer edits, including sensitive input. Decide when to clear test results and how to handle bind passwords typed after submission.
-- [ ] **Restoring SSH after a failed tunnel lookup** — Startup clears the saved host when listing tunnels fails, while polling retains the connection on an equivalent error. Decide whether startup should retry before clearing the selection.
+- [x] **Restoring SSH after a failed tunnel lookup** — Missing, timed-out and failed tunnel checks mark the connection lost. Startup blocks local session initialization until explicit reconnect or return to this computer. Covered by ssh.store.test.ts.
 - [x] **Search results during typing** — Editing the query retires previous hits before the debounce delay.
 - [ ] **Failed search sources** — A failed source can look empty. Should the palette expose per-source errors and retries?
 

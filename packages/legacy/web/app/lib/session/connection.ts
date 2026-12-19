@@ -73,6 +73,10 @@ export const connectionActions = {
       const current = lifecycle.observeConnection()
       const live = await ssh.restore()
       if (!current()) return
+      if (ssh.unavailable) {
+        this.transport = null
+        return
+      }
       if (live) this.transport = markRaw(new ConnectTransport(live.url, live.token))
     }
     const client = this.transport

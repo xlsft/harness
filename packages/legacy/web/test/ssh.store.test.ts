@@ -144,3 +144,32 @@ it('returns locally only after the active host is successfully removed', async (
   expect(reload).toHaveBeenCalledOnce()
   reload.mockRestore()
 })
+
+it.each(['missing', 'offline'])('keeps the target disconnected on %s tunnel discovery', async (status) => {
+  const local = new MockTransport().rpc(SshHostService)
+  const list = vi.spyOn(local, 'listSshConnections')
+  if (status === 'missing') list.mockResolvedValue(offline)
+  else list.mockRejectedValue(new Error('offline'))
+  const ssh = useSshStore()
+  ssh.attach(local)
+  expect(await ssh.restore()).toBeUndefined()
+  expect(ssh.unavailable).toBe(true)
+  expect(ssh.lost).toBe(true)
+  expect(ssh.host).toEqual(saved)
+  expect(readActiveHost()).toEqual(saved)
+})
+
+it('marks failed polls lost even if an earlier poll succeeds later', async () => {
+  const local = new MockTransport().rpc(SshHostService)
+  const delayed = Promise.withResolvers<ListSshConnectionsResponse>()
+  vi.spyOn(local, 'listSshConnections').mockResolvedValueOnce(online)
+    .mockReturnValueOnce(delayed.promise).mockRejectedValueOnce(new Error('offline'))
+  const ssh = useSshStore()
+  ssh.attach(local)
+  await ssh.restore()
+  const previous = ssh.checkConnection()
+  await ssh.checkConnection()
+  delayed.resolve(online)
+  await previous
+  expect(ssh.lost).toBe(true)
+})
