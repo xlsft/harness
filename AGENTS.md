@@ -34,3 +34,10 @@ Harness uses Nuxt's path-derived component names such as SessionHeader for featu
 - Push each commit to the PR branch immediately. Confirm the push succeeded before creating another commit. If it fails, resolve the failure and push the same commit before proceeding.
 - Run the affected package's available lint, typecheck, tests and build checks. Add regression tests for fixes. Check consumers and integration targets when changing shared code. Never hide a failing check by weakening it.
 - Preserve public APIs and user-visible behavior during restructuring. Raise ambiguous changes to product behavior with the owner.
+
+## Release notes
+
+- Keep one English Markdown file per GitHub Release in `releases/<tag>.md`. Include the exact version and RC suffix for published candidates. Skip standalone tags and unpublished candidates.
+- When preparing a release, cover user-visible changes since the previous published release, including work from intervening tags. Update the release file as further user-visible changes land in that release PR.
+- Describe what users can do, what changed and any upgrade steps. Group related changes under meaningful headings and include at least one top-level `- ` bullet. Omit commit subjects, internal refactors, tests and CI details unless they affect users.
+- Commit the file before tagging. Run `scripts/release/notes.sh changes <tag>` to check the summary. The release workflow adds installation, verification and comparison details.
