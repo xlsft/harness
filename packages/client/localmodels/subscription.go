@@ -238,7 +238,10 @@ func (p *Subscription) prepare(ctx context.Context) (registration, error) {
 	var reg registration
 	err := p.update(ctx, func(current *registration) error {
 		if current.Host == "" {
-			current.Host = uuid.NewString()
+			current.Host = uuid.New().URN()
+		} else if id, err := uuid.Parse(current.Host); err == nil {
+			// Earlier builds persisted a bare UUID before the first authorization attempt.
+			current.Host = id.URN()
 		}
 		reg = *current
 		return nil

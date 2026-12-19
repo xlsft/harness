@@ -17,6 +17,7 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
+	"github.com/google/uuid"
 	"github.com/xlsft/harness/packages/client/gateway"
 	"github.com/xlsft/harness/packages/client/llm"
 	"golang.org/x/oauth2"
@@ -25,6 +26,31 @@ import (
 type planTransport func(*http.Request) (*http.Response, error)
 
 func (f planTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestChatGPTHostUpgrade(t *testing.T) {
+	t.Setenv("HARNESS_HOME", t.TempDir())
+	p := WrapPersonal(&fakeCore{}, "https://server", "owner").(*Router).Plan
+	const host = "6d06c086-21eb-4bef-89a0-d59267438117"
+	if err := p.update(t.Context(), func(reg *registration) error {
+		reg.Host, reg.Client, reg.Subject = host, "issued", "owner"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		reg, err := p.prepare(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reg.Host != "urn:uuid:"+host || reg.Client != "issued" || reg.Subject != "owner" {
+			t.Fatal("host upgrade did not preserve the registration")
+		}
+	}
+	saved, err := p.metadata()
+	if err != nil || saved.Host != "urn:uuid:"+host {
+		t.Fatal("host URN was not persisted")
+	}
+}
 
 func TestPersonalChatGPT(t *testing.T) {
 	t.Setenv("HARNESS_HOME", t.TempDir())
@@ -108,7 +134,12 @@ data: {"type":"response.completed","response":{"usage":{"input_tokens":15,"input
 			return err
 		}
 		query = u.Query()
-		if query.Get("client_id") != dynamicClient || query.Get("ext_agent_host_id") == "" || query.Get("nonce") == "" {
+		host := query.Get("ext_agent_host_id")
+		id, err := uuid.Parse(host)
+		if err != nil || id.Version() != 4 || host != id.URN() {
+			t.Fatal("expected a UUIDv4 URN for ext_agent_host_id")
+		}
+		if query.Get("client_id") != dynamicClient || query.Get("nonce") == "" {
 			t.Fatal("invalid registration")
 		}
 		for _, state := range []string{"bad", query.Get("state")} {
