@@ -56,5 +56,6 @@ const state = ref<{ stage: number }>({ stage: 1 })
       <UIcon :name="item.icon" class="size-4" />
       {{ item.name }}
     </span>
+    <span class="text-zinc-400">{{ tt('And more...') }}</span>
   </div>
 </template>
