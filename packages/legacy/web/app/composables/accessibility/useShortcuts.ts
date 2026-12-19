@@ -8,7 +8,6 @@ import { hasKeyboardOverlay } from '~/lib/a11y/keyboard'
 /** Bind workspace shortcuts for the lifetime of the current page. */
 export function useShortcuts() {
   const store = useSessionStore()
-  const route = useRoute()
   const { togglePane } = usePanes()
   const collapsed = useState('sidebar-collapsed', () => false)
   const verbose = useState('transcript-verbose', () => false)
@@ -26,7 +25,7 @@ export function useShortcuts() {
     },
     'meta_,': () => settings.open(),
     'meta_n': () => {
-      navigateTo({ path: '/', query: { ...route.query, new: '1' } })
+      navigateTo({ path: '/', query: { new: '1' } })
     },
     'ctrl_o': () => {
       verbose.value = !verbose.value

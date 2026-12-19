@@ -148,7 +148,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Attachment edits during export** — Keep edits and discard an outdated result after undo, text or drawing changes. Covered by attachmentEditor.test.ts.
 - [x] **Schedule removal and webhook rotation** — Require the schedule name for deletion and replacing the webhook. Warn that the previous address immediately stops working. Discard confirmations on connection changes.
 - [x] **Device decisions before session metadata** — Wait for an explicitly local session before accepting a device approval or refusal. Covered by transcriptDevice.test.ts.
-- [ ] **New session shortcut** — [Cmd+N](../../packages/legacy/web/app/composables/accessibility/useShortcuts.ts) preserves the current route query, including issue and fork parameters. Sidebar and search start a fresh query. Decide which context should carry over.
+- [x] **New session shortcut** — Start with the same clean query as the sidebar without carrying issue or fork parameters. Covered by shortcuts.test.ts.
 - [x] **Remote preview errors** — Report object download errors directly and show the original machine only for remote files without a transferred copy. Covered by sentPreview.test.ts.
 - [x] **IDE target labels** — Use the same native target check for IDE navigation and tooltips. URLs, terminals and whole-session diffs open in panes. Covered by transcriptOutput.test.ts.
 - [x] **Side chat on close** — Stop all active answers when closing the pane and prevent a pending first tab from starting generation after disposal. Preserve saved chats. Covered by sideChatPane.test.ts.
