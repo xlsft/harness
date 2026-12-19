@@ -101,7 +101,7 @@ onScopeDispose(() => {
       <div v-show="methods.matches(tt('ChatGPT'))">
         <SettingsProviderEntry
           :name="tt('ChatGPT')"
-          logo="OpenAI"
+          logo="openai"
           :title="canConnect ? tt('Use your own ChatGPT plan on this device.') : undefined"
           :aria-label="canConnect ? tt('Continue with ChatGPT') : undefined"
           :disabled="state.pending === 'read' || state.pending === 'disconnect' || (state.status?.disabled && !state.status.connected)"
@@ -173,7 +173,7 @@ onScopeDispose(() => {
       <SettingsProviderEntry
         v-if="methods.matches(tt('GitHub Copilot'))"
         :name="tt('GitHub Copilot')"
-        logo="GitHub"
+        logo="githubcopilot"
         :aria-label="tt('GitHub Copilot') + ' · ' + tt('Set up in ACP')"
         :title="tt('Runs as a separate agent through Copilot CLI.')"
         @click="emit('copilot')"

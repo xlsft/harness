@@ -211,7 +211,7 @@ export class MockTransport implements SessionTransport {
     registerEnvironment(router, () => this.environment())
     registerExtensions(router, () => this.extensions())
     router.rpc(AgentService.method.listSubscriptions, () => ({
-      providers: ['kimi-code-global', 'huggingface'].map(id => ({
+      providers: ['kimi-code-global', 'kimi-code', 'zai-coding', 'huggingface', 'minimax-plan', 'ollama-cloud'].map(id => ({
         id, name: id, connected: this.plan === id, oauth: id === 'huggingface', keyUrl: 'https://example.com/keys'
       }))
     }))

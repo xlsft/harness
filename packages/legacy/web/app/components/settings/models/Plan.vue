@@ -9,6 +9,14 @@ const emit = defineEmits<{ changed: [] }>()
 const subscription = useSubscriptionStore()
 const { run, error } = useSettingsAction()
 const request = ref<MessageInitShape<typeof ConnectSubscriptionRequestSchema>>({ providerId: props.plan.id })
+const PLAN_LOGOS: Record<string, string> = {
+  'kimi-code': 'kimi',
+  'kimi-code-global': 'kimi',
+  'zai-coding': 'zai',
+  'huggingface': 'huggingface',
+  'minimax-plan': 'minimax',
+  'ollama-cloud': 'ollama'
+}
 const state = ref<{ editing?: boolean, pending?: boolean, authorization?: string }>({})
 let active: AbortController | undefined
 
@@ -51,7 +59,7 @@ onScopeDispose(methods.cancel)
   <div>
     <SettingsProviderEntry
       :name="plan.name"
-      :logo="plan.name"
+      :logo="PLAN_LOGOS[plan.id]"
       :disabled="plan.connected ? !!state.pending : plan.disabled"
       @click="methods.select"
     >
@@ -113,7 +121,7 @@ onScopeDispose(methods.cancel)
     <SettingsProviderEntry
       v-if="plan.oauth && !plan.disabled && !plan.connected && !state.editing && (state.pending || error)"
       :name="tt('Use a token instead')"
-      :logo="plan.name"
+      :logo="PLAN_LOGOS[plan.id]"
       @click="methods.cancel(); state.editing = true"
     />
     <p

@@ -9,6 +9,7 @@ import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
 import SettingsProviderFilter from '~/components/settings/provider/Filter.vue'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
+import UiMonogram from '~~/modules/ui/components/brand/monogram/Monogram.vue'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import { MockTransport } from '~~/test/fixtures/transport'
@@ -24,14 +25,17 @@ it('connects and removes a device key, clears the draft and offers the ACP path'
     global: {
       plugins: [pinia],
       mocks: { tt },
-      components: { SettingsProviderEntry, SettingsProviderFilter, SettingsModelsPlan, UiButton, UiInput },
-      stubs: { UiIconButton: true, UiIcon: true, UiMonogram: true, AppExternalLink: true, SettingsLoader: true }
+      components: { SettingsProviderEntry, SettingsProviderFilter, SettingsModelsPlan, UiMonogram, UiButton, UiInput },
+      stubs: { UiIconButton: true, UiIcon: true, AppExternalLink: true, SettingsLoader: true }
     }
   })
   await flushPromises()
   const entry = (name: string) => wrapper.findAllComponents(SettingsProviderEntry).find(item => item.props('name') === name)!
   expect(wrapper.findAllComponents(UiButton)).toHaveLength(0)
   expect(entry('huggingface').text()).toContain('Usage beyond included credits may cost extra.')
+  for (const item of wrapper.findAllComponents(SettingsProviderEntry)) {
+    expect(item.getComponent(UiMonogram).find('img, [style*="mask"]').exists()).toBe(true)
+  }
   const chat = entry('ChatGPT')
   await chat.trigger('click')
   await flushPromises()
