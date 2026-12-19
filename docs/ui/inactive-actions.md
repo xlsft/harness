@@ -45,7 +45,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 ## Related behavior across clients and services
 
 - [x] **Stale VS Code review count** — A new selection clears the old count immediately. Failed reads show Changes unavailable and ignore late reads. Verified in extension unit tests and the IDE build.
-- [ ] **Unknown SDK messages** — Desktop release compatibility is now checked separately. The headless TypeScript SDK still forwards unknown message types. Decide whether to change its event API independently.
+- [x] **Unknown SDK messages** — Preserve forward delivery of new event types in the headless SDK without changing its public API. Desktop compatibility remains versioned separately. Covered by sdk.test.ts.
 - [x] **Merged board stages** — An occupied stage cannot be removed. The editor disables removal and the server rejects the entire transaction if any omitted stage still has issues. Covered by board UI and server integration tests.
 
 ## Pending interaction decisions
