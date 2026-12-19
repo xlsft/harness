@@ -100,6 +100,7 @@ const coreProxyMaxBody = 1 << 20
 var forwardedRequestHeaders = []string{"Content-Type", "Connect-Protocol-Version", "Connect-Timeout-Ms", "X-Harness-Frontend"}
 
 func (p *CoreProxy) register(mux *http.ServeMux) {
+	p.registerStyles(mux)
 	for _, s := range coreProxyServices {
 		mux.Handle("/"+s+"/", p)
 	}

@@ -182,3 +182,24 @@ func TestCoreProxyForwardsAccountMethods(t *testing.T) {
 		t.Fatalf("server got %v", paths)
 	}
 }
+
+func TestCoreProxyRejectsUnrelatedSyncDocuments(t *testing.T) {
+	proxy := &CoreProxy{URL: "http://unused.invalid", HTTP: http.DefaultClient, Tokens: &proxyTokens{}}
+	mux := http.NewServeMux()
+	proxy.register(mux)
+	for _, sample := range []struct{ method, body string }{
+		{"ListChanges", "{}"},
+		{"ListChanges", `{"kinds":[7,3]}`},
+		{"PutDocument", `{"ref":{"kind":3},"baseVersion":"0"}`},
+		{"PutDocument", `{"ref":{"kind":7}}`},
+		{"DeleteDocument", `{"id":"doc_1"}`},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/harness.sync.v1.SyncService/"+sample.method, strings.NewReader(sample.body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("%s %s: %d %s", sample.method, sample.body, rec.Code, rec.Body)
+		}
+	}
+}
