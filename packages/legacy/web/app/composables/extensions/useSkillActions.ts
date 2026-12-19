@@ -68,7 +68,7 @@ export function useSkillActions(
     })
     const folder = resolveExtensionFolderAction(row.folder)
     if (folder) items.push({ key: 'folder', navigation: true, ...folder })
-    if (external || (row.canRemove && (sheet || command))) items.push(extensionCommands.remove(() => actions.remove(row, cwd())))
+    if (external || (row.canRemove && command)) items.push(extensionCommands.remove(() => actions.remove(row, cwd())))
     return items
   }
 

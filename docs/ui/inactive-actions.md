@@ -55,7 +55,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Testing edited credentials** — Clear typed credentials on address edits and require a fresh secret before testing or saving. Borrowed, OAuth and VCS sign-ins require a separate connection for a changed address.
 - [x] **Web sign-out failure** — HTTP and network failures leave the console open with an alert and a retry action. Covered by webConsole.test.ts.
 - [x] **Interrupted desktop server switch** — Failed logout cancels the pending automatic sign-in and keeps the newly selected address for manual login. Covered by account.session.test.ts.
-- [ ] **Plugin action during navigation** — Start a plugin update and select a different item in [Extensions](../../packages/legacy/web/app/composables/extensions/usePluginActions.ts). Completion can reopen the previous item with its status message. Decide where to display completion after navigation.
+- [x] **Plugin action during navigation** — Leave the new selection open and report the previous plugin action through a notification. Verified by extensions.detail.test.ts.
 - [x] **Pending mention lookup** — Enter immediately sends the literal text while suggestions are loading. Covered by composerSuggestion.test.ts.
 - [x] **Editor text and stored drafts** — Keep the stored text first and append editor input as a new paragraph in normal chat mode. Tested by composerDraft.test.ts.
 - [x] **Restoring queued messages** — Append returned text and files to the current draft without switching to command mode. Queue edits and restores share the same path. Covered by delivery and composer tests.
@@ -98,7 +98,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [ ] **Group membership edits** — [Groups](../../packages/legacy/web/app/components/settings/users/Groups.vue) sends the entire member list per click. Two quick changes can overwrite one another. Choose between queuing changes and locking the current group until refresh.
 - [ ] **Cancelled GitLab setup** — Reopening [code host setup](../../packages/legacy/web/app/components/settings/connections/CodeHosts.vue) after cancelling can restore the OAuth secret, token and webhook secret. Decide which fields to clear on cancellation or when switching servers with the editor still mounted.
 - [ ] **Concurrent MFA policy changes** — [SSO](../../packages/legacy/web/app/components/settings/identity/Sso.vue) saves full policy snapshots. One failure or late response can overwrite a later toggle. Decide whether to queue changes or lock the group during submission.
-- [ ] **Removed plugin details** — After a mutation the [plugin sheet](../../packages/legacy/web/app/composables/extensions/usePluginActions.ts) refreshes separately from the catalog. If the plugin disappears the old sheet can remain open. Choose whether to close it or show an unavailable state.
+- [x] **Removed plugin details** — Close the detail sheet and name the removed plugin if the refreshed catalog or the local plugin list no longer contains it.
 - [x] **Opening disabled schedules** — Opening or refreshing the page leaves automatic runs off and history accessible. Only Enable writes the preference. Covered by scheduledPage and store tests.
 - [ ] **Usage user picker** — [Usage](../../packages/legacy/web/app/components/settings/account/Usage.vue) initially offers users active in the last 90 days. Choosing Everyone replaces the options with users in the selected range. Decide whether the directory should remain stable across range changes.
 - [ ] **Runner configuration during polling** — [Runner drafts](../../packages/legacy/web/app/composables/hosts/useRunnerDirectory.ts) now drop removed IDs and preserve edits to listed machines. Decide how to surface concurrent administrator edits and handle identical IDs across servers.
@@ -124,7 +124,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [ ] **Browser context for one-time links** — Decide which browser should receive [SSO tests](../../packages/legacy/web/app/components/settings/identity/Sso.vue) and [Telegram links](../../packages/legacy/web/app/components/settings/hosts/Remote.vue). A desktop handoff may select a different signed-in identity.
 - [ ] **Automatic compaction warning** — The [composer](../../packages/legacy/web/app/components/composer/Frame.vue) mentions 95% even when preferences choose a different threshold or disable automatic compaction. Decide how to describe the effective policy when the threshold is unavailable.
 - [ ] **Memory edits while disconnected** — [Memory settings](../../packages/legacy/web/app/components/settings/sessions/Memory.vue) can close an editor when the [store](../../packages/legacy/web/app/stores/memory.store.ts) skips a save or deletion without a transport. Decide whether to retain the draft until the original server reconnects or block editing while offline.
-- [ ] **Installation after leaving a listing** — Decide where to show installation results if the user has already closed or changed the extension detail panel.
+- [x] **Installation after leaving a listing** — Notify on completion or failure without replacing a different listing. Ignore results from older connections.
 - [ ] **Import sources after switching connections** — Keep [Import settings](../../packages/legacy/web/app/components/settings/import/Frame.vue) mounted while switching hosts. The catalog now refreshes and ignores late replies. Decide whether an open source editor should retain its draft, close, or require confirmation before using the new host. Cover an import already in progress separately.
 - [x] **Import folder dialog** — Changing paths or connections retires pending picker results.
 - [ ] **Closing an attachment during export** — The editor can close while canvas export is pending. Decide whether to wait for completion or discard the result.
@@ -160,7 +160,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 
 - [ ] **Multiple failed submissions** — The composer offers one retry slot. Should it keep all failures and recover attachments when a reconnect interrupts file reads?
 - [ ] **Missing artifact previews** — A version gets one screenshot attempt per connection. Should an unavailable screenshot expose a manual retry?
-- [ ] **Skill removal without a handler** — For a removable skill with neither a command nor an external target, the list hides removal and the sheet shows an inert Remove. Which action should be available?
+- [x] **Skill removal without a handler** — Match the list and hide the removal action when neither a command nor an external installation is available.
 
 ## Settings and editor state
 
