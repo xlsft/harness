@@ -18,8 +18,10 @@ const stages = [
         <span class="flex items-center gap-2"><UIcon name="i-simple-icons-jira" class="text-blue-400" /> Jira / WEB-42</span>
         <span class="flex items-center gap-2 text-blue-300">
           <UIcon name="i-lucide-refresh-cw" />
-          <span class="demo-cycle grid">
-            <span v-for="stage in stages" :key="stage.icon" class="col-start-1 row-start-1 text-right">{{ stage.label() }}</span>
+          <span class="h-5 overflow-clip">
+            <span class="demo-status grid text-right">
+              <span v-for="stage in stages" :key="stage.icon" class="h-5 leading-5">{{ stage.label() }}</span>
+            </span>
           </span>
         </span>
       </div>
@@ -35,8 +37,10 @@ const stages = [
           <div class="flex flex-col gap-2 bg-azure p-2 wrap-anywhere sm:p-3">
             <span class="flex flex-wrap items-center justify-between gap-1 font-medium">
               WEB-42
-              <span class="demo-cycle grid" aria-hidden="true">
-                <UIcon v-for="stage in stages" :key="stage.icon" :name="stage.icon" class="col-start-1 row-start-1 size-4" />
+              <span class="size-4 overflow-clip" aria-hidden="true">
+                <span class="demo-status grid">
+                  <UIcon v-for="stage in stages" :key="stage.icon" :name="stage.icon" class="size-4" />
+                </span>
               </span>
             </span>
             {{ tt('Slow checkout on mobile') }}

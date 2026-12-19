@@ -158,23 +158,26 @@
   100% { background: var(--color-azure); }
 }
 
-@keyframes demo-move {
+@keyframes ticket-move {
   0%, 23% { transform: translateX(0); }
-  28% { transform: translate(47%, -7px); }
-  33%, 57% { transform: translateX(100%); }
-  62% { transform: translate(153%, -7px); }
-  67%, 92% { transform: translateX(200%); opacity: 1; }
-  96% { transform: translateX(200%); opacity: 0; }
-  96.1% { transform: translateX(0); opacity: 0; }
-  100% { transform: translateX(0); opacity: 1; }
+  33.333%, 56.333% { transform: translateX(100%); }
+  66.667%, 100% { transform: translateX(200%); }
 }
 
-@keyframes demo-status {
-  0%, 29% { background: var(--color-azure); }
-  33% { background: var(--color-amber-200); }
-  37%, 63% { background: var(--color-amber-400); color: var(--color-ink); }
-  67% { background: var(--color-green-200); }
-  71%, 100% { background: var(--color-green-400); color: var(--color-ink); }
+@keyframes ticket-lift {
+  0%, 100% { opacity: 0; transform: translateY(4px); }
+  4%, 23%, 33.333%, 56.333%, 66.667%, 95% { opacity: 1; transform: translateY(0); }
+  28%, 61% { opacity: 1; transform: translateY(-6px); }
+}
+
+@keyframes ticket-step {
+  from { transform: translateY(0); }
+  to { transform: translateY(-100%); }
+}
+
+@keyframes ticket-confirm {
+  0%, 66% { background: var(--color-azure); }
+  72%, 100% { background: var(--color-emerald-700); }
 }
 
 @keyframes demo-send {
@@ -212,16 +215,16 @@
         border-right: 2px solid var(--color-blue-400);
         animation: demo-type 9s steps(3) infinite;
       }
-      & .demo-board {
-        --demo-step: 1.5s;
-        --demo-cycle: 4.5s;
+      & .demo-board { --demo-cycle: 4.5s; }
+      & .demo-ticket { animation: ticket-move var(--demo-cycle) cubic-bezier(.35,0,.15,1) infinite; }
+      & .demo-ticket > div {
+        animation: ticket-lift var(--demo-cycle) ease-in-out infinite, ticket-confirm var(--demo-cycle) infinite;
       }
-      & .demo-ticket { animation: demo-move var(--demo-cycle) ease-in-out infinite; }
-      & .demo-ticket > div { animation: demo-status var(--demo-cycle) linear infinite; }
-      & .demo-cycle > * { animation: demo-page var(--demo-cycle, 9s) infinite; }
+      & .demo-status { animation: ticket-step var(--demo-cycle) steps(3, end) infinite; }
+      & .demo-cycle > * { animation: demo-page 9s infinite; }
       & .demo-sources > * { animation: demo-source 9s infinite; }
-      & :is(.demo-cycle, .demo-sources) > :nth-child(2) { animation-delay: calc(-2 * var(--demo-step, 3s)); }
-      & :is(.demo-cycle, .demo-sources) > :nth-child(3) { animation-delay: calc(-1 * var(--demo-step, 3s)); }
+      & :is(.demo-cycle, .demo-sources) > :nth-child(2) { animation-delay: -6s; }
+      & :is(.demo-cycle, .demo-sources) > :nth-child(3) { animation-delay: -3s; }
     }
   }
 }
