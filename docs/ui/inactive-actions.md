@@ -188,3 +188,13 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Desktop compatibility** — Release CI requires a version entry. The desktop shell checks the server minimum before sign-in and when reopening an account, offering Update and Disconnect. Older servers and the 1.0.2 entry allow all versions.
 - [x] **SSH connection retry** — A failed tunnel after key confirmation shows the original failure and hides expired codes. Retry repeats host verification before login.
 - [x] **SSH client reuse** — Compare the installed release with the expected user agent for the remote platform. Covered by the tunnel integration test.
+
+## Background tasks and context · 19 December 2026
+
+- [x] **Background UTF-8** — Preserve split code points at read boundaries and normalize malformed bytes before publishing text. Regression tests exercise both cases. The persisted sample contained no explicit UTF-8 serialization errors, so their production frequency is unknown.
+- [x] **Incoming messages during TaskOutput** — Release a blocking read after the normal delivery grace period or immediately for urgent delivery. Keep the background process running and preserve the next read offset.
+- [x] **TaskOutput context** — Omit redundant continuation hints and duplicate matched lines. Structured results retain offsets and matching text.
+
+The 72-hour sample ending at 14:46 UTC on 19 December covered 29 session IDs, including subagents. Of 3,569 tool results, 153 were marked as errors. These include read-only permission refusals, image service failures and two interrupted TaskOutput calls.
+
+Read and Bash contributed 7,672,508 and 3,905,846 of 14,097,294 text characters respectively. Repeated identical Read results accounted for only 7,355 characters. For larger savings, prioritize narrower line ranges and targeted command output. Replaying the text shortening rules on 94 TaskOutput replies suggests a saving of 4,779 of 145,746 characters (3.3% of those replies). This estimate excludes structured payloads and does not measure billed tokens.
