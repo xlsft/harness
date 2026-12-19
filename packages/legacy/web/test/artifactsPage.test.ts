@@ -246,7 +246,8 @@ describe('the artifacts catalog', () => {
     await flushPromises()
     await page.getComponent(ArtifactsActions).findAll('button').find(b => b.text() === 'Open in external browser')!.trigger('click')
     await flushPromises()
-    expect(external).toHaveBeenCalledExactlyOnceWith('https://server.test/api/artifacts/art_page/view?launch=once')
+    expect(external).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^https:\/\/server\.test\/api\/artifacts\/art_page\/view\?launch=once#harness-theme=scheme=dark&/))
+    expect(external.mock.calls[0]?.[0]).not.toContain('&ask=')
     expect(openBrowser).not.toHaveBeenCalled()
   })
 
@@ -256,7 +257,7 @@ describe('the artifacts catalog', () => {
     openArtifact.mockResolvedValueOnce({ url: 'https://server.test/first' })
     mountPage()
     await flushPromises()
-    expect(external).toHaveBeenCalledExactlyOnceWith('https://server.test/api/artifacts/a/view?launch=once')
+    expect(external).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^https:\/\/server\.test\/api\/artifacts\/a\/view\?launch=once#harness-theme=scheme=dark&/))
     expect(route.query).toEqual({ other: 'keep', id: undefined })
     expect(openPane).not.toHaveBeenCalled()
   })
@@ -336,7 +337,7 @@ it('keeps server order, ignores late session results and only opens a browser on
   try {
     await pane.get('button').trigger('click')
     await flushPromises()
-    expect(external).toHaveBeenCalledExactlyOnceWith('https://server.test/api/artifacts/only/view?launch=once')
+    expect(external).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^https:\/\/server\.test\/api\/artifacts\/only\/view\?launch=once#harness-theme=scheme=dark&/))
   } finally {
     session.meta.remote = false
   }

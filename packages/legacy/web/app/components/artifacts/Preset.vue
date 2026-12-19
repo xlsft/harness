@@ -18,7 +18,7 @@ defineProps<{ preset: ArtifactPreset }>()
       :style="{ background: preset.tint }"
     >
       <svg
-        class="pointer-events-none absolute inset-0 size-full text-white opacity-[.23]"
+        class="pointer-events-none absolute inset-0 size-full text-on-accent opacity-[.23]"
         viewBox="0 0 320 174"
         preserveAspectRatio="xMidYMid slice"
         fill="none"
@@ -132,11 +132,11 @@ defineProps<{ preset: ArtifactPreset }>()
       <UiIcon
         :name="preset.icon"
         :size="'clamp(24px, 22cqw, 54px)'"
-        class="relative text-white/90"
+        class="relative text-on-accent/90"
       />
       <span
         v-if="preset.soon"
-        class="absolute top-1 right-1 @3xs:top-2.5 @3xs:right-2.5 rounded-chip border border-white/20 bg-black/20 px-1.5 py-[2px] text-[10px] tracking-wide text-white/80"
+        class="absolute top-1 right-1 @3xs:top-2.5 @3xs:right-2.5 rounded-chip border border-on-accent/20 bg-ground/20 px-1.5 py-[2px] text-[10px] tracking-wide text-on-accent/80"
       >{{ tt('soon') }}</span>
     </span>
     <span

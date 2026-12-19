@@ -47,7 +47,7 @@ export function useArtifactOpen() {
           url = await launch()
         }
       }
-      if (current()) await openExternal(url)
+      if (current()) await openExternal(resolveArtifactThemeUrl(url, theme.value))
     } catch (cause) {
       if (current()) toast.add({ title: errorText(cause), color: 'error' })
     }

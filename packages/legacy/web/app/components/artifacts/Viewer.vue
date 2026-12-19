@@ -170,7 +170,7 @@ async function copyShareLink() {
       :title="artifact.title"
       sandbox="allow-scripts"
       referrerpolicy="no-referrer"
-      class="min-h-0 w-full flex-1 border-0 bg-white"
+      class="min-h-0 w-full flex-1 border-0 bg-surface"
     />
     <div
       v-else-if="kind === ArtifactKind.IMAGE && url"

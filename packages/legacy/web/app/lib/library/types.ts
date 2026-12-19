@@ -38,13 +38,13 @@ export interface LibraryApi {
 
 // How each kind of artifact looks on the screen.
 export const ARTIFACT_VIEW: Record<ArtifactKind, { label: string, icon: IconName, tint: string, color: string }> = {
-  [ArtifactKind.UNSPECIFIED]: { label: tt('File'), icon: 'file', tint: 'rgba(160,160,160,.1)', color: '#9a9a9a' },
-  [ArtifactKind.PAGE]: { label: tt('Page'), icon: 'page', tint: 'rgba(90,163,255,.1)', color: '#5aa3ff' },
-  [ArtifactKind.MARKDOWN]: { label: tt('Document'), icon: 'doc', tint: 'rgba(138,201,123,.1)', color: '#8ac97b' },
-  [ArtifactKind.TEXT]: { label: tt('Text'), icon: 'file', tint: 'rgba(160,160,160,.1)', color: '#9a9a9a' },
-  [ArtifactKind.IMAGE]: { label: tt('Image'), icon: 'image', tint: 'rgba(214,145,226,.1)', color: '#d691e2' },
-  [ArtifactKind.PDF]: { label: 'PDF', icon: 'slides', tint: 'rgba(234,90,79,.1)', color: '#ea5a4f' },
-  [ArtifactKind.FILE]: { label: tt('File'), icon: 'file', tint: 'rgba(160,160,160,.1)', color: '#9a9a9a' }
+  [ArtifactKind.UNSPECIFIED]: { label: tt('File'), icon: 'file', tint: 'color-mix(in srgb, var(--color-muted) 10%, transparent)', color: 'var(--color-muted)' },
+  [ArtifactKind.PAGE]: { label: tt('Page'), icon: 'page', tint: 'color-mix(in srgb, var(--color-accent) 10%, transparent)', color: 'var(--color-accent)' },
+  [ArtifactKind.MARKDOWN]: { label: tt('Document'), icon: 'doc', tint: 'color-mix(in srgb, var(--color-ok) 10%, transparent)', color: 'var(--color-ok)' },
+  [ArtifactKind.TEXT]: { label: tt('Text'), icon: 'file', tint: 'color-mix(in srgb, var(--color-muted) 10%, transparent)', color: 'var(--color-muted)' },
+  [ArtifactKind.IMAGE]: { label: tt('Image'), icon: 'image', tint: 'color-mix(in srgb, var(--color-violet) 10%, transparent)', color: 'var(--color-violet)' },
+  [ArtifactKind.PDF]: { label: 'PDF', icon: 'slides', tint: 'color-mix(in srgb, var(--color-bad) 10%, transparent)', color: 'var(--color-bad)' },
+  [ArtifactKind.FILE]: { label: tt('File'), icon: 'file', tint: 'color-mix(in srgb, var(--color-muted) 10%, transparent)', color: 'var(--color-muted)' }
 }
 
 export function scopeLabel(s: Scope): string {
