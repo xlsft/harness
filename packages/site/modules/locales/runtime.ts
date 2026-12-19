@@ -1,17 +1,32 @@
 import { useState } from '#imports'
 import { languages, resolveLanguage } from './language'
-import ru from './ru.json'
-import zh from './zh-Hans.json'
 
 const LANGUAGE_KEY = 'harness.site.language'
 
 type Language = typeof languages[number]['code']
 
-const messages: Record<Language, Record<string, string>> = { en: {}, ru, 'zh-Hans': zh }
-
 /** Shares the selected language and translates English source strings for the current page. */
 export function useLanguage() {
   const language = useState<Language>('language', () => 'en')
+  const requested = useState<Language>('requested-language', () => 'en')
+  const messages = useState<Record<string, string>>('messages', () => ({}))
+
+  async function activate(code: Language) {
+    requested.value = code
+    if (language.value === code) return
+    try {
+      const catalog = code === 'en' ? {} : code === 'ru'
+        ? (await import('./ru.json')).default
+        : (await import('./zh-Hans.json')).default
+      if (requested.value !== code) return
+      messages.value = catalog
+      language.value = code
+    } catch (error) {
+      if (requested.value !== code) return
+      requested.value = language.value
+      console.error('Failed to load site translations', error)
+    }
+  }
 
   function initialize() {
     const preferred = navigator.languages.length ? navigator.languages : [navigator.language]
@@ -22,11 +37,12 @@ export function useLanguage() {
       // When site storage is blocked, browser preferences still work.
       saved = null
     }
-    language.value = resolveLanguage(saved, preferred)
+    return activate(resolveLanguage(saved, preferred))
   }
 
-  function select(code: Language) {
-    language.value = code
+  async function select(code: Language) {
+    await activate(code)
+    if (requested.value !== code) return
     try {
       localStorage.setItem(LANGUAGE_KEY, code)
     } catch {
@@ -38,8 +54,9 @@ export function useLanguage() {
   return {
     initialize,
     select,
+    requested,
     languages,
     language,
-    tt: (text: string) => messages[language.value][text] ?? text
+    tt: (text: string) => messages.value[text] ?? text
   }
 }

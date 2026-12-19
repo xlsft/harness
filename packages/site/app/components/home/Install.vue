@@ -34,6 +34,7 @@ async function copy() {
             </UButton>
             <UButton
               to="/docs/deployment"
+              :prefetch="false"
               trailing-icon="i-lucide-arrow-up-right"
               class="cta bg-zinc-800 text-white hover:bg-zinc-700"
             >

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { tt } = useLanguage()
+const { tt, language } = useLanguage()
 
 useSeoMeta({
   title: () => tt('Harness — Your own cloud for AI agents'),
@@ -12,10 +12,10 @@ useSeoMeta({
     <LayoutHeader />
     <main>
       <HomeHero />
-      <HomeWorkspace />
-      <HomeModels />
-      <HomeInstall />
-      <HomeTeams />
+      <LazyHomeWorkspace :lang="language" :hydrate-on-visible="{ rootMargin: '300px' }" />
+      <LazyHomeModels :lang="language" :hydrate-on-visible="{ rootMargin: '300px' }" />
+      <LazyHomeInstall :lang="language" :hydrate-on-visible="{ rootMargin: '300px' }" />
+      <LazyHomeTeams :lang="language" :hydrate-on-visible="{ rootMargin: '300px' }" />
     </main>
     <footer class="gutter flex flex-wrap items-center justify-between gap-4 border-t border-line py-8 text-sm text-mutedcopy">
       <a class="nav" href="https://cv.xlsft.com/en/projects/harness">© xlsft</a>

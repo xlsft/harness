@@ -81,3 +81,13 @@ test('documentation navigation resolves to complete static guides', () => {
     assert.ok(html.includes('id="guide-list"'))
   }
 })
+
+test('static pages preload the local font without fetching another payload or speculative chunks', () => {
+  for (const html of [page, readFileSync(new URL('../.output/public/docs/index.html', import.meta.url), 'utf8')]) {
+    assert.match(html, /rel="preload" as="font"[^>]+cascadia-code-latin-wght-normal\.[\w-]+\.woff2/)
+    assert.doesNotMatch(html, /_payload\.json|rel="prefetch"/)
+    assert.match(html, /<select[^>]+aria-label="Choose language"/)
+    assert.match(html, /i-lucide\\:globe\)\{[^}]*data:image\/svg/)
+  }
+  assert.match(page, /src="\/_nuxt\/mascot-cat\.[\w-]+\.svg"/)
+})

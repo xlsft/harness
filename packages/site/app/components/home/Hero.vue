@@ -37,6 +37,6 @@ const { tt } = useLanguage()
         <HomeDownload />
       </div>
     </div>
-    <img src="/mascot-cat.svg" alt="" width="240" height="136" draggable="false" class="pointer-events-none absolute right-[9%] bottom-0 w-30 lg:w-48 xl:w-37.5">
+    <img src="~/assets/svg/mascot-cat.svg" alt="" width="240" height="136" draggable="false" class="pointer-events-none absolute right-[9%] bottom-0 w-30 lg:w-48 xl:w-37.5">
   </section>
 </template>
