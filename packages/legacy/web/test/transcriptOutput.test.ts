@@ -54,10 +54,10 @@ it('folds shell output and restores stdout, stderr, notices and working folder i
   expect(shell.text()).toContain('/workspace')
 })
 
-it('keeps the streaming cursor on the last tool line until completion', async () => {
+it('keeps tool output free of a trailing cursor during and after streaming', async () => {
   const output = mount(TranscriptToolOutput, { props: { lines: highlightOutput('first\nsecond'), running: true } })
   expect(output.element.textContent).toBe('first\nsecond')
-  expect(output.find('.h-caret').exists()).toBe(true)
+  expect(output.find('.h-caret').exists()).toBe(false)
   await output.setProps({ running: false })
   expect(output.find('.h-caret').exists()).toBe(false)
   expect(output.element.textContent).toBe('first\nsecond')
@@ -82,7 +82,7 @@ it('keeps Bash disclosure, background and stop as separate focusable buttons', a
     global: { mocks: { tt, toolIcon }, components: { UiButton, TranscriptToolOutput }, stubs: { UiIcon: true, TranscriptToolAgent: true, DiffView: true, TranscriptToolOutputToggle: true } }
   })
   expect(call.get('pre').element.textContent).toBe('$ example\nfirst line')
-  expect(call.find('.h-caret').exists()).toBe(true)
+  expect(call.find('.h-caret').exists()).toBe(false)
   expect(call.find('button button').exists()).toBe(false)
   const disclosure = call.get('button[aria-expanded]')
   await call.get('button[title]').trigger('click')

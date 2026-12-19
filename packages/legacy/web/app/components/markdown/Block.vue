@@ -1,20 +1,48 @@
 <script setup lang="ts">
+import { onBeforeUnmount, ref, watch } from 'vue'
+
 const props = withDefaults(defineProps<{ text: string, chat?: boolean, streaming?: boolean }>(), { streaming: false })
 // MDC keys its cache on the first value by default: two messages that start alike while streaming would share one result.
 const cacheKey = `md-${useId()}`
-const value = computed(() => prepareMath(props.text))
 const { mathFont } = useAppearance()
+const state = ref<{ markdown: string }>({ markdown: prepareMath(props.text) })
+let frame: number | undefined
+
+const methods = {
+  render() {
+    frame = undefined
+    state.value.markdown = prepareMath(props.text)
+  },
+  cancel() {
+    if (frame !== undefined) cancelAnimationFrame(frame)
+    frame = undefined
+  }
+}
+
 const parserOptions = computed(() => ({
   rehype: { plugins: { 'rehype-math': { instance: rehypeMath, options: { font: mathFont.value } } } }
 }))
+
+watch([() => props.text, () => props.streaming], () => {
+  if (!props.streaming) {
+    methods.cancel()
+    methods.render()
+    return
+  }
+  frame ??= requestAnimationFrame(methods.render)
+})
+onBeforeUnmount(methods.cancel)
 </script>
 
 <template>
-  <div class="md-body select-text">
+  <div
+    class="md-body select-text"
+    :class="{ 'h-stream': streaming }"
+  >
     <MDC
       :key="mathFont"
       v-slot="{ body, data }"
-      :value="value"
+      :value="state.markdown"
       :cache-key="`${cacheKey}-${mathFont}`"
       :parser-options="parserOptions"
     >
@@ -26,9 +54,5 @@ const parserOptions = computed(() => ({
         tag="div"
       />
     </MDC>
-    <span
-      v-if="streaming"
-      class="h-caret bg-accent"
-    />
   </div>
 </template>

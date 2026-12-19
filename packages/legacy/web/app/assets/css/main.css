@@ -331,22 +331,15 @@
   100% { transform: translate(100cqw, 0); opacity: 0; }
 }
 
-/* Streaming text and shell output share a cursor that follows the surrounding type size. */
-@keyframes h-blink {
-  50% {
-    opacity: 0;
-  }
+@keyframes h-reveal {
+  from { opacity: 0.35; }
 }
 
-@utility h-caret {
-  display: inline-block;
-  width: 0.5em;
-  height: 1em;
-  vertical-align: text-bottom;
-  animation: h-blink 1.06s steps(1) infinite;
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
+@utility h-stream {
+  @media (prefers-reduced-motion: no-preference) {
+    & > div > :last-child {
+      animation: h-reveal 180ms ease-out;
+    }
   }
 }
 

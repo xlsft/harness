@@ -18,8 +18,5 @@ defineProps<{ lines: Token[][], running: boolean, trailingBreak?: boolean, comma
     v-for="(token, j) in line"
     :key="j"
     :style="{ color: running && !command ? undefined : token.c }"
-  >{{ token.t }}</span>{{ trailingBreak || i < lines.length - 1 ? '\n' : '' }}</template><slot /><span
-    v-if="running"
-    class="h-caret ml-0.5 bg-graphite-200"
-  /></pre>
+  >{{ token.t }}</span>{{ trailingBreak || i < lines.length - 1 ? '\n' : '' }}</template><slot /></pre>
 </template>
