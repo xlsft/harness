@@ -60,7 +60,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Editor text and stored drafts** — Keep the stored text first and append editor input as a new paragraph in normal chat mode. Tested by composerDraft.test.ts.
 - [x] **Restoring queued messages** — Append returned text and files to the current draft without switching to command mode. Queue edits and restores share the same path. Covered by delivery and composer tests.
 - [x] **Rejected effort changes** — Roll back rejected levels. The shared confirmation dialog offers a session resume followed by the requested level for closed chats, or a retry for temporary failures.
-- [ ] **Estimate input** — [Balance](../../packages/legacy/web/app/components/settings/models/Balance.vue) converts a nonempty amount with Number. Define how to handle negative values, decimal commas and nonfinite results before changing validation.
+- [x] **Estimate input** — Accept nonnegative decimal amounts using a dot or comma. Reject invalid and infinite amounts. Empty input clears a saved estimate. Covered by providerBalance.test.ts.
 - [x] **Desktop startup after a connection failure** — Only a ready session store starts the client monitor and consumes desktop links. Show connection errors on the sign-in screen.
 - [x] **Deep links after remount** — Each desktop root releases its listener and discards late registrations. New links wait in the shell until the next ready root.
 - [x] **Plan feedback on rejection** — Keep the original feedback until a resolution arrives. Show permanent failures in the card and offer confirmed retry for transient failures.

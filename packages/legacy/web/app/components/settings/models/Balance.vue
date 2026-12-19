@@ -10,6 +10,14 @@ const store = useLimitsStore()
 const limits = ref<ProviderLimitsView>()
 const draft = ref<{ amount: string, date: string, pending?: boolean }>()
 
+const amount = computed(() => {
+  const input = draft.value?.amount.trim()
+  if (!input) return undefined
+  if (!/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(input)) return null
+  const value = Number(input.replace(',', '.'))
+  return Number.isFinite(value) ? value : null
+})
+
 function today(): string {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -38,13 +46,13 @@ const methods = {
   async save(action: 'save' | 'clear' = 'save') {
     const form = draft.value
     if (!form || form.pending || !limits.value?.balanceEntry) return
-    if (action === 'save' && !form.amount.trim()) return
+    const value = action === 'save' ? amount.value : undefined
+    if (value === null || (value === undefined && estimate.value === undefined)) return
     form.pending = true
     try {
-      const amount = action === 'save' ? Number(form.amount) : undefined
       // An omitted date means now. An explicit date starts at local midnight.
-      const asOf = amount !== undefined && form.date ? new Date(`${form.date}T00:00:00`).toISOString() : undefined
-      limits.value = await store.setBalanceEstimate(props.provider.id, amount, asOf)
+      const asOf = value !== undefined && form.date ? new Date(`${form.date}T00:00:00`).toISOString() : undefined
+      limits.value = await store.setBalanceEstimate(props.provider.id, value, asOf)
       draft.value = undefined
     } catch (cause) {
       form.pending = false
@@ -86,6 +94,13 @@ defineExpose({
       :placeholder="tt('Balance, USD')"
       class="w-full bg-default max-w-[120px]"
     />
+    <p
+      v-if="amount === null"
+      role="alert"
+      class="text-bad"
+    >
+      {{ tt('Enter zero or a positive amount using a decimal point or comma.') }}
+    </p>
     <UiInput
       v-model="draft.date"
       size="regular"
@@ -100,7 +115,7 @@ defineExpose({
       size="md"
       type="submit"
       variant="primary"
-      :disabled="!draft.amount.trim() || draft.pending"
+      :disabled="amount === null || (amount === undefined && estimate === undefined) || draft.pending"
     >
       {{ tt('Save') }}
     </UiButton>

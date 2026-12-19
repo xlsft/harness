@@ -914,6 +914,7 @@
   "Enter one host per line. Leave blank to allow package registries and your code hosts. This server is always reachable.",
   "Enter the OpenAI-compatible URL for your local image model. Select it in Defaults and enter its model ID.",
   "Enter the secret again for the new address.",
+  "Enter zero or a positive amount using a decimal point or comma.",
   "Entered plan mode",
   "Entering plan mode",
   "Entity ID",
