@@ -28,33 +28,35 @@ const sources = [
     <p class="leading-relaxed text-zinc-300">{{ tt('Your agent searches shared notes and opens the original documents right where your team keeps them.') }}</p>
   </div>
   <div class="mb-5 self-start">
-    <div class="flex items-center gap-3 bg-zinc-800 px-4 py-3">
-      <UIcon name="i-lucide-search" class="size-5 shrink-0 text-blue-300" />
-      <span class="demo-query">p95</span>
-    </div>
-    <div class="grid bg-zinc-900 sm:grid-cols-3">
-      <div class="demo-sources grid grid-cols-3 sm:grid-cols-1">
-        <div
-          v-for="source in sources"
-          :key="source.name"
-          class="flex flex-col items-center justify-center gap-1 px-1 py-2 text-center text-xs wrap-anywhere sm:flex-row sm:text-left sm:justify-start sm:gap-3 sm:px-4 sm:text-sm"
-        >
-          <UIcon name="i-lucide-file-text" class="size-4 shrink-0" />
-          {{ source.title() }}
-        </div>
+    <div class="border border-zinc-700">
+      <div class="flex items-center gap-3 bg-zinc-800 px-4 py-3">
+        <UIcon name="i-lucide-search" class="size-5 shrink-0 text-blue-300" />
+        <span class="demo-query">p95</span>
       </div>
-      <div class="demo-cycle grid bg-white p-4 text-ink sm:col-span-2">
-        <div v-for="source in sources" :key="source.name" class="col-start-1 row-start-1">
-          <div class="flex items-center gap-2 text-xs text-mutedcopy">
-            <UIcon :name="source.icon" />checkout / {{ source.name }}
+      <div class="grid bg-zinc-900 sm:grid-cols-3">
+        <div class="demo-sources grid grid-cols-3 sm:grid-cols-1">
+          <div
+            v-for="source in sources"
+            :key="source.name"
+            class="flex flex-col items-center justify-center gap-1 px-1 py-2 text-center text-xs wrap-anywhere sm:flex-row sm:text-left sm:justify-start sm:gap-3 sm:px-4 sm:text-sm"
+          >
+            <UIcon name="i-lucide-file-text" class="size-4 shrink-0" />
+            {{ source.title() }}
           </div>
-          <h4 class="my-2 text-xl font-medium tracking-tight">{{ source.title() }}</h4>
-          <p class="text-sm leading-6">
-            <template v-for="(part, index) in source.text().split(/(p95)/i)" :key="index">
-              <mark v-if="index % 2" class="bg-blue-200 px-1 text-ink">{{ part }}</mark>
-              <template v-else>{{ part }}</template>
-            </template>
-          </p>
+        </div>
+        <div class="demo-cycle grid bg-white p-4 text-ink sm:col-span-2">
+          <div v-for="source in sources" :key="source.name" class="col-start-1 row-start-1">
+            <div class="flex items-center gap-2 text-xs text-mutedcopy">
+              <UIcon :name="source.icon" />checkout / {{ source.name }}
+            </div>
+            <h4 class="my-2 text-xl font-medium tracking-tight">{{ source.title() }}</h4>
+            <p class="text-sm leading-6">
+              <template v-for="(part, index) in source.text().split(/(p95)/i)" :key="index">
+                <mark v-if="index % 2" class="bg-blue-200 px-1 text-ink">{{ part }}</mark>
+                <template v-else>{{ part }}</template>
+              </template>
+            </p>
+          </div>
         </div>
       </div>
     </div>

@@ -3,7 +3,7 @@ const { tt } = useLanguage()
 </script>
 
 <template>
-  <article class="flex min-w-0 flex-1 flex-col bg-white text-ink">
+  <article class="flex min-w-0 flex-1 flex-col border-x border-t border-zinc-700 bg-white text-ink">
     <div class="flex items-center gap-3 border-b border-zinc-700 bg-zinc-800 px-3 py-1.5 text-sm text-zinc-300 sm:gap-5 sm:px-5" aria-hidden="true">
       <div class="flex gap-1.5">
         <span v-for="index in 3" :key="index" class="size-2.5 bg-zinc-500" />

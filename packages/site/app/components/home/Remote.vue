@@ -8,7 +8,7 @@ const { tt } = useLanguage()
     <p class="leading-relaxed text-zinc-300">{{ tt('Your agent keeps working on your computer. Use your phone to check progress or send instructions while the computer stays online.') }}</p>
   </div>
   <div class="relative isolate flex min-h-70 flex-1 overflow-clip sm:min-h-56">
-    <div class="absolute inset-y-0 left-0 w-4/5 bg-white text-ink">
+    <div class="absolute inset-y-0 left-0 w-4/5 border-x border-t border-zinc-700 bg-white text-ink">
       <div class="flex items-center gap-2 bg-zinc-800 px-4 py-3 text-sm text-zinc-300">
         <UIcon name="i-lucide-monitor" />{{ tt('Your computer') }}
         <span class="hidden text-zinc-400 lg:inline"> / checkout.html</span>
@@ -32,7 +32,7 @@ const { tt } = useLanguage()
         <path d="M0 8L20 18L40 10L76 24L85 16L112 26L135 21L168 34L190 28L210 39L234 32L267 42L274 34L298 39L330 33L460 39" pathLength="100" class="demo-chart fill-none stroke-ink stroke-3" />
       </svg>
     </div>
-    <div class="relative mt-5 ml-auto w-3/5 border-x-4 border-t-4 border-zinc-600 bg-zinc-900 px-3 pt-2 sm:w-2/5 sm:px-4">
+    <div class="relative mt-5 ml-auto w-3/5 border-x border-t border-zinc-700 bg-zinc-900 px-3 pt-2 sm:w-2/5 sm:px-4">
       <div class="flex items-center gap-1 text-xs text-zinc-300" aria-hidden="true">
         <span class="mr-auto">09:41</span>
         <UIcon name="i-lucide-signal" /><UIcon name="i-lucide-wifi" /><UIcon name="i-lucide-battery-full" class="size-4" />
