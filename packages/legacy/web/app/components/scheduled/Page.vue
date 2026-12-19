@@ -14,6 +14,7 @@ import {
   cronText,
   stateText,
   triggerText,
+  type Schedule,
   type ScheduleDraft
 } from '~/lib/schedule/types'
 import { draftOfTemplate, SCHEDULE_TEMPLATES, type ScheduleTemplate } from '~/lib/schedule/templates'
@@ -24,6 +25,10 @@ const { connection, data, runs, openRuns, list, actions, ready } = useScheduleLi
 const draft = ref<ScheduleDraft>()
 const tab = ref<'yours' | 'templates'>('yours')
 const TABS = [{ value: 'yours', label: tt('Yours') }, { value: 'templates', label: tt('Templates') }] as const
+
+function resolveScheduleName(schedule: Schedule) {
+  return schedule.name.trim() || Array.from(schedule.prompt.trim().replace(/\s+/g, ' ')).slice(0, 60).join('') || schedule.id
+}
 
 function startNew(template?: ScheduleTemplate) {
   const session = store.current?.meta
@@ -99,7 +104,7 @@ await ready
       >
         <div
           v-for="(s, i) in list"
-          :key="s.id"
+          :key="`${connection}:${s.id}`"
           data-schedule
           class="flex flex-col"
           :class="{ 'border-t border-default': i > 0 }"
@@ -111,7 +116,7 @@ await ready
             <UiMonogram :icon="s.trigger?.kind === ScheduleTriggerKind.WEBHOOK ? 'hook' : 'clock'" />
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="flex flex-wrap items-center gap-1.5 text-[12.5px] text-strong">
-                <span class="truncate">{{ s.name || s.prompt.slice(0, 60) }}</span>
+                <span class="truncate">{{ resolveScheduleName(s) }}</span>
                 <span
                   v-if="originText(s)"
                   class="border border-default px-1 text-[10px] leading-[14px] text-muted"
@@ -171,12 +176,13 @@ await ready
                 :disabled="actions.loading"
                 @click="actions.toggleRuns(s.id)"
               />
-              <UiIconButton
-                icon="trash"
-                :size="26"
-                :label="tt('Delete')"
+              <SettingsProviderRemove
+                icon
+                :target="resolveScheduleName(s)"
+                :action="tt('Delete')"
+                :warning="tt('This deletes the schedule and stops future runs.')"
                 :disabled="actions.busy"
-                @click="actions.remove(s.id)"
+                :remove="() => actions.remove(s.id)"
               />
             </div>
           </div>
@@ -185,12 +191,14 @@ await ready
             class="flex items-center gap-2 pr-3 pb-2.5 pl-[52px] text-[11.5px] text-muted"
           >
             <code class="min-w-0 flex-1 truncate select-all">{{ s.trigger.webhookUrl }}</code>
-            <UiButton
+            <SettingsProviderRemove
+              :key="s.trigger.webhookUrl"
+              :target="resolveScheduleName(s)"
+              :action="tt('New address')"
+              :warning="tt('The old webhook address will stop working immediately. Update every caller to use the new address.')"
               :disabled="actions.busy"
-              @click="actions.rotateWebhook(s.id)"
-            >
-              {{ tt('New address') }}
-            </UiButton>
+              :remove="() => actions.rotateWebhook(s.id)"
+            />
           </div>
           <div
             v-if="!s.thisDevice && data?.deviceId && !s.deviceLocal"

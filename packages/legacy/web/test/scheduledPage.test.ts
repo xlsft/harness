@@ -3,6 +3,8 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { computed, h, markRaw, ref, Suspense, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
+import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import Page from '~/components/scheduled/Page.vue'
 import { create } from '@bufbuild/protobuf'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
@@ -12,6 +14,7 @@ import {
   type ListScheduleRunsResponse,
   type RunScheduleNowResponse
 } from '~/gen/harness/agent/v1/schedules_pb'
+import { ScheduleTriggerKind } from '~/lib/schedule/types'
 import { SCHEDULE_REFRESH, useScheduleStore } from '~/stores/schedule.store'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
@@ -38,10 +41,10 @@ async function setup() {
     global: {
       plugins: [pinia],
       mocks: { tt },
-      components: { UiIconButton },
+      components: { SettingsProviderRemove, UiIconButton, UiInput },
       stubs: {
         PageShell: slot, UTooltip: slot, UiNotice: slot, UiMonogram: true, UiIcon: true, UiTabs: true,
-        UiButton: true, UiEmpty: true, UiLoader: true, ScheduledModal: true
+        UiButton: { template: '<button><slot /></button>' }, UiModal: slot, UiEmpty: true, UiLoader: true, ScheduledModal: true
       }
     }
   })
@@ -107,4 +110,38 @@ it('isolates late run notices, refreshes and locks from the next server', async 
   await flushPromises()
   expect(list).toHaveBeenCalledTimes(2)
   expect(wrapper.text()).toContain('Asked this machine to run it')
+})
+
+it('requires a schedule name and keeps the dialog open for a failed deletion', async () => {
+  const { wrapper, button, api } = await setup()
+  const remove = vi.spyOn(api, 'deleteSchedule').mockRejectedValueOnce(new Error('offline'))
+  await button('Delete').trigger('click')
+  const confirm = () => wrapper.findAll('button').find(item => item.text() === 'Confirm')!.trigger('click')
+  await confirm()
+  expect(remove).not.toHaveBeenCalled()
+  await wrapper.get('[aria-label="Confirm name"]').setValue('Morning triage')
+  await confirm()
+  await flushPromises()
+  expect(remove).toHaveBeenCalledExactlyOnceWith({ id: 'sch_demo' })
+  await confirm()
+  await flushPromises()
+  expect(remove).toHaveBeenCalledTimes(2)
+  expect(wrapper.find('[aria-label="Confirm name"]').exists()).toBe(false)
+})
+
+it('warns webhook callers and rotates only after entering the schedule name', async () => {
+  const { wrapper, api } = await setup()
+  const { schedule } = await api.createSchedule({ schedule: { name: 'Deploy', prompt: 'Report', trigger: { kind: ScheduleTriggerKind.WEBHOOK } } })
+  const rotate = vi.spyOn(api, 'rotateScheduleWebhook')
+  await useScheduleStore().load({ force: true })
+  await flushPromises()
+  const click = (label: string) => wrapper.findAll('button').find(item => item.text() === label)!.trigger('click')
+  await click('New address')
+  expect(wrapper.text()).toContain('old webhook address will stop working')
+  expect(rotate).not.toHaveBeenCalled()
+  await wrapper.get('[aria-label="Confirm name"]').setValue('Deploy')
+  await click('Confirm')
+  await flushPromises()
+  expect(rotate).toHaveBeenCalledExactlyOnceWith({ id: schedule!.id })
+  expect(wrapper.text()).not.toContain(schedule!.trigger!.webhookUrl)
 })

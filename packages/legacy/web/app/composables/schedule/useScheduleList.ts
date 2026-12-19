@@ -23,11 +23,15 @@ export function useScheduleList() {
     const load = () => run(() => schedules.load())
     const refresh = () => run(() => schedules.load({ force: true }))
 
-    function change(action: () => Promise<unknown>) {
-      return writes.run(async () => {
+    async function change(action: () => Promise<unknown>) {
+      if (!current()) return false
+      let success = false
+      await writes.run(async () => {
         notice.value = undefined
-        if (await run(action) && current()) await refresh()
+        success = await run(action)
+        if (success && current()) await refresh()
       })
+      return success && current()
     }
 
     return proxyRefs({
