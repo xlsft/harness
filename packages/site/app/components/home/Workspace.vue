@@ -42,7 +42,13 @@ const state = ref<{ panel: typeof panels[number]['id'] }>({ panel: 'artifact' })
           :inert="state.panel !== panel.id"
           class="col-start-1 row-start-1 flex min-w-0 flex-col gap-6 inert:invisible"
         >
-          <HomeArtifact v-if="panel.id === 'artifact'" />
+          <template v-if="panel.id === 'artifact'">
+            <p class="leading-relaxed text-zinc-300">
+              {{ tt('Keep an artifact private, share it with your team or publish it for anyone with the link.') }}
+              {{ tt('Each artifact can save state in its own database, so everyone on a shared checklist sees the same progress.') }}
+            </p>
+            <HomeArtifact />
+          </template>
           <template v-else-if="panel.id === 'session'">
             <h3 class="demo-title">{{ tt('A workspace for every task.') }}</h3>
             <p class="text-zinc-300">{{ tt('Run tasks in parallel on your own servers. Each session gets a separate container and its own Git branch.') }}</p>

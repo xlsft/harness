@@ -51,6 +51,8 @@
   "Copy prompt": "Скопировать запрос",
   "Copy the draft to use it with your agent.": "Скопируйте черновик, чтобы отправить его своему агенту.",
   "Select and copy the draft manually.": "Выделите и скопируйте черновик вручную.",
+  "Keep an artifact private, share it with your team or publish it for anyone with the link.": "Оставьте артефакт личным, откройте его команде или опубликуйте для всех, у кого есть ссылка.",
+  "Each artifact can save state in its own database, so everyone on a shared checklist sees the same progress.": "У артефакта есть своя база данных. Например, если вы отметите пункт в общем чек-листе, это увидит вся команда.",
   "A workspace for every task.": "У каждой задачи своя среда.",
   "Run tasks in parallel on your own servers. Each session gets a separate container and its own Git branch.": "Запускайте задачи параллельно на своих серверах. У каждой сессии отдельный контейнер и своя ветка Git.",
   "Profile the checkout API": "Измерить время ответа API",
