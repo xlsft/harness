@@ -38,6 +38,9 @@ const visible = computed(() => filterProjects(scan.value?.projects ?? [], query.
 const allState = computed(() => selectAllState(visible.value, selection.value.projects))
 const total = computed(() => (scan.value ? selectionTotal(scan.value, selection.value) : { items: 0, sessions: 0, bytes: 0 }))
 const secretsMatter = computed(() => selection.value.sections.has('settings') || selection.value.sections.has('mcp'))
+watch([() => selection.value.sections.has('settings'), () => selection.value.sections.has('mcp')], () => {
+  selection.value.includeSecrets = false
+}, { flush: 'sync' })
 const totalLine = computed(() => {
   const parts = []
   if (total.value.items) parts.push(`${total.value.items} config ${total.value.items === 1 ? 'item' : 'items'}`)

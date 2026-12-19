@@ -37,12 +37,13 @@ const { selection, ready, scan, scanning, error, load, run, start, cancel, again
     sourceId: props.source.id,
     folder: target(),
     itemIds: ids.value,
-    includeSecrets: selection.value.includeSecrets,
+    includeSecrets: secretsChosen.value && selection.value.includeSecrets,
     force: selection.value.force
   }, handlers)
 })
 
 watch(scan, (preview) => {
+  selection.value.includeSecrets = false
   selection.value.picked = defaultChoice(preview?.items ?? [])
 }, { flush: 'sync' })
 
@@ -58,6 +59,9 @@ const sections = computed(() => sourceSections(scan.value?.items ?? []).map((sec
 const ids = computed<string[]>(() => chosenIds(scan.value?.items ?? [], selection.value.picked, selection.value.force))
 const anySecrets = computed(() => (scan.value?.items ?? []).some(i => i.hasSecrets))
 const secretsChosen = computed(() => secretsMatter(scan.value?.items ?? [], selection.value.picked))
+watch(() => (scan.value?.items ?? []).filter(item => item.hasSecrets && selection.value.picked.has(item.id)), (items, previous) => {
+  if (items.length !== previous.length || items.some((item, index) => item.id !== previous[index]?.id)) selection.value.includeSecrets = false
+}, { flush: 'sync' })
 const empty = computed<string | undefined>(() => {
   if (!scan.value || scan.value.items.length) return
   return scan.value.root ? tt('Nothing to import in {0}.', [scan.value.root]) : tt('Nothing to import on this computer.')
