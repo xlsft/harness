@@ -16,7 +16,7 @@ export function useDirectoryEditor<Snapshot>(directory: {
 }) {
   const { error, run } = useSettingsAction()
   const { pending, run: submit } = useSubmissionLock()
-  const { open, confirming, confirmAction, select, toggle } = useDirectorySelection()
+  const { open, select, toggle } = useDirectorySelection()
   const loading = ref<boolean>(true)
   let revision = 0
   let disposed = false
@@ -43,12 +43,14 @@ export function useDirectoryEditor<Snapshot>(directory: {
     return submit(() => update(action))
   }
 
-  function remove(id: string) {
-    if (pending.value || open.value !== id || !confirmAction(id)) return
-    return save(async () => {
+  async function remove(id: string) {
+    if (disposed || pending.value || open.value !== id) return false
+    await save(async () => {
       await directory.destroy(id)
       if (!disposed && open.value === id) select('')
     })
+    // Dismiss on refusal too so the inline error is visible and retries need fresh input.
+    return true
   }
 
   onMounted(() => refresh(directory.prepare))
@@ -57,5 +59,5 @@ export function useDirectoryEditor<Snapshot>(directory: {
     disposed = true
   })
 
-  return { open, confirming, pending, loading, error, select, toggle, save, remove, update }
+  return { open, pending, loading, error, select, toggle, save, remove, update }
 }

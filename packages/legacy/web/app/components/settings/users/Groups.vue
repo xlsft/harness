@@ -13,7 +13,7 @@ const adding = ref(false)
 const EMPTY_LIMITS: QuotaLimits = {}
 const groups = ref<GroupView[]>([])
 const quotas = ref<Quotas>({ users: {}, groups: {}, roles: {} })
-const { open, confirming, pending, error, toggle, save, remove, update } = useDirectoryEditor({
+const { open, pending, error, toggle, save, remove, update } = useDirectoryEditor({
   read: () => Promise.all([enterpriseStore.listGroups(), enterpriseStore.getQuotas()]),
   apply([directory, limits]) {
     if (sessionBudget.value === limitText(quotas.value.sessionUsd)) sessionBudget.value = limitText(limits.sessionUsd)
@@ -205,14 +205,14 @@ function saveBudget() {
           </template>
         </p>
         <div v-if="g.source === 'local' && canGroups">
-          <UiButton
-            size="md"
-            tone="danger"
+          <SettingsProviderRemove
+            v-if="open === g.id"
+            :target="g.name"
+            :action="tt('Delete group')"
+            :warning="tt('Confirm delete {0}', [g.name])"
             :disabled="pending"
-            @click="remove(g.id)"
-          >
-            {{ confirming === g.id ? tt('Confirm delete {0}', [g.name]) : tt('Delete group') }}
-          </UiButton>
+            :remove="() => remove(g.id)"
+          />
         </div>
       </UiDisclosureRow>
     </div>

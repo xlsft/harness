@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import SettingsAddButton from '~/components/settings/AddButton.vue'
 import SettingsAddDialog from '~/components/settings/AddDialog.vue'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -26,7 +27,7 @@ async function mountGroups(api: object, permissions = false) {
     props: { users: await new MockUsersApi().list() },
     global: {
       mocks: { tt },
-      components: { SettingsAddButton, SettingsAddDialog, UiInput, UiButton, UiDisclosureRow, UiNotice, SettingsUsersQuota },
+      components: { SettingsProviderRemove, SettingsAddButton, SettingsAddDialog, UiInput, UiButton, UiDisclosureRow, UiNotice, SettingsUsersQuota },
       stubs: { UiToggle: true, UiModal: { template: '<div role="dialog"><slot /><slot name="footer" /></div>' }, UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' }, UiIcon: true, UiIconButton: true }
     }
   })

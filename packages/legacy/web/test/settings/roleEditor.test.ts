@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { Code, ConnectError } from '@connectrpc/connect'
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import SettingsAddButton from '~/components/settings/AddButton.vue'
 import SettingsAddDialog from '~/components/settings/AddDialog.vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -33,7 +35,7 @@ function mountRoles() {
     global: {
       plugins: [pinia],
       mocks: { tt },
-      components: { SettingsAddButton, SettingsAddDialog, UiField, SettingsUsersQuota, UiInput, UiButton, UiNotice },
+      components: { SettingsProviderRemove, SettingsAddButton, SettingsAddDialog, UiField, SettingsUsersQuota, UiInput, UiButton, UiNotice },
       stubs: { UiToggle: true, UiModal: { template: '<div role="dialog"><slot /><slot name="footer" /></div>' }, UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' }, UiIcon: true, UiIconButton: true }
     }
   })
@@ -51,14 +53,16 @@ async function setup() {
 }
 
 it('refreshes the role editor and all pickers with a single read after each mutation', async () => {
-  const { read, button, access } = await setup()
+  const { read, button, access, wrapper } = await setup()
   expect(read).toHaveBeenCalledTimes(1)
   await button('Create role').trigger('click')
   await flushPromises()
   expect(read).toHaveBeenCalledTimes(2)
   expect(access.roles.some(role => role.name === 'Reporter')).toBe(true)
   await button('Delete role').trigger('click')
-  await button('Confirm delete Reporter').trigger('click')
+  expect(button('Confirm').attributes('disabled')).toBeDefined()
+  await wrapper.get('[aria-label="Confirm name"]').setValue('Reporter')
+  await button('Confirm').trigger('click')
   await flushPromises()
   expect(read).toHaveBeenCalledTimes(3)
   expect(access.roles.some(role => role.name === 'Reporter')).toBe(false)
@@ -90,6 +94,21 @@ it('does not reopen a new role after its editor closes during creation', async (
   expect(wrapper.find('[aria-expanded=true]').exists()).toBe(false)
 })
 
+it('requires the role name again after a refused deletion', async () => {
+  const { api, button, wrapper } = await setup()
+  await button('Create role').trigger('click')
+  await flushPromises()
+  const remove = vi.spyOn(api, 'deleteRole').mockRejectedValueOnce(new ConnectError('Restricted', Code.PermissionDenied))
+  await button('Delete role').trigger('click')
+  await wrapper.get('[aria-label="Confirm name"]').setValue('Reporter')
+  await button('Confirm').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('Restricted')
+  await button('Delete role').trigger('click')
+  expect(button('Confirm').attributes('disabled')).toBeDefined()
+  expect(remove).toHaveBeenCalledOnce()
+})
+
 it('keeps a different role expanded while a confirmed deletion settles', async () => {
   const { api, button, wrapper } = await setup()
   await button('Create role').trigger('click')
@@ -97,7 +116,9 @@ it('keeps a different role expanded while a confirmed deletion settles', async (
   const pending = Promise.withResolvers<Awaited<ReturnType<typeof api.deleteRole>>>()
   vi.spyOn(api, 'deleteRole').mockReturnValueOnce(pending.promise)
   await button('Delete role').trigger('click')
-  await button('Confirm delete Reporter').trigger('click')
+  expect(button('Confirm').attributes('disabled')).toBeDefined()
+  await wrapper.get('[aria-label="Confirm name"]').setValue('Reporter')
+  await button('Confirm').trigger('click')
   const other = wrapper.get('[aria-expanded=false]')
   await other.trigger('click')
   pending.resolve({})
