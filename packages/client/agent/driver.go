@@ -47,7 +47,8 @@ type Driver struct {
 	held, wakeMissed bool
 	// wakeLater: Wake was called during a turn, whose next request may never come; checked when it ends, dropped by
 	// Interrupt.
-	wakeLater bool
+	wakeLater    bool
+	waitForInput bool
 }
 
 // NewDriver creates a driver whose turns run under ctx.
@@ -62,6 +63,7 @@ func NewDriver(ctx context.Context, a *Agent, onResult func(TurnResult)) *Driver
 func (d *Driver) Submit(id string, blocks []llm.ContentBlock) (queued bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	d.waitForInput = false
 	if d.running || d.held {
 		d.Agent.Enqueue(id, blocks)
 		if d.stopReply != nil {
@@ -86,6 +88,9 @@ func (d *Driver) Submit(id string, blocks []llm.ContentBlock) (queued bool) {
 func (d *Driver) Wake() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.waitForInput {
+		return
+	}
 	if d.held {
 		d.wakeMissed = true
 		return
@@ -114,11 +119,15 @@ func (d *Driver) loop(blocks []llm.ContentBlock, ids []string) {
 		res := d.Agent.RunTurnWithIDs(d.ctx, blocks, ids)
 		d.mu.Lock()
 		d.ending = true
+		if res.folderMissing {
+			d.waitForInput = true
+			d.wakeLater, d.wakeMissed = false, false
+		}
 		d.mu.Unlock()
 		if d.OnResult != nil {
 			d.OnResult(res)
 		}
-		if res.Interrupted {
+		if res.Interrupted && !res.folderMissing {
 			d.reply()
 		}
 		d.mu.Lock()
@@ -130,6 +139,9 @@ func (d *Driver) loop(blocks []llm.ContentBlock, ids []string) {
 		var nextIDs []string
 		if !d.held {
 			next, nextIDs = d.Agent.takeQueue()
+		}
+		if len(next) > 0 {
+			d.waitForInput = false
 		}
 		wake := d.wakeDue()
 		d.ending = false

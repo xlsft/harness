@@ -212,6 +212,7 @@ type TurnResult struct {
 	PermissionDenials []PermissionDenial
 	Errors            []string
 	Interrupted       bool
+	folderMissing     bool
 }
 
 // ModeController reads and switches the permission mode (permissions.Engine).
@@ -850,7 +851,8 @@ func (a *Agent) RunTurn(parent context.Context, input []llm.ContentBlock) TurnRe
 // the ids of the messages it is made of, recorded on the prompt's transcript
 // entry and reported with its EventUser (ClientUUIDs).
 func (a *Agent) RunTurnWithIDs(parent context.Context, input []llm.ContentBlock, clientIDs []string) TurnResult {
-	ctx, cancel := context.WithCancel(parent)
+	ctx, stop := context.WithCancelCause(parent)
+	cancel := func() { stop(context.Canceled) }
 	a.mu.Lock()
 	a.cancel = cancel
 	maxTurns := a.cfg.MaxTurns
@@ -865,6 +867,10 @@ func (a *Agent) RunTurnWithIDs(parent context.Context, input []llm.ContentBlock,
 	res := TurnResult{ModelUsage: map[string]*ModelUsage{}}
 	start := time.Now()
 	finish := func() TurnResult {
+		if res.Interrupted && context.Cause(ctx) == errFolderMissing {
+			res.folderMissing = true
+			a.emit(Event{Kind: EventNotice, Notice: &Notice{Level: "warning", Kind: folderMissingNotice, Text: errFolderMissing.Error()}})
+		}
 		a.finishUsageTurn()
 		a.finishSkillTurn(res.Interrupted)
 		res.Duration = time.Since(start)
@@ -920,12 +926,14 @@ func (a *Agent) RunTurnWithIDs(parent context.Context, input []llm.ContentBlock,
 	}
 	a.appendMessage(llm.RoleUser, append(first, input...))
 
+	checkFolder := a.watchFolder(ctx, stop)
 	toolTurns := 0
 	outputLimitResumes := 0
 	stopHookActive := false
 	for {
+		checkFolder()
 		if ctx.Err() != nil {
-			a.markInterrupted(nil)
+			a.markInterrupted(ctx, nil)
 			res.Subtype, res.IsError, res.Interrupted = SubtypeErrorDuringExecution, true, true
 			return finish()
 		}
@@ -944,7 +952,7 @@ func (a *Agent) RunTurnWithIDs(parent context.Context, input []llm.ContentBlock,
 		res.APIDuration += time.Since(apiStart)
 		if err != nil {
 			if ctx.Err() != nil || errors.Is(err, context.Canceled) {
-				a.markInterrupted(acc)
+				a.markInterrupted(ctx, acc)
 				res.Subtype, res.IsError, res.Interrupted = SubtypeErrorDuringExecution, true, true
 				return finish()
 			}
@@ -1033,7 +1041,7 @@ func (a *Agent) RunTurnWithIDs(parent context.Context, input []llm.ContentBlock,
 		var tailIDs []string
 		tail = append(tail, comments...)
 		if interrupted {
-			tail = append(tail, llm.TextBlock(a.interruptedText()))
+			tail = append(tail, llm.TextBlock(a.interruptionMarker(ctx)))
 		} else if !endAfterTools {
 			if q, ids := a.DrainQueueIDs(); len(q) > 0 {
 				if a.submitHook(ctx, q, ids, false) {
@@ -1224,7 +1232,7 @@ func sanitizeAssistant(in []llm.ContentBlock) []llm.ContentBlock {
 // markInterrupted records an interrupted stream: completed text/thinking
 // blocks are kept, tool_use blocks are dropped (they were never executed),
 // and the interrupt marker is appended as a user message.
-func (a *Agent) markInterrupted(acc *llm.Accumulator) {
+func (a *Agent) markInterrupted(ctx context.Context, acc *llm.Accumulator) {
 	if acc != nil {
 		var keep []llm.ContentBlock
 		for _, b := range acc.CompletedBlocks() {
@@ -1250,7 +1258,7 @@ func (a *Agent) markInterrupted(acc *llm.Accumulator) {
 			a.emit(Event{Kind: EventAssistant, UUID: id, Message: &m, Response: &partial})
 		}
 	}
-	marker := []llm.ContentBlock{llm.TextBlock(a.interruptedText())}
+	marker := []llm.ContentBlock{llm.TextBlock(a.interruptionMarker(ctx))}
 	a.appendMessage(llm.RoleUser, marker)
 	id := a.record(session.Entry{Type: session.TypeUser, Message: userEntryMessage(marker)})
 	a.emit(Event{Kind: EventUser, UUID: id, Message: &llm.Message{Role: llm.RoleUser, Content: marker}})
@@ -1413,7 +1421,7 @@ func (a *Agent) executeTools(ctx context.Context, uses []llm.ContentBlock, ratio
 		}
 	}()
 	done := make([]bool, len(uses))
-	interruptedText := a.interruptedToolText()
+	defaultInterruption := a.interruptedToolText()
 	started := make([]time.Time, len(uses))
 	end := func(i int, interrupted bool, summary string) {
 		var d time.Duration
@@ -1425,6 +1433,10 @@ func (a *Agent) executeTools(ctx context.Context, uses []llm.ContentBlock, ratio
 			Content: b.Content, Duration: d, Structured: outcomes[i].structured, Summary: summary})
 	}
 	synthetic := func(i int) {
+		interruptedText := defaultInterruption
+		if context.Cause(ctx) == errFolderMissing {
+			interruptedText = "Tool stopped because the working folder disappeared."
+		}
 		outcomes[i] = outcome{block: llm.ContentBlock{Type: llm.BlockToolResult, ToolUseID: uses[i].ID, IsError: true, Content: []llm.ContentBlock{llm.TextBlock(interruptedText)}}, structured: interruptedText}
 		done[i] = true
 		end(i, true, "Interrupted")
