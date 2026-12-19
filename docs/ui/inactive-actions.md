@@ -187,3 +187,4 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **SSH host selection** — The creation page owns the connection dialog after the environment menu closes. Saved names also open that dialog in Settings. Verified with session menu and host registration tests.
 - [x] **Desktop compatibility** — Release CI requires a version entry. The desktop shell checks the server minimum before sign-in and when reopening an account, offering Update and Disconnect. Older servers and the 1.0.2 entry allow all versions.
 - [x] **SSH connection retry** — A failed tunnel after key confirmation shows the original failure and hides expired codes. Retry repeats host verification before login.
+- [x] **SSH client reuse** — Compare the installed release with the expected user agent for the remote platform. Covered by the tunnel integration test.
