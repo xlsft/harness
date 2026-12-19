@@ -14,6 +14,7 @@ export function useArtifactCatalog() {
   const filter = ref<ArtifactFilter>(ArtifactFilter.ALL)
   const { items, loaded, error, load, reset } = useArtifactList(() => ({ filter: filter.value }), schedule)
   const urls = ref<Record<string, string | undefined>>({})
+  const failures = ref<Set<string>>(new Set())
   const pending = new Set<string>()
   const attempted = new Set<string>()
   let queue: { id: string, version: number }[] = []
@@ -35,7 +36,20 @@ export function useArtifactCatalog() {
       if (urls.value[key] === src) urls.value[key] = undefined
     }
     // The catalog can still reference a missing blob. Capture at most once per version.
-    if (attempted.has(`${page.id}:${page.current.number}`)) return
+    const key = `${page.id}:${page.current.number}`
+    if (attempted.has(key)) {
+      failures.value.add(key)
+      return
+    }
+    queue.push({ id: page.id, version: page.current.number })
+    if (capturing !== connection.version) void capture(connection.version)
+  }
+
+  function retryPreview(page: Artifact) {
+    if (!page.current) return
+    const key = `${page.id}:${page.current.number}`
+    if (!failures.value.delete(key)) return
+    attempted.delete(key)
     queue.push({ id: page.id, version: page.current.number })
     if (capturing !== connection.version) void capture(connection.version)
   }
@@ -47,9 +61,13 @@ export function useArtifactCatalog() {
     pending.add(key)
     try {
       const href = await library.artifactUrl(id, { thumbnail: true })
-      if (!disposed && source === connection.version && href) urls.value[key] = href
+      if (disposed || source !== connection.version) return
+      if (href) {
+        urls.value[key] = href
+        failures.value.delete(key)
+      } else failures.value.add(key)
     } catch {
-      // Keep the icon until another catalog read can request a ticket.
+      if (!disposed && source === connection.version) failures.value.add(key)
     } finally {
       if (source === connection.version) pending.delete(key)
     }
@@ -76,9 +94,11 @@ export function useArtifactCatalog() {
         try {
           const updated = await library.capturePreview(id, version)
           // A filter or edit can replace the row while its screenshot is in flight.
-          if (!disposed && source === connection.version && updated) void ticket(id, version)
+          if (disposed || source !== connection.version) return
+          if (updated) void ticket(id, version)
+          else failures.value.add(key)
         } catch {
-          // A browser is optional. Leave the existing thumbnail or icon visible.
+          if (!disposed && source === connection.version) failures.value.add(key)
         }
       }
     } finally {
@@ -91,6 +111,7 @@ export function useArtifactCatalog() {
     queue = []
     if (source === previous) return load()
     attempted.clear()
+    failures.value.clear()
     pending.clear()
     urls.value = {}
     return reset()
@@ -100,5 +121,9 @@ export function useArtifactCatalog() {
     queue = []
   })
 
-  return { items, loaded, error, filter, thumbnail, discardThumbnail, load }
+  function canRetryPreview(page: Artifact) {
+    return !!page.current && failures.value.has(`${page.id}:${page.current.number}`)
+  }
+
+  return { items, loaded, error, filter, thumbnail, discardThumbnail, canRetryPreview, retryPreview, load }
 }

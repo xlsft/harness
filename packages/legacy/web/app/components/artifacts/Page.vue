@@ -8,7 +8,7 @@ import { ARTIFACT_PRESETS, type ArtifactPreset } from '~/lib/library/presets'
 const props = defineProps<{ view: 'grid' | 'list' }>()
 const emit = defineEmits<{ 'update:view': [view: 'grid' | 'list'] }>()
 
-const { items, loaded, error, filter, thumbnail, discardThumbnail, load } = useArtifactCatalog()
+const { items, loaded, error, filter, thumbnail, discardThumbnail, canRetryPreview, retryPreview, load } = useArtifactCatalog()
 const store = useSessionStore()
 const { openSearch } = useSearch()
 const { embedded, openArtifact } = useArtifactOpen()
@@ -165,6 +165,13 @@ const subtitle = (a: Artifact) => {
                   />
                 </span>
               </button>
+              <UiIconButton
+                v-if="canRetryPreview(a)"
+                icon="retry"
+                :label="tt('Try again')"
+                :class="grid ? 'absolute top-2 right-2 bg-default' : 'shrink-0'"
+                @click="retryPreview(a)"
+              />
               <div :class="grid ? 'absolute right-2 bottom-4' : 'shrink-0'">
                 <ArtifactsActions
                   :item="a"

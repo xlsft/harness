@@ -159,7 +159,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 ## Delivery and recovery
 
 - [ ] **Multiple failed submissions** — The composer offers one retry slot. Should it keep all failures and recover attachments when a reconnect interrupts file reads?
-- [ ] **Missing artifact previews** — A version gets one screenshot attempt per connection. Should an unavailable screenshot expose a manual retry?
+- [x] **Missing artifact previews** — Allow manual retry after a failed preview without creating an automatic capture loop. Covered by artifactsPage.test.ts.
 - [x] **Skill removal without a handler** — Match the list and hide the removal action when neither a command nor an external installation is available.
 
 ## Settings and editor state

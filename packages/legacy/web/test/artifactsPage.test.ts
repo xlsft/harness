@@ -288,6 +288,10 @@ describe('the artifacts catalog', () => {
     await flushPromises()
     expect(captureScreenshot).toHaveBeenCalledOnce()
     expect(page.find('img').exists()).toBe(false)
+    await page.get('[aria-label="Try again"]').trigger('click')
+    await flushPromises()
+    expect(captureScreenshot).toHaveBeenCalledTimes(2)
+    expect(page.find('img').exists()).toBe(true)
   })
 
   it('takes a preview of a page whose picture is missing, and shows it', async () => {
