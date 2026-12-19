@@ -1349,7 +1349,7 @@ func (s *Server) ListTasks(ctx context.Context, req *connect.Request[agentv1.Lis
 	resp := &agentv1.ListTasksResponse{}
 	if ls.sess.Tasks != nil {
 		for _, t := range ls.sess.Tasks.List() {
-			resp.Tasks = append(resp.Tasks, &agentv1.BackgroundTask{TaskId: t.ID, Command: t.Command, Description: t.Description,
+			resp.Tasks = append(resp.Tasks, &agentv1.BackgroundTask{TaskId: t.ID, Pid: int32(t.PID), Command: t.Command, Description: t.Description,
 				OutputPath: t.OutputPath, Running: t.Running, ExitCode: int32(t.ExitCode), StartedAt: t.StartedAt.UTC().Format(time.RFC3339)})
 		}
 	}

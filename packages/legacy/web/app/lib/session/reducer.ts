@@ -830,6 +830,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     case 'taskStarted': {
       const t = e.value
       s.tasks[t.taskId] = {
+        started: t,
         id: t.taskId,
         toolUseId: t.toolUseId,
         command: t.command,

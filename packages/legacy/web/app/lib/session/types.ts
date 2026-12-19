@@ -1,6 +1,6 @@
 // View model of one session, built from harness.agent.v1 SessionEvents by the reducer (./reducer.ts).
 // It is plain data (no protobuf messages) so it can live in a Pinia store and be rendered directly.
-import type { QuestionAnswer, QuestionOption, SessionMoved } from '~/gen/harness/agent/v1/agent_pb'
+import type { QuestionAnswer, QuestionOption, SessionMoved, TaskStarted } from '~/gen/harness/agent/v1/agent_pb'
 import type { ComputerUsePermission } from '~/gen/harness/agent/v1/computer_use_pb'
 import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import type { GoalVM, TaskNodeVM } from './teamwork'
@@ -449,6 +449,7 @@ export interface TurnItem {
 export type TaskState = 'running' | 'done' | 'failed' | 'stopped'
 
 export interface TaskVM {
+  started?: TaskStarted
   id: string
   toolUseId: string
   command: string

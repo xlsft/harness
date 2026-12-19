@@ -1167,6 +1167,8 @@ message TaskStarted {
   string description = 4;
   // File the output is streamed to; the model reads it with Read.
   string output_path = 5;
+  // PID on the executing host. Zero for monitors without a process and older clients.
+  int32 pid = 6;
 }
 
 // Throttled tail of a background task's output (for the tasks pane); the full output is in output_path.
@@ -1947,6 +1949,8 @@ message BackgroundTask {
   // Set once the task finished.
   TaskFinished.Reason finish_reason = 8;
   int64 duration_ms = 9;
+  // PID on the executing host. Zero for monitors without a process and older clients.
+  int32 pid = 10;
 }
 
 message ListTasksRequest {

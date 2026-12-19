@@ -32,7 +32,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 
 ## Placeholder data
 
-- [ ] **Generated process ID for a running task** — Open **More tools → Background tasks** and inspect the metadata of a running task. The [task panel](../../packages/legacy/web/app/components/tasks/Pane.vue) displays a [synthetic number](../../packages/legacy/web/app/lib/fixtures/tasks.ts) because the task contract has no process ID. It does not identify a real process and must not be used to manage one. The display is unchanged pending product review.
+- [x] **Generated process ID for a running task** — Running commands now expose the executing host’s PID in TaskStarted and ListTasks. The pane omits it for monitors and older clients. Covered by server and [task pane tests](../../packages/legacy/web/test/tasksActivity.test.ts).
 
 ## Destructive actions without confirmation
 

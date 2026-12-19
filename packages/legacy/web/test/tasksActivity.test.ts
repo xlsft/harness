@@ -2,6 +2,8 @@
 import { mount } from '@vue/test-utils'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { create } from '@bufbuild/protobuf'
+import { TaskStartedSchema } from '~/gen/harness/agent/v1/agent_pb'
 import TasksPane from '~/components/tasks/Pane.vue'
 import AgentsPane from '~/components/agents/Pane.vue'
 import { createSessionState } from '~/lib/session/reducer'
@@ -52,6 +54,18 @@ function tasks(id: string) {
   }
   return session
 }
+
+it('only presents process ids reported by the executing host', async () => {
+  const session = reactive(tasks('a'))
+  const wrapper = mount(TasksPane, { global, props: { session } })
+  expect(wrapper.text()).not.toContain('pid ')
+  session.tasks.one!.started = create(TaskStartedSchema, { taskId: 'one', pid: 1234 })
+  await nextTick()
+  expect(wrapper.text()).toContain('pid 1234')
+  session.tasks.one!.started.pid = 0
+  await nextTick()
+  expect(wrapper.text()).not.toContain('pid ')
+})
 
 it('clears only finished work and resets collapsed rows when sessions share ids', async () => {
   const wrapper = mount(TasksPane, { global, props: { session: tasks('a') } })
@@ -120,6 +134,7 @@ it('keeps the graph visible after clearing the last completed task', async () =>
 it('skips missing activity records and shows the first local port in the task summary', () => {
   const session = tasks('work')
   session.taskOrder.unshift('pending')
+  session.meta.cwd = '/workspace'
   session.tasks.one!.tail = 'localhost:3000 ready, forwarding to localhost:9000'
   const wrapper = mount(TasksPane, { global, props: { session } })
   expect(wrapper.text()).toContain('· :3000')

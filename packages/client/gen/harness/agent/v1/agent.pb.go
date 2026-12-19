@@ -5612,7 +5612,9 @@ type TaskStarted struct {
 	Command     string `protobuf:"bytes,3,opt,name=command,proto3" json:"command,omitempty"`
 	Description string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
 	// File the output is streamed to; the model reads it with Read.
-	OutputPath    string `protobuf:"bytes,5,opt,name=output_path,json=outputPath,proto3" json:"output_path,omitempty"`
+	OutputPath string `protobuf:"bytes,5,opt,name=output_path,json=outputPath,proto3" json:"output_path,omitempty"`
+	// PID on the executing host. Zero for monitors without a process and older clients.
+	Pid           int32 `protobuf:"varint,6,opt,name=pid,proto3" json:"pid,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5680,6 +5682,13 @@ func (x *TaskStarted) GetOutputPath() string {
 		return x.OutputPath
 	}
 	return ""
+}
+
+func (x *TaskStarted) GetPid() int32 {
+	if x != nil {
+		return x.Pid
+	}
+	return 0
 }
 
 // Throttled tail of a background task's output (for the tasks pane); the full output is in output_path.
@@ -10237,8 +10246,10 @@ type BackgroundTask struct {
 	// RFC 3339, UTC.
 	StartedAt string `protobuf:"bytes,7,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	// Set once the task finished.
-	FinishReason  TaskFinished_Reason `protobuf:"varint,8,opt,name=finish_reason,json=finishReason,proto3,enum=harness.agent.v1.TaskFinished_Reason" json:"finish_reason,omitempty"`
-	DurationMs    int64               `protobuf:"varint,9,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	FinishReason TaskFinished_Reason `protobuf:"varint,8,opt,name=finish_reason,json=finishReason,proto3,enum=harness.agent.v1.TaskFinished_Reason" json:"finish_reason,omitempty"`
+	DurationMs   int64               `protobuf:"varint,9,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	// PID on the executing host. Zero for monitors without a process and older clients.
+	Pid           int32 `protobuf:"varint,10,opt,name=pid,proto3" json:"pid,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10332,6 +10343,13 @@ func (x *BackgroundTask) GetFinishReason() TaskFinished_Reason {
 func (x *BackgroundTask) GetDurationMs() int64 {
 	if x != nil {
 		return x.DurationMs
+	}
+	return 0
+}
+
+func (x *BackgroundTask) GetPid() int32 {
+	if x != nil {
+		return x.Pid
 	}
 	return 0
 }
@@ -12773,14 +12791,15 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\bdecision\x18\x02 \x01(\x0e2/.harness.agent.v1.RespondToPlanRequest.DecisionR\bdecision\x12\x1f\n" +
 	"\vresolved_by\x18\x03 \x01(\tR\n" +
 	"resolvedBy\x12\x1a\n" +
-	"\bfeedback\x18\x04 \x01(\tR\bfeedback\"\xa3\x01\n" +
+	"\bfeedback\x18\x04 \x01(\tR\bfeedback\"\xb5\x01\n" +
 	"\vTaskStarted\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x1e\n" +
 	"\vtool_use_id\x18\x02 \x01(\tR\ttoolUseId\x12\x18\n" +
 	"\acommand\x18\x03 \x01(\tR\acommand\x12 \n" +
 	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x1f\n" +
 	"\voutput_path\x18\x05 \x01(\tR\n" +
-	"outputPath\"9\n" +
+	"outputPath\x12\x10\n" +
+	"\x03pid\x18\x06 \x01(\x05R\x03pid\"9\n" +
 	"\n" +
 	"TaskOutput\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x12\n" +
@@ -13269,7 +13288,7 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"_ide_diffsB\x17\n" +
 	"\x15_ide_review_all_edits\"d\n" +
 	"\x1dUpdateUserPreferencesResponse\x12C\n" +
-	"\vpreferences\x18\x01 \x01(\v2!.harness.agent.v1.UserPreferencesR\vpreferences\"\xc9\x02\n" +
+	"\vpreferences\x18\x01 \x01(\v2!.harness.agent.v1.UserPreferencesR\vpreferences\"\xdb\x02\n" +
 	"\x0eBackgroundTask\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x18\n" +
 	"\acommand\x18\x02 \x01(\tR\acommand\x12 \n" +
@@ -13282,7 +13301,9 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"started_at\x18\a \x01(\tR\tstartedAt\x12J\n" +
 	"\rfinish_reason\x18\b \x01(\x0e2%.harness.agent.v1.TaskFinished.ReasonR\ffinishReason\x12\x1f\n" +
 	"\vduration_ms\x18\t \x01(\x03R\n" +
-	"durationMs\"1\n" +
+	"durationMs\x12\x10\n" +
+	"\x03pid\x18\n" +
+	" \x01(\x05R\x03pid\"1\n" +
 	"\x10ListTasksRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\"K\n" +

@@ -406,11 +406,11 @@ func TestBackgroundTasksAndCloseSession(t *testing.T) {
 		}
 		return isTurnFinished(ev)
 	})
-	if started == nil || started.Command != "echo started; sleep 30" || started.Description != "server" || started.ToolUseId == "" {
+	if started == nil || started.Pid <= 0 || started.Command != "echo started; sleep 30" || started.Description != "server" || started.ToolUseId == "" {
 		t.Fatalf("task started %+v", started)
 	}
 	lt, err := h.client.ListTasks(h.ctx, connect.NewRequest(&agentv1.ListTasksRequest{SessionId: sid}))
-	if err != nil || len(lt.Msg.Tasks) != 1 || !lt.Msg.Tasks[0].Running || lt.Msg.Tasks[0].OutputPath != started.OutputPath {
+	if err != nil || len(lt.Msg.Tasks) != 1 || !lt.Msg.Tasks[0].Running || lt.Msg.Tasks[0].Pid != started.Pid || lt.Msg.Tasks[0].OutputPath != started.OutputPath {
 		t.Fatalf("list tasks %v %+v", err, lt)
 	}
 	for i := 0; i < 200; i++ {

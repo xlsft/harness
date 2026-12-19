@@ -397,7 +397,7 @@ func (ls *liveSession) onTask(e *tools.TaskEvent) {
 	switch e.Kind {
 	case tools.TaskEventStarted:
 		ls.publish(&agentv1.SessionEvent{Event: &agentv1.SessionEvent_TaskStarted{TaskStarted: &agentv1.TaskStarted{
-			TaskId: t.ID, ToolUseId: t.ToolUseID, Command: t.Command, Description: t.Description, OutputPath: t.OutputPath}}})
+			TaskId: t.ID, Pid: int32(t.PID), ToolUseId: t.ToolUseID, Command: t.Command, Description: t.Description, OutputPath: t.OutputPath}}})
 	case tools.TaskEventOutput:
 		ls.publish(&agentv1.SessionEvent{Event: &agentv1.SessionEvent_TaskOutput{TaskOutput: &agentv1.TaskOutput{TaskId: t.ID, Text: e.Text}}})
 	case tools.TaskEventFinished:

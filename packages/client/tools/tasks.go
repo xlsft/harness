@@ -42,6 +42,7 @@ const (
 
 // TaskInfo describes a background task.
 type TaskInfo struct {
+	PID         int
 	ID          string
 	ToolUseID   string
 	Command     string
@@ -199,7 +200,7 @@ func (m *TaskManager) startWith(sh *Shell, command, description, toolUseID strin
 
 // adopt takes over a running command whose output now goes to path.
 func (m *TaskManager) adopt(id, path string, f *os.File, cmd *exec.Cmd, done <-chan error, command, description, toolUseID string, timeout time.Duration, cleanup func()) TaskInfo {
-	info := TaskInfo{ID: id, ToolUseID: toolUseID, Command: command, Description: description, OutputPath: path}
+	info := TaskInfo{PID: cmd.Process.Pid, ID: id, ToolUseID: toolUseID, Command: command, Description: description, OutputPath: path}
 	return m.track(info, f, func() { _ = killProcessGroup(cmd) }, done, timeout, cleanup)
 }
 
