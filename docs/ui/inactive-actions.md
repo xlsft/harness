@@ -131,7 +131,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Board sharing after a project switch** — Reset sharing on project, access or connection changes. Only managers can create shared boards. Covered by issues.frame.test.ts.
 - [x] **Changing issue projects** — Retire the old board, cards and pending reads before loading the next project. Verified by issues.frame.test.ts.
 - [x] **Switching servers during usage export** — Invalidate the account lookup and discard downloads if the active connection changes.
-- [ ] **LDAP edits during checks and saves** — The last check can remain visible for another login or URL. A successful save can replace newer edits, including sensitive input. Decide when to clear test results and how to handle bind passwords typed after submission.
+- [x] **LDAP edits during checks and saves** — Invalidate test feedback after edits and keep newer settings and passwords when a save completes. Covered by identitySettings.test.ts.
 - [x] **Restoring SSH after a failed tunnel lookup** — Missing, timed-out and failed tunnel checks mark the connection lost. Startup blocks local session initialization until explicit reconnect or return to this computer. Covered by ssh.store.test.ts.
 - [x] **Search results during typing** — Editing the query retires previous hits before the debounce delay.
 - [ ] **Failed search sources** — A failed source can look empty. Should the palette expose per-source errors and retries?

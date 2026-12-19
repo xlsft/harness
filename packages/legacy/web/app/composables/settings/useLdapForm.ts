@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { errorText } from '~/lib/error'
 import { emptyLdapSettings, type LdapSettings, type LdapTestResult, type LdapUserLookup } from '~/lib/users/types'
 import { copyRoleMappings, useIdentitySettings } from './useIdentitySettings'
@@ -40,10 +40,31 @@ export function useLdapForm() {
     draft.value = createDraft(await usersStore.getLdap())
   })
 
+  let revision = 0
+  let loginRevision = 0
+  watch(draft, () => {
+    revision++
+    saved.value = false
+    test.value = undefined
+    lookup.value = undefined
+  }, { deep: true, flush: 'sync' })
+  watch(login, () => {
+    loginRevision++
+    lookup.value = undefined
+  }, { flush: 'sync' })
+
   const { submit: save, pending: saving } = useSubmission(async () => {
     if (!loaded.value) return
     saved.value = false
-    draft.value = createDraft(await usersStore.setLdap(createRequest(draft.value)))
+    const submitted = revision
+    const request = createRequest(draft.value)
+    const result = await usersStore.setLdap(request)
+    if (revision !== submitted) {
+      if (request.bindPassword === draft.value.bindPassword) draft.value.bindPassword = ''
+      draft.value.bindPasswordSet = result.bindPasswordSet
+      return
+    }
+    draft.value = createDraft(result)
     saved.value = true
   })
 
@@ -51,10 +72,19 @@ export function useLdapForm() {
     const user = login.value.trim()
     if (!loaded.value || (kind === 'user' && !user)) return
     const settings = createRequest(draft.value)
+    const checked = revision
+    const checkedLogin = loginRevision
+    const current = () => revision === checked && (kind !== 'user' || checkedLogin === loginRevision)
     try {
-      if (kind === 'user') lookup.value = await usersStore.testLdapUser(settings, user)
-      else test.value = await usersStore.testLdap(settings)
+      if (kind === 'user') {
+        const result = await usersStore.testLdapUser(settings, user)
+        if (current()) lookup.value = result
+      } else {
+        const result = await usersStore.testLdap(settings)
+        if (current()) test.value = result
+      }
     } catch (cause) {
+      if (!current()) return
       const message = errorText(cause)
       if (kind === 'user') lookup.value = { found: false, message }
       else test.value = { ok: false, message }

@@ -95,6 +95,28 @@ it('keeps LDAP draft parsing and save independent of the two mutually exclusive 
   expect(wrapper.text()).not.toContain('[invalid]')
 })
 
+it('ignores a stale LDAP check and retains a replacement password during save', async () => {
+  const saved = Promise.withResolvers<LdapSettings>()
+  const check = Promise.withResolvers<never>()
+  const { global } = setup({ getLdap: emptyLdapSettings, setLdap: () => saved.promise, testLdapUser: () => check.promise })
+  const wrapper = mount(Ldap, { global })
+  await flushPromises()
+  const login = wrapper.get('input[aria-label="Login to look up"]')
+  const password = wrapper.get<HTMLInputElement>('input[aria-label="Bind password"]')
+  await login.setValue('first')
+  await login.trigger('keydown', { key: 'Enter' })
+  await login.setValue('second')
+  check.reject(new Error('First login failed'))
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('First login failed')
+  await password.setValue('submitted')
+  await wrapper.get('form').trigger('submit')
+  await password.setValue('later')
+  saved.resolve(emptyLdapSettings())
+  await flushPromises()
+  expect(password.element.value).toBe('later')
+})
+
 it('isolates each LDAP check and save and reloads the accepted form without its password', async () => {
   const original: LdapSettings = {
     ...emptyLdapSettings(), localLogin: 'break_glass', breakGlassLogins: ['root'],
