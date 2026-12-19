@@ -121,7 +121,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Socket creation failure** — Reject invalid socket construction immediately without exposing tickets. Retain the existing backoff for network interruptions. Covered by socketReconnect.test.ts.
 - [x] **Cloud checkout after a machine selection** — Clear the full-copy flag when Cloud hides the control. Covered by sessionLaunch.test.ts.
 - [x] **Removing a saved SSH host** — After name confirmation and successful deletion, the local service disconnects the active tunnel and the window reopens locally. Failures preserve the selection.
-- [ ] **Browser context for one-time links** — Decide which browser should receive [SSO tests](../../packages/legacy/web/app/components/settings/identity/Sso.vue) and [Telegram links](../../packages/legacy/web/app/components/settings/hosts/Remote.vue). A desktop handoff may select a different signed-in identity.
+- [x] **Browser context for one-time links** — SSO tests and Telegram use AppExternalLink on explicit click. Desktop uses the system browser and web preserves the current browser profile without sending the referrer.
 - [x] **Automatic compaction warning** — New chats capture the configured threshold. Resume uses the recorded value or the historical 95% default for legacy chats. Show actual usage without claiming a fixed threshold. Covered by compact_session_test.go.
 - [x] **Memory edits while disconnected** — Reject disconnected note operations and keep rejected edits open. Covered by settings/session.test.ts.
 - [x] **Installation after leaving a listing** — Notify on completion or failure without replacing a different listing. Ignore results from older connections.

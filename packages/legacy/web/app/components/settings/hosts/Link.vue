@@ -10,12 +10,12 @@ defineProps<{ link: StartChatLinkResponse, personal?: boolean }>()
   >
     <template v-if="link.deepLink">
       {{ personal ? tt('Open this link within 15 minutes:') : tt('Open this link within 15 minutes, or send the bot:') }}
-      <a
+      <AppExternalLink
         :href="link.deepLink"
-        target="_blank"
-        rel="noopener noreferrer"
         class="text-accent underline select-all"
-      >{{ link.deepLink }}</a>
+      >
+        {{ link.deepLink }}
+      </AppExternalLink>
       <code
         v-if="!personal"
         class="text-strong select-all"

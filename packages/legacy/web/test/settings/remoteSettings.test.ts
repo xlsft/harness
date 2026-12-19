@@ -8,6 +8,7 @@ import { MockRemoteApi } from '~~/test/fixtures/settings/remote'
 import Remote from '~/components/settings/hosts/Remote.vue'
 import SettingsChatBotForm from '~/components/settings/chat/BotForm.vue'
 import { tt } from '~~/modules/locales/runtime'
+import AppExternalLink from '~~/modules/platform/components/AppExternalLink.vue'
 import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import UiSettingsSelect from '~~/modules/ui/components/layout/settings-select/SettingsSelect.vue'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
@@ -44,7 +45,7 @@ async function setup(configured = false) {
   const wrapper = mount(Remote, {
     global: {
       mocks: { tt },
-      components: { SettingsProviderRemove, UiSettingsSelect, UiField, SettingsChatBotForm, UiButton, UiInput, UiNotice, UiSettingsSection },
+      components: { AppExternalLink, SettingsProviderRemove, UiSettingsSelect, UiField, SettingsChatBotForm, UiButton, UiInput, UiNotice, UiSettingsSection },
       stubs: { UiModal: { template: '<div><slot /></div>' }, UiIconButton: true, UiIcon: true, UiSelect: true, UiSettingsToggle: true, UiMonogram: true }
     }
   })
@@ -168,7 +169,7 @@ it('keeps the newest personal link when an earlier request completes last', asyn
   await flushPromises()
   first.resolve({ ...link, deepLink: link.deepLink + 'old' })
   await flushPromises()
-  expect(wrapper.get('a').attributes('href')).toBe(link.deepLink)
+  expect(wrapper.get('a').attributes()).toMatchObject({ href: link.deepLink, rel: 'noopener noreferrer' })
   expect(wrapper.text()).not.toContain('/start')
 })
 

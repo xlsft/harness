@@ -2,6 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import AppExternalLink from '~~/modules/platform/components/AppExternalLink.vue'
 import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import Ldap from '~/components/settings/identity/Ldap.vue'
 import SettingsIdentityLdapFields from '~/components/settings/identity/LdapFields.vue'
@@ -38,7 +39,7 @@ function setup(store: object, writable = true) {
   })) vi.stubGlobal(name, value)
   const global = {
     mocks: { tt },
-    components: { SettingsProviderTile, SettingsProviderEntry, SettingsAddButton, SettingsAddDialog, SettingsIdentityLdapFields, SettingsIdentityProviderFields, UiField, UiButton, UiInput, UiTextarea, UiToggle, UiSettingsRow, UiSettingsToggle },
+    components: { AppExternalLink, SettingsProviderTile, SettingsProviderEntry, SettingsAddButton, SettingsAddDialog, SettingsIdentityLdapFields, SettingsIdentityProviderFields, UiField, UiButton, UiInput, UiTextarea, UiToggle, UiSettingsRow, UiSettingsToggle },
     stubs: {
       UiMonogram: true, UiModal: slot, UiIconButton: true, UiSettingsSection: slot, UiNotice: slot, UiSelect: true,
       SettingsIdentityMappings: true, SettingsIdentityAttributes: true, UiIcon: true, SettingsSecret: true
@@ -385,14 +386,14 @@ async function setupProviders(overrides: object) {
 it('tests and saves separate provider snapshots, keeping later edits and clearing only submitted secrets', async () => {
   const pending = Promise.withResolvers<ReturnType<typeof emptySsoProvider>>()
   const saveSso = vi.fn((_provider: ReturnType<typeof emptySsoProvider>) => pending.promise)
-  const testSso = vi.fn(async (_provider: ReturnType<typeof emptySsoProvider>) => ({ ok: true, checks: [], signInTestUrl: '/test' }))
+  const testSso = vi.fn(async (_provider: ReturnType<typeof emptySsoProvider>) => ({ ok: true, checks: [], signInTestUrl: 'https://server.test/test' }))
   const { wrapper, click, name, first } = await setupProviders({ testSso, saveSso })
   await click('First')
   await wrapper.get('input[type="password"]').setValue('test-only')
   await wrapper.get('[placeholder="groups"]').setValue(' groups   teams ')
   await click('Test')
   await flushPromises()
-  expect(wrapper.get('[role="status"] a').attributes('href')).toBe('/test')
+  expect(wrapper.get('[role="status"] a').attributes()).toMatchObject({ href: 'https://server.test/test', rel: 'noopener noreferrer' })
   await wrapper.get('form').trigger('submit')
   await wrapper.get('form').trigger('submit')
   expect(saveSso).toHaveBeenCalledOnce()

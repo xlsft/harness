@@ -109,13 +109,13 @@ const PROTOCOLS = [
                 :size="13"
               /> {{ c.name }}: {{ c.message }}
             </span>
-            <a
+            <AppExternalLink
               v-if="result.signInTestUrl"
               :href="result.signInTestUrl"
-              target="_blank"
-              rel="noopener"
               class="mt-1 text-accent underline"
-            >{{ tt('Try a real sign-in (creates nothing, one use)') }}</a>
+            >
+              {{ tt('Try a real sign-in (creates nothing, one use)') }}
+            </AppExternalLink>
             <span
               v-else-if="result.ok"
               class="text-muted"
