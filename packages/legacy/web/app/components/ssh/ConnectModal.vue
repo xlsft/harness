@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import type { ActiveSshHost } from '~/lib/ssh'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import { SshHostKeyStatus, type SshHost, type CheckSshHostKeyResponse, type ConnectSshHostResponse } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 
-const props = defineProps<{ host: SshHost }>()
+const props = defineProps<{ host: SshHost | ActiveSshHost }>()
 const emit = defineEmits<{ close: [] }>()
 const ssh = useSshStore()
 const lifetime = new AbortController()
@@ -17,7 +18,7 @@ const methods = {
     state.value.confirmForget = undefined
     stages.value = []
     code.value = undefined
-    const result = await ssh.checkKey(props.host.id, lifetime.signal, forget)
+    const result = await ssh.checkKey(id.value, lifetime.signal, forget)
     if (lifetime.signal.aborted) return
     check.value = result
     if (result.status === SshHostKeyStatus.VERIFIED) await methods.connect()
@@ -30,7 +31,7 @@ const methods = {
       if (lifetime.signal.aborted) return
       // A changed key needs review. A failed tunnel must not start another login.
       check.value = undefined
-      const result = await ssh.checkKey(props.host.id, lifetime.signal)
+      const result = await ssh.checkKey(id.value, lifetime.signal)
       if (lifetime.signal.aborted) return
       check.value = result
       if (result.status === SshHostKeyStatus.VERIFIED) throw cause
@@ -40,7 +41,7 @@ const methods = {
     if (lifetime.signal.aborted) return
     stages.value = []
     code.value = undefined
-    const hostId = await ssh.connect(props.host.id, (stage) => {
+    const hostId = await ssh.connect(id.value, (stage) => {
       if (lifetime.signal.aborted) return
       stages.value.push(stage)
       if (stage.userCode) code.value = stage
@@ -54,7 +55,8 @@ const methods = {
   }
 }
 
-const title = computed<string>(() => props.host.name || props.host.destination)
+const id = computed<string>(() => 'hostId' in props.host ? props.host.hostId : props.host.id)
+const title = computed<string>(() => props.host.name || ('destination' in props.host ? props.host.destination : props.host.hostId))
 const { submit, run, pending: busy, error } = useFormSubmission(methods.verify)
 
 void submit()

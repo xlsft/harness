@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // This window runs on an SSH host: says so, and offers the way back. Also says when the connection dropped: then nothing here
 // answers, and the choice is to connect again or go back to this computer.
-const store = useSessionStore()
+const connecting = ref<boolean>(false)
 const ssh = useSshStore()
 const host = computed(() => ssh.host)
 </script>
@@ -20,7 +20,7 @@ const host = computed(() => ssh.host)
     <span class="min-w-0 flex-1 truncate">{{ ssh.lost ? tt('The connection to {0} was lost.', [host.name]) : tt('Running on {0} over SSH', [host.name]) }}</span>
     <UiButton
       v-if="ssh.lost"
-      @click="store.reconnectSshHost()"
+      @click="connecting = true"
     >
       {{ tt('Connect again') }}
     </UiButton>
@@ -28,4 +28,10 @@ const host = computed(() => ssh.host)
       {{ tt('Back to this computer') }}
     </UiButton>
   </div>
+  <SshConnectModal
+    v-if="host && connecting"
+    :key="host.hostId"
+    :host="host"
+    @close="connecting = false"
+  />
 </template>
