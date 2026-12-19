@@ -176,7 +176,9 @@ describe("auth guards", () => {
 
   it("reports its version in the health check", async () => {
     const res = await fetch(`${ts.url}/api/health`);
-    expect((await res.json()).version).toBe(process.env.HARNESS_VERSION || "0.0.0-dev");
+    const health = await res.json();
+    expect(health.version).toBe(process.env.HARNESS_VERSION || "0.0.0-dev");
+    expect(health.minimumVersions).toBeDefined();
   });
 
   it("protects the admin API by role", async () => {

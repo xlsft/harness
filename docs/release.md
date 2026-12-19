@@ -316,6 +316,15 @@ the server isn't involved, so an air-gapped server stays quiet), and gives admin
 
 ## Client and server versions
 
+Add an exact version key without the leading `v` to [the server compatibility table](../packages/server/src/http/compatibility.json) before tagging, including for release candidates.
+Set `desktop` to the oldest compatible app version, or use an empty string to allow all versions.
+Run `node scripts/release/compatibility.mjs 1.0.2` with the intended version.
+The release preflight checks the entry and syntax. It does not test interoperability against older binaries.
+
+The server publishes the matching row as `minimumVersions` in `/api/health`.
+Desktop builds with this check compare the app version before device login and when reopening an account.
+Older servers without a table allow entry. Builds predating this check cannot display the upgrade prompt.
+
 `checkClientVersion` in `packages/server/src/rpc/context.ts` refuses a client older than `HARNESS_MIN_CLIENT_VERSION`, on every
 authenticated call and on sign-in. It's unset by default, so nothing is refused, and a release must not set it: `preflight` and
 `scripts/release.sh` stop if the image does. Only an admin sets it, for their own server. When one is set, the check reads the

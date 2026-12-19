@@ -31,6 +31,10 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: scripts/release/parse-version.sh "$TAG" >> "$GITHUB_OUTPUT"
+      - name: Verify the desktop compatibility entry for this server release
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: node scripts/release/compatibility.mjs "$VERSION"
       - name: The tag is on main
         run: |
           git fetch -q origin main

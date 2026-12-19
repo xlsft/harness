@@ -14,6 +14,15 @@ parse="$root/scripts/release/parse-version.sh"
 for good in v0.1.0 v1.20.3 v0.2.0-rc.1 v1.0.0-beta.2.x; do expect "accepts $good" "$parse $good"; done
 for bad in 0.1.0 v1 v1.2 v1.2.3.4 v01.2.3 v1.2.3- v1.2.3-rc..1 vX.Y.Z 'v1.2.3 x' v1.2.3+build; do refuse "refuses '$bad'" "$parse '$bad'"; done
 [[ "$($parse v0.2.0-rc.1)" == version=0.2.0-rc.1 ]] && ok "a tag with a suffix is a normal release" || no "a tag with a suffix is a normal release"
+compatibility="node '$root/scripts/release/compatibility.mjs'"
+table="$work/compatibility.json"
+echo '{"1.0.0":{"desktop":""},"1.1.0":{"desktop":"1.0.0-rc.1"},"1.2.0":{"desktop":"oops"},"1.3.0":{}}' > "$table"
+expect "explicitly unrestricted desktop" "$compatibility 1.0.0 '$table'"
+expect "desktop minimum version" "$compatibility 1.1.0 '$table'"
+refuse "malformed minimum" "$compatibility 1.2.0 '$table'"
+refuse "missing platform" "$compatibility 1.3.0 '$table'"
+refuse "missing release" "$compatibility 1.4.0 '$table'"
+
 newest="$root/scripts/release/is-newest.sh"
 for pair in "v0.1.0 '' true" "v0.1.0-rc.2 v0.1.0-rc.1 true" "v0.1.0 v0.1.0-rc.2 true" "v0.1.0-rc.3 v0.1.0 false" "v0.1.5 v0.2.0 false" "v0.2.0 v0.1.9 true" "v0.1.0-rc.10 v0.1.0-rc.9 true"; do
   eval "set -- $pair"
