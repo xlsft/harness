@@ -222,7 +222,7 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
       <button
         v-if="grouping === 'project'"
         type="button"
-        class="nav-row px-[9px] text-muted hover:bg-hover hover:text-strong"
+        class="nav-row my-1.5 px-[9px] text-muted hover:bg-hover hover:text-strong"
         @click="editor = {}"
       >
         <UiIcon
