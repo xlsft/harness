@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { commands } from '~/utils/docs.commands'
+
 const { tt } = useLanguage()
-const command = 'docker run -d --name harness -p 127.0.0.1:3000:3000 -v harness-data:/data --stop-timeout 20 ghcr.io/xlsft/harness:latest'
+const command = commands.local
 
 const state = ref<{ status?: 'copying' | 'copied' | 'error' }>({})
 
@@ -31,8 +33,7 @@ async function copy() {
               {{ state.status === 'copied' ? tt('Copied') : tt('Copy command') }}
             </UButton>
             <UButton
-              to="https://github.com/xlsft/harness/blob/main/deploy/README.md#run"
-              target="_blank"
+              to="/docs/deployment"
               trailing-icon="i-lucide-arrow-up-right"
               class="cta bg-zinc-800 text-white hover:bg-zinc-700"
             >
@@ -53,7 +54,6 @@ async function copy() {
           ]"
           :key="client.icon"
           :href="client.href"
-          target="_blank"
           rel="noreferrer"
           class="gutter flex flex-1 items-center gap-5 border-t border-zinc-700 py-5 transition-colors hover:bg-zinc-800"
         >

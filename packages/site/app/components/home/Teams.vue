@@ -9,7 +9,7 @@ const { tt } = useLanguage()
       <p class="max-w-xl leading-relaxed text-mutedcopy">
         {{ tt('Share task boards and a knowledge base. Add teammates without buying another seat.') }}
       </p>
-      <a class="nav underline underline-offset-4" href="https://github.com/xlsft/harness/blob/main/deploy/README.md">
+      <a class="nav underline underline-offset-4" href="/docs/team">
         {{ tt('Set up a team server') }}
       </a>
     </div>

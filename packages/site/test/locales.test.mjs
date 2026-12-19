@@ -7,7 +7,7 @@ import ru from '../modules/locales/ru.json' with { type: 'json' }
 test('Russian and Simplified Chinese cover the English page copy', () => {
   const keys = new Set()
   for (const file of readdirSync('app', { recursive: true })) {
-    if (!file.endsWith('.vue')) continue
+    if (!file.endsWith('.vue') && !file.endsWith('.ts')) continue
     const source = readFileSync(`app/${file}`, 'utf8')
     for (const [, text] of source.matchAll(/\btt\('([^']+)'\)/g)) {
       keys.add(text)

@@ -23,7 +23,7 @@ test('workspace reserves space for every panel before hydration', () => {
 test('installation has one Docker command and links to the deployment guide', () => {
   const install = page.split('<section id="install"')[1].split('</section>')[0]
   assert.equal(install.match(/docker run/g)?.length, 1)
-  assert.ok(install.includes('https://github.com/xlsft/harness/blob/main/deploy/README.md#run'))
+  assert.ok(install.includes('/docs/deployment'))
   assert.doesNotMatch(install, /team-url|Install the CLI|aria-controls=/)
 })
 
@@ -65,4 +65,19 @@ test('hero stripes sweep continuously between two endpoints', () => {
   assert.ok(sweep)
   assert.match(sweep, /from="-600 0" to="1200 0"/)
   assert.doesNotMatch(sweep, /keyTimes=|values=/)
+})
+
+test('documentation navigation resolves to complete static guides', () => {
+  const header = page.split('</header>')[0]
+  assert.match(header, /href="\/docs"/)
+  assert.doesNotMatch(header, /Changelog/)
+  const root = readFileSync(new URL('../.output/public/docs/index.html', import.meta.url), 'utf8')
+  const paths = new Set([...root.matchAll(/href="(\/docs(?:\/[a-z-]+)?)"/g)].map(link => link[1]))
+  assert.ok(paths.size >= 16)
+  for (const path of paths) {
+    const html = readFileSync(new URL(`../.output/public${path}/index.html`, import.meta.url), 'utf8')
+    assert.match(html, /<article\b/)
+    assert.match(html, /<h1\b/)
+    assert.ok(html.includes('id="guide-list"'))
+  }
 })
