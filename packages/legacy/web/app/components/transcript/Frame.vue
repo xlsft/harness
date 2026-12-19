@@ -149,6 +149,7 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
               <TranscriptMessageActions
                 v-if="hasActions(b.item)"
                 delivery="read"
+                :empty-text="!b.item.text.trim()"
                 :at="b.item.at ?? 0"
                 :busy="busy"
                 :read-only="readOnly"
@@ -328,6 +329,7 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
           />
           <TranscriptMessageActions
             :delivery="q.delivery"
+            :empty-text="!q.text.trim()"
             :at="q.at"
             :position="q.position"
             :waiting="waiting"

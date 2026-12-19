@@ -26,7 +26,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 
 ## Misleading success
 
-- [ ] **Copy on an attachment-only user message** — Use a disposable clipboard value for this check. Send a PDF or image without typed text, hover over the user message and click **Copy**. With clipboard writes allowed, the [message action](../../packages/legacy/web/app/components/transcript/Frame.vue#L148) passes the empty text to the [copy handler](../../packages/legacy/web/app/composables/transcript/useTranscriptActions.ts#L32). It writes an empty string over the clipboard and reports **Message copied**. Disable this action with a tooltip when there is no text.
+- [x] **Copy on an attachment-only user message** — Queued and delivered messages disable Copy with a reason when the text is blank. Covered by message action tests.
 
 - [ ] **Unconfirmed diff comment or reply** — In a test session, interrupt the connection immediately after submitting a diff comment or reply. The [review model](../../packages/legacy/web/app/composables/review/useDiffReview.ts) marks comments as sent and appends replies before the send completes. If the request rejects, the local thread can appear sent without a matching message in the transcript. Check the transcript again after reconnecting. A failed request can still have reached the server, so resending may duplicate the message. Recovery behavior is pending product review.
 
