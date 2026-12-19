@@ -5,7 +5,18 @@ import { useIssuesStore } from '~/stores/issues.store'
 const ISSUE_FILTER_DELAY_MS = 200
 
 function resolveFields(filter?: SavedView['filter']) {
+  const extra: CardFilterInit = {}
+  if (filter?.boardId) extra.boardId = filter.boardId
+  if (filter?.stageId) extra.stageId = filter.stageId
+  if (filter?.sessionId) extra.sessionId = filter.sessionId
+  if (filter?.dueBefore) extra.dueBefore = filter.dueBefore
+  if (filter?.unassigned) extra.unassigned = true
+  if (filter?.blocked) extra.blocked = true
   return {
+    extra,
+    assignees: filter?.assigneeIds.filter(id => id !== 'me') ?? [],
+    priorities: filter?.priorities.slice(1) ?? [],
+    labels: filter?.labels.slice(1) ?? [],
     query: filter?.query ?? '',
     mine: filter?.assigneeIds.includes('me') ?? false,
     priority: filter?.priorities[0] ? String(filter.priorities[0]) : '',
@@ -28,16 +39,18 @@ export function useIssueList(context: {
   const issues = useIssuesStore()
   let timer: ReturnType<typeof setTimeout> | undefined
   const mode = ref<'board' | 'list'>('board')
+  const confirmingView = ref<string>('')
   const removing = ref<Set<string>>(new Set())
   const fields = ref<ReturnType<typeof resolveFields>>(resolveFields())
   const filter = computed<CardFilterInit>(() => {
     const { query, mine, priority, label, sort } = fields.value
     return {
+      ...fields.value.extra,
       projectId: context.projectId.value,
       query,
-      assigneeIds: mine ? ['me'] : [],
-      priorities: priority ? [Number(priority) as CardPriority] : [],
-      labels: label.trim() ? [label.trim()] : [],
+      assigneeIds: mine ? ['me', ...fields.value.assignees] : fields.value.assignees,
+      priorities: [...new Set([...(priority ? [Number(priority) as CardPriority] : []), ...fields.value.priorities])],
+      labels: [...new Set([label.trim(), ...fields.value.labels].filter(Boolean))],
       sort
     }
   })
@@ -61,17 +74,21 @@ export function useIssueList(context: {
   }
 
   function retireRemovals() {
+    confirmingView.value = ''
     removing.value = new Set()
   }
 
   function removeView({ id }: SavedView) {
+    if (confirmingView.value !== id) return
     const pending = removing.value
     if (pending.has(id)) return
     pending.add(id)
     return context.act(async () => {
       try {
         await issues.deleteSavedView({ id })
-        if (pending === removing.value) await issues.loadViews()
+        if (pending !== removing.value) return
+        if (confirmingView.value === id) confirmingView.value = ''
+        await issues.loadViews()
       } catch (error) {
         if (pending === removing.value) throw error
       } finally {
@@ -94,5 +111,5 @@ export function useIssueList(context: {
     cleanup(cancelSearch)
   })
 
-  return { mode, fields, filter, loadList, applyView, removeView, removing }
+  return { mode, fields, filter, loadList, applyView, removeView, confirmingView, removing }
 }

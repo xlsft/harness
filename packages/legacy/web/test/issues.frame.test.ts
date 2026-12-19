@@ -24,7 +24,7 @@ async function setup(mode: 'list' | 'board' = 'list') {
   const api = client.issues()
   const project = await api.createProject({ scope: ProjectScope.PERSONAL, metadata: { name: 'Second', ticker: 'NEXT' } })
   await api.saveView('Second view', {
-    projectId: project.id, query: 'new', labels: ['bug'], sort: 'created', assigneeIds: ['me'], priorities: [CardPriority.HIGH]
+    projectId: project.id, query: 'new', labels: ['bug', 'design'], sort: 'created', assigneeIds: ['me', 'another'], priorities: [CardPriority.HIGH, CardPriority.URGENT], blocked: true
   })
   for (const [key, value] of Object.entries({ computed, ref, watch, tt, useRoute: () => ({ query: {} }) })) vi.stubGlobal(key, value)
   const wrapper = mount({ render: () => h(Suspense, null, { default: () => h(Frame) }) }, {
@@ -98,7 +98,7 @@ it('applies a saved view once even when its boards arrive after the debounce int
   vi.spyOn(api, 'listBoards').mockReturnValueOnce(boards.promise)
   await wrapper.findAll('button').find(button => button.text() === 'Second view')!.trigger('click')
   await vi.advanceTimersByTimeAsync(250)
-  expect(list).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ projectId: project.id, query: 'new', labels: ['bug'], sort: 'created' }))
+  expect(list).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ projectId: project.id, query: 'new', labels: ['bug', 'design'], sort: 'created' }))
   boards.resolve([])
   await flushPromises()
   expect(list).toHaveBeenCalledOnce()
@@ -114,10 +114,15 @@ it('saves the same filter that the list reads after applying and editing a view'
   await wrapper.get('form').trigger('submit')
   await vi.advanceTimersByTimeAsync(200)
   const filter = {
-    projectId: project.id, query: 'new', labels: ['ui'], sort: 'created', assigneeIds: ['me'], priorities: [CardPriority.HIGH]
+    projectId: project.id, query: 'new', labels: ['ui', 'design'], sort: 'created', assigneeIds: ['me', 'another'], priorities: [CardPriority.HIGH, CardPriority.URGENT], blocked: true
   }
   expect(save).toHaveBeenCalledExactlyOnceWith('UI issues', filter)
   expect(list).toHaveBeenCalledExactlyOnceWith(filter)
+  await wrapper.get('[aria-label="Remove design"]').trigger('click')
+  await wrapper.get('[aria-label="Remove Blocked"]').trigger('click')
+  await vi.advanceTimersByTimeAsync(250)
+  expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ labels: ['ui'] }))
+  expect(list.mock.calls.at(-1)?.[0]?.blocked).toBeFalsy()
 })
 
 it('keeps a rejected list visible when board loading finishes and retries the same project', async () => {
@@ -253,7 +258,9 @@ it('locks a saved view during removal and allows retry after failure', async () 
   const { wrapper, api } = await setup()
   const delayed = Promise.withResolvers<undefined>()
   const remove = vi.spyOn(api, 'deleteView').mockReturnValueOnce(delayed.promise)
-  const button = wrapper.get('[aria-label="Remove Second view"]')
+  await wrapper.get('[aria-label="Remove Second view"]').trigger('click')
+  expect(remove).not.toHaveBeenCalled()
+  const button = wrapper.get('[aria-label="Confirm delete"]')
   await Promise.all([button.trigger('click'), button.trigger('click')])
   await flushPromises()
   expect(remove).toHaveBeenCalledOnce()
@@ -273,6 +280,7 @@ it.each(['success', 'failure'])('ignores late removal %s from a previous connect
   const delayed = Promise.withResolvers<undefined>()
   vi.spyOn(api, 'deleteView').mockReturnValueOnce(delayed.promise)
   await wrapper.get('[aria-label="Remove Second view"]').trigger('click')
+  await wrapper.get('[aria-label="Confirm delete"]').trigger('click')
   await flushPromises()
   const active = markRaw(new MockTransport())
   const views = vi.spyOn(active.issues(), 'listViews')

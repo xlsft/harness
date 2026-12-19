@@ -138,7 +138,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 
 - [x] **Managed desktop server** — Wait for the machine policy before accepting manual input or login. Older shells without policy support unlock the form. Covered by desktopSignIn.test.ts.
 - [ ] **Environment recovery** — The [environment editor](../../packages/legacy/web/app/composables/environment/useEnvironmentForm.ts) isolates each connection. Decide whether to offer recovery of unsaved variables when returning to the same workspace.
-- [ ] **Saved issue views** — The [list controls](../../packages/legacy/web/app/composables/issues/useIssueList.ts) display one label, one priority and the current user. Decide how to represent richer filters received from other clients and whether removal should require confirmation.
+- [x] **Saved issue views** — Retain extra filters across edits, display each as a removable chip, and require a separate confirmation to delete a view.
 - [ ] **Issue drafts after reconnect** — The [session draft](../../packages/legacy/web/app/composables/session/useSessionDraft.ts) keeps prompt and folder edits and drops the previous server's branch and backlink. Decide whether to offer a fresh issue lookup.
 - [x] **Extension drafts on reconnect** — Reset the folder, sheets and editors before loading the next machine. Covered by extensions.page.test.ts.
 - [x] **Plugin status colors** — Use the same status resolver in the list and detail. Both unreadable and modified installations are blocked, with separate labels and the existing red list tone. Covered by extensions.detail.test.ts.
