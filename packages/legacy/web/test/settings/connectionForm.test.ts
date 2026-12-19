@@ -523,3 +523,18 @@ it('requires a fresh secret after changing a saved endpoint, even on keyboard su
     baseUrl: 'https://other.example.org', secret: 'fresh'
   }) })
 })
+
+it('closes the tracker editor and discards the token when a new server offers the same tracker', async () => {
+  const connection = ref(1)
+  const global = setup({})
+  Object.defineProperty(trackers(), 'connection', { get: () => connection.value })
+  const wrapper = mount(Catalog, { props: { variant: 'tracker' }, global })
+  await flushPromises()
+  await wrapper.findAll('button').find(button => button.text() === 'Change')!.trigger('click')
+  await wrapper.get('input[type=password]').setValue('old-token')
+  connection.value++
+  await flushPromises()
+  expect(wrapper.find('form').exists()).toBe(false)
+  await wrapper.findAll('button').find(button => button.text() === 'Change')!.trigger('click')
+  expect(wrapper.get<HTMLInputElement>('input[type=password]').element.value).toBe('')
+})

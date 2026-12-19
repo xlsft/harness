@@ -11,6 +11,11 @@ const { groups, trackers, pending, error, refresh, toggle, remove } = useConnect
 const { notes, authorize, test } = useTrackerAuthorization(props.variant, refresh)
 const editor = ref<{ scope: TrackerConnectionScope, provider: string, connection?: Connection }>()
 const picking = ref<TrackerConnectionScope>()
+const directory = useTrackersStore()
+watch(() => directory.connection, () => {
+  editor.value = undefined
+  picking.value = undefined
+}, { flush: 'sync' })
 const knowledge = props.variant === 'knowledge'
 
 function describeProvider(capability?: TrackerCapabilities | KnowledgeCapabilities) {
