@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { create } from '@bufbuild/protobuf'
+import { FolderProjectSchema } from '~/gen/harness/agent/v1/trackers_pb'
 import { createPinia, setActivePinia } from 'pinia'
 import { useSessionStore } from '~/stores/session.store'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -28,7 +30,7 @@ afterEach(() => {
 it.each(['group', 'session'])('closes the %s menu and only reports a clipboard error once', async (source) => {
   const session = createSessionState('s')
   session.meta.cwd = '/session'
-  const path = source === 'session' ? session.meta.cwd : '/folder'
+  const path = source === 'session' ? session.meta.cwd : '/parent/folder'
   const add = vi.fn()
   const writeText = vi.fn().mockRejectedValueOnce(new Error(path))
   const dependencies = {
@@ -46,13 +48,20 @@ it.each(['group', 'session'])('closes the %s menu and only reports a clipboard e
     components: { UiMenuItem, SessionRowMenu },
     stubs: {
       UiMenu: { template: '<div><slot /></div>' },
-      UiIcon: true, UiKeys: true, UPopover: true
+      UiIcon: true, UiKeys: true, UPopover: { template: '<div><slot/><slot name="content"/></div>' }
     }
   }
   const wrapper = source === 'session'
     ? mount(SessionMenu, { global, props: { open: true, session } })
     : mount(GroupMenu, { global, props: { open: true, name: 'Group', folder: path, projects: [], links: [] } })
 
+  if (source === 'group') {
+    const link = (folder: string) => create(FolderProjectSchema, { folder, projectId: 'Team' })
+    await wrapper.setProps({ links: [link('/parent')] })
+    expect(wrapper.text()).not.toContain('Unlink')
+    await wrapper.setProps({ links: [link(path)] })
+    expect(wrapper.text()).toContain('Unlink')
+  }
   await wrapper.findAll('button').find(button => button.text() === 'Copy path')!.trigger('click')
   await flushPromises()
   expect(wrapper.emitted('update:open')).toEqual([[false]])

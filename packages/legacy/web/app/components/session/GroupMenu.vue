@@ -77,7 +77,7 @@ const linkedHere = computed(() => linked.value?.folder === props.folder)
             >
               <span class="truncate">{{ p.local?.ticker }}<span class="text-muted"> · {{ p.local?.name }}</span></span>
             </UiMenuItem>
-            <template v-if="linkedId">
+            <template v-if="linkedHere">
               <div class="my-1 h-px bg-line-strong" />
               <UiMenuItem @click="run(() => emit('bind', ''))">
                 {{ tt('Unlink') }}
