@@ -110,7 +110,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [ ] **Preview during narration** — [Speech](../../packages/legacy/web/app/components/settings/speech/Kind.vue) uses separate audio for some previews and shares the browser speech engine for others. Decide whether to interrupt active reading or disable preview while reading.
 - [x] **Hook list after saving** — Keep the confirmed switch if the list refresh fails. Offer to reload the list without resending the write. Covered by settings/session.test.ts.
 - [x] **Rapid sandbox changes** — Lock the sandbox controls during a write and recover from a rejected update. Covered by settings/session.test.ts.
-- [ ] **Audit export on server change** — [Audit](../../packages/legacy/web/app/components/settings/audit/Frame.vue) can finish a CSV download after switching servers. Decide whether to discard it or include the original server in the download name.
+- [x] **Audit export on server change** — Discard results for a previous server before downloading. Covered by auditLog.test.ts.
 - [x] **Import consent after changing the source** — Reset secret consent on each scan and when the selection of sensitive items changes. Covered by importOptions.test.ts.
 - [ ] **Server release recommendations** — [About](../../packages/legacy/web/app/components/settings/about/Frame.vue) compares the server to the latest stable release. Desktop updates follow a managed channel and version cap. Decide whether those limits should apply to server recommendations too.
 - [x] **Unsaved group limits** — Refresh untouched fields and preserve dirty daily and monthly limits. Covered by quota.test.ts.

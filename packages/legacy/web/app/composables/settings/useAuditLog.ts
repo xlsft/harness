@@ -71,6 +71,7 @@ export function useAuditLog<Row>(
 
 /** @returns Debounced event pages and a separate CSV submission using the same filter snapshot rules. */
 export function useAuditEvents() {
+  const connection = useConnectionStore()
   const enterprise = useEnterpriseStore()
   const { connected } = storeToRefs(enterprise)
   const empty: AuditFilter = { action: '', actor: '', target: '', outcome: '', from: '', to: '' }
@@ -89,7 +90,9 @@ export function useAuditEvents() {
 
   const { pending: exporting, submit: exportCsv, error: exportError } = useFormSubmission(async () => {
     note.value = undefined
+    const version = connection.version
     const result = await enterprise.exportAudit(snapshot())
+    if (version !== connection.version) return
     downloadCsv('harness-audit.csv', result.csv)
     note.value = result.truncated ? `Exported the newest ${result.rows} events: the export is limited. Narrow the dates for the rest.` : `Exported ${result.rows} events.`
   })

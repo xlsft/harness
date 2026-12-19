@@ -74,6 +74,20 @@ it('loads expanded sections only and ignores stale errors after reconnect or dis
   expect(log.rows.value).toEqual([])
 })
 
+it('discards a pending export when the server changes', async () => {
+  const { session, enterprise, scope } = setupSession()
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof enterprise.exportAudit>>>()
+  vi.spyOn(enterprise, 'exportAudit').mockReturnValueOnce(pending.promise)
+  const events = scope.run(useAuditEvents)!
+  const exporting = events.exportCsv()
+  session.transport = new MockTransport()
+  pending.resolve({ csv: new Uint8Array([65]), rows: 1, truncated: false })
+  await exporting
+  expect(downloadCsv).not.toHaveBeenCalled()
+  expect(events.note.value).toBeUndefined()
+  scope.stop()
+})
+
 it('exports a single independent snapshot even while the event query is debounced', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const { enterprise, scope } = setupSession()
