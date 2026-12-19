@@ -93,10 +93,12 @@ export function usePreferenceSwitch(key: 'autoMemoryEnabled' | 'hooksEnabled', r
     if (!preferences.connected) return
     const before = enabled.value
     enabled.value = value
-    const saved = await run(async () => {
+    let accepted = false
+    await run(async () => {
       enabled.value = (await preferences.update({ [key]: value }))[key]
+      accepted = true
     })
-    if (!saved) enabled.value = before
+    if (!accepted) enabled.value = before
   }
 
   return { enabled, read, setEnabled, error, run }

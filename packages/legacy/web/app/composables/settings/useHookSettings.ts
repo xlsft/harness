@@ -1,3 +1,5 @@
+import { useRecoveryStore, canRetry } from '~/stores/recovery.store'
+import { tt } from '~~/modules/locales/runtime'
 import { computed, proxyRefs, ref, shallowRef } from 'vue'
 import { usePreferenceSwitch } from './usePreferenceFields'
 import { useSettingsRead } from './useSettingsRead'
@@ -9,6 +11,7 @@ import type { ConfiguredHookVM } from '~~/modules/rpc/runtime/types'
 /** @returns The account switch, hook list and device trust actions scoped to one connection. */
 export function useHookSettings() {
   const device = useDeviceStore()
+  const recovery = useRecoveryStore()
   const session = useSessionStore()
   const cwd = computed<string | undefined>(() => session.current?.meta.cwd)
 
@@ -27,7 +30,24 @@ export function useHookSettings() {
       if (current() && request === revision) hooks.value = rows
     }
 
-    const preference = usePreferenceSwitch('hooksEnabled', refresh)
+    async function refreshAfterSave() {
+      try {
+        await refresh()
+      } catch (cause) {
+        if (!current()) return
+        if (!canRetry(cause)) throw cause
+        const original = scope.value
+        const retried = await recovery.offer(cause, {
+          title: tt('Refresh hooks?'),
+          explanation: tt('Your change was saved. Try loading the hook list again?'),
+          current: () => current() && scope.value === original,
+          perform: refresh
+        })
+        if (!retried && current()) throw cause
+      }
+    }
+
+    const preference = usePreferenceSwitch('hooksEnabled', refreshAfterSave)
     await preference.read()
     await refresh()
 
