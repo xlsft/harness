@@ -22,6 +22,7 @@ function pick(event: Event) {
 const selected = computed<ReturnType<typeof resolveLevelLabel>>(() => resolveLevelLabel(props.levels, props.value, props.recommended))
 const index = computed<number>(() => Math.max(0, props.levels.findIndex(level => level.id === props.value)))
 const last = computed<number>(() => props.levels.length - 1)
+const maximum = computed<boolean>(() => last.value > 0 && index.value === last.value)
 </script>
 
 <template>
@@ -29,7 +30,7 @@ const last = computed<number>(() => props.levels.length - 1)
     v-model:open="open"
     layout="custom"
     class="max-sm:hidden"
-    :class="!compact && '@max-[560px]:hidden'"
+    :class="[!compact && '@max-[560px]:hidden', maximum && 'text-accent!']"
     :compact="compact"
     :label="label"
     :value="selected.label"
@@ -41,7 +42,7 @@ const last = computed<number>(() => props.levels.length - 1)
       <div class="flex items-baseline justify-between gap-2 text-muted">
         <span>{{ label }}</span>
         <span class="min-w-0 text-right wrap-anywhere">
-          <span class="text-strong">{{ selected.label }}</span>
+          <span :class="maximum ? 'text-accent' : 'text-strong'">{{ selected.label }}</span>
           <span v-if="selected.recommended"> {{ tt('· Recommended') }}</span>
         </span>
       </div>
@@ -61,7 +62,7 @@ const last = computed<number>(() => props.levels.length - 1)
               leave-to-class="opacity-0"
             >
               <div
-                v-if="last > 0 && index === last"
+                v-if="maximum"
                 class="effort-flow absolute inset-0 overflow-hidden motion-reduce:hidden"
               >
                 <span
@@ -80,7 +81,7 @@ const last = computed<number>(() => props.levels.length - 1)
           </div>
           <div
             class="absolute inset-x-3 inset-y-0 flex items-center justify-between transition-opacity duration-300 ease-in-out"
-            :class="index === last && 'opacity-0'"
+            :class="maximum && 'opacity-0'"
           >
             <span
               v-for="(level, i) in levels"

@@ -210,7 +210,8 @@ it('uses the active engine’s mode list and closes the picker after a selection
       }
     }
   })
-  await wrapper.get('button[aria-label="Effort"]').trigger('click')
+  const effort = wrapper.get('button[aria-label="Effort"]')
+  await effort.trigger('click')
   const range = wrapper.get('input[type="range"]')
   expect(range.attributes('aria-valuetext')).toBe('Low')
   const marks = wrapper.get('.effort-track .justify-between')
@@ -222,10 +223,13 @@ it('uses the active engine’s mode list and closes the picker after a selection
   expect(wrapper.emitted('update:effort')).toEqual([['high']])
   await wrapper.setProps({ effort: 'high' })
   expect(range.attributes('aria-valuetext')).toBe('High · Recommended')
+  expect(effort.classes()).toContain('text-accent!')
+  expect(wrapper.get('.text-accent').text()).toBe('High')
   expect(marks.classes()).toContain('opacity-0')
   expect(wrapper.find('.effort-flow').exists()).toBe(true)
   await wrapper.setProps({ efforts: [{ id: 'low', label: 'Low' }, { id: 'high', label: 'High' }, { id: 'deep', label: 'Deep' }] })
   expect(wrapper.find('.effort-flow').exists()).toBe(false)
+  expect(effort.classes()).not.toContain('text-accent!')
   expect(marks.classes()).not.toContain('opacity-0')
   expect(ticks[0]!.classes()).toContain('bg-on-accent')
   await wrapper.setProps({ effort: 'deep' })
