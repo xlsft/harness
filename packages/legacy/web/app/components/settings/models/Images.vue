@@ -121,97 +121,100 @@ function backToModels() {
           </div>
         </template>
       </SettingsImagesProviders>
-      <SettingsScope
-        v-if="!serverOnly || view.canManage"
-        v-slot="{ server }"
-        :label="tt('Defaults')"
-        :editable="view.canManage"
-        :server-only="serverOnly"
-      >
-        <h3 class="text-sm font-semibold text-strong">
-          {{ tt('Defaults') }}
-        </h3>
-        <p
-          v-if="!server"
-          class="set-sub"
-        >
-          {{ !mine && !view.defaultModel && !activeDeviceModel
-            ? tt('Choose an image model to enable image generation in new chats.')
-            : tt('Choose which model creates images on each device.') }}
-        </p>
-        <UiSettingsRow
-          v-if="!server"
-          variant="wide"
-          :label="tt('Your image model')"
-          :description="tt('On all your devices. Server default follows what the administrator chose.')"
-        >
-          <div class="w-[300px] shrink-0 max-sm:w-full">
-            <UiSelect
-              :model-value="mine"
-              :options="myOptions"
-              :aria-label="tt('Your image model')"
-              :disabled="busy"
-              @update:model-value="actions.setMine(String($event ?? ''))"
-            />
-          </div>
-        </UiSettingsRow>
-
-        <UiSettingsRow
-          v-if="!server && !localOff"
-          variant="wide"
-          :label="tt('On this device')"
-          :description="tt('A local OpenAI-compatible server with an images endpoint. Kept on this device only; it wins over your image model here.')"
-        >
-          <div class="flex w-[300px] shrink-0 flex-col gap-2 max-sm:w-full">
-            <UiSelect
-              :model-value="device.provider"
-              :options="localOptions"
-              :aria-label="tt('Local provider')"
-              :disabled="busy || devicePending"
-              @update:model-value="actions.chooseDevice(String($event ?? ''))"
-            />
-            <UiInput
-              v-if="device.provider"
-              v-model="device.model"
-              :disabled="devicePending"
-              size="regular"
-              class="w-full bg-default"
-              :placeholder="tt('Model name on that server')"
-              :aria-label="tt('Local image model')"
-              @change="actions.setDevice()"
-              @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
-            />
-            <span
-              v-if="deviceError"
-              role="alert"
-              class="text-xs text-bad"
-            >{{ deviceError }}</span>
-            <span
-              v-if="activeDeviceModel && !device.model.trim()"
-              class="set-desc"
-            >{{ tt('In use here: {0}', [activeDeviceModel]) }}</span>
-          </div>
-        </UiSettingsRow>
-
-        <UiSettingsRow
-          v-if="server"
-          variant="wide"
-          :label="tt('Server default')"
-          :description="tt('For everyone who has not picked a model and may use this one.')"
-        >
-          <div
-            class="w-[300px] shrink-0 max-sm:w-full"
+      <template v-if="!serverOnly || view.canManage">
+        <div class="mb-3">
+          <h3 class="text-sm font-semibold text-strong">
+            {{ tt('Defaults') }}
+          </h3>
+          <p
+            v-if="!serverOnly"
+            class="set-desc mt-1"
           >
-            <UiSelect
-              :model-value="view.defaultModel"
-              :options="defaultOptions"
-              :aria-label="tt('Server default image model')"
-              :disabled="busy"
-              @update:model-value="actions.setDefault(String($event ?? ''))"
-            />
-          </div>
-        </UiSettingsRow>
-      </SettingsScope>
+            {{ !mine && !view.defaultModel && !activeDeviceModel
+              ? tt('Choose an image model to enable image generation in new chats.')
+              : tt('Choose which model creates images on each device.') }}
+          </p>
+        </div>
+        <SettingsScope
+          v-slot="{ server }"
+          :label="tt('Defaults')"
+          :editable="view.canManage"
+          :server-only="serverOnly"
+        >
+          <UiSettingsRow
+            v-if="!server"
+            variant="wide"
+            :label="tt('Your image model')"
+            :description="tt('On all your devices. Server default follows what the administrator chose.')"
+          >
+            <div class="w-[300px] shrink-0 max-sm:w-full">
+              <UiSelect
+                :model-value="mine"
+                :options="myOptions"
+                :aria-label="tt('Your image model')"
+                :disabled="busy"
+                @update:model-value="actions.setMine(String($event ?? ''))"
+              />
+            </div>
+          </UiSettingsRow>
+
+          <UiSettingsRow
+            v-if="!server && !localOff"
+            variant="wide"
+            :label="tt('On this device')"
+            :description="tt('A local OpenAI-compatible server with an images endpoint. Kept on this device only; it wins over your image model here.')"
+          >
+            <div class="flex w-[300px] shrink-0 flex-col gap-2 max-sm:w-full">
+              <UiSelect
+                :model-value="device.provider"
+                :options="localOptions"
+                :aria-label="tt('Local provider')"
+                :disabled="busy || devicePending"
+                @update:model-value="actions.chooseDevice(String($event ?? ''))"
+              />
+              <UiInput
+                v-if="device.provider"
+                v-model="device.model"
+                :disabled="devicePending"
+                size="regular"
+                class="w-full bg-default"
+                :placeholder="tt('Model name on that server')"
+                :aria-label="tt('Local image model')"
+                @change="actions.setDevice()"
+                @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
+              />
+              <span
+                v-if="deviceError"
+                role="alert"
+                class="text-xs text-bad"
+              >{{ deviceError }}</span>
+              <span
+                v-if="activeDeviceModel && !device.model.trim()"
+                class="set-desc"
+              >{{ tt('In use here: {0}', [activeDeviceModel]) }}</span>
+            </div>
+          </UiSettingsRow>
+
+          <UiSettingsRow
+            v-if="server"
+            variant="wide"
+            :label="tt('Server default')"
+            :description="tt('For everyone who has not picked a model and may use this one.')"
+          >
+            <div
+              class="w-[300px] shrink-0 max-sm:w-full"
+            >
+              <UiSelect
+                :model-value="view.defaultModel"
+                :options="defaultOptions"
+                :aria-label="tt('Server default image model')"
+                :disabled="busy"
+                @update:model-value="actions.setDefault(String($event ?? ''))"
+              />
+            </div>
+          </UiSettingsRow>
+        </SettingsScope>
+      </template>
     </template>
   </UiSettingsSection>
 </template>

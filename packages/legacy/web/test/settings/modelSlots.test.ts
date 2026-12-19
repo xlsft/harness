@@ -15,7 +15,7 @@ import { tt } from '~~/modules/locales/runtime'
 
 afterEach(() => vi.unstubAllGlobals())
 
-async function setup(editable = true) {
+async function setup(editable = true, advisor?: string) {
   const slots = { ...emptySlots(), main: 'one', plan: 'hidden' }
   const setSlots = vi.fn(async (next: ModelSlots) => next)
   const refreshModels = vi.fn()
@@ -25,6 +25,7 @@ async function setup(editable = true) {
   })) vi.stubGlobal(name, value)
   const wrapper = mount(Slots, {
     props: { providers: [] },
+    slots: advisor ? { default: advisor } : {},
     global: {
       mocks: { tt },
       components: { SettingsScope },
@@ -39,6 +40,19 @@ async function setup(editable = true) {
   await flushPromises()
   return { wrapper, setSlots, refreshModels, slots }
 }
+
+it('keeps the defaults heading and description together above both tabs', async () => {
+  const { wrapper } = await setup(true, 'Personal advisor')
+  const tabs = wrapper.getComponent('ui-tabs-stub')
+  const heading = wrapper.get('h3').element
+  expect(heading.nextElementSibling?.textContent).toContain('advisor')
+  expect(heading.parentElement?.nextElementSibling).toBe(tabs.element)
+  tabs.vm.$emit('update:modelValue', 'server')
+  await flushPromises()
+  expect(wrapper.get('h3').element).toBe(heading)
+  expect(wrapper.text()).not.toContain('Personal advisor')
+  wrapper.unmount()
+})
 
 it('serializes default model changes through catalog refresh and retains hidden slots', async () => {
   const { wrapper, setSlots, refreshModels, slots } = await setup()

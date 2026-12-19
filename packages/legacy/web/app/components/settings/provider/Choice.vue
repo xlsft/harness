@@ -45,10 +45,10 @@ const choice = computed(() => {
 <template>
   <section
     v-if="choice && (enabled || (shared && choice.canSetDefault))"
-    class="flex flex-col gap-3 px-5 py-4"
+    class="flex flex-col px-5 py-4"
   >
-    <div>
-      <h3 class="text-[13px] font-semibold text-strong">
+    <div class="mb-3">
+      <h3 class="text-sm font-semibold text-strong">
         {{ provider.group === 'classifier' ? tt('Auto mode checks') : tt('Web search') }}
       </h3>
       <p class="set-desc mt-1">

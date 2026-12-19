@@ -64,20 +64,19 @@ function set(key: keyof ModelSlots, id: string) {
     :aria-label="tt('Defaults')"
     class="mb-6 flex flex-col"
   >
-    <h3 class="m-0 text-[13px] font-semibold text-strong">
-      {{ tt('Defaults') }}
-    </h3>
+    <div class="mb-3">
+      <h3 class="text-sm font-semibold text-strong">
+        {{ tt('Defaults') }}
+      </h3>
+      <p class="set-desc mt-1">
+        {{ tt('Chat, subagent, title and background models apply to everyone. Choose your own advisor.') }}
+      </p>
+    </div>
     <SettingsScope
       v-slot="{ server }"
       :label="tt('Defaults')"
       :editable="editable && !!$slots.default"
     >
-      <p
-        v-if="!editable"
-        class="m-0 mt-1 mb-2 text-[12px] text-muted"
-      >
-        {{ tt('Chat, subagent, title and background models apply to everyone. Choose your own advisor.') }}
-      </p>
       <UiNotice
         v-if="error"
         variant="error"
