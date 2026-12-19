@@ -41,3 +41,8 @@ test('Ask Agent is a passive annotation on the report', () => {
   assert.match(report, /Ask Agent\s*<\/span>/)
   assert.doesNotMatch(report, /<textarea/)
 })
+
+test('workspace previews contain no controls or links', () => {
+  const previews = page.split('id="example-artifact"')[1].split('</section>')[0]
+  assert.doesNotMatch(previews, /<(button|input|textarea|select|a)\b|tabindex=/)
+})

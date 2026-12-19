@@ -101,12 +101,77 @@
 
 @utility artifact-quote {
   @media (prefers-reduced-motion: no-preference) {
-    :not([inert]) > article & > mark {
+    .demo-scene:not([inert]) & > mark {
       background: linear-gradient(to left, var(--color-azure) 2px, var(--color-blue-200) 2px) no-repeat;
       animation: artifact-select 5s steps(36) infinite;
     }
-    :not([inert]) > article & > span {
+    .demo-scene:not([inert]) & > span {
       animation: artifact-ask 5s ease-out infinite;
+    }
+  }
+}
+
+@keyframes demo-page {
+  0%, 30% { opacity: 1; }
+  33.333%, 96.666% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes demo-source {
+  0%, 30% { background: var(--color-azure); }
+  33.333%, 96.666% { background: transparent; }
+  100% { background: var(--color-azure); }
+}
+
+@keyframes demo-move {
+  0%, 27% { transform: translateX(0); }
+  34%, 60% { transform: translateX(100%); }
+  67%, 92% { transform: translateX(200%); opacity: 1; }
+  96% { transform: translateX(200%); opacity: 0; }
+  96.1% { transform: translateX(0); opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes demo-send {
+  0%, 22%, 100% { opacity: 0; transform: translateY(8px); }
+  32%, 92% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes demo-answer {
+  0%, 50%, 100% { opacity: 0; }
+  59%, 92% { opacity: 1; }
+}
+
+@keyframes demo-draw {
+  0%, 37% { stroke-dashoffset: 100; }
+  58%, 94% { stroke-dashoffset: 0; opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes demo-type {
+  0% { width: 0; }
+  7%, 100% { width: 3ch; }
+}
+
+@utility demo-scene {
+  & .demo-cycle > :not(:first-child) { opacity: 0; }
+  & .demo-sources > :first-child { background: var(--color-azure); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:not([inert]) {
+      & .demo-message { animation: demo-send 6s ease-out infinite; }
+      & .demo-response { animation: demo-answer 6s infinite; }
+      & .demo-chart { stroke-dasharray: 100; animation: demo-draw 6s infinite; }
+      & .demo-query {
+        overflow: hidden;
+        border-right: 2px solid var(--color-blue-400);
+        animation: demo-type 9s steps(3) infinite;
+      }
+      & .demo-ticket { animation: demo-move 9s ease-in-out infinite; }
+      & .demo-cycle > * { animation: demo-page 9s infinite; }
+      & .demo-sources > * { animation: demo-source 9s infinite; }
+      & :is(.demo-cycle, .demo-sources) > :nth-child(2) { animation-delay: -6s; }
+      & :is(.demo-cycle, .demo-sources) > :nth-child(3) { animation-delay: -3s; }
     }
   }
 }
