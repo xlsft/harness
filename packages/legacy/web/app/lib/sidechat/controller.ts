@@ -129,7 +129,14 @@ export class SideChatController {
     if (!this.chats.some(c => c.info.id === id)) return
     this.selectedId = id
     const c = this.selected!
+    this.assignDraft(c)
     if (!c.loaded) await this.fetch(id)
+  }
+
+  private assignDraft(chat: SideChatView) {
+    if (!this.unassignedDraft) return
+    chat.draft = [chat.draft, this.unassignedDraft].filter(Boolean).join('\n')
+    this.unassignedDraft = ''
   }
 
   private async fetch(id: string) {
@@ -156,6 +163,7 @@ export class SideChatController {
       const v = this.view(info)
       v.loaded = true
       v.quote = quote
+      this.assignDraft(v)
       this.chats.push(v)
       this.selectedId = info.id
       return this.selected
@@ -175,13 +183,8 @@ export class SideChatController {
 
   // Sends the selected chat's draft (with its quote); creates a chat first when there is none.
   async ask() {
-    const selected = this.selected
-    const c = selected ?? await this.firstChat()
+    const c = this.selected ?? await this.firstChat()
     if (!c || c.streamingId) return
-    if (!selected) {
-      c.draft = this.unassignedDraft
-      this.unassignedDraft = ''
-    }
     const text = c.draft.trim()
     if (!text) return
     const id = c.info.id

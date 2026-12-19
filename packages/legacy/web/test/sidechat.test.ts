@@ -254,3 +254,15 @@ it('sends the unassigned draft once while creating the first chat and restores f
   expect(pane.selected?.messages[0]?.text).toBe('question')
   expect(pane.inputText).toBe('')
 })
+
+it.each(['model', 'effort', 'quote'])('carries the initial draft into a tab created by %s exactly once', async (source) => {
+  const { ctl } = setup()
+  ctl.inputText = 'My question'
+  if (source === 'model') await ctl.setModel('small-model')
+  if (source === 'effort') await ctl.setEffort('low')
+  if (source === 'quote') await ctl.newChat('A quote')
+  expect(ctl.inputText).toBe('My question')
+  expect(ctl.selected?.quote).toBe(source === 'quote' ? 'A quote' : '')
+  await ctl.newChat()
+  expect(ctl.inputText).toBe('')
+})
