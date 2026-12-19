@@ -1,6 +1,6 @@
 {
   "Your own cloud for AI agents.": "自建 AI 智能体云平台",
-  "The toolchain you know from Claude Code and Codex, on your own server. Cloud sessions, artifacts and team projects with any model. Free and open source.": "在自己的服务器上搭建类似 Claude Code 和 Codex 的开发工具链。无论选用哪款模型，都能使用云端会话、创建交互式成果、参与团队项目。Harness 免费开源。",
+  "The toolchain you know from Claude Code or Codex, on your own server. Cloud sessions, artifacts and team projects with any model. Free and open source.": "在自己的服务器上搭建类似 Claude Code 或 Codex 的开发工具链。无论选用哪款模型，都能使用云端会话、创建交互式成果、参与团队项目。Harness 免费开源。",
   "Get started": "快速开始",
   "Copied": "已复制",
   "Copy command": "复制命令",

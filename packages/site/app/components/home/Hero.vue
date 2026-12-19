@@ -27,7 +27,7 @@ const { tt } = useLanguage()
           {{ tt('Your own cloud for AI agents.') }}
         </h2>
         <p class="mt-4 max-w-3xl leading-relaxed tracking-tight text-mutedcopy xl:text-lg">
-          {{ tt('The toolchain you know from Claude Code and Codex, on your own server. Cloud sessions, artifacts and team projects with any model. Free and open source.') }}
+          {{ tt('The toolchain you know from Claude Code or Codex, on your own server. Cloud sessions, artifacts and team projects with any model. Free and open source.') }}
         </p>
       </div>
       <div class="flex shrink-0 flex-wrap gap-3">
