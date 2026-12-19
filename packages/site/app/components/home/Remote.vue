@@ -4,12 +4,12 @@ const state = ref<{ sent?: boolean }>({})
 </script>
 
 <template>
-  <h3 class="demo-title">{{ tt('One session, two devices.') }}</h3>
-  <p class="leading-relaxed text-zinc-300">{{ tt('Check progress or give new instructions from another device while your agent stays on the original machine.') }}</p>
+  <h3 class="demo-title">{{ tt('Control a session on your computer.') }}</h3>
+  <p class="leading-relaxed text-zinc-300">{{ tt('Your agent keeps working on your computer. Use your phone to check progress or send instructions while the computer stays online.') }}</p>
   <div class="relative isolate flex min-h-70 flex-1 overflow-clip sm:min-h-56">
     <div class="absolute inset-y-0 left-0 w-4/5 bg-white text-ink">
       <div class="flex items-center gap-2 bg-zinc-800 px-4 py-3 text-sm text-zinc-300">
-        <UIcon name="i-lucide-monitor" />runner-01
+        <UIcon name="i-lucide-monitor" />{{ tt('Your computer') }}
         <span class="hidden text-zinc-400 lg:inline"> / checkout.html</span>
       </div>
       <div class="w-1/2 p-3 sm:w-3/4 sm:p-5">

@@ -9,13 +9,11 @@ const state = ref<{ completed: string[] }>({ completed: ['trace'] })
 </script>
 
 <template>
-  <h3 class="demo-title">{{ tt('One workspace on every device.') }}</h3>
-  <p class="leading-relaxed text-zinc-300">
-    {{ tt('Start on your laptop and pick up on your phone. Connect to the same virtual machine from any device, with your files, tools and session right where you left them.') }}
-  </p>
+  <h3 class="demo-title">{{ tt('Your project runs on a virtual machine.') }}</h3>
+  <p class="leading-relaxed text-zinc-300">{{ tt('Open the same workspace from any device. Your files and tools live on your server, so your laptop can stay off.') }}</p>
   <div class="bg-zinc-900">
     <div class="flex items-center justify-between gap-2 bg-zinc-800 px-3 py-3 text-sm">
-      <span class="flex items-center gap-2"><UIcon name="i-lucide-cloud" class="size-5 text-blue-300" />checkout / WEB-42</span>
+      <span class="flex items-center gap-2"><UIcon name="i-lucide-cloud" class="size-5 text-blue-300" />{{ tt('Cloud workspace') }} / WEB-42</span>
       <span class="flex items-center gap-2 text-xs text-green-300"><UIcon name="i-lucide-refresh-cw" />{{ tt('Synced') }}</span>
     </div>
     <div class="grid grid-cols-2 items-end gap-2 px-2 pt-4 sm:grid-cols-5 sm:gap-6 sm:px-6">
