@@ -83,7 +83,7 @@ function pickFirst() {
         <div
           v-for="m in sec.rows"
           :key="m.key"
-          class="group/model flex min-w-0 items-center"
+          class="group/model flex min-w-0 items-center rounded-control pr-1.5 focus-within:bg-raised hover:bg-raised"
         >
           <UiMenuItem
             role="menuitemradio"
@@ -103,8 +103,8 @@ function pickFirst() {
             type="button"
             :aria-label="sec.favorites ? tt('Remove {0} from favorites', [m.name]) : tt('Add {0} to favorites', [m.name])"
             :aria-pressed="!!sec.favorites"
-            class="flex h-6 shrink-0 items-center justify-center overflow-hidden transition-[width,margin] duration-150"
-            :class="sec.favorites ? 'w-6 text-warn' : 'w-0 text-muted group-hover/model:w-6 hover:text-strong focus-visible:w-6'"
+            class="flex size-6 shrink-0 items-center justify-center rounded-control transition-opacity duration-150 focus-visible:outline focus-visible:outline-accent"
+            :class="sec.favorites ? 'text-warn' : 'text-muted opacity-0 group-hover/model:opacity-100 hover:text-strong focus-visible:opacity-100 pointer-coarse:opacity-100'"
             @click.stop="toggleFavorite(m.key)"
           >
             <UiIcon

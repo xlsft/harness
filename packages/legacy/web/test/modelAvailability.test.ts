@@ -248,6 +248,10 @@ it('filters model menu items and picks the matching server model', async () => {
     }
   })
   expect(wrapper.get('[role="menu"] [aria-checked="true"]').text()).toContain('glm-4.6')
+  await wrapper.get('button[aria-pressed="false"]').trigger('click')
+  expect(wrapper.emitted('update:model')).toBeUndefined()
+  await wrapper.get('button[aria-pressed="true"]').trigger('click')
+  expect(wrapper.emitted('update:model')).toBeUndefined()
   await wrapper.get('input').setValue('sonnet')
   const choices = wrapper.findAll('[role="menuitemradio"]')
   expect(choices).toHaveLength(1)
