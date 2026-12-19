@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Computer from '~/components/transcript/request/Computer.vue'
 import TranscriptRequestDevice from '~/components/transcript/request/Device.vue'
@@ -124,12 +124,12 @@ it('waits for local session details before enabling device decisions', async () 
   }
   const respondToComputerAccess = vi.fn()
   const global = setup({ respondToComputerAccess })
-  const remote = ref<boolean>()
-  vi.stubGlobal('useSessionStore', () => ({ sessions: { s: { meta: { get remote() { return remote.value } } } } }))
+  const meta = reactive<{ remote?: boolean }>({})
+  vi.stubGlobal('useSessionStore', () => ({ sessions: { s: { meta } } }))
   const card = mount(Computer, { props: { item, sessionId: 's' }, global })
   expect(card.find('button').exists()).toBe(false)
   expect(card.get('input').element.disabled).toBe(true)
-  remote.value = false
+  meta.remote = false
   await flushPromises()
   await card.get('button').trigger('click')
   expect(respondToComputerAccess).toHaveBeenCalledOnce()
