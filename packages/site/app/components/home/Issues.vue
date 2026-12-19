@@ -10,8 +10,8 @@ const state = ref<{ stage: number }>({ stage: 1 })
 
 <template>
   <div class="space-y-2 self-start">
-    <h3 class="demo-title">{{ tt('Slow checkout on mobile') }}</h3>
-    <p class="leading-relaxed text-zinc-300">{{ tt('Pull issues into a project board, start a session from a task and send updates back to the tracker.') }}</p>
+    <h3 class="demo-title">{{ tt('Start a session from an issue.') }}</h3>
+    <p class="leading-relaxed text-zinc-300">{{ tt('Bring your team’s issues into one board. Move a task here and its status updates in your tracker.') }}</p>
   </div>
   <div class="mb-5 space-y-3 self-start">
     <div class="border border-zinc-700">
@@ -35,7 +35,7 @@ const state = ref<{ stage: number }>({ stage: 1 })
           </span>
           <span v-if="index === state.stage" class="flex w-full flex-1 flex-col gap-2 bg-azure p-2 wrap-anywhere sm:p-3">
             <span class="font-medium">WEB-42</span>
-            {{ tt('Checkout latency') }}
+            {{ tt('Slow checkout on mobile') }}
           </span>
           <span v-else class="flex min-h-19 w-full flex-1 items-center justify-center border border-dashed border-zinc-700 text-zinc-400 group-hover:border-blue-400 group-hover:text-blue-300">
             <UIcon name="i-lucide-plus" class="size-5" />

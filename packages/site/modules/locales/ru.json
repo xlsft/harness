@@ -45,7 +45,6 @@
   "Select and copy the draft manually.": "Выделите и скопируйте черновик вручную.",
   "Slow checkout on mobile": "Долгое оформление заказа на телефоне",
   "In review": "На проверке",
-  "Pull issues into a project board, start a session from a task and send updates back to the tracker.": "Переносите задачи на доску проекта, запускайте сессии из карточек и отправляйте обновления обратно в трекер.",
   "Performance targets": "Целевые показатели",
   "For mobile checkout, keep p95 under 500 ms. Include both median and p95 in release reports.": "Для мобильного оформления заказа p95 должен быть ниже 500 мс. В отчёте о релизе указывайте медиану и p95.",
   "Workspace": "Платформа",
@@ -102,5 +101,7 @@
   "Your files and tools live on your server. Open the same workspace from your laptop, phone or any other device.": "Файлы и инструменты остаются на вашем сервере. Открывайте одно и то же окружение с ноутбука, телефона или любого другого устройства.",
   "Your Harness server": "Ваш сервер Harness",
   "Pause animation": "Приостановить анимацию",
-  "Play animation": "Запустить анимацию"
+  "Play animation": "Запустить анимацию",
+  "Start a session from an issue.": "Начните сессию из задачи.",
+  "Bring your team’s issues into one board. Move a task here and its status updates in your tracker.": "Соберите задачи команды на одной доске. Переместите карточку, и статус обновится в вашем трекере."
 }
