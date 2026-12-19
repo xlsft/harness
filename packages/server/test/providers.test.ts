@@ -360,15 +360,24 @@ describe("model list capabilities", () => {
         architecture: { input_modalities: ["text", "image", "file"] },
       }),
     ).toEqual({ thinking: true, effort: ["low", "medium", "high", "xhigh", "max"], images: true, pdf: true, default_effort: "medium" });
-    // No allowlist: the basic levels. An allowlist of levels harness has no name for: thinking without levels.
-    expect(listedCapabilities({ id: "a", reasoning: { mandatory: false, supported_efforts: null } })).toEqual({ thinking: true, effort: ["low", "medium", "high"] });
-    expect(listedCapabilities({ id: "a", reasoning: { mandatory: true, supported_efforts: ["minimal"] } })).toEqual({ thinking: true });
+    expect(listedCapabilities({ id: "a", reasoning: { mandatory: false, supported_efforts: null } })).toEqual({ thinking: true });
+    expect(listedCapabilities({ id: "a", reasoning: { mandatory: true, supported_efforts: ["minimal"] } })).toEqual({ thinking: true, effort: [] });
   });
   it("falls back to supported_parameters without the block", () => {
     for (const p of ["reasoning", "include_reasoning", "reasoning_effort"]) {
-      expect(listedCapabilities({ id: "a", supported_parameters: [p] })).toEqual({ thinking: true, effort: ["low", "medium", "high"] });
+      expect(listedCapabilities({ id: "a", supported_parameters: [p] })).toEqual({ thinking: true });
     }
     expect(listedCapabilities({ id: "a", supported_parameters: ["tools"], architecture: { input_modalities: ["text"] } })).toBeUndefined();
+  });
+  it("keeps only advertised ChatGPT levels and valid recommendations", () => {
+    expect(toCandidate({ slug: "hidden", visibility: "hide" })).toBeUndefined();
+    expect(toCandidate({
+      slug: "gpt", visibility: "list",
+      supported_reasoning_levels: [{ effort: "xhigh" }, { effort: "low" }, { effort: "none" }, { effort: "low" }],
+      default_reasoning_level: "xhigh", input_modalities: ["image"],
+    })).toMatchObject({ upstream_model: "gpt", capabilities: { thinking: true, images: true, effort: ["low", "xhigh"], default_effort: "xhigh" } });
+    expect(listedCapabilities({ reasoning_options: [{ type: "effort", values: ["max"], default: "low" }] }))
+      .toEqual({ thinking: true, effort: ["max"] });
   });
   it("reads Anthropic's capabilities object", () => {
     const yes = { supported: true };
@@ -379,13 +388,13 @@ describe("model list capabilities", () => {
         capabilities: { thinking: yes, effort: { supported: true, low: yes, medium: yes, high: yes, max: no, xhigh: null }, image_input: yes, pdf_input: no },
       }),
     ).toEqual({ thinking: true, effort: ["low", "medium", "high"], images: true });
-    expect(listedCapabilities({ id: "claude", capabilities: { thinking: no, effort: { supported: false, low: no }, image_input: no, pdf_input: no } })).toBeUndefined();
+    expect(listedCapabilities({ id: "claude", capabilities: { thinking: no, effort: { supported: false, low: no }, image_input: no, pdf_input: no } })).toEqual({ effort: [] });
     expect(listedCapabilities({ id: "claude", capabilities: null })).toBeUndefined();
   });
   it("reads the default effort only when it is one of the model's levels", () => {
     const of = (reasoning: unknown) => listedCapabilities({ id: "a", reasoning })?.default_effort;
     expect(of({ supported_efforts: ["high", "low"], default_effort: "high" })).toBe("high");
-    expect(of({ supported_efforts: null, default_effort: "medium" })).toBe("medium");
+    expect(of({ supported_efforts: null, default_effort: "medium" })).toBeUndefined();
     // Not offered: another level, a level harness has no name for, none at all.
     expect(of({ supported_efforts: ["high", "low"], default_effort: "medium" })).toBeUndefined();
     expect(of({ supported_efforts: null, default_effort: "max" })).toBeUndefined();
@@ -409,7 +418,7 @@ describe("capabilities of added models", () => {
       { id: "silent" },
       { id: "by-hand", reasoning: { supported_efforts: null }, architecture: { input_modalities: ["image"] } },
       { id: "cleared", reasoning: { supported_efforts: null } },
-      { id: "late", reasoning: { supported_efforts: null }, architecture: { input_modalities: ["image", "file"] } },
+      { id: "late", reasoning: { supported_efforts: ["medium", "low", "high"] }, architecture: { input_modalities: ["image", "file"] } },
     ],
   };
   const capsOf = async (id: string) => (await admin.gateway.listModels({})).models.find((m) => m.id === id)!.capabilities!;
@@ -486,11 +495,12 @@ describe("capabilities of added models", () => {
       expect((await capsOf("rec-added")).defaultEffort).toBe(MEDIUM);
       expect((await admin.providers.listProviders({})).providers.find((p) => p.id === "caps-list")!.models.find((m) => m.id === "rec-added")?.defaultEffort).toBe(MEDIUM);
 
-      // Like the rest: a list only fills in what is empty, and takes nothing away.
-      await discover(list("added", "high"));
-      expect((await capsOf("rec-added")).defaultEffort).toBe(MEDIUM);
+      await discover(list("added", "high", ["high", "low"]));
+      expect(await capsOf("rec-added")).toMatchObject({ effort: [LOW, HIGH], defaultEffort: HIGH });
       await discover({ json: { data: [{ id: "added" }] } });
-      expect((await capsOf("rec-added")).defaultEffort).toBe(MEDIUM);
+      expect((await capsOf("rec-added")).defaultEffort).toBe(HIGH);
+      await discover(list("added", "high", []));
+      expect(await capsOf("rec-added")).toMatchObject({ effort: [], defaultEffort: Effort.UNSPECIFIED });
     });
 
     it("from a list never overrides one set by hand, also none", async () => {

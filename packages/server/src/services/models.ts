@@ -31,7 +31,7 @@ export interface ModelCapabilities {
   default_effort?: Effort | "";
 }
 
-/** What a provider's model list can say about a model. A list only ever turns these on. */
+/** What a provider's model list can say about a model. */
 const LISTED_CAPS = ["thinking", "effort", "images", "pdf", "default_effort"] as const;
 export type ListedCapabilities = Partial<Pick<ModelCapabilities, (typeof LISTED_CAPS)[number]>>;
 
@@ -350,20 +350,26 @@ function withLimitsSetByHand(caps: StoredCapabilities, input: ModelInput): Store
 }
 
 /**
- * What a model list adds to a model already in the catalog: what it reports and the model has at its empty default,
- * unless someone set that by hand. Undefined when nothing changes.
+ * Merge missing metadata and synchronize explicit provider effort lists.
+ * @param stored Persisted capabilities including manual overrides.
+ * @param listed Effective catalog metadata.
+ * @param syncEffort Whether the upstream explicitly listed the levels on this discovery.
+ * @returns Updated capabilities or undefined when nothing changed.
  */
-export function backfilledCapabilities(stored: unknown, listed: ListedCapabilities | undefined): StoredCapabilities | undefined {
+export function backfilledCapabilities(stored: unknown, listed: ListedCapabilities | undefined, syncEffort = false): StoredCapabilities | undefined {
   if (!listed) return undefined;
   const caps = (stored ?? {}) as StoredCapabilities;
   const added: ListedCapabilities = {};
   if (listed.thinking && !caps.thinking && !caps.set_by_hand?.includes("thinking")) added.thinking = true;
-  if (listed.effort?.length && !caps.effort?.length && !caps.set_by_hand?.includes("effort")) added.effort = listed.effort;
-  // Only a level the model ends up with: its levels may be someone's choice that the list's default is not one of.
-  const levels = added.effort ?? caps.effort;
-  if (listed.default_effort && !caps.default_effort && !caps.set_by_hand?.includes("default_effort") && levels?.includes(listed.default_effort)) {
-    added.default_effort = listed.default_effort;
+  if (listed.effort && (syncEffort || !caps.effort?.length) && !caps.set_by_hand?.includes("effort") && listed.effort.join() !== caps.effort?.join()) {
+    added.effort = listed.effort;
   }
+  const levels = added.effort ?? caps.effort;
+  const recommended = listed.default_effort && levels?.includes(listed.default_effort) ? listed.default_effort : "";
+  if (!caps.set_by_hand?.includes("default_effort") && (syncEffort || !caps.default_effort) && recommended !== (caps.default_effort ?? "")) {
+    added.default_effort = recommended;
+  }
+  if (caps.default_effort && added.effort && !added.effort.includes(caps.default_effort)) added.default_effort = recommended;
   if (listed.images && !caps.images && !caps.set_by_hand?.includes("images")) added.images = true;
   if (listed.pdf && !caps.pdf && !caps.set_by_hand?.includes("pdf")) added.pdf = true;
   return Object.keys(added).length ? { ...caps, ...added } : undefined;

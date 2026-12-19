@@ -14,7 +14,7 @@ import { ApiError } from "../lib/errors.ts";
 import { guardedFetch } from "../lib/ssrf.ts";
 import type { PublicUser } from "./devices.ts";
 import { applyModelPrices, type PriceChangeCount } from "./model-prices.ts";
-import { EFFORT_LEVELS, type Effort } from "../gateway/effort.ts";
+import { EFFORT_LEVELS } from "../gateway/effort.ts";
 import { backfilledCapabilities, clearNegotiation, DEFAULT_MAX_OUTPUT_TOKENS, limitSetByHand, type ListedCapabilities, type ModelPricing } from "./models.ts";
 import { catalogMetadataOf, catalogPriceOf, loadCatalogSnapshot, type CatalogSnapshot } from "./price-catalog.ts";
 import { presetOf, presetPriceOf } from "./presets.ts";
@@ -86,7 +86,7 @@ export async function invalidateProviderDiscovery(providerId: string): Promise<v
 }
 
 /** Applies listed and external metadata to stored models, preserving explicit values and default limits. */
-export async function applyModelMetadata(opts: { providerId?: string; snapshot?: CatalogSnapshot } = {}): Promise<void> {
+export async function applyModelMetadata(opts: { providerId?: string; snapshot?: CatalogSnapshot; advertised?: Set<string> } = {}): Promise<void> {
   await ensureDb();
   const snapshot = opts.snapshot ?? (await loadCatalogSnapshot());
   const rows = await getDb()
@@ -97,8 +97,9 @@ export async function applyModelMetadata(opts: { providerId?: string; snapshot?:
   for (const { model: e, provider } of rows) {
     const external = catalogMetadataOf(snapshot, provider, e.upstreamModel);
     const listed = fillCapabilities(listedCapabilitiesOf(e.providerId, e.upstreamModel), external?.capabilities);
-    const capabilities = backfilledCapabilities(e.capabilities, listed);
+    const capabilities = backfilledCapabilities(e.capabilities, listed, opts.advertised?.has(e.upstreamModel));
     if (capabilities) await getDb().update(schema.model).set({ capabilities }).where(eq(schema.model.id, e.id));
+    if (capabilities && opts.advertised?.has(e.upstreamModel)) await clearNegotiation(e.id, "effort");
     const listedLimit = listedLimitsOf(e.providerId, e.upstreamModel);
     const context = listedLimit?.context_window ?? external?.context_window;
     const output = listedLimit?.max_output_tokens ?? external?.max_output_tokens;
@@ -222,53 +223,64 @@ export function xaiListedPrices(j: Record<string, any>): Map<string, ModelPricin
   return prices;
 }
 
-/** The levels to offer when a list says a model reasons but not at which levels. */
-const BASIC_EFFORTS: Effort[] = ["low", "medium", "high"];
-
 /**
- * What one entry of a model list says the model can do; only what it says yes to. Two formats:
- *   - OpenRouter style: `reasoning` (`supported_efforts`, highest first, null for no allowlist; `default_effort`), else
- *     `supported_parameters`, and `architecture.input_modalities`. Levels harness has no name for ("minimal",
- *     "none") are left out, and so is a default that is not one of the levels kept.
- *   - Anthropic: `capabilities`, an object of `{supported: boolean}` per capability and per effort level.
- * A curated preset gives its capabilities in `ListedCapabilities` form, with no protocol-specific shape.
+ * Read model capabilities without inferring effort levels from thinking support.
+ * @param m Provider model descriptor, including any protocol-specific extensions.
+ * @returns Advertised capabilities in protocol order, or undefined for a silent list.
  */
 export function listedCapabilities(m: Record<string, any>): ListedCapabilities | undefined {
   const c: ListedCapabilities = {};
   const params: unknown[] = Array.isArray(m.supported_parameters) ? m.supported_parameters : [];
-  const modalities: unknown[] = Array.isArray(m.architecture?.input_modalities) ? m.architecture.input_modalities : [];
-  if (m.reasoning && typeof m.reasoning === "object") {
-    c.thinking = true;
-    const levels: unknown[] | undefined = Array.isArray(m.reasoning.supported_efforts) ? m.reasoning.supported_efforts : undefined;
-    c.effort = levels ? EFFORT_LEVELS.filter((l) => levels.includes(l)) : BASIC_EFFORTS;
-  } else if (["reasoning", "include_reasoning", "reasoning_effort"].some((p) => params.includes(p))) {
-    c.thinking = true;
-    c.effort = BASIC_EFFORTS;
-  }
-  if (modalities.includes("image")) c.images = true;
-  if (modalities.includes("file")) c.pdf = true;
+  const modalities = Array.isArray(m.input_modalities) ? m.input_modalities : m.architecture?.input_modalities;
+  if (m.reasoning === true || (m.reasoning && typeof m.reasoning === "object") ||
+      ["reasoning", "include_reasoning", "reasoning_effort"].some((p) => params.includes(p))) c.thinking = true;
+  if (Array.isArray(modalities) && modalities.includes("image")) c.images = true;
+  if (Array.isArray(modalities) && modalities.includes("file")) c.pdf = true;
 
   const caps = m.capabilities;
   if (caps && typeof caps === "object" && !Array.isArray(caps)) {
     if (caps.thinking === true) c.thinking = true;
     if (Array.isArray(caps.effort)) c.effort = EFFORT_LEVELS.filter((l) => caps.effort.includes(l));
-    if (c.effort?.includes(caps.default_effort)) c.default_effort = caps.default_effort;
     if (caps.images === true) c.images = true;
     if (caps.pdf === true) c.pdf = true;
     if (caps.thinking?.supported === true) c.thinking = true;
+    if (caps.effort?.supported === false) c.effort = [];
     if (caps.effort?.supported === true) c.effort = EFFORT_LEVELS.filter((l) => caps.effort[l]?.supported === true);
     if (caps.image_input?.supported === true) c.images = true;
     if (caps.pdf_input?.supported === true) c.pdf = true;
   }
-  if (!c.effort?.length) delete c.effort;
-  const listedDefault = m.reasoning?.default_effort;
-  if (c.effort?.includes(listedDefault)) c.default_effort = listedDefault;
+  let recommended = caps?.default_effort;
+  const option = Array.isArray(m.reasoning_options) && m.reasoning_options.find(item => item?.type === "effort" && Array.isArray(item.values));
+  if (option) {
+    c.effort = EFFORT_LEVELS.filter(level => option.values.includes(level));
+    recommended = option.default;
+  }
+  if (Array.isArray(m.reasoning?.supported_efforts)) {
+    c.effort = EFFORT_LEVELS.filter(level => m.reasoning.supported_efforts.includes(level));
+    recommended = m.reasoning.default_effort;
+  }
+  if (Array.isArray(m.supported_reasoning_levels)) {
+    const levels = m.supported_reasoning_levels.map((item: unknown) => typeof item === "object" && item && "effort" in item ? item.effort : item);
+    c.effort = EFFORT_LEVELS.filter(level => levels.includes(level));
+    recommended = m.default_reasoning_level;
+  }
+  if (c.effort?.length && caps?.thinking !== false && caps?.thinking?.supported !== false) c.thinking = true;
+  if (c.effort?.includes(recommended)) c.default_effort = recommended;
   return Object.keys(c).length ? c : undefined;
+}
+
+function resolveModelId(model: Record<string, unknown>): string | undefined {
+  if (typeof model.slug === "string" && model.visibility !== undefined) {
+    return model.visibility === "list" ? model.slug : undefined;
+  }
+  if (typeof model.id === "string") return model.id;
+  if (typeof model.name === "string") return model.name;
+  return undefined;
 }
 
 /** Maps one entry of an Anthropic or OpenAI-style model list to a candidate. */
 export function toCandidate(m: Record<string, any>): Omit<ModelCandidate, "catalog_ids"> | undefined {
-  const id = typeof m.id === "string" ? m.id : typeof m.name === "string" ? m.name : undefined;
+  const id = resolveModelId(m);
   if (!id) return undefined;
   const c: Omit<ModelCandidate, "catalog_ids"> = {
     upstream_model: id,
@@ -303,7 +315,7 @@ function mergeRawModels(curated: Record<string, any>[], listed: Record<string, a
   const models = new Map<string, Record<string, any>>(curated.map((m) => [m.id, m]));
   for (const m of listed) {
     if (!m || typeof m !== "object") continue;
-    const id = typeof m.id === "string" ? m.id : typeof m.name === "string" ? m.name : undefined;
+    const id = resolveModelId(m);
     if (!id) continue;
     const base = models.get(id) ?? {};
     const merged = { ...base, ...m };
@@ -318,8 +330,7 @@ function fillCapabilities(primary: ListedCapabilities | undefined, fallback: Lis
   return {
     ...fallback,
     ...primary,
-    ...(!primary?.effort?.length && fallback?.effort?.length && { effort: fallback.effort }),
-    ...(primary?.default_effort === undefined && fallback?.default_effort !== undefined && { default_effort: fallback.default_effort }),
+    ...(primary?.effort && !primary.default_effort && { default_effort: undefined }),
   };
 }
 
@@ -409,6 +420,7 @@ export async function discoverModels(providerId: string, globalOnly = false): Pr
   const snapshot = await loadCatalogSnapshot();
   const seen = new Set<string>();
   const models: ModelCandidate[] = [];
+  const advertised = new Set<string>();
   for (const m of raw) {
     if (!m || typeof m !== "object") continue;
     const c = toCandidate(m);
@@ -417,6 +429,7 @@ export async function discoverModels(providerId: string, globalOnly = false): Pr
     if (c.pricing) listed.set(c.upstream_model, c.pricing);
     const pricing = listed.get(c.upstream_model) ?? catalogPriceOf(snapshot, row, c.upstream_model) ?? presetPriceOf(row, c.upstream_model);
     const metadata = catalogMetadataOf(snapshot, row, c.upstream_model);
+    if (c.capabilities?.effort) advertised.add(c.upstream_model);
     const capabilities = fillCapabilities(c.capabilities, metadata?.capabilities);
     models.push({
       ...c,
@@ -439,7 +452,7 @@ export async function discoverModels(providerId: string, globalOnly = false): Pr
     ),
   );
   listedLimits.set(providerId, limits);
-  await applyModelMetadata({ providerId, snapshot });
+  await applyModelMetadata({ providerId, snapshot, advertised });
   const applied = await applyModelPrices({ providerId, listed });
   return { provider_id: providerId, models, prices: { updated: known.updated + applied.updated, held: known.held + applied.held } };
 }

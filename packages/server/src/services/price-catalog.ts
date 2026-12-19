@@ -13,6 +13,7 @@ import { eq } from "drizzle-orm";
 import { ensureDb, getDb, schema } from "../db/index.ts";
 import { config, DEFAULT_MODEL_PRICES_URL } from "../env.ts";
 import { guardedFetch } from "../lib/ssrf.ts";
+import { EFFORT_LEVELS } from "../gateway/effort.ts";
 import type { ListedCapabilities, ModelPricing } from "./models.ts";
 import { catalogProviderOf, METADATA_CATALOG_PROVIDERS, presetOf, PRICE_CATALOG_PROVIDERS } from "./presets.ts";
 
@@ -99,10 +100,11 @@ function metadataOf(m: Record<string, unknown>): CatalogModelMetadata {
   if (input.includes("image")) capabilities.images = true;
   if (input.includes("pdf") || input.includes("file")) capabilities.pdf = true;
   const options = Array.isArray(m.reasoning_options) ? m.reasoning_options : [];
-  const efforts = options.find((o) => isObject(o) && o.type === "effort" && Array.isArray(o.values))?.values;
-  if (efforts) {
-    const levels = ["low", "medium", "high", "xhigh", "max"].filter((level) => efforts.includes(level));
-    if (levels.length) capabilities.effort = levels as ListedCapabilities["effort"];
+  const option = options.find((o) => isObject(o) && o.type === "effort" && Array.isArray(o.values));
+  if (option) {
+    const levels = EFFORT_LEVELS.filter(level => option.values.includes(level));
+    if (levels.length) capabilities.effort = levels;
+    if (levels.includes(option.default)) capabilities.default_effort = option.default;
   }
   if (Object.keys(capabilities).length) out.capabilities = capabilities;
   return out;
