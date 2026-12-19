@@ -38,9 +38,7 @@ const model = useModelStore()
         <UButton to="#install" icon="i-lucide-server" class="cta bg-ink text-white hover:bg-zinc-800">
           {{ tt('Get started') }}
         </UButton>
-        <UButton to="#workspace" icon="i-lucide-panels-top-left" class="cta border border-line bg-white text-ink hover:bg-zinc-100">
-          {{ tt('Explore workspace') }}
-        </UButton>
+        <HomeDownload />
       </div>
     </div>
   </section>

@@ -3,7 +3,6 @@
   "Your own cloud for AI agents.": "Своё облако для ИИ-агентов.",
   "The tools of a frontier AI lab on your hardware. Cloud sessions, artifacts and team projects with any model. Free and open source.": "Инструменты ведущих ИИ-лабораторий на вашем железе. Облачные сессии, артефакты и командные проекты с любой моделью. Бесплатно, с открытым кодом.",
   "Get started": "Как начать",
-  "Explore workspace": "Посмотреть демо",
   "Copied": "Скопировано",
   "Copy command": "Скопировать команду",
   "Select and copy the command manually.": "Выделите и скопируйте команду вручную.",
@@ -92,5 +91,8 @@
   "Before": "До",
   "After": "После",
   "Median": "Медиана",
-  "Your agent searches shared notes and opens the original documents right where your team keeps them.": "Агент ищет по общим заметкам и открывает документы там, где команда их ведёт."
+  "Your agent searches shared notes and opens the original documents right where your team keeps them.": "Агент ищет по общим заметкам и открывает документы там, где команда их ведёт.",
+  "Download client": "Скачать клиент",
+  "Choose platform": "Выбрать платформу",
+  "Soon": "Скоро"
 }
