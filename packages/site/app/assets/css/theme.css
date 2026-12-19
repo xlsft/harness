@@ -75,51 +75,29 @@
   @apply text-3xl font-medium tracking-tighter text-balance xl:text-4xl;
 }
 
+@keyframes cloud-link {
+  0%, 26% { opacity: 1; }
+  34%, 92% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
 @keyframes cloud-signal {
-  0% { stroke-dashoffset: 16; }
-  100% { stroke-dashoffset: -100; }
-}
-
-@keyframes cloud-route {
-  0% { stroke-dashoffset: 100; }
-  100% { stroke-dashoffset: 0; }
-}
-
-@keyframes cloud-server {
-  0%, 30%, 60%, 100% { scale: 1; }
-  39% { scale: .91; }
-  45% { scale: 1.08; background: var(--color-blue-400); }
-}
-
-@keyframes cloud-activity {
-  0%, 100% { transform: scaleY(.12); }
-  25% { transform: scaleY(.5); }
-  46% { transform: scaleY(.25); }
-  68% { transform: scaleY(1); }
+  0% { stroke-dashoffset: 14; }
+  14%, 100% { stroke-dashoffset: -100; }
 }
 
 @utility cloud-map {
-  background-image: radial-gradient(#ffffff12 1px, transparent 1px);
-  background-size: 16px 16px;
-  & .cloud-outbound { --delay: 1.1s; }
+  & [data-route="checkout"] { --phase: 0s; }
+  & [data-route="api"] { --phase: -5.6s; }
+  & [data-route="mobile"] { --phase: -2.8s; }
+  & .cloud-link:not([data-route="checkout"]) { opacity: 0; }
+  & .cloud-pulse { stroke-dasharray: 14 100; stroke-dashoffset: 14; }
+
   @media (prefers-reduced-motion: no-preference) {
     .demo-scene:not([inert]) & {
-      & .cloud-hub { animation: cloud-server 2.4s ease-in-out; }
-      & .cloud-trace {
-        stroke-dasharray: 100;
-        animation: cloud-route .92s var(--delay, 0s) ease-in-out both;
-      }
-      & .cloud-pulse {
-        stroke-dasharray: 16 100;
-        animation: cloud-signal 1s var(--delay, 0s) ease-in-out both;
-      }
-      & .cloud-meter > span {
-        animation: cloud-activity .72s 1.55s ease-in-out infinite;
-        &:nth-child(2n) { animation-duration: .51s; }
-        &:nth-child(3n) { animation-delay: 1.68s; }
-        &:nth-child(5n) { animation-duration: .32s; }
-        &:nth-child(7n) { animation-delay: 1.8s; }
-      }
+      & .cloud-link { animation: cloud-link 8.4s var(--phase) ease-in-out infinite; }
+      & .cloud-pulse { animation: cloud-signal 8.4s var(--phase) ease-in-out infinite; }
+      & .cloud-outbound { animation-delay: calc(var(--phase) + 1s); }
     }
   }
 }

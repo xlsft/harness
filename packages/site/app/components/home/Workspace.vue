@@ -51,7 +51,7 @@ const state = ref<{ panel: typeof panels[number]['id'] }>({ panel: 'artifact' })
             </div>
             <HomeArtifact />
           </template>
-          <HomeCloud v-else-if="panel.id === 'session'" :active="state.panel === panel.id" />
+          <HomeCloud v-else-if="panel.id === 'session'" />
           <HomeRemote v-else-if="panel.id === 'remote'" />
           <HomeIssues v-else-if="panel.id === 'issues'" />
           <HomeKnowledge v-else />
