@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { MDCNode } from '@nuxtjs/mdc'
 import { useStream } from '~/composables/transcript/useStream'
 import { onBeforeUnmount, ref, watch } from 'vue'
 
@@ -11,6 +12,24 @@ const state = ref<{ markdown: string }>({ markdown: prepareMath(props.text) })
 let frame: number | undefined
 
 const methods = {
+  // A bare URL at the streaming edge may still be growing. Render its chip,
+  // but wait for the next node before requesting a preview of the destination.
+  resolveTail(children: MDCNode[]): MDCNode[] {
+    const last = children.at(-1)
+    if (last?.type !== 'element') return children
+    if (last.tag === 'a') {
+      const label = last.children[0]
+      if (label?.type !== 'text' || !/^(https?:\/\/|www\.)/i.test(label.value)) return children
+      // MDC may still be showing the preceding parse while the next chunk arrives.
+      const offset = state.value.markdown.lastIndexOf(label.value)
+      const next = state.value.markdown[offset + label.value.length]
+      if (offset < 0 || (next && /[\s>\]]/.test(next))) return children
+      return [...children.slice(0, -1), { ...last, props: { ...last.props, incomplete: true } }]
+    }
+    const nested = methods.resolveTail(last.children)
+    if (nested === last.children) return children
+    return [...children.slice(0, -1), { ...last, children: nested }]
+  },
   render() {
     frame = undefined
     state.value.markdown = prepareMath(props.text)
@@ -50,9 +69,9 @@ onBeforeUnmount(methods.cancel)
     >
       <MDCRenderer
         v-if="body"
-        :body="body"
+        :body="chat && streaming ? { ...body, children: methods.resolveTail(body.children) } : body"
         :data="data"
-        :components="chat && !streaming ? { a: 'prose-chat-link' } : undefined"
+        :components="chat ? { a: 'prose-chat-link' } : undefined"
         tag="div"
       />
     </MDC>

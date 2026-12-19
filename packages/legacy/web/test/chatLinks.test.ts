@@ -33,12 +33,12 @@ it.each([
   expect(resolveLink(new URL('https://' + path)).badge).toBe(badge)
 })
 
-function mountLink(href: string) {
+function mountLink(href: string, incomplete = false) {
   const kind = ref<string>('light')
   const openLink = vi.fn()
   for (const [name, value] of Object.entries({ computed, ref, watch, useAppearance: () => ({ kind }), useSessionLinks: () => openLink })) vi.stubGlobal(name, value)
   const wrapper = mount(ProseChatLink, {
-    props: { href },
+    props: { href, incomplete },
     slots: { default: 'Original' },
     global: {
       stubs: {
@@ -105,5 +105,15 @@ it('discards late metadata after a change of destination', async () => {
   await wrapper.setProps({ href: '#local' })
   expect(wrapper.find('i').exists()).toBe(false)
   expect(links.page).toHaveBeenCalledTimes(2)
+  wrapper.unmount()
+})
+
+it('renders a chip without fetching intermediate URL fragments', async () => {
+  const { wrapper } = mountLink('https://example.org/pa', true)
+  expect(wrapper.find('[data-chat-link]').exists()).toBe(true)
+  await wrapper.setProps({ href: 'https://example.org/page' })
+  expect(links.page).not.toHaveBeenCalled()
+  await wrapper.setProps({ incomplete: false })
+  expect(links.page).toHaveBeenCalledExactlyOnceWith(new URL('https://example.org/page'), false)
   wrapper.unmount()
 })

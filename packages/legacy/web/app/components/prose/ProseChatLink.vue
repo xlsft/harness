@@ -6,7 +6,7 @@ import type { PreviewLinkResponse } from '~/gen/harness/agent/v1/agent_pb'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useLinksStore } from '~/stores/links.store'
 
-const props = defineProps<{ href?: string, target?: string }>()
+const props = defineProps<{ href?: string, target?: string, incomplete?: boolean }>()
 const connection = useConnectionStore()
 const links = useLinksStore()
 const { kind } = useAppearance()
@@ -30,9 +30,9 @@ const icon = computed<string | undefined>(() => hint.value?.favicon?.[kind.value
 const title = computed<string | undefined>(() => state.value.artifact?.title || state.value.page?.title)
 const badge = computed<string | undefined>(() => view.value?.label || hint.value?.badge)
 
-watch([url, () => connection.version], async ([destination, version], _, cleanup) => {
+watch([url, () => connection.version, () => props.incomplete], async ([destination, version, incomplete], _, cleanup) => {
   state.value = {}
-  if (!destination || !version) return
+  if (!destination || !version || incomplete) return
   let active = true
   cleanup(() => {
     active = false

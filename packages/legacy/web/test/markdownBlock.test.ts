@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { parseMarkdown } from '@nuxtjs/mdc/runtime'
 import { mount } from '@vue/test-utils'
 import { computed, defineComponent, nextTick, ref, useId } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -43,17 +44,23 @@ it('isolates equal initial text, keeps streaming updates in one cache and remoun
   wrapper.unmount()
 })
 
-it('maps anchors on the renderer only after chat streaming ends', async () => {
-  const MDC = defineComponent({ props: ['value'], template: '<slot :body="{}" :data="{}" />' })
-  const MDCRenderer = defineComponent({ props: ['components'], template: '<div />' })
+it('renders chat chips during streaming and after the final frame', async () => {
+  const text = '[Read](https://example.org/docs) and https://example.org'
+  const { body } = await parseMarkdown(text)
+  const MDC = defineComponent({ props: ['value'], setup: () => ({ body }), template: '<slot :body="body" :data="{}" />' })
+  const MDCRenderer = defineComponent({ props: ['components', 'body'], template: '<div />' })
   const mathFont = ref<string>('computer-modern')
   for (const [name, value] of Object.entries({ useId, computed, prepareMath, rehypeMath, useAppearance: () => ({ mathFont }) })) vi.stubGlobal(name, value)
   const wrapper = mount(MarkdownBlock, {
-    props: { text: 'https://example.org', chat: true, streaming: true },
+    props: { text, chat: true, streaming: true },
     global: { components: { MDC, MDCRenderer } }
   })
   const renderer = wrapper.getComponent(MDCRenderer)
-  expect(renderer.props('components')).toBeUndefined()
+  expect(renderer.props('components')).toEqual({ a: 'prose-chat-link' })
+  const anchors = renderer.props('body').children[0].children
+  expect(anchors[0].props.href).toBe('https://example.org/docs')
+  expect(anchors[0].props.incomplete).toBeUndefined()
+  expect(anchors.at(-1).props.incomplete).toBe(true)
   const cancel = vi.fn()
   vi.stubGlobal('requestAnimationFrame', () => 7)
   vi.stubGlobal('cancelAnimationFrame', cancel)
@@ -62,6 +69,7 @@ it('maps anchors on the renderer only after chat streaming ends', async () => {
   expect(cancel).toHaveBeenCalledWith(7)
   expect(wrapper.getComponent(MDC).props('value')).toBe('Final answer')
   expect(renderer.props('components')).toEqual({ a: 'prose-chat-link' })
+  expect(renderer.props('body').children[0].children.at(-1).props.incomplete).toBeUndefined()
   await wrapper.setProps({ chat: false })
   expect(renderer.props('components')).toBeUndefined()
   wrapper.unmount()
