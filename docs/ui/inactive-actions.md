@@ -64,7 +64,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Desktop startup after a connection failure** — Only a ready session store starts the client monitor and consumes desktop links. Show connection errors on the sign-in screen.
 - [x] **Deep links after remount** — Each desktop root releases its listener and discards late registrations. New links wait in the shell until the next ready root.
 - [x] **Plan feedback on rejection** — Keep the original feedback until a resolution arrives. Show permanent failures in the card and offer confirmed retry for transient failures.
-- [ ] **Inline command follow-up** — [Code blocks](../../packages/legacy/web/app/components/prose/ProsePre.vue) describe an agent reply after Run. [Commands](../../packages/legacy/web/app/lib/session/commands.ts) record the inline result identity but do not send a follow-up message. Confirm whether the server owns any follow-up or the user should send it manually.
+- [x] **Inline command follow-up** — The client calls NoteUserShell and registers the session driver with SetWake. A stopped command does not wake the agent. The UI must not send a duplicate message.
 - [x] **Company sign-in status** — After browser authorization without a device flow, suggest Test to verify the account and display the login. Covered by connectionAuthorization.test.ts.
 - [x] **Code host sign-in timeout** — Refresh the list and report unconfirmed authorization after five minutes. Release the action and clear the notice at the next sign-in attempt. Covered by connectionAuthorization.test.ts.
 - [x] **Refused session deletion** — Preserve the selected chat until deletion succeeds. Confirm retries on temporary failures. Previously detached children remain top-level as recorded by the server. Covered by session.recovery.test.ts.
@@ -86,13 +86,13 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Only me export scope** — Use the current account profile, refreshed when missing. No export is requested without a verified ID.
 - [x] **Role deletion retry** — Require the saved role or group name for every removal attempt. Dismiss the confirmation on refusal and show the error in the editor. Covered by roleEditor.test.ts and quota.test.ts.
 - [x] **Provider test after editing** — Lock address and key editing during connection tests for model and search providers. Wait for credential writes before testing and clear results after successful key changes. Covered by providerActions.test.ts and providerModels.test.ts.
-- [ ] **Policy edits during save** — The [policy form](../../packages/legacy/web/app/composables/settings/usePolicyForm.ts) replaces the draft with the response. Decide whether to disable editing during a save or preserve subsequent changes.
+- [x] **Policy edits during save** — Merge the response with edits made after submission. Covered by policy.test.ts.
 - [x] **Server change during import** — Detach progress and completion from the previous machine without sending a cancellation. A new source can run independently. Covered by importRun.test.ts and importCatalog.test.ts.
 - [ ] **Speech downloads on close** — A download started in [speech settings](../../packages/legacy/web/app/components/settings/speech/Kind.vue) can continue after closing the section. The mock cancels the installation loop when unsubscribing and can leave the downloading flag set. Decide how to restore progress when reopening before changing cancellation behavior.
 - [ ] **Lost registration reply** — If [machine registration](../../packages/legacy/web/app/composables/hosts/useHostSettings.ts) succeeds but the token response is lost, should the user recover the existing entry or explicitly replace it before retrying?
 - [ ] **Account and machine state on reconnect** — Profile devices reload on server change. Decide how to handle unfinished display name edits and [machine tokens](../../packages/legacy/web/app/components/settings/hosts/Frame.vue) on reconnect.
 - [ ] **Managed names** — The profile allows editing a display name described as managed by SSO or SCIM. Should the identity provider own that field?
-- [ ] **Switching SSO providers** — Close the [SSO editor](../../packages/legacy/web/app/components/settings/identity/Sso.vue) or select another provider during a test or save. Decide whether to keep the editor open or report the result against the original provider separately.
+- [x] **Switching SSO providers** — Keep the current editor when a previous provider check or save finishes. Covered by identitySettings.test.ts.
 - [x] **Image model removal** — Require the model name for personal and shared models. Explain the scope in the dialog.
 - [ ] **Legacy admin fallback** — When both permission discovery and the legacy admin check fail, [access](../../packages/legacy/web/app/stores/access.store.ts) uses the account role to display controls. Decide which failures should keep compatibility mode and which should show unavailable access.
 - [x] **Group membership edits** — Lock the affected membership list until refresh. Preserve confirmed changes if refresh fails and keep edited quota fields during updates. Covered by quota.test.ts.
@@ -109,11 +109,11 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **ACP agent removal** — Require the installed agent name and keep the action locked during changes.
 - [ ] **Preview during narration** — [Speech](../../packages/legacy/web/app/components/settings/speech/Kind.vue) uses separate audio for some previews and shares the browser speech engine for others. Decide whether to interrupt active reading or disable preview while reading.
 - [x] **Hook list after saving** — Keep the confirmed switch if the list refresh fails. Offer to reload the list without resending the write. Covered by settings/session.test.ts.
-- [ ] **Rapid sandbox changes** — [Sandbox](../../packages/legacy/web/app/components/settings/sessions/Sandbox.vue) saves complete snapshots. Concurrent changes can overwrite each other. Choose between queuing edits or locking the group while saving.
+- [x] **Rapid sandbox changes** — Lock the sandbox controls during a write and recover from a rejected update. Covered by settings/session.test.ts.
 - [ ] **Audit export on server change** — [Audit](../../packages/legacy/web/app/components/settings/audit/Frame.vue) can finish a CSV download after switching servers. Decide whether to discard it or include the original server in the download name.
 - [x] **Import consent after changing the source** — Reset secret consent on each scan and when the selection of sensitive items changes. Covered by importOptions.test.ts.
 - [ ] **Server release recommendations** — [About](../../packages/legacy/web/app/components/settings/about/Frame.vue) compares the server to the latest stable release. Desktop updates follow a managed channel and version cap. Decide whether those limits should apply to server recommendations too.
-- [ ] **Unsaved group limits** — [Groups](../../packages/legacy/web/app/components/settings/users/Groups.vue) refreshes all quota drafts after changing a group or role. Choose whether to preserve dirty fields or confirm their replacement.
+- [x] **Unsaved group limits** — Refresh untouched fields and preserve dirty daily and monthly limits. Covered by quota.test.ts.
 - [x] **Price input constraints** — Validate model and image rates using the same nonnegative decimal parser as balance estimates. Preserve empty cache rates, zero amounts and explicit clearing. Covered by providerPricing.test.ts and imageModels.test.ts.
 - [x] **First side chat draft** — Transfer pending text once when the first tab is selected or created by model, effort, quote or send. Keep quotes separate. Covered by sidechat.test.ts.
 - [x] **Account menu after a server switch** — The [menu](../../packages/legacy/web/app/components/account/Menu.vue) reloads on connection version changes. A late response cannot replace the new profile or an open draft.
@@ -127,7 +127,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Installation after leaving a listing** — Notify on completion or failure without replacing a different listing. Ignore results from older connections.
 - [x] **Import sources after switching connections** — Detach progress and completion from the previous machine without sending a cancellation. A new source can run independently. Covered by importRun.test.ts and importCatalog.test.ts.
 - [x] **Import folder dialog** — Changing paths or connections retires pending picker results.
-- [ ] **Closing an attachment during export** — The editor can close while canvas export is pending. Decide whether to wait for completion or discard the result.
+- [x] **Closing an attachment during export** — Discard the pending result when closing the editor or switching previews. Covered by attachmentEditor.test.ts and imagePreview.test.ts.
 - [x] **Board sharing after a project switch** — Reset sharing on project, access or connection changes. Only managers can create shared boards. Covered by issues.frame.test.ts.
 - [x] **Changing issue projects** — Retire the old board, cards and pending reads before loading the next project. Verified by issues.frame.test.ts.
 - [x] **Switching servers during usage export** — Invalidate the account lookup and discard downloads if the active connection changes.
@@ -145,7 +145,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [ ] **Rewind before a tool starts** — A tool-only message has no transcript position before its first call starts. [Assistant messages](../../packages/legacy/web/app/lib/session/transcript/assistant.ts) keep this unpositioned owner on rewind. Confirm whether the protocol allows that sequence before adding a position marker.
 - [ ] **Generated passwords** — [Account actions](../../packages/legacy/web/app/composables/users/useUserActions.ts) have room for one revealed credential. Decide whether to require dismissal before generating another password.
 - [x] **Telegram editor** — Clear unsaved tokens on cancel and require a typed bot or team name before disconnecting personal and shared chat apps.
-- [ ] **Attachment edits during export** — [Attachment preview](../../packages/legacy/web/app/components/composer/AttachmentPreview.vue) allows further drawing and dismissal during encoding. Decide whether to lock editing or discard an outdated export.
+- [x] **Attachment edits during export** — Keep edits and discard an outdated result after undo, text or drawing changes. Covered by attachmentEditor.test.ts.
 - [x] **Schedule removal and webhook rotation** — Require the schedule name for deletion and replacing the webhook. Warn that the previous address immediately stops working. Discard confirmations on connection changes.
 - [x] **Device decisions before session metadata** — Wait for an explicitly local session before accepting a device approval or refusal. Covered by transcriptDevice.test.ts.
 - [ ] **New session shortcut** — [Cmd+N](../../packages/legacy/web/app/composables/accessibility/useShortcuts.ts) preserves the current route query, including issue and fork parameters. Sidebar and search start a fresh query. Decide which context should carry over.
