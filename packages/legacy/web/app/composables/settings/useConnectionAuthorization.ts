@@ -39,9 +39,12 @@ export function useTrackerAuthorization(kind: 'tracker' | 'knowledge', refresh: 
       if (signal.aborted) return
       await openExternal(url)
       if (signal.aborted) return
-      notes.value[id] = tt('Waiting for the browser…')
       // Company connections finish on the server without a local flow ID.
-      if (!flowId) return
+      if (!flowId) {
+        notes.value[id] = tt('After signing in, click Test to check which account is connected.')
+        return
+      }
+      notes.value[id] = tt('Waiting for the browser…')
       while (!signal.aborted) {
         const status = await store.getLocalTrackerOAuth({ flowId })
         if (signal.aborted) return
@@ -93,11 +96,13 @@ export function useCodeHostAuthorization(refresh: () => Promise<void>, error: Re
         while (!signal.aborted && Date.now() < deadline) {
           const status = await store.getUserAuthStatus({ connectionId, flowId: start.flowId })
           if (signal.aborted) return
-          if (status.state === State.CONNECTED) break
+          if (status.state === State.CONNECTED) return refresh()
           if (status.state === State.ERROR) throw new Error(status.error || 'The authorization failed')
           await waitForPoll(signal, AUTH_POLL_MS)
         }
-        if (!signal.aborted) await refresh()
+        if (signal.aborted) return
+        await refresh()
+        if (!signal.aborted) error.value = tt('Sign-in was not confirmed within five minutes. Try signing in again.')
       })
     },
     disconnect({ connectionId }: UserConnection) {

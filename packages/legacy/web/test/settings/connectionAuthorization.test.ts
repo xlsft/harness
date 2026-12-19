@@ -48,6 +48,7 @@ it('opens company knowledge authorization without device polling and tests the s
   expect(trackers.startKnowledgeOAuth).toHaveBeenCalledWith(source.scope, source.id)
   expect(browser).toHaveBeenCalledWith('https://wiki.test')
   expect(trackers.getLocalTrackerOAuth).not.toHaveBeenCalled()
+  expect(auth.notes.value.one).toContain('click Test')
   await auth.test(source)
   expect(trackers.testKnowledgeConnection).toHaveBeenCalledWith(source.scope, { id: source.id })
   expect(auth.notes.value.one).toContain('user')
@@ -100,6 +101,7 @@ it('keeps a code host busy until the account connects and stops polling on timeo
   await vi.advanceTimersByTimeAsync(300000)
   await pending
   expect(auth.busy(row.id)).toBe(false)
+  expect(error.value).toContain('five minutes')
   expect(refresh).toHaveBeenCalledOnce()
   expect(vi.getTimerCount()).toBe(0)
 })
@@ -136,4 +138,14 @@ it('does not replace a newer authorization result with an earlier test failure',
   await Promise.all([test, independent])
   expect(auth.notes.value.one).toBe('Authorized')
   expect(auth.notes.value.two).toContain('alice')
+})
+
+it('clears the timeout notice when the user signs in again', async () => {
+  error.value = 'Expired'
+  vcs.startUserAuth.mockResolvedValue({ authorizationUrl: 'https://host.test', flowId: 'new' })
+  vcs.getUserAuthStatus.mockResolvedValue({ state: State.CONNECTED })
+  const auth = scope.run(() => useCodeHostAuthorization(refresh, error))!
+  await auth.connect(create(UserConnectionSchema, { connectionId: row.id }))
+  expect(error.value).toBe('')
+  expect(refresh).toHaveBeenCalledOnce()
 })
