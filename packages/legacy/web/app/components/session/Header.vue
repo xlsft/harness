@@ -11,15 +11,9 @@ const buttons = computed(() => paneActions('header'))
 </script>
 
 <template>
-  <h1
-    data-tauri-drag-region
-    class="m-0 min-w-0 truncate font-display text-[13.5px] font-semibold text-strong"
-  >
-    {{ session.meta.title }}
-  </h1>
-  <UiIcon
-    name="down"
-    class="shrink-0 text-muted"
+  <SessionTitle
+    :key="session.meta.id"
+    :session="session"
   />
   <span
     data-tauri-drag-region
