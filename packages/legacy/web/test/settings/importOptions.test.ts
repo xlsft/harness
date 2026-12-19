@@ -86,3 +86,14 @@ it.each(['Claude', 'Source'])('submits %s choices and warns only when including 
   await back.trigger('click')
   expect(wrapper.emitted('back')).toEqual([[]])
 })
+
+it.each([true, false])('keeps the checkbox square beside a long project path (checked = %s)', (checked) => {
+  const label = '/projects/claude/' + 'workspace/'.repeat(12)
+  const wrapper = mount(SettingsCheckSwitch, {
+    props: { checked, label, description: '8 sessions · 20.1 MB' },
+    global: { stubs: { UiIcon: true } }
+  })
+  expect(wrapper.get('button > span:first-child').classes()).toContain('shrink-0')
+  expect(wrapper.get('.truncate').text()).toBe(label)
+  expect(wrapper.attributes('aria-label')).toBe(label)
+})
