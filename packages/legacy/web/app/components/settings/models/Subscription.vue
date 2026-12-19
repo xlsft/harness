@@ -123,11 +123,17 @@ onScopeDispose(() => controller.abort())
       </p>
     </section>
     <footer class="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3 text-sm">
+      <SettingsProviderRemove
+        :target="name"
+        :action="tt('Disconnect')"
+        :warning="error ? tt('Could not update {0}. Check your access and try again.', [name]) : tt('This removes your connection and its keys.')"
+        :remove="disconnect"
+      />
       <AppExternalLink
         v-if="usage"
         as="button"
         :href="usage"
-        class="inline-flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-xs font-medium text-accent hover:bg-accent/10 focus-visible:ring-2 focus-visible:ring-accent"
+        class="ml-auto inline-flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-xs font-medium text-accent hover:bg-accent/10 focus-visible:ring-2 focus-visible:ring-accent"
       >
         {{ tt('Manage usage') }}
         <UiIcon
@@ -135,12 +141,6 @@ onScopeDispose(() => controller.abort())
           :size="12"
         />
       </AppExternalLink>
-      <SettingsProviderRemove
-        :target="name"
-        :action="tt('Disconnect')"
-        :warning="error ? tt('Could not update {0}. Check your access and try again.', [name]) : tt('This removes your connection and its keys.')"
-        :remove="disconnect"
-      />
     </footer>
   </UiModal>
 </template>
