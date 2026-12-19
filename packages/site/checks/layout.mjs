@@ -35,3 +35,9 @@ test('the cloud diagram has no interactive controls', () => {
   assert.doesNotMatch(cloud, /<button|aria-pressed|tabindex=/)
   assert.equal(cloud.match(/viewBox="0 0 600 44"/gi)?.length, 2)
 })
+
+test('Ask Agent is a passive annotation on the report', () => {
+  const report = page.split('id="example-artifact"')[1].split('id="example-session"')[0]
+  assert.match(report, /Ask Agent\s*<\/span>/)
+  assert.doesNotMatch(report, /<textarea/)
+})

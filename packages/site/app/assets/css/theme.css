@@ -88,3 +88,25 @@
     &.cloud-outbound { animation-delay: 1.2s; }
   }
 }
+
+@keyframes artifact-select {
+  0%, 9% { background-size: 2px 100%; }
+  34%, 100% { background-size: 100% 100%; }
+}
+
+@keyframes artifact-ask {
+  0%, 34%, 96%, 100% { opacity: 0; transform: translateY(4px); }
+  40%, 89% { opacity: 1; transform: translateY(0); }
+}
+
+@utility artifact-quote {
+  @media (prefers-reduced-motion: no-preference) {
+    :not([inert]) > article & > mark {
+      background: linear-gradient(to left, var(--color-azure) 2px, var(--color-blue-200) 2px) no-repeat;
+      animation: artifact-select 5s steps(36) infinite;
+    }
+    :not([inert]) > article & > span {
+      animation: artifact-ask 5s ease-out infinite;
+    }
+  }
+}
