@@ -225,6 +225,8 @@ it('uses one launch snapshot for the request and defaults while attachments load
 
 it('does not send to another connection when creation resolves after reconnect', async () => {
   const { open, session, create, send } = setup({ draft: 'First message' })
+  const notify = vi.fn()
+  vi.stubGlobal('useToast', () => ({ add: notify }))
   const draft = open()
   await flushPromises()
   const started = Promise.withResolvers<string>()
@@ -235,6 +237,7 @@ it('does not send to another connection when creation resolves after reconnect',
   session.transport = markRaw(new MockTransport({ tick: 0 }))
   started.resolve('new')
   await pending
+  expect(notify).toHaveBeenCalledWith(expect.objectContaining({ color: 'warning' }))
   expect(send).not.toHaveBeenCalled()
   expect(draft.prompt.text.value).toBe('First message')
 })

@@ -89,15 +89,23 @@ export function useSessionLaunch(text: Ref<string>) {
       // Read before creating so an unreadable attachment leaves no empty session.
       const attachments = await readAttachments(files)
       if (signal.aborted) return
+      function reportPreviousConnection() {
+        toast.add({
+          title: tt('Check the previous server for a new chat before trying again.'),
+          description: tt('The first message was not sent.'),
+          color: 'warning'
+        })
+      }
       let id: string
       try {
         id = await store.createSession(request)
       } catch (cause) {
+        if (version !== connection.version) return reportPreviousConnection()
         if (!signal.aborted) worktreeFailed.value = !!request.worktree
         throw cause
       }
       // Creation may unmount the form. Only a connection change invalidates the returned ID.
-      if (version !== connection.version) return
+      if (version !== connection.version) return reportPreviousConnection()
       accepted(id)
       resume.value = async () => {
         await methods.sendFirst(id, message, attachments)
