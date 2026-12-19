@@ -1,5 +1,6 @@
 import { ref, watch, type Ref } from 'vue'
 import { useOpenDeepLink } from '~/composables/navigation/useDeepLinks'
+import { usePaneFullscreen } from '~/composables/panes/usePaneFullscreen'
 import { useAppearance } from '~/composables/settings/useAppearance'
 import { isArtifactViewer, readArtifactDraft } from '~/lib/library/artifactAsk'
 import { resolveArtifactThemeUrl } from '~/lib/library/artifactTheme'
@@ -26,33 +27,53 @@ export function useBrowserStream(error: Ref<string>) {
 
   const { theme } = useAppearance()
   const openLink = useOpenDeepLink()
-  watch(() => controls.tab.value?.url, async (href, _, cleanup) => {
-    const sessionId = controls.state.value?.sessionId
-    if (!active || !href?.includes('#harness-ask=') || controls.realChrome.value || !sessionId || sessions.currentId !== sessionId) return
+  const fullscreen = usePaneFullscreen()
+  // Chat links, typed URLs and restored tabs can enter the viewer without a launch fragment.
+  // The viewer removes the fragment via replaceState. Do not navigate again on that echo.
+  let bound: string | undefined
+  watch([
+    link, theme, () => sessions.currentId, () => sessions.account?.server,
+    () => controls.state.value?.sessionId, controls.realChrome,
+    () => controls.tab.value?.id, () => controls.tab.value?.url, () => controls.tab.value?.loading
+  ], async ([status, appearance, currentId, server, sessionId, realChrome, tabId, href, loading], [, previousTheme], cleanup) => {
     const connection = active
-    const tabId = controls.tab.value?.id
+    if (!connection || status !== 'open' || realChrome || !sessionId || currentId !== sessionId
+      || !server || !URL.canParse(server) || !href || !URL.canParse(href)) {
+      bound = undefined
+      return
+    }
+    const url = new URL(href)
+    const base = new URL(server)
+    if (url.origin !== base.origin || url.search || !isArtifactViewer(url.pathname)) {
+      bound = undefined
+      return
+    }
+    if (loading) return
+    const viewer = JSON.stringify([sessionId, tabId, url.origin, url.pathname])
+    if (!url.hash.startsWith('#harness-ask=')) {
+      if (bound === viewer && appearance === previousTheme) return
+      bound = viewer
+      const target = resolveArtifactThemeUrl(href, appearance, sessionId)
+      if (href !== target) connection.navigate(target)
+      return
+    }
     let current = true
     cleanup(() => {
       current = false
     })
-    const draft = await readArtifactDraft(href, sessions.account.server, sessionId)
-    if (!current || !draft || active !== connection || sessions.currentId !== sessionId || controls.tab.value?.id !== tabId) return
-    connection.navigate(resolveArtifactThemeUrl(href, theme.value, sessionId))
+    const draft = await readArtifactDraft(href, server, sessionId)
+    if (!current || active !== connection || sessions.currentId !== sessionId || controls.tab.value?.id !== tabId) return
+    bound = viewer
+    connection.navigate(resolveArtifactThemeUrl(href, appearance, sessionId))
+    if (!draft) return
+    if (fullscreen.isFull(sessionId, 'browser')) fullscreen.leave(sessionId)
     await openLink(draft.editor
       ? { kind: 'session', id: draft.editor, prompt: draft.text }
       : { kind: 'new', prompt: draft.text, folder: '', folder_dropped: false })
   })
-  watch(theme, (next) => {
-    const tab = controls.tab.value
-    if (!active || link.value !== 'open' || !tab || tab.loading || controls.realChrome.value) return
-    if (!URL.canParse(tab.url) || !URL.canParse(sessions.account?.server)) return
-    const url = new URL(tab.url)
-    const base = new URL(sessions.account.server)
-    if (url.origin !== base.origin || url.search || !isArtifactViewer(url.pathname)) return
-    active.navigate(resolveArtifactThemeUrl(tab.url, next, controls.state.value?.sessionId))
-  })
 
   function disconnect() {
+    bound = undefined
     for (const unsubscribe of listeners) unsubscribe()
     listeners = []
     active?.close()
