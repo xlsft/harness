@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import type { DesktopUpgrade } from '~~/modules/platform/desktop'
+import DesktopUpgradeRequired from './UpgradeRequired.vue'
 import { useDesktopSignIn } from '~/composables/account/useDesktopSignIn'
 
-const props = defineProps<{ error?: string }>()
+const props = defineProps<{ error?: string, incompatible?: DesktopUpgrade }>()
 const emit = defineEmits<{ signedIn: [] }>()
 
 const LINKS = [
@@ -10,11 +12,19 @@ const LINKS = [
   { label: tt('Self-host the server'), url: 'https://github.com/xlsft/harness/tree/main/deploy' }
 ]
 
-const { server, managed, state, start, cancel } = useDesktopSignIn(() => props.error, () => emit('signedIn'))
+const { server, managed, state, start, cancel, upgrade, disconnected } = useDesktopSignIn(() => props.error, () => emit('signedIn'), props.incompatible)
 </script>
 
 <template>
-  <div class="flex h-svh flex-col bg-default px-5">
+  <DesktopUpgradeRequired
+    v-if="upgrade"
+    :upgrade="upgrade"
+    @disconnected="disconnected"
+  />
+  <div
+    v-else
+    class="flex h-svh flex-col bg-default px-5"
+  >
     <div class="flex flex-1 items-center justify-center">
       <div class="flex w-full max-w-[420px] flex-col gap-6">
         <div class="flex flex-col gap-4">

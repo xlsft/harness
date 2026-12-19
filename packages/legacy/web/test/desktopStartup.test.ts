@@ -165,3 +165,13 @@ it('waits for a ready store before taking queued links and monitoring the client
   wrapper.unmount()
   expect(unsubscribe).toHaveBeenCalledOnce()
 })
+
+it('does not start the sidecar or open queued links for an incompatible desktop', async () => {
+  const incompatible = { current: '1.0.0', minimum: '1.1.0', serverVersion: '1.2.0', saved: true }
+  vi.mocked(authStatus).mockResolvedValueOnce({ signed_in: false, incompatible })
+  const { startup } = mountRoot()
+  await flushPromises()
+  expect(startup?.state.value).toEqual({ phase: 'signin', incompatible })
+  expect(agentEndpoint).not.toHaveBeenCalled()
+  expect(startDeepLinks).not.toHaveBeenCalled()
+})

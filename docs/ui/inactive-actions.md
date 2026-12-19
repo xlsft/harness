@@ -45,7 +45,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 ## Related behavior across clients and services
 
 - [x] **Stale VS Code review count** — A new selection clears the old count immediately. Failed reads show Changes unavailable and ignore late reads. Verified in extension unit tests and the IDE build.
-- [ ] **Unknown SDK messages** — The [headless protocol](../protocol/headless.md) tells readers to skip unknown message types. The [TypeScript session](../../packages/legacy/sdk-ts/src/session.ts) forwards any object with a string type. Decide how to expose new message types to existing SDK consumers before changing delivery.
+- [ ] **Unknown SDK messages** — Desktop release compatibility is now checked separately. The headless TypeScript SDK still forwards unknown message types. Decide whether to change its event API independently.
 - [x] **Merged board stages** — An occupied stage cannot be removed. The editor disables removal and the server rejects the entire transaction if any omitted stage still has issues. Covered by board UI and server integration tests.
 
 ## Pending interaction decisions
@@ -185,3 +185,4 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Artifacts panel width** — The desktop catalog and browser share a resize handle with persistent widths. Narrow web layouts keep the overlay. Covered by the artifact page tests.
 - [x] **Embedded browser scrolling** — The browser socket combines queued wheel distances while Chromium is busy. It dispatches the first event immediately and separates clicks, positions and modifier changes. The surface updates reactive dimensions only on size changes and converts line and page input to CSS pixels. Covered by TestWheelBacklogPreservesInputOrder and browserSurface.test.ts.
 - [x] **SSH host selection** — The creation page owns the connection dialog after the environment menu closes. Saved names also open that dialog in Settings. Verified with session menu and host registration tests.
+- [x] **Desktop compatibility** — Release CI requires a version entry. The desktop shell checks the server minimum before sign-in and when reopening an account, offering Update and Disconnect. Older servers and the 1.0.2 entry allow all versions.

@@ -5,7 +5,16 @@ import { type SoundName, playSound } from '~/lib/sound'
 // the shell, which owns the harness-client sidecar, and can use native dialogs and Finder. In a browser
 // none of this exists and isDesktop() is false. Tauri modules load lazily so the web build does not need them.
 
+/** Desktop versions reported by the sidecar when the server requires an upgrade. */
+export interface DesktopUpgrade {
+  current: string
+  minimum: string
+  serverVersion: string
+  saved: boolean
+}
+
 export interface AuthStatus {
+  incompatible?: DesktopUpgrade
   signed_in: boolean
   email?: string
   name?: string
@@ -17,7 +26,7 @@ export interface AuthStatus {
 export type LoginEvent
   = | { event: 'code', verification_uri: string, user_code: string }
     | { event: 'signed_in', server: string, email: string }
-    | { event: 'error', message: string }
+    | { event: 'error', message: string, incompatible?: DesktopUpgrade }
 
 export interface Endpoint {
   url: string

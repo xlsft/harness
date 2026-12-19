@@ -4,17 +4,24 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { signInServer, takeAutoSignIn } from '~/lib/account/recent'
-import { cancelLogin, login, machineConfig, openExternal, type MachineConfig } from '~~/modules/platform/desktop'
+import { cancelLogin, login, logout, machineConfig, openExternal, type DesktopUpgrade, type MachineConfig } from '~~/modules/platform/desktop'
 import AppExternalLink from '~~/modules/platform/components/AppExternalLink.vue'
 import DesktopSignIn from '~/components/desktop/SignIn.vue'
 import { tt } from '~~/modules/locales/runtime'
 
 vi.mock('~~/modules/platform/desktop', () => ({
   login: vi.fn(),
+  logout: vi.fn(),
   cancelLogin: vi.fn(),
   machineConfig: vi.fn(),
   openExternal: vi.fn()
 }))
+
+const updater = vi.hoisted(() => ({
+  phase: { value: 'available' }, version: { value: '2.0.0' }, error: { value: '' }, unavailable: { value: '' },
+  check: vi.fn(), install: vi.fn()
+}))
+vi.mock('~/composables/platform/useAppUpdate', () => ({ useAppUpdate: () => updater }))
 
 const machine = { serverUrl: '', disableUpdates: false, updateMirrorUrl: '' }
 const code = { event: 'code', verification_uri: 'https://server/verify', user_code: 'ABCD-1234' } as const
@@ -37,10 +44,10 @@ afterEach(() => {
   localStorage.clear()
 })
 
-function mountSignIn(props: { error?: string } = {}) {
+function mountSignIn(props: { error?: string, incompatible?: DesktopUpgrade } = {}) {
   wrapper = mount(DesktopSignIn, {
     props,
-    global: { components: { AppExternalLink }, stubs: { UiWordmark: true, UiIcon: true }, mocks: { tt } }
+    global: { components: { AppExternalLink }, stubs: { UiWordmark: true, UiIcon: true, UiButton: { template: '<button><slot /></button>' } }, mocks: { tt } }
   })
   return wrapper
 }
@@ -178,4 +185,33 @@ describe('desktop sign-in', () => {
     expect(login).not.toHaveBeenCalled()
     expect(takeAutoSignIn()).toBe(true)
   })
+})
+
+const incompatible = { current: '1.0.0', minimum: '1.1.0', serverVersion: '1.2.0', saved: true }
+
+it('offers update and disconnect instead of reauthenticating an unsupported desktop', async () => {
+  mountSignIn({ incompatible })
+  await flushPromises()
+  expect(wrapper!.find('form').exists()).toBe(false)
+  for (const version of ['1.0.0', '1.1.0', '1.2.0']) expect(wrapper!.text()).toContain(version)
+  await wrapper!.get('button').trigger('click')
+  await flushPromises()
+  expect(updater.check).toHaveBeenCalledOnce()
+  expect(updater.install).toHaveBeenCalledOnce()
+  await wrapper!.findAll('button').find(item => item.text() === 'Disconnect')!.trigger('click')
+  await flushPromises()
+  expect(logout).toHaveBeenCalledOnce()
+  expect(wrapper!.find('form').exists()).toBe(true)
+})
+
+it('disconnecting a blocked new login does not revoke an unrelated saved device', async () => {
+  mountSignIn()
+  await flushPromises()
+  await wrapper!.get('form').trigger('submit')
+  vi.mocked(login).mock.calls[0]![1]({ event: 'error', message: 'Upgrade', incompatible: { ...incompatible, saved: false } })
+  await flushPromises()
+  await wrapper!.findAll('button').find(item => item.text() === 'Disconnect')!.trigger('click')
+  await flushPromises()
+  expect(logout).not.toHaveBeenCalled()
+  expect(wrapper!.find('form').exists()).toBe(true)
 })

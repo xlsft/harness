@@ -1,7 +1,7 @@
 import { onMounted, onScopeDispose, readonly, ref } from 'vue'
 import { errorText } from '~/lib/error'
 import { tt } from '~~/modules/locales/runtime'
-import { agentEndpoint, authStatus, guardQuit, isDesktop } from '~~/modules/platform/desktop'
+import { agentEndpoint, authStatus, guardQuit, isDesktop, type DesktopUpgrade } from '~~/modules/platform/desktop'
 import { useSidecarMonitor } from './useSidecarMonitor'
 
 /**
@@ -14,7 +14,7 @@ export function useDesktopStartup() {
   const sessions = useSessionStore()
   const { runningWork } = useRunningWork()
   const monitor = useSidecarMonitor(() => sessions.connectionLost)
-  const state = ref<{ phase: 'checking' | 'signin' | 'ready', error?: string }>({ phase: 'checking' })
+  const state = ref<{ phase: 'checking' | 'signin' | 'ready', error?: string, incompatible?: DesktopUpgrade }>({ phase: 'checking' })
   let disposed = false
   let connecting = false
   let stopLinks: (() => void) | undefined
@@ -28,7 +28,7 @@ export function useDesktopStartup() {
       const status = await authStatus()
       if (disposed) return
       if (!status.signed_in) {
-        state.value.phase = 'signin'
+        state.value = { phase: 'signin', incompatible: status.incompatible }
         return
       }
       sessions.account = { name: status.name ?? '', server: status.server ?? '', role: status.role ?? '' }

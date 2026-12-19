@@ -12,6 +12,8 @@ import (
 // Health is what the server says of itself at GET /api/health.
 type Health struct {
 	Version string
+	// MinimumVersions is the release compatibility table keyed by frontend platform.
+	MinimumVersions map[string]string
 	// WebURL is the web UI the server serves (its address plus the UI's path), "" when it serves none.
 	WebURL string
 }
@@ -35,14 +37,15 @@ func ReadServerHealth(ctx context.Context, client *http.Client, url string) Heal
 		return Health{}
 	}
 	var health struct {
-		Version string `json:"version"`
+		Version         string            `json:"version"`
+		MinimumVersions map[string]string `json:"minimumVersions"`
 		// The path of the web UI, "/" in the image; absent or "" when the server serves none.
 		Web string `json:"web"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&health); err != nil {
 		return Health{}
 	}
-	h := Health{Version: health.Version}
+	h := Health{Version: health.Version, MinimumVersions: health.MinimumVersions}
 	if strings.HasPrefix(health.Web, "/") && !strings.HasPrefix(health.Web, "//") {
 		h.WebURL = base + strings.TrimRight(health.Web, "/")
 	}

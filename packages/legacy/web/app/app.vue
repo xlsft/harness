@@ -59,6 +59,7 @@ if (web) {
     <DesktopSignIn
       v-if="desktopState?.phase === 'signin'"
       :error="desktopState.error"
+      :incompatible="desktopState.incompatible"
       @signed-in="desktop?.connect()"
     />
     <!-- The whole screen drags the window while the client is checked; the mark lets the drag through. -->

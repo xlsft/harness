@@ -166,6 +166,9 @@ func cmdLogin(ctx context.Context, args []string) int {
 		return fail(errors.New("usage: harness-client login [--json] <server-url>"))
 	}
 	url := strings.TrimRight(args[0], "/")
+	if asJSON && rejectDesktop(ctx, url, false) {
+		return 1
+	}
 	host, _ := os.Hostname()
 	svc := auth.NewConnectService(url, nil)
 	store := auth.DefaultStore(config.CredentialsFile())
@@ -220,6 +223,9 @@ func cmdWhoami(ctx context.Context, args []string) int {
 	asJSON := len(args) > 0 && args[0] == "--json"
 	m, err := manager()
 	if err == nil {
+		if asJSON && rejectDesktop(ctx, m.Credentials().Server, true) {
+			return 0
+		}
 		var me *auth.Me
 		if me, err = m.Me(ctx); err == nil && asJSON {
 			jsonLine(map[string]any{"signed_in": true, "server": m.Credentials().Server, "email": me.User.Email, "name": me.User.Name, "role": me.User.Role, "device": me.Device.Name})
