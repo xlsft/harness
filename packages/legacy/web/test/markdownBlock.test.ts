@@ -34,3 +34,21 @@ it('isolates equal initial text, keeps streaming updates in one cache and remoun
   expect(updated.props('parserOptions').rehype.plugins['rehype-math'].options.font).toBe('katex-sans')
   wrapper.unmount()
 })
+
+it('maps anchors on the renderer only after chat streaming ends', async () => {
+  const MDC = defineComponent({ template: '<slot :body="{}" :data="{}" />' })
+  const MDCRenderer = defineComponent({ props: ['components'], template: '<div />' })
+  const mathFont = ref<string>('computer-modern')
+  for (const [name, value] of Object.entries({ useId, computed, prepareMath, rehypeMath, useAppearance: () => ({ mathFont }) })) vi.stubGlobal(name, value)
+  const wrapper = mount(MarkdownBlock, {
+    props: { text: 'https://example.org', chat: true, streaming: true },
+    global: { components: { MDC, MDCRenderer } }
+  })
+  const renderer = wrapper.getComponent(MDCRenderer)
+  expect(renderer.props('components')).toBeUndefined()
+  await wrapper.setProps({ streaming: false })
+  expect(renderer.props('components')).toEqual({ a: 'prose-chat-link' })
+  await wrapper.setProps({ chat: false })
+  expect(renderer.props('components')).toBeUndefined()
+  wrapper.unmount()
+})

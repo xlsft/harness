@@ -1,0 +1,109 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount } from '@vue/test-utils'
+import { computed, ref, watch } from 'vue'
+import { afterEach, expect, it, vi } from 'vitest'
+import { create } from '@bufbuild/protobuf'
+import { ArtifactKind, ArtifactSchema } from '~/gen/harness/library/v1/artifacts_pb'
+import { PreviewLinkResponseSchema } from '~/gen/harness/agent/v1/agent_pb'
+import { resolveLink } from '~/lib/markdown/links'
+import ProseChatLink from '~/components/prose/ProseChatLink.vue'
+
+const links = { page: vi.fn(), image: vi.fn(), artifact: vi.fn(), thumbnail: vi.fn() }
+vi.mock('~/stores/links.store', () => ({ useLinksStore: () => links }))
+vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => ({ version: 1 }) }))
+vi.mock('~/composables/session/useSessionLinks', () => ({ httpLink: (href: string) => /^https?:/.test(href) ? href : '' }))
+
+afterEach(() => {
+  vi.resetAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it.each([
+  ['github.com/org/repo/pull/42/files', 'PR #42'],
+  ['github.com/org/repo/issues/3', 'Issue #3'],
+  ['github.com/org/repo/actions/runs/12', 'Actions #12'],
+  ['gitlab.com/group/sub/repo/-/merge_requests/7', 'MR !7'],
+  ['gitlab.example.org/team/repo/-/pipelines/2', 'Pipeline #2'],
+  ['gitlab.com/a/b/-/commit/123456789abc', '1234567'],
+  ['linear.app/team/issue/WEB-5/title', 'Linear WEB-5'],
+  ['company.atlassian.net/browse/PRJ-3', 'Jira PRJ-3'],
+  ['company.youtrack.cloud/issue/UI-4', 'YouTrack UI-4'],
+  ['github.com.other.org/org/repo/pull/42', undefined]
+])('classifies %s', (path, badge) => {
+  expect(resolveLink(new URL('https://' + path)).badge).toBe(badge)
+})
+
+function mountLink(href: string) {
+  const kind = ref<string>('light')
+  const openLink = vi.fn()
+  for (const [name, value] of Object.entries({ computed, ref, watch, useAppearance: () => ({ kind }), useSessionLinks: () => openLink })) vi.stubGlobal(name, value)
+  const wrapper = mount(ProseChatLink, {
+    props: { href },
+    slots: { default: 'Original' },
+    global: {
+      stubs: {
+        UTooltip: { name: 'UTooltip', template: '<div><slot /><slot name="content" /></div>' },
+        UiIcon: { props: ['name'], template: '<i :data-icon="name"/>' },
+        ProseA: { template: '<a><slot /></a>' }
+      }
+    }
+  })
+  return { wrapper, kind, openLink }
+}
+
+it('switches service artwork with the app theme and preserves click handling', async () => {
+  const href = 'https://github.com/org/repo/pull/42'
+  const { wrapper, kind, openLink } = mountLink(href)
+  const light = wrapper.get('img').attributes('src')
+  kind.value = 'dark'
+  await flushPromises()
+  expect(wrapper.get('img').attributes('src')).not.toBe(light)
+  expect(wrapper.get('a').text()).toContain('PR #42')
+  await wrapper.get('a').trigger('click')
+  expect(openLink).toHaveBeenCalledWith(expect.anything(), href)
+  wrapper.unmount()
+})
+
+it('loads the image only on open and falls back when the favicon fails', async () => {
+  links.page.mockResolvedValue(create(PreviewLinkResponseSchema, { title: 'Title', description: 'Summary', iconDataUrl: 'icon', imageUrl: 'https://example.org/card' }))
+  links.image.mockResolvedValue(create(PreviewLinkResponseSchema, { imageDataUrl: 'card' }))
+  const { wrapper } = mountLink('https://example.org')
+  await flushPromises()
+  expect(wrapper.get('a').text()).toBe('Title')
+  expect(wrapper.text()).toContain('Summary')
+  await wrapper.get('img').trigger('error')
+  expect(wrapper.get('i').attributes('data-icon')).toBe('link')
+  expect(links.image).not.toHaveBeenCalled()
+  wrapper.getComponent({ name: 'UTooltip' }).vm.$emit('update:open', true)
+  await flushPromises()
+  expect(wrapper.get('img').attributes('src')).toBe('card')
+  wrapper.unmount()
+})
+
+it.each([
+  [ArtifactKind.MARKDOWN, 'doc'], [ArtifactKind.PAGE, 'page'], [ArtifactKind.PDF, 'slides'],
+  [ArtifactKind.FILE, 'file'], [ArtifactKind.IMAGE, 'image'], [ArtifactKind.TEXT, 'file']
+] as const)('uses catalog artwork for artifact kind %s', async (kind, icon) => {
+  links.artifact.mockResolvedValue(create(ArtifactSchema, { id: 'art_doc', title: 'Preview', kind }))
+  const { wrapper } = mountLink('https://server.test/artifact/art_doc')
+  await flushPromises()
+  expect(links.artifact).toHaveBeenCalledWith('art_doc')
+  expect(links.page).not.toHaveBeenCalled()
+  expect(wrapper.get('i').attributes('data-icon')).toBe(icon)
+  expect(wrapper.get('a').text()).toContain('Preview')
+  wrapper.unmount()
+})
+
+it('discards late metadata after a change of destination', async () => {
+  const pending = Promise.withResolvers<unknown>()
+  links.page.mockReturnValueOnce(pending.promise).mockRejectedValueOnce(new Error('offline'))
+  const { wrapper } = mountLink('https://first.test')
+  await wrapper.setProps({ href: 'https://second.test' })
+  pending.resolve(create(PreviewLinkResponseSchema, { title: 'Old' }))
+  await flushPromises()
+  expect(wrapper.get('a').text()).toBe('Original')
+  await wrapper.setProps({ href: '#local' })
+  expect(wrapper.find('i').exists()).toBe(false)
+  expect(links.page).toHaveBeenCalledTimes(2)
+  wrapper.unmount()
+})

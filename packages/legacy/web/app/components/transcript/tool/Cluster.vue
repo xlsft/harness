@@ -140,6 +140,7 @@ const time = computed(() => {
             class="border-t border-default bg-surface px-3 py-2 text-[13px]"
           >
             <MarkdownBlock
+              chat
               :text="e.text"
               :class="e.thinking && 'whitespace-pre-wrap wrap-anywhere'"
             />

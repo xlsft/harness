@@ -113,6 +113,7 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
           >
             <MarkdownBlock
               v-if="m.text || m.id === chat.streamingId"
+              chat
               :text="m.text"
               :streaming="m.id === chat.streamingId"
             />

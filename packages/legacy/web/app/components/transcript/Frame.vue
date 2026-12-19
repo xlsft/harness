@@ -135,6 +135,7 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
           />
           <MarkdownBlock
             v-else-if="b.kind === 'text'"
+            chat
             :text="b.text"
             :streaming="b.streaming"
           />
@@ -175,6 +176,7 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
                 />
                 <MarkdownBlock
                   v-else
+                  chat
                   :text="blk.text"
                   :streaming="b.item.streaming && i === b.item.blocks.length - 1"
                 />

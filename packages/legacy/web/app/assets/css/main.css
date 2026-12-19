@@ -387,7 +387,7 @@
     color: var(--color-strong);
   }
 
-  & a {
+  & a:not([data-chat-link]) {
     color: var(--color-accent);
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -398,7 +398,7 @@
   }
 
   /* Images (ProseImg): never wider than the column or taller than a glance. */
-  & img {
+  & img:not([data-favicon]) {
     display: block;
     max-width: min(100%, 640px);
     max-height: 420px;

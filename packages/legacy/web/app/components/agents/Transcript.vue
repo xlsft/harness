@@ -36,7 +36,10 @@ defineProps<{ items: SubagentTranscriptItem[], error: string }>()
         class="border-l-2 pl-2"
         :class="it.kind === SubagentTranscriptItem_Kind.USER ? 'border-line text-muted' : 'border-accent'"
       >
-        <MarkdownBlock :text="it.text" />
+        <MarkdownBlock
+          chat
+          :text="it.text"
+        />
       </div>
     </template>
   </div>
