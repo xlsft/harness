@@ -37,6 +37,7 @@ export function useScheduleList() {
     return proxyRefs({
       error, notice, busy: writes.pending, loading: history.pending,
       load, refresh,
+      enable: () => change(() => schedules.enable()),
       trust: (id: string) => change(() => schedules.trust(id)),
       remove: (id: string) => change(() => schedules.remove(id)),
       rotateWebhook: (id: string) => change(() => schedules.rotateWebhook(id)),

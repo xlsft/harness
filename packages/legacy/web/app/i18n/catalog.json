@@ -379,6 +379,7 @@
   "Auto-fix wakes per hour",
   "Autocompact buffer",
   "Automatic",
+  "Automatic runs are disabled. You can still view run history.",
   "Automatically compact at this share of the model's context window. Applies to sessions opened from then on, including their subagents.",
   "Back",
   "Back to import sources",

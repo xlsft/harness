@@ -21,7 +21,7 @@ export const useScheduleStore = defineStore('schedule', () => {
   const environment = useEnvironmentStore()
   const machines = useHostsStore()
   const agent = () => client().rpc(AgentService)
-  const state = { list: 0, runs: 0, choices: 0, enabled: false }
+  const state = { list: 0, runs: 0, choices: 0 }
   const data = shallowRef<ScheduleList>()
   const folders = shallowRef<RecentFolder[]>([])
   const hosts = shallowRef<HostView[]>([])
@@ -33,10 +33,6 @@ export const useScheduleStore = defineStore('schedule', () => {
     const next = await agent().listSchedules({})
     if (id !== state.list) return
     data.value = next
-    if (!next.enabled && !state.enabled) {
-      state.enabled = true
-      await preferences.update({ schedulesEnabled: true })
-    }
     if (id === state.list && openRuns.value) await methods.loadRuns(openRuns.value)
   })
 
@@ -45,6 +41,9 @@ export const useScheduleStore = defineStore('schedule', () => {
   }
 
   const methods = {
+    async enable() {
+      if (data.value && !data.value.enabled) await preferences.update({ schedulesEnabled: true })
+    },
     async load(options: { force?: boolean } = {}) {
       if (connected.value) await schedules.read(options)
     },
@@ -100,7 +99,6 @@ export const useScheduleStore = defineStore('schedule', () => {
     schedules.invalidate()
     state.runs++
     state.choices++
-    state.enabled = false
     data.value = undefined
     folders.value = []
     hosts.value = []

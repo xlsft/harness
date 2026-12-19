@@ -145,3 +145,18 @@ it('warns webhook callers and rotates only after entering the schedule name', as
   expect(rotate).toHaveBeenCalledExactlyOnceWith({ id: schedule!.id })
   expect(wrapper.text()).not.toContain(schedule!.trigger!.webhookUrl)
 })
+
+it('leaves automatic runs disabled on refresh while history remains accessible', async () => {
+  const { wrapper, session, button } = await setup()
+  const client = session.transport!
+  await client.updateUserPreferences({ schedulesEnabled: false })
+  const update = vi.spyOn(client, 'updateUserPreferences')
+  await useScheduleStore().load({ force: true })
+  await flushPromises()
+  expect(button('History').element.disabled).toBe(false)
+  expect(update).not.toHaveBeenCalled()
+  await wrapper.findAll('button').find(item => item.text() === 'Enable')!.trigger('click')
+  await flushPromises()
+  expect(update).toHaveBeenCalledExactlyOnceWith({ schedulesEnabled: true })
+  expect(wrapper.text()).not.toContain('Automatic runs are disabled')
+})

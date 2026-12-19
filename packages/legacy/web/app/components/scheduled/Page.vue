@@ -71,6 +71,21 @@ await ready
     </p>
 
     <UiNotice
+      v-if="data && !data.enabled"
+      variant="info"
+    >
+      <div class="flex flex-wrap items-center gap-3">
+        <span>{{ tt('Automatic runs are disabled. You can still view run history.') }}</span>
+        <UiButton
+          size="md"
+          :disabled="actions.busy"
+          @click="actions.enable"
+        >
+          {{ tt('Enable') }}
+        </UiButton>
+      </div>
+    </UiNotice>
+    <UiNotice
       v-if="actions.error"
       variant="error"
     >
