@@ -277,6 +277,60 @@
   color: var(--color-text);
 }
 
+@utility effort-track {
+  --thumb: --spacing(9);
+  height: var(--thumb);
+}
+
+@utility effort-range {
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--thumb);
+    height: var(--thumb);
+    background: var(--color-strong);
+  }
+
+  &::-moz-range-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 0;
+    border-radius: 0;
+    background: var(--color-strong);
+  }
+}
+
+@utility effort-flow {
+  container-type: inline-size;
+  background: linear-gradient(to right, var(--color-accent) 36%, oklch(from var(--color-accent) l c calc(h + 24)) 89%);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 -20%;
+    background: radial-gradient(ellipse 30% 360% at 64% 28%, rgb(255 255 255 / 36%), transparent);
+    animation: effort-glow 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes effort-glow {
+  from { transform: translateX(-7%); }
+  to { transform: translateX(7%); }
+}
+
+@utility effort-particle {
+  aspect-ratio: 1;
+  animation: effort-drift linear infinite;
+}
+
+@keyframes effort-drift {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: .7; }
+  30% { transform: translate(30cqw, 3px); opacity: .45; }
+  70% { transform: translate(70cqw, -3px); opacity: .9; }
+  92% { opacity: .65; }
+  100% { transform: translate(100cqw, 0); opacity: 0; }
+}
+
 /* Streaming text and shell output share a cursor that follows the surrounding type size. */
 @keyframes h-blink {
   50% {

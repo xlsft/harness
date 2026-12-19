@@ -7,6 +7,7 @@ import { AcpModeSchema } from '~/gen/harness/agent/v1/acp_pb'
 import { MODES } from '~/utils/composer'
 import ComposerEffort from '~/components/composer/Effort.vue'
 import ComposerModels from '~/components/composer/Models.vue'
+import UiPicker from '../modules/ui/components/overlay/picker/Picker.vue'
 import UiInput from '../modules/ui/components/form/input/Input.vue'
 import UiMenu from '../modules/ui/components/overlay/menu/Menu.vue'
 import UiMenuItem from '../modules/ui/components/overlay/menu-item/MenuItem.vue'
@@ -196,11 +197,10 @@ it('uses the active engine’s mode list and closes the picker after a selection
   wrapper = mount(ComposerSessionControls, {
     props: { model: 'm', label: 'Model', efforts: [{ id: 'low', label: 'Low' }, { id: 'high', label: 'High' }], effort: 'low', recommended: 'high', mode: 'auto' },
     global: {
-      components: { ComposerEffort, UiMenu, UiMenuItem },
+      components: { ComposerEffort, UiPicker, UiMenu, UiMenuItem },
       mocks: { tt },
       stubs: {
         ComposerModels: true,
-        UiLevelSlider: true,
         UiIcon: true,
         UPopover: {
           props: ['open'],
@@ -211,12 +211,20 @@ it('uses the active engine’s mode list and closes the picker after a selection
     }
   })
   await wrapper.get('button[aria-label="Effort"]').trigger('click')
-  expect(wrapper.get('[aria-checked="true"]').text()).toBe('Low')
-  const high = wrapper.get('[role="menuitemradio"][aria-checked="false"]')
-  expect(high.text()).toContain('Recommended')
-  await high.trigger('click')
+  const range = wrapper.get('input[type="range"]')
+  expect(range.attributes('aria-valuetext')).toBe('Low')
+  await range.setValue('1')
   expect(wrapper.emitted('update:effort')).toEqual([['high']])
-  expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+  await wrapper.setProps({ effort: 'high' })
+  expect(range.attributes('aria-valuetext')).toBe('High · Recommended')
+  expect(wrapper.find('.effort-flow').exists()).toBe(true)
+  await wrapper.setProps({ efforts: [{ id: 'high', label: 'High' }, { id: 'deep', label: 'Deep' }] })
+  expect(wrapper.find('.effort-flow').exists()).toBe(false)
+  await wrapper.setProps({ effort: 'deep' })
+  expect(wrapper.find('.effort-flow').exists()).toBe(true)
+  await wrapper.setProps({ efforts: [{ id: 'deep', label: 'Deep' }] })
+  expect(range.attributes('disabled')).toBeDefined()
+  expect(wrapper.find('.effort-flow').exists()).toBe(false)
   await wrapper.get('button[aria-label="Permission mode"]').trigger('click')
   expect(wrapper.get('[aria-checked="true"]').text()).toContain('Auto')
   await wrapper.get('[role="menuitemradio"]').trigger('click')
