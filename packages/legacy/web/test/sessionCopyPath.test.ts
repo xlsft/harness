@@ -131,6 +131,8 @@ it('requires a distinct second activation to delete a session from the visible m
     }
   })
   try {
+    expect(wrapper.text()).not.toContain('Copy path')
+    expect(wrapper.text()).not.toContain('Show in Finder')
     Object.defineProperty(wrapper.get('button').element, 'offsetParent', { value: document.body })
     await wrapper.setProps({ open: true })
     const press = (options: KeyboardEventInit = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ...options }))

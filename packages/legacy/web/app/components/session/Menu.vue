@@ -20,7 +20,7 @@ const { commands, openTargets, exportTargets } = useSessionCommands(props, () =>
     v-model:open="open"
     kind="session"
     :label="session.meta.title"
-    :folder="!session.meta.remote && !sub ? session.meta.cwd : undefined"
+    :folder="!session.meta.remote && !sub && !session.meta.noFolder && session.meta.cwd.trim() ? session.meta.cwd : undefined"
     :commands="commands"
   >
     <template #leading="{ run }">
