@@ -40,7 +40,7 @@ function setup(images: MockImagesApi, device?: { imageModel: string }) {
       components: { SettingsProviderRemove, SettingsModelsResults, SettingsAddButton, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, UiButton, UiField, UiInput },
       mocks: { tt },
       stubs: {
-        SettingsImagesProviders: { props: ['groups'], template: '<div><div v-for="group in groups" :key="group.key"><slot :group="group" /></div></div>' },
+        SettingsImagesProviders: { name: 'SettingsImagesProviders', props: ['groups'], template: '<div><div v-for="group in groups" :key="group.key"><slot :group="group" /></div></div>' },
         UiModal: { template: '<div role="dialog"><slot /></div>' },
         UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' },
         UiSettingsRow: { template: '<div><slot /></div>' }, UiIcon: true, UiSelect: true,
@@ -154,6 +154,21 @@ it('discards the previous creation draft and omits access roles for personal pro
   expect(add).toHaveBeenCalledExactlyOnceWith({
     providerId: 'gemini', upstreamModel: 'mine', name: undefined, roles: undefined, pricing: { perImage: 0, input: 0, output: 0 }
   })
+})
+
+it('keeps separate names and groups for two removed providers', async () => {
+  const images = new MockImagesApi()
+  const catalog = await images.settings()
+  for (const name of ['North', 'South']) {
+    catalog.models.push({ ...catalog.models[0]!, id: name, providerId: name, providerName: name })
+  }
+  vi.spyOn(images, 'settings').mockResolvedValue(catalog)
+  const { wrapper } = setup(images)
+  await flushPromises()
+  expect(wrapper.getComponent({ name: 'SettingsImagesProviders' }).props('groups')).toEqual(expect.arrayContaining([
+    expect.objectContaining({ key: 'North', name: 'North', models: [expect.objectContaining({ id: 'North' })] }),
+    expect.objectContaining({ key: 'South', name: 'South', models: [expect.objectContaining({ id: 'South' })] })
+  ]))
 })
 
 it('keeps a single price editor across providers including rows whose provider was removed', async () => {

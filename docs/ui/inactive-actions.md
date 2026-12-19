@@ -164,7 +164,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 
 ## Settings and editor state
 
-- [ ] **Removed image providers** — Models from multiple removed providers share the first provider’s heading. Decide whether to separate them or give them one common label.
+- [x] **Removed image providers** — Separate missing providers by provider ID and retain each recorded name. Verified by imageModels.test.ts.
 - [x] **Effective update channel** — Show the release channel in the policy summary using the editor labels. Covered by policy.test.ts.
 - [x] **User creation after losing write access** — Discard creation and reset drafts, confirmations and revealed passwords on permission loss. Ignore delayed credentials even after access returns. Covered by userServer.test.ts.
 - [x] **Schedule edits during save** — Make form controls inert and reject dismissal, including Escape and backdrop clicks, until saving finishes. Verified by scheduledModal.test.ts.
