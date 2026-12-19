@@ -41,7 +41,10 @@ const share = (i: number) => last.value > 0 ? i / last.value : 0
         :key="l.id"
         aria-hidden="true"
         class="absolute top-1/2 w-px -translate-x-1/2 -translate-y-1/2"
-        :class="[i < index ? 'bg-black/45' : 'bg-(--color-dimmed)', l.id === recommended ? 'h-2.5' : 'h-1.5']"
+        :class="[
+          i < index ? 'bg-on-accent' : 'bg-strong',
+          l.id === recommended ? 'h-2.5 opacity-90' : 'h-1.5 opacity-45'
+        ]"
         :style="{ left: `calc((100% - 14px) * ${share(i)} + 7px)` }"
       />
       <span

@@ -11,12 +11,16 @@ it('maps the native range to the caller’s order and marks the preferred choice
     props: { levels, modelValue: 'a', recommended: 'a', label: 'Quality' }, global
   })
   const range = wrapper.get('input[type="range"]')
+  const ticks = wrapper.findAll('span.w-px')
+  expect(ticks[0]!.classes()).toEqual(expect.arrayContaining(['bg-on-accent', 'opacity-45']))
+  expect(ticks[1]!.classes()).toEqual(expect.arrayContaining(['bg-strong', 'opacity-90']))
   expect(range.attributes('aria-label')).toBe('Quality')
   expect(range.attributes('aria-valuetext')).toBe('Second · Recommended')
   expect((range.element as HTMLInputElement).value).toBe('1')
   await range.setValue('0')
   expect(wrapper.emitted('update:modelValue')).toEqual([['b']])
   await wrapper.setProps({ modelValue: 'b' })
+  expect(ticks[0]!.classes()).toContain('bg-strong')
   expect(range.attributes('aria-valuetext')).toBe('First')
 })
 
