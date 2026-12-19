@@ -64,7 +64,7 @@ it('keeps the newest range when older usage reads finish or fail late', async ()
   wrapper.unmount()
 })
 
-it('keeps a more recent Everyone list when the initial picker read arrives late', async () => {
+it('keeps the full picker directory when a shorter Everyone report has no activity', async () => {
   const api = new MockUsageApi(true)
   const result = await api.getUsage()
   const picker = Promise.withResolvers<typeof result>()
@@ -76,7 +76,7 @@ it('keeps a more recent Everyone list when the initial picker read arrives late'
   expect(getUsage).toHaveBeenCalledTimes(2)
   picker.resolve(result)
   await flushPromises()
-  expect(scope.props('options')).toHaveLength(2)
+  expect(scope.props('options')).toHaveLength(2 + result.users.length)
   wrapper.unmount()
 })
 

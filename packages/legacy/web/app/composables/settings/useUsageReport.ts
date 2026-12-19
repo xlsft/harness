@@ -77,7 +77,7 @@ export function useUsageReport() {
       const result = await readReport(selected, days)
       if (!current) return
       snapshot.value = result
-      if (selected === 'all') knownUsers.value = result.users
+      if (selected === 'all' && days === USAGE_DIRECTORY_DAYS) knownUsers.value = result.users
       error.value = ''
     } catch (cause) {
       if (current) error.value = errorText(cause)
