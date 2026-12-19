@@ -1550,6 +1550,7 @@
   "Not available here",
   "Not available now",
   "Not available on this machine: {0}. Commands run with your full rights.",
+  "Not connected",
   "Not connected on this server yet",
   "Not connected on this server; your own bot works without it",
   "Not connected on this server. An admin connects it under Chat apps.",

@@ -7,14 +7,14 @@ import { isDesktop, onDeepLinks, takeDeepLinks } from '~~/modules/platform/deskt
 /** The draft the last `new` link left, until the new-session screen takes it. */
 export const useLinkDraft = () => useState<LinkDraft | null>('link-draft', () => null)
 
-let started = false
-
-/** Follows links from now on, and takes those that came before. Once per page load. */
+/** @returns A disposer for the current desktop root, including a pending listener registration. */
 export function startDeepLinks() {
-  if (started || !isDesktop()) return
-  started = true
+  if (!isDesktop()) return
+  let active = true
+  let stop: (() => void) | undefined
   const draft = useLinkDraft()
   async function take() {
+    if (!active) return
     let links
     try {
       links = await takeDeepLinks()
@@ -23,11 +23,24 @@ export function startDeepLinks() {
     }
     // Several at once (rare): the last one decides where the UI ends up.
     const link = links.at(-1)
-    if (!link) return
+    if (!active || !link) return
     const d = linkDraft(link)
     if (d) draft.value = d
     await navigateTo(deepLinkRoute(link))
   }
-  void onDeepLinks(() => void take())
-  void take()
+  async function listen() {
+    try {
+      const unsubscribe = await onDeepLinks(() => void take())
+      if (!active) return unsubscribe()
+      stop = unsubscribe
+    } catch {
+      // Older shells can still supply the links queued during startup.
+    }
+    await take()
+  }
+  void listen()
+  return () => {
+    active = false
+    stop?.()
+  }
 }

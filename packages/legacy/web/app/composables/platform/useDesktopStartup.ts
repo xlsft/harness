@@ -1,4 +1,6 @@
 import { onMounted, onScopeDispose, readonly, ref } from 'vue'
+import { errorText } from '~/lib/error'
+import { tt } from '~~/modules/locales/runtime'
 import { agentEndpoint, authStatus, guardQuit, isDesktop } from '~~/modules/platform/desktop'
 import { useSidecarMonitor } from './useSidecarMonitor'
 
@@ -15,12 +17,13 @@ export function useDesktopStartup() {
   const state = ref<{ phase: 'checking' | 'signin' | 'ready', error?: string }>({ phase: 'checking' })
   let disposed = false
   let connecting = false
+  let stopLinks: (() => void) | undefined
   let stopQuitGuard: (() => void) | undefined
 
   async function connect() {
     if (disposed || connecting) return
     connecting = true
-    state.value.phase = 'checking'
+    state.value = { phase: 'checking' }
     try {
       const status = await authStatus()
       if (disposed) return
@@ -33,12 +36,16 @@ export function useDesktopStartup() {
       if (disposed) return
       await sessions.connect(endpoint.url, endpoint.token)
       if (disposed) return
+      if (!sessions.ready) {
+        state.value = { phase: 'signin', error: sessions.error || tt('Not connected') }
+        return
+      }
       monitor(endpoint.url)
       state.value.phase = 'ready'
       // The shell queues links until the signed-in client can handle them.
-      startDeepLinks()
+      stopLinks ??= startDeepLinks()
     } catch (error) {
-      if (!disposed) state.value = { phase: 'signin', error: error instanceof Error ? error.message : String(error) }
+      if (!disposed) state.value = { phase: 'signin', error: errorText(error) }
     } finally {
       connecting = false
     }
@@ -53,6 +60,7 @@ export function useDesktopStartup() {
   onMounted(connect)
   onScopeDispose(() => {
     disposed = true
+    stopLinks?.()
     stopQuitGuard?.()
   })
 
