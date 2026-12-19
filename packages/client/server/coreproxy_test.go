@@ -10,6 +10,10 @@ import (
 	"testing"
 
 	"github.com/xlsft/harness/packages/client/bootstrap"
+	commonv1 "github.com/xlsft/harness/packages/client/gen/harness/common/v1"
+	syncv1 "github.com/xlsft/harness/packages/client/gen/harness/sync/v1"
+	"github.com/xlsft/harness/packages/client/syncclient"
+	"github.com/xlsft/harness/packages/client/syncclient/synctest"
 )
 
 type proxyTokens struct {
@@ -200,6 +204,49 @@ func TestCoreProxyRejectsUnrelatedSyncDocuments(t *testing.T) {
 		mux.ServeHTTP(rec, req)
 		if rec.Code != http.StatusForbidden {
 			t.Errorf("%s %s: %d %s", sample.method, sample.body, rec.Code, rec.Body)
+		}
+	}
+}
+
+func TestStyleProxyRoundTrip(t *testing.T) {
+	core := synctest.New().Start()
+	defer core.Close()
+	proxy := &CoreProxy{URL: core.URL, HTTP: core.Client(), Tokens: &proxyTokens{token: "hat_test"}}
+	mux := http.NewServeMux()
+	proxy.register(mux)
+	local := httptest.NewServer(mux)
+	defer local.Close()
+	api := syncclient.NewClient(local.URL, local.Client(), nil)
+	ctx := t.Context()
+	zero := int64(0)
+	for _, scope := range []commonv1.Scope{commonv1.Scope_SCOPE_USER, commonv1.Scope_SCOPE_ORG} {
+		kind := syncv1.DocumentKind_DOCUMENT_KIND_OUTPUT_STYLE
+		req := &syncv1.PutDocumentRequest{Ref: &syncv1.DocumentRef{Scope: scope, Kind: kind, Key: "Review"}, BaseVersion: &zero, Content: "Explain tradeoffs."}
+		saved, err := api.PutDocument(ctx, req)
+		if err != nil || saved.GetDocument().GetVersion() == 0 {
+			t.Fatalf("create: %v %v", saved, err)
+		}
+		duplicate, err := api.PutDocument(ctx, req)
+		if err != nil || duplicate.GetConflict() == nil {
+			t.Fatalf("duplicate: %v %v", duplicate, err)
+		}
+		page, err := api.ListChanges(ctx, &syncv1.ListChangesRequest{Kinds: []syncv1.DocumentKind{kind}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc := saved.GetDocument()
+		found := false
+		for _, entry := range page.GetChanges() {
+			if entry.GetDocument().GetId() == doc.Id {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("missing %v in %v", doc, page)
+		}
+		deleted, err := api.DeleteDocument(ctx, &syncv1.DeleteDocumentRequest{Id: doc.Id, BaseVersion: &doc.Version})
+		if err != nil || deleted.GetTombstone().GetId() != doc.Id {
+			t.Fatalf("delete: %v %v", deleted, err)
 		}
 	}
 }
