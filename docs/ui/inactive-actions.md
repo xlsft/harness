@@ -1,6 +1,6 @@
 # UI actions and related product decisions
 
-Reviewed on 15 December 2026. This list tracks open questions from the Nuxt UI and TypeScript review. The review traced controls in `packages/legacy/web/app/components` and `packages/legacy/web/app/pages` through their callers, events and handlers. The steps below are reproduction instructions based on source inspection. They have not been run in a browser.
+Reviewed on 15 December 2026 and updated on 19 December 2026. This list tracks decisions from the Nuxt UI and TypeScript review. The review traced controls in `packages/legacy/web/app/components` and `packages/legacy/web/app/pages` through their callers, events and handlers. The steps below are reproduction instructions based on source inspection. They have not been run in a browser.
 
 The UI entries cover enabled controls reachable through the application. Disabled previews, already selected choices and unused component variants are excluded. Check off each entry after verifying the affected path.
 
@@ -48,7 +48,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Unknown SDK messages** — Preserve forward delivery of new event types in the headless SDK without changing its public API. Desktop compatibility remains versioned separately. Covered by sdk.test.ts.
 - [x] **Merged board stages** — An occupied stage cannot be removed. The editor disables removal and the server rejects the entire transaction if any omitted stage still has issues. Covered by board UI and server integration tests.
 
-## Pending interaction decisions
+## Interaction decisions
 
 - [x] **Attachments on a remote host** — Read files before queuing, ask the host to defer the first turn and deliver through the normal session channel with a stable ID. Keep the form open until delivery.
 - [x] **Worktree retry** — Keep the draft on creation failure and offer an explicit in-place action. Reading attachments never changes checkout and navigation retries use the existing session.
@@ -112,7 +112,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Rapid sandbox changes** — Lock the sandbox controls during a write and recover from a rejected update. Covered by settings/session.test.ts.
 - [x] **Audit export on server change** — Discard results for a previous server before downloading. Covered by auditLog.test.ts.
 - [x] **Import consent after changing the source** — Reset secret consent on each scan and when the selection of sensitive items changes. Covered by importOptions.test.ts.
-- [ ] **Server release recommendations** — [About](../../packages/legacy/web/app/components/settings/about/Frame.vue) compares the server to the latest stable release. Desktop updates follow a managed channel and version cap. Decide whether those limits should apply to server recommendations too.
+- [x] **Server release recommendations** — Keep the stable server release advisory independent of desktop channel and version limits. Verified in useAboutVersions.ts and the separate update controls.
 - [x] **Unsaved group limits** — Refresh untouched fields and preserve dirty daily and monthly limits. Covered by quota.test.ts.
 - [x] **Price input constraints** — Validate model and image rates using the same nonnegative decimal parser as balance estimates. Preserve empty cache rates, zero amounts and explicit clearing. Covered by providerPricing.test.ts and imageModels.test.ts.
 - [x] **First side chat draft** — Transfer pending text once when the first tab is selected or created by model, effort, quote or send. Keep quotes separate. Covered by sidechat.test.ts.
@@ -137,12 +137,12 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Failed search sources** — Show each failure as a keyboard-accessible retry row and retain results from other sources. Covered by searchModal.test.ts.
 
 - [x] **Managed desktop server** — Wait for the machine policy before accepting manual input or login. Older shells without policy support unlock the form. Covered by desktopSignIn.test.ts.
-- [ ] **Environment recovery** — The [environment editor](../../packages/legacy/web/app/composables/environment/useEnvironmentForm.ts) isolates each connection. Decide whether to offer recovery of unsaved variables when returning to the same workspace.
+- [x] **Environment recovery** — Keep environment variables in the current editor only. Never cache unsaved secrets for a later workspace or connection. Checked useEnvironmentForm.ts and environmentModal.test.ts.
 - [x] **Saved issue views** — Retain extra filters across edits, display each as a removable chip, and require a separate confirmation to delete a view.
-- [ ] **Issue drafts after reconnect** — The [session draft](../../packages/legacy/web/app/composables/session/useSessionDraft.ts) keeps prompt and folder edits and drops the previous server's branch and backlink. Decide whether to offer a fresh issue lookup.
+- [x] **Issue drafts after reconnect** — Preserve local prompt and folder edits. Issue linking requires reopening the issue in the current project because the same ID can refer to a different issue. Covered by sessionDraft.test.ts.
 - [x] **Extension drafts on reconnect** — Reset the folder, sheets and editors before loading the next machine. Covered by extensions.page.test.ts.
 - [x] **Plugin status colors** — Use the same status resolver in the list and detail. Both unreadable and modified installations are blocked, with separate labels and the existing red list tone. Covered by extensions.detail.test.ts.
-- [ ] **Rewind before a tool starts** — A tool-only message has no transcript position before its first call starts. [Assistant messages](../../packages/legacy/web/app/lib/session/transcript/assistant.ts) keep this unpositioned owner on rewind. Confirm whether the protocol allows that sequence before adding a position marker.
+- [x] **Rewind before a tool starts** — The live Go server runs Rewind through Driver.Exclusive and Agent.Rewind rejects a busy turn. Keep the existing replay behavior for unpositioned tool owners. The checkpoint replay test covers partially started groups.
 - [x] **Generated passwords** — Serialize generation across user creation and resets. Require dismissing the current one-time credential before generating the next. Covered by userServer.test.ts.
 - [x] **Telegram editor** — Clear unsaved tokens on cancel and require a typed bot or team name before disconnecting personal and shared chat apps.
 - [x] **Attachment edits during export** — Keep edits and discard an outdated result after undo, text or drawing changes. Covered by attachmentEditor.test.ts.
@@ -206,4 +206,4 @@ Read and Bash contributed 7,672,508 and 3,905,846 of 14,097,294 text characters 
 
 - [x] **False LaTeX rendering** — Treat ordinary parentheses, square brackets, prices and shell variables as text. Preserve explicit math markup, code spans and fences. Covered by markdownMath.test.ts and markdownBlock.test.ts.
 
-- [x] **Absolute paths in chat** — Match the complete first token against the client command syntax. Paths stay plain in the composer, queue and transcript. Covered by composerSuggestion.test.ts and userMessageAttachments.test.ts.
+- [x] **Absolute paths in chat** — Match the complete first token against the client command syntax. Require exact membership in the active session command catalog before styling a message, including single-segment paths like `/tmp`. Paths stay plain in the composer, queue and transcript. Covered by composerSuggestion.test.ts and userMessageAttachments.test.ts.
