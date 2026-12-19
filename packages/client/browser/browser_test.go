@@ -427,6 +427,29 @@ func TestLiveBrowser(t *testing.T) {
 			}
 			time.Sleep(100 * time.Millisecond)
 		}
+		// A wheel burst larger than the socket queue must reach Chromium in full.
+		if _, err := b.Eval(ctx, `document.body.style.height = '4000px'; window.scrollTo(0, 0); true`, time.Second, ""); err != nil {
+			t.Fatal(err)
+		}
+		for range 32 {
+			if err := c.Write(ctx, websocket.MessageText, []byte(`{"type":"mouse","event":"wheel","x":150,"y":150,"deltaY":20}`)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		deadline = time.Now().Add(5 * time.Second)
+		for {
+			v, err := b.Eval(ctx, `window.scrollY`, time.Second, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v.Value == "640" {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("wheel burst scrolled %s pixels, want 640", v.Value)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
 		// Taking over blocks the agent's actions.
 		if err := c.Write(ctx, websocket.MessageText, []byte(`{"type":"takeover","on":true}`)); err != nil {
 			t.Fatal(err)
