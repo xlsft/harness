@@ -1,9 +1,9 @@
 // harness:// links in the desktop app. The shell checks every part of a link before the UI hears of it
 // (src-tauri/src/deeplink.rs) and hands over only what passed; this maps a link to where the UI goes. A link never runs
-// anything: a draft's prompt waits in the new-session composer until the user sends it.
+// anything: a draft's prompt waits in the composer until the user sends it.
 
 export type DeepLink
-  = | { kind: 'session', id: string }
+  = | { kind: 'session', id: string, prompt?: string }
     | { kind: 'new', prompt: string, folder: string, folder_dropped: boolean }
     | { kind: 'settings', section: string }
 

@@ -4,7 +4,7 @@
 //! dropped whole.
 //!
 //!   harness://focus                                 foreground the current window without navigation
-//!   harness://session/<id>                          open a session
+//!   harness://session/<id>?prompt=<text>            open a session with an optional draft
 //!   harness://new?prompt=<text>&folder=<abs path>   the new-session screen with a draft (both optional)
 //!   harness://settings/<section>                    a section of Settings
 //!
@@ -53,6 +53,7 @@ pub const SECTIONS: &[&str] = &[
 pub enum DeepLink {
     Session {
         id: String,
+        prompt: String,
     },
     /// folder is an absolute path to a directory that exists; "" when the link named none, or one that isn't.
     New {
@@ -88,9 +89,14 @@ pub fn parse(raw: &str, is_dir: impl Fn(&Path) -> bool) -> Option<DeepLink> {
         None => (path, None),
     };
     match (head, tail) {
-        ("session", Some(id)) if params.is_empty() => {
+        ("session", Some(id)) => {
             let id = percent_decode(id)?;
-            valid_id(&id).then_some(DeepLink::Session { id })
+            let prompt = match params.as_slice() {
+                [] => String::new(),
+                [(key, value)] if key == "prompt" && valid_prompt(value) => value.clone(),
+                _ => return None,
+            };
+            valid_id(&id).then_some(DeepLink::Session { id, prompt })
         }
         ("settings", Some(section)) if params.is_empty() => {
             SECTIONS.contains(&section).then(|| DeepLink::Settings {
@@ -108,11 +114,7 @@ pub fn parse(raw: &str, is_dir: impl Fn(&Path) -> bool) -> Option<DeepLink> {
                     _ => return None,
                 }
             }
-            if prompt.chars().count() > MAX_PROMPT
-                || prompt
-                    .chars()
-                    .any(|c| c.is_control() && c != '\n' && c != '\t')
-            {
+            if !valid_prompt(&prompt) {
                 return None;
             }
             let mut folder_dropped = false;
@@ -128,6 +130,11 @@ pub fn parse(raw: &str, is_dir: impl Fn(&Path) -> bool) -> Option<DeepLink> {
         }
         _ => None,
     }
+}
+
+fn valid_prompt(prompt: &str) -> bool {
+    prompt.chars().count() <= MAX_PROMPT
+        && !prompt.chars().any(|c| c.is_control() && c != '\n' && c != '\t')
 }
 
 fn valid_id(id: &str) -> bool {
@@ -263,14 +270,22 @@ mod tests {
         assert_eq!(
             parse("harness://session/0b9f-AB_12", dirs),
             Some(DeepLink::Session {
-                id: "0b9f-AB_12".into()
+                id: "0b9f-AB_12".into(),
+                prompt: String::new()
             })
         );
         assert_eq!(
             parse("harness://session/abc/", dirs),
-            Some(DeepLink::Session { id: "abc".into() })
+            Some(DeepLink::Session { id: "abc".into(), prompt: String::new() })
+        );
+        assert_eq!(
+            parse("harness://session/abc?prompt=%3E%20v2%0A", dirs),
+            Some(DeepLink::Session { id: "abc".into(), prompt: "> v2\n".into() })
         );
         for bad in [
+            "harness://session/abc?prompt=a&prompt=b",
+            "harness://session/abc?prompt=x&autosend=true",
+            "harness://session/abc?prompt=bad%00",
             "harness://session/",
             "harness://session/a/b",
             "harness://session/..%2Fx",
