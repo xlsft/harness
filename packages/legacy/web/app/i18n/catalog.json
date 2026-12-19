@@ -2468,6 +2468,7 @@
   "This removes the image model for everyone on this server.",
   "This removes the local endpoint.",
   "This removes the model from this device.",
+  "This removes the saved SSH host and disconnects its tunnel.",
   "This removes this key from your provider.",
   "This removes your connection and its keys.",
   "This removes your image model.",

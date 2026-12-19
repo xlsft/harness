@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import SettingsAddDialog from '~/components/settings/AddDialog.vue'
 import SettingsAddButton from '~/components/settings/AddButton.vue'
 import { create } from '@bufbuild/protobuf'
@@ -44,21 +45,36 @@ it('keeps the draft with the creator and respects both name and audience validat
   row.unmount()
 })
 
-it('keeps the SSH draft on cancel and closes the editor after saving', async () => {
-  const ssh = { hosts: [], list: vi.fn(async () => []), save: vi.fn() }
+async function mountSsh() {
+  const ssh = { hosts: [create(SshHostSchema, { id: 'box', destination: 'user@box' })], list: vi.fn(async () => []), save: vi.fn(), remove: vi.fn() }
   for (const [name, value] of Object.entries({ computed, onMounted, ref, tt, useSshStore: () => ssh })) vi.stubGlobal(name, value)
   const wrapper = mount(Ssh, {
     global: {
       mocks: { tt },
-      components: { SettingsAddButton, SettingsAddDialog, UiButton, UiInput },
+      components: { SettingsProviderRemove, SettingsAddButton, SettingsAddDialog, UiButton, UiInput },
       stubs: {
         UiModal: { template: '<div role="dialog"><slot /></div>' },
         UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' },
-        UiNotice: true, UiIcon: true, UiMonogram: true, SshConnectModal: true
+        UiNotice: true, UiIcon: true, UiIconButton: true, UiMonogram: true, SshConnectModal: true
       }
     }
   })
   await flushPromises()
+  return { wrapper, ssh }
+}
+
+it('requires the destination when removing an unnamed SSH host', async () => {
+  const { wrapper, ssh } = await mountSsh()
+  await wrapper.get('[aria-label="Remove user@box"]').trigger('click')
+  expect(ssh.remove).not.toHaveBeenCalled()
+  await wrapper.get('[aria-label="Confirm name"]').setValue('user@box')
+  await wrapper.findAll('button').find(button => button.text() === 'Confirm')!.trigger('click')
+  expect(ssh.remove).toHaveBeenCalledExactlyOnceWith('box')
+  wrapper.unmount()
+})
+
+it('keeps the SSH draft on cancel and closes the editor after saving', async () => {
+  const { wrapper, ssh } = await mountSsh()
   await wrapper.get('button').trigger('click')
   await wrapper.get('input').setValue('builder')
   await wrapper.get('form button[type=button]').trigger('click')

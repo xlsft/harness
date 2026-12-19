@@ -20,6 +20,12 @@ const { submit, run, pending, error } = useFormSubmission(async () => {
   state.value.adding = undefined
 })
 
+async function remove(id: string) {
+  if (pending.value) return false
+  await run(() => ssh.remove(id))
+  return !error.value
+}
+
 void run(ssh.list)
 </script>
 
@@ -76,15 +82,14 @@ void run(ssh.list)
         >
           {{ tt('Connect') }}
         </UiButton>
-        <UiButton
-          size="md"
-          tone="danger"
-          :aria-label="tt('Remove {0}', [h.name || h.destination])"
+        <SettingsProviderRemove
+          :label="tt('Remove {0}', [h.name || h.destination])"
+          :target="h.name || h.destination"
           :disabled="pending"
-          @click="run(() => ssh.remove(h.id))"
-        >
-          {{ tt('Remove') }}
-        </UiButton>
+          :action="tt('Remove')"
+          :warning="tt('This removes the saved SSH host and disconnects its tunnel.')"
+          :remove="() => remove(h.id)"
+        />
       </div>
     </div>
     <SettingsAddDialog
