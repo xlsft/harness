@@ -19,6 +19,8 @@ enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
 
 function setup(session = createSessionState('first', { relayAvailable: true })) {
+  const show = vi.fn()
+  vi.stubGlobal('useShow', () => ({ show }))
   const relay = vi.fn()
   const monitor = vi.fn()
   const add = vi.fn()
@@ -39,7 +41,7 @@ function setup(session = createSessionState('first', { relayAvailable: true })) 
       }
     }
   })
-  return { wrapper, relay, monitor, add }
+  return { wrapper, show, relay, monitor, add }
 }
 
 it('locks each details switch independently and releases it after a failure', async () => {
@@ -83,7 +85,23 @@ it('shows the last three distinct output names from the shared edit tool familie
     })
   }
   const { wrapper } = setup(session)
-  expect(wrapper.findAll('a').map(link => link.text())).toEqual(['Edit.txt', 'NotebookEdit.txt', 'MultiEdit.txt'])
+  expect(wrapper.findAll('button[title$=".txt"]').map(link => link.text())).toEqual(['Edit.txt', 'NotebookEdit.txt', 'MultiEdit.txt'])
+})
+
+it('opens the successful edit by path even when file names collide', async () => {
+  const session = createSessionState('first')
+  for (const status of ['ok', 'ok', 'running', 'error', 'interrupted'] as const) {
+    const id = String(session.items.length)
+    session.items.push({
+      kind: 'tool', id, name: 'Write', input: { file_path: '/' + id + '/file.txt' },
+      summary: '', status, output: '', result: null, resultSummary: '', durationMs: 10, startedAt: 0, messageId: 'm', grouped: false
+    })
+  }
+  const { wrapper, show } = setup(session)
+  const buttons = wrapper.findAll('button[title$=".txt"]')
+  expect(buttons.map(button => button.text())).toEqual(['/0/file.txt', '/1/file.txt'])
+  await buttons[1]!.trigger('click')
+  expect(show).toHaveBeenCalledWith(expect.objectContaining({ kind: 'file', path: '/1/file.txt' }))
 })
 
 it('reserves the drag handle for Environment and skips unsupported activity sections', () => {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { basename } from '~/utils/format'
 import { useSessionDetails } from '~/composables/session/useSessionDetails'
 import { useSessionMenus } from '~/composables/session/useSessionMenus'
 import type { SessionState } from '~/lib/session/types'
@@ -18,6 +19,7 @@ const device = computed<string>(() => props.session.meta.remote
   : tt('local · {0}', [props.session.meta.deviceName || 'this machine']))
 
 const editing = ref<boolean>(false)
+const { show } = useShow()
 const { openPane } = usePanes()
 const { assigning, recent, assign, browsing, choose, changeDisabled, branch, folderMenu, branchMenu, relayMenu } = useSessionMenus(() => props.session.meta)
 </script>
@@ -156,12 +158,17 @@ const { assigning, recent, assign, browsing, choose, changeDisabled, branch, fol
       v-if="outputs.length"
       :title="tt('Outputs')"
     >
-      <a
-        v-for="f in outputs"
-        :key="f"
-        href="#"
-        class="nav-row hover:bg-hover"
-      ><UiIcon name="file" />{{ f }}</a>
+      <button
+        v-for="path in outputs"
+        :key="path"
+        type="button"
+        :title="path"
+        class="nav-row w-full hover:bg-hover"
+        @click="show({ kind: 'file', path, lineStart: 0, lineEnd: 0 })"
+      >
+        <UiIcon name="file" />
+        <span class="truncate">{{ outputs.some(other => other !== path && basename(other) === basename(path)) ? path : basename(path) }}</span>
+      </button>
     </DetailsSection>
 
     <DetailsSection :title="tt('Changes')">

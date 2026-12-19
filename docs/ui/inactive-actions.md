@@ -8,7 +8,7 @@ The UI entries cover enabled controls reachable through the application. Disable
 
 - [x] **Send output to chat** — The task pane sends the latest output as a separate user message. The transcript displays its task ID and uses the tool output renderer. Covered by task and user message tests.
 - [x] **Fork to continue** — The ended composer starts a fork, guards duplicate clicks and reports failures. Unsupported sessions omit the action. Covered in [composer tests](../../packages/legacy/web/test/modelAvailability.test.ts).
-- [ ] **Outputs file names** — Open a session where a Write, Edit, MultiEdit, NotebookEdit or DocumentEdit tool recorded a [file path](../../packages/legacy/web/app/components/details/Pane.vue). Open **Session details → Outputs** and select a filename. The [link](../../packages/legacy/web/app/components/details/Pane.vue) points to `#` with no file action. It can change the page fragment without opening the file. The list groups by name and can include unfinished or failed calls. Open only successful edits in Files and distinguish equal names by path.
+- [x] **Outputs file names** — The last three distinct successful edits open by full path. Equal basenames display their paths. Covered by session details tests.
 - [ ] **User attachment chips** — Send a PDF or text file. Click its chip on the user message in the transcript. [User messages](../../packages/legacy/web/app/components/transcript/message/User.vue#L110) render these attachments as [file links](../../packages/legacy/web/app/components/transcript/message/Media.vue#L39) pointing to `#`. The chip never uses the attachment URL or object to open or download it. Preview when supported and otherwise download. Keep the image viewer.
 
 ## Error notice actions
