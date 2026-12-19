@@ -46,6 +46,10 @@ export function createSettings() {
       keywords: 'permission modes ask auto plan bypass new sessions worktree defaults compact idle compaction context'
     },
     {
+      key: 'styles', label: tt('Output styles'), icon: 'palette', group: 'app', web: true,
+      keywords: 'transcript view focus thinking verbose presets defaults'
+    },
+    {
       key: 'sandbox', label: tt('Sandbox'), icon: 'box', group: 'app',
       keywords: 'sandbox seatbelt restrict commands bash write paths network hosts proxy allowlist localhost'
     },

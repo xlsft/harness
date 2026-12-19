@@ -74,6 +74,11 @@ const { query, groups, options, section, select, managed, version } = useSetting
         :key="version"
       />
 
+      <SettingsStyles
+        v-else-if="section === 'styles'"
+        :key="version"
+      />
+
       <SettingsSessionsSandbox v-else-if="section === 'sandbox'" />
 
       <SettingsSessionsHooks v-else-if="section === 'hooks'" />
