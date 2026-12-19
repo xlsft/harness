@@ -25,7 +25,9 @@ export function useSessionHost() {
     get: () => draft.value.hostId,
     set(id) {
       draft.value.hostId = id
-      if (id === CLOUD_HOST && draft.value.landing === 'none') draft.value.landing = 'branch'
+      if (id !== CLOUD_HOST) return
+      draft.value.freshClone = false
+      if (draft.value.landing === 'none') draft.value.landing = 'branch'
     }
   })
   const cloud = computed<boolean>(() => host.value === CLOUD_HOST)

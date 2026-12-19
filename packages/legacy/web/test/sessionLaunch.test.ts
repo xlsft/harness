@@ -148,7 +148,9 @@ it('keeps the checkout draft when switching hosts and uses a branch for cloud-on
   draft.value.repositoryKey = request.repositoryKey
   draft.value.baseRef = '  main '
   draft.value.landing = 'none'
+  draft.value.freshClone = true
   host.value = CLOUD_HOST
+  expect(draft.value.freshClone).toBe(false)
   expect(landingOptions.value.map(option => option.value)).toEqual(['pull_request', 'branch'])
   hosts.start.mockResolvedValueOnce({ id: 'job', sessionId: 'running' })
   await launch.startHosted({ ...draft.value, model: '', prompt: 'hello' })
