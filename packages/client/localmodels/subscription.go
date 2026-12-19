@@ -37,7 +37,10 @@ type Subscription struct {
 	registry *Registry
 }
 
+const catalogVersion = 1
+
 type registration struct {
+	CatalogVersion        int
 	Host, Client, Subject string
 	Key                   string
 	Credentials           tokens
@@ -182,6 +185,49 @@ func (p *Subscription) Connected() (bool, error) {
 	}
 	reg, err := p.metadata()
 	return reg.connected(), err
+}
+
+// models upgrades registrations saved before discovery retained effort metadata.
+// Refresh rotating grants separately so a failed model list cannot roll them back.
+func (p *Subscription) models(ctx context.Context) []CatalogModel {
+	if p.Disabled() {
+		return nil
+	}
+	reg, err := p.metadata()
+	if err != nil || !reg.connected() {
+		return nil
+	}
+	if reg.CatalogVersion >= catalogVersion {
+		return reg.Models
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	if p.provider == chatGPT {
+		_, err = p.access(ctx)
+	} else if p.provider == huggingFace && reg.Client != "" && !reg.Expires.IsZero() && time.Until(reg.Expires) < time.Minute {
+		_, err = p.refreshHF(ctx)
+	}
+	if err != nil {
+		return p.catalog()
+	}
+	// Read the persisted snapshot on both success and failure, including concurrent disconnects.
+	_ = p.update(ctx, func(current *registration) error {
+		if p.Disabled() || !current.connected() {
+			return reconnect
+		}
+		if current.CatalogVersion >= catalogVersion {
+			return nil
+		}
+		if p.provider == chatGPT {
+			return current.discover(ctx)
+		}
+		plan, ok := findPlan(p.provider)
+		if !ok {
+			return errPlan
+		}
+		return current.discoverPlan(ctx, plan)
+	})
+	return p.catalog()
 }
 
 func (p *Subscription) catalog() []CatalogModel {

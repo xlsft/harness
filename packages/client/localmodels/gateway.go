@@ -54,9 +54,9 @@ func (r *Router) Models(ctx context.Context) (*llm.Catalog, error) {
 	if r.Local != nil {
 		local = r.Local.Models(ctx)
 	}
-	local = append(local, r.Plan.catalog()...)
+	local = append(local, r.Plan.models(ctx)...)
 	for _, plan := range plans {
-		local = append(local, r.Plan.forPlan(plan).catalog()...)
+		local = append(local, r.Plan.forPlan(plan).models(ctx)...)
 	}
 	if err != nil && len(local) == 0 {
 		return core, err

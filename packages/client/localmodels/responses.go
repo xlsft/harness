@@ -58,6 +58,7 @@ func (reg *registration) discover(ctx context.Context) error {
 	if len(reg.Models) == 0 {
 		return errors.New("no available ChatGPT models")
 	}
+	reg.CatalogVersion = catalogVersion
 	return nil
 }
 

@@ -135,22 +135,8 @@ func (p *Subscription) ConnectPlan(ctx context.Context, id string, key *string, 
 			return errPlan
 		}
 	}
-	cfg := ProviderConfig{ID: id, Name: plan.name, Kind: KindCustom, BaseURL: plan.base}
-	result, err := probe.probeOpenAI(ctx, cfg, next.Credentials.Access)
-	if err != nil {
-		return errPlan
-	}
-	for _, m := range result.models {
-		if m.Name == "" || (id == "minimax-plan" && (!strings.HasPrefix(m.Name, "MiniMax-M") || strings.Contains(strings.ToLower(m.Name), "highspeed"))) {
-			continue
-		}
-		m.ID = ModelID(id, m.Name)
-		m.DisplayName = m.Name
-		m.Tools = new(true)
-		next.Models = append(next.Models, CatalogModel{Model: m, ProviderID: id, ProviderName: plan.name})
-	}
-	if len(next.Models) == 0 {
-		return errPlan
+	if err := next.discoverPlan(ctx, plan); err != nil {
+		return err
 	}
 	return child.update(ctx, func(current *registration) error {
 		if child.Disabled() {
@@ -165,6 +151,31 @@ func (p *Subscription) ConnectPlan(ctx context.Context, id string, key *string, 
 		*current = next
 		return nil
 	})
+}
+
+func (next *registration) discoverPlan(ctx context.Context, plan planDefinition) error {
+	id := plan.id
+	probe := prober{http: planHTTP}
+	cfg := ProviderConfig{ID: id, Name: plan.name, Kind: KindCustom, BaseURL: plan.base}
+	result, err := probe.probeOpenAI(ctx, cfg, next.Credentials.Access)
+	if err != nil {
+		return errPlan
+	}
+	next.Models = nil
+	for _, m := range result.models {
+		if m.Name == "" || (id == "minimax-plan" && (!strings.HasPrefix(m.Name, "MiniMax-M") || strings.Contains(strings.ToLower(m.Name), "highspeed"))) {
+			continue
+		}
+		m.ID = ModelID(id, m.Name)
+		m.DisplayName = m.Name
+		m.Tools = new(true)
+		next.Models = append(next.Models, CatalogModel{Model: m, ProviderID: id, ProviderName: plan.name})
+	}
+	if len(next.Models) == 0 {
+		return errPlan
+	}
+	next.CatalogVersion = catalogVersion
+	return nil
 }
 
 // DisconnectPlan forgets the device credential without deleting the user's upstream API key.
