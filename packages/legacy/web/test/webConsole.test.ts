@@ -105,3 +105,23 @@ it('aborts a pending session read when the console closes', async () => {
   expect(window.location.pathname).toBe('/console')
   expect(connectWeb).not.toHaveBeenCalled()
 })
+
+it('stays on the console after HTTP and network failures and allows another sign-out attempt', async () => {
+  request.mockResolvedValueOnce(Response.json({ user: { email: 'admin@example.org' } }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(Response.json({ success: true }))
+  const wrapper = openConsole()
+  await flushPromises()
+  const button = wrapper.get('header button')
+  for (const message of ['Could not sign out', 'offline']) {
+    await button.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain(message)
+    expect(window.location.pathname).toBe('/console')
+    expect(button.text()).toContain('Retry')
+  }
+  await button.trigger('click')
+  await flushPromises()
+  expect(window.location.pathname).toBe('/')
+})

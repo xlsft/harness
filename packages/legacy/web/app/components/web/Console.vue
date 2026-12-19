@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import { useWebConsole } from '~/composables/platform/useWebConsole'
 
 const props = defineProps<{ error?: string }>()
 const { state, form, command, signInPath, signOut, connect } = useWebConsole()
+const { submit, pending, error: signOutError } = useFormSubmission(signOut)
 </script>
 
 <template>
@@ -16,13 +18,21 @@ const { state, form, command, signInPath, signOut, connect } = useWebConsole()
         <span class="truncate text-[12px] text-muted select-all">{{ state.email }}</span>
         <UiButton
           size="sm"
-          @click="signOut"
+          :disabled="pending"
+          @click="submit"
         >
-          {{ tt('Sign out') }}
+          {{ signOutError ? tt('Retry') : tt('Sign out') }}
         </UiButton>
       </template>
     </header>
 
+    <p
+      v-if="signOutError"
+      role="alert"
+      class="mx-5 text-xs text-bad"
+    >
+      {{ tt('Could not sign out') }} · {{ signOutError }}
+    </p>
     <UiLoader v-if="state.checking" />
 
     <div

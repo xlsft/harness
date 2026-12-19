@@ -53,7 +53,8 @@ export const webHost = {
 
   /** End the browser session and return to the server root. */
   async signOut() {
-    await fetch('/api/auth/sign-out', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+    const response = await fetch('/api/auth/sign-out', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+    if (!response.ok) throw new Error(response.statusText || String(response.status))
     window.location.href = '/'
   }
 }
