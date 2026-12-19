@@ -95,7 +95,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [ ] **Switching SSO providers** — Close the [SSO editor](../../packages/legacy/web/app/components/settings/identity/Sso.vue) or select another provider during a test or save. Decide whether to keep the editor open or report the result against the original provider separately.
 - [x] **Image model removal** — Require the model name for personal and shared models. Explain the scope in the dialog.
 - [ ] **Legacy admin fallback** — When both permission discovery and the legacy admin check fail, [access](../../packages/legacy/web/app/stores/access.store.ts) uses the account role to display controls. Decide which failures should keep compatibility mode and which should show unavailable access.
-- [ ] **Group membership edits** — [Groups](../../packages/legacy/web/app/components/settings/users/Groups.vue) sends the entire member list per click. Two quick changes can overwrite one another. Choose between queuing changes and locking the current group until refresh.
+- [x] **Group membership edits** — Lock the affected membership list until refresh. Preserve confirmed changes if refresh fails and keep edited quota fields during updates. Covered by quota.test.ts.
 - [ ] **Cancelled GitLab setup** — Reopening [code host setup](../../packages/legacy/web/app/components/settings/connections/CodeHosts.vue) after cancelling can restore the OAuth secret, token and webhook secret. Decide which fields to clear on cancellation or when switching servers with the editor still mounted.
 - [x] **Concurrent MFA policy changes** — Lock only the MFA policy while saving its complete snapshot. Preserve the independent SSO draft. Covered by identitySettings.test.ts.
 - [x] **Removed plugin details** — Close the detail sheet and name the removed plugin if the refreshed catalog or the local plugin list no longer contains it.
@@ -177,7 +177,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [ ] **Unsaved knowledge documents** — Choosing another document or pressing Add can replace the current draft. Decide when to confirm or preserve edits.
 - [ ] **Active imported theme** — Removing the selected imported theme resets the choice immediately. Decide whether to request confirmation.
 - [x] **Local model removal** — Require the endpoint or Ollama model name before deletion.
-- [ ] **Concurrent group memberships** — Each membership edit submits a complete list. Concurrent edits may overwrite each other. Decide whether to queue edits or disable other changes until the write completes.
+- [x] **Concurrent group memberships** — Lock the affected membership list until refresh. Preserve confirmed changes if refresh fails and keep edited quota fields during updates. Covered by quota.test.ts.
 
 ## Follow-up requests · 19 December 2026
 

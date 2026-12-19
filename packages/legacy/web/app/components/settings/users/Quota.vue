@@ -11,8 +11,10 @@ const fields = computed(() => [
   { key: 'dailyUsd', label: tt('Daily limit (USD)'), description: tt('Daily limit of {0} in USD', [props.name]) },
   { key: 'monthlyUsd', label: tt('Monthly limit (USD)'), description: tt('Monthly limit of {0} in USD', [props.name]) }
 ] as const)
-watch(() => props.limits, (limits) => {
-  for (const { key } of fields.value) draft.value[key] = limitText(limits[key])
+watch(() => props.limits, (limits, previous) => {
+  for (const { key } of fields.value) {
+    if (!previous || draft.value[key] === limitText(previous[key])) draft.value[key] = limitText(limits[key])
+  }
 }, { immediate: true })
 
 const dirty = computed<boolean>(() => fields.value.some(({ key }) => draft.value[key] !== limitText(props.limits[key])))
