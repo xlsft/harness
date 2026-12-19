@@ -41,7 +41,8 @@ type Syncer struct {
 	log    *slog.Logger
 	online atomic.Bool
 	// syncMu serializes catch-up / resync against each other.
-	syncMu sync.Mutex
+	syncMu  sync.Mutex
+	initial chan struct{}
 }
 
 // New creates a Syncer.
@@ -63,6 +64,38 @@ func New(o Options) *Syncer {
 		log = slog.Default()
 	}
 	return &Syncer{o: o, log: log}
+}
+
+// StartWatching returns immediately and runs the bounded initial catch-up
+// before opening the watch stream. Cancel ctx to stop both operations.
+func StartWatching(ctx context.Context, o Options, timeout time.Duration) *Syncer {
+	s := New(o)
+	s.initial = make(chan struct{})
+	go func() {
+		initial, cancel := context.WithTimeout(ctx, timeout)
+		err := s.CatchUp(initial)
+		cancel()
+		if err != nil {
+			s.log.Debug("sync: initial catch-up failed; using cached documents", "kinds", o.Kinds, "err", err)
+		}
+		close(s.initial)
+		if ctx.Err() == nil {
+			_ = s.Run(ctx)
+		}
+	}()
+	return s
+}
+
+// WaitInitial waits for StartWatching's first attempt, including offline fallback.
+// Syncers created without a background catch-up are ready immediately.
+func (s *Syncer) WaitInitial(ctx context.Context) {
+	if s.initial == nil {
+		return
+	}
+	select {
+	case <-s.initial:
+	case <-ctx.Done():
+	}
 }
 
 // Cache returns the document cache.

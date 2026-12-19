@@ -41,15 +41,8 @@ func WatchSchedules(ctx context.Context, url string, hc *http.Client, tokens aut
 		log.Warn("schedule cache unavailable; keeping it in memory", "err", err)
 		cache, _ = syncclient.OpenCache("", identity)
 	}
-	syncer := syncclient.New(syncclient.Options{
+	return syncclient.StartWatching(ctx, syncclient.Options{
 		Client: syncclient.NewClient(url, hc, tokens), Cache: cache, Logger: log,
 		Kinds: []syncv1.DocumentKind{syncv1.DocumentKind_DOCUMENT_KIND_SCHEDULE, syncv1.DocumentKind_DOCUMENT_KIND_SCHEDULE_HISTORY, syncv1.DocumentKind_DOCUMENT_KIND_SCHEDULE_TRIGGER},
-	})
-	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	if err := syncer.CatchUp(cctx); err != nil {
-		log.Debug("schedules: catch-up failed; using the cached documents", "err", err)
-	}
-	cancel()
-	go func() { _ = syncer.Run(ctx) }()
-	return syncer
+	}, 5*time.Second)
 }

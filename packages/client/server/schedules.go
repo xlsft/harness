@@ -100,8 +100,15 @@ func (s *Server) now() time.Time {
 	return time.Now()
 }
 
-// scheduler returns the host, created once. It runs nothing until serveHandler starts it.
+// Only schedule operations need to wait for remote changes such as deletions.
 func (s *Server) scheduler() *scheduleHost {
+	if s.ScheduleSync != nil {
+		s.ScheduleSync.WaitInitial(s.ctx)
+	}
+	return s.scheduleHost()
+}
+
+func (s *Server) scheduleHost() *scheduleHost {
 	s.schedOnce.Do(func() {
 		host, _ := os.Hostname()
 		h := &scheduleHost{s: s, store: schedule.Open(filepath.Join(config.Home(), "schedules")), active: map[string]*activeRun{}}
@@ -115,7 +122,7 @@ func (s *Server) scheduler() *scheduleHost {
 // startScheduler runs the host until the server stops.
 func (s *Server) startScheduler() {
 	s.schedStart.Do(func() {
-		h := s.scheduler()
+		h := s.scheduleHost()
 		ctx, cancel := context.WithCancel(s.ctx)
 		h.mu.Lock()
 		h.stop = cancel
@@ -129,6 +136,12 @@ func (s *Server) startScheduler() {
 		}
 		go func() {
 			defer close(h.done)
+			if s.ScheduleSync != nil {
+				s.ScheduleSync.WaitInitial(ctx)
+				if ctx.Err() != nil {
+					return
+				}
+			}
 			h.runner.Run(ctx)
 		}()
 	})
