@@ -597,7 +597,16 @@ func Open(ctx context.Context, o Options) (*Session, error) {
 	st, settingsSources := loadSettings(ctx, o, cwd, s.Trusted, docs, log)
 	s.Settings = st
 	applySettingsEnv(st)
-	applyAutoCompactPreference(&o, st)
+	if s.Resumed && !o.Fork {
+		// Legacy transcripts predate the snapshot. Do not apply today's account setting to them.
+		o.AutoCompactPct = conv.AutoCompactPct
+		if o.AutoCompactPct == 0 {
+			o.AutoCompactPct = agent.DefaultAutoCompactPct
+		}
+	} else {
+		applyAutoCompactPreference(&o, st)
+		o.AutoCompactPct = agent.ResolveAutoCompactPct(o.AutoCompactPct)
+	}
 	applyAttributionPreference(&o, st)
 	if st != nil {
 		if o.Model == "" {
@@ -817,8 +826,8 @@ func Open(ctx context.Context, o Options) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !s.Resumed || conv.PromptBundleVersion != s.Bundle.Version || conv.Model != s.Model {
-		_, _ = s.Transcript.Append(session.Entry{Type: session.TypeMeta, PromptBundleVersion: s.Bundle.Version, Model: s.Model})
+	if !s.Resumed || conv.AutoCompactPct != o.AutoCompactPct || conv.PromptBundleVersion != s.Bundle.Version || conv.Model != s.Model {
+		_, _ = s.Transcript.Append(session.Entry{Type: session.TypeMeta, PromptBundleVersion: s.Bundle.Version, Model: s.Model, AutoCompactPct: o.AutoCompactPct})
 	}
 	if recorded := conv.OutputStyle; styleID != recorded && (recorded != "" || styleID != outputstyle.Default) {
 		_, _ = s.Transcript.Append(session.Entry{Type: session.TypeMeta, OutputStyle: styleID})

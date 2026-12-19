@@ -190,9 +190,10 @@ type Entry struct {
 	IsSnapshotUpdate bool          `json:"isSnapshotUpdate,omitempty"`
 
 	// harness-meta fields
-	PromptBundleVersion string `json:"promptBundleVersion,omitempty"`
-	Model               string `json:"model,omitempty"`
-	ForkedFrom          string `json:"forkedFrom,omitempty"`
+	AutoCompactPct      float64 `json:"autoCompactPct,omitempty"`
+	PromptBundleVersion string  `json:"promptBundleVersion,omitempty"`
+	Model               string  `json:"model,omitempty"`
+	ForkedFrom          string  `json:"forkedFrom,omitempty"`
 	// DetachedFromParent clears an earlier forkedFrom: the session is no
 	// longer listed as a sub-session of its parent.
 	DetachedFromParent bool `json:"detachedFromParent,omitempty"`
@@ -620,6 +621,7 @@ type Conversation struct {
 	ContextInjected     bool
 	LastUUID            string
 	PromptBundleVersion string
+	AutoCompactPct      float64
 	Model               string
 	ForkedFrom          string
 	// OutputStyle is the last recorded output style ("" when none was ever set).
@@ -793,6 +795,9 @@ func Rebuild(entries []Entry) Conversation {
 	for _, e := range entries {
 		switch e.Type {
 		case TypeMeta:
+			if e.AutoCompactPct > 0 {
+				c.AutoCompactPct = e.AutoCompactPct
+			}
 			if e.PromptBundleVersion != "" {
 				c.PromptBundleVersion = e.PromptBundleVersion
 			}

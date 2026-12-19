@@ -36,10 +36,14 @@ const (
 // ErrNothingToCompact is returned when the conversation is empty.
 var ErrNothingToCompact = errors.New("nothing to compact")
 
-// autoCompactPct resolves the trigger threshold: config, then
-// HARNESS_AUTOCOMPACT_PCT ("95" or "0.95"), then the default.
 func (a *Agent) autoCompactPct() float64 {
-	if p := a.cfg.AutoCompactPct; p > 0 {
+	return ResolveAutoCompactPct(a.cfg.AutoCompactPct)
+}
+
+// ResolveAutoCompactPct resolves the trigger threshold: config, then
+// HARNESS_AUTOCOMPACT_PCT ("95" or "0.95"), then the default.
+func ResolveAutoCompactPct(p float64) float64 {
+	if p > 0 {
 		return p
 	}
 	if v := os.Getenv("HARNESS_AUTOCOMPACT_PCT"); v != "" {
