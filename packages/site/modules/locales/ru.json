@@ -46,8 +46,6 @@
   "Slow checkout on mobile": "Долгое оформление заказа на телефоне",
   "In review": "На проверке",
   "Pull issues into a project board, start a session from a task and send updates back to the tracker.": "Переносите задачи на доску проекта, запускайте сессии из карточек и отправляйте обновления обратно в трекер.",
-  "Search the docs your team already uses.": "Документы команды всегда под рукой.",
-  "Agents can search shared notes and read current pages directly from Confluence, Linear and YouTrack.": "Агенты ищут ответы в общих заметках и читают актуальные документы прямо из Confluence, Linear и YouTrack.",
   "Performance targets": "Целевые показатели",
   "For mobile checkout, keep p95 under 500 ms. Include both median and p95 in release reports.": "Для мобильного оформления заказа p95 должен быть ниже 500 мс. В отчёте о релизе указывайте медиану и p95.",
   "Workspace": "Платформа",
@@ -101,5 +99,7 @@
   "Cloud workspace": "Облачное окружение",
   "Control a session on your computer.": "Управляйте сессией на компьютере.",
   "Your agent keeps working on your computer. Use your phone to check progress or send instructions while the computer stays online.": "Агент работает на вашем компьютере. Пока компьютер в сети, вы можете следить за ходом работы и давать поручения с телефона.",
-  "Your computer": "Ваш компьютер"
+  "Your computer": "Ваш компьютер",
+  "Find answers in team docs.": "Ответы из документов команды.",
+  "Your agent can search shared notes and read the original page in Confluence, Linear or YouTrack.": "Агент ищет по общим заметкам и читает исходные страницы в Confluence, Linear и YouTrack."
 }

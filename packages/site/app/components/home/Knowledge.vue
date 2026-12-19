@@ -15,12 +15,12 @@ const sources = [
   },
   {
     name: 'YouTrack',
-    icon: 'i-lucide-book-open',
+    icon: 'i-simple-icons-jetbrains',
     title: () => tt('Testing on mobile'),
     text: () => tt('Measure checkout p95 on a slow mobile connection with a full cart.')
   }
 ]
-const state = ref<{ query?: string }>({ query: 'p95' })
+const state = ref<{ query?: string, source?: string }>({ query: 'p95' })
 
 function highlight(text: string) {
   const query = state.value.query?.trim()
@@ -38,31 +38,46 @@ function highlight(text: string) {
 const matches = computed<typeof sources>(() => sources.filter(source =>
   [source.name, source.title(), source.text()].some(value => value.toLowerCase().includes(state.value.query?.trim().toLowerCase() ?? ''))
 ))
+const current = computed(() => matches.value.find(source => source.name === state.value.source) ?? matches.value[0])
 </script>
 
 <template>
-  <h3 class="demo-title">{{ tt('Search the docs your team already uses.') }}</h3>
-  <p class="leading-relaxed text-zinc-300">{{ tt('Agents can search shared notes and read current pages directly from Confluence, Linear and YouTrack.') }}</p>
-  <div class="divide-y divide-zinc-700 border border-zinc-700">
-    <label class="flex items-center gap-3 bg-zinc-800 px-4 py-2 text-sm">
+  <h3 class="demo-title">{{ tt('Find answers in team docs.') }}</h3>
+  <p class="leading-relaxed text-zinc-300">{{ tt('Your agent can search shared notes and read the original page in Confluence, Linear or YouTrack.') }}</p>
+  <div class="bg-zinc-900">
+    <label class="flex items-center gap-3 bg-zinc-800 px-4 py-3">
       <UIcon name="i-lucide-search" class="size-5 shrink-0 text-blue-300" />
-      {{ tt('Search') }}
-      <input v-model="state.query" type="search" class="min-w-0 flex-1 bg-ink px-3 py-2" maxlength="80">
-      <span class="text-zinc-400">{{ matches.length }}/{{ sources.length }}</span>
+      <input v-model="state.query" :aria-label="tt('Search')" :placeholder="tt('Search')" type="search" class="min-w-0 flex-1" maxlength="80" @input="state.source = undefined">
+      <span class="text-xs text-zinc-400">{{ matches.length }}/{{ sources.length }}</span>
     </label>
-    <div v-for="source in matches" :key="source.name" class="space-y-1 px-4 py-2 text-sm">
-      <div class="flex items-center gap-2 text-blue-300">
-        <UIcon :name="source.icon" class="size-4 shrink-0" />
-        {{ source.name }} / {{ source.title() }}
+    <div v-if="current" class="grid sm:grid-cols-3">
+      <div class="grid grid-cols-3 sm:grid-cols-1">
+        <button
+          v-for="source in matches"
+          :key="source.name"
+          type="button"
+          :aria-pressed="source === current"
+          class="flex flex-col items-center justify-center gap-1 px-1 py-3 text-xs hover:bg-zinc-800 aria-pressed:bg-azure sm:flex-row sm:justify-start sm:gap-3 sm:px-4 sm:text-sm"
+          @click="state.source = source.name"
+        >
+          <UIcon :name="source.icon" class="size-4 shrink-0" />
+          {{ source.name }}
+        </button>
       </div>
-      <p class="leading-5">
-        <template v-for="(part, index) in highlight(source.text())" :key="index">
-          <mark v-if="index % 2" class="bg-blue-700 text-white">{{ part }}</mark>
-          <template v-else>{{ part }}</template>
-        </template>
-      </p>
+      <div class="bg-white p-5 text-ink sm:col-span-2" aria-live="polite">
+        <div class="flex items-center gap-2 text-xs text-mutedcopy">
+          <UIcon name="i-lucide-file-text" />checkout / {{ current.name }}
+        </div>
+        <h4 class="my-2 text-xl font-medium tracking-tight">{{ current.title() }}</h4>
+        <p class="text-sm leading-6">
+          <template v-for="(part, index) in highlight(current.text())" :key="index">
+            <mark v-if="index % 2" class="bg-blue-200 px-1 text-ink">{{ part }}</mark>
+            <template v-else>{{ part }}</template>
+          </template>
+        </p>
+      </div>
     </div>
-    <button v-if="!matches.length" type="button" class="w-full p-6 text-blue-300 hover:bg-zinc-800" @click="state.query = undefined">
+    <button v-else type="button" class="w-full p-6 text-blue-300 hover:bg-zinc-800" @click="state.query = undefined">
       {{ tt('No matches. Show all documents.') }}
     </button>
   </div>
