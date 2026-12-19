@@ -36,11 +36,11 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 
 ## Destructive actions without confirmation
 
-- [ ] **One-click deletion of an additional API key** — In provider settings, open an editable provider with a disposable additional key. Click **Delete** beside that key. The [credentials editor](../../packages/legacy/web/app/components/settings/models/Credentials.vue#L61) immediately requests deletion without asking the user to confirm the selected key. Keep the current behavior pending product review.
+- [x] **One-click deletion of an additional API key** — The existing credentials dialog requires the key label or hint. Verified in providerKeys.test.ts.
 
-- [ ] **Remove a shared code hosting connection** — As an administrator, open **Settings → Code hosting** on a test server. The [Remove action](../../packages/legacy/web/app/components/settings/connections/CodeHosts.vue) requests deletion of a global connection on the first click. Decide whether to require its name before removal.
-- [ ] **Remove a global speech provider key** — In **Settings → Speech**, an administrator can [clear a configured provider key](../../packages/legacy/web/app/components/settings/speech/Kind.vue) in one click. Decide whether to confirm the provider name first.
-- [ ] **Delete a local speech model** — In **Settings → Speech**, the [Delete action](../../packages/legacy/web/app/components/settings/speech/Kind.vue) removes an installed model without confirmation. Decide whether this local operation should require a second step.
+- [x] **Remove a shared code hosting connection** — Require the display name or base URL before removing the shared connection.
+- [x] **Remove a global speech provider key** — Require the provider name and explain server-wide impact.
+- [x] **Delete a local speech model** — Require the installed model name before deletion.
 
 ## Related behavior across clients and services
 
@@ -93,7 +93,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [ ] **Account and machine state on reconnect** — Profile devices reload on server change. Decide how to handle unfinished display name edits and [machine tokens](../../packages/legacy/web/app/components/settings/hosts/Frame.vue) on reconnect.
 - [ ] **Managed names** — The profile allows editing a display name described as managed by SSO or SCIM. Should the identity provider own that field?
 - [ ] **Switching SSO providers** — Close the [SSO editor](../../packages/legacy/web/app/components/settings/identity/Sso.vue) or select another provider during a test or save. Decide whether to keep the editor open or report the result against the original provider separately.
-- [ ] **Image model removal** — [Images](../../packages/legacy/web/app/components/settings/models/Images.vue) removes editable models in one click, including server defaults available to other users. Should server defaults and personal models require different confirmation rules?
+- [x] **Image model removal** — Require the model name for personal and shared models. Explain the scope in the dialog.
 - [ ] **Legacy admin fallback** — When both permission discovery and the legacy admin check fail, [access](../../packages/legacy/web/app/stores/access.store.ts) uses the account role to display controls. Decide which failures should keep compatibility mode and which should show unavailable access.
 - [ ] **Group membership edits** — [Groups](../../packages/legacy/web/app/components/settings/users/Groups.vue) sends the entire member list per click. Two quick changes can overwrite one another. Choose between queuing changes and locking the current group until refresh.
 - [ ] **Cancelled GitLab setup** — Reopening [code host setup](../../packages/legacy/web/app/components/settings/connections/CodeHosts.vue) after cancelling can restore the OAuth secret, token and webhook secret. Decide which fields to clear on cancellation or when switching servers with the editor still mounted.
@@ -106,7 +106,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [ ] **Multiple aliases for a provider model** — The [model switch](../../packages/legacy/web/app/components/settings/models/Card.vue) removes the first enabled alias for the upstream ID, including when another alias is selected. Decide whether the action should target one specific alias or all of them.
 - [x] **Refused manual model addition** — The model editor retains failed identifiers and edits made during submission. See [provider model tests](../../packages/legacy/web/test/settings/providerModels.test.ts).
 - [ ] **Remote defaults during unrelated saves** — [Remote](../../packages/legacy/web/app/components/settings/hosts/Remote.vue) now preserves the local destination when chat identities refresh. Decide how to surface a conflicting default changed by another client.
-- [ ] **ACP agent removal** — [Agents](../../packages/legacy/web/app/components/settings/models/Acp.vue) uninstalls an agent in one click. Decide whether confirmation by name is appropriate.
+- [x] **ACP agent removal** — Require the installed agent name and keep the action locked during changes.
 - [ ] **Preview during narration** — [Speech](../../packages/legacy/web/app/components/settings/speech/Kind.vue) uses separate audio for some previews and shares the browser speech engine for others. Decide whether to interrupt active reading or disable preview while reading.
 - [ ] **Hook list after saving** — [Hooks](../../packages/legacy/web/app/components/settings/sessions/Hooks.vue) can roll back a saved toggle when the subsequent list refresh fails. Decide whether to retain the confirmed preference and offer a separate retry.
 - [ ] **Rapid sandbox changes** — [Sandbox](../../packages/legacy/web/app/components/settings/sessions/Sandbox.vue) saves complete snapshots. Concurrent changes can overwrite each other. Choose between queuing edits or locking the group while saving.
@@ -176,7 +176,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [ ] **Inherited project links** — Unlink removes only a direct folder binding. Decide whether an inherited binding should offer navigation to the parent or a local override.
 - [ ] **Unsaved knowledge documents** — Choosing another document or pressing Add can replace the current draft. Decide when to confirm or preserve edits.
 - [ ] **Active imported theme** — Removing the selected imported theme resets the choice immediately. Decide whether to request confirmation.
-- [ ] **Local model removal** — Custom endpoints and local Ollama models are removed immediately. Decide whether these actions need separate confirmation.
+- [x] **Local model removal** — Require the endpoint or Ollama model name before deletion.
 - [ ] **Concurrent group memberships** — Each membership edit submits a complete list. Concurrent edits may overwrite each other. Decide whether to queue edits or disable other changes until the write completes.
 
 ## Follow-up requests · 19 December 2026

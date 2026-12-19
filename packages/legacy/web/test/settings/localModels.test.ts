@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import SettingsProviderFilter from '~/components/settings/provider/Filter.vue'
 import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -25,8 +26,8 @@ function setup(list = vi.fn().mockResolvedValue(initial)) {
   const wrapper = mount(Local, {
     global: {
       mocks: { tt },
-      components: { SettingsProviderEntry, SettingsProviderFilter, UiButton, UiInput },
-      stubs: {
+      components: { SettingsProviderRemove, SettingsProviderEntry, SettingsProviderFilter, UiButton, UiInput },
+      stubs: { UiModal: { template: '<div role="dialog"><slot /></div>' },
         UiIconButton: { props: ['label'], template: '<button>{{ label }}</button>' }, UiIcon: true, UiMonogram: true, UiToggle: true, UiNotice: { template: '<div role="alert"><slot /></div>' },
         SettingsProviderForm: true, UiField: true
       }
@@ -49,10 +50,13 @@ it('keeps the forced probe result when startup finishes last', async () => {
 
 it('locks a provider through its mutation and the following probe', async () => {
   const probe = Promise.withResolvers<typeof initial>()
-  const { models, click } = setup(vi.fn().mockResolvedValueOnce(initial).mockReturnValueOnce(probe.promise))
+  const { wrapper, models, click } = setup(vi.fn().mockResolvedValueOnce(initial).mockReturnValueOnce(probe.promise))
   await flushPromises()
   await click('Home')
-  await Promise.all([click('Remove'), click('Remove')])
+  await click('Remove')
+  expect(models.remove).not.toHaveBeenCalled()
+  await wrapper.get('[aria-label="Confirm name"]').setValue('Home')
+  await Promise.all([click('Confirm'), click('Confirm')])
   await flushPromises()
   await click('Remove')
   expect(models.remove).toHaveBeenCalledExactlyOnceWith('host')

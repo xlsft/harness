@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import SettingsAddButton from '~/components/settings/AddButton.vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, ref } from 'vue'
@@ -36,7 +37,7 @@ function setup(images: MockImagesApi, device?: { imageModel: string }) {
   const wrapper = mount(Images, {
     props: { serverOnly: !device },
     global: {
-      components: { SettingsModelsResults, SettingsAddButton, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, UiButton, UiField, UiInput },
+      components: { SettingsProviderRemove, SettingsModelsResults, SettingsAddButton, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, UiButton, UiField, UiInput },
       mocks: { tt },
       stubs: {
         SettingsImagesProviders: { props: ['groups'], template: '<div><div v-for="group in groups" :key="group.key"><slot :group="group" /></div></div>' },
@@ -84,6 +85,8 @@ it('keeps a device model draft when removing a server model and refreshes only a
   await wrapper.get(selector).setValue(' team/changed ')
   expect(updateDeviceSettings).toHaveBeenCalledExactlyOnceWith({ imageModel: 'local:host/team/changed' })
   await wrapper.get('[aria-label="Remove GPT Image"]').trigger('click')
+  await wrapper.get('[aria-label="Confirm name"]').setValue('GPT Image')
+  await wrapper.findAll('button').find(item => item.text() === 'Confirm')!.trigger('click')
   await flushPromises()
   expect(wrapper.get<HTMLInputElement>(selector).element.value).toBe(' team/changed ')
   expect(settings).toHaveBeenCalledTimes(2)
@@ -216,6 +219,8 @@ it('retires an image price draft when a removed model id is reused', async () =>
   const price = 'input[inputmode=decimal]'
   await wrapper.get(price).setValue('7')
   await wrapper.get('[aria-label="Remove GPT Image"]').trigger('click')
+  await wrapper.get('[aria-label="Confirm name"]').setValue('GPT Image')
+  await wrapper.findAll('button').find(item => item.text() === 'Confirm')!.trigger('click')
   await flushPromises()
   await click('Add model')
   await click('Add by model ID')

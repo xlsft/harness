@@ -115,7 +115,7 @@ function backToModels() {
                 @back="backToModels"
                 @prefer="actions.setMine($event ? model.id : '')"
                 @patch="editors.patch(model.id, $event)"
-                @remove="actions.remove(model.id)"
+                :remove="() => actions.remove(model.id)"
               />
             </div>
           </div>

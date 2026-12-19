@@ -26,8 +26,8 @@ export function useCodeHostForms(directory: ReturnType<typeof useConnectionDirec
       const { appName, organization, baseUrl } = github.value
       if (appName === submitted.appName && organization === submitted.organization && baseUrl === submitted.baseUrl) open.value.github = undefined
     },
-    saveGitLab() {
-      return directory.change('global', async (signal) => {
+    async saveGitLab() {
+      await directory.change('global', async (signal) => {
         const optional = (value?: string) => value?.trim() || undefined
         const draft = { ...gitlab.value }
         const { connection } = await vcs.putConnection({

@@ -186,15 +186,14 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
             {{ tt('Docs') }}
           </AppExternalLink>
           <template v-if="canManage">
-            <UiButton
+            <SettingsProviderRemove
               v-if="p.keySet"
-              size="md"
-              tone="danger"
               :disabled="saving"
-              @click="keys.clear(p.id)"
-            >
-              {{ tt('Remove key') }}
-            </UiButton>
+              :target="p.name"
+              :action="tt('Remove key')"
+              :warning="tt('This key will stop working for everyone on this server.')"
+              :remove="() => keys.clear(p.id)"
+            />
             <UiButton
               v-else-if="!editing"
               size="md"
@@ -294,15 +293,14 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
                 />
               </span>{{ percent }}%
             </span>
-            <UiButton
+            <SettingsProviderRemove
               v-else-if="m.installed"
-              size="md"
-              tone="danger"
               :disabled="busy"
-              @click="modelActions.remove(m.id)"
-            >
-              {{ tt('Delete') }}
-            </UiButton>
+              :target="m.name"
+              :action="tt('Delete')"
+              :warning="tt('This removes the model from this device.')"
+              :remove="() => modelActions.remove(m.id)"
+            />
             <UiButton
               v-else
               size="md"

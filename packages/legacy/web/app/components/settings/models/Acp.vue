@@ -152,15 +152,14 @@ function resets(at: string) {
           >
             {{ tt('Install') }}
           </UiButton>
-          <UiButton
+          <SettingsProviderRemove
             v-else
-            size="md"
-            tone="danger"
             :disabled="busy"
-            @click="uninstall(a.id)"
-          >
-            {{ tt('Uninstall') }}
-          </UiButton>
+            :target="a.name"
+            :action="tt('Uninstall')"
+            :warning="tt('This uninstalls the agent from this device.')"
+            :remove="() => uninstall(a.id)"
+          />
         </div>
 
         <div

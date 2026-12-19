@@ -67,13 +67,15 @@ export function useSpeechProviders(props: {
 
   async function change(scope: keyof typeof pending.value, id: string, action: () => Promise<unknown>) {
     const busy = pending.value[scope]
-    if (busy.has(id)) return
+    if (busy.has(id)) return false
     busy.add(id)
     try {
       await action()
       if (!disposed) emit('reload')
+      return true
     } catch (error) {
       if (!disposed) emit('error', errorText(error))
+      return false
     } finally {
       busy.delete(id)
     }
@@ -97,8 +99,9 @@ export function useSpeechProviders(props: {
         if (draft.value === current) draft.value = undefined
       })
     },
-    clear(id: string) {
-      if (props.canManageGlobal) return change('keys', id, () => store.clearProviderKey({ providerId: id }))
+    async clear(id: string) {
+      if (!props.canManageGlobal) return false
+      return change('keys', id, () => store.clearProviderKey({ providerId: id }))
     }
   }
 

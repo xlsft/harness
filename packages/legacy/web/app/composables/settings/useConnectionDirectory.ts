@@ -25,8 +25,8 @@ export function useConnectionDirectory(identity: () => number, load: (force: boo
   }
 
   async function change(id: string, action: (signal: AbortSignal) => Promise<unknown>) {
-    if (disposed || writes.busy(id)) return
-    await writes.run(id, async (signal) => {
+    if (disposed || writes.busy(id)) return false
+    return writes.run(id, async (signal) => {
       error.value = ''
       await action(signal)
       if (!signal.aborted) await refresh()

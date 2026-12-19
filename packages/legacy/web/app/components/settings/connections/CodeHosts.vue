@@ -215,15 +215,14 @@ function describeAccount(account: UserConnection) {
         >
           {{ tt('Install') }}
         </UiButton>
-        <UiButton
-          size="md"
-          tone="danger"
-          :aria-label="tt('Remove {0}', [c.displayName || c.baseUrl])"
+        <SettingsProviderRemove
+          :label="tt('Remove {0}', [c.displayName || c.baseUrl])"
           :disabled="pending"
-          @click="removeConnection(c.id)"
-        >
-          {{ tt('Remove') }}
-        </UiButton>
+          :target="c.displayName || c.baseUrl"
+          :action="tt('Remove')"
+          :warning="tt('This removes the connection for everyone on this server.')"
+          :remove="() => removeConnection(c.id)"
+        />
       </div>
 
       <div

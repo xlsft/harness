@@ -34,8 +34,8 @@ export function useAcpRegistry() {
     if (current === revision) loading.value = false
   }
 
-  function change(id: string, action: () => Promise<AcpAgent | undefined>) {
-    if (pending.has(id)) return
+  async function change(id: string, action: () => Promise<AcpAgent | undefined>) {
+    if (pending.has(id)) return false
     pending.add(id)
     const version = connection.version
     return run(async () => {

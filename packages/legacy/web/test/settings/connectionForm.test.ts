@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
 import SettingsAddDialog from '~/components/settings/AddDialog.vue'
 import SettingsAddButton from '~/components/settings/AddButton.vue'
@@ -64,8 +65,9 @@ function setup(actions: object) {
   })) vi.stubGlobal(name, value)
   return {
     mocks: { tt },
-    components: { SettingsAddButton, SettingsAddDialog, SettingsProviderEntry, SettingsProviderForm, UiField, SettingsConnectionsGitLab, SettingsConnectionsGroup, SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput, UiSettingsSection },
+    components: { SettingsProviderRemove, SettingsAddButton, SettingsAddDialog, SettingsProviderEntry, SettingsProviderForm, UiField, SettingsConnectionsGitLab, SettingsConnectionsGroup, SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput, UiSettingsSection },
     stubs: {
+      UiIconButton: true,
       UiModal: { template: '<div role="dialog"><slot /></div>' },
       UiMonogram: true, AppExternalLink: true, UiIcon: true, UiToggle: true,
       UiNotice: { template: '<div role="alert"><slot /></div>' },
@@ -307,6 +309,10 @@ it('does not remove a code host twice while the directory change is pending', as
   await flushPromises()
   const remove = wrapper.get('button[aria-label="Remove Team"]')
   await Promise.all([remove.trigger('click'), remove.trigger('click')])
+  expect(deleteConnection).not.toHaveBeenCalled()
+  await wrapper.get('[aria-label="Confirm name"]').setValue('Team')
+  const confirm = wrapper.findAll('button').find(item => item.text() === 'Confirm')!
+  await Promise.all([confirm.trigger('click'), confirm.trigger('click')])
   expect(deleteConnection).toHaveBeenCalledExactlyOnceWith({ id: 'one' })
   pending.resolve(undefined)
   await flushPromises()
@@ -366,6 +372,8 @@ it('releases a pending directory change on reconnect and skips its late refresh'
   await flushPromises()
   const selector = 'button[aria-label="Remove Team"]'
   await wrapper.get(selector).trigger('click')
+  await wrapper.get('[aria-label="Confirm name"]').setValue('Team')
+  await wrapper.findAll('button').find(item => item.text() === 'Confirm')!.trigger('click')
   expect(wrapper.get(selector).attributes('disabled')).toBeDefined()
   useSessionStore(pinia).transport = new MockTransport()
   await flushPromises()
