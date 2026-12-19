@@ -1,8 +1,27 @@
 import { createPinia } from 'pinia'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { useSessionStore } from '~/stores/session.store'
 import { useSubscriptionStore } from '~/stores/subscription.store'
 import { MockTransport } from '~~/test/fixtures/transport'
+
+const browser = vi.hoisted(() => vi.fn())
+vi.mock('~~/modules/platform/desktop', () => ({ openExternal: browser }))
+
+it('opens sign-in automatically and only offers a manual link when the browser fails', async () => {
+  const pinia = createPinia()
+  useSessionStore(pinia).transport = new MockTransport({ tick: 0, subscriptionOAuth: true })
+  const subscription = useSubscriptionStore(pinia)
+  const fallback = vi.fn()
+  const { signal } = new AbortController()
+  await subscription.connect(signal, fallback)
+  expect(browser).toHaveBeenCalledExactlyOnceWith('https://auth.openai.com/api/accounts/authorize?state=test')
+  expect(fallback).not.toHaveBeenCalled()
+  await subscription.disconnect(signal)
+  browser.mockRejectedValueOnce(new Error('Cannot open browser'))
+  await subscription.connect(signal, fallback)
+  expect(fallback).toHaveBeenCalledExactlyOnceWith('https://auth.openai.com/api/accounts/authorize?state=test')
+  expect((await subscription.read(signal)).connected).toBe(true)
+})
 
 it('updates the picker for a personal ChatGPT connection and keeps other clients separate', async () => {
   const pinia = createPinia()

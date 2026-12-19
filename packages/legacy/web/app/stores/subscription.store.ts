@@ -9,11 +9,20 @@ import { openExternal } from '~~/modules/platform/desktop'
 export const useSubscriptionStore = defineStore('subscription', () => {
   const { client, session } = useSessionClient()
 
+  async function openAuthorization(url: URL, fallback?: (url: string) => void) {
+    try {
+      await openExternal(url.href)
+    } catch (cause) {
+      if (!fallback) throw cause
+      fallback(url.href)
+    }
+  }
+
   const methods = {
     list(signal: AbortSignal) {
       return client().rpc(AgentService).listSubscriptions({}, { signal })
     },
-    async add(request: MessageInitShape<typeof ConnectSubscriptionRequestSchema>, signal: AbortSignal, onAuthorize: (url: string) => void) {
+    async add(request: MessageInitShape<typeof ConnectSubscriptionRequestSchema>, signal: AbortSignal, fallback: (url: string) => void) {
       const source = client()
       for await (const event of source.rpc(AgentService).connectSubscription(request, { signal })) {
         if (signal.aborted || source !== session.transport) return
@@ -23,8 +32,7 @@ export const useSubscriptionStore = defineStore('subscription', () => {
         }
         const url = new URL(event.authorizationUrl)
         if (request.providerId !== 'huggingface' || url.origin !== 'https://huggingface.co' || url.pathname !== '/oauth/authorize') throw new Error('Invalid authorization URL')
-        onAuthorize(url.href)
-        await openExternal(url.href)
+        await openAuthorization(url, fallback)
       }
       throw new Error('Subscription connection ended early')
     },
@@ -36,7 +44,7 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     read(signal: AbortSignal) {
       return client().rpc(AgentService).getChatGptSubscription({}, { signal })
     },
-    async connect(signal: AbortSignal, onAuthorize?: (url: string) => void) {
+    async connect(signal: AbortSignal, fallback?: (url: string) => void) {
       const source = client()
       for await (const event of source.rpc(AgentService).connectChatGpt({}, { signal })) {
         if (signal.aborted || source !== session.transport) return
@@ -46,8 +54,7 @@ export const useSubscriptionStore = defineStore('subscription', () => {
         }
         const url = new URL(event.authorizationUrl)
         if (url.origin !== 'https://auth.openai.com' || url.pathname !== '/api/accounts/authorize') throw new Error('Invalid authorization URL')
-        onAuthorize?.(url.href)
-        await openExternal(url.href)
+        await openAuthorization(url, fallback)
       }
       throw new Error('ChatGPT sign-in ended early')
     },

@@ -168,6 +168,7 @@ export function mockBackgroundNote(reason: BackgroundReasonName, taskId: string,
 
 export interface MockOptions {
   // Delay between streamed deltas (ms); 0 makes live turns synchronous-ish (tests).
+  subscriptionOAuth?: boolean
   tick?: number
   now?: () => number
 }
@@ -185,6 +186,7 @@ const MOCK_BRANCHES = [
 
 export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
+  private subscriptionOAuth?: boolean
   private subscription?: boolean
   private plan?: string
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
@@ -228,8 +230,10 @@ export class MockTransport implements SessionTransport {
     })
     router.rpc(AgentService.method.getChatGptSubscription, () => ({ connected: this.subscription }))
     router.rpc(AgentService.method.connectChatGpt, () => {
+      const authorize = this.subscriptionOAuth
       this.subscription = true
       return (async function* () {
+        if (authorize) yield { authorizationUrl: 'https://auth.openai.com/api/accounts/authorize?state=test' }
         yield { connected: true }
       })()
     })
@@ -253,6 +257,7 @@ export class MockTransport implements SessionTransport {
   private now: () => number
 
   constructor(opts: MockOptions = {}) {
+    this.subscriptionOAuth = opts.subscriptionOAuth
     this.tick = opts.tick ?? 28
     this.now = opts.now ?? (() => Date.now())
     const now = this.now()

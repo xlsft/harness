@@ -64,7 +64,7 @@ onScopeDispose(methods.cancel)
       @click="methods.select"
     >
       <template #description>
-        <template v-if="state.authorization">
+        <template v-if="state.pending && plan.oauth && !state.editing && !plan.connected">
           {{ tt('Finish signing in on this device in your browser.') }}
         </template>
         <template v-else-if="plan.connected">
