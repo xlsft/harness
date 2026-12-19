@@ -1,6 +1,7 @@
 import { computed, type Ref } from 'vue'
 import type { SessionState } from '~/lib/session/types'
 import type { IconName } from '~~/modules/ui/utils/icons'
+import { deleteSessionWithRecovery } from './recovery'
 import { useSessionNavigation } from './useSessionNavigation'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { saveFile } from '~/lib/download'
@@ -128,7 +129,7 @@ export function useSessionCommands(props: { session: SessionState, sub: boolean,
       key: 'delete', icon: 'trash', shortcut: 'D', label: tt('Delete'),
       title: props.children ? tt('Sub-sessions stay, moved to the top level') : undefined,
       confirmation: props.children ? tt('Delete? Sub-sessions stay') : tt('Delete for good?'),
-      run: () => store.deleteSession(id)
+      run: () => deleteSessionWithRecovery(id)
     })
     return rows
   })

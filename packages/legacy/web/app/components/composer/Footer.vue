@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { changeSessionEffort } from '~/composables/session/recovery'
 import { resolveSessionContext } from '~/lib/session/context'
 import { useProviderLimits } from '~/composables/settings/useProviderLimits'
 import { formatPercent, usageTone, type UsageTone } from '~/lib/limits/format'
@@ -33,7 +34,7 @@ const effortChoice = computed(() => sessionEffort({
 }))
 function pickEffort(level: string) {
   if (onAgent.value) void store.setAcpEffort(id.value, level)
-  else void store.setEffort(id.value, level as EffortName)
+  else void changeSessionEffort(id.value, level as EffortName)
 }
 // Money is shown as remaining funds in the popover. The ring tracks a plan or context.
 const providerLimits = useProviderLimits(() => props.session, () => onAgent.value)

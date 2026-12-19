@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { createPinia, setActivePinia } from 'pinia'
+import { useSessionStore } from '~/stores/session.store'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -105,10 +107,13 @@ it('opens a clean session link only in the browser and uses the current row for 
 
 it('requires a distinct second activation to delete a session from the visible menu', async () => {
   const session = createSessionState('session')
-  const deleteSession = vi.fn()
+  setActivePinia(createPinia())
+  const store = useSessionStore()
+  store.sessions.session = session
+  const deleteSession = vi.spyOn(store, 'deleteSession').mockResolvedValue(undefined)
   for (const [name, value] of Object.entries({
     tt, computed, onBeforeUnmount, ref, watch,
-    useSessionStore: () => ({ sessions: {}, deleteSession }),
+    useSessionStore,
     useLibraryStore: () => ({}),
     useMoveSession: () => ref(''),
     useRoute: () => ({}),
