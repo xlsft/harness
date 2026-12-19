@@ -40,20 +40,20 @@ onBeforeUnmount(() => controller.abort())
 </script>
 
 <template>
-  <div class="flex items-stretch border border-line bg-white text-sm font-medium tracking-tight sm:text-base">
+  <div class="flex items-stretch border border-line bg-white text-sm font-medium tracking-tight transition-colors hover:border-zinc-400 hover:bg-zinc-100 focus-within:border-zinc-400 sm:text-base">
     <a
       v-if="architecture"
-      class="flex items-stretch transition-colors hover:bg-azure hover:text-white active:bg-blue-800"
+      class="flex items-stretch active:text-azure"
       :href="client.download(architecture)"
       :aria-label="`${tt('Download client')} · macOS ${architecture}`"
     >
       <span class="flex items-center border-r border-line px-3 py-3 sm:px-5 sm:py-4">{{ tt('Download client') }}</span>
-      <span class="flex items-center gap-2 pl-3 pr-1 sm:pl-4">
+      <span class="flex items-center gap-2 pl-3 pr-1.5 sm:pl-5">
         <UIcon :name="selected.icon" class="size-5" />
         {{ selected.name }}
       </span>
     </a>
-    <button v-else type="button" class="flex items-center transition-colors hover:bg-blue-50 hover:text-azure" @click="state.open = true">
+    <button v-else type="button" class="flex items-center pr-1.5 active:text-azure" @click="state.open = true">
       <span class="border-r border-line px-3 py-3 sm:px-5 sm:py-4">{{ tt('Download client') }}</span>
       <UIcon :name="selected.icon" class="mx-2 size-5" />
       {{ selected.name }}
@@ -66,8 +66,8 @@ onBeforeUnmount(() => controller.abort())
       :ui="{ content: 'w-60', item: 'gap-3 p-3', itemLeadingIcon: 'text-ink' }"
       @update:open="state.open = $event || undefined"
     >
-      <button type="button" class="flex w-10 items-center justify-center transition-colors hover:bg-azure hover:text-white aria-expanded:bg-zinc-100 aria-expanded:text-ink" :aria-label="`${tt('Choose platform')} · ${selected.name}`">
-        <UIcon name="i-lucide-chevron-down" class="size-4" />
+      <button type="button" class="group flex w-10 items-center justify-center pr-2 transition-colors hover:text-azure aria-expanded:text-azure" :aria-label="`${tt('Choose platform')} · ${selected.name}`">
+        <UIcon name="i-lucide-chevron-down" class="size-4 motion-safe:transition-transform group-aria-expanded:rotate-180" />
       </button>
       <template #item-trailing="{ item }">
         <span v-if="item.disabled" class="ml-auto bg-zinc-200 px-1.5 py-0.5 text-xs text-ink">{{ tt('Soon') }}</span>
