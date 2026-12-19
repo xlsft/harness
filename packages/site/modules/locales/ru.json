@@ -47,9 +47,6 @@
   "Each artifact can save state in its own database, so everyone on a shared checklist sees the same progress.": "У артефакта есть своя база данных. Например, если вы отметите пункт в общем чек-листе, это увидит вся команда.",
   "One session, two devices.": "Одна сессия, два устройства.",
   "Check progress or give new instructions from another device while your agent stays on the original machine.": "Следите за ходом работы и давайте агенту новые инструкции с другого устройства. Сессия остаётся на исходной машине.",
-  "The median is down to 120 ms. Which other metric should I check?": "Медиана снизилась до 120 мс. Какую ещё метрику проверить?",
-  "You · phone": "Вы · телефон",
-  "Include p95 in the same report.": "Добавь в отчёт 95-й перцентиль.",
   "Slow checkout on mobile": "Долгое оформление заказа на телефоне",
   "In review": "На проверке",
   "Pull issues into a project board, start a session from a task and send updates back to the tracker.": "Переносите задачи на доску проекта, запускайте сессии из карточек и отправляйте обновления обратно в трекер.",
@@ -100,5 +97,7 @@
   "New VPS": "Новая VPS",
   "Available": "Свободно",
   "Launch from image": "Запустить из образа",
-  "And more...": "И другие..."
+  "And more...": "И другие...",
+  "Median is 120 ms. What else should I check?": "Медиана 120 мс. Что ещё проверить?",
+  "Add p95": "Добавь p95"
 }
