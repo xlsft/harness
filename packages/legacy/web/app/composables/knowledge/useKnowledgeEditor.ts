@@ -17,6 +17,16 @@ export function useKnowledgeEditor(error: Ref<string>, refresh: () => Promise<vo
   const saving = computed<boolean>(() => writes.value.pending.value)
   const editing = ref<{ id: string, title: string, content: string, scope: Scope, sourceName: string, editable: boolean, url: string, sourceLabel: string }>()
   const confirming = ref<boolean>(false)
+  const drafts = new Map<string, NonNullable<typeof editing.value>>()
+  let original: { title: string, content: string } | undefined
+  function key(id: string, scope: Scope) {
+    return id ? 'document:' + id : 'new:' + scope
+  }
+  function retain() {
+    const item = editing.value
+    if (!item?.editable || (item.title === original?.title && item.content === original.content)) return
+    drafts.set(key(item.id, item.scope), item)
+  }
   let active = true
   let selection = 0
   let fileRequest = 0
@@ -29,8 +39,11 @@ export function useKnowledgeEditor(error: Ref<string>, refresh: () => Promise<vo
   }
 
   function create(scope: Scope) {
+    retain()
     close()
-    editing.value = { id: '', title: '', content: '', scope, sourceName: '', editable: true, url: '', sourceLabel: '' }
+    original = { title: '', content: '' }
+    editing.value = drafts.get(key('', scope)) ?? { id: '', title: '', content: '', scope, sourceName: '', editable: true, url: '', sourceLabel: '' }
+    drafts.delete(key('', scope))
   }
 
   async function openDocument(id: string) {
@@ -41,7 +54,11 @@ export function useKnowledgeEditor(error: Ref<string>, refresh: () => Promise<vo
       const { document, content } = await library.readKnowledge({ documentId: id })
       if (request !== selection || !document) return
       const { title, scope, sourceName, editable, url, source } = document
-      editing.value = { id, title, content, scope, sourceName, editable, url, sourceLabel: source?.name ?? '' }
+      retain()
+      original = { title, content }
+      const restored = editable ? drafts.get(key(id, scope)) : undefined
+      editing.value = { id, title: restored?.title ?? title, content: restored?.content ?? content, scope, sourceName, editable, url, sourceLabel: source?.name ?? '' }
+      drafts.delete(key(id, scope))
     } catch (cause) {
       if (request === selection) error.value = errorText(cause)
     }
@@ -74,6 +91,7 @@ export function useKnowledgeEditor(error: Ref<string>, refresh: () => Promise<vo
       confirming.value = true
       return
     }
+    fileRequest++
     const request = selection
     const version = connection.version
     return writes.value.run(async () => {
@@ -87,14 +105,15 @@ export function useKnowledgeEditor(error: Ref<string>, refresh: () => Promise<vo
         return
       }
       if (!active || version !== connection.version) return
-      if (request === selection && draft === editing.value) {
-        close()
-      }
+      const saved = key(id, scope)
+      if (drafts.get(saved) === draft) drafts.delete(saved)
+      if (draft === editing.value) close()
       await refresh()
     })
   }
 
   watch(() => connection.version, () => {
+    drafts.clear()
     writes.value = useSubmissionLock()
     close()
   }, { flush: 'sync' })

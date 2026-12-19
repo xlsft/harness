@@ -174,7 +174,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Web result icons** — Use local host initials without contacting search results on render. Covered by transcriptOutput.test.ts.
 - [x] **Project links without management access** — Folder-only edits bypass project metadata and sharing changes. Verified by issues.project.test.ts.
 - [ ] **Inherited project links** — Unlink removes only a direct folder binding. Decide whether an inherited binding should offer navigation to the parent or a local override.
-- [ ] **Unsaved knowledge documents** — Choosing another document or pressing Add can replace the current draft. Decide when to confirm or preserve edits.
+- [x] **Unsaved knowledge documents** — Retain unsaved edits per document and new-document scope until cancellation, save or connection change. Covered by knowledgeEditor.test.ts.
 - [ ] **Active imported theme** — Removing the selected imported theme resets the choice immediately. Decide whether to request confirmation.
 - [x] **Local model removal** — Require the endpoint or Ollama model name before deletion.
 - [x] **Concurrent group memberships** — Lock the affected membership list until refresh. Preserve confirmed changes if refresh fails and keep edited quota fields during updates. Covered by quota.test.ts.
