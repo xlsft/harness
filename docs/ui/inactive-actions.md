@@ -166,7 +166,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 
 - [ ] **Removed image providers** — Models from multiple removed providers share the first provider’s heading. Decide whether to separate them or give them one common label.
 - [ ] **Effective update channel** — The effective policy summary omits an administrator-selected release channel. Should it appear alongside the enforced restrictions?
-- [ ] **User creation after losing write access** — The form hides while read access remains and reappears with its draft when write access returns. Should credentials be erased on temporary permission loss?
+- [x] **User creation after losing write access** — Discard creation and reset drafts, confirmations and revealed passwords on permission loss. Ignore delayed credentials even after access returns. Covered by userServer.test.ts.
 - [x] **Schedule edits during save** — Make form controls inert and reject dismissal, including Escape and backdrop clicks, until saving finishes. Verified by scheduledModal.test.ts.
 - [x] **MCP removal** — Both the connector table and the detail sheet require the connector name. Regression tests cover wrong and matching input on both surfaces.
 
