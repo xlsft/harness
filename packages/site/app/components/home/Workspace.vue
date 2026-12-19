@@ -44,9 +44,9 @@ const state = ref<{ panel: typeof panels[number]['id'] }>({ panel: 'artifact' })
           class="col-start-1 row-start-1 flex min-w-0 flex-col gap-3 inert:invisible"
         >
           <template v-if="panel.id === 'artifact'">
-            <p class="text-sm leading-6 text-zinc-300">
-              {{ tt('Keep an artifact private, share it with your team or publish it for anyone with the link.') }}
-              {{ tt('Each artifact can save state in its own database, so everyone on a shared checklist sees the same progress.') }}
+            <h3 class="demo-title">{{ tt('Turn a chat into a live report.') }}</h3>
+            <p class="leading-relaxed text-zinc-300">
+              {{ tt('Keep it private, share it with your team or publish a link. Everyone sees the latest changes.') }}
             </p>
             <HomeArtifact />
           </template>

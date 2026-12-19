@@ -43,8 +43,6 @@
   "Copy prompt": "Скопировать запрос",
   "Copy the draft to use it with your agent.": "Скопируйте черновик, чтобы отправить его своему агенту.",
   "Select and copy the draft manually.": "Выделите и скопируйте черновик вручную.",
-  "Keep an artifact private, share it with your team or publish it for anyone with the link.": "Оставьте артефакт личным, откройте его команде или опубликуйте для всех, у кого есть ссылка.",
-  "Each artifact can save state in its own database, so everyone on a shared checklist sees the same progress.": "У артефакта есть своя база данных. Например, если вы отметите пункт в общем чек-листе, это увидит вся команда.",
   "One session, two devices.": "Одна сессия, два устройства.",
   "Check progress or give new instructions from another device while your agent stays on the original machine.": "Следите за ходом работы и давайте агенту новые инструкции с другого устройства. Сессия остаётся на исходной машине.",
   "Slow checkout on mobile": "Долгое оформление заказа на телефоне",
@@ -99,5 +97,7 @@
   "Start on your laptop and pick up on your phone. Connect to the same virtual machine from any device, with your files, tools and session right where you left them.": "Начните на ноутбуке и продолжайте с телефона. С любого устройства вы подключаетесь к одной виртуальной машине с теми же файлами, инструментами и сессией.",
   "Synced": "Синхронно",
   "Laptop": "Ноутбук",
-  "Phone": "Телефон"
+  "Phone": "Телефон",
+  "Turn a chat into a live report.": "Из чата в интерактивный отчёт.",
+  "Keep it private, share it with your team or publish a link. Everyone sees the latest changes.": "Оставьте отчёт себе, поделитесь с командой или опубликуйте по ссылке. Все увидят актуальную версию."
 }

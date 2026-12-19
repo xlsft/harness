@@ -64,7 +64,7 @@ const draft = computed<string>(() => `checkout.html · WEB-42\n> ${selection.val
         </button>
       </div>
       <template v-if="!state.editing">
-        <h3 class="text-2xl font-medium tracking-tight">{{ tt('Checkout latency') }}</h3>
+        <h4 class="text-2xl font-medium tracking-tight">{{ tt('Checkout latency') }}</h4>
         <p class="mt-4 leading-6">
           {{ tt('After removing the duplicate request,') }}
           <span class="relative mt-10 inline-block max-w-full align-baseline">
