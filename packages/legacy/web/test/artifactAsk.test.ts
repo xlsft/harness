@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { readArtifactDraft, resolveArtifactChannel } from '~/lib/library/artifactAsk'
 
-it('accepts a reviewed draft only once for its origin, session and artifact', async () => {
-  const url = new URL('https://server.test/api/artifacts/art_page/view')
+it.each(['/artifact/art_page', '/api/artifacts/art_page/view'])('accepts a reviewed draft only once for its origin, session and artifact at %s', async (path) => {
+  const url = new URL(path, 'https://server.test')
   const channel = resolveArtifactChannel(url, 'one')
   const key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(channel), c => c.charCodeAt(0)), 'AES-GCM', false, ['encrypt'])
   const encoder = new TextEncoder()

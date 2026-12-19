@@ -1,6 +1,6 @@
 import { ref, watch, type Ref } from 'vue'
 import { useAppearance } from '~/composables/settings/useAppearance'
-import { readArtifactDraft } from '~/lib/library/artifactAsk'
+import { isArtifactViewer, readArtifactDraft } from '~/lib/library/artifactAsk'
 import { resolveArtifactThemeUrl } from '~/lib/library/artifactTheme'
 import { useBrowserNavigation } from './useBrowserNavigation'
 import { useBrowserSurface } from './useBrowserSurface'
@@ -45,7 +45,7 @@ export function useBrowserStream(error: Ref<string>) {
     if (!URL.canParse(tab.url) || !URL.canParse(sessions.account?.server)) return
     const url = new URL(tab.url)
     const base = new URL(sessions.account.server)
-    if (url.origin !== base.origin || url.search || !/\/api\/artifacts\/[^/]+\/view$/.test(url.pathname)) return
+    if (url.origin !== base.origin || url.search || !isArtifactViewer(url.pathname)) return
     active.navigate(resolveArtifactThemeUrl(tab.url, next, controls.state.value?.sessionId))
   })
 

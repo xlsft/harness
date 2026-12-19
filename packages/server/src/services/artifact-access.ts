@@ -12,7 +12,7 @@ const grants = schema.verification;
 
 /** @returns The canonical server URL for an artifact ID, without credentials. */
 export function resolveArtifactLink(id: string): string {
-  return `${config().publicUrl}/api/artifacts/${encodeURIComponent(id)}/view`;
+  return `${config().publicUrl}/artifact/${encodeURIComponent(id)}`;
 }
 
 async function issue(id: string, purpose: "launch" | "view", digest: string, ttl: number) {

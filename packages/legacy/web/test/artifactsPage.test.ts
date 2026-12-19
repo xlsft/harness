@@ -27,7 +27,7 @@ const openPane = vi.fn()
 const openSearch = vi.fn()
 const navigateTo = vi.fn()
 const pushed = vi.fn()
-const openArtifact = vi.fn(async ({ id }: { id: string }) => ({ url: `https://server.test/api/artifacts/${id}/view?launch=once` }))
+const openArtifact = vi.fn(async ({ id }: { id: string }) => ({ url: `https://server.test/artifact/${id}?launch=once` }))
 const openBrowser = vi.fn(async () => {})
 const thumbUrl = 'data:image/png;base64,AAA'
 
@@ -234,7 +234,7 @@ describe('the artifacts catalog', () => {
     await flushPromises()
     expect(openArtifact).toHaveBeenCalledWith({ id: 'art_page' })
     expect(openBrowser).toHaveBeenCalledWith({
-      sessionId: 's1', url: expect.stringMatching(/^https:\/\/server\.test\/api\/artifacts\/art_page\/view\?launch=once#harness-theme=scheme=dark&/)
+      sessionId: 's1', url: expect.stringMatching(/^https:\/\/server\.test\/artifact\/art_page\?launch=once#harness-theme=scheme=dark&/)
     })
     expect(openPane).toHaveBeenCalledWith('browser')
     expect(pushed).not.toHaveBeenCalled()
@@ -246,7 +246,7 @@ describe('the artifacts catalog', () => {
     await flushPromises()
     await page.getComponent(ArtifactsActions).findAll('button').find(b => b.text() === 'Open in external browser')!.trigger('click')
     await flushPromises()
-    expect(external).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^https:\/\/server\.test\/api\/artifacts\/art_page\/view\?launch=once#harness-theme=scheme=dark&/))
+    expect(external).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^https:\/\/server\.test\/artifact\/art_page\?launch=once#harness-theme=scheme=dark&/))
     expect(external.mock.calls[0]?.[0]).not.toContain('&ask=')
     expect(openBrowser).not.toHaveBeenCalled()
   })
@@ -257,7 +257,7 @@ describe('the artifacts catalog', () => {
     openArtifact.mockResolvedValueOnce({ url: 'https://server.test/first' })
     mountPage()
     await flushPromises()
-    expect(external).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^https:\/\/server\.test\/api\/artifacts\/a\/view\?launch=once#harness-theme=scheme=dark&/))
+    expect(external).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^https:\/\/server\.test\/artifact\/a\?launch=once#harness-theme=scheme=dark&/))
     expect(route.query).toEqual({ other: 'keep', id: undefined })
     expect(openPane).not.toHaveBeenCalled()
   })
@@ -337,7 +337,7 @@ it('keeps server order, ignores late session results and only opens a browser on
   try {
     await pane.get('button').trigger('click')
     await flushPromises()
-    expect(external).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^https:\/\/server\.test\/api\/artifacts\/only\/view\?launch=once#harness-theme=scheme=dark&/))
+    expect(external).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^https:\/\/server\.test\/artifact\/only\?launch=once#harness-theme=scheme=dark&/))
   } finally {
     session.meta.remote = false
   }

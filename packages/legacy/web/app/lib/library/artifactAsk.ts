@@ -8,6 +8,14 @@ const ARTIFACT_DRAFT_TTL = 15000
 const consumed = new Set<string>()
 const ARTIFACT_IV_BYTES = 12
 
+/**
+ * @param path Browser path on the active server.
+ * @returns Whether the path addresses a current or legacy artifact viewer.
+ */
+export function isArtifactViewer(path: string) {
+  return /\/(?:artifact\/art_[\w-]+|api\/artifacts\/art_[\w-]+\/view)$/.test(path)
+}
+
 function resolveChannel(url: URL, sessionId: string) {
   return JSON.stringify([url.origin, url.pathname, sessionId])
 }
@@ -35,7 +43,7 @@ export function resolveArtifactChannel(url: URL, sessionId: string) {
 export async function readArtifactDraft(href: string, server: string, sessionId: string) {
   if (!URL.canParse(href) || !URL.canParse(server)) return
   const url = new URL(href)
-  if (url.origin !== new URL(server).origin || url.search || !/\/api\/artifacts\/art_[\w-]+\/view$/.test(url.pathname)) return
+  if (url.origin !== new URL(server).origin || url.search || !isArtifactViewer(url.pathname)) return
   const prefix = '#harness-ask='
   if (!url.hash.startsWith(prefix) || url.hash.length > ARTIFACT_FRAGMENT_LIMIT) return
   if (consumed.has(url.hash)) return

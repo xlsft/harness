@@ -54,6 +54,9 @@ export const routes: RouteDef[] = [
 
   // Object bytes (ObjectsService writes): ranges, safe content types
   { route: "/api/objects/:sha256", handler: "./src/http/routes/object.ts" },
+  { route: "/artifact/:id", handler: "./src/http/routes/artifact-view.ts" },
+  { route: "/artifact/:id/content", handler: "./src/http/routes/artifact.ts" },
+  // Existing shares and the authenticated client byte endpoint.
   { route: "/api/artifacts/:id/view", handler: "./src/http/routes/artifact-view.ts" },
   // Artifact bytes, always under a sandbox policy (ArtifactService)
   { route: "/api/artifacts/:id/content", handler: "./src/http/routes/artifact.ts" },

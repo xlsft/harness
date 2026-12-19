@@ -39,22 +39,24 @@ document.addEventListener('keydown', event => {
 })
 ${canAsk ? ARTIFACT_ASK_SCRIPT : ""}
 const link = new URL(location.pathname, location.origin).href
+const share = link.replace(new RegExp("/api/artifacts/([^/]+)/view$"), '/artifact/$1')
 get('copy').onclick = async () => {
   closeMenus()
   try {
-    await navigator.clipboard.writeText(link)
+    await navigator.clipboard.writeText(share)
     get('status').textContent = 'Link copied'
   } catch {
     get('link').hidden = false
-    get('link').value = link
+    get('link').value = share
     get('link').select()
   }
 }
 document.querySelectorAll('[data-version]').forEach(button => button.onclick = () => {
   const query = '?version=' + button.dataset.version
   ${canAsk ? "resetSelection()" : ""}
-  get('page').src = 'content' + query
-  get('download').href = 'content' + query + '&download=1'
+  const content = new URL(get('page').src).pathname
+  get('page').src = content + query
+  get('download').href = content + query + '&download=1'
   get('version').textContent = button.textContent + ' ▾'
   closeMenus()
 })
@@ -131,9 +133,10 @@ if (access) {
 /**
  * @param page Authorized metadata for the current viewer.
  * @param method GET or HEAD.
+ * @param content Relative path scoped to the viewer grant for this route.
  * @returns Trusted server controls surrounding an isolated, separately authorized document.
  */
-export function renderArtifact({ row, versions, mine }: Awaited<ReturnType<typeof artifactPage>>, method: string): Response {
+export function renderArtifact({ row, versions, mine }: Awaited<ReturnType<typeof artifactPage>>, method: string, content: string): Response {
   const nonce = randomBytes(18).toString("base64");
   const title = esc(row.title);
   const canAsk = row.visibility !== "public";
@@ -150,7 +153,7 @@ export function renderArtifact({ row, versions, mine }: Awaited<ReturnType<typeo
 <details><summary aria-label="Artifact actions">•••</summary><aside>
 <small>Edited ${row.updatedAt.toISOString().slice(0, 10)}</small><hr>
 ${mine ? '<button id="rename">Rename</button>' : ""}
-${canAsk ? '<button id="askPage">Ask Agent</button>' : ""}<button id="copy">Copy link</button><a id="download" href="content?version=${row.currentVersion}&amp;download=1" download>Download</a>
+${canAsk ? '<button id="askPage">Ask Agent</button>' : ""}<button id="copy">Copy link</button><a id="download" href="${esc(content)}?version=${row.currentVersion}&amp;download=1" download>Download</a>
 ${mine ? '<hr><button id="remove" class="danger">Delete</button>' : ""}
 </aside></details>${canAsk ? '<button hidden id="ask">Ask Agent</button>' : ""}</section>
 ${versions.length > 1 ? `<details><summary id="version">Version ${row.currentVersion} ▾</summary><aside>${versions.map(v => `<button data-version="${v.number}">Version ${v.number}</button>`).join("")}</aside></details>` : ""}
@@ -163,7 +166,7 @@ ${options.map(([value, label, hint]) => `<label><input type="radio" name="access
 ${mine ? `<dialog id="edit"><form id="form"><label for="name" id="prompt"></label><input type="text" id="name" required maxlength="200">
 <div id="error" role="alert"></div><button id="cancel" type="button">Cancel</button><button id="submit" type="submit">Save</button></form></dialog>` : ""}
 ${canAsk ? ARTIFACT_ASK_DIALOG : ""}
-<iframe id="page" sandbox="allow-scripts" referrerpolicy="no-referrer" title="${title}" src="content?version=${row.currentVersion}"></iframe>
+<iframe id="page" sandbox="allow-scripts" referrerpolicy="no-referrer" title="${title}" src="${esc(content)}?version=${row.currentVersion}"></iframe>
 <script nonce="${nonce}">${renderArtifactScript(canAsk)}</script></body></html>`;
   return new Response(method === "HEAD" ? null : html, { headers: {
     "content-type": "text/html; charset=utf-8",

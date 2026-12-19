@@ -10,7 +10,7 @@ it("offers selected content only from the displayed sandbox and opens a draft on
   const draft = { value: "", focus: vi.fn(), setSelectionRange: vi.fn() };
   const ask = { hidden: true, onclick: () => {} };
   const elements = { page, question, draft, ask, title: { textContent: "Sales" } };
-  const location = { pathname: "/api/artifacts/art_1/view", href: "" };
+  const location = { pathname: "/artifact/art_1", href: "" };
   runInNewContext(ARTIFACT_ASK_SCRIPT, {
     get: (id: keyof typeof elements) => elements[id] ?? {}, closeMenus: vi.fn(), document: { querySelector: () => null },
     history: {}, location, URL, URLSearchParams, window: { addEventListener: listen },

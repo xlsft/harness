@@ -23,7 +23,8 @@ function review(text) {
   if (question.open || document.querySelector('dialog[open]')) return
   closeMenus()
   const version = new URL(page.src).searchParams.get('version')
-  const id = location.pathname.split('/').at(-2)
+  const path = location.pathname.split('/')
+  const id = path.at(-1) === 'view' ? path.at(-2) : path.at(-1)
   const title = get('title').textContent.replace(/\s+/g, ' ')
   const quote = text ? '\n> ' + text.replace(/\r?\n/g, '\n> ') : ''
   draft.value = ('> Artifact ' + id + ' · v' + version + ' · ' + title + quote).slice(0, 5100) + '\n\n'
