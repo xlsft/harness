@@ -34,11 +34,12 @@ const state = ref<{ panel: typeof panels[number]['id'] }>({ panel: 'artifact' })
           {{ panel.label() }}
         </button>
       </div>
-      <div aria-live="polite" class="gutter grid min-w-0 items-center py-5 lg:col-span-2">
+      <div aria-live="polite" class="gutter grid min-w-0 items-center pt-5 lg:col-span-2">
         <div
           v-for="panel in panels"
           :id="`example-${panel.id}`"
           :key="panel.id"
+          :class="panel.id === 'artifact' ? 'self-stretch' : 'mb-5'"
           :inert="state.panel !== panel.id"
           class="col-start-1 row-start-1 flex min-w-0 flex-col gap-3 inert:invisible"
         >

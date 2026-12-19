@@ -37,7 +37,7 @@ const draft = computed<string>(() => `checkout.html · WEB-42\n> ${selection.val
 </script>
 
 <template>
-  <article class="min-w-0 bg-white text-ink" @keydown.esc="methods.close">
+  <article class="flex min-w-0 flex-1 flex-col bg-white text-ink" @keydown.esc="methods.close">
     <div class="flex items-center gap-3 border-b border-zinc-700 bg-zinc-800 px-3 py-1.5 text-sm text-zinc-300 sm:gap-5 sm:px-5" aria-hidden="true">
       <div class="flex gap-1.5">
         <span v-for="index in 3" :key="index" class="size-2.5 bg-zinc-500" />
@@ -52,7 +52,7 @@ const draft = computed<string>(() => `checkout.html · WEB-42\n> ${selection.val
       </div>
       <UIcon name="i-lucide-ellipsis" class="size-5 shrink-0" />
     </div>
-    <div class="h-72 overflow-y-auto px-4 py-3 text-sm sm:h-54 sm:px-6">
+    <div class="min-h-72 flex-1 basis-0 overflow-y-auto px-4 py-3 text-sm sm:min-h-54 sm:px-6">
       <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span v-if="!state.editing" class="text-mutedcopy">{{ tt('Performance report') }} · v2</span>
         <button v-if="state.editing" type="button" class="nav flex items-center gap-2" @click="methods.close">
@@ -65,7 +65,7 @@ const draft = computed<string>(() => `checkout.html · WEB-42\n> ${selection.val
       </div>
       <template v-if="!state.editing">
         <h3 class="text-2xl font-medium tracking-tight">{{ tt('Checkout latency') }}</h3>
-        <p class="mt-2 leading-5">
+        <p class="mt-4 leading-6">
           {{ tt('After removing the duplicate request,') }}
           <span class="relative mt-10 inline-block max-w-full align-baseline">
             <button
@@ -80,8 +80,8 @@ const draft = computed<string>(() => `checkout.html · WEB-42\n> ${selection.val
             <mark class="border-l-2 border-azure bg-blue-200 px-1 py-0.5 text-ink box-decoration-clone">{{ selection }}</mark>.
           </span>
         </p>
-        <p class="mt-2 leading-5">{{ tt('We traced the delay to a second inventory check at checkout.') }}</p>
-        <p class="mt-2 leading-5 text-mutedcopy">{{ tt('The next release should include a regression test for slow mobile connections.') }}</p>
+        <p class="mt-4 leading-6">{{ tt('We traced the delay to a second inventory check at checkout.') }}</p>
+        <p class="mt-4 leading-6 text-mutedcopy">{{ tt('The next release should include a regression test for slow mobile connections.') }}</p>
       </template>
       <div v-else class="space-y-2">
         <blockquote class="border-l-2 border-azure bg-blue-100 px-3 py-2">{{ selection }}</blockquote>
