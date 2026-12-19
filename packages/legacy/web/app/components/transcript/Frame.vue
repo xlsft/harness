@@ -287,6 +287,7 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
               :turn="b.item"
               :speaking="speaking === b.item.id"
               :speech-loading="speechLoading === b.item.id"
+              :read-hint="turns.readHint(b.item.id)"
               :no-fork="session.meta.unsupported.includes('fork')"
               :retrying="retrying"
               @copy="turns.copy(b.item.id)"

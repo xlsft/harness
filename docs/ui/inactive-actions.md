@@ -21,8 +21,8 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 ## Actions that silently stop for specific inputs
 
 - [x] **Retry after an attachment-only prompt** — Retry reads all inline or object-backed attachments before sending, including messages without typed text. A client change invalidates pending reads. Covered by transcript tests.
-- [ ] **Read aloud with no spoken text** — Find a completed, non-interrupted turn whose answer contains only a Markdown image. With playback idle, click [Read aloud](../../packages/legacy/web/app/components/transcript/session/Event.vue#L198). [Speech cleanup](../../packages/legacy/web/app/lib/speech/speakable.ts#L7) strips the image and [playback](../../packages/legacy/web/app/composables/speech/useReadAloud.ts#L68) exits without audio or feedback. Disable playback with an explanatory tooltip.
-- [ ] **Read aloud without browser speech support** — Use a browser without `window.speechSynthesis` and an account with [no text-to-speech provider configured](../../packages/legacy/web/app/composables/speech/useReadAloud.ts#L75). On a completed turn with ordinary text, click **Read aloud**. The [browser fallback](../../packages/legacy/web/app/composables/speech/useReadAloud.ts#L51) returns silently while the control remains enabled. Disable playback with an explanatory tooltip.
+- [x] **Read aloud with no spoken text** — The footer disables playback with an explanation when speech cleanup leaves an empty string. Covered by the transcript test for image-only answers.
+- [x] **Read aloud without browser speech support** — When no browser voice exists, the footer checks the configured provider and explains unavailable playback. Covered by speech tests.
 
 ## Misleading success
 

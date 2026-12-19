@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, watch } from 'vue'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { errorText } from '~/lib/error'
 import { readAttachment, type OutgoingAttachment } from '~/lib/session/attachments'
+import { speakable } from '~/lib/speech/speakable'
 import { resolveTurn } from '~/lib/session/turn'
 import type { SessionState } from '~/lib/session/types'
 import { tt } from '~~/modules/locales/runtime'
@@ -82,6 +83,11 @@ export function useTranscriptActions(session: () => SessionState) {
     },
     tryAgain() {
       return run(tt('Could not retry'), () => store.send(id.value, 'Try again'))
+    },
+    readHint(turnId: string) {
+      if (speech.speaking.value === turnId || speech.loading.value === turnId) return
+      if (!speakable(resolveTurn(session().items, turnId).answer)) return tt('No text to read aloud')
+      if (!speech.available.value) return tt('No speech provider or browser voice is available')
     },
     read(turnId: string) {
       return speech.toggle(turnId, resolveTurn(session().items, turnId).answer)

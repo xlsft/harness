@@ -125,3 +125,14 @@ it('releases a rejected playback URL once and reports the error', async () => {
   expect(reader.loading.value).toBe('')
   expect(toast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ description: 'blocked' }))
 })
+
+it('requires a configured voice if browser speech is unavailable', async () => {
+  vi.stubGlobal('speechSynthesis', undefined)
+  speech.getSettings.mockResolvedValueOnce({ tts: { providerId: '' } })
+  const reader = useReadAloud()
+  await Promise.resolve()
+  expect(reader.available.value).toBe(false)
+  speech.getSettings.mockResolvedValueOnce({ tts: { providerId: 'piper' } })
+  const local = useReadAloud()
+  await vi.waitFor(() => expect(local.available.value).toBe(true))
+})

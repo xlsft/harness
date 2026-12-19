@@ -1,3 +1,4 @@
+import { ref, watch } from 'vue'
 import { createSpeechPlayer } from '~/lib/speech/player'
 import { errorText } from '~/lib/error'
 import { useSpeechStore } from '~/stores/speech.store'
@@ -38,17 +39,35 @@ export function useReadAloud() {
   // The key being synthesized (before any sound).
   const loading = useState<string>('read-aloud-loading', () => '')
   const supported = typeof window !== 'undefined'
+  const browserVoice = supported && !!window.speechSynthesis && typeof SpeechSynthesisUtterance !== 'undefined'
+  const available = ref<boolean>(browserVoice)
+  if (supported && !browserVoice) {
+    watch(() => [speech.connected, speech.settingsVersion], async (_, __, cleanup) => {
+      let current = true
+      cleanup(() => {
+        current = false
+      })
+      available.value = false
+      if (!speech.connected) return
+      try {
+        const provider = (await speech.getSettings()).tts.providerId
+        if (current) available.value = !!provider && provider !== BROWSER_SPEECH_PROVIDER
+      } catch {
+        if (current) available.value = false
+      }
+    }, { immediate: true })
+  }
 
   function stop() {
     playbackVersion++
-    if (supported && 'speechSynthesis' in window) window.speechSynthesis.cancel()
+    if (browserVoice) window.speechSynthesis.cancel()
     player.stop()
     speaking.value = ''
     loading.value = ''
   }
 
   function browser(key: string, text: string) {
-    if (!('speechSynthesis' in window)) return
+    if (!browserVoice) return
     const version = playbackVersion
     const u = new SpeechSynthesisUtterance(text)
     const lang = guessLang(text)
@@ -90,5 +109,5 @@ export function useReadAloud() {
     }
   }
 
-  return { speaking, loading, supported, toggle, stop }
+  return { speaking, loading, supported, available, toggle, stop }
 }

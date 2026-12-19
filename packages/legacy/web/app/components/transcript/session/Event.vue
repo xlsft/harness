@@ -14,6 +14,7 @@ const props = defineProps<{
   speaking?: boolean
   // Its audio is being made (before any sound).
   speechLoading?: boolean
+  readHint?: string
   // The session's engine cannot fork.
   noFork?: boolean
 }>()
@@ -202,15 +203,19 @@ const usageLine = computed(() => {
       :icon-size="14"
       @click="emit('fork')"
     />
-    <UiIconButton
-      :icon="speechLoading ? 'loading' : speaking ? 'stop' : 'speaker'"
-      :label="speaking ? tt('Stop reading') : tt('Read aloud')"
-      :size="26"
-      :icon-size="14"
-      :class="speaking && 'text-accent!'"
-      :spin="speechLoading"
-      @click="emit('readAloud')"
-    />
+    <span :title="readHint">
+      <UiIconButton
+        :icon="speechLoading ? 'loading' : speaking ? 'stop' : 'speaker'"
+        :label="speaking ? tt('Stop reading') : tt('Read aloud')"
+        :size="26"
+        :icon-size="14"
+        :class="speaking && 'text-accent!'"
+        :spin="speechLoading"
+        :disabled="!!readHint"
+        :tooltip="readHint"
+        @click="emit('readAloud')"
+      />
+    </span>
     <span class="flex-1" />
     <span
       v-if="turn.result === 'error' || turn.result === 'max_turns'"

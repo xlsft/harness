@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.stubGlobal('useRoute', () => ({ query: {}, path: '/' }))
   vi.stubGlobal('usePanes', () => ({ openPane: vi.fn() }))
   vi.stubGlobal('useToast', () => ({ add: vi.fn() }))
-  vi.stubGlobal('useReadAloud', () => ({ speaking: ref(''), loading: ref(''), toggle: vi.fn(), stop: vi.fn() }))
+  vi.stubGlobal('useReadAloud', () => ({ available: ref(true), speaking: ref(''), loading: ref(''), toggle: vi.fn(), stop: vi.fn() }))
   vi.stubGlobal('useAutoReadAloud', () => ref(false))
   vi.stubGlobal('useSessionStore', () => ({
     outbox: {},
@@ -214,11 +214,22 @@ describe('turn commands', () => {
     expect(picker.value).toBe('model')
   })
 
+  it('explains why an image-only answer cannot be read aloud', () => {
+    const page = mountTranscript(sessionWith([
+      assistant('a1', [{ type: 'text', text: '![chart](chart.png)' }]),
+      {
+        kind: 'turn', id: 't1', model: 'm', result: 'success', durationMs: 1, costUsd: 0, errorMessage: '',
+        usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
+      }
+    ]))
+    expect(page.getComponent({ name: 'TranscriptSessionEvent' }).attributes('read-hint')).toBe('No text to read aloud')
+  })
+
   it('uses the preceding prompt for retry and the following prompt as the fork boundary', async () => {
     const store = useSessionStore()
     vi.stubGlobal('useSessionStore', () => store)
     const toggle = vi.fn()
-    vi.stubGlobal('useReadAloud', () => ({ speaking: ref(''), loading: ref(''), toggle, stop: vi.fn() }))
+    vi.stubGlobal('useReadAloud', () => ({ available: ref(true), speaking: ref(''), loading: ref(''), toggle, stop: vi.fn() }))
     const page = mountTranscript(sessionWith([
       { kind: 'user', id: 'u1', text: 'first', attachments: [] },
       assistant('a1', [{ type: 'text', text: 'answer' }]),
@@ -244,7 +255,7 @@ describe('automatic speech in the transcript', () => {
     const stop = vi.fn()
     const toggle = vi.fn()
     vi.stubGlobal('useAutoReadAloud', () => ref(true))
-    vi.stubGlobal('useReadAloud', () => ({ speaking: ref(''), loading: ref(''), toggle, stop }))
+    vi.stubGlobal('useReadAloud', () => ({ available: ref(true), speaking: ref(''), loading: ref(''), toggle, stop }))
     const turn: TurnItem = {
       kind: 'turn', id: 't1', model: 'm', result: 'success', durationMs: 1, costUsd: 0, errorMessage: '',
       usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
