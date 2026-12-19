@@ -111,12 +111,13 @@ export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<Extensio
     } catch (cause) {
       failure = errorText(cause)
     }
-    if (disposed || scope !== context.value) return
+    if (disposed || scope !== context.value) return false
     // A failed mutation can still have changed the catalog. Preserve its own failure notice.
     const pending = load({ quiet: true })
     const current = capture()
     await pending
     if (current() && failure) error.value = failure
+    return current() && failure === undefined
   }
 
   return { ...controls, folders, discover, loading, error, note, capture, load, quietly }

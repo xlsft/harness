@@ -168,7 +168,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [ ] **Effective update channel** — The effective policy summary omits an administrator-selected release channel. Should it appear alongside the enforced restrictions?
 - [ ] **User creation after losing write access** — The form hides while read access remains and reappears with its draft when write access returns. Should credentials be erased on temporary permission loss?
 - [ ] **Schedule edits during save** — Editing and dismissal remain possible while saving. Success closes the editor and discards later changes. Should the form lock or retain those edits against the saved schedule?
-- [ ] **MCP removal** — The connector table confirms deletion while the detail sheet removes immediately. Decide which confirmation rule to apply to both.
+- [x] **MCP removal** — Both the connector table and the detail sheet require the connector name. Regression tests cover wrong and matching input on both surfaces.
 
 - [ ] **Files after a working directory change** — Tabs remain open if the session changes roots. Decide whether to close files outside the new root or keep them visible with a read error.
 - [ ] **Web result icons** — Transcript results automatically load favicons from external sites. Decide whether external requests should require opt-in.

@@ -225,15 +225,15 @@ const RULES: { value: string, label: string }[] = [
         >
           {{ tt('Stop allowing') }}
         </UiButton>
-        <UiButton
+        <SettingsProviderRemove
           v-if="entry.canRemove"
-          size="sm"
-          tone="danger"
+          :key="server.id"
           :disabled="busy"
-          @click="actions.remove"
-        >
-          {{ tt('Remove') }}
-        </UiButton>
+          :target="server.name"
+          :action="tt('Remove')"
+          :warning="tt('Remove the connector {0}?', [server.name])"
+          :remove="actions.remove"
+        />
       </div>
     </div>
   </div>

@@ -3,6 +3,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { computed, effectScope, reactive, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useConnectorServer } from '~/composables/extensions/useConnectorServer'
+import ConnectorTable from '~/components/extensions/ConnectorTable.vue'
+import McpServer from '~/components/extensions/McpServer.vue'
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
+import { ExtensionConnectorSchema } from '~/gen/harness/agent/v1/extensions_pb'
 import ExtensionsAdd from '~/components/extensions/Add.vue'
 import ExtensionsMcpForm from '~/components/extensions/McpForm.vue'
 import { tt } from '~~/modules/locales/runtime'
@@ -123,4 +127,37 @@ it('scopes pending permission requests to their connector and working folder', a
   } finally {
     scope.stop()
   }
+})
+
+it.each(['table', 'details'])('requires the connector name before removal from %s', async (source) => {
+  const deleteMcpServer = vi.fn()
+  const base = setup({ deleteMcpServer })
+  const global = {
+    ...base,
+    components: { ...base.components, SettingsProviderRemove },
+    stubs: {
+      ...base.stubs,
+      UiButton: { template: '<button><slot /></button>' },
+      UiModal: { template: '<div><slot /></div>' },
+      UiIconButton: true,
+      PageRowMenu: { props: ['items'], template: '<button @click="items.at(-1).run()">Remove</button>' }
+    }
+  }
+  const row = create(ExtensionConnectorSchema, { id: 'one', entry: { canRemove: true, server: { id: 'server', name: 'Demo' } } })
+  const wrapper = source === 'table'
+    ? mount(ConnectorTable, { global, props: { rows: [row], cwd: '', act: async (action) => {
+        await action()
+        return true
+      } } })
+    : mount(McpServer, { global, props: { entry: row.entry!, folder: '', inspecting: false } })
+  const click = (label: string) => wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
+  await click('Remove')
+  const input = wrapper.get('[aria-label="Confirm name"]')
+  await input.setValue('wrong')
+  await click('Confirm')
+  expect(deleteMcpServer).not.toHaveBeenCalled()
+  await input.setValue('Demo')
+  await click('Confirm')
+  expect(deleteMcpServer).toHaveBeenCalledExactlyOnceWith({ serverId: 'server' })
+  wrapper.unmount()
 })
