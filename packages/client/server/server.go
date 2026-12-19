@@ -879,17 +879,24 @@ func (s *Server) Subscribe(ctx context.Context, req *connect.Request[agentv1.Sub
 	}
 }
 
-// deliverNow gets the queued messages read as soon as possible. Running Bash commands move to the background (the
-// model gets the queued_message note) so they are read in this turn right after the tool calls; otherwise the turn
-// is interrupted and they start the next one. During a question's automatic skip the graceful turn boundary already
-// delivers the queue next, so NOW must not interrupt and overwrite the skipped result.
+// releaseMessageWaits lets parallel commands and output reads yield to the same message.
+func (ls *liveSession) releaseMessageWaits() bool {
+	env := ls.sess.ToolEnv
+	backgrounded := env.Shell.BackgroundRunning(tools.BackgroundQueuedMessage)
+	skipped := env.Tasks != nil && env.Tasks.SkipOutputWaits()
+	return backgrounded || skipped
+}
+
+// deliverNow keeps the turn when Bash or TaskOutput can yield to the queue.
+// A skipped question already delivers the queue at the turn boundary.
+// Otherwise interrupt the turn so the message starts the next one.
 func (ls *liveSession) deliverNow() {
-	if !ls.sess.ToolEnv.Shell.BackgroundRunning(tools.BackgroundQueuedMessage) && !ls.questionPending() {
+	if !ls.releaseMessageWaits() && !ls.questionPending() {
 		ls.driver.Interrupt()
 	}
 }
 
-// queuedMessageGrace is how long a running command may keep a queued message waiting before it moves to the background.
+// queuedMessageGrace lets quick commands and output reads finish before yielding to the queue.
 const queuedMessageGrace = time.Second
 
 func (s *Server) SendUserMessage(ctx context.Context, req *connect.Request[agentv1.SendUserMessageRequest]) (*connect.Response[agentv1.SendUserMessageResponse], error) {
@@ -995,11 +1002,9 @@ func (s *Server) submitMessage(ls *liveSession, req *connect.Request[agentv1.Sen
 				ls.deliverNow()
 			}
 		} else {
-			// A queued message is read right after the tool calls: a command that keeps it waiting moves to the
-			// background. Quick commands get to finish by themselves.
 			time.AfterFunc(queuedMessageGrace, func() {
 				if ls.ctx.Err() == nil && ls.sess.Agent.QueueLen() > 0 && !ls.questionPending() {
-					ls.sess.ToolEnv.Shell.BackgroundRunning(tools.BackgroundQueuedMessage)
+					ls.releaseMessageWaits()
 				}
 			})
 		}

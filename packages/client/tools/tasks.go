@@ -89,8 +89,9 @@ type TaskManager struct {
 	// OnEvent receives task events (may be nil).
 	OnEvent func(TaskEvent)
 
-	mu    sync.Mutex
-	tasks map[string]*task
+	mu          sync.Mutex
+	tasks       map[string]*task
+	outputWaits map[chan struct{}]struct{}
 }
 
 type task struct {

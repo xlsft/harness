@@ -153,13 +153,43 @@ type taskWait struct {
 	line     string
 	finished bool
 	timedOut bool
+	skipped  bool
 	elapsed  time.Duration
+}
+
+// SkipOutputWaits releases active TaskOutput reads for a queued message without stopping their tasks.
+func (m *TaskManager) SkipOutputWaits() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for ch := range m.outputWaits {
+		select {
+		case <-ch:
+		default:
+			close(ch)
+		}
+	}
+	return len(m.outputWaits) > 0
+}
+
+func (m *TaskManager) registerOutputWait() (<-chan struct{}, func()) {
+	ch := make(chan struct{})
+	m.mu.Lock()
+	if m.outputWaits == nil {
+		m.outputWaits = make(map[chan struct{}]struct{})
+	}
+	m.outputWaits[ch] = struct{}{}
+	m.mu.Unlock()
+	return ch, func() {
+		m.mu.Lock()
+		delete(m.outputWaits, ch)
+		m.mu.Unlock()
+	}
 }
 
 // watchTask feeds scan until the pattern matches (when scan has one), the
 // task finishes (always ends the wait), the timeout passes or ctx ends.
 // A zero timeout reads once without waiting.
-func watchTask(ctx context.Context, m *TaskManager, id string, scan *outputScan, timeout time.Duration) (taskWait, error) {
+func watchTask(ctx context.Context, m *TaskManager, id string, scan *outputScan, timeout time.Duration, skip <-chan struct{}) (taskWait, error) {
 	begin := time.Now()
 	done, ok := m.Done(id)
 	if !ok {
@@ -191,6 +221,11 @@ func watchTask(ctx context.Context, m *TaskManager, id string, scan *outputScan,
 		select {
 		case <-ctx.Done():
 			return res(false, false), ctx.Err()
+		case <-skip:
+			scan.feed(false)
+			w := res(false, false)
+			w.skipped = w.info.Running && !w.matched
+			return w, nil
 		case <-deadline:
 			scan.feed(false)
 			return res(false, !scan.matched), nil
@@ -282,7 +317,13 @@ func (*TaskOutput) Run(ctx context.Context, env *Env, call Call) Result {
 		timeout = waitTimeout(in.Timeout, TaskOutputDefaultWait)
 	}
 	scan := newOutputScan(info.OutputPath, from, re, TaskOutputMaxChars)
-	w, err := watchTask(ctx, env.Tasks, in.TaskID, scan, timeout)
+	var skip <-chan struct{}
+	if timeout > 0 {
+		var unregister func()
+		skip, unregister = env.Tasks.registerOutputWait()
+		defer unregister()
+	}
+	w, err := watchTask(ctx, env.Tasks, in.TaskID, scan, timeout, skip)
 	if err != nil {
 		return ErrorResult("%v", err)
 	}
@@ -311,6 +352,8 @@ func (*TaskOutput) Run(ctx context.Context, env *Env, call Call) Result {
 		case w.finished || !w.info.Running:
 			met = re == nil
 			fmt.Fprintf(&sb, "Finished after %s of waiting.\n", seconds(w.elapsed))
+		case w.skipped:
+			sb.WriteString("The task is still running; waiting stopped for a new user message.\n")
 		case w.timedOut:
 			fmt.Fprintf(&sb, "Timed out after %s; the task is still running.\n", seconds(w.elapsed))
 		}

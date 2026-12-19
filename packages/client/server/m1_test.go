@@ -741,3 +741,40 @@ func TestNowDeliveryInterruptsGeneration(t *testing.T) {
 		t.Fatalf("results %v", results)
 	}
 }
+
+func TestMessageSkipsTaskOutput(t *testing.T) {
+	for _, delivery := range []agentv1.SendUserMessageRequest_Delivery{agentv1.SendUserMessageRequest_DELIVERY_QUEUE, agentv1.SendUserMessageRequest_DELIVERY_NOW} {
+		t.Run(delivery.String(), func(t *testing.T) {
+			h := startHarness(t, func(n int, r *llm.Request) fg.Reply {
+				switch n {
+				case 0:
+					return fg.Reply{Events: fg.Message("m1", fg.ToolUse("b", "Bash", map[string]any{"description": "test", "command": "echo ready; sleep 30", "run_in_background": true}))}
+				case 1:
+					_, rest, _ := strings.Cut(fg.ResultText(fg.LastToolResults(r)[0]), "background task ")
+					id, _, _ := strings.Cut(rest, ";")
+					return fg.Reply{Events: fg.Message("m2", fg.Text("Waiting."), fg.ToolUse("t", "TaskOutput", map[string]any{"description": "test", "task_id": id, "block": true, "timeout": 30000}))}
+				}
+				return fg.Reply{Events: fg.Message("m3", fg.Text("ack"))}
+			}, func(o *bootstrap.Options) { o.AllowedTools = []string{"Bash", "TaskOutput"} })
+			sid, ch := h.create(&agentv1.CreateSessionRequest{})
+			h.send(sid, "start")
+			h.until(ch, func(ev *agentv1.SessionEvent) bool { return ev.GetToolCallStarted().GetName() == "TaskOutput" })
+			// Let the tool enter its blocking read.
+			time.Sleep(200 * time.Millisecond)
+			_, err := h.client.SendUserMessage(h.ctx, connect.NewRequest(&agentv1.SendUserMessageRequest{SessionId: sid, Content: text("hello meanwhile"), Delivery: delivery}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			h.until(ch, isTurnFinished)
+			reqs := h.gw.Requests()
+			if len(reqs) != 3 {
+				t.Fatalf("got %d requests", len(reqs))
+			}
+			last := reqs[2].Messages[len(reqs[2].Messages)-1].Content
+			if len(last) < 2 || !strings.Contains(fg.ResultText(last[0]), "waiting stopped") || !strings.Contains(fg.ResultText(last[0]), "ready") || last[len(last)-1].Text != "hello meanwhile" {
+				t.Fatalf("unexpected delivery: %+v", last)
+			}
+			h.client.CloseSession(h.ctx, connect.NewRequest(&agentv1.CloseSessionRequest{SessionId: sid}))
+		})
+	}
+}

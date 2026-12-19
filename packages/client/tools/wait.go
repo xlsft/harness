@@ -157,7 +157,7 @@ func waitTask(ctx context.Context, env *Env, id string, re *regexp.Regexp, timeo
 	// The whole output is searched, including lines printed before the
 	// call; the TaskOutput read position is left alone.
 	scan := newOutputScan(info.OutputPath, 0, re, 0)
-	tw, err := watchTask(ctx, env.Tasks, id, scan, timeout)
+	tw, err := watchTask(ctx, env.Tasks, id, scan, timeout, nil)
 	w.elapsed = tw.elapsed
 	if err != nil {
 		return w, err
