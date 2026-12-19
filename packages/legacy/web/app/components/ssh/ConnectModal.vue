@@ -15,6 +15,8 @@ const methods = {
   async verify(forget = false) {
     if (lifetime.signal.aborted) return
     state.value.confirmForget = undefined
+    stages.value = []
+    code.value = undefined
     const result = await ssh.checkKey(props.host.id, lifetime.signal, forget)
     if (lifetime.signal.aborted) return
     check.value = result
@@ -24,9 +26,14 @@ const methods = {
     if (!check.value || lifetime.signal.aborted) return
     try {
       await methods.connect(check.value.fingerprint)
-    } catch {
-      // The key may have changed during confirmation. Recheck before any retry.
-      await methods.verify()
+    } catch (cause) {
+      if (lifetime.signal.aborted) return
+      // A changed key needs review. A failed tunnel must not start another login.
+      check.value = undefined
+      const result = await ssh.checkKey(props.host.id, lifetime.signal)
+      if (lifetime.signal.aborted) return
+      check.value = result
+      if (result.status === SshHostKeyStatus.VERIFIED) throw cause
     }
   },
   async connect(fingerprint?: string) {
@@ -175,7 +182,7 @@ onBeforeUnmount(() => lifetime.abort())
       </ol>
 
       <div
-        v-if="code"
+        v-if="code && busy"
         class="set-tile flex flex-col gap-2 p-4"
         role="status"
       >
@@ -202,7 +209,15 @@ onBeforeUnmount(() => lifetime.abort())
         size="md"
         @click="methods.cancel"
       >
-        {{ stages.length ? tt('Stop') : tt('Close') }}
+        {{ busy && stages.length ? tt('Stop') : tt('Close') }}
+      </UiButton>
+      <UiButton
+        v-if="!busy && (error || check?.status !== SshHostKeyStatus.VERIFIED)"
+        size="md"
+        variant="primary"
+        @click="submit"
+      >
+        {{ tt('Retry') }}
       </UiButton>
     </div>
   </UiModal>
