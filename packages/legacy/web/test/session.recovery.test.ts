@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { expect, it, vi } from 'vitest'
 import { useSessionStore } from '~/stores/session.store'
 import { useRecoveryStore } from '~/stores/recovery.store'
-import { changeSessionEffort, deleteSessionWithRecovery } from '~/composables/session/recovery'
+import { changeSessionEffort, deleteSessionWithRecovery } from '~/lib/session/recovery'
 import { createSessionState } from '~/lib/session/reducer'
 import { MockTransport } from '~~/test/fixtures/transport'
 

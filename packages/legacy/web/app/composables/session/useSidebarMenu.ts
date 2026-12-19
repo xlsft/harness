@@ -1,7 +1,7 @@
 import { computed, type Ref } from 'vue'
 import type { SessionState } from '~/lib/session/types'
 import type { IconName } from '~~/modules/ui/utils/icons'
-import { deleteSessionWithRecovery } from './recovery'
+import { deleteSessionWithRecovery } from '~/lib/session/recovery'
 import { useSessionNavigation } from './useSessionNavigation'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { saveFile } from '~/lib/download'

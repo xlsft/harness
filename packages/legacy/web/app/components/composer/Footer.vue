@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { changeSessionEffort } from '~/composables/session/recovery'
+import { changeSessionEffort } from '~/lib/session/recovery'
 import { resolveSessionContext } from '~/lib/session/context'
 import { useProviderLimits } from '~/composables/settings/useProviderLimits'
 import { formatPercent, usageTone, type UsageTone } from '~/lib/limits/format'
