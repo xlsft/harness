@@ -174,6 +174,26 @@ describe('turn commands', () => {
     expect(page.findComponent(UiButton).exists()).toBe(false)
   })
 
+  it('resends the bytes of an attachment-only prompt on retry', async () => {
+    const store = useSessionStore()
+    vi.stubGlobal('useSessionStore', () => store)
+    const page = mountTranscript(sessionWith([
+      { kind: 'user', id: 'u1', text: '', attachments: [
+        { name: 'one.pdf', kind: 'document', mediaType: 'application/pdf', size: 2, url: 'data:application/pdf;base64,AQI=' },
+        { name: 'notes', kind: 'document', mediaType: 'text/plain', size: 1, url: 'data:text/plain;base64,QQ==' }
+      ] },
+      {
+        kind: 'turn', id: 't1', model: 'm', result: 'success', durationMs: 1, costUsd: 0, errorMessage: '',
+        usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
+      }
+    ]))
+    page.getComponent({ name: 'TranscriptSessionEvent' }).vm.$emit('retry')
+    await vi.waitFor(() => expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', '', [
+      expect.objectContaining({ name: 'one.pdf', kind: 'document', data: new Uint8Array([1, 2]) }),
+      expect.objectContaining({ name: 'notes', kind: 'text', data: new Uint8Array([65]) })
+    ]))
+  })
+
   it('uses the preceding prompt for retry and the following prompt as the fork boundary', async () => {
     const store = useSessionStore()
     vi.stubGlobal('useSessionStore', () => store)

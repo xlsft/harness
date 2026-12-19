@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { errorText } from '~/lib/error'
+import { readAttachment, type OutgoingAttachment } from '~/lib/session/attachments'
 import { resolveTurn } from '~/lib/session/turn'
 import type { SessionState } from '~/lib/session/types'
 import { tt } from '~~/modules/locales/runtime'
@@ -64,7 +65,20 @@ export function useTranscriptActions(session: () => SessionState) {
     },
     retry(turnId: string) {
       const { prompt } = resolveTurn(session().items, turnId)
-      if (prompt) return run(tt('Could not retry'), () => store.send(id.value, prompt.text))
+      if (!prompt) return
+      const source = id.value
+      const version = store.connectionVersion
+      return run(tt('Could not retry'), async () => {
+        if (!prompt.attachments.length) return store.send(source, prompt.text)
+        const files: OutgoingAttachment[] = []
+        for (const attachment of prompt.attachments) {
+          const data = await readAttachment(attachment)
+          if (version !== store.connectionVersion || id.value !== source) return
+          const { name, mediaType, kind } = attachment
+          files.push({ name, mediaType, data, kind: mediaType === 'text/plain' ? 'text' : kind })
+        }
+        await store.send(source, prompt.text, files)
+      })
     },
     tryAgain() {
       return run(tt('Could not retry'), () => store.send(id.value, 'Try again'))
