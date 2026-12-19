@@ -13,6 +13,7 @@ import (
 type Router struct {
 	Core  gateway.Gateway
 	Local *Registry
+	Plan  *Subscription
 }
 
 var _ gateway.Gateway = (*Router)(nil)
@@ -31,6 +32,9 @@ func Wrap(core gateway.Gateway) gateway.Gateway {
 
 // Stream implements gateway.Gateway.
 func (r *Router) Stream(ctx context.Context, req *llm.Request) (gateway.EventStream, error) {
+	if provider, _, _ := ParseModelID(req.Model); provider == chatGPT {
+		return r.Plan.stream(ctx, req)
+	}
 	if IsLocal(req.Model) && r.Local != nil {
 		return r.Local.Stream(ctx, req)
 	}
@@ -45,6 +49,7 @@ func (r *Router) Models(ctx context.Context) (*llm.Catalog, error) {
 	if r.Local != nil {
 		local = r.Local.Models(ctx)
 	}
+	local = append(local, r.Plan.catalog()...)
 	if err != nil && len(local) == 0 {
 		return core, err
 	}

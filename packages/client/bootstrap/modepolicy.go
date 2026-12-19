@@ -116,5 +116,6 @@ func applyPolicyDocs(ctx context.Context, p *permissions.ModePolicy, docs []*syn
 	managed := settings.PolicyManaged(docs)
 	p.SetManaged(managed)
 	// The same POLICY document may disallow local models (disableLocalModels), or leave them off its provider list.
+	localmodels.Default().SetSubscriptionDisabled(managed.PersonalProvidersDisabled || !managed.ProviderAllowed("openai", "chatgpt"))
 	localmodels.Default().SetPolicyDisabled(localmodels.PolicyDisabledIn(docs) || !managed.ProviderAllowed("local"))
 }

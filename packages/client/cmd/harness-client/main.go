@@ -245,15 +245,15 @@ func sharedAdapters(serverURL string) (bootstrap.Options, string, error) {
 		return bootstrap.Options{}, "", err
 	}
 	hc := rpc.HTTPClient(url)
-	email := ""
+	email, userID := "", ""
 	if user != nil {
-		email = user.Email
+		email, userID = user.Email, user.ID
 	}
 	// Requests to local models (Ollama, LM Studio, ...) report their token usage to the server.
 	localmodels.StartUsageReporting(context.Background(), url, hc, tokens, nil)
 	return bootstrap.Options{
 		ServerURL:       url,
-		Gateway:         localmodels.Wrap(connectgw.New(url, hc, tokens)),
+		Gateway:         localmodels.WrapPersonal(connectgw.New(url, hc, tokens), url, userID),
 		Prompts:         prompts.NewConnectSource(url, hc, tokens),
 		DecisionService: decision.NewClient(url, hc, tokens),
 		Search:          web.NewSearchClient(url, hc, tokens),

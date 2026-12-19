@@ -75,9 +75,10 @@ type Registry struct {
 	keyMu sync.Mutex
 	keys  map[string]string
 
-	policyOff atomic.Bool
-	usage     atomic.Pointer[UsageReporter]
-	now       func() time.Time
+	subscriptionOff atomic.Bool
+	policyOff       atomic.Bool
+	usage           atomic.Pointer[UsageReporter]
+	now             func() time.Time
 }
 
 // New creates a registry and loads its provider file.

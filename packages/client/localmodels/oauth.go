@@ -1,0 +1,189 @@
+package localmodels
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
+)
+
+const dynamicClient = "dynamic_agent_client"
+
+func (reg *registration) authorize(ctx context.Context, launch func(string) error) (string, error) {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return "", err
+	}
+	redirect := "http://" + listener.Addr().String() + "/auth/callback"
+	state, nonce, verifier := rand.Text(), rand.Text(), oauth2.GenerateVerifier()
+	query := url.Values{
+		"response_type": {"code"}, "client_id": {reg.Client}, "ext_agent_host_id": {reg.Host},
+		"scope":    {"openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"},
+		"resource": {resource}, "redirect_uri": {redirect}, "state": {state}, "nonce": {nonce},
+		"code_challenge_method": {"S256"}, "code_challenge": {oauth2.S256ChallengeFromVerifier(verifier)},
+	}
+	if reg.Client == "" {
+		query.Set("client_id", dynamicClient)
+		query.Set("agent_name_hint", "Harness")
+	}
+	result := make(chan url.Values, 1)
+	server := http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if r.Method != "GET" || r.Host != listener.Addr().String() || r.URL.Path != "/auth/callback" || q.Get("state") != state {
+			http.Error(w, "Invalid callback", 400)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		io.WriteString(w, "Return to Harness to check your ChatGPT connection.")
+		select {
+		case result <- q:
+		default:
+		}
+	})}
+	defer listener.Close()
+	defer server.Close()
+	stopped := make(chan error, 1)
+	go func() { stopped <- server.Serve(listener) }()
+	if err := launch(issuer + "/api/accounts/authorize?" + query.Encode()); err != nil {
+		return "", err
+	}
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case err := <-stopped:
+		return "", err
+	case q := <-result:
+		if q.Get("error") != "" || q.Get("code") == "" || (q.Has("iss") && q.Get("iss") != issuer) {
+			return "", errors.New("ChatGPT sign-in declined")
+		}
+		client := q.Get("client_id")
+		if reg.Client == "" {
+			reg.Client = client
+		}
+		if reg.Client == "" || reg.Client == dynamicClient || (client != "" && client != reg.Client) {
+			return "", errors.New("invalid ChatGPT registration")
+		}
+		reg.Credentials = tokens{}
+		return nonce, reg.exchange(ctx, url.Values{"grant_type": {"authorization_code"}, "code": {q.Get("code")}, "code_verifier": {verifier}, "redirect_uri": {redirect}})
+	}
+}
+
+func oauthPost(ctx context.Context, path string, form url.Values) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, issuer+"/api/accounts/oauth/"+path, strings.NewReader(form.Encode()))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	return planHTTP.Do(req)
+}
+
+func (reg *registration) exchange(ctx context.Context, form url.Values) error {
+	form.Set("client_id", reg.Client)
+	form.Set("resource", resource)
+	res, err := oauthPost(ctx, "token", form)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	var t tokens
+	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&t) != nil || t.Access == "" || t.Lifetime <= 0 {
+		return reconnect
+	}
+	if form.Get("grant_type") == "refresh_token" {
+		if t.Refresh == "" {
+			t.Refresh = reg.Credentials.Refresh
+		}
+		if t.Scope == "" {
+			t.Scope = reg.Credentials.Scope
+		}
+		t.ID = reg.Credentials.ID
+	}
+	grants := strings.Fields(t.Scope)
+	if !slices.Contains(grants, "resource.invoke") || !slices.Contains(grants, "chatgpt.tokens.use.direct") || t.Refresh == "" {
+		return errors.New("ChatGPT plan access was not granted")
+	}
+	reg.Credentials = t
+	reg.Expires = time.Now().Add(time.Duration(t.Lifetime) * time.Second)
+	return nil
+}
+
+// Connect completes browser consent, verifies identity and discovers models before publishing the account.
+func (p *Subscription) Connect(ctx context.Context, launch func(string) error) error {
+	if p.Disabled() {
+		return ErrDisabledByPolicy
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	reg, err := p.prepare(ctx)
+	if err != nil {
+		return err
+	}
+	before := reg
+	nonce, err := reg.authorize(ctx, launch)
+	if err != nil {
+		return err
+	}
+	ctx = oidc.ClientContext(ctx, planHTTP)
+	provider, err := oidc.NewProvider(ctx, issuer)
+	if err != nil {
+		return err
+	}
+	id, err := provider.Verifier(&oidc.Config{ClientID: reg.Client}).Verify(ctx, reg.Credentials.ID)
+	if err != nil || id.Nonce != nonce || id.Subject == "" || (reg.Subject != "" && reg.Subject != id.Subject) {
+		return errors.New("ChatGPT identity verification failed")
+	}
+	reg.Subject = id.Subject
+	if err := reg.discover(ctx); err != nil {
+		return err
+	}
+	return p.update(ctx, func(current *registration) error {
+		if p.Disabled() || current.Client != before.Client || current.Credentials.Access != before.Credentials.Access {
+			return reconnect
+		}
+		*current = reg
+		return nil
+	})
+}
+
+// Disconnect clears credentials even when remote revocation cannot be confirmed.
+func (p *Subscription) Disconnect(ctx context.Context) (bool, error) {
+	confirmed := false
+	err := p.update(ctx, func(reg *registration) error {
+		ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+		defer cancel()
+		if token := reg.Credentials.Refresh; token != "" {
+			for attempt := 0; attempt < 2; attempt++ {
+				res, err := oauthPost(ctx, "revoke", url.Values{"client_id": {reg.Client}, "token": {token}, "token_type_hint": {"refresh_token"}})
+				if err == nil {
+					res.Body.Close()
+					confirmed = res.StatusCode == 200
+					if res.StatusCode < 500 {
+						break
+					}
+				}
+				if attempt == 0 {
+					select {
+					case <-ctx.Done():
+					case <-time.After(300 * time.Millisecond):
+					}
+				}
+			}
+		} else {
+			confirmed = true
+		}
+		*reg = registration{Host: reg.Host, Client: reg.Client, Subject: reg.Subject}
+		return nil
+	})
+	return confirmed, err
+}
