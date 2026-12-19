@@ -175,7 +175,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Project links without management access** — Folder-only edits bypass project metadata and sharing changes. Verified by issues.project.test.ts.
 - [x] **Inherited project links** — Only direct bindings offer Unlink. A folder can override its inherited project without editing its parent.
 - [x] **Unsaved knowledge documents** — Retain unsaved edits per document and new-document scope until cancellation, save or connection change. Covered by knowledgeEditor.test.ts.
-- [ ] **Active imported theme** — Removing the selected imported theme resets the choice immediately. Decide whether to request confirmation.
+- [x] **Active imported theme** — Removing an imported theme requires confirming its name, with a warning about restoring defaults.
 - [x] **Local model removal** — Require the endpoint or Ollama model name before deletion.
 - [x] **Concurrent group memberships** — Lock the affected membership list until refresh. Preserve confirmed changes if refresh fails and keep edited quota fields during updates. Covered by quota.test.ts.
 

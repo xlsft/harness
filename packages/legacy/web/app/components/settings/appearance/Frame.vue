@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { nextTick, onMounted, useTemplateRef } from 'vue'
+import { nextTick, onMounted, shallowRef, useTemplateRef } from 'vue'
 import { useAppearanceSettings } from '~/composables/settings/useAppearanceSettings'
-import { CODE_SIZE_DEFAULT, type ThemeKind } from '~/themes'
+import { CODE_SIZE_DEFAULT, type Theme, type ThemeKind } from '~/themes'
 
 const {
   appearance, kind, themes, isCustom, removeTheme, setTheme, mode, uiSize, codeSize,
@@ -10,6 +10,13 @@ const {
 const screenReader = useScreenReader()
 const picker = useTemplateRef<HTMLInputElement>('picker')
 const rows = useTemplateRef<HTMLElement[]>('rows')
+
+const removing = shallowRef<Theme>()
+async function confirmRemoval() {
+  if (!removing.value) return false
+  removeTheme(removing.value)
+  return true
+}
 
 function onPick() {
   const input = picker.value
@@ -110,7 +117,10 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
             :aria-label="tt('Remove {0}', [t.name])"
             :title="tt('Remove')"
             class="text-muted hover:text-bad"
-            @click.stop="removeTheme(t)"
+            tabindex="0"
+            @keydown.enter.stop.prevent="removing = t"
+            @keydown.space.stop.prevent="removing = t"
+            @click.stop="removing = t"
           ><UiIcon
             name="trash"
             :size="12"
@@ -125,6 +135,16 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       </button>
     </div>
   </div>
+  <SettingsProviderRemove
+    v-if="removing"
+    external
+    open
+    :target="removing.name"
+    :action="tt('Remove')"
+    :warning="tt('Removing a selected theme restores the default theme.')"
+    :remove="confirmRemoval"
+    @update:open="removing = undefined"
+  />
   <UiSettingsSelect
     v-model="uiSize"
     :label="tt('Text size')"

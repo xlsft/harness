@@ -28,6 +28,10 @@ function setup() {
       mocks: { tt },
       components: { UiInput },
       stubs: {
+        SettingsProviderRemove: {
+          props: ['target', 'remove'],
+          template: '<button class="confirm" @click="remove">{{ target }}</button>'
+        },
         UiSettingsRow: { template: '<div><slot /></div>' },
         SettingsAppearanceCode: { props: ['font'], template: '<code>{{ font }}</code>' },
         UiSettingsSelect: true, UiButton: true, UiIcon: true, UiSettingsToggle: true, SettingsAppearanceTheme: true
@@ -73,5 +77,9 @@ it('imports a theme by file name and leaves it selected after a rejected file', 
   await pick('{}')
   expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ color: 'error' }))
   expect(settings.theme.value.name).toBe('Sample')
-  settings.removeTheme(settings.theme.value)
+  await wrapper.get('[aria-label="Remove Sample"]').trigger('click')
+  expect(settings.theme.value.name).toBe('Sample')
+  expect(wrapper.get('.confirm').text()).toBe('Sample')
+  await wrapper.get('.confirm').trigger('click')
+  expect(settings.theme.value.name).not.toBe('Sample')
 })

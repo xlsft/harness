@@ -1955,6 +1955,7 @@
   "Removes {0} attempts, their checkouts and the branches {1}",
   "Removes the local endpoint and its key from this device.",
   "Removing “{0}” affects everyone on this server. Move these models to another provider or delete them permanently. Moving preserves their IDs and upstream names. Check that the destination supports them.",
+  "Removing a selected theme restores the default theme.",
   "Rename",
   "Reopen “{0}” and set reasoning effort to {1}?",
   "Repeat new password",
