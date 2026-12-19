@@ -78,7 +78,7 @@ func (s *outputScan) feed(final bool) {
 		}
 	}
 	if final && !s.matched && len(s.partial) > 0 && s.re != nil && s.re.Match(s.partial) {
-		s.matched, s.line = true, string(s.partial)
+		s.matched, s.line = true, strings.ToValidUTF8(string(s.partial), "�")
 	}
 }
 
@@ -106,7 +106,7 @@ func (s *outputScan) consume(b []byte) {
 		s.store(seg)
 		b = b[i+1:]
 		if s.re.Match(line) {
-			s.matched, s.line = true, strings.TrimRight(string(line), "\r")
+			s.matched, s.line = true, strings.ToValidUTF8(strings.TrimRight(string(line), "\r"), "�")
 			return
 		}
 	}
@@ -143,7 +143,7 @@ func (s *outputScan) text() (string, int64) {
 		dropped += int64(len(out) - len(trimmed))
 		out = trimmed
 	}
-	return out, dropped
+	return strings.ToValidUTF8(out, "�"), dropped
 }
 
 // taskWait is the outcome of watching a task.
@@ -285,6 +285,11 @@ func (*TaskOutput) Run(ctx context.Context, env *Env, call Call) Result {
 	w, err := watchTask(ctx, env.Tasks, in.TaskID, scan, timeout)
 	if err != nil {
 		return ErrorResult("%v", err)
+	}
+	if w.info.Running && !w.matched {
+		complete := completeOutput(scan.kept)
+		scan.off -= int64(len(scan.kept) - len(complete))
+		scan.kept = complete
 	}
 	env.Tasks.SetReadOffset(in.TaskID, scan.off)
 	if !w.info.Running {

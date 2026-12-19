@@ -308,3 +308,44 @@ func TestTailLines(t *testing.T) {
 		t.Fatalf("cut rune: %q", got)
 	}
 }
+
+func TestTaskOutputUTF8(t *testing.T) {
+	env := taskEnv(t)
+	events := make(chan string, 4)
+	env.Tasks.OnEvent = func(e TaskEvent) {
+		if e.Kind == TaskEventOutput {
+			events <- e.Text
+		}
+	}
+	id := startTask(t, env, "printf '界%4094s\\377' x")
+	r := call(t, env, &TaskOutput{}, map[string]any{"task_id": id, "block": true, "timeout": 5000, "pattern": "x"})
+	select {
+	case got := <-events:
+		if got != strings.Repeat(" ", 4093)+"x�" {
+			t.Fatalf("invalid tail: %q", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("missing task output event")
+	}
+	if got := st(r)["stdout"]; got != "界"+strings.Repeat(" ", 4093)+"x�" || st(r)["matched_line"] != got {
+		t.Fatalf("unexpected output: %q", got)
+	}
+	if got := TailLines("a\xffb", 1, 100); got != "a�b" {
+		t.Fatal(got)
+	}
+}
+
+func TestTaskOutputSplitRune(t *testing.T) {
+	env := taskEnv(t)
+	id := startTask(t, env, "sleep 30")
+	info, _ := env.Tasks.Get(id)
+	for i, want := range []string{"ok", "", "界"} {
+		if err := os.WriteFile(info.OutputPath, []byte("ok界")[:3+i], 0600); err != nil {
+			t.Fatal(err)
+		}
+		r := call(t, env, &TaskOutput{}, map[string]any{"task_id": id})
+		if got := st(r)["stdout"]; got != want {
+			t.Fatalf("read %d: %q, want %q", i, got, want)
+		}
+	}
+}
