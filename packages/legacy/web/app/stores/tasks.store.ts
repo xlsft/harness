@@ -1,3 +1,4 @@
+import { taskMessage } from '~/lib/session/delivery'
 import { defineStore } from 'pinia'
 import { useSessionClient } from '~/lib/session/client'
 
@@ -7,6 +8,12 @@ export const useTasksStore = defineStore('tasks', () => {
   const methods = {
     async backgroundTool(id: string, tool: string) {
       await session.transport?.backgroundToolCall(id, tool, 'user')
+    },
+    async sendOutput(id: string, task: string) {
+      client('not connected')
+      const output = session.sessions[id]?.tasks[task]?.tail
+      if (!output?.trim()) throw new Error('No output')
+      await session.send(id, taskMessage.create(task, output))
     },
     async stopTask(id: string, taskId: string) {
       await session.transport?.stopTask(id, taskId)

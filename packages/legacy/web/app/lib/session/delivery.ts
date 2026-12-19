@@ -16,6 +16,17 @@ import type { SessionState, UserItem, Attachment } from './types'
 /** Prefix recognized by the transcript for previous inline command messages. */
 export const RAN_PREFIX = '[ran the command] '
 
+/** Encode and recognize user-shared task snapshots across queue delivery and replay. */
+export const taskMessage = {
+  create(id: string, output: string) {
+    return `[TaskOutput ${id}]\n${output}`
+  },
+  resolve(text: string) {
+    const match = /^\[TaskOutput ([\w-]+)\]\n([\s\S]+)$/.exec(text)
+    if (match) return { id: match[1], output: match[2]! }
+  }
+}
+
 export type Delivery = 'queued' | 'held' | 'sending' | 'sent' | 'read'
 
 // A message this browser handed to the client (SendUserMessage), until the stream shows it queued or read.

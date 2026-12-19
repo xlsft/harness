@@ -14,7 +14,7 @@ import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
 
 vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ openPane: vi.fn() }) }))
 
-const store = { stopSubagent: vi.fn(), stopTask: vi.fn(), stopWorkflow: vi.fn() }
+const store = { sendOutput: vi.fn(), stopSubagent: vi.fn(), stopTask: vi.fn(), stopWorkflow: vi.fn() }
 const global = {
   mocks: { tt, formatDuration: String },
   components: { UiEmpty, UiActivityPanel, UiIcon },
@@ -22,7 +22,7 @@ const global = {
     UiPanel: { template: '<div><slot name="actions" /><slot /></div>' },
     UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
     AgentsHistory: { props: ['agent'], template: '<section>{{ agent.name }}</section>' },
-    UiButton: true
+    UiButton: { template: '<button><slot /></button>' }
   }
 }
 
@@ -54,6 +54,15 @@ function tasks(id: string) {
   }
   return session
 }
+
+it('sends the selected running task once and reports a refusal', async () => {
+  const wrapper = mount(TasksPane, { global, props: { session: tasks('a') } })
+  store.sendOutput.mockRejectedValueOnce(new Error('offline'))
+  const send = wrapper.findAll('button').find(button => button.text() === 'Send output to chat')!
+  await Promise.all([send.trigger('click'), send.trigger('click')])
+  expect(store.sendOutput).toHaveBeenCalledExactlyOnceWith('a', 'one')
+  expect(wrapper.get('[role=alert]').text()).toContain('Could not send the message')
+})
 
 it('only presents process ids reported by the executing host', async () => {
   const session = reactive(tasks('a'))

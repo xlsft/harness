@@ -2,6 +2,8 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { computed } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { taskMessage } from '~/lib/session/delivery'
+import TranscriptToolOutput from '~/components/transcript/tool/Output.vue'
 import TranscriptMessageUser from '~/components/transcript/message/User.vue'
 import { tt } from '~~/modules/locales/runtime'
 
@@ -28,6 +30,7 @@ function show(props: { text?: string, attachments?: (typeof image | typeof docum
   wrapper = mount(TranscriptMessageUser, {
     props: { text: '', ...props },
     global: {
+      components: { TranscriptToolOutput },
       stubs: {
         TranscriptMessageMedia: { props: ['files'], template: '<div data-media>{{ files.length }}</div>' },
         TranscriptMessageReview: true,
@@ -38,6 +41,12 @@ function show(props: { text?: string, attachments?: (typeof image | typeof docum
   })
   return wrapper
 }
+
+it('renders shared task output through the tool renderer as literal text', () => {
+  const box = show({ text: taskMessage.create('b123', 'hello\n<script>') })
+  expect(box.get('pre').text()).toBe('hello\n<script>')
+  expect(box.text()).toContain('b123')
+})
 
 describe('queued and pending attachments', () => {
   it('shows only a muted thumbnail for a queued image-only message', () => {

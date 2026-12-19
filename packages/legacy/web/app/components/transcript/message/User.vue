@@ -6,7 +6,8 @@ import type { Attachment } from '~/lib/session/types'
 import { imageSrc } from '~/lib/session/objects'
 import { FROM_VISUAL } from '~/lib/visual'
 import { FROM_PLUGIN } from '~/lib/plugins/ui'
-import { isInterruptMarker, RAN_PREFIX } from '~/lib/session/delivery'
+import { highlightOutput } from '~/utils/highlight'
+import { isInterruptMarker, RAN_PREFIX, taskMessage } from '~/lib/session/delivery'
 
 const props = withDefaults(defineProps<{
   text: string
@@ -25,6 +26,7 @@ const others = computed(() => props.attachments.filter(a => a.kind !== 'image' |
 const { open: openImage } = useImageViewer()
 
 // Review comments from the diff pane get their own card.
+const task = computed<ReturnType<typeof taskMessage.resolve>>(() => props.attachments.length ? undefined : taskMessage.resolve(props.text))
 const review = computed(() => parseReview(props.text))
 
 // Sent by a code block's Run once its command finished: a quiet line, the output is in the block above.
@@ -112,8 +114,21 @@ const parsed = computed(() => {
       :files="others"
       side="right"
     />
+    <div
+      v-if="task"
+      class="w-full min-w-0 border border-default"
+    >
+      <div class="flex items-center gap-2 px-3 py-2 text-xs text-muted">
+        <UiIcon name="term" />
+        {{ tt('Output') }} · {{ task.id }}
+      </div>
+      <TranscriptToolOutput
+        :lines="highlightOutput(task.output)"
+        :running="false"
+      />
+    </div>
     <button
-      v-if="queued && parsed.blocks.length"
+      v-else-if="queued && parsed.blocks.length"
       type="button"
       :title="tt('Edit: back to the composer')"
       class="flex max-w-[78%] cursor-text flex-col gap-[7px] self-end border border-dashed border-accented px-3 py-[9px] text-left leading-[1.55] text-toned hover:border-accent"
