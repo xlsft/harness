@@ -79,7 +79,7 @@ const last = computed<number>(() => props.levels.length - 1)
             </Transition>
           </div>
           <div
-            class="absolute inset-x-3 inset-y-0 flex items-center justify-between motion-safe:transition-opacity"
+            class="absolute inset-x-3 inset-y-0 flex items-center justify-between transition-opacity duration-300 ease-in-out"
             :class="index === last && 'opacity-0'"
           >
             <span
