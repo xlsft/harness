@@ -74,24 +74,24 @@ function act(fn: (t: string) => void) {
       ref="menu"
       role="menu"
       :aria-label="tt('Selection')"
-      class="fixed z-50 flex -translate-x-1/2 -translate-y-[calc(100%+8px)] items-center border border-accented bg-hover text-[12.5px] shadow-none"
+      class="fixed z-50 flex -translate-x-1/2 -translate-y-[calc(100%+8px)] overflow-hidden border border-accented bg-hover text-[12.5px] shadow-none"
       :style="{ left: `${at.x}px`, top: `${at.y}px` }"
     >
       <template v-if="sideChats">
         <button
           type="button"
           role="menuitem"
-          class="h-8 rounded-none px-3 text-strong hover:bg-raised"
+          class="min-h-8 rounded-none px-3 text-strong hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-accent"
           @click="act(startSideChat)"
         >
           {{ tt('Start a side chat') }}
         </button>
-        <span class="h-4 w-px bg-line" />
+        <span class="h-4 w-px self-center bg-line" />
       </template>
       <button
         type="button"
         role="menuitem"
-        class="h-8 rounded-none px-3 text-strong hover:bg-raised"
+        class="min-h-8 rounded-none px-3 text-strong hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-accent"
         @click="act(replyWith)"
       >
         {{ tt('Reply') }}
