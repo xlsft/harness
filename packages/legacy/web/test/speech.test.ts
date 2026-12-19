@@ -5,7 +5,7 @@ import { useSpeechStore } from '~/stores/speech.store'
 import { DeleteSpeechModelRequestSchema, LocalSpeechModelSchema, SpeechSettingsSchema } from '~/gen/harness/agent/v1/speech_pb'
 import { SetProviderKeyRequestSchema, ClearProviderKeyRequestSchema, SpeechKind, SpeechLocation, SpeechProviderSchema } from '~/gen/harness/speech/v1/speech_pb'
 import { create } from '@bufbuild/protobuf'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { localModelView, speechKindPb, speechProviderView, speechSettingsView } from '~/lib/speech/connect'
 import { MockSpeechApi } from '~~/test/fixtures/settings/speech'
 import { MockTransport } from '~~/test/fixtures/transport'
@@ -80,6 +80,29 @@ describe('MockSpeechApi', () => {
     await api.clearProviderKey(create(ClearProviderKeyRequestSchema, { providerId: 'elevenlabs' }))
     expect((await api.listProviders('tts')).providers.find(p => p.id === 'elevenlabs')!.configured).toBe(false)
   })
+})
+
+it('joins a model download after reopening settings and retires progress on machine change', async () => {
+  setActivePinia(createPinia())
+  const session = useSessionStore()
+  session.transport = markRaw(new MockTransport())
+  const speech = useSpeechStore()
+  const pending = Promise.withResolvers<undefined>()
+  const cancel = vi.fn()
+  const download = vi.spyOn(session.transport.speech(), 'downloadModel').mockImplementation((_, progress) => {
+    progress?.(2, 5)
+    return { done: pending.promise, cancel }
+  })
+  const first = speech.installModel('whisper/base')
+  const second = speech.installModel('whisper/base')
+  expect(download).toHaveBeenCalledOnce()
+  expect(speech.progress.get('whisper/base')).toBe(40)
+  session.transport = markRaw(new MockTransport())
+  expect(cancel).toHaveBeenCalledOnce()
+  expect(speech.progress.size).toBe(0)
+  pending.resolve(undefined)
+  await Promise.all([first, second])
+  expect(speech.progress.size).toBe(0)
 })
 
 it('writes speech keys on the current server and clears them through the generated service', async () => {
