@@ -31,6 +31,10 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: scripts/release/parse-version.sh "$TAG" >> "$GITHUB_OUTPUT"
+      - name: Require release notes for this version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: scripts/release/notes.sh changes "$TAG" > /dev/null
       - name: Verify the desktop compatibility entry for this server release
         env:
           VERSION: ${{ steps.tag.outputs.version }}

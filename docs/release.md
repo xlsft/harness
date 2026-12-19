@@ -43,6 +43,16 @@ public (Packages → harness → Package settings) if it didn't inherit that fro
 
 ## Cutting a release
 
+Before tagging, commit `releases/<tag>.md` for the GitHub Release you intend to publish. Use the exact version,
+including the leading `v` and any RC suffix. Skip tags that have no GitHub Release. Cover changes since the
+previous published release, including work from any intervening tags.
+
+Use English headings such as `## What's new`, `## Improvements` and `## Bug fixes`. Include at least one
+top-level bullet starting with `- ` and describing a change. Preview the summary with
+`scripts/release/notes.sh changes v0.1.0`. Both the local release check and CI preflight stop if it is missing
+or has no change bullets. The updater gets this summary in `latest.json`. GitHub also gets installation and
+verification instructions and a comparison link to the previous published release when available.
+
 ```bash
 scripts/release.sh v0.1.0               # checks a clean, pushed main; prints the commands
 scripts/release.sh v0.1.0 --create-tag  # the same, and creates the local tag
@@ -74,7 +84,7 @@ not by `sort -V`, which orders a suffix after the plain version.
 
 `.github/workflows/release.yml`:
 
-1. `preflight`, which everything else waits for, refuses a bad tag, a tag not on `main`, a commit whose CI isn't green (it waits
+1. `preflight`, which everything else waits for, refuses missing or invalid release notes, a bad tag, a tag not on `main`, a commit whose CI isn't green (it waits
    up to 90 minutes for what's still running), a missing update key, or an image that sets `HARNESS_MIN_CLIENT_VERSION`.
 2. `core`, `client`, `cli`, `ui`, `proto`, `e2e`: the normal checks, as reusable workflows, whatever their path filters say.
 3. `image` (`image.yml`): builds amd64, starts it (`scripts/e2e/image-smoke.sh`), builds both architectures, pushes `X.Y.Z`

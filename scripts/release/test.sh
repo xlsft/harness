@@ -111,6 +111,9 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 git init -q --bare "$work/origin.git"
 g() { git -C "$repo" -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
 git init -q -b main "$repo"
+mkdir "$repo/releases"
+printf '## Improvements\n\n- Open a session.\n' >"$repo/releases/v0.1.0.md"
+printf '## Bug fixes\n\n- Restore drafts.\n' >"$repo/releases/v0.2.0.md"
 g add . && g commit -qm "First"
 g remote add origin "$work/origin.git" && g push -q origin main
 g tag -a v0.1.0 -m v0.1.0
@@ -118,10 +121,18 @@ g commit -q --allow-empty -m "Second" && g tag -a v0.2.0-rc.1 -m rc
 g commit -q --allow-empty -m "Merge third thing" && g tag -a v0.2.0 -m v0.2.0
 notes="$repo/scripts/release/notes.sh"
 (cd "$repo" && $notes changes v0.2.0) >"$work/changes"
-expect "notes list what came since the previous release tag" "grep -q '^- third thing$' '$work/changes' && ! grep -q '^- Second$' '$work/changes' && ! grep -q First '$work/changes'"
-(cd "$repo" && $notes changes v0.1.0) >"$work/first"
-expect "the first release lists from the beginning" "grep -q '^- First$' '$work/first'"
+expect "updater notes match the version file exactly" "cmp '$repo/releases/v0.2.0.md' '$work/changes'"
+refuse "an RC cannot borrow the stable release notes" "'$notes' changes v0.2.0-rc.1"
+rc="$repo/releases/v0.2.0-rc.1.md"
+touch "$rc"
+refuse "empty notes stop assembly" "'$notes' full v0.2.0-rc.1"
+printf '## Improvements\n\n-   \n' >"$rc"
+refuse "headings and empty bullets are insufficient" "'$notes' changes v0.2.0-rc.1"
+echo '- Preview a session.' >>"$rc"
+expect "published RCs have their own notes" "'$notes' changes v0.2.0-rc.1 | grep -q Preview"
+rm "$rc"
 (cd "$repo" && $notes full v0.2.0 unsigned) >"$work/unsigned"
+expect "GitHub starts with the same notes" "head -n 3 '$work/unsigned' | cmp '$work/changes' -"
 expect "unsigned notes say how to open it" "grep -q 'Open' '$work/unsigned' && grep -q 'com.apple.quarantine' '$work/unsigned' && grep -q 'Accessibility' '$work/unsigned'"
 (cd "$repo" && $notes full v0.2.0 notarized) >"$work/notarized"
 refuse "notarized notes don't" "grep -q 'com.apple.quarantine' '$work/notarized'"
@@ -133,6 +144,7 @@ release() { (cd "$repo" && PATH="$stub:$PATH" scripts/release.sh "$@"); }
 g tag -d v0.1.0 v0.2.0-rc.1 v0.2.0 >/dev/null
 g push -q origin main
 refuse "release.sh refuses a bad tag" "release 0.1.0"
+refuse "release.sh refuses missing notes before tagging" "release v0.2.0-rc.1 --create-tag"
 expect "release.sh prints the commands" "release v0.1.0 | grep -q 'git push origin v0.1.0'"
 refuse "...and creates no tag by itself" "g rev-parse -q --verify refs/tags/v0.1.0"
 g checkout -qb other

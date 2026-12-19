@@ -23,7 +23,7 @@ fi
 
 bad() { echo "Can't release: $*" >&2; exit 1; }
 
-scripts/release/parse-version.sh "$tag" >/dev/null || exit 1
+scripts/release/notes.sh changes "$tag" >/dev/null
 [[ "$(git rev-parse --abbrev-ref HEAD)" == main ]] || bad "not on main"
 [[ -z "$(git status --porcelain)" ]] || bad "the working tree isn't clean"
 git fetch --quiet --tags origin main || bad "can't fetch from origin"

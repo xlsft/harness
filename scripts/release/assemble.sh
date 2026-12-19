@@ -45,11 +45,19 @@ node "$root/scripts/release/latest-json.mjs" "$tag" "$dist" "$work/changes.md"
 # so Tauri verifies the selected version and archive exactly as it does for legacy clients.
 history="$work/channel-history"
 mkdir -p "$history"
-for old_tag in $(gh release list --repo "${GITHUB_REPOSITORY:-xlsft/harness}" --limit 1000 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName'); do
-  [[ "$old_tag" != "$tag" ]] || continue
+repo="${GITHUB_REPOSITORY:-xlsft/harness}"
+published="$(gh release list --repo "$repo" --limit 1000 --exclude-drafts --json tagName,publishedAt --jq 'sort_by(.publishedAt) | reverse | .[].tagName')"
+previous=""
+while IFS= read -r old_tag; do
+  [[ -n "$old_tag" && "$old_tag" != "$tag" ]] || continue
+  "$root/scripts/release/parse-version.sh" "$old_tag" >/dev/null || continue
+  if [[ -z "$previous" ]]; then
+    previous="$old_tag"
+    printf '\n[Full changelog](https://github.com/%s/compare/%s...%s)\n' "$repo" "$previous" "$tag" >>"$work/notes.md"
+  fi
   mkdir -p "$history/$old_tag"
-  gh release download "$old_tag" --repo "${GITHUB_REPOSITORY:-xlsft/harness}" --pattern latest.json --dir "$history/$old_tag" --clobber >/dev/null 2>&1 || rm -rf "$history/$old_tag"
-done
+  gh release download "$old_tag" --repo "$repo" --pattern latest.json --dir "$history/$old_tag" --clobber >/dev/null 2>&1 || rm -rf "$history/$old_tag"
+done <<<"$published"
 node "$root/scripts/release/channels.mjs" "$dist" "$history"
 
 # The lockfiles of everything that went in: the app has no single binary an SBOM tool can read its dependencies from.

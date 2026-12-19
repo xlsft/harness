@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Release notes from the commits on main since the previous stable tag (their subjects: merges name what landed).
+# Read the release summary from the checkout being published.
 #   notes.sh changes <tag>           the list alone; latest.json carries it, and the app prefers the GitHub description
 #   notes.sh full <tag> <signing> [<package signing>]   what the GitHub Release says; each is unsigned, signed or notarized
 set -euo pipefail
@@ -9,32 +9,20 @@ signing="${3:-unsigned}"
 pkg_signing="${4:-unsigned}"
 repo="${GITHUB_REPOSITORY:-xlsft/harness}"
 version="${tag#v}"
-MAX=100
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+"$root/scripts/release/parse-version.sh" "$tag" >/dev/null
+file="$root/releases/$tag.md"
+if [[ ! -f "$file" || -L "$file" ]] || ! grep -Eq '^- .*[[:alnum:]]' "$file"; then
+  echo "Add releases/$tag.md with at least one user-facing change starting with '- '." >&2
+  exit 1
+fi
 
-changes() {
-  local previous range
-  # Every release is a normal one, so the base is the previous release tag, suffix or not.
-  previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$tag^" 2>/dev/null || true)"
-  range="$tag"
-  [[ -n "$previous" ]] && range="$previous..$tag"
-  local subjects total
-  subjects="$(git log --first-parent --format=%s "$range" | sed -E 's/^Merge (branch |pull request )?//')"
-  total="$(printf '%s\n' "$subjects" | grep -c . || true)"
-  printf '%s\n' "$subjects" | head -n "$MAX" | sed 's/^/- /'
-  if ((total > MAX)); then
-    echo "- … and $((total - MAX)) earlier changes"
-  fi
-}
-
+cat "$file"
 if [[ "$mode" == changes ]]; then
-  changes
   exit 0
 fi
 
 cat <<EOF
-## What changed
-
-$(changes)
 
 ## Desktop app (macOS)
 
