@@ -44,7 +44,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 
 ## Related behavior across clients and services
 
-- [ ] **Stale VS Code review count** — Select a session with changes and switch to another while its diff request fails. The [review status](../../packages/extensions/vscode/src/editor/session.status.ts) can retain the previous count while the command targets the new session. Decide whether to hide the count or indicate that changes are unavailable.
+- [x] **Stale VS Code review count** — A new selection clears the old count immediately. Failed reads show Changes unavailable and ignore late reads. Verified in extension unit tests and the IDE build.
 - [ ] **Unknown SDK messages** — The [headless protocol](../protocol/headless.md) tells readers to skip unknown message types. The [TypeScript session](../../packages/legacy/sdk-ts/src/session.ts) forwards any object with a string type. Decide how to expose new message types to existing SDK consumers before changing delivery.
 - [x] **Merged board stages** — An occupied stage cannot be removed. The editor disables removal and the server rejects the entire transaction if any omitted stage still has issues. Covered by board UI and server integration tests.
 
