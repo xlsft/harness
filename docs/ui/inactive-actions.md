@@ -183,3 +183,4 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 
 - [ ] **Application-wide file drop** — Accept files anywhere while a composer is available. Keep the existing drop indicator in the composer and preserve internal drag gestures.
 - [ ] **Artifacts panel width** — Allow resizing the right preview pane on desktop and keep the mobile overlay.
+- [x] **Embedded browser scrolling** — The browser socket combines queued wheel distances while Chromium is busy. It dispatches the first event immediately and separates clicks, positions and modifier changes. Covered by TestWheelBacklogPreservesInputOrder.

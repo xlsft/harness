@@ -199,6 +199,36 @@ type command struct {
 	On         bool    `json:"on"`
 }
 
+// dispatchCommands drains only the backlog already waiting for Chromium. Never
+// delay the first wheel event or merge across a click, tab change or modifier.
+func dispatchCommands(ctx context.Context, input <-chan command, dispatch func(command)) {
+	for {
+		var cmd command
+		select {
+		case <-ctx.Done():
+			return
+		case cmd = <-input:
+		}
+		for range len(input) {
+			if ctx.Err() != nil {
+				return
+			}
+			next := <-input
+			if cmd.Type == "mouse" && cmd.Event == "wheel" && next.Type == cmd.Type && next.Event == cmd.Event &&
+				cmd.Modifiers == next.Modifiers && cmd.X == next.X && cmd.Y == next.Y {
+				cmd.DeltaX += next.DeltaX
+				cmd.DeltaY += next.DeltaY
+				continue
+			}
+			dispatch(cmd)
+			cmd = next
+		}
+		if ctx.Err() == nil {
+			dispatch(cmd)
+		}
+	}
+}
+
 func (b *Browser) serveSocket(c *websocket.Conn) {
 	defer c.CloseNow()
 	c.SetReadLimit(maxCommandMessage)
@@ -210,6 +240,21 @@ func (b *Browser) serveSocket(c *websocket.Conn) {
 		return
 	}
 	defer b.removeViewer(v)
+
+	// Keep reading while Chromium acknowledges the previous input. Bound the
+	// queue so slow navigation still applies backpressure to the socket.
+	const inputLimit = 16
+	input := make(chan command, inputLimit)
+	go dispatchCommands(ctx, input, func(cmd command) {
+		b.mu.Lock()
+		b.lastUse = time.Now()
+		b.mu.Unlock()
+		cctx, ccancel := context.WithTimeout(ctx, 30*time.Second)
+		defer ccancel()
+		if err := b.userCommand(cctx, v, cmd); err != nil && ctx.Err() == nil {
+			v.send(map[string]any{"type": "error", "message": err.Error()})
+		}
+	})
 
 	go func() {
 		defer cancel()
@@ -225,14 +270,11 @@ func (b *Browser) serveSocket(c *websocket.Conn) {
 			if json.Unmarshal(data, &cmd) != nil {
 				continue
 			}
-			b.mu.Lock()
-			b.lastUse = time.Now()
-			b.mu.Unlock()
-			cctx, ccancel := context.WithTimeout(ctx, 30*time.Second)
-			if err := b.userCommand(cctx, v, cmd); err != nil && ctx.Err() == nil {
-				v.send(map[string]any{"type": "error", "message": err.Error()})
+			select {
+			case input <- cmd:
+			case <-ctx.Done():
+				return
 			}
-			ccancel()
 		}
 	}()
 	go func() {
