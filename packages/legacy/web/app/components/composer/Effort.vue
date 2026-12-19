@@ -78,14 +78,17 @@ const last = computed<number>(() => props.levels.length - 1)
               </div>
             </Transition>
           </div>
-          <div class="absolute inset-x-3 inset-y-0 flex items-center justify-between">
+          <div
+            class="absolute inset-x-3 inset-y-0 flex items-center justify-between motion-safe:transition-opacity"
+            :class="index === last && 'opacity-0'"
+          >
             <span
               v-for="(level, i) in levels"
               :key="level.id"
               class="w-px motion-safe:transition-colors"
               :class="[
                 level.id === recommended ? 'h-3.5 opacity-90' : 'h-1.5 opacity-45',
-                i < index ? 'bg-black' : 'bg-strong'
+                i < index ? 'bg-on-accent' : 'bg-strong'
               ]"
             />
           </div>
