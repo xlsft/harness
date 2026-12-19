@@ -111,13 +111,14 @@ const activeKeys = computed(() => p.value.credentials?.length ? p.value.credenti
       >
         <UiMenuItem
           v-if="p.group !== 'image'"
-          :disabled="actions.testing"
+          :disabled="actions.testDisabled"
           @click="menu = false; actions.check()"
         >
           {{ actions.testing ? tt('Testing…') : tt('Test connection') }}
         </UiMenuItem>
         <UiMenuItem
           v-if="!preset"
+          :disabled="actions.testing"
           @click="menu = false; editing = true"
         >
           {{ tt('Edit') }}
@@ -186,6 +187,7 @@ const activeKeys = computed(() => p.value.credentials?.length ? p.value.credenti
         :provider="p"
         :preset="preset"
         :commit="commit"
+        :testing="actions.testing"
       />
     </div>
     <SettingsModelsBalance
@@ -267,6 +269,7 @@ const activeKeys = computed(() => p.value.credentials?.length ? p.value.credenti
         type="button"
         class="flex w-full items-center gap-2.5 border-t border-line px-5 py-4 text-[13px] font-medium text-strong hover:bg-hover"
         :aria-label="tt('API keys')"
+        :disabled="actions.testing"
         @click="keysOpen = true"
       >
         <UiIcon

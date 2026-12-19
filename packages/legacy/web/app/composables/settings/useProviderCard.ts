@@ -21,6 +21,8 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
   const remove = useProviderRemoval(() => provider.value)
   const busy = reactive(new Set<string>())
   const editing = ref<boolean>(false)
+  const testing = computed(() => checks.busy(provider.value.id, 'test'))
+  const savingKeys = ref(0)
   const test = ref<TestProviderResponse>()
   const checks = useConnectionActions(() => provider.value.id, (_, message) => emit('error', message))
   let disposed = false
@@ -50,8 +52,18 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
   }
 
   async function commit(request: () => Promise<ProviderView>, target: 'primary' | 'credential') {
-    // The credential editor owns its submission lock. Separate keys can change independently.
-    if (target === 'credential') return mutate(undefined, request)
+    if (testing.value) return false
+    // Separate keys can change independently, but a test must wait for every write.
+    if (target === 'credential') {
+      savingKeys.value++
+      try {
+        return await mutate(undefined, request, () => {
+          test.value = undefined
+        })
+      } finally {
+        savingKeys.value--
+      }
+    }
     const ok = await mutate('save', request, () => {
       editing.value = false
       checks.cancel()
@@ -66,11 +78,12 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
   }
 
   const actions = reactive({
-    testing: computed(() => checks.busy(provider.value.id, 'test')),
+    testing,
+    testDisabled: computed(() => testing.value || editing.value || busy.has('save') || savingKeys.value > 0),
     test,
     async check() {
       const { id } = provider.value
-      if (disposed || checks.busy(id, 'test')) return
+      if (disposed || actions.testDisabled) return
       await checks.run(id, async (signal) => {
         const result = await providersStore.testProvider({ providerId: id }, { signal })
         if (!signal.aborted) test.value = result

@@ -80,6 +80,7 @@ const meta = computed(() => {
       <UiButton
         size="md"
         :aria-expanded="editing"
+        :disabled="actions.testing"
         @click="startEdit"
       >
         {{ hasKey && !hasUrl ? (p.keySet ? tt('Replace key') : tt('Set key')) : tt('Edit') }}
