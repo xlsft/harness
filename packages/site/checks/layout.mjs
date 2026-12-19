@@ -15,6 +15,10 @@ for (const id of ['workspace', 'install']) {
     for (const panel of panels) {
       assert.match(panel, /\bcol-start-1\b/)
       assert.match(panel, /\brow-start-1\b/)
+      if (id === 'workspace') {
+        assert.match(panel, /\bgrid-rows-subgrid\b/)
+        assert.match(panel, /\brow-span-3\b/)
+      }
       assert.doesNotMatch(panel, /\bhidden\b/)
     }
   })

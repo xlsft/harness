@@ -44,7 +44,7 @@ const current = computed(() => matches.value.find(source => source.name === stat
 <template>
   <h3 class="demo-title">{{ tt('Find answers in team docs.') }}</h3>
   <p class="leading-relaxed text-zinc-300">{{ tt('Your agent can search shared notes and read the original page in Confluence, Linear or YouTrack.') }}</p>
-  <div class="bg-zinc-900">
+  <div class="mb-5 self-start bg-zinc-900">
     <label class="flex items-center gap-3 bg-zinc-800 px-4 py-3">
       <UIcon name="i-lucide-search" class="size-5 shrink-0 text-blue-300" />
       <input v-model="state.query" :aria-label="tt('Search')" :placeholder="tt('Search')" type="search" class="min-w-0 flex-1" maxlength="80" @input="state.source = undefined">
