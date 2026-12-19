@@ -57,8 +57,8 @@ export function useSentFilePreview(session: () => SessionState) {
     } catch (cause) {
       if (!current()) return
       const { remote, deviceName } = session().meta
-      failed.value = remote
-        ? `This file is too large to reach this device. It can be viewed on ${deviceName || 'the machine that runs this session'}.`
+      failed.value = remote && !selected.stored && !selected.data
+        ? tt('No copy was sent to this device. Open the file on {0}.', [deviceName || tt('the machine running this session')])
         : errorText(cause)
     }
   }, { immediate: true })
