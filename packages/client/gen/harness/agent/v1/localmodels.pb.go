@@ -1141,6 +1141,264 @@ func (*DeleteOllamaModelResponse) Descriptor() ([]byte, []int) {
 	return file_harness_agent_v1_localmodels_proto_rawDescGZIP(), []int{15}
 }
 
+// Personal ChatGPT registration on this device. Credentials never cross RPC.
+type GetChatGptSubscriptionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetChatGptSubscriptionRequest) Reset() {
+	*x = GetChatGptSubscriptionRequest{}
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetChatGptSubscriptionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetChatGptSubscriptionRequest) ProtoMessage() {}
+
+func (x *GetChatGptSubscriptionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetChatGptSubscriptionRequest.ProtoReflect.Descriptor instead.
+func (*GetChatGptSubscriptionRequest) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_localmodels_proto_rawDescGZIP(), []int{16}
+}
+
+type GetChatGptSubscriptionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Connected     bool                   `protobuf:"varint,1,opt,name=connected,proto3" json:"connected,omitempty"`
+	Disabled      bool                   `protobuf:"varint,2,opt,name=disabled,proto3" json:"disabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetChatGptSubscriptionResponse) Reset() {
+	*x = GetChatGptSubscriptionResponse{}
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetChatGptSubscriptionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetChatGptSubscriptionResponse) ProtoMessage() {}
+
+func (x *GetChatGptSubscriptionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetChatGptSubscriptionResponse.ProtoReflect.Descriptor instead.
+func (*GetChatGptSubscriptionResponse) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_localmodels_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetChatGptSubscriptionResponse) GetConnected() bool {
+	if x != nil {
+		return x.Connected
+	}
+	return false
+}
+
+func (x *GetChatGptSubscriptionResponse) GetDisabled() bool {
+	if x != nil {
+		return x.Disabled
+	}
+	return false
+}
+
+type ConnectChatGptRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectChatGptRequest) Reset() {
+	*x = ConnectChatGptRequest{}
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectChatGptRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectChatGptRequest) ProtoMessage() {}
+
+func (x *ConnectChatGptRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectChatGptRequest.ProtoReflect.Descriptor instead.
+func (*ConnectChatGptRequest) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_localmodels_proto_rawDescGZIP(), []int{18}
+}
+
+type ConnectChatGptResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The first event opens the browser. The final event confirms model discovery.
+	AuthorizationUrl string `protobuf:"bytes,1,opt,name=authorization_url,json=authorizationUrl,proto3" json:"authorization_url,omitempty"`
+	Connected        bool   `protobuf:"varint,2,opt,name=connected,proto3" json:"connected,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ConnectChatGptResponse) Reset() {
+	*x = ConnectChatGptResponse{}
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectChatGptResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectChatGptResponse) ProtoMessage() {}
+
+func (x *ConnectChatGptResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectChatGptResponse.ProtoReflect.Descriptor instead.
+func (*ConnectChatGptResponse) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_localmodels_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ConnectChatGptResponse) GetAuthorizationUrl() string {
+	if x != nil {
+		return x.AuthorizationUrl
+	}
+	return ""
+}
+
+func (x *ConnectChatGptResponse) GetConnected() bool {
+	if x != nil {
+		return x.Connected
+	}
+	return false
+}
+
+type DisconnectChatGptRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisconnectChatGptRequest) Reset() {
+	*x = DisconnectChatGptRequest{}
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisconnectChatGptRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisconnectChatGptRequest) ProtoMessage() {}
+
+func (x *DisconnectChatGptRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisconnectChatGptRequest.ProtoReflect.Descriptor instead.
+func (*DisconnectChatGptRequest) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_localmodels_proto_rawDescGZIP(), []int{20}
+}
+
+type DisconnectChatGptResponse struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	RevocationUnconfirmed bool                   `protobuf:"varint,1,opt,name=revocation_unconfirmed,json=revocationUnconfirmed,proto3" json:"revocation_unconfirmed,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *DisconnectChatGptResponse) Reset() {
+	*x = DisconnectChatGptResponse{}
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisconnectChatGptResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisconnectChatGptResponse) ProtoMessage() {}
+
+func (x *DisconnectChatGptResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisconnectChatGptResponse.ProtoReflect.Descriptor instead.
+func (*DisconnectChatGptResponse) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_localmodels_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *DisconnectChatGptResponse) GetRevocationUnconfirmed() bool {
+	if x != nil {
+		return x.RevocationUnconfirmed
+	}
+	return false
+}
+
 var File_harness_agent_v1_localmodels_proto protoreflect.FileDescriptor
 
 const file_harness_agent_v1_localmodels_proto_rawDesc = "" +
@@ -1234,7 +1492,18 @@ const file_harness_agent_v1_localmodels_proto_rawDesc = "" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
 	"providerId\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\"\x1b\n" +
-	"\x19DeleteOllamaModelResponse*\xb6\x02\n" +
+	"\x19DeleteOllamaModelResponse\"\x1f\n" +
+	"\x1dGetChatGptSubscriptionRequest\"Z\n" +
+	"\x1eGetChatGptSubscriptionResponse\x12\x1c\n" +
+	"\tconnected\x18\x01 \x01(\bR\tconnected\x12\x1a\n" +
+	"\bdisabled\x18\x02 \x01(\bR\bdisabled\"\x17\n" +
+	"\x15ConnectChatGptRequest\"c\n" +
+	"\x16ConnectChatGptResponse\x12+\n" +
+	"\x11authorization_url\x18\x01 \x01(\tR\x10authorizationUrl\x12\x1c\n" +
+	"\tconnected\x18\x02 \x01(\bR\tconnected\"\x1a\n" +
+	"\x18DisconnectChatGptRequest\"R\n" +
+	"\x19DisconnectChatGptResponse\x125\n" +
+	"\x16revocation_unconfirmed\x18\x01 \x01(\bR\x15revocationUnconfirmed*\xb6\x02\n" +
 	"\x11LocalProviderKind\x12#\n" +
 	"\x1fLOCAL_PROVIDER_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aLOCAL_PROVIDER_KIND_OLLAMA\x10\x01\x12!\n" +
@@ -1260,25 +1529,31 @@ func file_harness_agent_v1_localmodels_proto_rawDescGZIP() []byte {
 }
 
 var file_harness_agent_v1_localmodels_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_harness_agent_v1_localmodels_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_harness_agent_v1_localmodels_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_harness_agent_v1_localmodels_proto_goTypes = []any{
-	(LocalProviderKind)(0),                // 0: harness.agent.v1.LocalProviderKind
-	(*LocalModel)(nil),                    // 1: harness.agent.v1.LocalModel
-	(*LocalProvider)(nil),                 // 2: harness.agent.v1.LocalProvider
-	(*ListLocalProvidersRequest)(nil),     // 3: harness.agent.v1.ListLocalProvidersRequest
-	(*ListLocalProvidersResponse)(nil),    // 4: harness.agent.v1.ListLocalProvidersResponse
-	(*AddLocalProviderRequest)(nil),       // 5: harness.agent.v1.AddLocalProviderRequest
-	(*AddLocalProviderResponse)(nil),      // 6: harness.agent.v1.AddLocalProviderResponse
-	(*UpdateLocalProviderRequest)(nil),    // 7: harness.agent.v1.UpdateLocalProviderRequest
-	(*UpdateLocalProviderResponse)(nil),   // 8: harness.agent.v1.UpdateLocalProviderResponse
-	(*RemoveLocalProviderRequest)(nil),    // 9: harness.agent.v1.RemoveLocalProviderRequest
-	(*RemoveLocalProviderResponse)(nil),   // 10: harness.agent.v1.RemoveLocalProviderResponse
-	(*RefreshLocalProvidersRequest)(nil),  // 11: harness.agent.v1.RefreshLocalProvidersRequest
-	(*RefreshLocalProvidersResponse)(nil), // 12: harness.agent.v1.RefreshLocalProvidersResponse
-	(*PullOllamaModelRequest)(nil),        // 13: harness.agent.v1.PullOllamaModelRequest
-	(*PullOllamaModelResponse)(nil),       // 14: harness.agent.v1.PullOllamaModelResponse
-	(*DeleteOllamaModelRequest)(nil),      // 15: harness.agent.v1.DeleteOllamaModelRequest
-	(*DeleteOllamaModelResponse)(nil),     // 16: harness.agent.v1.DeleteOllamaModelResponse
+	(LocalProviderKind)(0),                 // 0: harness.agent.v1.LocalProviderKind
+	(*LocalModel)(nil),                     // 1: harness.agent.v1.LocalModel
+	(*LocalProvider)(nil),                  // 2: harness.agent.v1.LocalProvider
+	(*ListLocalProvidersRequest)(nil),      // 3: harness.agent.v1.ListLocalProvidersRequest
+	(*ListLocalProvidersResponse)(nil),     // 4: harness.agent.v1.ListLocalProvidersResponse
+	(*AddLocalProviderRequest)(nil),        // 5: harness.agent.v1.AddLocalProviderRequest
+	(*AddLocalProviderResponse)(nil),       // 6: harness.agent.v1.AddLocalProviderResponse
+	(*UpdateLocalProviderRequest)(nil),     // 7: harness.agent.v1.UpdateLocalProviderRequest
+	(*UpdateLocalProviderResponse)(nil),    // 8: harness.agent.v1.UpdateLocalProviderResponse
+	(*RemoveLocalProviderRequest)(nil),     // 9: harness.agent.v1.RemoveLocalProviderRequest
+	(*RemoveLocalProviderResponse)(nil),    // 10: harness.agent.v1.RemoveLocalProviderResponse
+	(*RefreshLocalProvidersRequest)(nil),   // 11: harness.agent.v1.RefreshLocalProvidersRequest
+	(*RefreshLocalProvidersResponse)(nil),  // 12: harness.agent.v1.RefreshLocalProvidersResponse
+	(*PullOllamaModelRequest)(nil),         // 13: harness.agent.v1.PullOllamaModelRequest
+	(*PullOllamaModelResponse)(nil),        // 14: harness.agent.v1.PullOllamaModelResponse
+	(*DeleteOllamaModelRequest)(nil),       // 15: harness.agent.v1.DeleteOllamaModelRequest
+	(*DeleteOllamaModelResponse)(nil),      // 16: harness.agent.v1.DeleteOllamaModelResponse
+	(*GetChatGptSubscriptionRequest)(nil),  // 17: harness.agent.v1.GetChatGptSubscriptionRequest
+	(*GetChatGptSubscriptionResponse)(nil), // 18: harness.agent.v1.GetChatGptSubscriptionResponse
+	(*ConnectChatGptRequest)(nil),          // 19: harness.agent.v1.ConnectChatGptRequest
+	(*ConnectChatGptResponse)(nil),         // 20: harness.agent.v1.ConnectChatGptResponse
+	(*DisconnectChatGptRequest)(nil),       // 21: harness.agent.v1.DisconnectChatGptRequest
+	(*DisconnectChatGptResponse)(nil),      // 22: harness.agent.v1.DisconnectChatGptResponse
 }
 var file_harness_agent_v1_localmodels_proto_depIdxs = []int32{
 	0, // 0: harness.agent.v1.LocalProvider.kind:type_name -> harness.agent.v1.LocalProviderKind
@@ -1308,7 +1583,7 @@ func file_harness_agent_v1_localmodels_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_agent_v1_localmodels_proto_rawDesc), len(file_harness_agent_v1_localmodels_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   16,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

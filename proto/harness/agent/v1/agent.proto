@@ -498,6 +498,10 @@ service AgentService {
   rpc ControlProjectRun(ControlProjectRunRequest) returns (ControlProjectRunResponse);
   // Forgets a run that ended (its sessions stay).
   rpc DeleteProjectRun(DeleteProjectRunRequest) returns (DeleteProjectRunResponse);
+
+  rpc GetChatGptSubscription(GetChatGptSubscriptionRequest) returns (GetChatGptSubscriptionResponse);
+  rpc ConnectChatGpt(ConnectChatGptRequest) returns (stream ConnectChatGptResponse);
+  rpc DisconnectChatGpt(DisconnectChatGptRequest) returns (DisconnectChatGptResponse);
 }
 
 message CreateObjectTicketRequest {}

@@ -178,3 +178,20 @@ message DeleteOllamaModelRequest {
 }
 
 message DeleteOllamaModelResponse {}
+
+// Personal ChatGPT registration on this device. Credentials never cross RPC.
+message GetChatGptSubscriptionRequest {}
+message GetChatGptSubscriptionResponse {
+  bool connected = 1;
+  bool disabled = 2;
+}
+message ConnectChatGptRequest {}
+message ConnectChatGptResponse {
+  // The first event opens the browser. The final event confirms model discovery.
+  string authorization_url = 1;
+  bool connected = 2;
+}
+message DisconnectChatGptRequest {}
+message DisconnectChatGptResponse {
+  bool revocation_unconfirmed = 1;
+}
