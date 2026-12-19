@@ -111,11 +111,11 @@ function backToModels() {
                 :can-manage="view.canManage"
                 :busy="busy"
                 :price="price"
+                :remove="() => actions.remove(model.id)"
                 @open="selectedId = model.id"
                 @back="backToModels"
                 @prefer="actions.setMine($event ? model.id : '')"
                 @patch="editors.patch(model.id, $event)"
-                :remove="() => actions.remove(model.id)"
               />
             </div>
           </div>

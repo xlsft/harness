@@ -131,11 +131,11 @@ const sections = computed(() => groups.value.map(({ scope, editable, providers }
           :status="item.capability ? status(c) : item.description"
           :editable="group.editable"
           :pending="pending(c.id)"
+          :remove="() => remove(c)"
           @authorize="authorize(c)"
           @test="test(c)"
           @edit="editor = { scope: c.scope, provider: c.provider, connection: c }"
           @toggle="toggle(c)"
-          :remove="() => remove(c)"
         />
         <SettingsAddDialog
           v-if="item.draft && group.editable"
