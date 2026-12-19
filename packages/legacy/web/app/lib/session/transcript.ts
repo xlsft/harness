@@ -1,3 +1,4 @@
+import type { TranscriptView } from '~/stores/styles.store'
 import type { TodosItem, ToolItem, TranscriptItem } from './types'
 import { SESSION_CARD_TOOLS } from './links'
 import { findingsOf, sentFilesOf } from './userTools'
@@ -117,7 +118,12 @@ function pinnedPlanOf(items: readonly TranscriptItem[]): TodosItem | undefined {
   return item?.todos.some(t => t.status !== 'completed') ? item : undefined
 }
 
-export function buildTranscript(items: readonly TranscriptItem[]): { blocks: Block[], pinnedPlan?: TodosItem } {
+/**
+ * @param items Session events in display order.
+ * @param view Detail level, preserving interactive requests and delivered artifacts.
+ * @returns Visible transcript rows and the active plan.
+ */
+export function buildTranscript(items: readonly TranscriptItem[], view: TranscriptView = 'normal'): { blocks: Block[], pinnedPlan?: TodosItem } {
   const pinnedPlan = pinnedPlanOf(items)
   // Each report supersedes all previous findings.
   const latestFindings = items.findLast(i => i.kind === 'tool' && !!findingsOf(i))
@@ -149,7 +155,8 @@ export function buildTranscript(items: readonly TranscriptItem[]): { blocks: Blo
       // The access card replaces the call; after a client restart there is no card, and the row stays.
       if (item.name === 'ComputerAccess' && accessCards.has(item.id)) continue
       if (item.name === 'DemoSkillSave' && skillCards.has(item.id)) continue
-      if (item.grouped && !SESSION_CARD_TOOLS.has(item.name)) {
+      if (view === 'focus' && !UNCLUSTERED.has(item.name) && item.status === 'ok') continue
+      if (view !== 'verbose' && item.grouped && !SESSION_CARD_TOOLS.has(item.name)) {
         const last = out[out.length - 1]
         if (last?.kind === 'group' && last.tools[0]?.messageId === item.messageId) {
           last.tools.push(item)
@@ -159,7 +166,11 @@ export function buildTranscript(items: readonly TranscriptItem[]): { blocks: Blo
         continue
       }
     }
+    if (view === 'focus' && item.kind === 'assistant') {
+      out.push(...splitAssistant({ kind: 'item', key: 'assistant:' + item.id, item }).filter(part => part.kind === 'text'))
+      continue
+    }
     out.push({ kind: 'item', key: item.kind + ':' + item.id, item })
   }
-  return { blocks: clustered(out), pinnedPlan }
+  return { blocks: view === 'normal' || view === 'focus' ? clustered(out) : out, pinnedPlan }
 }

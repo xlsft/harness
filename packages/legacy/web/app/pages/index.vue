@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // Session view (Main.dc.html and the Main* screens): sidebar · header + transcript + composer · right panes (several can be open side by side).
+import { useSettingsRead } from '~/composables/settings/useSettingsRead'
 import { SplitterGroup, SplitterPanel } from 'reka-ui'
 import { layoutWidth } from '~/lib/panes/layout'
 import { usePaneWorkspace } from '~/composables/panes/usePaneLayout'
 import { usePaneViewport } from '~/composables/panes/usePaneViewport'
 
 const store = useSessionStore()
+const styles = useStylesStore()
 const route = useRoute()
 const { panes, tree, width: paneAreaWidth } = usePaneWorkspace()
 const { paneArea, wide } = usePaneViewport(paneAreaWidth)
@@ -25,6 +27,8 @@ const composing = computed(() => route.query.new === '1' || (store.ready && !sto
 const session = computed(() => composing.value ? undefined : store.current)
 // A session of another machine is read-only here unless the user drives it through the relay.
 const readOnly = computed(() => !!session.value?.meta.remote && !(store.remoteControl[session.value.meta.id] && session.value.meta.remoteControllable))
+// Standalone clients retain the normal view when synchronized settings are unavailable.
+useSettingsRead(() => styles.read())
 useShortcuts()
 useShowRequests()
 useSlashActions()
@@ -58,6 +62,7 @@ useSlashActions()
             <SessionHeader :session="session" />
           </PageHeader>
           <TranscriptFrame
+            :view="styles.view(session.meta.id)"
             :session="session"
             class="min-h-0 flex-1"
           />

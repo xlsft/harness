@@ -8,9 +8,7 @@ import type { ClusterEntry } from '~/lib/session/transcript'
 
 const props = defineProps<{ entries: ClusterEntry[], sessionId: string }>()
 const now = useNow()
-const verbose = useState('transcript-verbose', () => false)
-const opened = ref(false)
-const open = computed(() => opened.value || verbose.value)
+const open = ref<boolean>(false)
 const notes = ref<Record<string, boolean>>({})
 
 const tools = computed(() => props.entries.flatMap(e => e.kind === 'tool' ? [e.tool] : []))
@@ -70,7 +68,7 @@ const time = computed(() => {
         type="button"
         class="flex min-w-0 items-center gap-[9px] rounded-none text-left text-[12.5px] text-muted hover:text-toned"
         :aria-expanded="open"
-        @click="opened = !opened"
+        @click="open = !open"
       >
         <span
           class="min-w-0 truncate"

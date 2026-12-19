@@ -10,7 +10,6 @@ export function useShortcuts() {
   const store = useSessionStore()
   const { togglePane } = usePanes()
   const collapsed = useState('sidebar-collapsed', () => false)
-  const verbose = useState('transcript-verbose', () => false)
   const settings = useSettingsModal()
 
   defineShortcuts({
@@ -28,7 +27,9 @@ export function useShortcuts() {
       navigateTo({ path: '/', query: { new: '1' } })
     },
     'ctrl_o': () => {
-      verbose.value = !verbose.value
+      if (!store.currentId) return
+      const styles = useStylesStore()
+      styles.setView(store.currentId, styles.view(store.currentId) === 'verbose' ? 'normal' : 'verbose')
     }
   })
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Transcript (Main.dc.html): bottom-anchored column (column-reverse keeps it pinned to the newest item),
 // 790px max, 15px between items. Parallel tool calls of one message collapse into a ToolGroup.
+import type { TranscriptView } from '~/stores/styles.store'
 import { resolveSlashCommand } from '~/lib/session/slashCommands'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { isBusyStatus } from '~/lib/session/turnState'
@@ -10,7 +11,7 @@ import { hasActions, isWaiting, pendingMessages } from '~/lib/session/delivery'
 import { linkedSessionIds, SESSION_CARD_TOOLS } from '~/lib/session/links'
 import { useTranscriptViewport } from '~/composables/transcript/useTranscriptViewport'
 
-const props = defineProps<{ session: SessionState }>()
+const props = defineProps<{ session: SessionState, view?: TranscriptView }>()
 const store = useSessionStore()
 // Markdown images of the transcript read local files through this session (ProseImg).
 provide('md-session-id', computed(() => props.session.meta.id))
@@ -91,7 +92,7 @@ const nextStep = computed(() => {
   return null
 })
 const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBottom } = useTranscriptViewport(
-  () => props.session, () => queued.value.length
+  () => props.session, () => queued.value.length, () => props.view ?? 'normal'
 )
 </script>
 
@@ -232,6 +233,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
             />
             <TranscriptToolCall
               v-else-if="b.item.kind === 'tool'"
+              :verbose="view === 'verbose'"
               :tool="b.item"
               :session-id="session.meta.id"
             />

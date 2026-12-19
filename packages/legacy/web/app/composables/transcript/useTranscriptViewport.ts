@@ -1,3 +1,4 @@
+import type { TranscriptView } from '~/stores/styles.store'
 import { computed, nextTick, ref, watch } from 'vue'
 import { chaptersOf, type Chapter } from '~/lib/session/links'
 import { buildTranscript, type Block } from '~/lib/session/transcript'
@@ -11,15 +12,16 @@ const LATEST_EDGE_PX = 120
  * Keep paging and navigation local to one mounted, bottom-anchored transcript.
  * @param session The session displayed in this frame.
  * @param pendingCount Number of messages in the client queue and local outbox.
+ * @param view Current session detail level.
  * @returns Visible history, chapter navigation, pinned plan and scroll controls.
  */
-export function useTranscriptViewport(session: () => SessionState, pendingCount: () => number) {
+export function useTranscriptViewport(session: () => SessionState, pendingCount: () => number, view: () => TranscriptView = () => 'normal') {
   const scroller = ref<HTMLElement | null>(null)
   const content = ref<HTMLElement | null>(null)
   const scrolledUp = ref<boolean>(false)
   const limit = ref<number>(HISTORY_PAGE_SIZE)
   const sessionId = computed<string>(() => session().meta.id)
-  const transcript = computed(() => buildTranscript(session().items))
+  const transcript = computed(() => buildTranscript(session().items, view()))
   const blocks = computed<Block[]>(() => {
     const all = transcript.value.blocks
     return all.length > limit.value ? all.slice(-limit.value) : all

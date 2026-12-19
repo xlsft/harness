@@ -4,7 +4,7 @@ import { imageSrc } from '~/lib/session/objects'
 import type { ToolItem } from '~/lib/session/types'
 
 // `headless`: just the body, under a row drawn by the parent (an expanded item of a ToolGroup).
-const props = withDefaults(defineProps<{ tool: ToolItem, sessionId: string, headless?: boolean }>(), { headless: false })
+const props = withDefaults(defineProps<{ tool: ToolItem, sessionId: string, headless?: boolean, verbose?: boolean }>(), { headless: false })
 const {
   kind, open, label, meta, mcp, body, hasBody, concrete, errorText, output, outputLines,
   commandLines, bashOutput, grep, webResults, webText,

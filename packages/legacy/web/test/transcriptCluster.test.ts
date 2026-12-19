@@ -358,3 +358,21 @@ describe('transcript viewport', () => {
     }
   })
 })
+
+it('switches detail levels without losing answers or failed calls', async () => {
+  const page = mountTranscript(sessionWith([
+    tool('first', 'a'),
+    assistant('b', [{ type: 'thinking', text: 'note' }]),
+    { ...tool('second', 'b'), status: 'error' },
+    assistant('c', [{ type: 'text', text: 'answer' }])
+  ]))
+  expect(page.getComponent(ToolClusterStub).props('entries')).toHaveLength(3)
+  await page.setProps({ view: 'focus' })
+  expect(page.getComponent(ToolClusterStub).props('entries')).toMatchObject([{ key: 'second' }])
+  expect(page.getComponent(MarkdownBlockStub).props('text')).toBe('answer')
+  await page.setProps({ view: 'thinking' })
+  expect(page.getComponent(TranscriptMessageThinking).props('text')).toBe('note')
+  await page.setProps({ view: 'verbose' })
+  expect(page.findComponent(ToolClusterStub).exists()).toBe(false)
+  expect(page.getComponent(MarkdownBlockStub).props('text')).toBe('answer')
+})
