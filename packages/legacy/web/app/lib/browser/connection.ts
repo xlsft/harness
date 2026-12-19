@@ -241,6 +241,18 @@ export class BrowserConnection {
       return
     }
     if (this.over()) return
+    try {
+      this.openSocket(ticket)
+    } catch {
+      // The browser rejected the URL, protocol or security context before any network request.
+      // Constructor errors may include a one-time protocol ticket, so keep them out of the UI.
+      const error = new Error('Unable to open browser socket')
+      this.error = error
+      this.stop_('Unable to open browser socket', error)
+    }
+  }
+
+  private openSocket(ticket: string) {
     const sock: BrowserSocket = this.link.socket(ticket, {
       onOpen: () => {
         if (this.socket !== sock) return
