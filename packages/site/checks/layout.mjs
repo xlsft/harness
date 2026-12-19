@@ -4,8 +4,7 @@ import { test } from 'node:test'
 
 const page = readFileSync(new URL('../.output/public/index.html', import.meta.url), 'utf8')
 
-{
-  const id = 'workspace'
+for (const id of ['workspace', 'install']) {
   test(`${id} reserves space for every panel before hydration`, () => {
     const section = page.split(`<section id="${id}"`)[1].split('</section>')[0]
     const controls = [...section.matchAll(/aria-controls="([^"]+)"/g)].map(match => match[1])
