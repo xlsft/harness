@@ -45,6 +45,8 @@ Behind a reverse proxy with TLS, see [`deploy/README.md`](deploy/README.md#docke
 
 [Download the app](https://github.com/xlsft/harness/releases/latest) for macOS, move it to Applications and sign in to your server. Or, for the client alone: `curl -fsSL https://raw.githubusercontent.com/xlsft/harness/main/scripts/install.sh | sh`, then `harness-client login <server>` and `harness-client doctor` ([more](docs/release.md#installing)). Add a provider under **Settings > Models** and start a session.
 
+To use a personal ChatGPT plan, open **Settings > Models > Add provider > Subscriptions > Continue with ChatGPT**. Approve plan access in the browser on the same computer, then choose a ChatGPT model in the composer. The client calls OpenAI directly. The connection belongs to your Harness account on this device and requires permission to use personal providers and device models. Credentials use the OS keychain when available, with an owner-only file under `HARNESS_HOME/subscriptions` as a fallback. Return to Subscriptions to disconnect or [manage usage](https://chatgpt.com/settings/usage).
+
 Coming from Claude Code? **Settings > Import** brings your configuration and sessions across, and `CLAUDE.md` and `AGENTS.md` are read as they are. <sub>xlsft\`s harness is independent and isn't affiliated with Anthropic. Claude Code is a trademark of Anthropic.</sub>
 
 The app updates itself from **Settings > About**, and `harness-client update` updates a standalone client. Server upgrades, backups and the rest are in [`deploy/README.md`](deploy/README.md). Unless a release says it's notarized, macOS asks you to allow the first launch: [how](docs/release.md).

@@ -185,6 +185,7 @@ const MOCK_BRANCHES = [
 
 export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
+  private subscription?: boolean
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
     registerAccount(router, () => this.account())
     registerFiles(router, () => this.files())
@@ -208,6 +209,17 @@ export class MockTransport implements SessionTransport {
     registerMcp(router, () => this.mcp())
     registerEnvironment(router, () => this.environment())
     registerExtensions(router, () => this.extensions())
+    router.rpc(AgentService.method.getChatGptSubscription, () => ({ connected: this.subscription }))
+    router.rpc(AgentService.method.connectChatGpt, () => {
+      this.subscription = true
+      return (async function* () {
+        yield { connected: true }
+      })()
+    })
+    router.rpc(AgentService.method.disconnectChatGpt, () => {
+      this.subscription = undefined
+      return {}
+    })
     router.rpc(AgentService.method.listRecentFolders, async () => ({ folders: await this.listRecentFolders() }))
     router.rpc(AgentService.method.listDirectory, ({ path }) => this.listDirectory(path))
     router.rpc(AgentService.method.listBranches, ({ cwd }) => this.listBranches(cwd))
@@ -433,7 +445,9 @@ export class MockTransport implements SessionTransport {
   }
 
   async listModels() {
-    return [...MODELS, ...this.localModels().pickerModels()]
+    const models = [...MODELS, ...this.localModels().pickerModels()]
+    if (this.subscription) models.push({ id: 'local:chatgpt/test', provider: 'ChatGPT', contextWindow: 8192, price: '', local: true })
+    return models
   }
 
   // Local providers of this (mock) machine; their models join listModels() marked local.

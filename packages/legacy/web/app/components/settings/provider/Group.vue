@@ -25,7 +25,7 @@ defineSlots<{
 
 const store = useProvidersStore()
 const state = ref<{
-  tab?: 'api' | 'local' | 'acp'
+  tab?: 'api' | 'subscriptions' | 'local' | 'acp'
   error?: string
   adding?: boolean
   query?: string
@@ -62,6 +62,7 @@ function cancel() {
 
 const tabs = [
   { value: 'api', label: tt('API providers') },
+  { value: 'subscriptions', label: tt('Subscriptions') },
   { value: 'local', label: tt('Local providers') },
   { value: 'acp', label: tt('ACP providers') }
 ] as const
@@ -198,10 +199,11 @@ const available = computed<PresetView[]>(() => {
             :model-value="state.tab ?? 'api'"
             :tabs="tabs"
             :label="tt('Provider type')"
-            class="px-5 pt-4"
+            class="overflow-x-auto px-5 pt-4"
             @update:model-value="state.tab = $event"
           />
-          <SettingsModelsLocal v-if="device && state.tab === 'local'" />
+          <SettingsModelsSubscriptions v-if="device && state.tab === 'subscriptions'" />
+          <SettingsModelsLocal v-else-if="device && state.tab === 'local'" />
           <SettingsModelsAcp v-else-if="device && state.tab === 'acp'" />
           <template v-else>
             <SettingsProviderFilter

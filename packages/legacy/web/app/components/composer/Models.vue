@@ -36,6 +36,15 @@ function pickFirst() {
 
 <template>
   <div>
+    <div
+      v-if="!selectedEngine && selected.startsWith('local:chatgpt/')"
+      class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-muted"
+    >
+      {{ tt('Using ChatGPT plan') }}
+      <AppExternalLink href="https://chatgpt.com/settings/usage">
+        {{ tt('Manage usage') }}
+      </AppExternalLink>
+    </div>
     <UiInput
       ref="input"
       v-model="query"
