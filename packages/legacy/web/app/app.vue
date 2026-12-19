@@ -82,6 +82,7 @@ if (web) {
       <AppRegions />
       <SshHostBar />
       <SettingsModal />
+      <AppRecovery />
       <SearchModal />
       <SessionMove />
     </template>
