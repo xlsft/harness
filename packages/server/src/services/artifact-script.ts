@@ -9,24 +9,40 @@ export interface HarnessConfig {
 
 // A function expression; `harnessScript` calls it with the config. No template literals or regex flags it cannot
 // carry through the response.
-const ASK = `  function notify(type, text) {
+const ASK = `  function notify(type, text, rect) {
     if (parent === window) return false;
-    parent.postMessage({ type: type, text: text.slice(0, 4000) }, new URL(base).origin);
+    var message = { type: type, text: text.slice(0, 4000) };
+    if (rect) message.rect = rect;
+    parent.postMessage(message, new URL(base).origin);
     return true;
   }
   function askAgent(text) {
     if (typeof text !== 'string' || !text.trim()) throw new TypeError('harness.askAgent requires text');
     return notify('harness:ask', text);
   }
-  var timer;
-  document.addEventListener('selectionchange', function () {
-    clearTimeout(timer);
-    timer = setTimeout(function () {
+  var frame, hasSelection = false;
+  function updateSelection() {
+    if (frame) return;
+    frame = requestAnimationFrame(function () {
+      frame = 0;
       var el = document.activeElement;
       var editing = el && (el.matches('input, textarea') || el.isContentEditable);
-      notify('harness:selection', editing ? '' : String(window.getSelection() || ''));
-    }, 100);
-  });
+      var selection = window.getSelection();
+      if (editing || !selection || selection.isCollapsed || !selection.rangeCount) {
+        if (hasSelection) notify('harness:selection', '');
+        hasSelection = false;
+        return;
+      }
+      hasSelection = true;
+      var rect = selection.getRangeAt(0).getBoundingClientRect();
+      notify('harness:selection', String(selection), {
+        left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom
+      });
+    });
+  }
+  document.addEventListener('selectionchange', updateSelection);
+  document.addEventListener('scroll', updateSelection, true);
+  window.addEventListener('resize', updateSelection);
   window.harness.askAgent = askAgent;
 `;
 

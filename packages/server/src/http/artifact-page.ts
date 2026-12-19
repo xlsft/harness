@@ -19,7 +19,7 @@ label small{grid-column:2;padding:0;line-height:16px}
 input[type=radio],input[type=checkbox]{margin:0;padding:0;width:14px;height:14px;justify-self:center}input[type=text]{border:1px solid var(--color-line);width:100%;cursor:text}
 dialog{border-radius:var(--radius-panel);width:min(380px,90vw);padding:18px}dialog::backdrop{background:#0007}form{flex-wrap:wrap;justify-content:flex-end;gap:12px}form label{width:100%;padding:0}form label:hover{background:none}
 .danger{color:var(--color-bad)}.access{border:1px solid var(--color-line)}hr{border:0;border-top:1px solid var(--color-line)}
-#ask{background:var(--color-accent);color:var(--color-on-accent);padding:5px 9px;font-size:12px;white-space:nowrap}
+#ask{position:fixed;z-index:1;box-shadow:0 2px 8px #0003;user-select:none;background:var(--color-accent);color:var(--color-on-accent);padding:5px 9px;font-size:12px;white-space:nowrap}
 /* Keep the dismissal click in the viewer, out of the sandbox. */
 header:has(details[open]) ~ iframe{pointer-events:none}
 iframe{border:0;width:100%;flex:1;min-height:0;background:var(--color-surface)}output:not(:empty){padding:8px 16px;background:var(--color-hover)}[hidden]{display:none}
@@ -159,7 +159,7 @@ export function renderArtifact({ row, versions, mine }: Awaited<ReturnType<typeo
 ${mine ? '<button id="rename">Rename</button>' : ""}
 ${canAsk ? '<button id="askPage">Ask Agent</button>' : ""}<button id="copy">Copy link</button><a id="download" href="${esc(content)}?version=${row.currentVersion}&amp;download=1" download>Download</a>
 ${mine ? '<hr><button id="remove" class="danger">Delete</button>' : ""}
-</aside></details>${canAsk ? '<button hidden id="ask">Ask Agent</button>' : ""}</section>
+</aside></details></section>
 ${versions.length > 1 ? `<details><summary id="version">Version ${row.currentVersion} ▾</summary><aside>${versions.map(v => `<button data-version="${v.number}"${sessionAttr(v.sessionId)}>Version ${v.number}</button>`).join("")}</aside></details>` : ""}
 ${mine ? `<details id="access" data-visibility="${row.visibility}"><summary id="audience" class="access" aria-label="Who can open this artifact">Access ▾</summary><aside>
 <small>Who can open this artifact</small>
@@ -169,6 +169,7 @@ ${options.map(([value, label, hint]) => `<label><input type="radio" name="access
 </header><output id="status" role="status"></output><input hidden readonly id="link" type="text" aria-label="Artifact link">
 ${mine ? `<dialog id="edit"><form id="form"><label for="name" id="prompt"></label><input type="text" id="name" required maxlength="200">
 <div id="error" role="alert"></div><button id="cancel" type="button">Cancel</button><button id="submit" type="submit">Save</button></form></dialog>` : ""}
+${canAsk ? '<button hidden id="ask">Ask Agent</button>' : ""}
 <iframe id="page"${sessionAttr(current?.sessionId)} sandbox="allow-scripts" referrerpolicy="no-referrer" title="${title}" src="${esc(content)}?version=${row.currentVersion}"></iframe>
 <script nonce="${nonce}">${renderArtifactScript(canAsk)}</script></body></html>`;
   return new Response(method === "HEAD" ? null : html, { headers: {

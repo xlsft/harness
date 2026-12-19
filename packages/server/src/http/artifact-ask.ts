@@ -7,13 +7,31 @@ function resetSelection() {
   selection = ''
   ask.hidden = true
 }
+function placeAsk(rect) {
+  ask.hidden = true
+  if (!selection || !rect) return
+  const { left, right, top, bottom } = rect
+  if (![left, right, top, bottom].every(Number.isFinite) || right <= left || bottom <= top) return
+  const frame = page.getBoundingClientRect()
+  if (right <= 0 || left >= frame.width || bottom <= 0 || top >= frame.height) return
+  ask.hidden = false
+  const gap = 8
+  const center = (Math.max(0, left) + Math.min(frame.width, right)) / 2
+  const x = Math.min(frame.width - ask.offsetWidth - gap, center - ask.offsetWidth / 2)
+  const above = top - ask.offsetHeight - gap
+  const below = bottom + gap
+  const y = above >= 0 ? above : Math.min(below, frame.height - ask.offsetHeight - gap)
+  ask.style.left = frame.left + Math.max(gap, x) + 'px'
+  ask.style.top = frame.top + Math.max(0, y) + 'px'
+}
+ask.addEventListener('mousedown', event => event.preventDefault())
 page.addEventListener('load', resetSelection)
 window.addEventListener('message', event => {
   if (event.source !== page.contentWindow || event.origin !== 'null' || typeof event.data?.text !== 'string') return
   const text = event.data.text.slice(0, 4000).trim()
   if (event.data.type === 'harness:selection') {
     selection = text
-    ask.hidden = !text
+    placeAsk(event.data.rect)
   }
   if (event.data.type === 'harness:ask' && text && navigator.userActivation?.isActive) openAgent(text)
 })

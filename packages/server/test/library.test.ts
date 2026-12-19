@@ -140,6 +140,7 @@ describe("library", () => {
       expect(html).toContain('header:has(details[open]) ~ iframe{pointer-events:none}');
       expect(html).toMatch(/<header>.*<details>.*<details id="access".*<\/header>.*<iframe id="page"/s);
       expect(html).toContain('id="askPage"');
+      expect(html.indexOf('id="ask"')).toBeGreaterThan(html.indexOf('</header>'));
       expect(html).not.toContain('id="question"');
       expect(html).toContain('data-session="first-editor"');
       expect(html).toContain('src="' + id + '/content?version=1"');
