@@ -77,6 +77,7 @@ it('reads attachment-only drafts before creation and gives pull requests precede
   await draft.start()
   expect(create).not.toHaveBeenCalled()
   expect(draft.launch.error.value).toContain('invalid.zip')
+  expect(draft.launch.worktreeFailed.value).toBe(false)
   expect(draft.prompt.files.value).toHaveLength(1)
   draft.prompt.files.value = [composerFile(new File(['note'], 'readme.txt'))]
   await Promise.all([draft.start(), draft.start()])

@@ -1,4 +1,5 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
+import { errorText } from '~/lib/error'
 import { waitForPoll } from '~/lib/poll'
 import { useConnectionStore } from '~/stores/connection.store'
 import { repositoryKeyOf, type HostWorkView, type StartWork } from '~/lib/hosts/types'
@@ -32,6 +33,7 @@ export function useSessionLaunch(text: Ref<string>) {
   function stopWaiting() {
     resume.value = undefined
     error.value = ''
+    worktreeFailed.value = false
     lifetime.abort()
     lifetime = new AbortController()
     waitingWork.value = null
@@ -59,7 +61,7 @@ export function useSessionLaunch(text: Ref<string>) {
   }
 
   const methods = {
-    async submit(start: (signal: AbortSignal) => Promise<void>, usingWorktree: () => boolean) {
+    async submit(start: (signal: AbortSignal) => Promise<void>) {
       if (busy.value) return
       const { signal } = lifetime
       busy.value = true
@@ -70,8 +72,7 @@ export function useSessionLaunch(text: Ref<string>) {
         else await start(signal)
       } catch (cause) {
         if (signal.aborted) return
-        error.value = cause instanceof Error ? cause.message : String(cause)
-        worktreeFailed.value = !resume.value && usingWorktree()
+        error.value = errorText(cause)
       } finally {
         if (!signal.aborted) busy.value = false
       }
@@ -88,7 +89,13 @@ export function useSessionLaunch(text: Ref<string>) {
       // Read before creating so an unreadable attachment leaves no empty session.
       const attachments = await readAttachments(files)
       if (signal.aborted) return
-      const id = await store.createSession(request)
+      let id: string
+      try {
+        id = await store.createSession(request)
+      } catch (cause) {
+        if (!signal.aborted) worktreeFailed.value = !!request.worktree
+        throw cause
+      }
       // Creation may unmount the form. Only a connection change invalidates the returned ID.
       if (version !== connection.version) return
       accepted(id)

@@ -99,7 +99,7 @@ export function useSessionDraft(closeMenu: () => void) {
         if (source) void linkIssue(source, id, inWorktree)
         accept()
       })
-    }, () => inWorktree)
+    })
   }
 
   function startInPlace() {

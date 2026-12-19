@@ -51,7 +51,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 ## Pending interaction decisions
 
 - [x] **Attachments on a remote host** — Read files before queuing, ask the host to defer the first turn and deliver through the normal session channel with a stable ID. Keep the form open until delivery.
-- [ ] **Worktree retry** — [New session](../../packages/legacy/web/app/components/session/Create.vue) offers a retry in the main checkout for failures throughout creation, including attachment reads and navigation after a session exists. Decide when to offer a retry and how to reopen a created session.
+- [ ] **Worktree retry** — Attachment reads no longer offer a checkout change. After creation, retry resumes the same session ID. Decide whether to keep the optional in-place action on a rejected creation request or only retry in the chosen worktree.
 - [x] **Testing edited credentials** — Clear typed credentials on address edits and require a fresh secret before testing or saving. Borrowed, OAuth and VCS sign-ins require a separate connection for a changed address.
 - [ ] **Web sign-out failure** — The [web adapter](../../packages/legacy/web/modules/platform/web.ts) redirects after an HTTP error response. A rejected network request has no visible recovery action. Decide how to report a session that may still be active.
 - [ ] **Interrupted desktop server switch** — Choose a different server in the [account menu](../../packages/legacy/web/app/components/account/Menu.vue) and let logout fail. The automatic sign-in target can survive until a later logout. Decide when to clear this pending intent.
