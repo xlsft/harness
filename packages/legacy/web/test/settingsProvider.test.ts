@@ -56,6 +56,29 @@ describe('provider settings forms', () => {
     wrapper.unmount()
   })
 
+  it('keeps existing server plans accessible from their original provider cards', async () => {
+    vi.stubGlobal('useProvidersStore', () => ({}))
+    const wrapper = mount(Group, {
+      props: {
+        group: 'llm', device: true, canManageGlobal: true, refresh: vi.fn(), customDescription: '',
+        presets: [{ ...preset, id: 'kimi-code', name: 'Kimi Code', billing: 'plan' }],
+        providers: [{
+          id: 'original', name: 'My Kimi', group: 'llm', presetId: 'kimi-code', type: 'anthropic',
+          scope: 'personal', baseUrl: '', keySet: true, keyHint: '', headerNames: [],
+          enabled: true, allowPrivateNetwork: false, editable: true, models: []
+        }]
+      },
+      global: {
+        ...global,
+        stubs: { ...global.stubs, UiMonogram: true, UiModal: { template: '<div><slot /></div>' } }
+      },
+      slots: { card: ({ provider, preset }) => h('output', [provider.id, preset?.id, provider.scope].join('/')) }
+    })
+    await wrapper.getComponent(SettingsProviderTile).trigger('click')
+    expect(wrapper.get('output').text()).toBe('original/kimi-code/personal')
+    wrapper.unmount()
+  })
+
   it('keeps drafts separate and opens the newly connected card after refreshing the list', async () => {
     const connection: ProviderView = {
       id: 'one', name: 'One', group: 'search', presetId: preset.id, type: 'demo', scope: 'personal',
