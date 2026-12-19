@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import type { ShowTarget, ToolItem } from '~/lib/session/types'
 import { resolveBashOutput, resolveGrepOutput } from '~/utils/toolOutput'
 import { highlightCode, highlightOutput } from '~/utils/highlight'
-import { showPaneTitle, showTargetOf, terminalTargetOf } from '~/utils/show'
+import { canOpenInEditor, showPaneTitle, showTargetOf, terminalTargetOf } from '~/utils/show'
 import { mcpParts, toolTarget } from '~/utils/tools'
 import { isIde } from '~~/modules/platform/ide'
 import { useToolHeader } from './useToolHeader'
@@ -95,6 +95,7 @@ export function useToolCall(props: { tool: ToolItem, sessionId: string, headless
   return {
     ...header, kind, open, mcp, body, hasBody, concrete, errorText, output, outputLines,
     commandLines, bashOutput, grep, webResults, webText,
-    editor, showIn, showTarget, show
+    editor: computed(() => editor && !!showTarget.value && canOpenInEditor(showTarget.value)),
+    showIn, showTarget, show
   }
 }

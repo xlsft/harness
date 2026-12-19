@@ -7,7 +7,7 @@
 // user opens it. Requests already applied in this browser are remembered, so a reload does not reopen them.
 import { shownHistory } from '~/lib/session/shown'
 import type { ShowRequest, ShowTarget } from '~/lib/session/types'
-import { showPane } from '~/utils/show'
+import { canOpenInEditor, showPane } from '~/utils/show'
 import { ideHost } from '~~/modules/platform/ide'
 
 /** Whether `req` still has to be applied, given the ids applied so far; returns the updated list when it does. */
@@ -21,12 +21,12 @@ export function useShow() {
 
   function show(t: ShowTarget) {
     // In an editor, a file and a file's changes open there, natively.
-    const host = ideHost()
+    const host = canOpenInEditor(t) ? ideHost() : undefined
     if (host && t.kind === 'file') {
       host.post({ type: 'open-file', path: t.path, line: t.lineStart, endLine: t.lineEnd })
       return
     }
-    if (host && t.kind === 'diff' && t.path) {
+    if (host && t.kind === 'diff') {
       host.post({ type: 'open-diff', sessionId: useSessionStore().currentId, path: t.path })
       return
     }

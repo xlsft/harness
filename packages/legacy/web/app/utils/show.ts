@@ -3,6 +3,14 @@
 import type { ShowTarget } from '~/lib/session/types'
 import type { PaneName } from '~/lib/panes/registry'
 
+/**
+ * @param target Destination requested by a tool.
+ * @returns Whether an IDE can handle this target natively.
+ */
+export function canOpenInEditor(target: ShowTarget) {
+  return target.kind === 'file' || (target.kind === 'diff' && !!target.path)
+}
+
 export function showPane(t: ShowTarget): PaneName {
   return t.kind === 'file' ? 'files' : t.kind === 'diff' ? 'diff' : t.kind === 'terminal' ? 'terminal' : 'browser'
 }

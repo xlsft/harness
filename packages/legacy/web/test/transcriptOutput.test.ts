@@ -170,6 +170,7 @@ it('routes successful calls to the host and only renders grouped targets with co
   expect(useToolCall(props).showTarget.value).toBeNull()
   vi.mocked(isIde).mockReturnValueOnce(true)
   const view = useToolCall(props)
+  expect(view.editor.value).toBe(true)
   expect(view.showTarget.value).toEqual({ kind: 'file', path: 'a.ts', lineStart: 2, lineEnd: 0 })
   expect(view.hasBody.value).toBe(false)
   props.tool = createTool('Show', { target: 'file', path: 'b.ts' })
@@ -180,6 +181,13 @@ it('routes successful calls to the host and only renders grouped targets with co
   expect(view.hasBody.value).toBe(false)
   props.tool = { ...createTool('TerminalOpen'), result: { tab_id: 'tab' } }
   expect(view.showTarget.value).toEqual({ kind: 'terminal', terminalId: 'tab' })
+  expect(view.editor.value).toBe(false)
+  props.tool = createTool('Show', { target: 'url', url: 'https://example.org' })
+  expect(view.editor.value).toBe(false)
+  props.tool = createTool('Show', { target: 'diff' })
+  expect(view.editor.value).toBe(false)
+  props.tool = createTool('Show', { target: 'diff', path: 'a.ts' })
+  expect(view.editor.value).toBe(true)
   props.tool.status = 'error'
   props.tool.output = '<tool_use_error>failed</tool_use_error>'
   expect(view.showTarget.value).toBeNull()
