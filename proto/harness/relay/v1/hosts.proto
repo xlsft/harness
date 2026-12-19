@@ -318,6 +318,9 @@ message StartHostWorkRequest {
   HostWorkKind kind = 12;
   string branch = 13;
   string fork_session_id = 14;
+  // Start an empty new session. The caller sends the first message, including any
+  // attachments, via SendUserMessage once the host reports a session ID.
+  bool defer_prompt = 15;
   // A cloud session: host_id may be empty (the server picks a runner the caller may use), or name a runner.
   bool cloud = 450;
   // One of the runner's images; empty: its default.

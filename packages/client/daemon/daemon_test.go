@@ -859,3 +859,23 @@ func TestAWorkerEnvironmentCarriesNothingOfTheSupervisors(t *testing.T) {
 }
 
 var _ io.Writer = logWriter{}
+
+func TestDeferredPromptStartsWithoutAnEmptyTurn(t *testing.T) {
+	cloneURL, _ := bareRemote(t)
+	api, url := newFakeAPI(t)
+	api.cloneURL = cloneURL
+	s := newFakeSessions()
+	_, stop := startRunner(t, api, url, s, nil)
+	api.add(&relayv1.HostWork{Id: "hwk_deferred", RepositoryKey: "code.test/acme/widgets", Kind: relayv1.HostWorkKind_HOST_WORK_KIND_NEW_SESSION})
+	var running *relayv1.UpdateHostWorkRequest
+	waitFor(t, "the deferred session", func() bool {
+		running = api.updateWith(func(u *relayv1.UpdateHostWorkRequest) bool {
+			return u.GetState() == relayv1.HostWorkState_HOST_WORK_STATE_RUNNING
+		})
+		return running != nil
+	})
+	stop()
+	if sent := s.session(running.GetSessionId()).sent; len(sent) != 0 {
+		t.Fatalf("unexpected first message: %q", sent)
+	}
+}

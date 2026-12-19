@@ -407,6 +407,9 @@ export async function deleteAgentHost(p: Principal, id: string): Promise<void> {
 }
 
 export async function startHostWork(p: Principal, req: StartHostWorkRequest): Promise<Init<typeof HostWorkSchema>> {
+  if (req.deferPrompt && (req.prompt || (req.kind !== HostWorkKind.UNSPECIFIED && req.kind !== HostWorkKind.NEW_SESSION))) {
+    throw new ApiError("invalid_request", "Only a new session without a prompt can defer its first message");
+  }
   if (req.cloud) {
     const runner = req.hostId ? await usableHost(p, req.hostId) : undefined;
     if (runner && runner.scope !== "cloud") throw new ApiError("invalid_request", "That host is not a runner of cloud sessions");
@@ -420,7 +423,7 @@ export async function startHostWork(p: Principal, req: StartHostWorkRequest): Pr
   if (req.permissionMode === PermissionMode.BYPASS_PERMISSIONS) throw new ApiError("permission", "bypassPermissions cannot be enabled remotely");
   const move = req.kind === HostWorkKind.MOVE;
   if (!move && req.kind !== HostWorkKind.UNSPECIFIED && req.kind !== HostWorkKind.NEW_SESSION) throw new ApiError("invalid_request", "Only a new session or a move is started this way");
-  if (!move && !req.prompt.trim()) throw new ApiError("invalid_request", "prompt is required");
+  if (!move && !req.deferPrompt && !req.prompt.trim()) throw new ApiError("invalid_request", "prompt is required");
   const repo = parseRepoKey(req.repositoryKey);
   const baseRef = req.baseRef.trim();
   if (move) await checkMove(p, req.branch, baseRef, req.forkSessionId);

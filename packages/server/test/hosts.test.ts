@@ -82,6 +82,16 @@ describe("personal hosts", () => {
     expect(all.hosts.find((h) => h.id === hostId)?.ownerName).toBe("alice");
   });
 
+  it("requires an explicit deferred first message to queue an empty new session", async () => {
+    const api = ts.as(alice.accessToken).hosts;
+    const request = { hostId, repositoryKey: REPO };
+    await expectError(api.startHostWork(request), Code.InvalidArgument);
+    await expectError(api.startHostWork({ ...request, deferPrompt: true, prompt: "duplicate" }), Code.InvalidArgument);
+    const { work } = await api.startHostWork({ ...request, deferPrompt: true });
+    expect(work!.prompt).toBe("");
+    await api.cancelHostWork({ id: work!.id });
+  });
+
   it("queues work while the host is away, then a claim takes it and the host reports on it", async () => {
     const A = ts.as(alice.accessToken).hosts;
     const key = randomUUID();

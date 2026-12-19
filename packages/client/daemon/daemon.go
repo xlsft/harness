@@ -454,8 +454,8 @@ func (r *Runner) runWork(ctx context.Context, w *relayv1.HostWork, gitName, gitE
 		}
 		return
 	}
-	if w.GetKind() == relayv1.HostWorkKind_HOST_WORK_KIND_MOVE && strings.TrimSpace(w.GetPrompt()) == "" {
-		return // a moved session waits for the user (decision 23)
+	if strings.TrimSpace(w.GetPrompt()) == "" {
+		return // Moved sessions and deferred first messages wait for the caller.
 	}
 	if err := r.o.Sessions.Send(ctx, id, w.GetPrompt()); err != nil {
 		r.log.Warn("the session did not take its first message", "session", id, "err", err)

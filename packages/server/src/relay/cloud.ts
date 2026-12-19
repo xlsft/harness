@@ -306,7 +306,7 @@ export async function startCloudWork(p: Principal, req: StartHostWorkRequest, ho
   if (req.permissionMode === PermissionMode.BYPASS_PERMISSIONS && !policy.bypassPermissionsAllowed) {
     throw new ApiError("permission", "bypassPermissions is not allowed in cloud sessions by your organization's policy");
   }
-  if (!req.prompt.trim()) throw new ApiError("invalid_request", "prompt is required");
+  if (!req.deferPrompt && !req.prompt.trim()) throw new ApiError("invalid_request", "prompt is required");
   const repo = parseRepoKey(req.repositoryKey);
   const db = getDb();
   if (req.idempotencyKey) {

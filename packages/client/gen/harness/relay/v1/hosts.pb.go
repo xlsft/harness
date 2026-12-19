@@ -1527,6 +1527,9 @@ type StartHostWorkRequest struct {
 	Kind          HostWorkKind `protobuf:"varint,12,opt,name=kind,proto3,enum=harness.relay.v1.HostWorkKind" json:"kind,omitempty"`
 	Branch        string       `protobuf:"bytes,13,opt,name=branch,proto3" json:"branch,omitempty"`
 	ForkSessionId string       `protobuf:"bytes,14,opt,name=fork_session_id,json=forkSessionId,proto3" json:"fork_session_id,omitempty"`
+	// Start an empty new session. The caller sends the first message, including any
+	// attachments, via SendUserMessage once the host reports a session ID.
+	DeferPrompt bool `protobuf:"varint,15,opt,name=defer_prompt,json=deferPrompt,proto3" json:"defer_prompt,omitempty"`
 	// A cloud session: host_id may be empty (the server picks a runner the caller may use), or name a runner.
 	Cloud bool `protobuf:"varint,450,opt,name=cloud,proto3" json:"cloud,omitempty"`
 	// One of the runner's images; empty: its default.
@@ -1661,6 +1664,13 @@ func (x *StartHostWorkRequest) GetForkSessionId() string {
 		return x.ForkSessionId
 	}
 	return ""
+}
+
+func (x *StartHostWorkRequest) GetDeferPrompt() bool {
+	if x != nil {
+		return x.DeferPrompt
+	}
+	return false
 }
 
 func (x *StartHostWorkRequest) GetCloud() bool {
@@ -5930,7 +5940,7 @@ const file_harness_relay_v1_hosts_proto_rawDesc = "" +
 	"\x05cloud\x18\xc2\x03 \x01(\bR\x05cloud\x12I\n" +
 	"\vcloud_state\x18\xc3\x03 \x01(\x0e2'.harness.agent.v1.CloudEnvironmentStateR\n" +
 	"cloudState\x12)\n" +
-	"\x10cloud_session_id\x18\xc4\x03 \x01(\tR\x0ecloudSessionId\"\xd9\x04\n" +
+	"\x10cloud_session_id\x18\xc4\x03 \x01(\tR\x0ecloudSessionId\"\xfc\x04\n" +
 	"\x14StartHostWorkRequest\x12\x17\n" +
 	"\ahost_id\x18\x01 \x01(\tR\x06hostId\x12%\n" +
 	"\x0erepository_key\x18\x02 \x01(\tR\rrepositoryKey\x12\x19\n" +
@@ -5947,7 +5957,8 @@ const file_harness_relay_v1_hosts_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\v \x01(\tR\x0eidempotencyKey\x122\n" +
 	"\x04kind\x18\f \x01(\x0e2\x1e.harness.relay.v1.HostWorkKindR\x04kind\x12\x16\n" +
 	"\x06branch\x18\r \x01(\tR\x06branch\x12&\n" +
-	"\x0ffork_session_id\x18\x0e \x01(\tR\rforkSessionId\x12\x15\n" +
+	"\x0ffork_session_id\x18\x0e \x01(\tR\rforkSessionId\x12!\n" +
+	"\fdefer_prompt\x18\x0f \x01(\bR\vdeferPrompt\x12\x15\n" +
 	"\x05cloud\x18\xc2\x03 \x01(\bR\x05cloud\x12\x15\n" +
 	"\x05image\x18\xc3\x03 \x01(\tR\x05image\"G\n" +
 	"\x15StartHostWorkResponse\x12.\n" +
