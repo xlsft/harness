@@ -80,6 +80,7 @@ const showExtra = computed(() => props.extraLabel?.toLowerCase().includes(state.
 const available = computed<PresetView[]>(() => {
   const query = state.value.query?.trim().toLowerCase()
   return props.presets.filter((preset) => {
+    if (props.device && preset.billing === 'plan') return false
     if (query && ![preset.name, preset.description, preset.type].join(' ').toLowerCase().includes(query)) return false
     const used = props.providers.filter(provider => provider.presetId === preset.id)
     const personal = !requiresGlobalScope(preset) && !used.some(provider => provider.scope === 'personal')

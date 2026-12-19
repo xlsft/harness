@@ -35,6 +35,27 @@ describe('provider settings forms', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
+  it('only offers plans in subscriptions when the device tabs are available', async () => {
+    vi.stubGlobal('useProvidersStore', () => ({}))
+    const wrapper = mount(Group, {
+      props: {
+        group: 'llm', device: true, providers: [], canManageGlobal: true,
+        presets: [preset, { ...preset, id: 'kimi-code', name: 'Kimi Code', billing: 'plan' }],
+        refresh: vi.fn(), customDescription: 'Add an endpoint'
+      },
+      global: {
+        ...global,
+        stubs: { ...global.stubs, UiTabs: true, UiMonogram: true, UiModal: { template: '<div><slot /></div>' }, UiIconButton: true }
+      }
+    })
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.text()).toContain('Example')
+    expect(wrapper.text()).not.toContain('Kimi Code')
+    await wrapper.setProps({ device: false })
+    expect(wrapper.text()).toContain('Kimi Code')
+    wrapper.unmount()
+  })
+
   it('keeps drafts separate and opens the newly connected card after refreshing the list', async () => {
     const connection: ProviderView = {
       id: 'one', name: 'One', group: 'search', presetId: preset.id, type: 'demo', scope: 'personal',
