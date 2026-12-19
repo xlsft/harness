@@ -21,7 +21,6 @@ it('isolates equal initial text, keeps streaming updates in one cache and remoun
   const initial = blocks[0]!.props('cacheKey')
   expect(blocks[1]!.props('cacheKey')).not.toBe(initial)
   expect(wrapper.find('.h-caret').exists()).toBe(false)
-  expect(wrapper.findAll('.h-stream')).toHaveLength(1)
   const schedule = vi.fn()
   vi.stubGlobal('requestAnimationFrame', schedule.mockReturnValue(1))
   text.value = 'Shared (x'
@@ -62,7 +61,6 @@ it('maps anchors on the renderer only after chat streaming ends', async () => {
   await wrapper.setProps({ streaming: false })
   expect(cancel).toHaveBeenCalledWith(7)
   expect(wrapper.getComponent(MDC).props('value')).toBe('Final answer')
-  expect(wrapper.classes()).not.toContain('h-stream')
   expect(renderer.props('components')).toEqual({ a: 'prose-chat-link' })
   await wrapper.setProps({ chat: false })
   expect(renderer.props('components')).toBeUndefined()

@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { useStream } from '~/composables/transcript/useStream'
 import { onBeforeUnmount, ref, watch } from 'vue'
 
 const props = withDefaults(defineProps<{ text: string, chat?: boolean, streaming?: boolean }>(), { streaming: false })
 // MDC keys its cache on the first value by default: two messages that start alike while streaming would share one result.
 const cacheKey = `md-${useId()}`
+useStream(() => props.streaming)
 const { mathFont } = useAppearance()
 const state = ref<{ markdown: string }>({ markdown: prepareMath(props.text) })
 let frame: number | undefined
@@ -36,8 +38,8 @@ onBeforeUnmount(methods.cancel)
 
 <template>
   <div
+    ref="stream"
     class="md-body select-text"
-    :class="{ 'h-stream': streaming }"
   >
     <MDC
       :key="mathFont"

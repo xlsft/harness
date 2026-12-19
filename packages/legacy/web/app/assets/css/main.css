@@ -335,12 +335,8 @@
   from { opacity: 0.35; }
 }
 
-@utility h-stream {
-  @media (prefers-reduced-motion: no-preference) {
-    & > div > :last-child {
-      animation: h-reveal 180ms ease-out;
-    }
-  }
+@utility h-thought {
+  --stream-ink: var(--color-muted);
 }
 
 @keyframes h-shimmer {
