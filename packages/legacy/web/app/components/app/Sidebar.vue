@@ -14,12 +14,13 @@ const {
 const route = useRoute()
 const update = useAppUpdate()
 const searchKeys = /mac/i.test(navigator.platform) ? 'meta+f' : /win/i.test(navigator.platform) ? 'Win+F' : 'Super+F'
-const { grouping, sections, toggleGroup, toggleFold, togglePinGroup, showMore, drag } = useSidebarSections(
+const { grouping, sections, toggleGroup, toggleFold, togglePinGroup, showMore, drag, groupDrag } = useSidebarSections(
   () => store.sessionList,
   () => JSON.stringify([store.account.server, store.userEmail]),
   () => ({ projects: projects.value, links: links.value })
 )
 const { marker, moving } = drag
+const { marker: groupMarker, moving: movingGroup } = groupDrag
 const GROUPING_OPTIONS: { value: HistoryGrouping, label: string, icon: IconName }[] = [
   { value: 'directory', label: tt('Directory'), icon: 'folder' },
   { value: 'project', label: tt('Project'), icon: 'box' },
@@ -233,8 +234,16 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
       <section
         v-for="g in sections"
         :key="g.key"
-        class="flex flex-col"
+        :data-history-group="'pin' in g || !g.name ? undefined : g.key"
+        class="relative flex flex-col"
+        :class="movingGroup === g.key && 'opacity-50'"
       >
+        <span
+          v-if="groupMarker?.id === g.key"
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-x-0 h-0.5 bg-accent"
+          :class="groupMarker.after ? '-bottom-1' : '-top-1'"
+        />
         <div
           v-if="g.name"
           class="group/head flex items-center gap-1 px-[9px] pb-1 text-muted"
@@ -253,7 +262,16 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
             type="button"
             :aria-expanded="!g.closed"
             :aria-label="g.closed ? tt('Show {0}', [g.name]) : tt('Hide {0}', [g.name])"
-            class="flex min-w-0 flex-1 items-center gap-1 text-left hover:text-strong"
+            class="flex min-w-0 flex-1 items-center gap-1 text-left select-none hover:text-strong"
+            :class="movingGroup === g.key ? 'cursor-grabbing!' : 'cursor-grab!'"
+            draggable="false"
+            @dragstart.prevent
+            @pointerdown="groupDrag.start($event, g.key)"
+            @pointermove="groupDrag.move"
+            @pointerup="groupDrag.drop"
+            @lostpointercapture="groupDrag.end"
+            @pointercancel="groupDrag.end"
+            @click.capture="groupDrag.click"
             @click="toggleGroup(g.key)"
           >
             <UiIcon

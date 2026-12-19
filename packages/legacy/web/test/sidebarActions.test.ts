@@ -14,6 +14,7 @@ vi.mock('~/composables/issues/useFolderProjects', () => ({
 vi.mock('~/composables/session/useSidebarSections', () => ({
   useSidebarSections: () => ({
     drag: { marker: ref() },
+    groupDrag: { marker: ref(), moving: ref() },
     grouping: ref('directory'),
     sections: [{ key: 'group', name: 'Project', cwd: '/project', folders: [], rows: [{ depth: 0, session: { meta: { id: 'same', title: 'Original' } } }] }, { key: 'chats', name: 'Chats', chats: true, cwd: '', folders: [], rows: [] }]
   })

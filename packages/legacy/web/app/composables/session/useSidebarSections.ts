@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { useSidebarOrder } from './useSidebarOrder'
+import { useSidebarItemOrder, useSidebarOrder } from './useSidebarOrder'
 import { usePinnedKeys } from '~/composables/settings/usePinnedKeys'
 import { useViewChoice } from '~/composables/settings/useViewChoice'
 import { groupSessions, limitTree, sessionTree, type SessionGroup } from '~/lib/session/tree'
@@ -82,16 +82,23 @@ export function useSidebarSections(sessions: () => SessionState[], scope: () => 
     return { ...header, closed: false, ...visible }
   }
 
+  const groupDrag = useSidebarItemOrder(
+    () => JSON.stringify([scope(), grouping.value, 'groups']),
+    () => {
+      const pinned: SessionGroup[] = []
+      const regular: SessionGroup[] = []
+      for (const group of history.value.groups) {
+        if (pins.has(group.key)) pinned.push(group)
+        else regular.push(group)
+      }
+      return [{ key: 'pinned', items: pinned }, { key: 'regular', items: regular }]
+    },
+    { attribute: 'history-group', id: group => group.key }
+  )
+
   const sections = computed(() => {
-    const { pinned, groups } = history.value
-    const first: ReturnType<typeof resolveGroup>[] = []
-    const rest: ReturnType<typeof resolveGroup>[] = []
-    for (const group of groups) {
-      const section = resolveGroup(group)
-      if (section.pinned) first.push(section)
-      else rest.push(section)
-    }
-    const result = [...first, ...rest]
+    const { pinned } = history.value
+    const result = [...groupDrag.ordered('pinned'), ...groupDrag.ordered('regular')].map(resolveGroup)
     if (!pinned.length) return result
     return [{
       key: '\0pinned', name: 'Pinned', chats: false, cwd: '', pin: true,
@@ -99,5 +106,5 @@ export function useSidebarSections(sessions: () => SessionState[], scope: () => 
     }, ...result]
   })
 
-  return { sections, grouping, drag, ...methods }
+  return { sections, grouping, drag, groupDrag, ...methods }
 }
