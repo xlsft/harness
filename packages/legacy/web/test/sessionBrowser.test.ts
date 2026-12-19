@@ -37,6 +37,7 @@ beforeEach(() => {
   browser = new MockBrowserApi({ latencyMs: 1 })
   resume.mockReset()
   connection.version = 1
+  vi.stubGlobal('useSessionStore', () => ({ resume }))
   vi.stubGlobal('useState', () => shallowRef(''))
   vi.stubGlobal('matchMedia', () => new EventTarget())
   vi.stubGlobal('ResizeObserver', class {
