@@ -3,7 +3,7 @@ const { tt } = useLanguage()
 </script>
 
 <template>
-  <section class="gutter relative pt-18 pb-12 lg:pt-20 lg:pb-16">
+  <section class="gutter relative pt-7 pb-12 lg:pt-9 lg:pb-16">
     <div class="word select-none">
       <h1 class="sr-only">Harness</h1>
       <svg aria-hidden="true" viewBox="0 0 1200 290" class="block w-full overflow-visible" fill="currentColor">
@@ -16,12 +16,12 @@ const { tt } = useLanguage()
           <stop offset=".35" stop-color="var(--color-azure)" />
           <stop offset="1" stop-color="var(--color-azure)" />
           <stop offset="1" stop-color="var(--color-ink)" />
-          <animateTransform attributeName="gradientTransform" type="translate" values="-600 0;650 0;650 0;1200 0;1200 0" keyTimes="0;.32;.58;.72;1" dur="5s" repeatCount="indefinite" />
+          <animateTransform attributeName="gradientTransform" type="translate" from="-600 0" to="1200 0" dur="3s" repeatCount="indefinite" />
         </linearGradient>
         <text x="-7" y="265" textLength="1200" lengthAdjust="spacingAndGlyphs">harness</text>
       </svg>
     </div>
-    <div class="mt-9 flex flex-col gap-7 lg:mt-12 xl:flex-row xl:items-end xl:justify-between">
+    <div class="mt-9 flex flex-col gap-7 lg:mt-12 xl:flex-row xl:items-center xl:gap-12 xl:justify-between">
       <div>
         <h2 class="text-3xl font-medium tracking-tighter text-balance sm:text-4xl 2xl:text-5xl">
           {{ tt('Your own cloud for AI agents.') }}

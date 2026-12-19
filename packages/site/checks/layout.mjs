@@ -59,3 +59,10 @@ test('hero wordmark has no participant labels or model controls', () => {
   assert.match(word, /<svg aria-hidden="true"/)
   assert.doesNotMatch(word, /<button|<select|aria-haspopup|data-model|collaborators|Mia|Alex/)
 })
+
+test('hero stripes sweep continuously between two endpoints', () => {
+  const sweep = page.match(/<animateTransform[^>]*attributeName="gradientTransform"[^>]*>/)?.[0]
+  assert.ok(sweep)
+  assert.match(sweep, /from="-600 0" to="1200 0"/)
+  assert.doesNotMatch(sweep, /keyTimes=|values=/)
+})
