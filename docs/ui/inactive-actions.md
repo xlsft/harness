@@ -136,7 +136,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Search results during typing** — Editing the query retires previous hits before the debounce delay.
 - [ ] **Failed search sources** — A failed source can look empty. Should the palette expose per-source errors and retries?
 
-- [ ] **Managed desktop server** — The [sign-in form](../../packages/legacy/web/app/components/desktop/SignIn.vue) allows manual input while waiting for machine configuration. Decide whether to wait for the configured address and how to support older shells that lack this operation.
+- [x] **Managed desktop server** — Wait for the machine policy before accepting manual input or login. Older shells without policy support unlock the form. Covered by desktopSignIn.test.ts.
 - [ ] **Environment recovery** — The [environment editor](../../packages/legacy/web/app/composables/environment/useEnvironmentForm.ts) isolates each connection. Decide whether to offer recovery of unsaved variables when returning to the same workspace.
 - [ ] **Saved issue views** — The [list controls](../../packages/legacy/web/app/composables/issues/useIssueList.ts) display one label, one priority and the current user. Decide how to represent richer filters received from other clients and whether removal should require confirmation.
 - [ ] **Issue drafts after reconnect** — The [session draft](../../packages/legacy/web/app/composables/session/useSessionDraft.ts) keeps prompt and folder edits and drops the previous server's branch and backlink. Decide whether to offer a fresh issue lookup.

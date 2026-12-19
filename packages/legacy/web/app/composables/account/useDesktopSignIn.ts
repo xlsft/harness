@@ -16,6 +16,7 @@ export function useDesktopSignIn(startupError: () => string | undefined, signedI
   const scope = getCurrentScope()
   const upgrade = ref(incompatible)
   const server = ref<string>('')
+  const checking = ref(true)
   const managed = ref<boolean>(false)
   const state = ref<{ busy?: boolean, error?: string, code?: { uri: string, value: string } }>({ error: startupError() })
   let active: LoginAttempt | undefined
@@ -33,7 +34,7 @@ export function useDesktopSignIn(startupError: () => string | undefined, signedI
 
   async function start() {
     const url = server.value.trim().replace(/\/+$/, '')
-    if (!url || upgrade.value || state.value.busy) return
+    if (checking.value || !url || upgrade.value || state.value.busy) return
     const attempt: LoginAttempt = {}
     active = attempt
     state.value = { busy: true }
@@ -87,6 +88,7 @@ export function useDesktopSignIn(startupError: () => string | undefined, signedI
     } catch {
       // Older shells have no machine configuration and allow manual server entry.
     }
+    checking.value = false
     if (scope?.active && takeAutoSignIn() && !upgrade.value) await start()
   })
 
@@ -96,5 +98,5 @@ export function useDesktopSignIn(startupError: () => string | undefined, signedI
     if (!managed.value) server.value = ''
   }
 
-  return { server, managed, state, start, cancel, upgrade, disconnected }
+  return { server, checking, managed, state, start, cancel, upgrade, disconnected }
 }

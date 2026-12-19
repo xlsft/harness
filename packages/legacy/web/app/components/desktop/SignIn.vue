@@ -12,7 +12,7 @@ const LINKS = [
   { label: tt('Self-host the server'), url: 'https://github.com/xlsft/harness/tree/main/deploy' }
 ]
 
-const { server, managed, state, start, cancel, upgrade, disconnected } = useDesktopSignIn(() => props.error, () => emit('signedIn'), props.incompatible)
+const { server, checking, managed, state, start, cancel, upgrade, disconnected } = useDesktopSignIn(() => props.error, () => emit('signedIn'), props.incompatible)
 </script>
 
 <template>
@@ -51,6 +51,7 @@ const { server, managed, state, start, cancel, upgrade, disconnected } = useDesk
               type="url"
               spellcheck="false"
               autocomplete="url"
+              :disabled="checking"
               :readonly="managed"
               :aria-label="tt('Server URL')"
               placeholder="https://harness.example.com"
@@ -63,7 +64,7 @@ const { server, managed, state, start, cancel, upgrade, disconnected } = useDesk
           </label>
           <button
             type="submit"
-            :disabled="state.busy || !server.trim()"
+            :disabled="checking || state.busy || !server.trim()"
             class="h-9 bg-accent text-[12.5px] text-on-accent disabled:opacity-50"
           >
             {{ state.busy ? tt('Connecting…') : tt('Sign in') }}

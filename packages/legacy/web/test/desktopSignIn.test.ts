@@ -164,6 +164,22 @@ describe('desktop sign-in', () => {
     expect(login).toHaveBeenCalledTimes(2)
   })
 
+  it('blocks login until machine policy arrives and allows manual input on legacy shells', async () => {
+    const config = Promise.withResolvers<MachineConfig>()
+    vi.mocked(machineConfig).mockReturnValueOnce(config.promise)
+    signInServer.remember('https://old.test')
+    const form = mountSignIn()
+    await flushPromises()
+    expect(form.get('input').attributes('disabled')).toBeDefined()
+    await form.get('form').trigger('submit')
+    expect(login).not.toHaveBeenCalled()
+    config.reject(new Error('unsupported'))
+    await flushPromises()
+    expect(form.get('input').attributes('disabled')).toBeUndefined()
+    await form.get('form').trigger('submit')
+    expect(login).toHaveBeenCalledWith('https://old.test', expect.any(Function))
+  })
+
   it('uses the managed server for the one-time account switch', async () => {
     vi.mocked(machineConfig).mockResolvedValueOnce({ ...machine, serverUrl: 'https://managed.test/' })
     signInServer.remember('other.test', { autoSignIn: true })
