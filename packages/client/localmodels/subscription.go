@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/xlsft/harness/packages/client/config"
 	"github.com/xlsft/harness/packages/client/gateway"
+	authv1 "github.com/xlsft/harness/packages/client/gen/harness/auth/v1"
 	"github.com/xlsft/harness/packages/client/llm"
 	"github.com/zalando/go-keyring"
 )
@@ -28,6 +29,7 @@ var reconnect = &llm.APIError{Type: "authentication", Message: "Reconnect ChatGP
 
 // Subscription belongs to one Harness identity on one installation.
 type Subscription struct {
+	branding func(context.Context) *authv1.ServerBranding
 	path     string
 	provider string
 	hfClient string

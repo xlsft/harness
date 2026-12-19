@@ -7,55 +7,65 @@
   <style nonce="{{.Nonce}}">
     :root {
       color-scheme: light dark;
-      --ground: #f6f6f6; --panel: #fff; --line: #e1e1e1;
-      --text: #202020; --muted: #626262; --accent: #ed6533;
+      --ground: #ffffff; --surface: #fafafa; --line: #e3e3e3;
+      --strong: #000000; --text: #2b2b2b; --accent: #1f6feb; --accent-hover: #0b4fc2;
     }
+    .light { display: flex }
+    .dark { display: none }
     @media (prefers-color-scheme: dark) {
       :root {
-        --ground: #111; --panel: #1b1b1b; --line: #353535;
-        --text: #f4f4f4; --muted: #aaa; --accent: #ff794b;
+        --ground: #000000; --surface: #0a0a0a; --line: #2b2b2b;
+        --strong: #ffffff; --text: #d4d4d4; --accent: #2b7fff; --accent-hover: #8ec5ff;
       }
+      .light { display: none }
+      .dark { display: flex }
     }
     * { box-sizing: border-box }
     body {
       margin: 0; padding: 20px; min-height: 100svh; display: grid; place-items: center;
       color: var(--text); background: var(--ground);
-      font: 15px/1.5 system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+      font: 14px/1.5 'Cascadia Mono', 'Cascadia Code', 'JetBrains Mono', ui-monospace, monospace;
+      -webkit-font-smoothing: antialiased;
     }
-    main {
-      width: min(100%, 420px); padding: clamp(22px, 6vw, 36px);
-      border: 1px solid var(--line); border-radius: 16px; background: var(--panel);
-      box-shadow: 0 12px 40px #0001;
-    }
-    header { display: flex; align-items: center; gap: 9px; font-weight: 600 }
-    h1 { margin: 28px 0 8px; font-size: 24px; line-height: 1.25; letter-spacing: -.03em }
-    p { margin: 0 0 26px; color: var(--muted) }
+    main { width: min(100%, 380px); min-width: 0; text-align: center; overflow-wrap: anywhere }
+    header { display: flex; justify-content: center; color: var(--strong); font-weight: 600 }
+    header div { max-width: 100%; align-items: center; gap: 8px }
+    img { height: {{.Height}}px; max-width: 100%; object-fit: contain }
+    header svg { flex: none; fill: var(--accent) }
+    h1 { margin: 24px 0 8px; color: var(--strong); font-size: 18px; font-weight: 600 }
+    p { margin: 0 0 24px; font-size: 13px }
     a {
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-      padding: 11px; border-radius: 9px; background: var(--accent); color: #191411;
-      text-decoration: none; font-size: 14px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 14px; border: 1px solid var(--line); background: var(--surface);
+      color: var(--strong); text-decoration: none; font-size: 13px;
     }
-    a:hover { filter: brightness(1.08) }
-    a:active { filter: brightness(.94) }
-    a:focus-visible { outline: 2px solid var(--text); outline-offset: 4px }
+    a:hover { color: var(--accent-hover); border-color: var(--accent) }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px }
   </style>
 </head>
 <body>
+  {{define "mark"}}
+    <svg width="24" height="16" aria-hidden="true" viewBox="0 0 232 155">
+      <path d="M38.6667 155L116.001 77.5L38.6682 0H0.00151042V38.75L38.6682 77.5L0 116.25V155H38.6667Z"/>
+      <path d="M232 116.25L193.333 155L77.3331 155L154.666 77.4999L232 77.5V116.25Z"/>
+      <path d="M116 38.75L154.667 6.77526e-06L232 2.03258e-05L154.666 77.4999L116 77.5L116 38.75Z"/>
+    </svg>
+  {{end}}
   <main>
     <header>
-      <svg width="26" height="26" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 -38.5 232 232">
-<path d="M38.6667 155L116.001 77.5L38.6682 0H0.00151042V38.75L38.6682 77.5L0 116.25V155H38.6667Z" fill="#2B7FFF"/>
-<path d="M232 116.25L193.333 155L77.3331 155L154.666 77.4999L232 77.5V116.25Z" fill="#2B7FFF"/>
-<path d="M116 38.75L154.667 6.77526e-06L232 2.03258e-05L154.666 77.4999L116 77.5L116 38.75Z" fill="#2B7FFF"/>
-</svg>
-      Harness
+      {{range $mode, $logo := .Logos}}
+      <div class="{{$mode}}">
+        {{if $logo.Image}}<img src="{{$logo.Image}}" alt="{{if $logo.Long}}{{$.Name}}{{end}}">{{else}}{{template "mark"}}{{end}}
+        {{if not $logo.Long}}{{if $.Name}}{{$.Name}}{{else if not $logo.Image}}Harness{{end}}{{end}}
+      </div>
+      {{end}}
     </header>
     {{if .Declined}}
     <h1>Sign-in incomplete</h1>
     <p>Return to Harness to try signing in again.</p>
     {{else}}
     <h1>Returning to Harness…</h1>
-    <p>Check your connection in the app. You can close this tab once Harness opens.</p>
+    <p>You can close this tab once the app opens.</p>
     {{end}}
     <a id="open" href="harness://focus">
       Open Harness

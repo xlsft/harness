@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/url"
@@ -19,6 +20,7 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 	"github.com/google/uuid"
 	"github.com/xlsft/harness/packages/client/gateway"
+	authv1 "github.com/xlsft/harness/packages/client/gen/harness/auth/v1"
 	"github.com/xlsft/harness/packages/client/llm"
 	"golang.org/x/oauth2"
 )
@@ -128,7 +130,11 @@ data: {"type":"response.completed","response":{"usage":{"input_tokens":15,"input
 		}
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(data)), Header: http.Header{"Content-Type": {"application/json"}}}, nil
 	})}
-	err = p.Connect(ctx, func(raw string) error {
+	const logo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+	branded := p.WithCallbackBranding(func(context.Context) *authv1.ServerBranding {
+		return &authv1.ServerBranding{Name: "A & B", LightLongLogo: logo, DarkShortLogo: logo, LogoHeight: 22}
+	})
+	err = branded.Connect(ctx, func(raw string) error {
 		u, err := url.Parse(raw)
 		if err != nil {
 			return err
@@ -161,7 +167,10 @@ data: {"type":"response.completed","response":{"usage":{"input_tokens":15,"input
 				if res.Header.Get("Content-Type") != "text/html; charset=utf-8" || res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Referrer-Policy") != "no-referrer" {
 					t.Fatal("missing callback page protections")
 				}
-				for _, part := range []string{`href="harness://focus"`, "history.replaceState", "document.getElementById('open').click()", "</html>"} {
+				if !strings.Contains(res.Header.Get("Content-Security-Policy"), "img-src data:") || strings.Count(html.UnescapeString(page), logo) != 2 {
+					t.Fatal("expected inline logos for both color schemes")
+				}
+				for _, part := range []string{`alt="A &amp; B"`, "height: 22px", `href="harness://focus"`, "history.replaceState", "document.getElementById('open').click()", "</html>"} {
 					if !strings.Contains(page, part) {
 						t.Fatalf("missing callback page element %q", part)
 					}
@@ -232,5 +241,35 @@ func TestChatGPTRejectsMissingGrant(t *testing.T) {
 	reg := registration{}
 	if reg.exchange(context.Background(), url.Values{}) == nil || reg.Credentials.Access != "" {
 		t.Fatal("accepted identity-only grant")
+	}
+}
+
+func TestCallbackBrandFallback(t *testing.T) {
+	b := resolveBrand(&authv1.ServerBranding{DarkLongLogo: "https://example.com/logo", LightShortLogo: "data:image/svg+xml;base64,YQ==", LogoDataUrl: "data:image/png;base64,YQ=="})
+	for _, logo := range b.Logos {
+		if logo.Long || logo.Image != "data:image/png;base64,YQ==" {
+			t.Fatal("expected only the legacy inline logo")
+		}
+	}
+	if fallback := resolveBrand(nil); fallback.Height != 16 || fallback.Logos["dark"].Image != "" {
+		t.Fatal("missing default branding")
+	}
+}
+
+func TestCallbackTheme(t *testing.T) {
+	for _, mode := range []string{"light", "dark"} {
+		raw, err := os.ReadFile("../../legacy/web/app/themes/xlsft-" + mode + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var theme struct{ Tokens map[string]string }
+		if err := json.Unmarshal(raw, &theme); err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range []string{"ground", "surface", "line", "strong", "text", "accent", "accent-hover"} {
+			if !strings.Contains(callbackHTML, "--"+key+": "+theme.Tokens[key]+";") {
+				t.Errorf("callback differs from %s theme for %s", mode, key)
+			}
+		}
 	}
 }

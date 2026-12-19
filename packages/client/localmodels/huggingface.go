@@ -35,7 +35,7 @@ func (p *Subscription) authorizeHF(ctx context.Context, reg *registration, launc
 	defer cancel()
 	cfg := hfConfig(p.hfClient)
 	query := url.Values{"client_id": {cfg.ClientID}, "scope": {"openid profile inference-api"}}
-	grant, err := browserGrant(ctx, hfIssuer, cfg.Endpoint.AuthURL, query, launch)
+	grant, err := p.browserGrant(ctx, hfIssuer, cfg.Endpoint.AuthURL, query, launch)
 	if err != nil {
 		return err
 	}

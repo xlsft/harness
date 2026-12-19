@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -36,7 +37,7 @@ type callback struct {
 	redirect, nonce, verifier string
 }
 
-func browserGrant(ctx context.Context, expectedIssuer, endpoint string, query url.Values, launch func(string) error) (callback, error) {
+func (p *Subscription) browserGrant(ctx context.Context, expectedIssuer, endpoint string, query url.Values, launch func(string) error) (callback, error) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return callback{}, err
@@ -49,6 +50,16 @@ func browserGrant(ctx context.Context, expectedIssuer, endpoint string, query ur
 	query.Set("nonce", nonce)
 	query.Set("code_challenge_method", "S256")
 	query.Set("code_challenge", oauth2.S256ChallengeFromVerifier(verifier))
+	// Fetch alongside browser sign-in so opening the provider never waits for branding.
+	brand := sync.OnceValue(func() callbackBrand {
+		if p.branding == nil {
+			return resolveBrand(nil)
+		}
+		load, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		return resolveBrand(p.branding(load))
+	})
+	go brand()
 	result := make(chan url.Values, 1)
 	server := http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -60,12 +71,13 @@ func browserGrant(ctx context.Context, expectedIssuer, endpoint string, query ur
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; script-src 'nonce-"+pageNonce+"'; style-src 'nonce-"+pageNonce+"'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src data:; base-uri 'none'; frame-ancestors 'none'; script-src 'nonce-"+pageNonce+"'; style-src 'nonce-"+pageNonce+"'")
 		var page strings.Builder
 		if err := callbackPage.Execute(&page, struct {
+			callbackBrand
 			Nonce    string
 			Declined bool
-		}{pageNonce, denied(q, expectedIssuer)}); err != nil {
+		}{brand(), pageNonce, denied(q, expectedIssuer)}); err != nil {
 			http.Error(w, "Return to Harness", http.StatusInternalServerError)
 		} else {
 			// The receiver closes the listener immediately, so finish the response before sending the grant.
@@ -98,14 +110,14 @@ func browserGrant(ctx context.Context, expectedIssuer, endpoint string, query ur
 	}
 }
 
-func (reg *registration) authorize(ctx context.Context, launch func(string) error) (string, error) {
+func (p *Subscription) authorize(ctx context.Context, reg *registration, launch func(string) error) (string, error) {
 	query := url.Values{"client_id": {reg.Client}, "ext_agent_host_id": {reg.Host},
 		"scope": {"openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"}, "resource": {resource}}
 	if reg.Client == "" {
 		query.Set("client_id", dynamicClient)
 		query.Set("agent_name_hint", "Harness")
 	}
-	grant, err := browserGrant(ctx, issuer, issuer+"/api/accounts/authorize", query, launch)
+	grant, err := p.browserGrant(ctx, issuer, issuer+"/api/accounts/authorize", query, launch)
 	if err != nil {
 		return "", err
 	}
@@ -172,7 +184,7 @@ func (p *Subscription) Connect(ctx context.Context, launch func(string) error) e
 		return err
 	}
 	before := reg
-	nonce, err := reg.authorize(ctx, launch)
+	nonce, err := p.authorize(ctx, &reg, launch)
 	if err != nil {
 		return err
 	}

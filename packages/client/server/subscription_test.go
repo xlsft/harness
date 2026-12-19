@@ -10,6 +10,8 @@ import (
 	"github.com/xlsft/harness/packages/client/bootstrap"
 	agentv1 "github.com/xlsft/harness/packages/client/gen/harness/agent/v1"
 	"github.com/xlsft/harness/packages/client/gen/harness/agent/v1/agentv1connect"
+	authv1 "github.com/xlsft/harness/packages/client/gen/harness/auth/v1"
+	"github.com/xlsft/harness/packages/client/gen/harness/auth/v1/authv1connect"
 	"github.com/xlsft/harness/packages/client/localmodels"
 )
 
@@ -44,5 +46,24 @@ func TestSubscriptionRPC(t *testing.T) {
 	stream.Close()
 	if ok, err := srv.subscription().Connected(); ok || err != nil {
 		t.Fatalf("cancelled authorization %v", err)
+	}
+}
+
+func TestSubscriptionBranding(t *testing.T) {
+	srv := &Server{}
+	if srv.subscriptionBranding(t.Context()) != nil {
+		t.Fatal("expected product defaults without a server")
+	}
+	handler := connect.NewUnaryHandler(authv1connect.DirectoryServiceGetServerBrandingProcedure, func(_ context.Context, req *connect.Request[authv1.GetServerBrandingRequest]) (*connect.Response[authv1.GetServerBrandingResponse], error) {
+		if req.Header().Get("Authorization") != "Bearer session" {
+			t.Error("missing session credentials")
+		}
+		return connect.NewResponse(&authv1.GetServerBrandingResponse{Branding: &authv1.ServerBranding{Name: "Studio"}}), nil
+	})
+	core := httptest.NewServer(handler)
+	defer core.Close()
+	srv.Core = &CoreProxy{HTTP: core.Client(), URL: core.URL, Tokens: &proxyTokens{token: "session"}}
+	if srv.subscriptionBranding(t.Context()).GetName() != "Studio" {
+		t.Fatal("expected active server identity")
 	}
 }
