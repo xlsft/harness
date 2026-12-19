@@ -14,7 +14,7 @@ const label = computed(() => props.streaming ? 'Thinking' : props.durationMs ? `
       @click="open = !open"
     >
       <UiIcon name="thinking" />
-      {{ label }}
+      <span :class="{ 'h-shimmer': streaming }">{{ label }}</span>
       <UiIcon
         name="down"
         :size="13"

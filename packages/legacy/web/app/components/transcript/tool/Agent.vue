@@ -43,6 +43,7 @@ const footer = computed(() => {
       <span class="border border-default px-[5px] text-[11px] text-muted">{{ type }}</span>
       <span
         class="min-w-0 truncate text-muted"
+        :class="{ 'h-shimmer': running }"
         :title="toolTarget(tool)"
       >{{ toolTarget(tool) }}</span>
       <span class="flex-1" />

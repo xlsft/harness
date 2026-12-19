@@ -23,7 +23,8 @@ const open = ref<boolean>(false)
         :name="agent ? 'agent' : toolIcon(tool)"
         :spin="tool.status === 'running' && !agent"
       />
-      {{ tool.name === 'Task' ? tt('Agent') : tool.name }} <span
+      <span :class="{ 'h-shimmer': tool.status === 'running' }">{{ tool.name === 'Task' ? tt('Agent') : tool.name }}</span>
+      <span
         v-if="isBash"
         class="min-w-0 truncate"
       ><span

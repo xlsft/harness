@@ -72,7 +72,7 @@ const time = computed(() => {
       >
         <span
           class="min-w-0 truncate"
-          :class="!current && failed > 0 && tools.length === 1 && 'text-bad'"
+          :class="{ 'h-shimmer': current, 'text-bad': !current && failed > 0 && tools.length === 1 }"
         >{{ current ? action(current) : summary }}</span>
         <span
           v-if="!current && failed && tools.length > 1"

@@ -62,7 +62,10 @@ const { open: openImage } = useImageViewer()
           :class="{ 'text-accent': running, 'text-bad': failed }"
         />
         <template v-if="isBash">
-          <span class="shrink-0">{{ tt('Bash') }}</span>
+          <span
+            class="shrink-0"
+            :class="{ 'h-shimmer': running }"
+          >{{ tt('Bash') }}</span>
           <span class="min-w-0 truncate">
             <span
               v-if="label.verb"
@@ -77,10 +80,14 @@ const { open: openImage } = useImageViewer()
           />
         </template>
         <template v-else-if="mcp">
-          <span class="border border-default px-[5px] text-[11px]">{{ mcp.server }}</span><span class="text-strong">{{ mcp.tool }}</span>
+          <span class="border border-default px-[5px] text-[11px]">{{ mcp.server }}</span>
+          <span
+            class="text-strong"
+            :class="{ 'h-shimmer': running }"
+          >{{ mcp.tool }}</span>
         </template>
         <template v-else>
-          {{ tool.name }}<span class="min-w-0 truncate text-strong">{{ toolTarget(tool) }}</span>
+          <span :class="{ 'h-shimmer': running }">{{ tool.name }}</span><span class="min-w-0 truncate text-strong">{{ toolTarget(tool) }}</span>
           <template v-if="tool.name === 'Grep' && tool.input.path">
             {{ tt('in {0}', [tool.input.path]) }}
           </template>

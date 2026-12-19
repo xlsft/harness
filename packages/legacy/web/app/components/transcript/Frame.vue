@@ -395,7 +395,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
             :width="18"
             class="shrink-0"
           />
-          <span class="min-w-0 truncate"><template v-if="activity"><span class="text-strong">{{ activity }}</span> · </template>{{ tt('{0} · {1} tok', [formatDuration(now - (session.turnStartedAt || now)), formatTokens(session.turnTokens)]) }}</span>
+          <span class="min-w-0 truncate"><template v-if="activity"><span class="h-shimmer">{{ activity }}</span> · </template>{{ tt('{0} · {1} tok', [formatDuration(now - (session.turnStartedAt || now)), formatTokens(session.turnTokens)]) }}</span>
         </div>
       </div>
     </div>
