@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+
+const page = readFileSync(new URL('../.output/public/index.html', import.meta.url), 'utf8')
+
+for (const id of ['workspace', 'models']) {
+  test(`${id} reserves space for every panel before hydration`, () => {
+    const section = page.split(`<section id="${id}"`)[1].split('</section>')[0]
+    const controls = [...section.matchAll(/aria-controls="([^"]+)"/g)].map(match => match[1])
+    const panels = section.match(/<[^>]*\binert:invisible\b[^>]*>/g)
+    assert.ok(controls.length > 1)
+    assert.deepEqual(panels.map(tag => tag.match(/id="([^"]+)"/)?.[1]), controls)
+    assert.equal(panels.filter(tag => !/\sinert(?:\s|=|>)/.test(tag)).length, 1)
+    for (const panel of panels) {
+      assert.match(panel, /\bcol-start-1\b/)
+      assert.match(panel, /\brow-start-1\b/)
+      assert.doesNotMatch(panel, /\bhidden\b/)
+    }
+  })
+}

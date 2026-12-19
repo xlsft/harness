@@ -37,6 +37,7 @@ const connections = {
         :key="item.name"
         type="button"
         :aria-pressed="model.state.index === index"
+        :aria-controls="`connection-${item.label}`"
         class="flex items-center justify-center gap-3 border-line px-3 py-6 text-left text-sm hover:bg-blue-50 active:bg-blue-100 aria-pressed:bg-azure aria-pressed:text-white max-lg:odd:border-r max-lg:nth-1:border-b max-lg:nth-2:border-b sm:text-base lg:not-last:border-r"
         @click="model.select(index)"
       >
@@ -44,8 +45,16 @@ const connections = {
         {{ connections[item.label].label() }}
       </button>
     </div>
-    <p aria-live="polite" class="gutter flex min-h-28 items-center justify-center py-6 text-center text-balance">
-      {{ connections[model.active.label].text() }}
+    <p aria-live="polite" class="gutter grid min-h-28 items-center py-6 text-center text-balance">
+      <span
+        v-for="item in model.models"
+        :id="`connection-${item.label}`"
+        :key="item.label"
+        :inert="item.label !== model.active.label"
+        class="col-start-1 row-start-1 inert:invisible"
+      >
+        {{ connections[item.label].text() }}
+      </span>
     </p>
   </section>
 </template>
