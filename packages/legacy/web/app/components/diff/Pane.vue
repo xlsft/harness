@@ -8,7 +8,7 @@ import { useDiffReview } from '~/composables/review/useDiffReview'
 import { VList } from 'virtua/vue'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
-const { comments, onReply, threadOf } = useDiffReview(() => props.session)
+const { comments, onReply, threadOf, pending, retry } = useDiffReview(() => props.session)
 const {
   sid, live, base, refreshing, review, groups, totals, rows,
   refresh, pickBase, toggleViewed, setCollapsed, showMore
@@ -90,6 +90,26 @@ watch(showTarget, async (t) => {
         </UiMenuItem>
       </UiMenu>
     </template>
+    <div
+      v-for="draft in pending"
+      :key="draft.uuid"
+      role="status"
+      class="flex items-center gap-2 border-b border-line p-3 text-xs"
+    >
+      <span class="min-w-0 flex-1">
+        {{ draft.sending ? tt('Sending comment…') : tt('Delivery unconfirmed. Check the chat before retrying.') }}
+        <span
+          class="block truncate select-text"
+          :title="draft.message"
+        >{{ draft.comments.map(comment => comment.text).join(' · ') }}</span>
+      </span>
+      <UiButton
+        v-if="!draft.sending"
+        @click="retry(draft)"
+      >
+        {{ tt('Retry') }}
+      </UiButton>
+    </div>
     <UiEmpty
       v-if="!groups.length"
       variant="panel"

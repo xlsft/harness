@@ -74,12 +74,16 @@ export function defineOutboxActions(newUuid: () => string) {
   return {
     ...queue,
 
-    async send(id: string, text: string, attachments?: OutgoingAttachment[]) {
+    async send(id: string, text: string, attachments?: OutgoingAttachment[], uuid?: string) {
       const body = text.trim()
-      if ((!body && !attachments?.length) || !this.transport) return
+      if (!body && !attachments?.length) return
+      if (!this.transport) {
+        if (uuid) throw new Error('not connected')
+        return
+      }
       // A background session also needs a stream for the turn this starts.
       this.subscribe(id)
-      await this.deliver(id, newUuid(), body, Delivery.QUEUE, attachments)
+      await this.deliver(id, uuid ?? newUuid(), body, Delivery.QUEUE, attachments)
     },
 
     async sendNow(id: string, queuedId: string) {
