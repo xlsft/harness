@@ -16,6 +16,8 @@ const state = ref<{
   artifact?: Artifact
   image?: string
   open?: boolean
+  loading?: boolean
+  loaded?: string
   broken?: string
 }>({})
 
@@ -31,7 +33,7 @@ const title = computed<string | undefined>(() => state.value.artifact?.title || 
 const badge = computed<string | undefined>(() => view.value?.label || hint.value?.badge)
 
 watch([url, () => connection.version, () => props.incomplete], async ([destination, version, incomplete], _, cleanup) => {
-  state.value = {}
+  state.value = { loaded: state.value.loaded }
   if (!destination || !version || incomplete) return
   let active = true
   cleanup(() => {
@@ -47,11 +49,15 @@ watch([url, () => connection.version, () => props.incomplete], async ([destinati
       return
     }
     if (!httpLink(props.href)) return
-    const page = await links.page(destination, hint.value?.icon !== 'link')
+    const skipIcon = hint.value?.icon !== 'link'
+    state.value.loading = !skipIcon || undefined
+    const page = await links.page(destination, skipIcon)
     if (active) state.value.page = page
   } catch {
     // Keep the original Markdown and local service hints when offline or denied.
     if (active) state.value.page = undefined
+  } finally {
+    if (active) state.value.loading = undefined
   }
 }, { immediate: true })
 
@@ -93,22 +99,32 @@ watch([() => state.value.open, () => state.value.page, () => state.value.artifac
       class="inline-flex max-w-full items-center gap-1 rounded border border-default bg-raised px-1.5 align-middle text-xs leading-5 text-toned hover:bg-hover focus-visible:outline-accent active:bg-accent/15"
       @click="openLink($event, href)"
     >
-      <img
-        v-if="icon && state.broken !== icon"
-        :key="icon"
-        :src="icon"
-        alt=""
-        data-favicon
-        class="size-3.5 shrink-0 object-contain"
-        @error="state.broken = icon"
+      <span
+        aria-hidden="true"
+        class="grid size-3.5 shrink-0 place-items-center"
       >
-      <UiIcon
-        v-else
-        class="shrink-0"
-        :name="view?.icon || hint.icon"
-        :style="{ color: view?.color }"
-        :size="14"
-      />
+        <span
+          v-if="state.loading || (icon && state.loaded !== icon && state.broken !== icon)"
+          class="col-start-1 row-start-1 size-full rounded-sm bg-line-strong motion-safe:animate-pulse"
+        />
+        <img
+          v-if="icon && state.broken !== icon"
+          :key="icon"
+          :src="icon"
+          alt=""
+          data-favicon
+          class="col-start-1 row-start-1 size-full object-contain motion-safe:transition-opacity"
+          :class="{ 'opacity-0': state.loaded !== icon }"
+          @load="state.loaded = icon"
+          @error="state.broken = icon"
+        >
+        <UiIcon
+          v-else-if="!state.loading"
+          :name="view?.icon || hint.icon"
+          :style="{ color: view?.color }"
+          :size="14"
+        />
+      </span>
       <span
         v-if="badge"
         class="truncate font-medium text-strong"

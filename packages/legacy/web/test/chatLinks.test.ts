@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import { ArtifactKind, ArtifactSchema } from '~/gen/harness/library/v1/artifacts_pb'
-import { PreviewLinkResponseSchema } from '~/gen/harness/agent/v1/agent_pb'
+import { PreviewLinkResponseSchema, type PreviewLinkResponse } from '~/gen/harness/agent/v1/agent_pb'
 import { resolveLink } from '~/lib/markdown/links'
 import ProseChatLink from '~/components/prose/ProseChatLink.vue'
 
@@ -73,6 +73,7 @@ it('loads the image only on open and falls back when the favicon fails', async (
   expect(wrapper.text()).toContain('Summary')
   await wrapper.get('img').trigger('error')
   expect(wrapper.get('i').attributes('data-icon')).toBe('link')
+  expect(wrapper.find('a > [aria-hidden] > span').exists()).toBe(false)
   expect(links.image).not.toHaveBeenCalled()
   wrapper.getComponent({ name: 'UTooltip' }).vm.$emit('update:open', true)
   await flushPromises()
@@ -115,5 +116,24 @@ it('renders a chip without fetching intermediate URL fragments', async () => {
   expect(links.page).not.toHaveBeenCalled()
   await wrapper.setProps({ incomplete: false })
   expect(links.page).toHaveBeenCalledExactlyOnceWith(new URL('https://example.org/page'), false)
+  wrapper.unmount()
+})
+
+it('reserves the favicon slot through metadata and image loading', async () => {
+  const page = Promise.withResolvers<PreviewLinkResponse>()
+  links.page.mockReturnValueOnce(page.promise)
+  const { wrapper } = mountLink('https://example.org')
+  const slot = wrapper.get('a > [aria-hidden]')
+  expect(slot.classes()).toEqual(expect.arrayContaining(['size-3.5', 'shrink-0']))
+  expect(slot.find('span').exists()).toBe(true)
+  page.resolve(create(PreviewLinkResponseSchema, { iconDataUrl: 'icon' }))
+  await flushPromises()
+  expect(slot.find('span').exists()).toBe(true)
+  const image = slot.get('img')
+  expect(image.classes()).toContain('opacity-0')
+  await image.trigger('load')
+  expect(slot.find('span').exists()).toBe(false)
+  expect(image.classes()).not.toContain('opacity-0')
+  expect(wrapper.get('a > [aria-hidden]').element).toBe(slot.element)
   wrapper.unmount()
 })
