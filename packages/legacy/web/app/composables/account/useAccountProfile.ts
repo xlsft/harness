@@ -2,7 +2,7 @@ import { storeToRefs } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import type { MessageInitShape } from '@bufbuild/protobuf'
-import type { UpdateMeRequestSchema } from '~/gen/harness/auth/v1/auth_pb'
+import { UserSource, type UpdateMeRequestSchema } from '~/gen/harness/auth/v1/auth_pb'
 import { AVATAR_MAX_BYTES, AVATAR_MAX_SIDE } from '~/lib/account/avatar'
 import { errorText } from '~/lib/error'
 import { useAccountStore } from '~/stores/account.store'
@@ -16,6 +16,7 @@ export function useAccountProfile() {
   const account = useAccountStore()
   const toast = useToast()
   const { profile, error } = storeToRefs(account)
+  const canRename = computed(() => !!profile.value && profile.value.source !== UserSource.LDAP && profile.value.source !== UserSource.SSO)
   const draft = ref<MessageInitShape<typeof UpdateMeRequestSchema>>()
   const writes = shallowRef<ReturnType<typeof useSubmissionLock>>()
   const busy = computed<boolean>(() => writes.value?.pending.value ?? false)
@@ -44,11 +45,12 @@ export function useAccountProfile() {
       }))
     },
     editName() {
+      if (!canRename.value) return
       draft.value = { name: profile.value?.name ?? '' }
     },
     saveName() {
       const editor = draft.value
-      if (!editor || busy.value) return
+      if (!editor || !canRename.value || busy.value) return
       const name = (editor.name ?? '').trim()
       if (!name || name === profile.value?.name) {
         draft.value = undefined
@@ -65,7 +67,8 @@ export function useAccountProfile() {
     void account.load({ cached: false })
   }, () => {
     writes.value = undefined
+    draft.value = undefined
   })
 
-  return { profile, error, draft, busy, ...methods }
+  return { profile, error, draft, busy, canRename, ...methods }
 }

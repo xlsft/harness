@@ -28,7 +28,7 @@ const { pending: signingOut, error: signOutError, submit: leave } = useFormSubmi
     })
   }
 })
-const { profile, error, draft, busy, editName, saveName, changeAvatar } = useAccountProfile()
+const { profile, error, draft, busy, canRename, editName, saveName, changeAvatar } = useAccountProfile()
 const { devices, devicesError, loadDevices, revoke, revoking, confirming } = useAccountDevices()
 const picker = ref<HTMLInputElement | null>(null)
 
@@ -101,7 +101,7 @@ const signIn = computed<typeof SIGN_IN[UserSource.LOCAL]>(() => SIGN_IN[profile.
     >
     <div class="flex min-w-0 flex-1 flex-col gap-1">
       <div
-        v-if="draft"
+        v-if="draft && canRename"
         class="flex items-center gap-2"
       >
         <UiInput
@@ -138,7 +138,7 @@ const signIn = computed<typeof SIGN_IN[UserSource.LOCAL]>(() => SIGN_IN[profile.
       >
         <span class="truncate text-[15px] font-semibold text-strong">{{ displayName }}</span>
         <button
-          v-if="profile && !ldap"
+          v-if="canRename"
           type="button"
           :aria-label="tt('Edit name')"
           class="text-muted hover:text-strong"

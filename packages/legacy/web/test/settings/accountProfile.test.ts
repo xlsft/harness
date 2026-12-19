@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { create } from '@bufbuild/protobuf'
-import { UpdateMeRequestSchema } from '~/gen/harness/auth/v1/auth_pb'
+import { UpdateMeRequestSchema, UserSource } from '~/gen/harness/auth/v1/auth_pb'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { computed, markRaw, onMounted, ref, watch } from 'vue'
@@ -61,7 +61,14 @@ it('shares the menu request on first open and refreshes both views when settings
   expect(wrapper.getComponent(Profile).text()).toContain('Renamed elsewhere')
 })
 
-it('refreshes the menu across a direct server switch and leaves the editor mounted', async () => {
+it.each([UserSource.LDAP, UserSource.SSO])('hides rename for a directory-managed name (%s)', async (source) => {
+  const { wrapper, api, me } = await mountProfile()
+  me.mockResolvedValueOnce({ ...await api.me(), source })
+  await useAccountStore().load({ force: true })
+  expect(wrapper.find('[aria-label="Edit name"]').exists()).toBe(false)
+})
+
+it('refreshes the menu across a direct server switch and retires the previous name draft', async () => {
   const { wrapper, api, me } = await mountProfile()
   await wrapper.get('[aria-label="Edit name"]').trigger('click')
   await wrapper.get('input[aria-label="Display name"]').setValue('Local draft')
@@ -77,7 +84,9 @@ it('refreshes the menu across a direct server switch and leaves the editor mount
   await pending
   expect(read).toHaveBeenCalledOnce()
   expect(wrapper.get('[aria-label="Account menu"]').text()).toContain('Next account')
-  expect(wrapper.get<HTMLInputElement>('input[aria-label="Display name"]').element.value).toBe('Local draft')
+  expect(wrapper.find('input[aria-label="Display name"]').exists()).toBe(false)
+  await wrapper.get('[aria-label="Edit name"]').trigger('click')
+  expect(wrapper.get<HTMLInputElement>('input[aria-label="Display name"]').element.value).toBe('Next account')
 })
 
 it('does not send an avatar prepared for a previous connection to the next account', async () => {
