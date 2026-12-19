@@ -10,6 +10,7 @@ import Shell from '~/components/transcript/tool/Shell.vue'
 import Row from '~/components/transcript/tool/Row.vue'
 import { useToolCall } from '~/composables/transcript/useToolCall'
 import { isIde } from '~~/modules/platform/ide'
+import Description from '~/components/transcript/tool/Description.vue'
 import Call from '~/components/transcript/tool/Call.vue'
 import type { ToolItem } from '~/lib/session/types'
 import { patchOf, toolIcon, toolTarget, ranOutsideSandbox } from '~/utils/tools'
@@ -241,4 +242,17 @@ it('renders local host initials without contacting search results', () => {
   expect(call.findAll('a').map(link => link.attributes('href'))).toEqual(results.map(result => result.url))
   expect(call.findAll('a')[2]?.text()).toContain('T')
   expect(call.findAll('a')[0]?.text()).toContain('O')
+})
+
+it('replaces a tool description only when its text changes and stops shimmering on completion', async () => {
+  const page = mount(Description, { props: { text: 'Check files', running: true } })
+  const initial = page.get('.h-shimmer').element
+  await page.setProps({ text: 'Read config' })
+  const next = page.get('.h-shimmer')
+  expect(next.element).not.toBe(initial)
+  expect(next.text()).toBe('Read config')
+  await page.setProps({ running: false })
+  expect(page.find('.h-shimmer').exists()).toBe(false)
+  expect(page.get('.block').element).toBe(next.element)
+  page.unmount()
 })

@@ -339,6 +339,26 @@
   --stream-ink: var(--color-muted);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .h-description-leave-active {
+    transition: opacity 240ms ease-in;
+  }
+
+  .h-description-leave-to {
+    opacity: 0;
+  }
+
+  .h-description-enter-active {
+    mask-image: linear-gradient(to right, black 44%, transparent 50%);
+    mask-size: 230% 100%;
+    transition: mask-position 620ms ease-out;
+  }
+
+  .h-description-enter-from {
+    mask-position: 100% 0;
+  }
+}
+
 @keyframes h-shimmer {
   from { background-position: 100% 0; }
   to { background-position: 0 0; }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TranscriptToolDescription from './Description.vue'
 // Subagent (Agent.dc.html): running with its recent tool calls, or done with its report.
 import { usePanes } from '~/composables/panes/usePanes'
 import type { ToolItem } from '~/lib/session/types'
@@ -41,11 +42,12 @@ const footer = computed(() => {
       />
       <span class="text-strong">{{ tt('Agent') }}</span>
       <span class="border border-default px-[5px] text-[11px] text-muted">{{ type }}</span>
-      <span
-        class="min-w-0 truncate text-muted"
-        :class="{ 'h-shimmer': running }"
+      <TranscriptToolDescription
+        class="text-muted"
         :title="toolTarget(tool)"
-      >{{ toolTarget(tool) }}</span>
+        :text="toolTarget(tool)"
+        :running="running"
+      />
       <span class="flex-1" />
       <span
         v-if="running && sub?.model"

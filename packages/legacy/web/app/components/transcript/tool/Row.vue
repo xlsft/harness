@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TranscriptToolDescription from './Description.vue'
 // One tool call as a collapsed row that expands into its full card (ToolGroup, ToolCluster).
 import { useToolHeader } from '~/composables/transcript/useToolHeader'
 import type { ToolItem } from '~/lib/session/types'
@@ -24,16 +25,13 @@ const open = ref<boolean>(false)
         :spin="tool.status === 'running' && !agent"
       />
       <span :class="{ 'h-shimmer': tool.status === 'running' }">{{ tool.name === 'Task' ? tt('Agent') : tool.name }}</span>
-      <span
-        v-if="isBash"
-        class="min-w-0 truncate"
-      ><span
-        v-if="label.verb"
-        :class="tool.status === 'error' ? 'mr-1 text-bad' : 'mr-1'"
-      >{{ label.verb }}</span><span class="text-strong">{{ label.text }}</span></span><span
-        v-else
-        class="min-w-0 truncate text-strong"
-      >{{ toolLabel(tool) }}</span>
+      <TranscriptToolDescription
+        :class="{ 'text-strong': !isBash }"
+        :text="isBash ? label.text : toolLabel(tool)"
+        :verb="isBash ? label.verb : undefined"
+        :failed="tool.status === 'error'"
+        :running="tool.status === 'running'"
+      />
     </button>
     <UiButton
       v-if="canBackground"

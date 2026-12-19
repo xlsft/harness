@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TranscriptToolDescription from './Description.vue'
 import { useToolCall } from '~/composables/transcript/useToolCall'
 import { imageSrc } from '~/lib/session/objects'
 import type { ToolItem } from '~/lib/session/types'
@@ -66,12 +67,12 @@ const { open: openImage } = useImageViewer()
             class="shrink-0"
             :class="{ 'h-shimmer': running }"
           >{{ tt('Bash') }}</span>
-          <span class="min-w-0 truncate">
-            <span
-              v-if="label.verb"
-              :class="failed ? 'mr-1 text-bad' : 'mr-1'"
-            >{{ label.verb }}</span><span class="text-strong">{{ label.text }}</span>
-          </span>
+          <TranscriptToolDescription
+            :text="label.text"
+            :verb="label.verb"
+            :failed="failed"
+            :running="running"
+          />
           <UiIcon
             name="right"
             :size="11"
@@ -87,7 +88,12 @@ const { open: openImage } = useImageViewer()
           >{{ mcp.tool }}</span>
         </template>
         <template v-else>
-          <span :class="{ 'h-shimmer': running }">{{ tool.name }}</span><span class="min-w-0 truncate text-strong">{{ toolTarget(tool) }}</span>
+          <span :class="{ 'h-shimmer': running }">{{ tool.name }}</span>
+          <TranscriptToolDescription
+            class="text-strong"
+            :text="toolTarget(tool)"
+            :running="running"
+          />
           <template v-if="tool.name === 'Grep' && tool.input.path">
             {{ tt('in {0}', [tool.input.path]) }}
           </template>

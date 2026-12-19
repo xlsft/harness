@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TranscriptToolDescription from './Description.vue'
 // Tool calls in a row (one or more), with what the model said between them, folded into one line: the current action and
 // the time while it runs, what was done once it is over. Open, a list: a row per call (expands into its card) and a
 // line per remark (expands in place). Ctrl+O (verbose) opens them all.
@@ -70,10 +71,11 @@ const time = computed(() => {
         :aria-expanded="open"
         @click="open = !open"
       >
-        <span
-          class="min-w-0 truncate"
-          :class="{ 'h-shimmer': current, 'text-bad': !current && failed > 0 && tools.length === 1 }"
-        >{{ current ? action(current) : summary }}</span>
+        <TranscriptToolDescription
+          :class="{ 'text-bad': !current && failed > 0 && tools.length === 1 }"
+          :text="current ? action(current) : summary"
+          :running="!!current"
+        />
         <span
           v-if="!current && failed && tools.length > 1"
           class="shrink-0 text-bad"
