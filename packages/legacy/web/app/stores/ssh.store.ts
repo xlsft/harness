@@ -62,7 +62,15 @@ export const useSshStore = defineStore('ssh', () => {
     async remove(id: string) {
       const source = client()
       await source.deleteSshHost({ id })
-      if (source === local) await methods.list()
+      if (source !== local) return
+      if (host.value?.hostId === id) {
+        // DeleteSshHost already disconnected the tunnel on the local client.
+        writeActiveHost(null)
+        host.value = null
+        window.location.reload()
+        return
+      }
+      await methods.list()
     },
     async checkKey(id: string, signal: AbortSignal, forget = false) {
       const source = client()

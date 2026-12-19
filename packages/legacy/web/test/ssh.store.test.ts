@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import { ConnectSshHostResponseSchema, ListSshHostsResponseSchema, type ListSshHostsResponse, SshHostKeyStatus, SshConnectionSchema, ListSshConnectionsResponseSchema, SshHostService, type ListSshConnectionsResponse } from '~/gen/harness/agent/v1/ssh_hosts_pb'
-import { writeActiveHost } from '~/lib/ssh'
+import { readActiveHost, writeActiveHost } from '~/lib/ssh'
 import { useSshStore } from '~/stores/ssh.store'
 import { useSessionStore } from '~/stores/session.store'
 import { MockTransport } from '~~/test/fixtures/transport'
@@ -124,4 +124,23 @@ it('passes through progress but keeps the final tunnel credentials out of the di
   const show = vi.fn()
   expect(await ssh.connect('one', show)).toBe('one')
   expect(show).toHaveBeenCalledExactlyOnceWith(progress)
+})
+
+it('returns locally only after the active host is successfully removed', async () => {
+  const local = new MockTransport().rpc(SshHostService)
+  vi.spyOn(local, 'listSshConnections').mockResolvedValue(online)
+  const remove = vi.spyOn(local, 'deleteSshHost').mockRejectedValueOnce(new Error('offline'))
+  const ssh = useSshStore()
+  ssh.attach(local)
+  await ssh.restore()
+  const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+  await expect(ssh.remove('one')).rejects.toThrow('offline')
+  expect(readActiveHost()).toEqual(saved)
+  expect(reload).not.toHaveBeenCalled()
+  await ssh.remove('one')
+  expect(remove).toHaveBeenCalledTimes(2)
+  expect(readActiveHost()).toBeNull()
+  expect(ssh.host).toBeNull()
+  expect(reload).toHaveBeenCalledOnce()
+  reload.mockRestore()
 })
