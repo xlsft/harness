@@ -2,8 +2,8 @@
 const { tt } = useLanguage()
 
 useSeoMeta({
-  title: () => tt('Harness — Your workflow, unbounded.'),
-  description: () => tt('Open-source coding agents with cloud sessions and automations. Any model, on your own infrastructure.')
+  title: () => tt('Harness — Open-source coding agent for any model'),
+  description: () => tt('Choose your AI model and run coding agents on your machine. Connect the macOS app to your own Harness server or one your team runs.')
 })
 </script>
 
@@ -12,7 +12,7 @@ useSeoMeta({
     <LayoutHeader />
     <main>
       <HomeHero />
-      <HomeSessions />
+      <HomeFeatures />
       <HomeInstall />
     </main>
     <footer class="gutter flex flex-wrap items-center justify-between gap-4 border-t border-line py-8 text-sm text-mutedcopy">

@@ -37,6 +37,8 @@
   --end: 100%;
   &[data-model="1"] { --start: 28.57%; --end: 71.43%; }
   &[data-model="2"] { --start: 0%; --end: 28.57%; }
+  &[data-model="3"] { --start: 42.86%; --end: 85.71%; }
+  &[data-model="4"] { --start: 14.29%; --end: 57.14%; }
   & text {
     font-size: 350px;
     font-weight: 650;
