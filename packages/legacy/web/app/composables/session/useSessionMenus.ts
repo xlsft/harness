@@ -2,7 +2,6 @@ import { computed } from 'vue'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { useTerminalRequests } from '~/composables/terminal/useTerminalRequests'
 import type { RowMenuItem } from '~/lib/menu'
-import { isBusyStatus } from '~/lib/session/turnState'
 import type { SessionMeta } from '~/lib/session/types'
 import { tt } from '~~/modules/locales/runtime'
 import { isDesktop, openExternal, revealInFolder } from '~~/modules/platform/desktop'
@@ -15,11 +14,10 @@ import { useWorkingFolder } from './useWorkingFolder'
  */
 export function useSessionMenus(meta: () => SessionMeta) {
   const { assigning, folder, recent, sessionLink, repoHost } = useSessionDestinations(meta)
-  const { browsing, pending, pick, choose } = useWorkingFolder(meta)
+  const { browsing, pending, changeDisabled, pick, choose } = useWorkingFolder(meta)
   const { openTerminal } = useTerminalRequests()
   const copy = useCopyText({ color: 'neutral' })
   const desktop = isDesktop()
-  const changeDisabled = computed<boolean>(() => pending.value || isBusyStatus(meta().status))
   const branch = computed<string>(() => meta().gitBranch || 'main')
   const terminal = computed<RowMenuItem | null>(() => {
     const { remote, cwd } = meta()

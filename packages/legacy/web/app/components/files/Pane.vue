@@ -25,7 +25,7 @@ const {
 const treeRef = useTemplateRef<{ reveal: (path: string) => void }>('treeRef')
 const { highlight, openHit, openRow: onTreeOpen } = useFileNavigation(workspace, cwd, showTarget, treeRef)
 
-const { browsing, pending, pick, choose } = useWorkingFolder(() => props.session.meta)
+const { browsing, changeDisabled, pick, choose } = useWorkingFolder(() => props.session.meta)
 
 const folderGone = computed<boolean>(() => !!roots.value.find(r => r.path === cwd())?.missing)
 // The breadcrumb: the root's name, then the path inside it.
@@ -238,7 +238,7 @@ const workspaceTabs = computed<UiTab<string>[]>(() => vs.value.tabs.map(item => 
           <span class="break-all text-muted select-all">{{ session.meta.cwd }}</span>
           <UiButton
             size="md"
-            :disabled="pending"
+            :disabled="changeDisabled"
             @click="pick('change')"
           >
             {{ tt('Switch to another folder') }}
