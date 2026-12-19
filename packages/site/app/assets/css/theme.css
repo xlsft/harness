@@ -206,3 +206,22 @@
     }
   }
 }
+
+@keyframes model-scroll {
+  to { transform: translateX(-100%); }
+}
+
+@utility model-stream {
+  mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+
+  @media (prefers-reduced-motion: no-preference) {
+    & > div { animation: model-scroll 40s linear infinite; }
+    &:hover > div { animation-play-state: paused; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    mask-image: none;
+    & > div { flex-wrap: wrap; justify-content: center; width: 100%; row-gap: 1.5rem; }
+    & > div[aria-hidden="true"] { display: none; }
+  }
+}
