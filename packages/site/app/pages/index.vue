@@ -3,7 +3,7 @@ const { tt } = useLanguage()
 
 useSeoMeta({
   title: () => tt('Harness — Your own cloud for AI agents'),
-  description: () => tt('Free, open-source infrastructure for agentic development. Host cloud sessions, artifacts and team projects on your hardware with your choice of inference.')
+  description: () => tt('Free, open-source infrastructure for agentic development. Run cloud sessions on your hardware, share artifacts and connect your preferred model.')
 })
 </script>
 

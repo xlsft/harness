@@ -7,7 +7,7 @@ const { tt } = useLanguage()
     <div class="gutter flex flex-col items-start justify-center gap-5 py-12">
       <h2 class="section-title">{{ tt('One server for the whole team.') }}</h2>
       <p class="max-w-xl leading-relaxed text-mutedcopy">
-        {{ tt('Share projects, boards and knowledge. Add teammates without buying another seat.') }}
+        {{ tt('Share task boards and a knowledge base. Add teammates without buying another seat.') }}
       </p>
       <a class="nav underline underline-offset-4" href="https://github.com/xlsft/harness/blob/main/deploy/README.md">
         {{ tt('Set up a team server') }}

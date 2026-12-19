@@ -23,7 +23,7 @@ const connections = [
     <div class="gutter grid items-center gap-4 py-10 lg:grid-cols-2">
       <h2 class="section-title">{{ tt('Any model. Same workspace.') }}</h2>
       <p class="leading-relaxed text-mutedcopy">
-        {{ tt('Everyone on your team can choose their own model and still share the same projects, tools and knowledge base.') }}
+        {{ tt('Everyone on your team can choose their own model and still share the same tools and knowledge base.') }}
       </p>
     </div>
     <div class="grid border-y border-line md:flex">
