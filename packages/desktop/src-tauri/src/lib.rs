@@ -19,6 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 use tauri_plugin_opener::OpenerExt;
 
 mod deeplink;
+mod folder;
 mod update;
 
 /// Origins the webview loads the UI from (macOS/Linux, Windows, dev server); the sidecar allows them.
@@ -471,6 +472,8 @@ pub fn run() {
             confirm_quit,
             set_ground,
             save_file,
+            folder::folder_targets,
+            folder::open_folder,
             deeplink::take_deep_links,
             update::update_check,
             update::update_install,

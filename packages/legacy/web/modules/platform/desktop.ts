@@ -197,3 +197,17 @@ export async function setWindowGround(color: string) {
   const hex = '#' + m.slice(0, 3).map(v => Math.round(Number(v)).toString(16).padStart(2, '0')).join('')
   await invoke('set_ground', { color: hex })
 }
+
+/** @returns Installed desktop applications that can open a workspace folder. */
+export function listFolderTargets() {
+  return invoke<string[]>('folder_targets')
+}
+
+/**
+ * @param target Name returned by the desktop application's directory picker.
+ * @param path Absolute local workspace directory.
+ * @returns Completion of the native launch request.
+ */
+export function openFolder(target: string, path: string) {
+  return invoke<null>('open_folder', { target, path })
+}
