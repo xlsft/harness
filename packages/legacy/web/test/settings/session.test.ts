@@ -260,6 +260,13 @@ it('shows the optimistic memory switch and restores it on refusal without reload
   expect(list).toHaveBeenCalledOnce()
 })
 
+it('refuses offline memory edits instead of reporting a successful write', () => {
+  const memory = useMemoryStore()
+  useSessionStore().transport = null
+  expect(() => memory.saveMemory('project', 'note', 'draft')).toThrow('Not connected')
+  expect(() => memory.deleteMemory('project', 'note')).toThrow('Not connected')
+})
+
 it('keeps a rejected note draft open and applies a confirmed deletion to its project', async () => {
   const remove = vi.spyOn(useMemoryStore(), 'deleteMemory')
   const view = mountMemory()
