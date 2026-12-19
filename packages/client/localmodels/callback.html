@@ -20,11 +20,13 @@
       .light { display: none }
       .dark { display: flex }
     }
+    :root[data-scheme="dark"] .light, :root[data-scheme="light"] .dark { display: none }
+    :root[data-scheme="dark"] .dark, :root[data-scheme="light"] .light { display: flex }
     * { box-sizing: border-box }
     body {
       margin: 0; padding: 20px; min-height: 100svh; display: grid; place-items: center;
       color: var(--text); background: var(--ground);
-      font: 14px/1.5 'Cascadia Mono', 'Cascadia Code', 'JetBrains Mono', ui-monospace, monospace;
+      font: 14px/1.5 var(--font, 'Cascadia Mono', 'Cascadia Code', 'JetBrains Mono', ui-monospace, monospace);
       -webkit-font-smoothing: antialiased;
     }
     main { width: min(100%, 380px); min-width: 0; text-align: center; overflow-wrap: anywhere }
@@ -36,12 +38,29 @@
     p { margin: 0 0 24px; font-size: 13px }
     a {
       display: inline-flex; align-items: center; gap: 8px;
-      padding: 7px 14px; border: 1px solid var(--line); background: var(--surface);
+      padding: 7px 14px; border-radius: var(--control, 0); border: 1px solid var(--line); background: var(--surface);
       color: var(--strong); text-decoration: none; font-size: 13px;
     }
-    a:hover { color: var(--accent-hover); border-color: var(--accent) }
+    a:hover { color: var(--accent); border-color: var(--accent) }
     a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px }
   </style>
+  <script nonce="{{.Nonce}}">
+    const theme = new URLSearchParams({{.Theme}})
+    const root = document.documentElement
+    const scheme = theme.get('scheme')
+    if (scheme === 'light' || scheme === 'dark') {
+      root.dataset.scheme = scheme
+      root.style.colorScheme = scheme
+    }
+    for (const key of ['ground', 'surface', 'line', 'strong', 'text', 'accent']) {
+      const value = theme.get(key)
+      if (/^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(value)) root.style.setProperty('--' + key, value)
+    }
+    const radius = theme.get('control')
+    if (/^\d{1,2}(?:\.\d+)?px$/.test(radius)) root.style.setProperty('--control', radius)
+    const font = theme.get('font')
+    if (font && /^[a-z0-9 ,.'"_-]{1,256}$/i.test(font)) root.style.setProperty('--font', font)
+  </script>
 </head>
 <body>
   {{define "mark"}}

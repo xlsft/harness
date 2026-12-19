@@ -36,7 +36,7 @@ func (s *Server) ConnectChatGpt(ctx context.Context, req *connect.Request[agentv
 	if p.Disabled() {
 		return localErr(localmodels.ErrDisabledByPolicy)
 	}
-	if err := p.WithCallbackBranding(s.subscriptionBranding).Connect(ctx, func(url string) error { return stream.Send(&agentv1.ConnectChatGptResponse{AuthorizationUrl: url}) }); err != nil {
+	if err := p.WithCallbackBranding(s.subscriptionBranding, req.Header().Get("X-Harness-Theme")).Connect(ctx, func(url string) error { return stream.Send(&agentv1.ConnectChatGptResponse{AuthorizationUrl: url}) }); err != nil {
 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("unable to connect ChatGPT"))
 	}
 	return stream.Send(&agentv1.ConnectChatGptResponse{Connected: true})
@@ -79,7 +79,7 @@ func (s *Server) ListSubscriptions(ctx context.Context, req *connect.Request[age
 // ConnectSubscription accepts an explicit personal key or opens a browser for OAuth.
 func (s *Server) ConnectSubscription(ctx context.Context, req *connect.Request[agentv1.ConnectSubscriptionRequest], stream *connect.ServerStream[agentv1.ConnectSubscriptionResponse]) error {
 	p := s.localSubscription(ctx, req.Peer().Addr)
-	err := p.WithCallbackBranding(s.subscriptionBranding).ConnectPlan(ctx, req.Msg.ProviderId, req.Msg.ApiKey, func(url string) error {
+	err := p.WithCallbackBranding(s.subscriptionBranding, req.Header().Get("X-Harness-Theme")).ConnectPlan(ctx, req.Msg.ProviderId, req.Msg.ApiKey, func(url string) error {
 		return stream.Send(&agentv1.ConnectSubscriptionResponse{AuthorizationUrl: url})
 	})
 	if errors.Is(err, localmodels.ErrDisabledByPolicy) {

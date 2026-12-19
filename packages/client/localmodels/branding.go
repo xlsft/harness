@@ -9,13 +9,16 @@ import (
 	authv1 "github.com/xlsft/harness/packages/client/gen/harness/auth/v1"
 )
 
-// WithCallbackBranding scopes the server identity loader to one connection attempt.
-func (p *Subscription) WithCallbackBranding(load func(context.Context) *authv1.ServerBranding) *Subscription {
+// WithCallbackBranding scopes the server identity and UI theme to one connection attempt.
+func (p *Subscription) WithCallbackBranding(load func(context.Context) *authv1.ServerBranding, theme string) *Subscription {
 	if p == nil {
 		return nil
 	}
 	child := *p
 	child.branding = load
+	if len(theme) <= 2048 {
+		child.theme = theme
+	}
 	return &child
 }
 

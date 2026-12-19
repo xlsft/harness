@@ -4,6 +4,8 @@ import type { PresetView, ProviderDraft } from '~/lib/providers/types'
 import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import { useAppearance } from '~/composables/settings/useAppearance'
+import { resolvePageTheme } from '~/themes/page'
 import { useSessionClient } from '~/lib/session/client'
 import { openExternal } from '~~/modules/platform/desktop'
 
@@ -15,6 +17,7 @@ const PLAN_ENDPOINTS = new Map([
 
 /** Manage subscription connections on the connected device and resolve server key destinations. */
 export const useSubscriptionStore = defineStore('subscription', () => {
+  const { theme } = useAppearance()
   const { client, session } = useSessionClient()
 
   const revision = ref<number>(0)
@@ -27,6 +30,10 @@ export const useSubscriptionStore = defineStore('subscription', () => {
   async function refresh() {
     revision.value++
     await session.refreshModels({ reconcile: false })
+  }
+
+  function callbackHeaders() {
+    return { 'X-Harness-Theme': resolvePageTheme(theme.value).toString() }
   }
 
   async function openAuthorization(url: URL, fallback?: (url: string) => void) {
@@ -50,7 +57,7 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     },
     async add(request: MessageInitShape<typeof ConnectSubscriptionRequestSchema>, signal: AbortSignal, fallback?: (url: string) => void) {
       const source = client()
-      for await (const event of source.rpc(AgentService).connectSubscription(request, { signal })) {
+      for await (const event of source.rpc(AgentService).connectSubscription(request, { signal, headers: request.apiKey === undefined ? callbackHeaders() : undefined })) {
         if (signal.aborted || source !== session.transport) return
         if (event.connected) {
           await refresh()
@@ -73,7 +80,7 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     async connect(signal: AbortSignal, fallback?: (url: string) => void) {
       const source = client()
       unconfirmed.value = undefined
-      for await (const event of source.rpc(AgentService).connectChatGpt({}, { signal })) {
+      for await (const event of source.rpc(AgentService).connectChatGpt({}, { signal, headers: callbackHeaders() })) {
         if (signal.aborted || source !== session.transport) return
         if (event.connected) {
           await refresh()

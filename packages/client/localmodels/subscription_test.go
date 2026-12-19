@@ -133,7 +133,7 @@ data: {"type":"response.completed","response":{"usage":{"input_tokens":15,"input
 	const logo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 	branded := p.WithCallbackBranding(func(context.Context) *authv1.ServerBranding {
 		return &authv1.ServerBranding{Name: "A & B", LightLongLogo: logo, DarkShortLogo: logo, LogoHeight: 22}
-	})
+	}, "scheme=light&accent=%23abcdef")
 	err = branded.Connect(ctx, func(raw string) error {
 		u, err := url.Parse(raw)
 		if err != nil {
@@ -167,7 +167,7 @@ data: {"type":"response.completed","response":{"usage":{"input_tokens":15,"input
 				if res.Header.Get("Content-Type") != "text/html; charset=utf-8" || res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Referrer-Policy") != "no-referrer" {
 					t.Fatal("missing callback page protections")
 				}
-				if !strings.Contains(res.Header.Get("Content-Security-Policy"), "img-src data:") || strings.Count(html.UnescapeString(page), logo) != 2 {
+				if !strings.Contains(res.Header.Get("Content-Security-Policy"), "img-src data:") || strings.Count(html.UnescapeString(page), logo) != 2 || !strings.Contains(page, "accent=%23abcdef") {
 					t.Fatal("expected inline logos for both color schemes")
 				}
 				for _, part := range []string{`alt="A &amp; B"`, "height: 22px", `href="harness://focus"`, "history.replaceState", "document.getElementById('open').click()", "</html>"} {

@@ -75,9 +75,10 @@ func (p *Subscription) browserGrant(ctx context.Context, expectedIssuer, endpoin
 		var page strings.Builder
 		if err := callbackPage.Execute(&page, struct {
 			callbackBrand
+			Theme    string
 			Nonce    string
 			Declined bool
-		}{brand(), pageNonce, denied(q, expectedIssuer)}); err != nil {
+		}{brand(), p.theme, pageNonce, denied(q, expectedIssuer)}); err != nil {
 			http.Error(w, "Return to Harness", http.StatusInternalServerError)
 		} else {
 			// The receiver closes the listener immediately, so finish the response before sending the grant.

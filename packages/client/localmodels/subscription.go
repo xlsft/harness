@@ -29,6 +29,7 @@ var reconnect = &llm.APIError{Type: "authentication", Message: "Reconnect ChatGP
 
 // Subscription belongs to one Harness identity on one installation.
 type Subscription struct {
+	theme    string
 	branding func(context.Context) *authv1.ServerBranding
 	path     string
 	provider string
