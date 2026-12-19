@@ -719,6 +719,7 @@
   "Could not update the ChatGPT connection. Check your plan permissions and try again.",
   "Could not update the group",
   "Could not update the session",
+  "Could not verify your account. Try exporting again.",
   "Counting…",
   "CPUs",
   "Create",

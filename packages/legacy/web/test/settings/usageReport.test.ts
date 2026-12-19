@@ -16,10 +16,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function setup(getMyUsage: () => Promise<unknown>, getUsage?: () => Promise<unknown>, load = async () => {}, exportUsage = vi.fn()) {
+async function setup(getMyUsage: () => Promise<unknown>, getUsage?: () => Promise<unknown>, load = async () => {}, exportUsage = vi.fn(),
+  account = { profile: { id: 'self' }, load: async () => {} }, connection = { version: 1 }) {
   const globals = {
     tt, ref, watch, computed, onMounted,
-    useAccountStore: () => ({ me: async () => ({ user: { id: 'self' } }) }),
+    useAccountStore: () => account,
+    useConnectionStore: () => connection,
     useEnterpriseStore: () => ({ connected: true, exportUsage }),
     useUsageStore: () => ({ getMyUsage, getUsage }),
     useAccess: () => ({ load, can: () => !!getUsage })
@@ -184,5 +186,44 @@ it('retains a failed export notice across report refreshes and replaces it on re
   await flushPromises()
   expect(wrapper.find('[role=alert]').exists()).toBe(false)
   expect(wrapper.get('[role=status]').text()).toContain('newest 25 records')
+  wrapper.unmount()
+})
+
+it('never broadens Only me when identity is missing and reuses a verified profile on retry', async () => {
+  const account = { profile: { id: '' }, load: vi.fn() }
+  const api = new MockUsageApi(true)
+  const exportUsage = vi.fn().mockResolvedValue({ csv: new Uint8Array() })
+  const wrapper = await setup(() => api.getMyUsage(), undefined, undefined, exportUsage, account)
+  await wrapper.get('button').trigger('click')
+  await flushPromises()
+  expect(exportUsage).not.toHaveBeenCalled()
+  expect(wrapper.text()).toContain('Could not verify your account')
+  account.profile.id = 'verified'
+  await wrapper.get('button').trigger('click')
+  await flushPromises()
+  expect(account.load).toHaveBeenCalledOnce()
+  expect(exportUsage).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ userId: 'verified' }))
+  wrapper.unmount()
+})
+
+it('drops exports when the connection changes before dispatch or download', async () => {
+  const connection = { version: 1 }
+  const api = new MockUsageApi(true)
+  const account = { profile: { id: '' }, load: async () => {
+    connection.version++
+    account.profile.id = 'next'
+  } }
+  const exportUsage = vi.fn(async () => {
+    connection.version++
+    return { csv: new Uint8Array() }
+  })
+  const wrapper = await setup(() => api.getMyUsage(), undefined, undefined, exportUsage, account, connection)
+  await wrapper.get('button').trigger('click')
+  await flushPromises()
+  expect(exportUsage).not.toHaveBeenCalled()
+  await wrapper.get('button').trigger('click')
+  await flushPromises()
+  expect(exportUsage).toHaveBeenCalledOnce()
+  expect(downloadCsv).not.toHaveBeenCalled()
   wrapper.unmount()
 })
