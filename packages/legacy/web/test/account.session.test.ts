@@ -86,7 +86,7 @@ it('remembers only the first destination while logout is in flight and permits r
   expect(menu.state.value.error).toBe('offline')
   expect(reload).not.toHaveBeenCalled()
   expect(takeAutoSignIn()).toBe(false)
-  expect(signInServer.read()).toBe('https://original.example.org')
+  expect(signInServer.read()).toBe('https://two.example.org')
   await menu.switchTo('retry.example.org')
   expect(signInServer.read()).toBe('https://retry.example.org')
   expect(takeAutoSignIn()).toBe(true)

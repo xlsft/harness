@@ -54,7 +54,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Worktree retry** — Keep the draft on creation failure and offer an explicit in-place action. Reading attachments never changes checkout and navigation retries use the existing session.
 - [x] **Testing edited credentials** — Clear typed credentials on address edits and require a fresh secret before testing or saving. Borrowed, OAuth and VCS sign-ins require a separate connection for a changed address.
 - [x] **Web sign-out failure** — HTTP and network failures leave the console open with an alert and a retry action. Covered by webConsole.test.ts.
-- [x] **Interrupted desktop server switch** — Failed logout cancels the pending automatic sign-in and restores the previous address unless another target has superseded it. Covered by account.session.test.ts.
+- [x] **Interrupted desktop server switch** — Failed logout cancels the pending automatic sign-in and keeps the newly selected address for manual login. Covered by account.session.test.ts.
 - [ ] **Plugin action during navigation** — Start a plugin update and select a different item in [Extensions](../../packages/legacy/web/app/composables/extensions/usePluginActions.ts). Completion can reopen the previous item with its status message. Decide where to display completion after navigation.
 - [x] **Pending mention lookup** — Enter immediately sends the literal text while suggestions are loading. Covered by composerSuggestion.test.ts.
 - [ ] **Editor text and stored drafts** — An editor append can arrive before the [composer](../../packages/legacy/web/app/components/composer/Frame.vue) restores a saved draft. Restoration can replace the incoming text. Decide how to combine them and position the cursor.

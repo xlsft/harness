@@ -79,13 +79,12 @@ export function useAccountSwitcher(open: Ref<boolean>) {
       const target = url.trim().replace(/\/+$/, '')
       if (!target || state.value.pending) return
       state.value = { pending: true }
-      const previous = signInServer.read()
       signInServer.remember(target, { autoSignIn: true })
       const destination = signInServer.read()
       try {
         await current.signOut()
       } catch (cause) {
-        if (signInServer.read() === destination && takeAutoSignIn()) signInServer.remember(previous)
+        if (signInServer.read() === destination) takeAutoSignIn()
         state.value = { error: errorText(cause) }
       }
     }
