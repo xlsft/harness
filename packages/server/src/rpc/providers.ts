@@ -39,6 +39,7 @@ import {
   type ModelEntry,
   type ModelPricing,
   type Slots,
+  forgetModelNegotiations,
 } from "../services/models.ts";
 import { BUILTIN_SEARCH_ID, PRESETS, PROTOCOLS } from "../services/presets.ts";
 import { getSearchSettings, setMySearch, setSearchDefault, testSearchProvider, type SearchSettings } from "../search/resolve.ts";
@@ -298,7 +299,8 @@ export function registerProviderService(router: ConnectRouter): void {
 
     deleteProvider: guard(async (req, ctx: HandlerContext) => {
       const user = await principal(ctx);
-      await deleteProvider(req.id, await writableOwner(req.id, user));
+      await deleteProvider(req.id, await writableOwner(req.id, user), req);
+      if (req.resolution.case) forgetModelNegotiations(req.confirmedModelIds);
       await invalidateProviderDiscovery(req.id);
       return {};
     }),

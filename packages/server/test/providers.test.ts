@@ -576,3 +576,28 @@ describe("capabilities of added models", () => {
     expect((await getDisabledFeatures("router-think")).size).toBe(0);
   });
 });
+
+it("moves or deletes only the global models confirmed by an administrator", async () => {
+  const source = "review-source";
+  const target = "review-target";
+  const api = admin.providers;
+  for (const id of [source, target]) {
+    await api.createProvider({ scope: ProviderScope.GLOBAL, id, type: "anthropic", baseUrl: PUBLIC_URL, apiKey: GLOBAL_KEY });
+  }
+  const confirmedModelIds = ["review-first", "review-second"];
+  for (const id of confirmedModelIds) await api.addModel({ providerId: source, id, upstreamModel: id });
+  const move = { case: "moveModelsTo" as const, value: target };
+  const remove = { case: "deleteModels" as const, value: true };
+  await expect(api.deleteProvider({ id: source })).rejects.toThrow("used by model");
+  await expect(api.deleteProvider({ id: source, confirmedModelIds: [confirmedModelIds[0]!], resolution: remove })).rejects.toThrow("changed");
+  await expect(api.deleteProvider({ id: source, confirmedModelIds, resolution: { ...move, value: source } })).rejects.toThrow();
+  await expect(api.deleteProvider({ id: source, confirmedModelIds, resolution: { ...move, value: aliceProvider } })).rejects.toThrow();
+  await expect(alice.providers.deleteProvider({ id: source, confirmedModelIds, resolution: remove })).rejects.toThrow();
+  const read = async (id: string) => (await api.listProviders({})).providers.find((row) => row.id === id);
+  expect((await read(source))?.models.map((m) => m.id).sort()).toEqual(confirmedModelIds);
+  await api.deleteProvider({ id: source, confirmedModelIds, resolution: move });
+  expect(await read(source)).toBeUndefined();
+  expect((await read(target))?.models.map((m) => m.id).sort()).toEqual(confirmedModelIds);
+  await api.deleteProvider({ id: target, confirmedModelIds, resolution: remove });
+  expect(await read(target)).toBeUndefined();
+});

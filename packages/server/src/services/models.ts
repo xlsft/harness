@@ -704,6 +704,11 @@ export async function setSlots(input: Slots) {
 
 const negotiationCache = new Map<string, Set<string>>();
 
+/** @param ids Model IDs removed or moved in a committed provider transaction. */
+export function forgetModelNegotiations(ids: string[]) {
+  for (const id of ids) negotiationCache.delete(id);
+}
+
 export async function getDisabledFeatures(modelId: string): Promise<Set<string>> {
   const hit = negotiationCache.get(modelId);
   if (hit) return hit;

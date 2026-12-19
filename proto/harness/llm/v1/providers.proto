@@ -371,6 +371,13 @@ message UpdateProviderResponse {
 
 message DeleteProviderRequest {
   string id = 1;
+  // Exact set reviewed by the administrator. A changed set cancels the entire operation.
+  repeated string confirmed_model_ids = 2;
+  // Global providers with linked models require an explicit disposition.
+  oneof resolution {
+    string move_models_to = 3;
+    bool delete_models = 4;
+  }
 }
 
 message DeleteProviderResponse {}

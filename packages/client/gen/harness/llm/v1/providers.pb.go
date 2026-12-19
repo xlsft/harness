@@ -1964,8 +1964,17 @@ func (x *UpdateProviderResponse) GetProvider() *Provider {
 }
 
 type DeleteProviderRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Exact set reviewed by the administrator. A changed set cancels the entire operation.
+	ConfirmedModelIds []string `protobuf:"bytes,2,rep,name=confirmed_model_ids,json=confirmedModelIds,proto3" json:"confirmed_model_ids,omitempty"`
+	// Global providers with linked models require an explicit disposition.
+	//
+	// Types that are valid to be assigned to Resolution:
+	//
+	//	*DeleteProviderRequest_MoveModelsTo
+	//	*DeleteProviderRequest_DeleteModels
+	Resolution    isDeleteProviderRequest_Resolution `protobuf_oneof:"resolution"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2006,6 +2015,54 @@ func (x *DeleteProviderRequest) GetId() string {
 	}
 	return ""
 }
+
+func (x *DeleteProviderRequest) GetConfirmedModelIds() []string {
+	if x != nil {
+		return x.ConfirmedModelIds
+	}
+	return nil
+}
+
+func (x *DeleteProviderRequest) GetResolution() isDeleteProviderRequest_Resolution {
+	if x != nil {
+		return x.Resolution
+	}
+	return nil
+}
+
+func (x *DeleteProviderRequest) GetMoveModelsTo() string {
+	if x != nil {
+		if x, ok := x.Resolution.(*DeleteProviderRequest_MoveModelsTo); ok {
+			return x.MoveModelsTo
+		}
+	}
+	return ""
+}
+
+func (x *DeleteProviderRequest) GetDeleteModels() bool {
+	if x != nil {
+		if x, ok := x.Resolution.(*DeleteProviderRequest_DeleteModels); ok {
+			return x.DeleteModels
+		}
+	}
+	return false
+}
+
+type isDeleteProviderRequest_Resolution interface {
+	isDeleteProviderRequest_Resolution()
+}
+
+type DeleteProviderRequest_MoveModelsTo struct {
+	MoveModelsTo string `protobuf:"bytes,3,opt,name=move_models_to,json=moveModelsTo,proto3,oneof"`
+}
+
+type DeleteProviderRequest_DeleteModels struct {
+	DeleteModels bool `protobuf:"varint,4,opt,name=delete_models,json=deleteModels,proto3,oneof"`
+}
+
+func (*DeleteProviderRequest_MoveModelsTo) isDeleteProviderRequest_Resolution() {}
+
+func (*DeleteProviderRequest_DeleteModels) isDeleteProviderRequest_Resolution() {}
 
 type DeleteProviderResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -4543,9 +4600,14 @@ const file_harness_llm_v1_providers_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"N\n" +
 	"\x16UpdateProviderResponse\x124\n" +
-	"\bprovider\x18\x01 \x01(\v2\x18.harness.llm.v1.ProviderR\bprovider\"'\n" +
+	"\bprovider\x18\x01 \x01(\v2\x18.harness.llm.v1.ProviderR\bprovider\"\xb4\x01\n" +
 	"\x15DeleteProviderRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x18\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12.\n" +
+	"\x13confirmed_model_ids\x18\x02 \x03(\tR\x11confirmedModelIds\x12&\n" +
+	"\x0emove_models_to\x18\x03 \x01(\tH\x00R\fmoveModelsTo\x12%\n" +
+	"\rdelete_models\x18\x04 \x01(\bH\x00R\fdeleteModelsB\f\n" +
+	"\n" +
+	"resolution\"\x18\n" +
 	"\x16DeleteProviderResponse\"n\n" +
 	"\x1cAddProviderCredentialRequest\x12\x1f\n" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
@@ -4955,6 +5017,10 @@ func file_harness_llm_v1_providers_proto_init() {
 	file_harness_llm_v1_gateway_proto_init()
 	file_harness_llm_v1_providers_proto_msgTypes[2].OneofWrappers = []any{}
 	file_harness_llm_v1_providers_proto_msgTypes[17].OneofWrappers = []any{}
+	file_harness_llm_v1_providers_proto_msgTypes[22].OneofWrappers = []any{
+		(*DeleteProviderRequest_MoveModelsTo)(nil),
+		(*DeleteProviderRequest_DeleteModels)(nil),
+	}
 	file_harness_llm_v1_providers_proto_msgTypes[25].OneofWrappers = []any{}
 	file_harness_llm_v1_providers_proto_msgTypes[35].OneofWrappers = []any{}
 	file_harness_llm_v1_providers_proto_msgTypes[37].OneofWrappers = []any{}
