@@ -114,16 +114,18 @@ export const EFFORT_LABEL: Record<EffortName, string> = { low: 'Low', medium: 'M
 /** A labeled level supplied by Harness or by the active agent. */
 export type EffortLevel = UiLevel
 
-export const EFFORTS: EffortName[] = ['low', 'medium', 'high']
 export const ALL_EFFORTS: EffortName[] = ['low', 'medium', 'high', 'xhigh', 'max']
 
 export function harnessEffortLevels(names: EffortName[]): EffortLevel[] {
   return names.map(id => ({ id, label: EFFORT_LABEL[id] }))
 }
 
-/** The effort levels a model offers; an older client without capabilities gets the basic three. */
+/**
+ * @param m Current catalog entry, if loaded.
+ * @returns Only levels advertised for this model.
+ */
 export function modelEfforts(m?: { efforts?: EffortName[] }): EffortName[] {
-  return m?.efforts ?? EFFORTS
+  return m?.efforts ?? []
 }
 
 /** `e` if the model offers it, else its nearest level; undefined for a model without effort. */
