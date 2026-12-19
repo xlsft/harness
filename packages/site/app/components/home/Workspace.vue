@@ -49,30 +49,7 @@ const state = ref<{ panel: typeof panels[number]['id'] }>({ panel: 'artifact' })
             </p>
             <HomeArtifact />
           </template>
-          <template v-else-if="panel.id === 'session'">
-            <h3 class="demo-title">{{ tt('A workspace for every task.') }}</h3>
-            <p class="text-zinc-300">{{ tt('Run tasks in parallel on your own servers. Each session gets a separate container and its own Git branch.') }}</p>
-            <ul class="divide-y divide-zinc-700">
-              <li
-                v-for="session in [
-                  { branch: 'checkout-api', task: tt('Profile the checkout API') },
-                  { branch: 'query-plans', task: tt('Compare query plans') },
-                  { branch: 'mobile-tests', task: tt('Run mobile checkout tests') }
-                ]"
-                :key="session.branch"
-                class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3"
-              >
-                <span class="flex items-center gap-3">
-                  <UIcon name="i-lucide-cloud" class="shrink-0 text-blue-300" />
-                  {{ session.task }}
-                </span>
-                <span class="flex items-center gap-2 text-sm text-zinc-400">
-                  <UIcon name="i-lucide-git-branch" />
-                  harness/{{ session.branch }}
-                </span>
-              </li>
-            </ul>
-          </template>
+          <HomeCloud v-else-if="panel.id === 'session'" />
           <template v-else-if="panel.id === 'remote'">
             <h3 class="demo-title">{{ tt('One session, two devices.') }}</h3>
             <p class="text-zinc-300">{{ tt('Check progress or give new instructions from another device while your agent stays on the original machine.') }}</p>
