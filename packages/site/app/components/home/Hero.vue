@@ -6,8 +6,9 @@ const model = useModelStore()
 </script>
 
 <template>
-  <section class="gutter pt-18 pb-12 lg:pt-20 lg:pb-16">
+  <section class="gutter relative pt-18 pb-12 lg:pt-20 lg:pb-16">
     <div class="word relative" :data-model="model.state.index">
+      <img src="/mascot-cat.svg" alt="" width="240" height="136" draggable="false" class="pointer-events-none absolute bottom-[72%] left-[49%] z-10 hidden w-[10%] -translate-x-1/2 lg:block">
       <h1 class="sr-only">Harness</h1>
       <svg aria-hidden="true" viewBox="0 0 1200 290" class="block w-full overflow-visible" fill="currentColor">
         <text x="-7" y="265" textLength="1200" lengthAdjust="spacingAndGlyphs">harness</text>
@@ -41,5 +42,6 @@ const model = useModelStore()
         <HomeDownload />
       </div>
     </div>
+    <img src="/mascot-cat.svg" alt="" width="240" height="136" draggable="false" class="pointer-events-none absolute right-6 bottom-0 w-20 lg:hidden">
   </section>
 </template>
