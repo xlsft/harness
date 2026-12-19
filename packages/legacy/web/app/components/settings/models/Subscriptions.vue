@@ -4,7 +4,7 @@ import { useSubscriptionStore } from '~/stores/subscription.store'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
-const emit = defineEmits<{ copilot: [] }>()
+const emit = defineEmits<{ copilot: [], edit: [plan: SubscriptionProvider] }>()
 const subscription = useSubscriptionStore()
 const connection = useConnectionStore()
 const { run, error } = useSettingsAction()
@@ -169,6 +169,7 @@ onScopeDispose(() => {
         :key="plan.id"
         :plan="plan"
         @changed="methods.list"
+        @edit="emit('edit', plan)"
       />
       <SettingsProviderEntry
         v-if="methods.matches(tt('GitHub Copilot'))"

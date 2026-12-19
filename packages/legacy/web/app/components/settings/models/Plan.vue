@@ -1,34 +1,24 @@
 <script setup lang="ts">
-import type { MessageInitShape } from '@bufbuild/protobuf'
-import type { ConnectSubscriptionRequestSchema, SubscriptionProvider } from '~/gen/harness/agent/v1/localmodels_pb'
+import { PLAN_LOGOS } from '~/lib/providers/subscriptions'
+import type { SubscriptionProvider } from '~/gen/harness/agent/v1/localmodels_pb'
 import { useSubscriptionStore } from '~/stores/subscription.store'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 const props = defineProps<{ plan: SubscriptionProvider }>()
-const emit = defineEmits<{ changed: [] }>()
+const emit = defineEmits<{ changed: [], edit: [] }>()
 const subscription = useSubscriptionStore()
 const { run, error } = useSettingsAction()
-const request = ref<MessageInitShape<typeof ConnectSubscriptionRequestSchema>>({ providerId: props.plan.id })
-const PLAN_LOGOS: Record<string, string> = {
-  'kimi-code': 'kimi',
-  'kimi-code-global': 'kimi',
-  'zai-coding': 'zai',
-  'huggingface': 'huggingface',
-  'minimax-plan': 'minimax',
-  'ollama-cloud': 'ollama'
-}
-const state = ref<{ editing?: boolean, pending?: boolean, authorization?: string }>({})
+const state = ref<{ pending?: boolean, authorization?: string }>({})
 let active: AbortController | undefined
 
 const methods = {
   select() {
-    if (!props.plan.connected && (state.value.pending || state.value.editing)) return methods.cancel()
+    if (!props.plan.connected && state.value.pending) return methods.cancel()
     if (props.plan.connected || props.plan.oauth) return methods.submit()
-    state.value.editing = true
+    emit('edit')
   },
   cancel() {
     active?.abort()
-    request.value.apiKey = undefined
     state.value = {}
     error.value = ''
   },
@@ -39,7 +29,7 @@ const methods = {
     state.value.pending = true
     const success = await run(async () => {
       if (props.plan.connected) return subscription.remove(props.plan.id, signal)
-      await subscription.add({ ...request.value }, signal, (url) => {
+      await subscription.add({ providerId: props.plan.id }, signal, (url) => {
         if (!signal.aborted) state.value.authorization = url
       })
     })
@@ -64,7 +54,7 @@ onScopeDispose(methods.cancel)
       @click="methods.select"
     >
       <template #description>
-        <template v-if="state.pending && plan.oauth && !state.editing && !plan.connected">
+        <template v-if="state.pending && plan.oauth && !plan.connected">
           {{ tt('Finish signing in on this device in your browser.') }}
         </template>
         <template v-else-if="plan.connected">
@@ -80,49 +70,21 @@ onScopeDispose(methods.cancel)
       <span v-if="plan.connected">
         {{ state.pending ? tt('Disconnecting…') : tt('Disconnect') }}
       </span>
-      <span v-else-if="state.pending || state.editing">
+      <span v-else-if="state.pending">
         {{ tt('Cancel') }}
       </span>
     </SettingsProviderEntry>
-    <div
-      v-if="state.editing"
-      class="space-y-2 p-2"
-    >
-      <p>{{ plan.id === 'minimax-plan' ? tt('Use your Token Plan key starting with sk-cp.') : tt('Personal key · This device only') }}</p>
-      <label class="flex flex-col gap-1">
-        {{ tt('Personal API key') }}
-        <UiInput
-          v-model="request.apiKey"
-          type="password"
-          autocomplete="off"
-          :disabled="!!state.pending"
-        />
-      </label>
-      <div class="flex items-center justify-between gap-2">
-        <AppExternalLink :href="plan.keyUrl">
-          {{ tt('Get a key') }}
-        </AppExternalLink>
-        <UiButton
-          size="md"
-          variant="primary"
-          :disabled="!request.apiKey?.trim() || !!state.pending"
-          @click="methods.submit"
-        >
-          {{ state.pending ? tt('Connecting…') : tt('Connect') }}
-        </UiButton>
-      </div>
-    </div>
     <AppExternalLink
-      v-else-if="state.authorization"
+      v-if="state.authorization"
       :href="state.authorization"
     >
       {{ tt('Open sign-in page') }}
     </AppExternalLink>
     <SettingsProviderEntry
-      v-if="plan.oauth && !plan.disabled && !plan.connected && !state.editing && (state.pending || error)"
+      v-if="plan.oauth && !plan.disabled && !plan.connected && (state.pending || error)"
       :name="tt('Use a token instead')"
       :logo="PLAN_LOGOS[plan.id]"
-      @click="methods.cancel(); state.editing = true"
+      @click="methods.cancel(); emit('edit')"
     />
     <p
       v-if="error && !state.pending"

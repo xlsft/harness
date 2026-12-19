@@ -3,6 +3,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import SettingsProviderGroup from '~/components/settings/provider/Group.vue'
+import SettingsProviderForm from '~/components/settings/provider/Form.vue'
+import SettingsProviderField from '~/components/settings/provider/Field.vue'
+import SettingsModelsPlanKey from '~/components/settings/models/PlanKey.vue'
+import UiToggle from '~~/modules/ui/components/form/toggle/Toggle.vue'
+import { useProvidersStore } from '~/stores/providers.store'
 import SettingsModelsSubscriptions from '~/components/settings/models/Subscriptions.vue'
 import SettingsModelsPlan from '~/components/settings/models/Plan.vue'
 import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
@@ -20,18 +26,30 @@ it('connects and removes a device key, clears the draft and offers the ACP path'
   for (const [name, value] of Object.entries({ tt, computed, ref, watch, onScopeDispose })) vi.stubGlobal(name, value)
   const pinia = createPinia()
   useSessionStore(pinia).transport = new MockTransport({ tick: 0 })
-  const wrapper = mount(SettingsModelsSubscriptions, {
+  const store = useProvidersStore(pinia)
+  vi.stubGlobal('useProvidersStore', () => store)
+  const create = vi.spyOn(store, 'create').mockRejectedValue(new Error('offline'))
+  const wrapper = mount(SettingsProviderGroup, {
+    props: {
+      device: true, group: 'llm', providers: [], canManageGlobal: false, customDescription: '', refresh: vi.fn(),
+      presets: [{
+        id: 'kimi-code-global', group: 'llm', type: 'anthropic', name: 'Kimi Code', description: '', icon: 'kimi',
+        local: false, docsUrl: '', keyUrl: '', baseUrl: '', defaultModels: [], billing: 'plan', discoversModels: false, fields: []
+      }]
+    },
     attachTo: document.body,
     global: {
       plugins: [pinia],
       mocks: { tt },
-      components: { SettingsProviderEntry, SettingsProviderFilter, SettingsModelsPlan, UiMonogram, UiButton, UiInput },
-      stubs: { UiIconButton: true, UiIcon: true, AppExternalLink: true, SettingsLoader: true }
+      components: { SettingsModelsSubscriptions, SettingsProviderForm, SettingsProviderField, SettingsModelsPlanKey, UiToggle, SettingsProviderEntry, SettingsProviderFilter, SettingsModelsPlan, UiMonogram, UiButton, UiInput },
+      stubs: { UiTabs: true, UiModal: { template: '<div role="dialog"><slot /></div>' }, SettingsModelsAcp: true, UiTextarea: true, UiIconButton: true, UiIcon: true, AppExternalLink: true, SettingsLoader: true }
     }
   })
+  await wrapper.get('button').trigger('click')
+  wrapper.getComponent({ name: 'UiTabs' }).vm.$emit('update:modelValue', 'subscriptions')
   await flushPromises()
   const entry = (name: string) => wrapper.findAllComponents(SettingsProviderEntry).find(item => item.props('name') === name)!
-  expect(wrapper.findAllComponents(UiButton)).toHaveLength(0)
+  expect(wrapper.getComponent(SettingsModelsSubscriptions).findAllComponents(UiButton)).toHaveLength(0)
   expect(entry('huggingface').text()).toContain('Usage beyond included credits may cost extra.')
   for (const item of wrapper.findAllComponents(SettingsProviderEntry)) {
     expect(item.getComponent(UiMonogram).find('img, [style*="mask"]').exists()).toBe(true)
@@ -51,22 +69,36 @@ it('connects and removes a device key, clears the draft and offers the ACP path'
   expect(row.isVisible()).toBe(true)
   await row.trigger('click')
   const key = () => wrapper.get<HTMLInputElement>('input[type=password]')
+  expect(wrapper.find('[role=switch]').exists()).toBe(false)
+  expect(wrapper.find('input[type=search]').exists()).toBe(false)
   await key().setValue('test')
-  await row.trigger('click')
-  await row.trigger('click')
+  await wrapper.get('form button[type=button]').trigger('click')
+  await flushPromises()
+  await entry('kimi-code-global').trigger('click')
   expect(key().element.value).toBe('')
   await key().setValue('personal-test')
-  await wrapper.getComponent(UiButton).trigger('click')
+  await wrapper.get('form').trigger('submit')
   await flushPromises()
+  expect(create).not.toHaveBeenCalled()
   expect(wrapper.find('input[type=password]').exists()).toBe(false)
-  expect(row.text()).toContain('Disconnect')
-  await row.trigger('click')
+  expect(entry('kimi-code-global').text()).toContain('Disconnect')
+  await entry('kimi-code-global').trigger('click')
   await flushPromises()
-  expect(row.text()).not.toContain('Disconnect')
-  await filter.setValue('unknown')
+  expect(entry('kimi-code-global').text()).not.toContain('Disconnect')
+  await wrapper.setProps({ canManageGlobal: true })
+  await entry('kimi-code-global').trigger('click')
+  expect(wrapper.get('[role=switch]').attributes('aria-checked')).toBe('false')
+  await wrapper.get('[role=switch]').trigger('click')
+  await key().setValue('server-test')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(create).toHaveBeenCalledExactlyOnceWith({ scope: 'global', presetId: 'kimi-code-global', apiKey: 'server-test' })
+  await wrapper.get('ui-icon-button-stub[icon=arrow-left]').trigger('click')
+  await flushPromises()
+  await wrapper.get('input[type=search]').setValue('unknown')
   expect(wrapper.text()).toContain('No available providers match.')
-  await filter.setValue('')
+  await wrapper.get('input[type=search]').setValue('')
   await entry('GitHub Copilot').trigger('click')
-  expect(wrapper.emitted('copilot')).toHaveLength(1)
+  expect(wrapper.get('settings-models-acp-stub').attributes('agent-id')).toBe('github-copilot-cli')
   wrapper.unmount()
 })

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { SubscriptionProvider } from '~/gen/harness/agent/v1/localmodels_pb'
+import { PLAN_LOGOS } from '~/lib/providers/subscriptions'
 import { errorText } from '~/lib/error'
 import { requiresGlobalScope, type PresetView, type ProviderDraft, type ProviderGroupName, type ProviderView } from '~/lib/providers/types'
 
@@ -31,6 +33,8 @@ const state = ref<{
   adding?: boolean
   query?: string
   preset?: PresetView
+  plan?: SubscriptionProvider
+  shared?: boolean
   custom?: boolean
   busy?: boolean
   expanded?: string
@@ -120,16 +124,16 @@ const available = computed<PresetView[]>(() => {
       :label="tt('Add provider')"
       data-settings-controls
       class="max-h-full w-[min(560px,100%)] overflow-hidden bg-default"
-      :class="{ 'h-[min(620px,85vh)]': device && !state.preset && !state.custom }"
+      :class="{ 'h-[min(620px,85vh)]': device && !state.preset && !state.custom && !state.plan }"
       @dismiss="cancel"
     >
       <div class="dialog-head">
         <UiIconButton
-          v-if="state.preset || state.custom"
+          v-if="state.preset || state.custom || state.plan"
           icon="arrow-left"
           :label="tt('Back')"
           :disabled="state.busy"
-          @click="state = { adding: true, expanded: state.expanded, fresh: state.fresh, query: state.query }"
+          @click="state = { adding: true, tab: state.tab, expanded: state.expanded, fresh: state.fresh, query: state.query }"
         />
         <h3 class="dialog-title">
           {{ tt('Add provider') }}
@@ -150,18 +154,23 @@ const available = computed<PresetView[]>(() => {
         >
           {{ state.error }}
         </p>
-        <template v-if="state.preset || state.custom">
+        <template v-if="state.preset || state.custom || state.plan">
           <div class="flex items-center gap-3 px-5 py-4">
             <UiMonogram
-              :text="state.preset?.icon"
+              :text="state.plan ? PLAN_LOGOS[state.plan.id] : state.preset?.icon"
               :icon="state.custom ? 'plus' : 'box'"
             />
             <div class="min-w-0 flex-1">
               <h4 class="text-sm font-medium text-strong">
-                {{ state.preset?.name ?? tt('Custom provider') }}
+                {{ state.plan?.name ?? state.preset?.name ?? tt('Custom provider') }}
               </h4>
               <p class="set-desc">
-                {{ state.preset?.description ?? customDescription }}
+                <template v-if="state.plan">
+                  {{ state.shared ? tt('Share with everyone on this server') : tt('Personal key · This device only') }}
+                </template>
+                <template v-else>
+                  {{ state.preset?.description ?? customDescription }}
+                </template>
               </p>
             </div>
             <AppExternalLink
@@ -171,8 +180,19 @@ const available = computed<PresetView[]>(() => {
               {{ tt('Docs') }}
             </AppExternalLink>
           </div>
+          <SettingsModelsPlanKey
+            v-if="state.plan"
+            v-model:shared="state.shared"
+            :plan="state.plan"
+            :busy="!!state.busy"
+            :can-manage-global="canManageGlobal"
+            :presets="presets"
+            :providers="providers"
+            @create="create"
+            @cancel="state.plan = undefined; state.shared = undefined; state.error = undefined"
+          />
           <SettingsProviderConnect
-            v-if="state.preset"
+            v-else-if="state.preset"
             :preset="state.preset"
             :can-manage-global="canManageGlobal"
             :occupied="providers.find(provider => provider.presetId === state.preset?.id)?.scope"
@@ -206,6 +226,7 @@ const available = computed<PresetView[]>(() => {
           />
           <SettingsModelsSubscriptions
             v-if="device && state.tab === 'subscriptions'"
+            @edit="state.plan = $event"
             @copilot="state.agent = 'github-copilot-cli'; state.tab = 'acp'"
           />
           <SettingsModelsLocal v-else-if="device && state.tab === 'local'" />
