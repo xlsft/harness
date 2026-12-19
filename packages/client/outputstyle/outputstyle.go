@@ -1,13 +1,14 @@
 // Package outputstyle discovers output styles with Claude Code semantics.
 //
 // An output style changes how the assistant communicates (tone, verbosity,
-// teaching) without changing the tools. Styles come from three sources; on the
+// teaching) without changing the tools. Styles come from these sources; on the
 // same name a later source wins:
 //
 //  1. built-ins from the prompt bundle (PromptBundle.output_styles);
-//  2. user styles: ~/.harness/output-styles/*.md, then sync documents of kind
+//  2. synced organization presets;
+//  3. user styles: ~/.harness/output-styles/*.md, then sync documents of kind
 //     OUTPUT_STYLE in scope USER;
-//  3. project styles: <dir>/.harness/output-styles/*.md for the git root, then
+//  4. project styles: <dir>/.harness/output-styles/*.md for the git root, then
 //     the cwd.
 //
 // Custom style files are markdown with optional YAML frontmatter: name
@@ -30,6 +31,7 @@ import (
 // Sources of a style.
 const (
 	SourceBuiltin = "builtin"
+	SourceOrg     = "org"
 	SourceUser    = "user"
 	SourceProject = "project"
 	SourcePlugin  = "plugin"
@@ -49,7 +51,7 @@ type Style struct {
 	// KeepCodingInstructions keeps the coding system sections (doing_tasks,
 	// tool_policy) while the style is applied to the system prompt.
 	KeepCodingInstructions bool
-	// Source is builtin, user or project.
+	// Source is builtin, org, user, project or plugin.
 	Source string
 	// Origin is the file path, "sync:<document id>" or "bundle".
 	Origin string
@@ -159,19 +161,25 @@ func Discover(o Options) *Catalog {
 				KeepCodingInstructions: b.KeepCodingInstructions, Source: SourceBuiltin, Origin: "bundle"})
 		}
 	}
-	if o.HarnessHome != "" {
-		c.addDir(filepath.Join(o.HarnessHome, "output-styles"), SourceUser)
-	}
+	var docs []*syncv1.Document
 	if o.Docs != nil && o.Docs.Synced() {
-		for _, d := range o.Docs.List(syncv1.DocumentKind_DOCUMENT_KIND_OUTPUT_STYLE) {
-			if d.GetScope() != commonv1.Scope_SCOPE_USER {
+		docs = o.Docs.List(syncv1.DocumentKind_DOCUMENT_KIND_OUTPUT_STYLE)
+	}
+	addSynced := func(scope commonv1.Scope, source string) {
+		for _, d := range docs {
+			if d.GetScope() != scope {
 				continue
 			}
 			st := Parse(d.GetContent(), d.GetKey())
-			st.Source, st.Origin = SourceUser, "sync:"+d.GetId()
+			st.Source, st.Origin = source, "sync:"+d.GetId()
 			c.add(st)
 		}
 	}
+	addSynced(commonv1.Scope_SCOPE_ORG, SourceOrg)
+	if o.HarnessHome != "" {
+		c.addDir(filepath.Join(o.HarnessHome, "output-styles"), SourceUser)
+	}
+	addSynced(commonv1.Scope_SCOPE_USER, SourceUser)
 	seen := map[string]bool{}
 	for _, d := range o.ProjectDirs {
 		if d == "" || seen[d] {

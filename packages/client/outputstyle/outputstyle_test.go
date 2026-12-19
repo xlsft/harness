@@ -148,6 +148,7 @@ func TestDiscoverSyncDocuments(t *testing.T) {
 	d := docs{synced: true, list: []*syncv1.Document{
 		{Id: "doc_1", Scope: commonv1.Scope_SCOPE_USER, Kind: syncv1.DocumentKind_DOCUMENT_KIND_OUTPUT_STYLE, Key: "Terse", Content: "---\ndescription: synced\n---\nTERSE"},
 		{Id: "doc_2", Scope: commonv1.Scope_SCOPE_ORG, Kind: syncv1.DocumentKind_DOCUMENT_KIND_OUTPUT_STYLE, Key: "Org", Content: "ORG"},
+		{Id: "shared", Scope: commonv1.Scope_SCOPE_ORG, Kind: syncv1.DocumentKind_DOCUMENT_KIND_OUTPUT_STYLE, Key: "Terse", Content: "SHARED"},
 		{Id: "doc_3", Scope: commonv1.Scope_SCOPE_USER, Kind: syncv1.DocumentKind_DOCUMENT_KIND_SKILL, Key: "skill", Content: "SKILL"},
 	}}
 	c := outputstyle.Discover(outputstyle.Options{Docs: d, HarnessHome: hh})
@@ -157,10 +158,11 @@ func TestDiscoverSyncDocuments(t *testing.T) {
 	if _, ok := c.Lookup("local"); !ok {
 		t.Fatal("~/.harness/output-styles counts after a sync too")
 	}
-	for _, n := range []string{"Org", "skill"} {
-		if _, ok := c.Lookup(n); ok {
-			t.Fatalf("%s must not be loaded", n)
-		}
+	if st, ok := c.Lookup("org"); !ok || st.Source != outputstyle.SourceOrg || st.Text != "ORG" {
+		t.Fatalf("missing server preset: %+v", st)
+	}
+	if _, ok := c.Lookup("skill"); ok {
+		t.Fatal("skill must not be loaded")
 	}
 	// An unsynced cache says nothing yet.
 	d.synced = false
