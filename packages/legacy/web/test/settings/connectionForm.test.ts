@@ -499,3 +499,27 @@ it('separates signed-in hosts from connection errors and keeps diagnostics in de
   expect(details.get('summary').text()).not.toContain('401')
   expect(details.text()).toContain('401 Unauthorized')
 })
+
+it('requires a fresh secret after changing a saved endpoint, even on keyboard submit', async () => {
+  const testConnection = vi.fn().mockResolvedValue({ ok: true })
+  const saveConnection = vi.fn()
+  const wrapper = mount(Catalog, { props: { variant: 'tracker' }, global: setup({ saveConnection, testConnection }) })
+  await flushPromises()
+  await wrapper.findAll('button').find(button => button.text() === 'Change')!.trigger('click')
+  const form = wrapper.get('form')
+  const secret = form.get<HTMLInputElement>('[type=password]')
+  await secret.setValue('for-original')
+  await form.get('[aria-label=Address]').setValue('https://other.example.org')
+  expect(secret.element.value).toBe('')
+  const test = form.findAll('button').find(button => button.text() === 'Test')!
+  await test.trigger('click')
+  await form.trigger('submit')
+  expect(testConnection).not.toHaveBeenCalled()
+  expect(saveConnection).not.toHaveBeenCalled()
+  expect(form.text()).toContain('Enter the secret again')
+  await secret.setValue('fresh')
+  await test.trigger('click')
+  expect(testConnection).toHaveBeenCalledExactlyOnceWith(scope, { draft: expect.objectContaining({
+    baseUrl: 'https://other.example.org', secret: 'fresh'
+  }) })
+})

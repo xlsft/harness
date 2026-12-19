@@ -6,7 +6,7 @@ import type { UiSelectOption } from '~~/modules/ui/types'
 const props = defineProps<ConnectionFormProps>()
 const emit = defineEmits<{ close: [] }>()
 const vcsChoices = useVcsChoices()
-const { form, knowledge, lenders, spec, save, note, testing, canTest, test } = useConnectionForm(props, () => emit('close'))
+const { form, credentialNotice, addressChanged, knowledge, lenders, spec, save, note, testing, canTest, test } = useConnectionForm(props, () => emit('close'))
 
 const label = computed<string>(() => {
   if (props.connection) return tt('Change {0}', [form.value.name])
@@ -53,6 +53,7 @@ const signInOptions = computed<UiSelectOption[]>(() => [
     <SettingsConnectionsSignIn
       v-model="form.signIn"
       :spec="spec"
+      :address-changed="addressChanged"
       :address-placeholder="form.borrow ? tt('Its own address, if not the tracker\'s (optional)') : undefined"
       :choices-for="scope === TrackerConnectionScope.ADMIN ? vcsChoices : {}"
       :hide-options="scope === TrackerConnectionScope.DEVICE ? VCS_OPTION_KEYS : []"
@@ -81,6 +82,13 @@ const signInOptions = computed<UiSelectOption[]>(() => [
       />
       {{ tt('Allow a private network address') }}
     </label>
+    <p
+      v-if="credentialNotice"
+      role="alert"
+      class="text-xs text-bad"
+    >
+      {{ credentialNotice }}
+    </p>
     <UiNotice
       v-if="save.error.value"
       variant="error"
@@ -92,7 +100,7 @@ const signInOptions = computed<UiSelectOption[]>(() => [
         size="md"
         variant="primary"
         type="submit"
-        :disabled="save.pending.value"
+        :disabled="save.pending.value || !!credentialNotice"
       >
         {{ tt('Save') }}
       </UiButton>

@@ -7,6 +7,7 @@ import {
 const props = withDefaults(defineProps<{
   spec: SignInSpec
   address?: boolean
+  addressChanged?: boolean
   choicesFor?: Record<string, OptionChoice[]>
   hideOptions?: string[]
   addressPlaceholder?: string
@@ -79,7 +80,7 @@ const fields = computed<{ field: ProviderOptionField, select: ReturnType<typeof 
         size="regular"
         type="password"
         autocomplete="new-password"
-        :placeholder="form.id ? tt('Leave empty to keep the stored one') : secretLabel"
+        :placeholder="form.id && !addressChanged ? tt('Leave empty to keep the stored one') : secretLabel"
         :aria-label="secretLabel"
         class="min-w-[200px] flex-1"
       />
