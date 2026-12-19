@@ -195,3 +195,31 @@ message DisconnectChatGptRequest {}
 message DisconnectChatGptResponse {
   bool revocation_unconfirmed = 1;
 }
+
+// Additional personal plans. The client owns the endpoint and credential store.
+message SubscriptionProvider {
+  string id = 1;
+  string name = 2;
+  string key_url = 3;
+  bool oauth = 4;
+  bool connected = 5;
+  bool disabled = 6;
+  uint32 model_count = 7;
+}
+message ListSubscriptionsRequest {}
+message ListSubscriptionsResponse {
+  repeated SubscriptionProvider providers = 1;
+}
+message ConnectSubscriptionRequest {
+  string provider_id = 1;
+  // Omit for browser authorization. Never forwarded to the Harness server.
+  optional string api_key = 2;
+}
+message ConnectSubscriptionResponse {
+  string authorization_url = 1;
+  bool connected = 2;
+}
+message DisconnectSubscriptionRequest {
+  string provider_id = 1;
+}
+message DisconnectSubscriptionResponse {}

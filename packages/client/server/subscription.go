@@ -58,3 +58,43 @@ func (s *Server) localSubscription(ctx context.Context, addr string) *localmodel
 	}
 	return s.subscription()
 }
+
+// ListSubscriptions reports available plans and local status without returning credentials.
+func (s *Server) ListSubscriptions(ctx context.Context, req *connect.Request[agentv1.ListSubscriptionsRequest]) (*connect.Response[agentv1.ListSubscriptionsResponse], error) {
+	plans, err := s.localSubscription(ctx, req.Peer().Addr).Plans()
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("cannot read subscriptions"))
+	}
+	result := &agentv1.ListSubscriptionsResponse{}
+	for _, p := range plans {
+		result.Providers = append(result.Providers, &agentv1.SubscriptionProvider{Id: p.ID, Name: p.Name, KeyUrl: p.KeyURL, Oauth: p.OAuth, Connected: p.Connected, Disabled: p.Disabled, ModelCount: uint32(p.ModelCount)})
+	}
+	return connect.NewResponse(result), nil
+}
+
+// ConnectSubscription accepts an explicit personal key or opens a browser for OAuth.
+func (s *Server) ConnectSubscription(ctx context.Context, req *connect.Request[agentv1.ConnectSubscriptionRequest], stream *connect.ServerStream[agentv1.ConnectSubscriptionResponse]) error {
+	p := s.localSubscription(ctx, req.Peer().Addr)
+	err := p.ConnectPlan(ctx, req.Msg.ProviderId, req.Msg.ApiKey, func(url string) error {
+		return stream.Send(&agentv1.ConnectSubscriptionResponse{AuthorizationUrl: url})
+	})
+	if errors.Is(err, localmodels.ErrDisabledByPolicy) {
+		return localErr(err)
+	}
+	if err != nil {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("unable to connect subscription"))
+	}
+	return stream.Send(&agentv1.ConnectSubscriptionResponse{Connected: true})
+}
+
+// DisconnectSubscription removes only this account's local registration.
+func (s *Server) DisconnectSubscription(ctx context.Context, req *connect.Request[agentv1.DisconnectSubscriptionRequest]) (*connect.Response[agentv1.DisconnectSubscriptionResponse], error) {
+	p := s.localSubscription(ctx, req.Peer().Addr)
+	if p == nil {
+		return nil, localErr(localmodels.ErrDisabledByPolicy)
+	}
+	if err := p.DisconnectPlan(ctx, req.Msg.ProviderId); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("unable to disconnect subscription"))
+	}
+	return connect.NewResponse(&agentv1.DisconnectSubscriptionResponse{}), nil
+}

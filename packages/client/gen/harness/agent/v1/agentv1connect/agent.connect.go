@@ -533,6 +533,15 @@ const (
 	// AgentServiceDisconnectChatGptProcedure is the fully-qualified name of the AgentService's
 	// DisconnectChatGpt RPC.
 	AgentServiceDisconnectChatGptProcedure = "/harness.agent.v1.AgentService/DisconnectChatGpt"
+	// AgentServiceListSubscriptionsProcedure is the fully-qualified name of the AgentService's
+	// ListSubscriptions RPC.
+	AgentServiceListSubscriptionsProcedure = "/harness.agent.v1.AgentService/ListSubscriptions"
+	// AgentServiceConnectSubscriptionProcedure is the fully-qualified name of the AgentService's
+	// ConnectSubscription RPC.
+	AgentServiceConnectSubscriptionProcedure = "/harness.agent.v1.AgentService/ConnectSubscription"
+	// AgentServiceDisconnectSubscriptionProcedure is the fully-qualified name of the AgentService's
+	// DisconnectSubscription RPC.
+	AgentServiceDisconnectSubscriptionProcedure = "/harness.agent.v1.AgentService/DisconnectSubscription"
 )
 
 // AgentServiceClient is a client for the harness.agent.v1.AgentService service.
@@ -932,6 +941,9 @@ type AgentServiceClient interface {
 	GetChatGptSubscription(context.Context, *connect.Request[v1.GetChatGptSubscriptionRequest]) (*connect.Response[v1.GetChatGptSubscriptionResponse], error)
 	ConnectChatGpt(context.Context, *connect.Request[v1.ConnectChatGptRequest]) (*connect.ServerStreamForClient[v1.ConnectChatGptResponse], error)
 	DisconnectChatGpt(context.Context, *connect.Request[v1.DisconnectChatGptRequest]) (*connect.Response[v1.DisconnectChatGptResponse], error)
+	ListSubscriptions(context.Context, *connect.Request[v1.ListSubscriptionsRequest]) (*connect.Response[v1.ListSubscriptionsResponse], error)
+	ConnectSubscription(context.Context, *connect.Request[v1.ConnectSubscriptionRequest]) (*connect.ServerStreamForClient[v1.ConnectSubscriptionResponse], error)
+	DisconnectSubscription(context.Context, *connect.Request[v1.DisconnectSubscriptionRequest]) (*connect.Response[v1.DisconnectSubscriptionResponse], error)
 }
 
 // NewAgentServiceClient constructs a client for the harness.agent.v1.AgentService service. By
@@ -1977,6 +1989,24 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("DisconnectChatGpt")),
 			connect.WithClientOptions(opts...),
 		),
+		listSubscriptions: connect.NewClient[v1.ListSubscriptionsRequest, v1.ListSubscriptionsResponse](
+			httpClient,
+			baseURL+AgentServiceListSubscriptionsProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("ListSubscriptions")),
+			connect.WithClientOptions(opts...),
+		),
+		connectSubscription: connect.NewClient[v1.ConnectSubscriptionRequest, v1.ConnectSubscriptionResponse](
+			httpClient,
+			baseURL+AgentServiceConnectSubscriptionProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("ConnectSubscription")),
+			connect.WithClientOptions(opts...),
+		),
+		disconnectSubscription: connect.NewClient[v1.DisconnectSubscriptionRequest, v1.DisconnectSubscriptionResponse](
+			httpClient,
+			baseURL+AgentServiceDisconnectSubscriptionProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("DisconnectSubscription")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -2154,6 +2184,9 @@ type agentServiceClient struct {
 	getChatGptSubscription       *connect.Client[v1.GetChatGptSubscriptionRequest, v1.GetChatGptSubscriptionResponse]
 	connectChatGpt               *connect.Client[v1.ConnectChatGptRequest, v1.ConnectChatGptResponse]
 	disconnectChatGpt            *connect.Client[v1.DisconnectChatGptRequest, v1.DisconnectChatGptResponse]
+	listSubscriptions            *connect.Client[v1.ListSubscriptionsRequest, v1.ListSubscriptionsResponse]
+	connectSubscription          *connect.Client[v1.ConnectSubscriptionRequest, v1.ConnectSubscriptionResponse]
+	disconnectSubscription       *connect.Client[v1.DisconnectSubscriptionRequest, v1.DisconnectSubscriptionResponse]
 }
 
 // Initialize calls harness.agent.v1.AgentService.Initialize.
@@ -3016,6 +3049,21 @@ func (c *agentServiceClient) DisconnectChatGpt(ctx context.Context, req *connect
 	return c.disconnectChatGpt.CallUnary(ctx, req)
 }
 
+// ListSubscriptions calls harness.agent.v1.AgentService.ListSubscriptions.
+func (c *agentServiceClient) ListSubscriptions(ctx context.Context, req *connect.Request[v1.ListSubscriptionsRequest]) (*connect.Response[v1.ListSubscriptionsResponse], error) {
+	return c.listSubscriptions.CallUnary(ctx, req)
+}
+
+// ConnectSubscription calls harness.agent.v1.AgentService.ConnectSubscription.
+func (c *agentServiceClient) ConnectSubscription(ctx context.Context, req *connect.Request[v1.ConnectSubscriptionRequest]) (*connect.ServerStreamForClient[v1.ConnectSubscriptionResponse], error) {
+	return c.connectSubscription.CallServerStream(ctx, req)
+}
+
+// DisconnectSubscription calls harness.agent.v1.AgentService.DisconnectSubscription.
+func (c *agentServiceClient) DisconnectSubscription(ctx context.Context, req *connect.Request[v1.DisconnectSubscriptionRequest]) (*connect.Response[v1.DisconnectSubscriptionResponse], error) {
+	return c.disconnectSubscription.CallUnary(ctx, req)
+}
+
 // AgentServiceHandler is an implementation of the harness.agent.v1.AgentService service.
 type AgentServiceHandler interface {
 	Initialize(context.Context, *connect.Request[v1.InitializeRequest]) (*connect.Response[v1.InitializeResponse], error)
@@ -3413,6 +3461,9 @@ type AgentServiceHandler interface {
 	GetChatGptSubscription(context.Context, *connect.Request[v1.GetChatGptSubscriptionRequest]) (*connect.Response[v1.GetChatGptSubscriptionResponse], error)
 	ConnectChatGpt(context.Context, *connect.Request[v1.ConnectChatGptRequest], *connect.ServerStream[v1.ConnectChatGptResponse]) error
 	DisconnectChatGpt(context.Context, *connect.Request[v1.DisconnectChatGptRequest]) (*connect.Response[v1.DisconnectChatGptResponse], error)
+	ListSubscriptions(context.Context, *connect.Request[v1.ListSubscriptionsRequest]) (*connect.Response[v1.ListSubscriptionsResponse], error)
+	ConnectSubscription(context.Context, *connect.Request[v1.ConnectSubscriptionRequest], *connect.ServerStream[v1.ConnectSubscriptionResponse]) error
+	DisconnectSubscription(context.Context, *connect.Request[v1.DisconnectSubscriptionRequest]) (*connect.Response[v1.DisconnectSubscriptionResponse], error)
 }
 
 // NewAgentServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -4454,6 +4505,24 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("DisconnectChatGpt")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentServiceListSubscriptionsHandler := connect.NewUnaryHandler(
+		AgentServiceListSubscriptionsProcedure,
+		svc.ListSubscriptions,
+		connect.WithSchema(agentServiceMethods.ByName("ListSubscriptions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceConnectSubscriptionHandler := connect.NewServerStreamHandler(
+		AgentServiceConnectSubscriptionProcedure,
+		svc.ConnectSubscription,
+		connect.WithSchema(agentServiceMethods.ByName("ConnectSubscription")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceDisconnectSubscriptionHandler := connect.NewUnaryHandler(
+		AgentServiceDisconnectSubscriptionProcedure,
+		svc.DisconnectSubscription,
+		connect.WithSchema(agentServiceMethods.ByName("DisconnectSubscription")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/harness.agent.v1.AgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AgentServiceInitializeProcedure:
@@ -4800,6 +4869,12 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceConnectChatGptHandler.ServeHTTP(w, r)
 		case AgentServiceDisconnectChatGptProcedure:
 			agentServiceDisconnectChatGptHandler.ServeHTTP(w, r)
+		case AgentServiceListSubscriptionsProcedure:
+			agentServiceListSubscriptionsHandler.ServeHTTP(w, r)
+		case AgentServiceConnectSubscriptionProcedure:
+			agentServiceConnectSubscriptionHandler.ServeHTTP(w, r)
+		case AgentServiceDisconnectSubscriptionProcedure:
+			agentServiceDisconnectSubscriptionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -5495,4 +5570,16 @@ func (UnimplementedAgentServiceHandler) ConnectChatGpt(context.Context, *connect
 
 func (UnimplementedAgentServiceHandler) DisconnectChatGpt(context.Context, *connect.Request[v1.DisconnectChatGptRequest]) (*connect.Response[v1.DisconnectChatGptResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.DisconnectChatGpt is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) ListSubscriptions(context.Context, *connect.Request[v1.ListSubscriptionsRequest]) (*connect.Response[v1.ListSubscriptionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.ListSubscriptions is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) ConnectSubscription(context.Context, *connect.Request[v1.ConnectSubscriptionRequest], *connect.ServerStream[v1.ConnectSubscriptionResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.ConnectSubscription is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) DisconnectSubscription(context.Context, *connect.Request[v1.DisconnectSubscriptionRequest]) (*connect.Response[v1.DisconnectSubscriptionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.DisconnectSubscription is not implemented"))
 }

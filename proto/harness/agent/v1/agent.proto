@@ -502,6 +502,9 @@ service AgentService {
   rpc GetChatGptSubscription(GetChatGptSubscriptionRequest) returns (GetChatGptSubscriptionResponse);
   rpc ConnectChatGpt(ConnectChatGptRequest) returns (stream ConnectChatGptResponse);
   rpc DisconnectChatGpt(DisconnectChatGptRequest) returns (DisconnectChatGptResponse);
+  rpc ListSubscriptions(ListSubscriptionsRequest) returns (ListSubscriptionsResponse);
+  rpc ConnectSubscription(ConnectSubscriptionRequest) returns (stream ConnectSubscriptionResponse);
+  rpc DisconnectSubscription(DisconnectSubscriptionRequest) returns (DisconnectSubscriptionResponse);
 }
 
 message CreateObjectTicketRequest {}

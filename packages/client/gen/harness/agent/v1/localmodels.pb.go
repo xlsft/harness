@@ -1399,6 +1399,364 @@ func (x *DisconnectChatGptResponse) GetRevocationUnconfirmed() bool {
 	return false
 }
 
+// Additional personal plans. The client owns the endpoint and credential store.
+type SubscriptionProvider struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	KeyUrl        string                 `protobuf:"bytes,3,opt,name=key_url,json=keyUrl,proto3" json:"key_url,omitempty"`
+	Oauth         bool                   `protobuf:"varint,4,opt,name=oauth,proto3" json:"oauth,omitempty"`
+	Connected     bool                   `protobuf:"varint,5,opt,name=connected,proto3" json:"connected,omitempty"`
+	Disabled      bool                   `protobuf:"varint,6,opt,name=disabled,proto3" json:"disabled,omitempty"`
+	ModelCount    uint32                 `protobuf:"varint,7,opt,name=model_count,json=modelCount,proto3" json:"model_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubscriptionProvider) Reset() {
+	*x = SubscriptionProvider{}
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubscriptionProvider) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubscriptionProvider) ProtoMessage() {}
+
+func (x *SubscriptionProvider) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubscriptionProvider.ProtoReflect.Descriptor instead.
+func (*SubscriptionProvider) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_localmodels_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *SubscriptionProvider) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SubscriptionProvider) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SubscriptionProvider) GetKeyUrl() string {
+	if x != nil {
+		return x.KeyUrl
+	}
+	return ""
+}
+
+func (x *SubscriptionProvider) GetOauth() bool {
+	if x != nil {
+		return x.Oauth
+	}
+	return false
+}
+
+func (x *SubscriptionProvider) GetConnected() bool {
+	if x != nil {
+		return x.Connected
+	}
+	return false
+}
+
+func (x *SubscriptionProvider) GetDisabled() bool {
+	if x != nil {
+		return x.Disabled
+	}
+	return false
+}
+
+func (x *SubscriptionProvider) GetModelCount() uint32 {
+	if x != nil {
+		return x.ModelCount
+	}
+	return 0
+}
+
+type ListSubscriptionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSubscriptionsRequest) Reset() {
+	*x = ListSubscriptionsRequest{}
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSubscriptionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSubscriptionsRequest) ProtoMessage() {}
+
+func (x *ListSubscriptionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSubscriptionsRequest.ProtoReflect.Descriptor instead.
+func (*ListSubscriptionsRequest) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_localmodels_proto_rawDescGZIP(), []int{23}
+}
+
+type ListSubscriptionsResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Providers     []*SubscriptionProvider `protobuf:"bytes,1,rep,name=providers,proto3" json:"providers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSubscriptionsResponse) Reset() {
+	*x = ListSubscriptionsResponse{}
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSubscriptionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSubscriptionsResponse) ProtoMessage() {}
+
+func (x *ListSubscriptionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSubscriptionsResponse.ProtoReflect.Descriptor instead.
+func (*ListSubscriptionsResponse) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_localmodels_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ListSubscriptionsResponse) GetProviders() []*SubscriptionProvider {
+	if x != nil {
+		return x.Providers
+	}
+	return nil
+}
+
+type ConnectSubscriptionRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	// Omit for browser authorization. Never forwarded to the Harness server.
+	ApiKey        *string `protobuf:"bytes,2,opt,name=api_key,json=apiKey,proto3,oneof" json:"api_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectSubscriptionRequest) Reset() {
+	*x = ConnectSubscriptionRequest{}
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectSubscriptionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectSubscriptionRequest) ProtoMessage() {}
+
+func (x *ConnectSubscriptionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectSubscriptionRequest.ProtoReflect.Descriptor instead.
+func (*ConnectSubscriptionRequest) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_localmodels_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ConnectSubscriptionRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *ConnectSubscriptionRequest) GetApiKey() string {
+	if x != nil && x.ApiKey != nil {
+		return *x.ApiKey
+	}
+	return ""
+}
+
+type ConnectSubscriptionResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	AuthorizationUrl string                 `protobuf:"bytes,1,opt,name=authorization_url,json=authorizationUrl,proto3" json:"authorization_url,omitempty"`
+	Connected        bool                   `protobuf:"varint,2,opt,name=connected,proto3" json:"connected,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ConnectSubscriptionResponse) Reset() {
+	*x = ConnectSubscriptionResponse{}
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectSubscriptionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectSubscriptionResponse) ProtoMessage() {}
+
+func (x *ConnectSubscriptionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectSubscriptionResponse.ProtoReflect.Descriptor instead.
+func (*ConnectSubscriptionResponse) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_localmodels_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ConnectSubscriptionResponse) GetAuthorizationUrl() string {
+	if x != nil {
+		return x.AuthorizationUrl
+	}
+	return ""
+}
+
+func (x *ConnectSubscriptionResponse) GetConnected() bool {
+	if x != nil {
+		return x.Connected
+	}
+	return false
+}
+
+type DisconnectSubscriptionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId    string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisconnectSubscriptionRequest) Reset() {
+	*x = DisconnectSubscriptionRequest{}
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisconnectSubscriptionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisconnectSubscriptionRequest) ProtoMessage() {}
+
+func (x *DisconnectSubscriptionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisconnectSubscriptionRequest.ProtoReflect.Descriptor instead.
+func (*DisconnectSubscriptionRequest) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_localmodels_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *DisconnectSubscriptionRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+type DisconnectSubscriptionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisconnectSubscriptionResponse) Reset() {
+	*x = DisconnectSubscriptionResponse{}
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisconnectSubscriptionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisconnectSubscriptionResponse) ProtoMessage() {}
+
+func (x *DisconnectSubscriptionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_localmodels_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisconnectSubscriptionResponse.ProtoReflect.Descriptor instead.
+func (*DisconnectSubscriptionResponse) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_localmodels_proto_rawDescGZIP(), []int{28}
+}
+
 var File_harness_agent_v1_localmodels_proto protoreflect.FileDescriptor
 
 const file_harness_agent_v1_localmodels_proto_rawDesc = "" +
@@ -1503,7 +1861,32 @@ const file_harness_agent_v1_localmodels_proto_rawDesc = "" +
 	"\tconnected\x18\x02 \x01(\bR\tconnected\"\x1a\n" +
 	"\x18DisconnectChatGptRequest\"R\n" +
 	"\x19DisconnectChatGptResponse\x125\n" +
-	"\x16revocation_unconfirmed\x18\x01 \x01(\bR\x15revocationUnconfirmed*\xb6\x02\n" +
+	"\x16revocation_unconfirmed\x18\x01 \x01(\bR\x15revocationUnconfirmed\"\xc4\x01\n" +
+	"\x14SubscriptionProvider\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x17\n" +
+	"\akey_url\x18\x03 \x01(\tR\x06keyUrl\x12\x14\n" +
+	"\x05oauth\x18\x04 \x01(\bR\x05oauth\x12\x1c\n" +
+	"\tconnected\x18\x05 \x01(\bR\tconnected\x12\x1a\n" +
+	"\bdisabled\x18\x06 \x01(\bR\bdisabled\x12\x1f\n" +
+	"\vmodel_count\x18\a \x01(\rR\n" +
+	"modelCount\"\x1a\n" +
+	"\x18ListSubscriptionsRequest\"a\n" +
+	"\x19ListSubscriptionsResponse\x12D\n" +
+	"\tproviders\x18\x01 \x03(\v2&.harness.agent.v1.SubscriptionProviderR\tproviders\"g\n" +
+	"\x1aConnectSubscriptionRequest\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x12\x1c\n" +
+	"\aapi_key\x18\x02 \x01(\tH\x00R\x06apiKey\x88\x01\x01B\n" +
+	"\n" +
+	"\b_api_key\"h\n" +
+	"\x1bConnectSubscriptionResponse\x12+\n" +
+	"\x11authorization_url\x18\x01 \x01(\tR\x10authorizationUrl\x12\x1c\n" +
+	"\tconnected\x18\x02 \x01(\bR\tconnected\"@\n" +
+	"\x1dDisconnectSubscriptionRequest\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\" \n" +
+	"\x1eDisconnectSubscriptionResponse*\xb6\x02\n" +
 	"\x11LocalProviderKind\x12#\n" +
 	"\x1fLOCAL_PROVIDER_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aLOCAL_PROVIDER_KIND_OLLAMA\x10\x01\x12!\n" +
@@ -1529,7 +1912,7 @@ func file_harness_agent_v1_localmodels_proto_rawDescGZIP() []byte {
 }
 
 var file_harness_agent_v1_localmodels_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_harness_agent_v1_localmodels_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_harness_agent_v1_localmodels_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_harness_agent_v1_localmodels_proto_goTypes = []any{
 	(LocalProviderKind)(0),                 // 0: harness.agent.v1.LocalProviderKind
 	(*LocalModel)(nil),                     // 1: harness.agent.v1.LocalModel
@@ -1554,20 +1937,28 @@ var file_harness_agent_v1_localmodels_proto_goTypes = []any{
 	(*ConnectChatGptResponse)(nil),         // 20: harness.agent.v1.ConnectChatGptResponse
 	(*DisconnectChatGptRequest)(nil),       // 21: harness.agent.v1.DisconnectChatGptRequest
 	(*DisconnectChatGptResponse)(nil),      // 22: harness.agent.v1.DisconnectChatGptResponse
+	(*SubscriptionProvider)(nil),           // 23: harness.agent.v1.SubscriptionProvider
+	(*ListSubscriptionsRequest)(nil),       // 24: harness.agent.v1.ListSubscriptionsRequest
+	(*ListSubscriptionsResponse)(nil),      // 25: harness.agent.v1.ListSubscriptionsResponse
+	(*ConnectSubscriptionRequest)(nil),     // 26: harness.agent.v1.ConnectSubscriptionRequest
+	(*ConnectSubscriptionResponse)(nil),    // 27: harness.agent.v1.ConnectSubscriptionResponse
+	(*DisconnectSubscriptionRequest)(nil),  // 28: harness.agent.v1.DisconnectSubscriptionRequest
+	(*DisconnectSubscriptionResponse)(nil), // 29: harness.agent.v1.DisconnectSubscriptionResponse
 }
 var file_harness_agent_v1_localmodels_proto_depIdxs = []int32{
-	0, // 0: harness.agent.v1.LocalProvider.kind:type_name -> harness.agent.v1.LocalProviderKind
-	1, // 1: harness.agent.v1.LocalProvider.models:type_name -> harness.agent.v1.LocalModel
-	2, // 2: harness.agent.v1.ListLocalProvidersResponse.providers:type_name -> harness.agent.v1.LocalProvider
-	0, // 3: harness.agent.v1.AddLocalProviderRequest.kind:type_name -> harness.agent.v1.LocalProviderKind
-	2, // 4: harness.agent.v1.AddLocalProviderResponse.provider:type_name -> harness.agent.v1.LocalProvider
-	2, // 5: harness.agent.v1.UpdateLocalProviderResponse.provider:type_name -> harness.agent.v1.LocalProvider
-	2, // 6: harness.agent.v1.RefreshLocalProvidersResponse.providers:type_name -> harness.agent.v1.LocalProvider
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	0,  // 0: harness.agent.v1.LocalProvider.kind:type_name -> harness.agent.v1.LocalProviderKind
+	1,  // 1: harness.agent.v1.LocalProvider.models:type_name -> harness.agent.v1.LocalModel
+	2,  // 2: harness.agent.v1.ListLocalProvidersResponse.providers:type_name -> harness.agent.v1.LocalProvider
+	0,  // 3: harness.agent.v1.AddLocalProviderRequest.kind:type_name -> harness.agent.v1.LocalProviderKind
+	2,  // 4: harness.agent.v1.AddLocalProviderResponse.provider:type_name -> harness.agent.v1.LocalProvider
+	2,  // 5: harness.agent.v1.UpdateLocalProviderResponse.provider:type_name -> harness.agent.v1.LocalProvider
+	2,  // 6: harness.agent.v1.RefreshLocalProvidersResponse.providers:type_name -> harness.agent.v1.LocalProvider
+	23, // 7: harness.agent.v1.ListSubscriptionsResponse.providers:type_name -> harness.agent.v1.SubscriptionProvider
+	8,  // [8:8] is the sub-list for method output_type
+	8,  // [8:8] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_harness_agent_v1_localmodels_proto_init() }
@@ -1577,13 +1968,14 @@ func file_harness_agent_v1_localmodels_proto_init() {
 	}
 	file_harness_agent_v1_localmodels_proto_msgTypes[0].OneofWrappers = []any{}
 	file_harness_agent_v1_localmodels_proto_msgTypes[6].OneofWrappers = []any{}
+	file_harness_agent_v1_localmodels_proto_msgTypes[25].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_agent_v1_localmodels_proto_rawDesc), len(file_harness_agent_v1_localmodels_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   22,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
