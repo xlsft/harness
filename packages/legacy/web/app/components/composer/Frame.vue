@@ -187,7 +187,7 @@ const { memoryTarget, error, submit, retry } = useComposerSubmission(
           :size="14"
           class="text-warn"
         />
-        <span class="text-strong">{{ tt('Context {0}% full', [context.percent]) }}</span><span class="text-muted">{{ tt('auto-compact at 95%') }}</span>
+        <span class="text-strong">{{ tt('Context {0}% full', [context.percent]) }}</span>
         <span class="flex-1" /><UiButton @click="store.compact(id)">
           {{ tt('Compact now') }}
         </UiButton>
