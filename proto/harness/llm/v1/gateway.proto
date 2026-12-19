@@ -86,6 +86,8 @@ message Slots {
   // The server default image model (one of ListModelsResponse.image_models); empty: none, or the caller may not use it.
   // It never falls back to another model. GetSlots / SetSlots leave it alone (ImageService.SetImageDefault sets it).
   string image = 5;
+  // Default for fresh subagents without a type-specific model. Empty keeps session inheritance.
+  string subagent = 6;
 }
 
 enum RequestClass {

@@ -111,9 +111,9 @@ export interface ModelEntry {
 /** The output limit of a model whose provider did not say one, nor the person who added it. */
 export const DEFAULT_MAX_OUTPUT_TOKENS = 8192;
 
-export const SLOT_NAMES = ["main", "small", "plan", "title", "classifier", "image"] as const;
+export const SLOT_NAMES = ["main", "small", "plan", "title", "subagent", "classifier", "image"] as const;
 /** The slots the settings screens set (ProviderService.SetSlots); the classifier has its own call. */
-export const ROLE_SLOT_NAMES = ["main", "small", "plan", "title"] as const;
+export const ROLE_SLOT_NAMES = ["main", "small", "plan", "title", "subagent"] as const;
 export type Slots = Partial<Record<(typeof SLOT_NAMES)[number], string>>;
 
 const DEFAULT_CAPS: ModelCapabilities = {
@@ -238,7 +238,7 @@ export async function listModelsForUser(user: PublicUser) {
     const v = slots[name];
     if (v && ids.has(v)) effective[name] = v;
     else if (name === "title" && effective.small) effective.title = effective.small;
-    else if (visible[0]) effective[name] = visible[0].id;
+    else if (name !== "subagent" && visible[0]) effective[name] = visible[0].id;
   }
   return { models: visible.map(catalogEntry), image_models: images.map(catalogEntry), slots: effective };
 }

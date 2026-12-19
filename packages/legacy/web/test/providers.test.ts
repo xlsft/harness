@@ -84,8 +84,8 @@ describe('providerView', () => {
   })
 
   it('maps the slots, empty when the server sends none', () => {
-    expect(slotsView(undefined)).toEqual({ main: '', small: '', plan: '', title: '' })
-    expect(slotsView(create(SlotsSchema, { main: 'opus', title: 'haiku' }))).toEqual({ main: 'opus', small: '', plan: '', title: 'haiku' })
+    expect(slotsView(undefined)).toEqual({ main: '', small: '', subagent: '', plan: '', title: '' })
+    expect(slotsView(create(SlotsSchema, { main: 'opus', subagent: 'worker', title: 'haiku' }))).toEqual({ main: 'opus', small: '', subagent: 'worker', plan: '', title: 'haiku' })
   })
 })
 
@@ -142,12 +142,12 @@ describe('MockProvidersApi', () => {
 
   it('lets everyone read the slots and admins set them to global models', async () => {
     const user = new MockProvidersApi(false)
-    expect(await user.getSlots()).toEqual({ slots: { main: '', small: '', plan: '', title: '' }, editable: false, defaults: { main: 'claude-haiku', small: 'claude-haiku', plan: 'claude-haiku', title: 'claude-haiku' } })
-    await expect(user.setSlots({ main: '', small: '', plan: '', title: 'claude-haiku' })).rejects.toThrow(/Admin/)
+    expect(await user.getSlots()).toEqual({ slots: { main: '', small: '', subagent: '', plan: '', title: '' }, editable: false, defaults: { main: 'claude-haiku', small: 'claude-haiku', subagent: '', plan: 'claude-haiku', title: 'claude-haiku' } })
+    await expect(user.setSlots({ main: '', small: '', subagent: '', plan: '', title: 'claude-haiku' })).rejects.toThrow(/Admin/)
     const admin = new MockProvidersApi(true)
     expect((await admin.getSlots()).editable).toBe(true)
-    await expect(admin.setSlots({ main: '', small: '', plan: '', title: 'u-x/model' })).rejects.toThrow(/Unknown model/)
-    expect(await admin.setSlots({ main: '', small: '', plan: '', title: 'claude-haiku' })).toMatchObject({ title: 'claude-haiku' })
+    await expect(admin.setSlots({ main: '', small: '', subagent: '', plan: '', title: 'u-x/model' })).rejects.toThrow(/Unknown model/)
+    expect(await admin.setSlots({ main: '', small: '', subagent: '', plan: '', title: 'claude-haiku' })).toMatchObject({ title: 'claude-haiku' })
     expect((await admin.getSlots()).slots.title).toBe('claude-haiku')
   })
 })

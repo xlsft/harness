@@ -307,18 +307,18 @@ describe("slots", () => {
     expect(await code(alice.providers.setSlots({ slots: { main: "slot-big" } }))).toBe(Code.PermissionDenied);
     expect(await code(admin.providers.setSlots({}))).toBe(Code.InvalidArgument);
 
-    const set = await admin.providers.setSlots({ slots: { main: "slot-big", small: "slot-big", title: "slot-tiny" } });
-    expect(set.slots).toMatchObject({ main: "slot-big", small: "slot-big", plan: "", title: "slot-tiny" });
-    expect((await alice.providers.getSlots({})).slots).toMatchObject({ main: "slot-big", small: "slot-big", plan: "", title: "slot-tiny" });
+    const set = await admin.providers.setSlots({ slots: { main: "slot-big", small: "slot-big", title: "slot-tiny", subagent: "slot-tiny" } });
+    expect(set.slots).toMatchObject({ main: "slot-big", small: "slot-big", plan: "", title: "slot-tiny", subagent: "slot-tiny" });
+    expect((await alice.providers.getSlots({})).slots).toMatchObject({ main: "slot-big", small: "slot-big", plan: "", title: "slot-tiny", subagent: "slot-tiny" });
   });
 
   it("serve the title slot in the catalog, falling back to the small one", async () => {
-    await admin.providers.setSlots({ slots: { main: "slot-big", small: "slot-big", title: "slot-tiny" } });
-    expect((await alice.gateway.listModels({})).slots).toMatchObject({ main: "slot-big", small: "slot-big", title: "slot-tiny" });
+    await admin.providers.setSlots({ slots: { main: "slot-big", small: "slot-big", title: "slot-tiny", subagent: "slot-tiny" } });
+    expect((await alice.gateway.listModels({})).slots).toMatchObject({ main: "slot-big", small: "slot-big", title: "slot-tiny", subagent: "slot-tiny" });
 
     await admin.providers.setSlots({ slots: { main: "slot-tiny", small: "slot-big", title: "" } });
     expect((await admin.providers.getSlots({})).slots?.title).toBe("");
-    expect((await alice.gateway.listModels({})).slots).toMatchObject({ main: "slot-tiny", small: "slot-big", title: "slot-big" });
+    expect((await alice.gateway.listModels({})).slots).toMatchObject({ main: "slot-tiny", small: "slot-big", title: "slot-big", subagent: "" });
   });
 
   it("accept global models only", async () => {

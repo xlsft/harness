@@ -569,7 +569,7 @@ export class MockProvidersApi implements ProvidersApi {
 
   async getSlots() {
     const first = this.providers.find(p => p.scope === 'global' && p.group === 'llm')?.models[0]?.id ?? ''
-    return { slots: { ...this.slots }, editable: this.admin, defaults: { main: first, small: first, plan: first, title: this.slots.small || first } }
+    return { slots: { ...this.slots }, editable: this.admin, defaults: { main: first, small: first, subagent: '', plan: first, title: this.slots.small || first } }
   }
 
   async setSlots(s: ModelSlots) {
@@ -578,7 +578,7 @@ export class MockProvidersApi implements ProvidersApi {
     for (const [name, id] of Object.entries(s)) {
       if (id && !global.has(id)) throw new Error(`Unknown model ${id} for slot ${name}`)
     }
-    this.slots = { main: s.main, small: s.small, plan: s.plan, title: s.title }
+    this.slots = { ...s }
     return { ...this.slots }
   }
 

@@ -188,7 +188,7 @@ function overrideFromProto(m: ClassifierOverrideMsg | undefined): Partial<Classi
 
 /** The role slots as configured ("" for one that follows its default); the classifier slot is not shown. */
 function slotsToProto(s: Slots) {
-  return { main: s.main ?? "", small: s.small ?? "", plan: s.plan ?? "", title: s.title ?? "" };
+  return { main: s.main ?? "", small: s.small ?? "", plan: s.plan ?? "", title: s.title ?? "", subagent: s.subagent ?? "" };
 }
 
 export function registerProviderService(router: ConnectRouter): void {

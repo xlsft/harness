@@ -516,6 +516,9 @@ func (m *Manager) typeOf(name string) (Type, bool) {
 // resolveModel takes a model id or a slot name ("small").
 func (m *Manager) resolveModel(want string) (string, error) {
 	if want == "" {
+		if cat := m.catalogSnapshot(); cat != nil && cat.Slots["subagent"] != "" {
+			return cat.Slots["subagent"], nil
+		}
 		return m.lead.Model(), nil
 	}
 	cat := m.catalogSnapshot()

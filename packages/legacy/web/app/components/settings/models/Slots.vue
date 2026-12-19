@@ -14,6 +14,7 @@ const props = defineProps<{ providers: ProviderView[] }>()
 
 const ROWS: { key: keyof ModelSlots, label: string, desc: string }[] = [
   { key: 'main', label: tt('Default model'), desc: tt('New sessions start with it.') },
+  { key: 'subagent', label: tt('Subagents'), desc: tt('Fresh subagents use this model unless their type specifies one. Forks keep the parent model.') },
   { key: 'title', label: tt('Chat titles'), desc: tt('Uses the background model if left unset.') },
   { key: 'small', label: tt('Background tasks'), desc: tt('Summaries, web fetch and compaction.') }
 ]
@@ -32,8 +33,8 @@ function name(id: string) {
 }
 function label(id: string, key: keyof ModelSlots) {
   if (id) return name(id)
-  const d = name(defaults.value[key])
-  return d ? `Server default (${d})` : 'Server default'
+  if (key === 'subagent') return tt('Session model')
+  return defaults.value[key] ? tt('Server default ({0})', [name(defaults.value[key])]) : tt('Server default')
 }
 
 onMounted(() => run(async () => {
@@ -67,7 +68,7 @@ function set(key: keyof ModelSlots, id: string) {
       {{ tt('Defaults') }}
     </h3>
     <p class="m-0 mt-1 mb-2 text-[12px] text-muted">
-      {{ tt('Chat, title and background models apply to everyone. Choose your own advisor.') }}
+      {{ tt('Chat, subagent, title and background models apply to everyone. Choose your own advisor.') }}
     </p>
     <UiNotice
       v-if="error"
@@ -92,7 +93,7 @@ function set(key: keyof ModelSlots, id: string) {
           <SettingsModelsPicker
             :providers="providers"
             :model-value="slots[row.key]"
-            :fallback="defaults[row.key] ? tt('Server default ({0})', [name(defaults[row.key])]) : tt('Server default')"
+            :fallback="label('', row.key)"
             :label="row.label"
             :disabled="saving"
             @update:model-value="set(row.key, $event)"

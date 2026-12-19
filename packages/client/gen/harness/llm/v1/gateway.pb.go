@@ -480,7 +480,9 @@ type Slots struct {
 	Title string `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
 	// The server default image model (one of ListModelsResponse.image_models); empty: none, or the caller may not use it.
 	// It never falls back to another model. GetSlots / SetSlots leave it alone (ImageService.SetImageDefault sets it).
-	Image         string `protobuf:"bytes,5,opt,name=image,proto3" json:"image,omitempty"`
+	Image string `protobuf:"bytes,5,opt,name=image,proto3" json:"image,omitempty"`
+	// Default for fresh subagents without a type-specific model. Empty keeps session inheritance.
+	Subagent      string `protobuf:"bytes,6,opt,name=subagent,proto3" json:"subagent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -546,6 +548,13 @@ func (x *Slots) GetTitle() string {
 func (x *Slots) GetImage() string {
 	if x != nil {
 		return x.Image
+	}
+	return ""
+}
+
+func (x *Slots) GetSubagent() string {
+	if x != nil {
+		return x.Subagent
 	}
 	return ""
 }
@@ -1944,13 +1953,14 @@ const file_harness_llm_v1_gateway_proto_rawDesc = "" +
 	"\n" +
 	"cache_read\x18\x03 \x01(\x01R\tcacheRead\x12\x1f\n" +
 	"\vcache_write\x18\x04 \x01(\x01R\n" +
-	"cacheWrite\"q\n" +
+	"cacheWrite\"\x8d\x01\n" +
 	"\x05Slots\x12\x12\n" +
 	"\x04main\x18\x01 \x01(\tR\x04main\x12\x14\n" +
 	"\x05small\x18\x02 \x01(\tR\x05small\x12\x12\n" +
 	"\x04plan\x18\x03 \x01(\tR\x04plan\x12\x14\n" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12\x14\n" +
-	"\x05image\x18\x05 \x01(\tR\x05image\"\xf0\x01\n" +
+	"\x05image\x18\x05 \x01(\tR\x05image\x12\x1a\n" +
+	"\bsubagent\x18\x06 \x01(\tR\bsubagent\"\xf0\x01\n" +
 	"\x0fRequestMetadata\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12A\n" +
