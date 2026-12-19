@@ -13,13 +13,9 @@
   "Desktop beta · macOS": "Десктопная бета · macOS",
   "Install the CLI": "Установить CLI",
   "API keys": "API-ключи",
-  "Connect Claude, Gemini, DeepSeek or your own OpenAI-compatible endpoint.": "Подключите Claude, Gemini, DeepSeek или свой сервер с API в формате OpenAI.",
   "Subscriptions": "Подписки",
-  "Sign in with ChatGPT or connect a plan you already pay for, like Kimi Code or GLM Coding Plan.": "Войдите через ChatGPT или подключите действующую подписку, например Kimi Code или GLM Coding Plan.",
   "Local inference": "Локальные модели",
-  "Run models with Ollama on your own machine or connect an inference server inside your network.": "Запускайте модели через Ollama на своём компьютере или подключите сервер инференса внутри сети.",
   "CLI agents via ACP": "CLI-агенты по ACP",
-  "Connect a CLI agent like GitHub Copilot through ACP. It keeps its own tools and sign-in.": "Подключите CLI-агента через ACP, например GitHub Copilot. Он сохранит свои инструменты и авторизацию.",
   "Any model. Same workspace.": "Любые модели. Одно рабочее пространство.",
   "Harness provides the tools and infrastructure. You choose where inference runs and how you pay for it.": "Harness даёт инструменты и инфраструктуру. Вы выбираете, где запускать модели и как за них платить.",
   "One server for the whole team.": "Один сервер для всей команды.",
@@ -89,5 +85,9 @@
   "Testing on mobile": "Тестирование на телефоне",
   "Measure checkout p95 on a slow mobile connection with a full cart.": "Измерьте p95 оформления заказа с полной корзиной при медленном мобильном соединении.",
   "Search": "Поиск",
-  "No matches. Show all documents.": "Ничего не найдено. Показать все документы."
+  "No matches. Show all documents.": "Ничего не найдено. Показать все документы.",
+  "Gemini, DeepSeek or any OpenAI-compatible endpoint": "Gemini, DeepSeek или любой совместимый с OpenAI API",
+  "Use an existing ChatGPT, Kimi Code or GLM Coding Plan subscription": "Подойдёт подписка ChatGPT, Kimi Code или GLM Coding Plan",
+  "Run models on your machine or a server on your network": "Запускайте модели на компьютере или сервере в вашей сети",
+  "Connect agents from the ACP registry with their own tools and sign-in": "Подключайте агентов из реестра ACP с их инструментами и авторизацией"
 }

@@ -4,7 +4,8 @@ import { test } from 'node:test'
 
 const page = readFileSync(new URL('../.output/public/index.html', import.meta.url), 'utf8')
 
-for (const id of ['workspace', 'models']) {
+{
+  const id = 'workspace'
   test(`${id} reserves space for every panel before hydration`, () => {
     const section = page.split(`<section id="${id}"`)[1].split('</section>')[0]
     const controls = [...section.matchAll(/aria-controls="([^"]+)"/g)].map(match => match[1])
@@ -19,3 +20,9 @@ for (const id of ['workspace', 'models']) {
     }
   })
 }
+
+test('all four connection methods are visible together', () => {
+  const models = page.split('<section id="models"')[1].split('</section>')[0]
+  assert.equal(models.match(/<li\b/g)?.length, 4)
+  assert.doesNotMatch(models, /<button|\sinert\b/)
+})

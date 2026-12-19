@@ -6,19 +6,23 @@ const model = useModelStore()
 const connections = {
   API: {
     label: () => tt('API keys'),
-    text: () => tt('Connect Claude, Gemini, DeepSeek or your own OpenAI-compatible endpoint.')
+    icon: 'i-lucide-key-round',
+    detail: () => tt('Gemini, DeepSeek or any OpenAI-compatible endpoint')
   },
   ChatGPT: {
     label: () => tt('Subscriptions'),
-    text: () => tt('Sign in with ChatGPT or connect a plan you already pay for, like Kimi Code or GLM Coding Plan.')
+    icon: 'i-lucide-credit-card',
+    detail: () => tt('Use an existing ChatGPT, Kimi Code or GLM Coding Plan subscription')
   },
   Ollama: {
     label: () => tt('Local inference'),
-    text: () => tt('Run models with Ollama on your own machine or connect an inference server inside your network.')
+    icon: 'i-lucide-cpu',
+    detail: () => tt('Run models on your machine or a server on your network')
   },
   ACP: {
     label: () => tt('CLI agents via ACP'),
-    text: () => tt('Connect a CLI agent like GitHub Copilot through ACP. It keeps its own tools and sign-in.')
+    icon: 'i-lucide-terminal',
+    detail: () => tt('Connect agents from the ACP registry with their own tools and sign-in')
   }
 }
 </script>
@@ -31,30 +35,22 @@ const connections = {
         {{ tt('Harness provides the tools and infrastructure. You choose where inference runs and how you pay for it.') }}
       </p>
     </div>
-    <div class="grid grid-cols-2 border-y border-line lg:grid-cols-4">
-      <button
-        v-for="(item, index) in model.models"
-        :key="item.name"
-        type="button"
-        :aria-pressed="model.state.index === index"
-        :aria-controls="`connection-${item.label}`"
-        class="flex items-center justify-center gap-3 border-line px-3 py-6 text-left text-sm hover:bg-blue-50 active:bg-blue-100 aria-pressed:bg-azure aria-pressed:text-white max-lg:odd:border-r max-lg:nth-1:border-b max-lg:nth-2:border-b sm:text-base lg:not-last:border-r"
-        @click="model.select(index)"
-      >
-        <UIcon :name="item.icon" class="size-5 shrink-0" />
-        {{ connections[item.label].label() }}
-      </button>
-    </div>
-    <p aria-live="polite" class="gutter grid min-h-28 items-center py-6 text-center text-balance">
-      <span
+    <ul class="grid gap-px border-t border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+      <li
         v-for="item in model.models"
-        :id="`connection-${item.label}`"
-        :key="item.label"
-        :inert="item.label !== model.active.label"
-        class="col-start-1 row-start-1 inert:invisible"
+        :key="item.name"
+        class="flex flex-col gap-4 bg-white px-5 py-7 sm:gap-7 xl:px-10 xl:py-10"
       >
-        {{ connections[item.label].text() }}
-      </span>
-    </p>
+        <h3 class="flex items-center gap-2 self-start text-sm text-azure">
+          <UIcon :name="connections[item.label].icon" class="size-5 shrink-0" />
+          {{ connections[item.label].label() }}
+        </h3>
+        <div class="flex items-center gap-3 text-2xl font-medium tracking-tighter xl:text-3xl">
+          <UIcon :name="item.icon" class="size-9 shrink-0 xl:size-11" />
+          {{ item.name }}
+        </div>
+        <p class="text-sm leading-6 text-mutedcopy">{{ connections[item.label].detail() }}</p>
+      </li>
+    </ul>
   </section>
 </template>
