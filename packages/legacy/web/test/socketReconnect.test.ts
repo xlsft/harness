@@ -30,7 +30,9 @@ it.each(['browser', 'terminal'])('ignores a late %s ticket failure after close',
 
 it.each(['browser', 'terminal'])('settles a rejected %s socket constructor without exposing the ticket', async (service) => {
   const issue = vi.fn(async () => ({ ticket: 'secret', state: stateView(undefined) }))
-  const open = vi.fn(() => { throw new Error('invalid protocol ticket.secret') })
+  const open = vi.fn(() => {
+    throw new Error('invalid protocol ticket.secret')
+  })
   const connection = service === 'browser'
     ? new BrowserConnection({ open: issue, socket: open }, 's')
     : new TerminalConnection({ attach: issue, open }, 'term')
