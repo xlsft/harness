@@ -62,8 +62,8 @@ const state = ref<{ panel: typeof panels[number]['id'], p95?: boolean }>({ panel
           </div>
         </template>
         <template v-else-if="state.panel === 'session'">
-          <h3 class="demo-title">{{ tt('Close your laptop. The run continues.') }}</h3>
-          <p class="text-zinc-300">{{ tt('A cloud session runs in its own container on a machine you control.') }}</p>
+          <h3 class="demo-title">{{ tt('Step away from your laptop.') }}</h3>
+          <p class="text-zinc-300">{{ tt('Your cloud session keeps running on your remote server while you’re away.') }}</p>
           <div class="flex items-center gap-3 text-blue-300"><UIcon name="i-lucide-cloud" /> runner-01 / checkout</div>
           <ul class="space-y-3">
             <li v-for="step in [tt('Reproduce the slowdown'), tt('Compare query plans'), tt('Publish the latency report')]" :key="step" class="flex items-center gap-3">
