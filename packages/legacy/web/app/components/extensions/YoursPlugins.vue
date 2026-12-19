@@ -5,8 +5,7 @@ import { usePluginActions } from '~/composables/extensions/usePluginActions'
 import type { RowMenuItem } from '~/lib/menu'
 import { extensionCommands, type ExtensionAction } from '~/lib/extensions/commands'
 import type { ExtensionMarketplace, ExtensionPluginGroupVM, ExtensionPluginVM } from '~/lib/extensions/types'
-import { shortDate, type StatusView } from '~/lib/extensions/view'
-import { statusLabel, type PluginVM } from '~/lib/plugins/types'
+import { shortDate, pluginStatus } from '~/lib/extensions/view'
 
 const props = defineProps<{
   groups: ExtensionPluginGroupVM[]
@@ -17,17 +16,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'open': [ExtensionPluginVM], 'open-marketplace': [ExtensionMarketplace] }>()
 const pluginActions = usePluginActions(() => props.cwd, props.act)
-
-function statusOf(p: PluginVM): StatusView | null {
-  switch (p.status) {
-    case 'active': return null
-    case 'disabled': return { label: statusLabel(p.status), tone: 'muted' }
-    case 'blocked_by_policy': return { label: tt('Blocked by your administrator'), tone: 'muted' }
-    case 'broken':
-    case 'changed_on_disk': return { label: statusLabel(p.status), tone: 'bad' }
-    default: return { label: statusLabel(p.status), tone: 'warn' }
-  }
-}
 
 function menu(row: ExtensionPluginVM): (RowMenuItem | null)[] {
   const approval = row.plugin.status !== 'not_installed' && !row.plugin.approved
@@ -61,7 +49,7 @@ const hasMarkets = computed(() => props.marketplaces.length + suggestedRows.valu
       :source="row.publisher ? tt('from {0}', [row.publisher]) : tt('from {0}', [g.title])"
       :description="row.plugin.description"
       :date="shortDate(row.plugin.installedAt ?? '')"
-      :status="statusOf(row.plugin)"
+      :status="row.plugin.status === 'active' ? null : pluginStatus(row.plugin)"
       :dim="row.plugin.status === 'disabled' || row.plugin.status === 'blocked_by_policy'"
       :items="menu(row)"
       @open="emit('open', row)"

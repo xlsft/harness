@@ -514,3 +514,10 @@ it('hides removal for a skill without a command or installation', () => {
   const sheet = mountDetail({ kind: 'skill', row: create(ExtensionSkillSchema, { canRemove: true }) })
   expect(sheet.text()).not.toContain('Remove')
 })
+
+it.each(['broken', 'changed_on_disk'] as const)('marks a %s installation as an error in the detail header', (status) => {
+  const row = pluginRow(true)
+  row.plugin.status = status
+  const sheet = mountDetail({ kind: 'plugin', row })
+  expect(sheet.find('header .text-bad').exists()).toBe(true)
+})

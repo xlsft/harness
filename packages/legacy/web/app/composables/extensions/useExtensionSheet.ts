@@ -3,8 +3,8 @@ import { errorText } from '~/lib/error'
 import { computed, watch } from 'vue'
 import { tt } from '~~/modules/locales/runtime'
 import { ExtensionKind, type DetailTarget, type DiscoverItem } from '~/lib/extensions/types'
-import { connectorStatus, type StatusView } from '~/lib/extensions/view'
-import { statusLabel, type PluginContentsVM } from '~/lib/plugins/types'
+import { connectorStatus, pluginStatus, type StatusView } from '~/lib/extensions/view'
+import type { PluginContentsVM } from '~/lib/plugins/types'
 import { useExtensionsStore } from '~/stores/extensions.store'
 import { useSkillActions } from './useSkillActions'
 import { usePluginActions } from './usePluginActions'
@@ -139,10 +139,10 @@ export function useExtensionSheet(props: { target: DetailTarget, cwd: string }, 
         }
       }
       case 'plugin': {
-        const { displayName, name, status, description, reason, contents, problems } = target.row.plugin
+        const { displayName, name, description, reason, contents, problems } = target.row.plugin
         return {
           title: displayName || name,
-          status: { label: statusLabel(status), tone: status === 'active' ? 'ok' : status === 'disabled' ? 'muted' : 'warn' },
+          status: pluginStatus(target.row.plugin),
           description, reason, contents, problems,
           actions: pluginActions.forPlugin(target.row)
         }
