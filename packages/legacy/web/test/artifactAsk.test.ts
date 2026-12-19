@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { readArtifactDraft, resolveArtifactChannel } from '~/lib/library/artifactAsk'
+import { readArtifactDraft, resolveArtifactChannel, resolveArtifactLinkId } from '~/lib/library/artifactAsk'
 
 it.each(['/artifact/art_page', '/api/artifacts/art_page/view'])('accepts a reviewed draft only once for its origin, session and artifact at %s', async (path) => {
   const url = new URL(path, 'https://server.test')
@@ -16,4 +16,8 @@ it.each(['/artifact/art_page', '/api/artifacts/art_page/view'])('accepts a revie
   expect(await readArtifactDraft(url.href + 'a', url.origin, 'one')).toBeUndefined()
   expect(await readArtifactDraft(url.href, url.origin, 'one')).toEqual({ text, editor: 'editor' })
   expect(await readArtifactDraft(url.href, url.origin, 'one')).toBeUndefined()
+})
+
+it.each(['https://other.test/artifact/art_page', '/elsewhere/artifact/art_page', '/artifact/art_page/content', '/artifact/art_page?launch=old'])('never authorizes unrelated or ticketed links at %s', (href) => {
+  expect(resolveArtifactLinkId(href, 'https://server.test')).toBeUndefined()
 })

@@ -13,6 +13,7 @@ import { createSessionState } from '~/lib/session/reducer'
 import ArtifactsPreset from '~/components/artifacts/Preset.vue'
 import ArtifactsActions from '~/components/artifacts/Actions.vue'
 import ArtifactsPage from '~/components/artifacts/Page.vue'
+import { useSessionLinks } from '~/composables/session/useSessionLinks'
 import { useArtifactOpen } from '~/composables/navigation/useArtifactOpen'
 import { ArtifactFilter, ArtifactKind, ArtifactVisibility } from '~/lib/library/types'
 import { tt } from '~~/modules/locales/runtime'
@@ -61,6 +62,7 @@ const api = {
 const captureScreenshot = vi.fn(async () => ({ jpeg: new Uint8Array([0xff, 0xd8, 0xff]), width: 1280, height: 800 }))
 const session = reactive({ meta: { id: 's1', remote: false, engine: 'harness' } })
 const store = shallowReactive({
+  account: { server: 'https://server.test' },
   current: session,
   connectionVersion: 1,
   currentId: 's1',
@@ -224,6 +226,17 @@ describe('the artifacts catalog', () => {
     expect(api.setArtifactAccess).toHaveBeenCalledExactlyOnceWith('art_page', ArtifactVisibility.PUBLIC, false)
     expect(openArtifact).not.toHaveBeenCalled()
     expect(api.listArtifacts).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['/artifact/art_page', 'https://server.test/artifact/art_page'])('authorizes a chat link before opening %s in the pane', async (href) => {
+    mountPage()
+    const click = new MouseEvent('click', { cancelable: true })
+    await useSessionLinks()(click, href)
+    expect(click.defaultPrevented).toBe(true)
+    expect(openArtifact).toHaveBeenCalledExactlyOnceWith({ id: 'art_page' })
+    expect(openBrowser).toHaveBeenCalledWith({
+      sessionId: 's1', url: expect.stringMatching(/^https:\/\/server\.test\/artifact\/art_page\?launch=once#harness-theme=.*&ask=/)
+    })
   })
 
   it('opens an artifact in the session browser pane', async () => {

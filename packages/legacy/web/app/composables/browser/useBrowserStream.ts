@@ -2,12 +2,13 @@ import { ref, watch, type Ref } from 'vue'
 import { useOpenDeepLink } from '~/composables/navigation/useDeepLinks'
 import { usePaneFullscreen } from '~/composables/panes/usePaneFullscreen'
 import { useAppearance } from '~/composables/settings/useAppearance'
-import { isArtifactViewer, readArtifactDraft } from '~/lib/library/artifactAsk'
+import { resolveArtifactLinkId, readArtifactDraft } from '~/lib/library/artifactAsk'
 import { resolveArtifactThemeUrl } from '~/lib/library/artifactTheme'
 import { useBrowserNavigation } from './useBrowserNavigation'
 import { useBrowserSurface } from './useBrowserSurface'
 import type { BrowserConnection, BrowserConnectionState } from '~/lib/browser/connection'
 import { errorText } from '~/lib/error'
+import { useLibraryStore } from '~/stores/library.store'
 import { useBrowserStore } from '~/stores/browser.store'
 import { useSessionStore } from '~/stores/session.store'
 
@@ -18,6 +19,7 @@ import { useSessionStore } from '~/stores/session.store'
  */
 export function useBrowserStream(error: Ref<string>) {
   const browser = useBrowserStore()
+  const library = useLibraryStore()
   const sessions = useSessionStore()
   const link = ref<BrowserConnectionState>('idle')
   let active: BrowserConnection | null = null
@@ -31,25 +33,43 @@ export function useBrowserStream(error: Ref<string>) {
   // Chat links, typed URLs and restored tabs can enter the viewer without a launch fragment.
   // The viewer removes the fragment via replaceState. Do not navigate again on that echo.
   let bound: string | undefined
+  let attempted: string | undefined
   watch([
     link, theme, () => sessions.currentId, () => sessions.account?.server,
     () => controls.state.value?.sessionId, controls.realChrome,
-    () => controls.tab.value?.id, () => controls.tab.value?.url, () => controls.tab.value?.loading
-  ], async ([status, appearance, currentId, server, sessionId, realChrome, tabId, href, loading], [, previousTheme], cleanup) => {
+    () => controls.tab.value?.id, () => controls.tab.value?.url, () => controls.tab.value?.loading,
+    () => controls.tab.value?.title === '403 · Access required · Harness'
+  ], async ([status, appearance, currentId, server, sessionId, realChrome, tabId, href, loading, denied], [, previousTheme], cleanup) => {
     const connection = active
-    if (!connection || status !== 'open' || realChrome || !sessionId || currentId !== sessionId
+    if (!connection || !tabId || status !== 'open' || realChrome || !sessionId || currentId !== sessionId
       || !server || !URL.canParse(server) || !href || !URL.canParse(href)) {
       bound = undefined
       return
     }
     const url = new URL(href)
-    const base = new URL(server)
-    if (url.origin !== base.origin || url.search || !isArtifactViewer(url.pathname)) {
+    const id = resolveArtifactLinkId(href, server)
+    if (!id) {
+      if (!url.searchParams.has('launch')) attempted = undefined
       bound = undefined
       return
     }
     if (loading) return
     const viewer = JSON.stringify([sessionId, tabId, url.origin, url.pathname])
+    // A pasted link or a restored tab may lack its per-artifact cookie. The RPC checks
+    // access and supplies the destination. Never attach credentials to the tab URL.
+    if (denied && attempted !== viewer) {
+      attempted = viewer
+      const launch = await library.openArtifact({ id }).catch(() => undefined)
+      const tab = controls.tab.value
+      if (active !== connection || link.value !== 'open' || controls.realChrome.value
+        || tab?.id !== tabId || resolveArtifactLinkId(tab.url, server) !== id
+        || sessions.currentId !== sessionId || sessions.account.server !== server) return
+      if (launch) {
+        connection.navigate(resolveArtifactThemeUrl(launch.url, theme.value, sessionId))
+        return
+      }
+      // Without a grant, leave the server's access notice in place in the current theme.
+    }
     if (!url.hash.startsWith('#harness-ask=')) {
       if (bound === viewer && appearance === previousTheme) return
       bound = viewer
@@ -73,6 +93,7 @@ export function useBrowserStream(error: Ref<string>) {
   })
 
   function disconnect() {
+    attempted = undefined
     bound = undefined
     for (const unsubscribe of listeners) unsubscribe()
     listeners = []

@@ -10,6 +10,8 @@ import { MockBrowserApi } from '~~/test/fixtures/workspace/browser'
 let browser: MockBrowserApi
 const connection = reactive({ version: 1 })
 const resume = vi.fn()
+const openArtifact = vi.fn()
+vi.mock('~/stores/library.store', () => ({ useLibraryStore: () => ({ openArtifact }) }))
 const sessions = {
   resume, account: { server: 'https://server.test' }, currentId: 'first',
   sessions: { editor: {} }, drafts: { editor: '' }
@@ -39,6 +41,7 @@ function openPane() {
 
 beforeEach(() => {
   browser = new MockBrowserApi({ latencyMs: 1 })
+  openArtifact.mockReset()
   resume.mockReset()
   connection.version = 1
   vi.stubGlobal('useSessionStore', () => sessions)
@@ -55,6 +58,23 @@ afterEach(() => {
 })
 
 describe('session browser', () => {
+  it.each([true, false])('requests a single grant for a restored access page, allowed=%s', async (allowed) => {
+    const href = 'https://server.test/artifact/art_demo'
+    if (allowed) openArtifact.mockResolvedValue({ url: href + '?launch=fresh' })
+    else openArtifact.mockRejectedValue(new Error('Denied'))
+    await browser.openUrl('first', href)
+    const { pane, wrapper } = openPane()
+    try {
+      await vi.waitFor(() => expect(pane.tab.value?.url).toContain('#harness-theme='))
+      const state = pane.state.value!
+      pane.state.value = { ...state, tabs: state.tabs.map(tab => ({ ...tab, loading: false, title: '403 · Access required · Harness' })) }
+      await vi.waitFor(() => expect(openArtifact).toHaveBeenCalledExactlyOnceWith({ id: 'art_demo' }))
+      await vi.waitFor(() => expect(pane.tab.value?.url).toContain(allowed ? '?launch=fresh#harness-theme=' : '/art_demo#harness-theme='))
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('connects a direct artifact link and opens the editor from the embedded viewer', async () => {
     const navigate = vi.fn()
     vi.stubGlobal('navigateTo', navigate)

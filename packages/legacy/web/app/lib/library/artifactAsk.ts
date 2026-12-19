@@ -16,6 +16,22 @@ export function isArtifactViewer(path: string) {
   return /\/(?:artifact\/art_[\w-]+|api\/artifacts\/art_[\w-]+\/view)$/.test(path)
 }
 
+/**
+ * @param href Shared viewer link from a message or the embedded address bar.
+ * @param server Active account URL, including any deployment prefix.
+ * @returns The artifact ID only for a canonical viewer on this account's server.
+ */
+export function resolveArtifactLinkId(href: string, server: string) {
+  if (!URL.canParse(server) || !URL.canParse(href, server)) return
+  const url = new URL(href, server)
+  const base = new URL(server)
+  if (url.origin !== base.origin || url.username || url.password || url.search || !/^https?:$/.test(url.protocol)) return
+  const prefix = base.pathname.replace(/\/$/, '')
+  if (!url.pathname.startsWith(prefix + '/')) return
+  const match = /^\/(?:artifact\/(art_[\w-]+)|api\/artifacts\/(art_[\w-]+)\/view)$/.exec(url.pathname.slice(prefix.length))
+  return match?.[1] ?? match?.[2]
+}
+
 function resolveChannel(url: URL, sessionId: string) {
   return JSON.stringify([url.origin, url.pathname, sessionId])
 }

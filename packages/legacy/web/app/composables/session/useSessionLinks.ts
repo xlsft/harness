@@ -1,4 +1,4 @@
-import { useConnectionStore } from '~/stores/connection.store'
+import { resolveArtifactLinkId } from '~/lib/library/artifactAsk'
 import { useBrowserStore } from '~/stores/browser.store'
 import { openExternal } from '~~/modules/platform/desktop'
 
@@ -53,15 +53,19 @@ export async function followSessionLink(event: SessionLinkEvent, raw: string | u
 
 export function useSessionLinks() {
   const store = useSessionStore()
-  const connection = useConnectionStore()
   const browser = useBrowserStore()
   const { openPane } = usePanes()
+  const { openArtifact, embedded } = useArtifactOpen()
 
   return (event: MouseEvent, href?: string) => {
+    const id = href && resolveArtifactLinkId(href, store.account.server)
+    if (id) {
+      event.preventDefault()
+      return openArtifact(id, systemLinkModifier(event) ? 'external' : 'auto')
+    }
     const session = store.current
-    const embedded = !!session && !session.meta.remote && session.meta.engine === 'harness' && !!connection.version
     return followSessionLink(event, href, {
-      embedded,
+      embedded: embedded.value,
       platform: navigator.platform,
       openEmbedded: () => browser.openBrowser({ sessionId: session!.meta.id, url: httpLink(href) }),
       openExternal: () => openExternal(httpLink(href)),
