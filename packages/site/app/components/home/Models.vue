@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const { tt } = useLanguage()
 const examples = [
-  { name: 'Claude', icon: 'i-simple-icons-anthropic' },
+  { name: 'Claude', icon: 'i-simple-icons-claude' },
   { name: 'OpenAI', icon: 'i-simple-icons-openai' },
   { name: 'Gemini', icon: 'i-simple-icons-googlegemini' },
   { name: 'DeepSeek', icon: 'i-simple-icons-deepseek' },

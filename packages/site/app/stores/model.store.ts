@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 /** Tracks the example connection selected in the hero wordmark. */
 export const useModelStore = defineStore('model', () => {
   const models = [
-    { name: 'Claude', icon: 'i-simple-icons-anthropic' },
+    { name: 'Claude', icon: 'i-simple-icons-claude' },
     { name: 'ChatGPT', icon: 'i-simple-icons-openai' },
     { name: 'Ollama', icon: 'i-simple-icons-ollama' },
     { name: 'Copilot CLI', icon: 'i-simple-icons-githubcopilot' }
