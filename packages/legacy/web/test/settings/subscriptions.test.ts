@@ -31,10 +31,12 @@ it('connects and removes a device key, clears the draft and offers the ACP path'
   await flushPromises()
   const entry = (name: string) => wrapper.findAllComponents(SettingsProviderEntry).find(item => item.props('name') === name)!
   expect(wrapper.findAllComponents(UiButton)).toHaveLength(0)
+  expect(entry('huggingface').text()).toContain('Usage beyond included credits may cost extra.')
   const chat = entry('ChatGPT')
   await chat.trigger('click')
   await flushPromises()
   expect(chat.text()).toContain('Disconnect')
+  expect(chat.text()).toContain('Connected · Only you on this device')
   await chat.trigger('click')
   await flushPromises()
   expect(chat.text()).not.toContain('Disconnect')

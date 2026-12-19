@@ -107,6 +107,17 @@ onScopeDispose(() => {
           :disabled="state.pending === 'read' || state.pending === 'disconnect' || (state.status?.disabled && !state.status.connected)"
           @click="methods.select"
         >
+          <template #description>
+            <template v-if="state.pending === 'connect'">
+              {{ tt('Finish signing in on this device in your browser.') }}
+            </template>
+            <template v-else-if="state.status?.disabled">
+              {{ tt('Subscriptions are unavailable for this device or account.') }}
+            </template>
+            <template v-else-if="state.status?.connected">
+              {{ tt('Connected · Only you on this device') }}
+            </template>
+          </template>
           <SettingsLoader
             v-if="state.pending === 'read'"
             inline
@@ -115,18 +126,6 @@ onScopeDispose(() => {
           <span v-else-if="!state.status">{{ tt('Retry') }}</span>
           <span v-else-if="state.status.connected">{{ state.pending ? tt('Disconnecting…') : tt('Disconnect') }}</span>
         </SettingsProviderEntry>
-        <p
-          v-if="state.pending === 'connect'"
-          aria-live="polite"
-        >
-          {{ tt('Finish signing in on this device in your browser.') }}
-        </p>
-        <p v-else-if="state.status?.disabled">
-          {{ tt('Subscriptions are unavailable for this device or account.') }}
-        </p>
-        <p v-else-if="state.status?.connected">
-          {{ tt('Connected · Only you on this device') }}
-        </p>
         <AppExternalLink
           v-if="state.authorization"
           :href="state.authorization"

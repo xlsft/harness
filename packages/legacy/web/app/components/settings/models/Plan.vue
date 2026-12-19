@@ -55,36 +55,27 @@ onScopeDispose(methods.cancel)
       :disabled="plan.connected ? !!state.pending : plan.disabled"
       @click="methods.select"
     >
-      <span aria-live="polite">
-        <template v-if="plan.connected">
-          {{ state.pending ? tt('Disconnecting…') : tt('Disconnect') }}
+      <template #description>
+        <template v-if="state.authorization">
+          {{ tt('Finish signing in on this device in your browser.') }}
         </template>
-        <template v-else-if="state.pending || state.editing">
-          {{ tt('Cancel') }}
+        <template v-else-if="plan.connected">
+          {{ plan.id === 'ollama-cloud' ? tt('Key saved. The first chat verifies access.') : tt('Connected · {0} models', [plan.modelCount]) }}
         </template>
         <template v-else-if="plan.disabled">
           {{ tt('Unavailable for this device or account.') }}
         </template>
+        <template v-else-if="plan.id === 'huggingface'">
+          {{ tt('Usage beyond included credits may cost extra.') }}
+        </template>
+      </template>
+      <span v-if="plan.connected">
+        {{ state.pending ? tt('Disconnecting…') : tt('Disconnect') }}
+      </span>
+      <span v-else-if="state.pending || state.editing">
+        {{ tt('Cancel') }}
       </span>
     </SettingsProviderEntry>
-    <p
-      v-if="state.authorization"
-      class="px-2"
-    >
-      {{ tt('Finish signing in on this device in your browser.') }}
-    </p>
-    <p
-      v-else-if="plan.connected"
-      class="px-2"
-    >
-      {{ plan.id === 'ollama-cloud' ? tt('Key saved. The first chat verifies access.') : tt('Connected · {0} models', [plan.modelCount]) }}
-    </p>
-    <p
-      v-else-if="plan.id === 'huggingface' && !plan.disabled"
-      class="px-2"
-    >
-      {{ tt('Usage beyond included credits may cost extra.') }}
-    </p>
     <div
       v-if="state.editing"
       class="space-y-2 p-2"
