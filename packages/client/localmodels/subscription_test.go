@@ -147,7 +147,29 @@ data: {"type":"response.completed","response":{"usage":{"input_tokens":15,"input
 			if err != nil {
 				return err
 			}
+			body, err := io.ReadAll(res.Body)
 			res.Body.Close()
+			if err != nil {
+				return err
+			}
+			page := string(body)
+			if state == "bad" {
+				if strings.Contains(page, "harness://") {
+					t.Fatal("invalid state launched the desktop app")
+				}
+			} else {
+				if res.Header.Get("Content-Type") != "text/html; charset=utf-8" || res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Referrer-Policy") != "no-referrer" {
+					t.Fatal("missing callback page protections")
+				}
+				for _, part := range []string{`href="harness://focus"`, "history.replaceState", "document.getElementById('open').click()", "</html>"} {
+					if !strings.Contains(page, part) {
+						t.Fatalf("missing callback page element %q", part)
+					}
+				}
+				if strings.Contains(page, state) || strings.Contains(page, "code=test") || strings.Contains(page, "Sign-in incomplete") {
+					t.Fatal("unexpected authorization details in the callback page")
+				}
+			}
 			if (res.StatusCode == 200) != (state != "bad") {
 				t.Error("incorrect state validation")
 			}

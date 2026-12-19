@@ -3,13 +3,16 @@ package localmodels
 import (
 	"context"
 	"crypto/rand"
+	_ "embed"
 	"encoding/json"
 	"errors"
+	"html/template"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +21,15 @@ import (
 )
 
 const dynamicClient = "dynamic_agent_client"
+
+//go:embed callback.html
+var callbackHTML string
+
+var callbackPage = template.Must(template.New("callback").Parse(callbackHTML))
+
+func denied(q url.Values, expectedIssuer string) bool {
+	return q.Get("error") != "" || q.Get("code") == "" || (q.Has("iss") && q.Get("iss") != expectedIssuer)
+}
 
 type callback struct {
 	values                    url.Values
@@ -44,9 +56,23 @@ func browserGrant(ctx context.Context, expectedIssuer, endpoint string, query ur
 			http.Error(w, "Invalid callback", 400)
 			return
 		}
+		pageNonce := rand.Text()
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		io.WriteString(w, "Return to Harness to check your connection.")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; script-src 'nonce-"+pageNonce+"'; style-src 'nonce-"+pageNonce+"'")
+		var page strings.Builder
+		if err := callbackPage.Execute(&page, struct {
+			Nonce    string
+			Declined bool
+		}{pageNonce, denied(q, expectedIssuer)}); err != nil {
+			http.Error(w, "Return to Harness", http.StatusInternalServerError)
+		} else {
+			// The receiver closes the listener immediately, so finish the response before sending the grant.
+			w.Header().Set("Content-Length", strconv.Itoa(page.Len()))
+			_, _ = io.WriteString(w, page.String())
+		}
+		_ = http.NewResponseController(w).Flush()
 		select {
 		case result <- q:
 		default:
@@ -65,7 +91,7 @@ func browserGrant(ctx context.Context, expectedIssuer, endpoint string, query ur
 	case err := <-stopped:
 		return callback{}, err
 	case q := <-result:
-		if q.Get("error") != "" || q.Get("code") == "" || (q.Has("iss") && q.Get("iss") != expectedIssuer) {
+		if denied(q, expectedIssuer) {
 			return callback{}, errors.New("sign-in declined")
 		}
 		return callback{q, redirect, nonce, verifier}, nil
