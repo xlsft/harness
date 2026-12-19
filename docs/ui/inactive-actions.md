@@ -182,5 +182,5 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 ## Follow-up requests · 19 December 2026
 
 - [x] **Application-wide file drop** — The active composer accepts files across the window, retains the original indicator and ignores internal text and card drags. Covered by composer tests.
-- [ ] **Artifacts panel width** — Allow resizing the right preview pane on desktop and keep the mobile overlay.
+- [x] **Artifacts panel width** — The desktop catalog and browser share a resize handle with persistent widths. Narrow web layouts keep the overlay. Covered by the artifact page tests.
 - [x] **Embedded browser scrolling** — The browser socket combines queued wheel distances while Chromium is busy. It dispatches the first event immediately and separates clicks, positions and modifier changes. Covered by TestWheelBacklogPreservesInputOrder.

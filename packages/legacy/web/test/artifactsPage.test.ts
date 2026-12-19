@@ -5,6 +5,7 @@ import { createPinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import UiSplitHandle from '~~/modules/ui/components/layout/split-handle/SplitHandle.vue'
 import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
 import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 import ArtifactsPane from '~/components/artifacts/Pane.vue'
@@ -93,6 +94,7 @@ function mountPage() {
     global: {
       plugins: [createPinia()],
       stubs: {
+        UiSplitHandle,
         UiEmpty,
         UiNotice,
         PageShell,
@@ -179,10 +181,21 @@ describe('the artifacts catalog', () => {
     expect(openSearch).toHaveBeenCalledWith('artifacts')
   })
 
-  it('keeps the browser tabs above the draggable page header', async () => {
+  it('keeps a narrow preview over the catalog without a resize handle', async () => {
+    vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }))
     vi.stubGlobal('usePanes', () => ({ isOpen: () => true }))
     const page = mountPage()
     await flushPromises()
+    expect(page.find('[role="separator"]').exists()).toBe(false)
+    expect(page.get('.browser-pane').element.parentElement!.classList.contains('fixed')).toBe(true)
+  })
+
+  it('keeps the browser tabs above the draggable page header', async () => {
+    vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }))
+    vi.stubGlobal('usePanes', () => ({ isOpen: () => true }))
+    const page = mountPage()
+    await flushPromises()
+    expect(page.find('[role="separator"]').exists()).toBe(true)
     const pane = page.get('.browser-pane').element.parentElement!
     expect(pane.classList.contains('relative')).toBe(true)
     expect(pane.classList.contains('z-20')).toBe(true)
