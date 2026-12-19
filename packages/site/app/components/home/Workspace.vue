@@ -62,12 +62,26 @@ const state = ref<{ panel: typeof panels[number]['id'], p95?: boolean }>({ panel
           </div>
         </template>
         <template v-else-if="state.panel === 'session'">
-          <h3 class="demo-title">{{ tt('Step away from your laptop.') }}</h3>
-          <p class="text-zinc-300">{{ tt('Your cloud session keeps running on your remote server while you’re away.') }}</p>
-          <div class="flex items-center gap-3 text-blue-300"><UIcon name="i-lucide-cloud" /> runner-01 / checkout</div>
-          <ul class="space-y-3">
-            <li v-for="step in [tt('Reproduce the slowdown'), tt('Compare query plans'), tt('Publish the latency report')]" :key="step" class="flex items-center gap-3">
-              <UIcon class="shrink-0 text-green-400" name="i-lucide-check" />{{ step }}
+          <h3 class="demo-title">{{ tt('A workspace for every task.') }}</h3>
+          <p class="text-zinc-300">{{ tt('Run tasks in parallel on your own servers. Each session gets a separate container and its own Git branch.') }}</p>
+          <ul class="divide-y divide-zinc-700">
+            <li
+              v-for="session in [
+                { branch: 'checkout-api', task: tt('Profile the checkout API') },
+                { branch: 'query-plans', task: tt('Compare query plans') },
+                { branch: 'mobile-tests', task: tt('Run mobile checkout tests') }
+              ]"
+              :key="session.branch"
+              class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3"
+            >
+              <span class="flex items-center gap-3">
+                <UIcon name="i-lucide-cloud" class="shrink-0 text-blue-300" />
+                {{ session.task }}
+              </span>
+              <span class="flex items-center gap-2 text-sm text-zinc-400">
+                <UIcon name="i-lucide-git-branch" />
+                harness/{{ session.branch }}
+              </span>
             </li>
           </ul>
         </template>
