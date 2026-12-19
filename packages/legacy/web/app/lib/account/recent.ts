@@ -38,6 +38,7 @@ export interface RecentAccount {
   server: string
   email: string
   name: string
+  alias?: string
 }
 
 /** @returns Most recently used accounts first. */
@@ -54,8 +55,12 @@ export function recentAccounts(): RecentAccount[] {
 export function rememberAccount(a: RecentAccount) {
   if (!a.server || !a.email) return
   try {
-    const rest = recentAccounts().filter(r => !(r.server === a.server && r.email === a.email))
-    localStorage.setItem(RECENT, JSON.stringify([a, ...rest].slice(0, MAX)))
+    const history = recentAccounts()
+    // No response yet preserves the last name. An explicit empty name clears it for every account.
+    const alias = a.alias ?? history.find(entry => entry.server === a.server)?.alias
+    const rest = history.filter(entry => entry.server !== a.server || entry.email !== a.email)
+    const next = [a, ...rest].slice(0, MAX).map(entry => entry.server === a.server ? { ...entry, alias } : entry)
+    localStorage.setItem(RECENT, JSON.stringify(next))
   } catch {
     // Not remembered.
   }
