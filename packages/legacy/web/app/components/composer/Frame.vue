@@ -9,7 +9,7 @@ import { errorText } from '~/lib/error'
 import { resolveSessionContext } from '~/lib/session/context'
 import { isBusyStatus } from '~/lib/session/turnState'
 import { useComposerInput } from '~/composables/composer/useComposerInput'
-import { useComposerDraft } from '~/composables/composer/useComposerDraft'
+import { mergeDraft, useComposerDraft } from '~/composables/composer/useComposerDraft'
 import type { Hint } from '~/components/composer/Footer.vue'
 import { useComposerSubmission } from '~/composables/composer/useComposerSubmission'
 import type { SessionState } from '~/lib/session/types'
@@ -53,11 +53,11 @@ const offline = computed(() => status.value === 'waiting_for_connection')
 const ended = computed(() => status.value === 'ended')
 const planMode = computed(() => props.session.meta.permissionMode === 'plan')
 const queue = computed(() => props.session.queue)
-// Text handed over by the store (a rewound or forked message, a queued message taken back to edit) replaces the
-// draft once.
+// A restored message can arrive while another draft is already being edited.
 watch(() => store.drafts[id.value], (draft) => {
   if (draft === undefined) return
-  text.value = draft
+  text.value = mergeDraft(text.value, draft)
+  mode.value = 'normal'
   Reflect.deleteProperty(store.drafts, id.value)
   nextTick(focusEnd)
 }, { immediate: true })

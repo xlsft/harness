@@ -94,12 +94,7 @@ export function defineOutboxActions(newUuid: () => string) {
     },
 
     async editQueued(id: string, queuedId: string) {
-      const message = this.sessions[id]?.queue.find(item => item.id === queuedId)
-      if (!message) return
-      const files = await attachmentFiles(message.attachments ?? [])
-      if (!await this.removeQueued(id, queuedId)) return
-      this.drafts[id] = message.text
-      if (files.length) this.draftFiles[id] = files
+      await this.removeQueued(id, queuedId, true)
     },
 
     pruneOutbox(id: string, event: SessionEvent) {
