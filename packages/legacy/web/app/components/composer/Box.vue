@@ -3,6 +3,7 @@
 // attachments, drop target, voice, `/` and `@` menus and the send button. What the text means is the parent's: it owns
 // the draft (text, mode, files), gets `submit` and says what the screen has. `busy` is a running turn (queue and stop),
 // `sending` a send under way; the #top, #instead (in place of the field) and #bottom slots sit in the same column.
+import { composeArtifactDraft, resolveArtifactContext } from '~/lib/library/artifactContext'
 import { useSlots } from 'vue'
 import { useComposerDictation } from '~/composables/composer/useComposerDictation'
 import { useComposerField } from '~/composables/composer/useComposerField'
@@ -28,14 +29,25 @@ const props = withDefaults(defineProps<{
   preset?: ComposerPreset
 }>(), { sendLabel: 'Send', noCommands: undefined, preset: undefined })
 const emit = defineEmits<{ submit: [], stop: [], retry: [] }>()
-const text = defineModel<string>('text', { required: true })
+const draft = defineModel<string>('text', { required: true })
 const mode = defineModel<ComposerMode>('mode', { default: 'normal' })
 const files = defineModel<ComposerFile[]>('files', { required: true })
 const suggestion = defineModel<string>('suggestion', { default: '' })
+const context = computed<ReturnType<typeof resolveArtifactContext>>(() => mode.value === 'normal'
+  ? resolveArtifactContext(draft.value)
+  : { cards: [], body: draft.value })
+const text = computed<string>({
+  get: () => context.value.body,
+  set: (body) => { draft.value = composeArtifactDraft(context.value.cards, body) }
+})
+function removeContext(index: number) {
+  draft.value = composeArtifactDraft(context.value.cards.filter((_, i) => i !== index), text.value)
+  focusEnd()
+}
 const {
   input, focused, focusEnd, onInput, onKeydown, send, canSend, hasContent, dragging, previewing, attachments,
   hasText, showSuggestion, menu, menuIndex, options, pick, acceptSuggestion
-} = useComposerField(props, { text, mode, files, suggestion }, () => emit('submit'))
+} = useComposerField(props, { text, mode, files, suggestion, hasContext: () => !!context.value.cards.length }, () => emit('submit'))
 const { recording, transcribing, canRecord, elapsed, waveform, methods: voice } = useComposerDictation(text, send, props.preset?.recording)
 const slots = useSlots()
 const drop = {
@@ -209,6 +221,18 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
       :class="frame"
     >
       <div
+        v-if="context.cards.length"
+        class="grid max-h-48 grid-cols-1 gap-1.5 overflow-y-auto px-2 pt-2"
+      >
+        <ArtifactsContext
+          v-for="(card, index) in context.cards"
+          :key="index"
+          :card="card"
+          removable
+          @remove="removeContext(index)"
+        />
+      </div>
+      <div
         v-if="files.length"
         class="flex flex-wrap gap-1.5 px-2 pt-2"
       >
@@ -280,7 +304,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
             {{ tt('Slash commands') }}
           </UiMenuItem>
           <UiMenuItem
-            v-if="hasShell"
+            v-if="hasShell && !context.cards.length"
             icon="term"
             @click="plus('shell')"
           >

@@ -12,7 +12,7 @@ import type { ComposerFile, ComposerMode } from '~/utils/composer'
  */
 export function useComposerField(
   source: Parameters<typeof useComposerSuggestions>[0] & { hasMemory?: boolean, hasShell?: boolean, sending?: boolean },
-  draft: { text: Ref<string>, mode: Ref<ComposerMode>, files: Ref<ComposerFile[]>, suggestion: Ref<string> },
+  draft: { text: Ref<string>, mode: Ref<ComposerMode>, files: Ref<ComposerFile[]>, suggestion: Ref<string>, hasContext?: () => boolean },
   submit: () => void
 ) {
   const { text, mode, files, suggestion } = draft
@@ -20,7 +20,7 @@ export function useComposerField(
   const focused = ref<boolean>(!!source.preset?.focused)
   const { handleKey, ...completion } = useComposerSuggestions(source, { text, mode, suggestion, input, focusEnd })
   const { dragging, previewing, uploading, rejected, ...attachments } = useComposerAttachments(files, mode, focusEnd, source.preset?.drop)
-  const hasContent = computed<boolean>(() => completion.hasText.value || (mode.value === 'normal' && files.value.length > 0))
+  const hasContent = computed<boolean>(() => completion.hasText.value || !!draft.hasContext?.() || (mode.value === 'normal' && files.value.length > 0))
   const canSend = computed<boolean>(() => hasContent.value && !source.sending && !uploading.value && !rejected.value)
 
   function focusEnd() {
@@ -59,7 +59,7 @@ export function useComposerField(
   function onInput(event: Event) {
     suggestion.value = ''
     const value = (event.target as HTMLTextAreaElement).value
-    const prefix = mode.value === 'normal' && !(event as InputEvent).isComposing
+    const prefix = mode.value === 'normal' && !draft.hasContext?.() && !(event as InputEvent).isComposing
     if (prefix && source.hasMemory && value === '#') mode.value = 'memory'
     else if (prefix && source.hasShell && (value === '$' || value === '!')) mode.value = 'shell'
     else {

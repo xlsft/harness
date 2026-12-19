@@ -6,6 +6,7 @@ import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import UiIconButton from '../modules/ui/components/element/icon-button/IconButton.vue'
 import ComposerBox from '~/components/composer/Box.vue'
+import ArtifactsContext from '~/components/artifacts/Context.vue'
 import { tt } from '~~/modules/locales/runtime'
 
 const PopoverStub = defineComponent({
@@ -48,7 +49,7 @@ function mountBox(text: string) {
       suggestion: ''
     },
     global: {
-      components: { UPopover: PopoverStub, UTooltip: PopoverStub, UiIconButton },
+      components: { ArtifactsContext, UPopover: PopoverStub, UTooltip: PopoverStub, UiIconButton },
       stubs: { UiIcon: true, UModal: true, ComposerMenus: true, UiMenuItem: true, EnvironmentDirectoryPicker: true, ComposerAttachmentThumb: true, ComposerAttachmentPreview: true },
       mocks: { tt }
     }
@@ -114,4 +115,35 @@ it('accepts files across the window once and leaves internal drags alone', async
   box.unmount()
   wrapper = undefined
   expect(drag('dragover')).toBe(false)
+})
+
+it('keeps artifact context separate from the editable question and removes it independently', async () => {
+  const reference = '> Artifact art_123 · v2 · Орбита · демо\n> First\n> Second'
+  const box = mountBox(reference + '\n\nQuestion')
+  const field = box.get('textarea')
+  expect(field.element.value).toBe('Question')
+  expect(field.classes()).not.toContain('text-transparent')
+  const card = box.getComponent(ArtifactsContext)
+  expect(card.text()).toContain('Орбита · демо')
+  expect(card.text()).toContain('First\nSecond')
+  expect(card.text()).not.toContain('art_123')
+  await field.setValue('New question')
+  expect(box.emitted('update:text')?.at(-1)).toEqual([reference + '\n\nNew question'])
+  await card.get('button').trigger('click')
+  expect(box.emitted('update:text')?.at(-1)).toEqual(['New question'])
+})
+
+it('retains the existing question when a whole artifact is added to a draft', async () => {
+  const box = mountBox('My question\n\n> Artifact art_123 · v1 · Sales\n\n')
+  expect(box.get('textarea').element.value).toBe('My question')
+  await box.getComponent(ArtifactsContext).get('button').trigger('click')
+  expect(box.emitted('update:text')?.at(-1)).toEqual(['My question'])
+})
+
+it('can submit an attached selection without an additional question', async () => {
+  const box = mountBox('> Artifact art_123 · v1 · Sales\n> Total\n\n')
+  const field = box.get('textarea')
+  expect(field.element.value).toBe('')
+  await field.trigger('keydown', { key: 'Enter' })
+  expect(box.emitted('submit')).toHaveLength(1)
 })
