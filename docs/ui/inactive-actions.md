@@ -94,7 +94,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Managed names** — Close a previous account name draft and discard late registration tokens. Only allow name edits for accounts the server lets rename. Covered by accountProfile.test.ts and hostDirectory.test.ts.
 - [x] **Switching SSO providers** — Keep the current editor when a previous provider check or save finishes. Covered by identitySettings.test.ts.
 - [x] **Image model removal** — Require the model name for personal and shared models. Explain the scope in the dialog.
-- [ ] **Legacy admin fallback** — When both permission discovery and the legacy admin check fail, [access](../../packages/legacy/web/app/stores/access.store.ts) uses the account role to display controls. Decide which failures should keep compatibility mode and which should show unavailable access.
+- [x] **Legacy admin fallback** — Use the legacy admin check only for unimplemented discovery. Leave grants empty and retryable if the check fails. Covered by access.store.test.ts.
 - [x] **Group membership edits** — Lock the affected membership list until refresh. Preserve confirmed changes if refresh fails and keep edited quota fields during updates. Covered by quota.test.ts.
 - [ ] **Cancelled GitLab setup** — Reopening [code host setup](../../packages/legacy/web/app/components/settings/connections/CodeHosts.vue) after cancelling can restore the OAuth secret, token and webhook secret. Decide which fields to clear on cancellation or when switching servers with the editor still mounted.
 - [x] **Concurrent MFA policy changes** — Lock only the MFA policy while saving its complete snapshot. Preserve the independent SSO draft. Covered by identitySettings.test.ts.

@@ -1,3 +1,4 @@
+import { Code, ConnectError } from '@connectrpc/connect'
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
 import { useSessionStore } from './session.store'
@@ -32,15 +33,19 @@ export const useAccessStore = defineStore('access', () => {
       let next: string[]
       try {
         next = (await source.enterprise().access()).capabilities
-      } catch {
+      } catch (cause) {
         if (current !== reads) return
-        let admin: boolean
+        // Only a missing discovery method identifies a legacy server.
+        capabilities.value = []
+        loaded.value = false
+        if (ConnectError.from(cause).code !== Code.Unimplemented) return
         try {
-          admin = await source.users().isAdmin()
+          const admin = await source.users().isAdmin()
+          next = admin ? ['users.read', 'users.write', 'sign_in.read', 'sign_in.write'] : []
         } catch {
-          admin = session.account.role === 'admin'
+          // Leave discovery uncached. The next load can retry without stale grants.
+          return
         }
-        next = admin ? ['users.read', 'users.write', 'sign_in.read', 'sign_in.write'] : []
       }
       if (current !== reads) return
       capabilities.value = next
