@@ -103,6 +103,15 @@ const page = computed(() => ({
             @cancel="cancel"
           />
         </template>
+        <template
+          v-if="group === 'llm' && !serverOnly"
+          #before
+        >
+          <SettingsModelsSubscriptions
+            variant="connected"
+            :empty="!page.providers.length"
+          />
+        </template>
         <!-- Classifiers: the chat model that decides when no classifier is in use or it is unsure. -->
         <template
           v-if="group === 'classifier'"

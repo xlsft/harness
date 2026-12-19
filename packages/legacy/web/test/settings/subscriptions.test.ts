@@ -3,6 +3,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import SettingsProviderTile from '~/components/settings/provider/Tile.vue'
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
+import SettingsModelsSubscription from '~/components/settings/models/Subscription.vue'
 import SettingsProviderGroup from '~/components/settings/provider/Group.vue'
 import SettingsProviderForm from '~/components/settings/provider/Form.vue'
 import SettingsProviderField from '~/components/settings/provider/Field.vue'
@@ -29,6 +32,15 @@ it('connects and removes a device key, clears the draft and offers the ACP path'
   const store = useProvidersStore(pinia)
   vi.stubGlobal('useProvidersStore', () => store)
   const create = vi.spyOn(store, 'create').mockRejectedValue(new Error('offline'))
+  const connected = mount(SettingsModelsSubscriptions, {
+    props: { variant: 'connected', empty: true },
+    global: {
+      plugins: [pinia],
+      mocks: { tt },
+      components: { SettingsProviderTile, SettingsProviderRemove, SettingsModelsSubscription, UiMonogram, UiButton, UiInput },
+      stubs: { UiIconButton: true, UiIcon: true, AppExternalLink: true, SettingsLoader: true, UiModal: { template: '<div role="dialog"><slot /></div>' } }
+    }
+  })
   const wrapper = mount(SettingsProviderGroup, {
     props: {
       device: true, group: 'llm', providers: [], canManageGlobal: false, customDescription: '', refresh: vi.fn(),
@@ -41,7 +53,7 @@ it('connects and removes a device key, clears the draft and offers the ACP path'
     global: {
       plugins: [pinia],
       mocks: { tt },
-      components: { SettingsModelsSubscriptions, SettingsProviderForm, SettingsProviderField, SettingsModelsPlanKey, UiToggle, SettingsProviderEntry, SettingsProviderFilter, SettingsModelsPlan, UiMonogram, UiButton, UiInput },
+      components: { SettingsProviderTile, SettingsProviderRemove, SettingsModelsSubscription, SettingsModelsSubscriptions, SettingsProviderForm, SettingsProviderField, SettingsModelsPlanKey, UiToggle, SettingsProviderEntry, SettingsProviderFilter, SettingsModelsPlan, UiMonogram, UiButton, UiInput },
       stubs: { UiTabs: true, UiModal: { template: '<div role="dialog"><slot /></div>' }, SettingsModelsAcp: true, UiTextarea: true, UiIconButton: true, UiIcon: true, AppExternalLink: true, SettingsLoader: true }
     }
   })
@@ -57,14 +69,30 @@ it('connects and removes a device key, clears the draft and offers the ACP path'
   const chat = entry('ChatGPT')
   await chat.trigger('click')
   await flushPromises()
-  expect(chat.text()).toContain('Disconnect')
-  expect(chat.text()).toContain('Connected · Only you on this device')
-  await chat.trigger('click')
-  await flushPromises()
-  expect(chat.text()).not.toContain('Disconnect')
+  expect(entry('ChatGPT').text()).not.toContain('Disconnect')
+  expect(entry('ChatGPT').text()).toContain('Connected · Only you on this device')
+  expect(connected.getComponent(SettingsProviderTile).text()).toContain('ChatGPT')
+  await connected.getComponent(SettingsProviderTile).trigger('click')
+  expect(connected.get('li').text()).toContain('test')
+  expect(connected.get('app-external-link-stub').attributes('href')).toBe('https://chatgpt.com/settings/usage')
+  expect(connected.find('li button').exists()).toBe(false)
+  await connected.get('ui-icon-button-stub[icon=close]').trigger('click')
+  await entry('ChatGPT').trigger('click')
+  const confirm = async (name: string) => {
+    const remove = wrapper.getComponent(SettingsProviderRemove)
+    await remove.get('button').trigger('click')
+    expect(remove.get('input').exists()).toBe(true)
+    expect(connected.getComponent(SettingsProviderTile).text()).toContain(name)
+    await remove.get('input').setValue(name)
+    await remove.findAll('button').find(button => button.text() === 'Confirm')!.trigger('click')
+    await flushPromises()
+    expect(connected.findComponent(SettingsProviderTile).exists()).toBe(false)
+  }
+  await confirm('ChatGPT')
+  expect(entry('ChatGPT').text()).not.toContain('Connected')
   const filter = wrapper.get('input[type=search]')
   await filter.setValue('KIMI')
-  expect(chat.isVisible()).toBe(false)
+  expect(entry('ChatGPT').isVisible()).toBe(false)
   const row = entry('kimi-code-global')
   expect(row.isVisible()).toBe(true)
   await row.trigger('click')
@@ -81,10 +109,10 @@ it('connects and removes a device key, clears the draft and offers the ACP path'
   await flushPromises()
   expect(create).not.toHaveBeenCalled()
   expect(wrapper.find('input[type=password]').exists()).toBe(false)
-  expect(entry('kimi-code-global').text()).toContain('Disconnect')
+  expect(entry('kimi-code-global').text()).toContain('Connected')
   await entry('kimi-code-global').trigger('click')
-  await flushPromises()
-  expect(entry('kimi-code-global').text()).not.toContain('Disconnect')
+  await confirm('kimi-code-global')
+  expect(entry('kimi-code-global').text()).not.toContain('Connected')
   await wrapper.setProps({ canManageGlobal: true })
   await entry('kimi-code-global').trigger('click')
   expect(wrapper.get('[role=switch]').attributes('aria-checked')).toBe('false')
@@ -100,5 +128,6 @@ it('connects and removes a device key, clears the draft and offers the ACP path'
   await wrapper.get('input[type=search]').setValue('')
   await entry('GitHub Copilot').trigger('click')
   expect(wrapper.get('settings-models-acp-stub').attributes('agent-id')).toBe('github-copilot-cli')
+  connected.unmount()
   wrapper.unmount()
 })

@@ -13,8 +13,8 @@ let active: AbortController | undefined
 
 const methods = {
   select() {
-    if (!props.plan.connected && state.value.pending) return methods.cancel()
-    if (props.plan.connected || props.plan.oauth) return methods.submit()
+    if (state.value.pending) return methods.cancel()
+    if (props.plan.oauth) return methods.submit()
     emit('edit')
   },
   cancel() {
@@ -28,7 +28,6 @@ const methods = {
     const { signal } = active
     state.value.pending = true
     const success = await run(async () => {
-      if (props.plan.connected) return subscription.remove(props.plan.id, signal)
       await subscription.add({ providerId: props.plan.id }, signal, (url) => {
         if (!signal.aborted) state.value.authorization = url
       })
@@ -50,15 +49,12 @@ onScopeDispose(methods.cancel)
     <SettingsProviderEntry
       :name="plan.name"
       :logo="PLAN_LOGOS[plan.id]"
-      :disabled="plan.connected ? !!state.pending : plan.disabled"
+      :disabled="plan.disabled"
       @click="methods.select"
     >
       <template #description>
-        <template v-if="state.pending && plan.oauth && !plan.connected">
+        <template v-if="state.pending && plan.oauth">
           {{ tt('Finish signing in on this device in your browser.') }}
-        </template>
-        <template v-else-if="plan.connected">
-          {{ plan.id === 'ollama-cloud' ? tt('Key saved. The first chat verifies access.') : tt('Connected · {0} models', [plan.modelCount]) }}
         </template>
         <template v-else-if="plan.disabled">
           {{ tt('Unavailable for this device or account.') }}
@@ -67,10 +63,7 @@ onScopeDispose(methods.cancel)
           {{ tt('Usage beyond included credits may cost extra.') }}
         </template>
       </template>
-      <span v-if="plan.connected">
-        {{ state.pending ? tt('Disconnecting…') : tt('Disconnect') }}
-      </span>
-      <span v-else-if="state.pending">
+      <span v-if="state.pending">
         {{ tt('Cancel') }}
       </span>
     </SettingsProviderEntry>
@@ -81,7 +74,7 @@ onScopeDispose(methods.cancel)
       {{ tt('Open sign-in page') }}
     </AppExternalLink>
     <SettingsProviderEntry
-      v-if="plan.oauth && !plan.disabled && !plan.connected && (state.pending || error)"
+      v-if="plan.oauth && !plan.disabled && (state.pending || error)"
       :name="tt('Use a token instead')"
       :logo="PLAN_LOGOS[plan.id]"
       @click="methods.cancel(); emit('edit')"
