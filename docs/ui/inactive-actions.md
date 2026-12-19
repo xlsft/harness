@@ -80,7 +80,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Armed deletion in issue editors** — Confirm deletion with the saved project or board name. Require fresh confirmation after a refusal. Covered by issues.editor.test.ts.
 - [x] **Connection credentials on a server switch** — Close the tracker or knowledge editor and drop the secret draft synchronously when the connection changes. Covered by connectionForm.test.ts.
 - [x] **Unknown agent context limit** — Show usage only until the external agent reports capacity. Do not infer a percentage or warn from the Harness catalog. Covered by composerFooter.test.ts.
-- [ ] **Device reply unavailable** — [Device actions](../../packages/legacy/web/app/stores/device.store.ts) can complete silently without a connected client or supported review operation. Decide how to report the missing capability and when to allow retry.
+- [x] **Device reply unavailable** — Surface a missing client or unsupported skill review through the form error. Preserve pending answers for manual retry. Covered by deviceDecision.test.ts.
 - [x] **Unconfirmed plan and permission replies** — Lock conflicting decisions while waiting. Expire retry prompts on resolution, disposal or server change. Covered by requestReply.test.ts.
 - [ ] **Overlapping provider settings** — [Provider preferences](../../packages/legacy/web/app/lib/providers/settings.ts) ignore previous connections. On the same connection simultaneous personal and administrative edits may settle out of order. Decide whether to queue these edits or reconcile individual fields.
 - [x] **Only me export scope** — Use the current account profile, refreshed when missing. No export is requested without a verified ID.
@@ -147,7 +147,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Telegram editor** — Clear unsaved tokens on cancel and require a typed bot or team name before disconnecting personal and shared chat apps.
 - [ ] **Attachment edits during export** — [Attachment preview](../../packages/legacy/web/app/components/composer/AttachmentPreview.vue) allows further drawing and dismissal during encoding. Decide whether to lock editing or discard an outdated export.
 - [x] **Schedule removal and webhook rotation** — Require the schedule name for deletion and replacing the webhook. Warn that the previous address immediately stops working. Discard confirmations on connection changes.
-- [ ] **Device decisions before session metadata** — [Device requests](../../packages/legacy/web/app/composables/transcript/useDeviceRequest.ts) currently treat a missing remote flag as local. Decide whether to defer decisions until the session location is known.
+- [x] **Device decisions before session metadata** — Wait for an explicitly local session before accepting a device approval or refusal. Covered by transcriptDevice.test.ts.
 - [ ] **New session shortcut** — [Cmd+N](../../packages/legacy/web/app/composables/accessibility/useShortcuts.ts) preserves the current route query, including issue and fork parameters. Sidebar and search start a fresh query. Decide which context should carry over.
 - [x] **Remote preview errors** — Report object download errors directly and show the original machine only for remote files without a transferred copy. Covered by sentPreview.test.ts.
 - [x] **IDE target labels** — Use the same native target check for IDE navigation and tooltips. URLs, terminals and whole-session diffs open in panes. Covered by transcriptOutput.test.ts.

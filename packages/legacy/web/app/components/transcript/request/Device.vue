@@ -24,7 +24,7 @@ defineProps<{
     <template #header>
       <slot name="header" />
     </template>
-    <slot :disabled="decision.remote || decision.sending" />
+    <slot :disabled="decision.remote !== false || decision.sending" />
     <UiNotice
       v-if="decision.error"
       variant="error"
@@ -33,7 +33,11 @@ defineProps<{
       {{ decision.error }}
     </UiNotice>
     <span
-      v-if="decision.remote"
+      v-if="decision.remote === undefined"
+      class="text-xs text-muted"
+    >{{ tt('Waiting for session details…') }}</span>
+    <span
+      v-else-if="decision.remote"
       class="text-xs text-muted"
     >{{ tt('Only someone at the machine running this session can answer.') }}</span>
     <div

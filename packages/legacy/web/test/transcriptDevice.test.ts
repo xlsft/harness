@@ -116,3 +116,22 @@ it('keeps edits on replay but starts a clean review for another session with the
   expect(card.get('input').element.value).toBe('')
   card.unmount()
 })
+
+it('waits for local session details before enabling device decisions', async () => {
+  const item: ComputerAccessItem = {
+    kind: 'computerAccess', state: 'pending', id: 'a', toolUseId: 't', profileName: '', reason: '', approved: [], missing: [],
+    apps: [{ id: 'notes', name: 'Notes', tier: 'read', note: '' }]
+  }
+  const respondToComputerAccess = vi.fn()
+  const global = setup({ respondToComputerAccess })
+  const remote = ref<boolean>()
+  vi.stubGlobal('useSessionStore', () => ({ sessions: { s: { meta: { get remote() { return remote.value } } } } }))
+  const card = mount(Computer, { props: { item, sessionId: 's' }, global })
+  expect(card.find('button').exists()).toBe(false)
+  expect(card.get('input').element.disabled).toBe(true)
+  remote.value = false
+  await flushPromises()
+  await card.get('button').trigger('click')
+  expect(respondToComputerAccess).toHaveBeenCalledOnce()
+  card.unmount()
+})
