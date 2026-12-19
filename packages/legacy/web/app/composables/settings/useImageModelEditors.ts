@@ -1,3 +1,4 @@
+import { parseAmount } from '~/lib/providers/amount'
 import { computed, reactive, readonly, ref, shallowRef } from 'vue'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import type { AddImageModelInput, ImageModelPatch, ImageModelView, ImagePricingView, ImageProviderView, ImageSettingsView } from '~/lib/images/types'
@@ -58,7 +59,11 @@ export function useImageModelEditors() {
     const editor = pricing.value
     if (!editor) return
     const next: ImagePricingView = { perImage: 0, input: 0, output: 0 }
-    for (const { key } of priceFields) next[key] = Number(editor[key]) || 0
+    for (const { key } of priceFields) {
+      const amount = parseAmount(editor[key])
+      if (amount === null) throw new Error(tt('Enter zero or a positive amount using a decimal point or comma.'))
+      next[key] = amount ?? 0
+    }
     await update(editor.id, { pricing: next })
     if (pricing.value === editor) pricing.value = undefined
   })

@@ -273,6 +273,11 @@ defineExpose({ current })
           >
             {{ tt('Save') }}
           </UiButton>
+          <span
+            v-if="!priceValid"
+            role="alert"
+            class="text-bad"
+          >{{ tt('Enter input and output prices as zero or positive amounts. Use a decimal point or comma.') }}</span>
           <span v-if="priceOrigin(m)">{{ priceOrigin(m) }}</span>
         </form>
         <div

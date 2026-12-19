@@ -913,6 +913,7 @@
   "Endpoint URL",
   "Enter a project name and add a folder.",
   "Enter an alias from ~/.ssh/config or a destination like user@host.",
+  "Enter input and output prices as zero or positive amounts. Use a decimal point or comma.",
   "Enter one host per line. Leave blank to allow package registries and your code hosts. This server is always reachable.",
   "Enter the OpenAI-compatible URL for your local image model. Select it in Defaults and enter its model ID.",
   "Enter the secret again for the new address.",

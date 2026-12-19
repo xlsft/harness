@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { parseAmount } from '~/lib/providers/amount'
 import type { ProviderLimitsView } from '~/lib/limits/types'
 import type { ProviderView } from '~/lib/providers/types'
 import { errorText } from '~/lib/error'
@@ -10,13 +11,7 @@ const store = useLimitsStore()
 const limits = ref<ProviderLimitsView>()
 const draft = ref<{ amount: string, date: string, pending?: boolean }>()
 
-const amount = computed(() => {
-  const input = draft.value?.amount.trim()
-  if (!input) return undefined
-  if (!/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(input)) return null
-  const value = Number(input.replace(',', '.'))
-  return Number.isFinite(value) ? value : null
-})
+const amount = computed(() => parseAmount(draft.value?.amount))
 
 function today(): string {
   const d = new Date()

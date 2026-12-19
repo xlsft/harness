@@ -141,3 +141,19 @@ it('keeps free input visible and opens pricing directly from model actions', asy
   await click('Edit pricing')
   expect(wrapper.find('form[aria-label="Price of Free input"]').exists()).toBe(true)
 })
+
+it('accepts decimal commas and blocks invalid amounts in all four price fields', async () => {
+  const { form, store } = await setup()
+  const inputs = form.findAll('input')
+  for (const field of inputs) {
+    for (const invalid of ['-1', 'NaN', 'Infinity', '1,2.3', '9'.repeat(320)]) {
+      await field.setValue(invalid)
+      expect(form.get('button').attributes('disabled')).toBeDefined()
+      await form.trigger('submit')
+      expect(store.setModelPricing).not.toHaveBeenCalled()
+    }
+    await field.setValue('0,25')
+  }
+  await form.trigger('submit')
+  expect(store.setModelPricing).toHaveBeenCalledWith({ modelId: 'a', pricing: { input: 0.25, output: 0.25, cacheRead: 0.25, cacheWrite: 0.25 } })
+})
