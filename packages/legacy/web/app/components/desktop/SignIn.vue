@@ -55,7 +55,7 @@ const { server, checking, managed, state, start, cancel, upgrade, disconnected }
               :readonly="managed"
               :aria-label="tt('Server URL')"
               placeholder="https://harness.example.com"
-              class="h-9 border border-accented bg-surface px-2.5 text-[12.5px] text-strong outline-none placeholder:text-dimmed focus:border-accent read-only:text-toned"
+              class="h-9 rounded-control border border-accented bg-surface px-2.5 text-[12.5px] text-strong outline-none placeholder:text-dimmed focus:border-accent read-only:text-toned"
             >
             <span
               v-if="managed"
@@ -65,7 +65,7 @@ const { server, checking, managed, state, start, cancel, upgrade, disconnected }
           <button
             type="submit"
             :disabled="checking || state.busy || !server.trim()"
-            class="h-9 bg-accent text-[12.5px] text-on-accent disabled:opacity-50"
+            class="h-9 rounded-control bg-accent text-[12.5px] text-on-accent disabled:opacity-50"
           >
             {{ state.busy ? tt('Connecting…') : tt('Sign in') }}
           </button>
@@ -73,7 +73,7 @@ const { server, checking, managed, state, start, cancel, upgrade, disconnected }
 
         <div
           v-else
-          class="flex flex-col gap-3 border border-accented bg-surface p-4"
+          class="flex flex-col gap-3 rounded-box border border-accented bg-surface p-4"
         >
           <span class="text-[12px] text-muted">{{ tt('Confirm this code in your browser') }}</span>
           <span class="text-center text-[24px] tracking-[0.2em] text-strong">{{ state.code.value }}</span>
@@ -88,14 +88,14 @@ const { server, checking, managed, state, start, cancel, upgrade, disconnected }
           <div class="flex gap-2">
             <AppExternalLink
               as="button"
-              class="h-8 flex-1 border border-default text-[12px] text-toned hover:text-strong"
+              class="h-8 flex-1 rounded-control border border-default text-[12px] text-toned hover:text-strong"
               :href="state.code.uri"
             >
               {{ tt('Open the page again') }}
             </AppExternalLink>
             <button
               type="button"
-              class="h-8 flex-1 border border-default text-[12px] text-toned hover:text-strong"
+              class="h-8 flex-1 rounded-control border border-default text-[12px] text-toned hover:text-strong"
               @click="cancel"
             >
               {{ tt('Cancel') }}

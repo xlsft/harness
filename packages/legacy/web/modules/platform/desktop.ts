@@ -57,13 +57,14 @@ export const cancelLogin = () => invoke<null>('cancel_login')
  * Listen before starting device sign-in so early shell events reach the form.
  * @param server Selected sign-in server.
  * @param onEvent Receive verification codes and the final result.
+ * @param theme Encoded presentation tokens for the verification page.
  * @returns Listener cleanup once the shell accepts the command.
  */
-export async function login(server: string, onEvent: (e: LoginEvent) => void): Promise<() => void> {
+export async function login(server: string, onEvent: (e: LoginEvent) => void, theme?: string): Promise<() => void> {
   const { listen } = await import('@tauri-apps/api/event')
   const unlisten = await listen<LoginEvent>('login-event', e => onEvent(e.payload))
   try {
-    await invoke('login', { server })
+    await invoke('login', { server, theme })
     return unlisten
   } catch (cause) {
     unlisten()

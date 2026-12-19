@@ -177,7 +177,7 @@ describe('desktop sign-in', () => {
     await flushPromises()
     expect(form.get('input').attributes('disabled')).toBeUndefined()
     await form.get('form').trigger('submit')
-    expect(login).toHaveBeenCalledWith('https://old.test', expect.any(Function))
+    expect(login).toHaveBeenCalledWith('https://old.test', expect.any(Function), expect.stringContaining('scheme='))
   })
 
   it('uses the managed server for the one-time account switch', async () => {
@@ -186,7 +186,7 @@ describe('desktop sign-in', () => {
     const form = mountSignIn()
     await flushPromises()
     expect(form.get('input').attributes('readonly')).toBeDefined()
-    expect(login).toHaveBeenCalledExactlyOnceWith('https://managed.test', expect.any(Function))
+    expect(login).toHaveBeenCalledExactlyOnceWith('https://managed.test', expect.any(Function), expect.stringContaining('scheme='))
     expect(takeAutoSignIn()).toBe(false)
   })
 

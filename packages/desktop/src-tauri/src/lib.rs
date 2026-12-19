@@ -111,12 +111,36 @@ fn machine_config() -> Machine {
     machine()
 }
 
+// Carry presentation tokens only to the selected Harness server, never an identity provider.
+fn verification_url(uri: &str, server: &str, theme: Option<&str>) -> String {
+    let (Ok(mut url), Ok(base), Some(theme)) = (tauri::Url::parse(uri), tauri::Url::parse(server), theme) else {
+        return uri.to_owned();
+    };
+    if url.origin() != base.origin() || !url.path().ends_with("/device") || url.fragment().is_some()
+        || theme.is_empty() || theme.len() > 2048 {
+        return uri.to_owned();
+    }
+    url.set_fragment(Some(&format!("harness-theme={theme}")));
+    url.to_string()
+}
+
+#[test]
+fn verification_theme_stays_on_the_device_page() {
+    let base = "https://example.org";
+    let theme = Some("scheme=dark&accent=%23ffff00");
+    assert_eq!(verification_url("https://example.org/device?code=abc", base, theme),
+        "https://example.org/device?code=abc#harness-theme=scheme=dark&accent=%23ffff00");
+    for url in ["https://other.org/device", "https://example.org/oauth", "https://example.org/device#existing"] {
+        assert_eq!(verification_url(url, base, theme), url);
+    }
+}
+
 /// Starts the device-flow sign-in. Each JSON line of `login --json` is emitted as `login-event`
 /// ({event: code | signed_in | error, ...}); the verification page opens in the default browser.
 /// A login process that ends without a terminal event (a crash, a refusal on stderr) still gets one,
 /// so the UI never waits on a spinner forever.
 #[tauri::command]
-fn login(app: AppHandle, shell: State<'_, Shell>, server: String) -> Result<(), String> {
+fn login(app: AppHandle, shell: State<'_, Shell>, server: String, theme: Option<String>) -> Result<(), String> {
     if let Some(mut old) = shell.login.lock().unwrap().take() {
         let _ = old.kill();
     }
@@ -143,10 +167,12 @@ fn login(app: AppHandle, shell: State<'_, Shell>, server: String) -> Result<(), 
     std::thread::spawn(move || {
         let mut terminal = false;
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-            let Ok(ev) = serde_json::from_str::<Value>(&line) else { continue };
+            let Ok(mut ev) = serde_json::from_str::<Value>(&line) else { continue };
             if ev["event"] == "code" {
                 if let Some(uri) = ev["verification_uri"].as_str() {
-                    let _ = app.opener().open_url(uri, None::<&str>);
+                    let target = verification_url(uri, &server, theme.as_deref());
+                    let _ = app.opener().open_url(&target, None::<&str>);
+                    ev["verification_uri"] = Value::String(target);
                 }
             }
             if ev["event"] == "signed_in" || ev["event"] == "error" {

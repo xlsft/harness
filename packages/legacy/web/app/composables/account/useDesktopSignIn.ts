@@ -1,4 +1,6 @@
 import { getCurrentScope, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { useAppearance } from '~/composables/settings/useAppearance'
+import { resolvePageTheme } from '~/themes/page'
 import { signInServer, takeAutoSignIn } from '~/lib/account/recent'
 import { errorText } from '~/lib/error'
 import { cancelLogin, login, machineConfig, type DesktopUpgrade } from '~~/modules/platform/desktop'
@@ -13,6 +15,7 @@ type LoginAttempt = { stop?: () => void }
  * @returns Server selection, verification state and actions for the sign-in view.
  */
 export function useDesktopSignIn(startupError: () => string | undefined, signedIn: () => void, incompatible?: DesktopUpgrade) {
+  const { theme } = useAppearance()
   const scope = getCurrentScope()
   const upgrade = ref(incompatible)
   const server = ref<string>('')
@@ -52,7 +55,7 @@ export function useDesktopSignIn(startupError: () => string | undefined, signedI
           state.value.busy = undefined
           signedIn()
         }
-      })
+      }, resolvePageTheme(theme.value).toString())
       // The shell can send a terminal event before returning the listener handle.
       if (active === attempt) attempt.stop = unsubscribe
       else unsubscribe()
