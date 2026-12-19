@@ -172,7 +172,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 
 - [x] **Files after a working directory change** — Keep tab names and discard old contents on a folder change. Show the file access error when a tab is no longer readable. Existing behavior verified by fileWorkspace.test.ts.
 - [x] **Web result icons** — Use local host initials without contacting search results on render. Covered by transcriptOutput.test.ts.
-- [ ] **Project links without management access** — The editor hides sharing fields but still calls updateProject and setShares before binding a folder. Decide whether local folder changes should bypass project updates.
+- [x] **Project links without management access** — Folder-only edits bypass project metadata and sharing changes. Verified by issues.project.test.ts.
 - [ ] **Inherited project links** — Unlink removes only a direct folder binding. Decide whether an inherited binding should offer navigation to the parent or a local override.
 - [ ] **Unsaved knowledge documents** — Choosing another document or pressing Add can replace the current draft. Decide when to confirm or preserve edits.
 - [ ] **Active imported theme** — Removing the selected imported theme resets the choice immediately. Decide whether to request confirmation.

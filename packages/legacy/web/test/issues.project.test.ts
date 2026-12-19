@@ -5,6 +5,7 @@ import { computed, h, markRaw, ref, Suspense, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useProjectFolders } from '~/composables/issues/useProjectFolders'
 import IssuesSourceFolders from '~/components/issues/SourceFolders.vue'
+import { ProjectLevel } from '~/lib/issues/types'
 import ProjectForm from '~/components/issues/ProjectForm.vue'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
@@ -13,7 +14,7 @@ import { MockTransport } from '~~/test/fixtures/transport'
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
 
-async function openProject(editing: boolean, seed?: string) {
+async function openProject(editing: boolean, seed?: string, level = ProjectLevel.MANAGE) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const client = markRaw(new MockTransport())
@@ -27,7 +28,7 @@ async function openProject(editing: boolean, seed?: string) {
   const trackers = vi.spyOn(api, 'listConnections').mockRejectedValue(new Error('Trackers offline'))
   for (const [name, value] of Object.entries({ computed, ref, watch, tt })) vi.stubGlobal(name, value)
   const wrapper = mount({
-    render: () => h(Suspense, null, { default: () => h(ProjectForm, editing ? { project } : { compact: !!seed, seed }) })
+    render: () => h(Suspense, null, { default: () => h(ProjectForm, editing ? { project: { ...project, level } } : { compact: !!seed, seed }) })
   }, {
     global: {
       plugins: [pinia],
@@ -61,6 +62,19 @@ it('keeps the global option and tracker error visible while creating a project',
   expect(trackers).toHaveBeenCalledOnce()
   expect(wrapper.text()).toContain('Global')
   expect(wrapper.text()).toContain('Trackers offline')
+})
+
+it('updates only local folder links without management access', async () => {
+  const { wrapper, api } = await openProject(true, undefined, ProjectLevel.VIEW)
+  const update = vi.spyOn(api, 'updateProject')
+  const share = vi.spyOn(api, 'setShares')
+  const write = vi.spyOn(api, 'setFolderLink')
+  wrapper.getComponent(IssuesSourceFolders).vm.$emit('update:modelValue', ['/work/core'])
+  await wrapper.findAll('button').find(button => button.text() === 'Save')!.trigger('click')
+  await flushPromises()
+  expect(write).toHaveBeenCalledExactlyOnceWith('/work/web', '')
+  expect(update).not.toHaveBeenCalled()
+  expect(share).not.toHaveBeenCalled()
 })
 
 it('saves folder changes without taking over another project or touching unchanged links', async () => {
