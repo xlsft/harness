@@ -14,8 +14,6 @@ const openLink = useSessionLinks()
 const outsideSandbox = computed<boolean>(() => ranOutsideSandbox(props.tool))
 const running = computed<boolean>(() => props.tool.status === 'running')
 const failed = computed<boolean>(() => props.tool.status === 'error')
-// Favicons load straight from each site (no third-party icon service); a host without one shows its letter.
-const noIcon = reactive<Record<string, boolean>>({})
 
 const { open: openImage } = useImageViewer()
 </script>
@@ -247,19 +245,7 @@ const { open: openImage } = useImageViewer()
         class="group flex min-w-0 items-center gap-2 px-1.5 py-[3px] text-toned hover:bg-raised"
         @click="openLink($event, r.url)"
       >
-        <img
-          v-if="!noIcon[r.host]"
-          :src="`https://${r.host}/favicon.ico`"
-          alt=""
-          width="16"
-          height="16"
-          loading="lazy"
-          referrerpolicy="no-referrer"
-          class="size-4 shrink-0 bg-raised object-contain"
-          @error="noIcon[r.host] = true"
-        >
         <span
-          v-else
           class="flex size-4 shrink-0 items-center justify-center bg-raised text-[10px] text-strong"
         >{{ r.host[0]?.toUpperCase() ?? '?' }}</span>
         <span class="min-w-0 truncate text-strong group-hover:underline">{{ r.title }}</span><span class="shrink-0 text-muted group-hover:text-toned">{{ r.host }}</span>

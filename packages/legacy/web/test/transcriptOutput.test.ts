@@ -232,10 +232,11 @@ it('renders literal Grep highlights and switches cleanly to filenames or an empt
   expect(call.text()).toBe('Nothing found')
 })
 
-it('keeps the icon fallback local to the web result host', async () => {
+it('renders local host initials without contacting search results', () => {
   const results = ['one.test/a', 'one.test/b', 'two.test'].map(url => ({ title: url, url: 'https://' + url }))
   const call = mountBody({ ...createTool('WebSearch'), result: { results } })
-  await call.get('img').trigger('error')
-  expect(call.findAll('img').map(icon => icon.attributes('src'))).toEqual(['https://two.test/favicon.ico'])
+  expect(call.find('img').exists()).toBe(false)
+  expect(call.findAll('a').map(link => link.attributes('href'))).toEqual(results.map(result => result.url))
+  expect(call.findAll('a')[2]?.text()).toContain('T')
   expect(call.findAll('a')[0]?.text()).toContain('O')
 })
