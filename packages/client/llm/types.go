@@ -359,6 +359,17 @@ func (c *Catalog) Find(id string) (Model, bool) {
 // effortLevels are the harness's effort levels, lowest first.
 var effortLevels = []string{"low", "medium", "high", "xhigh", "max"}
 
+// SupportedEfforts returns advertised levels in protocol order without duplicates.
+func SupportedEfforts(names []string) []string {
+	var levels []string
+	for _, level := range effortLevels {
+		if slices.Contains(names, level) {
+			levels = append(levels, level)
+		}
+	}
+	return levels
+}
+
 // RecommendedEffort is the model's recommended level, if it takes that level ("" otherwise).
 func (m Model) RecommendedEffort() string {
 	if slices.Contains(m.Capabilities.Effort, m.Capabilities.DefaultEffort) {

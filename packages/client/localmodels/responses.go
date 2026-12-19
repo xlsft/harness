@@ -33,6 +33,7 @@ func (reg *registration) discover(ctx context.Context) error {
 	}
 	var catalog struct {
 		Models []struct {
+			reasoningMetadata
 			Slug, Visibility string
 			Display          string   `json:"display_name"`
 			Context          int      `json:"context_window"`
@@ -48,6 +49,7 @@ func (reg *registration) discover(ctx context.Context) error {
 			continue
 		}
 		model := Model{ID: ModelID(chatGPT, m.Slug), Name: m.Slug, DisplayName: m.Display, ContextWindow: m.Context, Tools: new(true), Vision: new(slices.Contains(m.Inputs, "image"))}
+		m.reasoningMetadata.apply(&model, nil)
 		if model.DisplayName == "" {
 			model.DisplayName = m.Slug
 		}
@@ -59,7 +61,7 @@ func (reg *registration) discover(ctx context.Context) error {
 	return nil
 }
 
-func responseBody(req *llm.Request, model string) map[string]any {
+func responseBody(req *llm.Request, model Model) map[string]any {
 	var input []any
 	for _, m := range req.Messages {
 		for _, b := range m.Content {
@@ -89,13 +91,12 @@ func responseBody(req *llm.Request, model string) map[string]any {
 			}
 		}
 	}
-	body := map[string]any{"model": model, "instructions": systemText(req), "input": input, "stream": true, "store": false}
+	body := map[string]any{"model": model.Name, "instructions": systemText(req), "input": input, "stream": true, "store": false}
 	if req.MaxTokens > 0 {
 		body["max_output_tokens"] = req.MaxTokens
 	}
-	switch req.Effort {
-	case "low", "medium", "high", "xhigh":
-		body["reasoning"] = map[string]string{"effort": req.Effort}
+	if effort := model.effort(req.Effort); effort != "" {
+		body["reasoning"] = map[string]string{"effort": effort}
 	}
 	if len(req.Tools) > 0 {
 		tools := make([]any, 0, len(req.Tools))
@@ -122,12 +123,16 @@ func imageInput(s *llm.Source) map[string]string {
 }
 
 func (p *Subscription) stream(ctx context.Context, req *llm.Request) (gateway.EventStream, error) {
-	token, err := p.access(ctx, req.Model)
+	model, err := p.Lookup(req.Model)
 	if err != nil {
 		return nil, err
 	}
-	_, slug, _ := ParseModelID(req.Model)
-	body, err := postStream(ctx, planHTTP, resource+"/responses", token, responseBody(req, slug), "ChatGPT")
+	token, err := p.access(ctx)
+	if err != nil {
+		return nil, err
+	}
+	slug := model.Name
+	body, err := postStream(ctx, planHTTP, resource+"/responses", token, responseBody(req, model.Model), "ChatGPT")
 	if err != nil {
 		return nil, err
 	}

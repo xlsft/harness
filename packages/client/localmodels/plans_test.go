@@ -42,10 +42,10 @@ func TestPlanKeysAreIsolated(t *testing.T) {
 		case "https://huggingface.co/api/whoami-v2":
 			return "{}"
 		case base + "/models":
-			return `{"data":[{"id":"MiniMax-M3","context_length":8192}]}`
+			return `{"data":[{"id":"MiniMax-M3","context_length":8192,"reasoning":{"supported_efforts":["xhigh","low"],"default_effort":"low"}}]}`
 		case base + "/chat/completions":
 			var body oaRequest
-			if json.NewDecoder(req.Body).Decode(&body) != nil || body.Model != "MiniMax-M3" || !body.Stream || len(body.Tools) != 1 {
+			if json.NewDecoder(req.Body).Decode(&body) != nil || body.Effort != "xhigh" || body.Model != "MiniMax-M3" || !body.Stream || len(body.Tools) != 1 {
 				t.Fatal("invalid chat payload")
 			}
 			return "data: " + `{"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}` + "\n\ndata: [DONE]\n\n"
@@ -72,7 +72,7 @@ func TestPlanKeysAreIsolated(t *testing.T) {
 	}
 	for _, plan := range plans {
 		base, key = plan.base, "sk-cp-"+plan.id
-		req := &llm.Request{Model: ModelID(plan.id, "MiniMax-M3"), Tools: []llm.ToolDef{bashTool}}
+		req := &llm.Request{Effort: "xhigh", Model: ModelID(plan.id, "MiniMax-M3"), Tools: []llm.ToolDef{bashTool}}
 		resp := collect(t, r, req)
 		if len(resp.Message.Content) != 1 || resp.Message.Content[0].Text != "ok" {
 			t.Fatalf("empty response from %s", plan.id)

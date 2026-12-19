@@ -39,7 +39,7 @@ type olRequest struct {
 	Messages []olMessage    `json:"messages"`
 	Stream   bool           `json:"stream"`
 	Tools    []oaTool       `json:"tools,omitempty"`
-	Think    *bool          `json:"think,omitempty"`
+	Think    any            `json:"think,omitempty"`
 	Options  map[string]any `json:"options,omitempty"`
 }
 
@@ -51,9 +51,11 @@ func buildOllamaRequest(req *llm.Request, model Model, withTools bool) olRequest
 	if req.MaxTokens > 0 {
 		out.Options["num_predict"] = req.MaxTokens
 	}
-	if model.Thinking != nil && *model.Thinking {
+	if level := model.effort(req.Effort); level != "" {
+		out.Think = level
+	} else if model.Thinking != nil && *model.Thinking {
 		think := req.Thinking != nil && req.Thinking.Type != "disabled"
-		out.Think = &think
+		out.Think = think
 	}
 	if sys := systemText(req); sys != "" {
 		out.Messages = append(out.Messages, olMessage{Role: "system", Content: sys})

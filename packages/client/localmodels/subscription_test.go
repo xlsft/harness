@@ -107,10 +107,10 @@ func TestPersonalChatGPT(t *testing.T) {
 			if req.Header.Get("Authorization") != "Bearer initial" {
 				t.Error("wrong model authorization")
 			}
-			data = `{"models":[{"slug":"hidden"},{"slug":"visible","display_name":"Test","visibility":"list"}]}`
+			data = `{"models":[{"slug":"hidden"},{"slug":"visible","display_name":"Test","visibility":"list","supported_reasoning_levels":[{"effort":"max"},{"effort":"minimal"},{"effort":"low"},{"effort":"low"}],"default_reasoning_level":"max"}]}`
 		case resource + "/responses":
 			var body map[string]any
-			if json.NewDecoder(req.Body).Decode(&body) != nil || body["store"] != false || body["stream"] != true || body["model"] != "visible" || req.Header.Get("Authorization") != "Bearer next" {
+			if json.NewDecoder(req.Body).Decode(&body) != nil || body["reasoning"].(map[string]any)["effort"] != "max" || body["store"] != false || body["stream"] != true || body["model"] != "visible" || req.Header.Get("Authorization") != "Bearer next" {
 				t.Error("incorrect inference request")
 			}
 			data = `data: {"type":"response.created","response":{"id":"r"}}
@@ -196,7 +196,11 @@ data: {"type":"response.completed","response":{"usage":{"input_tokens":15,"input
 			t.Fatal("shared account")
 		}
 	}
-	req := &llm.Request{Model: "local:chatgpt/visible", Tools: []llm.ToolDef{bashTool}}
+	entry := CatalogEntry(p.catalog()[0])
+	if strings.Join(entry.Capabilities.Effort, ",") != "low,max" || entry.StartingEffort() != "max" {
+		t.Fatalf("unexpected effort: %+v", entry.Capabilities)
+	}
+	req := &llm.Request{Effort: entry.StartingEffort(), Model: "local:chatgpt/visible", Tools: []llm.ToolDef{bashTool}}
 	resp := collect(t, r, req)
 	if resp.StopReason != "tool_use" || len(resp.Message.Content) != 2 || resp.Message.Content[1].ID != "call_1" || resp.Usage.InputTokens != 10 || refreshed != 1 {
 		t.Fatalf("response: %+v", resp)

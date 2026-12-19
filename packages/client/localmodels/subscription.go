@@ -208,10 +208,7 @@ func (p *Subscription) Lookup(id string) (CatalogModel, error) {
 	return CatalogModel{}, reconnect
 }
 
-func (p *Subscription) access(ctx context.Context, id string) (string, error) {
-	if _, err := p.Lookup(id); err != nil {
-		return "", err
-	}
+func (p *Subscription) access(ctx context.Context) (string, error) {
 	reg, err := p.load()
 	if err != nil {
 		return "", err

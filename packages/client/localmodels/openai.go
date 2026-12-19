@@ -100,6 +100,7 @@ type oaTool struct {
 }
 
 type oaRequest struct {
+	Effort        string          `json:"reasoning_effort,omitempty"`
 	Model         string          `json:"model"`
 	Messages      []oaMessage     `json:"messages"`
 	Stream        bool            `json:"stream"`
@@ -112,7 +113,7 @@ type oaRequest struct {
 // buildOpenAIRequest converts a request for model (the provider's own name). Only plans supporting interleaved
 // reasoning receive prior thinking alongside assistant tool calls.
 func buildOpenAIRequest(req *llm.Request, model Model, withTools, replayThinking bool) oaRequest {
-	out := oaRequest{Model: model.Name, Stream: true, StreamOptions: map[string]bool{"include_usage": true}, MaxTokens: req.MaxTokens}
+	out := oaRequest{Effort: model.effort(req.Effort), Model: model.Name, Stream: true, StreamOptions: map[string]bool{"include_usage": true}, MaxTokens: req.MaxTokens}
 	if sys := systemText(req); sys != "" {
 		out.Messages = append(out.Messages, oaMessage{Role: "system", Content: sys})
 	}

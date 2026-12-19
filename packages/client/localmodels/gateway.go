@@ -3,6 +3,7 @@ package localmodels
 import (
 	"context"
 	"encoding/json"
+	"slices"
 
 	"github.com/xlsft/harness/packages/client/gateway"
 	"github.com/xlsft/harness/packages/client/llm"
@@ -77,6 +78,8 @@ func (r *Router) Models(ctx context.Context) (*llm.Catalog, error) {
 // CatalogEntry converts a local model to a catalog entry (free, provider = the provider's name).
 func CatalogEntry(m CatalogModel) llm.Model {
 	e := llm.Model{ID: m.ID, DisplayName: m.DisplayName, Provider: m.ProviderName, ContextWindow: m.ContextWindow}
+	e.Capabilities.Effort = slices.Clone(m.Efforts)
+	e.Capabilities.DefaultEffort = m.DefaultEffort
 	e.Capabilities.Images = m.Vision != nil && *m.Vision
 	e.Capabilities.Thinking = m.Thinking != nil && *m.Thinking
 	e.Capabilities.ParallelToolCalls = m.Tools != nil && *m.Tools
