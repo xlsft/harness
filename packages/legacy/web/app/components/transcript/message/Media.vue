@@ -1,5 +1,7 @@
 <script setup lang="ts">
 // Attachments (Media.dc.html): file chips, a single image, a gallery, a video player and a voice message.
+import { ref } from 'vue'
+import { useMessageFiles } from '~/composables/transcript/useMessageFiles'
 import type { Attachment } from '~/lib/session/types'
 import type { IconName } from '~~/modules/ui/utils/icons'
 
@@ -11,6 +13,8 @@ const props = withDefaults(defineProps<{
   meta?: string
   transcript?: string
 }>(), { variant: 'file', files: () => [], side: 'left', caption: '', meta: '', transcript: '' })
+
+const { state, methods } = useMessageFiles(() => props.files)
 
 function fileLook(f: Attachment): { icon: IconName, cls: string, type: string } {
   if (/zip|tar|gz/.test(f.mediaType) || /\.(zip|tgz|gz)$/.test(f.name)) return { icon: 'archive', cls: 'text-warn', type: 'Archive' }
@@ -36,11 +40,14 @@ const align = computed(() => props.side === 'right' ? 'justify-end' : 'justify-s
     class="flex flex-wrap gap-2"
     :class="align"
   >
-    <a
-      v-for="f in files"
-      :key="f.name"
-      href="#"
-      class="flex min-w-[200px] items-center gap-2.5 border border-default bg-surface px-2.5 py-[7px] text-toned"
+    <button
+      v-for="(f, index) in files"
+      :key="index"
+      type="button"
+      :disabled="!!state.pending"
+      :aria-busy="state.pending === f"
+      class="flex min-w-[200px] items-center gap-2.5 border border-default bg-surface px-2.5 py-[7px] text-left text-toned hover:bg-hover disabled:opacity-50"
+      @click="methods.open(f)"
     >
       <span class="flex size-[30px] items-center justify-center bg-raised"><UiIcon
         :name="fileLook(f).icon"
@@ -48,7 +55,41 @@ const align = computed(() => props.side === 'right' ? 'justify-end' : 'justify-s
         :class="fileLook(f).cls"
       /></span>
       <span class="flex flex-col"><span class="text-[12.5px] text-strong">{{ f.name }}</span><span class="text-[11px] text-muted">{{ fileLook(f).type }} · {{ size(f.size) }}</span></span>
-    </a>
+    </button>
+    <span
+      v-if="state.error"
+      role="alert"
+      class="text-bad"
+    >{{ tt('Could not download the file') }} · {{ state.error }}</span>
+    <UiModal
+      v-if="state.file"
+      open
+      :label="state.file.name"
+      placement="fullscreen"
+      @dismiss="methods.close"
+    >
+      <div class="flex min-h-0 flex-1 flex-col gap-3 bg-default p-4">
+        <div class="flex items-center gap-2">
+          <span class="min-w-0 flex-1 truncate">{{ state.file.name }}</span>
+          <UiButton @click="methods.save">
+            {{ tt('Download') }}
+          </UiButton>
+          <UiButton @click="methods.close">
+            {{ tt('Close') }}
+          </UiButton>
+        </div>
+        <iframe
+          v-if="state.url"
+          :title="state.file.name"
+          :src="state.url"
+          class="min-h-0 flex-1 border-0"
+        />
+        <pre
+          v-else
+          class="overflow-auto whitespace-pre-wrap select-text"
+        >{{ state.text }}</pre>
+      </div>
+    </UiModal>
   </div>
 
   <figure
