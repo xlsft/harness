@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import IssuesTrackerBinding from '~/components/issues/TrackerBinding.vue'
 import { TrackerConnectionScope } from '~/lib/issues/types'
 import BoardForm from '~/components/issues/BoardForm.vue'
+import { useIssuesStore } from '~/stores/issues.store'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
 import { MockTransport } from '~~/test/fixtures/transport'
@@ -24,6 +25,7 @@ async function setup() {
   const project = (await api.listProjects())[0]!
   const board = (await api.listBoards(project.id))[0]!
   for (const [key, value] of Object.entries({ computed, ref, tt })) vi.stubGlobal(key, value)
+  await useIssuesStore().loadBoard(board.id)
   const wrapper = mount({
     render: () => h(Suspense, null, { default: () => h(BoardForm, { project, board }) })
   }, {
@@ -38,6 +40,12 @@ async function setup() {
   const click = (label: string) => wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
   return { wrapper, api, click }
 }
+
+it('permits removing only empty stages', async () => {
+  const { wrapper } = await setup()
+  expect(wrapper.get('[aria-label="Remove Queue"]').attributes('disabled')).toBeDefined()
+  expect(wrapper.get('[aria-label="Remove Done"]').attributes('disabled')).toBeUndefined()
+})
 
 it('keeps a pending query attached to its input across stage moves', async () => {
   const { wrapper, api, click } = await setup()

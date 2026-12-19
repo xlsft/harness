@@ -1375,6 +1375,7 @@
   "Move",
   "Move {0} earlier",
   "Move {0} later",
+  "Move all issues out of this stage before removing it.",
   "Move down",
   "Move to an always-on machine",
   "Move to an always-on machine…",

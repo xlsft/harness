@@ -491,10 +491,17 @@ describe("issues", () => {
       expect((await alice.boards.getBoard({ id: board.id })).cards.map((x) => x.title)).toEqual(["c", "b", "a"]);
     });
 
-    it("keeps cards when a stage goes, and takes them to the first one", async () => {
+    it("rejects the whole edit until all removed stages are empty", async () => {
       const p = await newProject(alice);
       const board = await newBoard(alice, p.id);
       const c = (await alice.boards.createCard({ boardId: board.id, title: "x", stageId: board.stages[2]!.id })).card!;
+      const stages = board.stages.slice(0, 1);
+      await expectCode(alice.boards.updateBoard({ id: board.id, name: "New", stages }), Code.FailedPrecondition);
+      const original = (await alice.boards.getBoard({ id: board.id })).board!;
+      expect(original.name).toBe(board.name);
+      expect(original.stages.map((s) => s.id)).toEqual(board.stages.map((s) => s.id));
+      expect((await alice.boards.getCard({ id: c.id })).card!.stageId).toBe(board.stages[2]!.id);
+      await alice.boards.moveCard({ id: c.id, stageId: board.stages[0]!.id });
       const up = (await alice.boards.updateBoard({ id: board.id, name: "New", stages: board.stages.slice(0, 2) })).board!;
       expect(up.stages).toHaveLength(2);
       expect((await alice.boards.getCard({ id: c.id })).card!.stageId).toBe(board.stages[0]!.id);

@@ -2236,8 +2236,7 @@ export const BoardService: GenService<{
     output: typeof CreateBoardResponseSchema;
   },
   /**
-   * Replaces the name and the stages. A stage or input that keeps its id keeps its cards and its state. A stage left out takes
-   * its cards to the first stage.
+   * Replaces the name and the stages. A stage or input that keeps its id keeps its cards and its state. Only empty stages can be removed.
    *
    * @generated from rpc harness.library.v1.BoardService.UpdateBoard
    */

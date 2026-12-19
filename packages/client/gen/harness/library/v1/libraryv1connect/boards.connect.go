@@ -104,8 +104,7 @@ type BoardServiceClient interface {
 	// A board with its stages and cards.
 	GetBoard(context.Context, *connect.Request[v1.GetBoardRequest]) (*connect.Response[v1.GetBoardResponse], error)
 	CreateBoard(context.Context, *connect.Request[v1.CreateBoardRequest]) (*connect.Response[v1.CreateBoardResponse], error)
-	// Replaces the name and the stages. A stage or input that keeps its id keeps its cards and its state. A stage left out takes
-	// its cards to the first stage.
+	// Replaces the name and the stages. A stage or input that keeps its id keeps its cards and its state. Only empty stages can be removed.
 	UpdateBoard(context.Context, *connect.Request[v1.UpdateBoardRequest]) (*connect.Response[v1.UpdateBoardResponse], error)
 	DeleteBoard(context.Context, *connect.Request[v1.DeleteBoardRequest]) (*connect.Response[v1.DeleteBoardResponse], error)
 	// Cards across everything the caller can see, filtered.
@@ -469,8 +468,7 @@ type BoardServiceHandler interface {
 	// A board with its stages and cards.
 	GetBoard(context.Context, *connect.Request[v1.GetBoardRequest]) (*connect.Response[v1.GetBoardResponse], error)
 	CreateBoard(context.Context, *connect.Request[v1.CreateBoardRequest]) (*connect.Response[v1.CreateBoardResponse], error)
-	// Replaces the name and the stages. A stage or input that keeps its id keeps its cards and its state. A stage left out takes
-	// its cards to the first stage.
+	// Replaces the name and the stages. A stage or input that keeps its id keeps its cards and its state. Only empty stages can be removed.
 	UpdateBoard(context.Context, *connect.Request[v1.UpdateBoardRequest]) (*connect.Response[v1.UpdateBoardResponse], error)
 	DeleteBoard(context.Context, *connect.Request[v1.DeleteBoardRequest]) (*connect.Response[v1.DeleteBoardResponse], error)
 	// Cards across everything the caller can see, filtered.

@@ -230,14 +230,14 @@ function clampInterval(v: number | undefined): number {
   return Math.min(Math.max(Math.trunc(v), INTERVAL_MIN), INTERVAL_MAX);
 }
 
-/** Writes the stages as given. What keeps its id keeps its state; what is gone goes, and a gone stage's cards go to the first one. */
+/** Preserve retained stage state and reject removal of any occupied stage. */
 async function writeStages(tx: Tx, boardId: string, specs: StageSpec[]): Promise<void> {
   const s = schema.boardStage;
   const i = schema.boardStageInput;
   const o = schema.boardStageOutput;
   const c = schema.boardCard;
   const co = schema.boardCardOutput;
-  const existing = await tx.select().from(s).where(eq(s.boardId, boardId));
+  const existing = await tx.select().from(s).where(eq(s.boardId, boardId)).orderBy(asc(s.id)).for("update");
   const known = new Set(existing.map((r) => r.id));
   const ids: string[] = [];
   for (const [position, spec] of specs.entries()) {
@@ -283,8 +283,8 @@ async function writeStages(tx: Tx, boardId: string, specs: StageSpec[]): Promise
   }
   const gone = existing.filter((r) => !ids.includes(r.id)).map((r) => r.id);
   if (gone.length) {
-    const offset = await cardOrder.resolveEnd(tx, ids[0]!);
-    await tx.update(c).set({ stageId: ids[0]!, position: sql`${offset}::double precision + ${c.position}`, updatedAt: new Date(), version: sql`${c.version} + 1` }).where(inArray(c.stageId, gone));
+    const [occupied] = await tx.select({ id: c.id }).from(c).where(inArray(c.stageId, gone)).limit(1);
+    if (occupied) throw new ApiError("failed_precondition", "Move all issues out of a stage before removing it.");
     await tx.update(co).set({ status: "superseded", leaseUntil: null, updatedAt: new Date() }).where(and(inArray(co.stageId, gone), inArray(co.status, ["pending", "failed"])));
     await tx.delete(s).where(inArray(s.id, gone));
   }
