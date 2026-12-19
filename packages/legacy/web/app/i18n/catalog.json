@@ -2439,6 +2439,8 @@
   "This device",
   "This device only",
   "This device still uses a connection from Models. Add a local image model to manage it separately.",
+  "This disconnects the chat app for everyone on this server.",
+  "This disconnects your Telegram bot.",
   "This estimate subtracts spending through all keys on this provider. Update it after a top-up or spending outside Harness.",
   "This file is not shown here. Download it to open it.",
   "This folder doesn't seem to exist anymore",

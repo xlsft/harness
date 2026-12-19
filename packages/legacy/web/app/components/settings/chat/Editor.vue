@@ -181,17 +181,14 @@ onMounted(load)
         :saved="saved"
         @submit="save"
       >
-        <UiButton
+        <SettingsProviderRemove
           v-if="app.configured"
-          size="md"
-          tone="danger"
-          variant="ghost"
-          class="mr-auto"
           :disabled="!!pending"
-          @click="remove"
-        >
-          {{ tt('Remove') }}
-        </UiButton>
+          :target="app.teamName || app.teamId || title"
+          :action="tt('Remove')"
+          :warning="tt('This disconnects the chat app for everyone on this server.')"
+          :remove="remove"
+        />
       </SettingsChatBotForm>
     </div>
   </SettingsAddDialog>

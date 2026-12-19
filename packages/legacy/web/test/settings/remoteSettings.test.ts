@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import { ChatProvider } from '~/gen/harness/chat/v1/chat_pb'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -43,8 +44,8 @@ async function setup(configured = false) {
   const wrapper = mount(Remote, {
     global: {
       mocks: { tt },
-      components: { UiSettingsSelect, UiField, SettingsChatBotForm, UiButton, UiInput, UiNotice, UiSettingsSection },
-      stubs: { UiIcon: true, UiSelect: true, UiSettingsToggle: true, UiMonogram: true }
+      components: { SettingsProviderRemove, UiSettingsSelect, UiField, SettingsChatBotForm, UiButton, UiInput, UiNotice, UiSettingsSection },
+      stubs: { UiModal: { template: '<div><slot /></div>' }, UiIconButton: true, UiIcon: true, UiSelect: true, UiSettingsToggle: true, UiMonogram: true }
     }
   })
   return { connection, remote, wrapper, identities, myBot, machines, refreshDeviceSettings, list, read, update }
@@ -86,6 +87,10 @@ it('keeps the destination draft while bot changes refresh chat availability', as
   expect(repository.element.value).toBe('draft')
   const remove = wrapper.findAll('button').find(button => button.text() === 'Remove')!
   await Promise.all([remove.trigger('click'), remove.trigger('click')])
+  expect(deleteMyChatBot).not.toHaveBeenCalled()
+  await wrapper.get('[aria-label="Confirm name"]').setValue('my_demo_bot')
+  const confirm = wrapper.findAll('button').find(button => button.text() === 'Confirm')!
+  await Promise.all([confirm.trigger('click'), confirm.trigger('click')])
   expect(deleteMyChatBot).toHaveBeenCalledExactlyOnceWith({ provider: ChatProvider.TELEGRAM })
   await flushPromises()
   expect(wrapper.find('input[aria-label="Repository"]').exists()).toBe(false)
@@ -148,4 +153,21 @@ it('keeps the newest personal link when an earlier request completes last', asyn
   await flushPromises()
   expect(wrapper.get('a').attributes('href')).toBe(link.deepLink)
   expect(wrapper.text()).not.toContain('/start')
+})
+
+it('clears a personal bot token on cancel and when switching servers', async () => {
+  const { wrapper, connection } = await setup(true)
+  await flushPromises()
+  const click = (label: string) => wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
+  const input = () => wrapper.get<HTMLInputElement>('form[aria-label="Your own Telegram bot"] input')
+  await click('Change')
+  await input().setValue('discard')
+  await click('Cancel')
+  await click('Change')
+  expect(input().element.value).toBe('')
+  await input().setValue('other server')
+  connection.version++
+  await flushPromises()
+  await click('Change')
+  expect(input().element.value).toBe('')
 })

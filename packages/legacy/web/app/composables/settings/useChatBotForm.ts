@@ -29,11 +29,13 @@ export function useChatBotForm(
   const saved = ref<boolean>(false)
 
   async function change(action: 'save' | 'remove') {
-    if (pending.value) return
+    if (pending.value) return false
     pending.value = action
     saved.value = false
     try {
-      saved.value = await run(action === 'save' ? save : remove) && action === 'save'
+      const success = await run(action === 'save' ? save : remove)
+      saved.value = success && action === 'save'
+      return success
     } finally {
       pending.value = undefined
     }

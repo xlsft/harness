@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import { ChatProvider } from '~/gen/harness/chat/v1/chat_pb'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, ref } from 'vue'
@@ -24,7 +25,7 @@ import UiSettingsSection from '../modules/ui/components/layout/settings-section/
 
 const global = {
   mocks: { tt },
-  components: { SettingsAddButton, SettingsAddDialog, SettingsProviderEntry, SettingsProviderTile, UiField, UiSettingsSelect, UiSettingsToggle, SettingsChatBotForm, SettingsChatEditor, UiButton, UiInput, UiToggle, UiNotice, UiSettingsRow, UiSettingsSection },
+  components: { SettingsProviderRemove, SettingsAddButton, SettingsAddDialog, SettingsProviderEntry, SettingsProviderTile, UiField, UiSettingsSelect, UiSettingsToggle, SettingsChatBotForm, SettingsChatEditor, UiButton, UiInput, UiToggle, UiNotice, UiSettingsRow, UiSettingsSection },
   stubs: { SettingsLoader: true, UiModal: { template: '<div><slot /></div>' }, UiIconButton: true, UiMonogram: true, UiSelect: true, UiIcon: true }
 }
 
@@ -101,6 +102,9 @@ describe('chat bot editors', () => {
     await flushPromises()
     expect(wrapper.get('[role=status]').text()).toBe('Saved')
     await wrapper.findAll('button').find(button => button.text() === 'Remove')!.trigger('click')
+    expect(deleteChatApp).not.toHaveBeenCalled()
+    await wrapper.get('[aria-label="Confirm name"]').setValue('demo')
+    await wrapper.findAll('button').find(button => button.text() === 'Confirm')!.trigger('click')
     await flushPromises()
     expect(deleteChatApp).toHaveBeenCalledWith({ provider: ChatProvider.TELEGRAM })
     expect(wrapper.find('[role=status]').exists()).toBe(false)

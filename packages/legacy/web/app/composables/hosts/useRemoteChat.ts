@@ -26,6 +26,12 @@ export function useRemoteChat(run: ReturnType<typeof useSettingsAction>['run'], 
     botForm.value = { enabled: value.enabled, delivery: value.delivery, botToken: '' }
   }
 
+  function cancel() {
+    editor.value.open = false
+    if (bot.value) showBot(bot.value)
+    else botForm.value = { botToken: '', enabled: true, delivery: 'auto' }
+  }
+
   async function loadDirectory() {
     const request = ++revision
     const result = await remote.identities()
@@ -49,10 +55,11 @@ export function useRemoteChat(run: ReturnType<typeof useSettingsAction>['run'], 
   }, async () => {
     await remote.deleteMyChatBot({ provider: ChatProvider.TELEGRAM })
     bot.value = undefined
+    cancel()
   })
 
   const chat = {
-    save,
+    cancel, save,
     remove,
     async load() {
       await loadDirectory()

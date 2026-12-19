@@ -158,15 +158,14 @@ function about(p: ChatKind, configured: boolean) {
           >
             {{ bot ? tt('Change') : tt('Connect') }}
           </UiButton>
-          <UiButton
+          <SettingsProviderRemove
             v-if="bot"
-            size="md"
-            tone="danger"
             :disabled="!!botPending"
-            @click="chat.remove"
-          >
-            {{ tt('Remove') }}
-          </UiButton>
+            :target="bot.botUsername"
+            :action="tt('Remove')"
+            :warning="tt('This disconnects your Telegram bot.')"
+            :remove="chat.remove"
+          />
         </div>
         <ChatLink
           v-if="personalLink"
@@ -183,7 +182,7 @@ function about(p: ChatKind, configured: boolean) {
           :saved="botSaved"
           :aria-label="tt('Your own Telegram bot')"
           class="border-t border-default px-3 py-3 pl-[52px]"
-          @cancel="editor.open = false"
+          @cancel="chat.cancel"
           @submit="chat.save"
         />
       </template>
