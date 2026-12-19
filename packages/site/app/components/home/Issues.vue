@@ -9,8 +9,10 @@ const state = ref<{ stage: number }>({ stage: 1 })
 </script>
 
 <template>
-  <h3 class="demo-title">{{ tt('Slow checkout on mobile') }}</h3>
-  <p class="leading-relaxed text-zinc-300">{{ tt('Pull issues into a project board, start a session from a task and send updates back to the tracker.') }}</p>
+  <div class="space-y-2 self-start">
+    <h3 class="demo-title">{{ tt('Slow checkout on mobile') }}</h3>
+    <p class="leading-relaxed text-zinc-300">{{ tt('Pull issues into a project board, start a session from a task and send updates back to the tracker.') }}</p>
+  </div>
   <div class="mb-5 space-y-3 self-start">
     <div class="border border-zinc-700">
       <div class="flex flex-wrap items-center justify-between gap-2 bg-zinc-800 px-4 py-2 text-sm">

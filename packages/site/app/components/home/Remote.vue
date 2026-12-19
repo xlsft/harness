@@ -4,8 +4,10 @@ const state = ref<{ sent?: boolean }>({})
 </script>
 
 <template>
-  <h3 class="demo-title">{{ tt('Control a session on your computer.') }}</h3>
-  <p class="leading-relaxed text-zinc-300">{{ tt('Your agent keeps working on your computer. Use your phone to check progress or send instructions while the computer stays online.') }}</p>
+  <div class="space-y-2 self-start">
+    <h3 class="demo-title">{{ tt('Control a session on your computer.') }}</h3>
+    <p class="leading-relaxed text-zinc-300">{{ tt('Your agent keeps working on your computer. Use your phone to check progress or send instructions while the computer stays online.') }}</p>
+  </div>
   <div class="relative isolate flex min-h-70 flex-1 overflow-clip sm:min-h-56">
     <div class="absolute inset-y-0 left-0 w-4/5 bg-white text-ink">
       <div class="flex items-center gap-2 bg-zinc-800 px-4 py-3 text-sm text-zinc-300">

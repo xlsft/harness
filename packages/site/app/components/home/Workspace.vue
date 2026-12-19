@@ -40,13 +40,15 @@ const state = ref<{ panel: typeof panels[number]['id'] }>({ panel: 'artifact' })
           :id="`example-${panel.id}`"
           :key="panel.id"
           :inert="state.panel !== panel.id"
-          class="col-start-1 row-span-3 row-start-1 grid min-w-0 grid-rows-subgrid inert:invisible"
+          class="col-start-1 row-span-2 row-start-1 grid min-w-0 grid-rows-subgrid inert:invisible"
         >
           <template v-if="panel.id === 'artifact'">
-            <h3 class="demo-title">{{ tt('Turn a chat into a live report.') }}</h3>
-            <p class="leading-relaxed text-zinc-300">
-              {{ tt('Keep it private, share it with your team or publish a link. Everyone sees the latest changes.') }}
-            </p>
+            <div class="space-y-2 self-start">
+              <h3 class="demo-title">{{ tt('Turn a chat into a live report.') }}</h3>
+              <p class="leading-relaxed text-zinc-300">
+                {{ tt('Keep it private, share it with your team or publish a link. Everyone sees the latest changes.') }}
+              </p>
+            </div>
             <HomeArtifact />
           </template>
           <HomeCloud v-else-if="panel.id === 'session'" />
