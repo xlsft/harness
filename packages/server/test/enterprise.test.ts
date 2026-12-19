@@ -75,6 +75,20 @@ afterAll(async () => {
 });
 
 describe("server branding", () => {
+  it("publishes custom themes and defaults to members only after an authorized, valid update", async () => {
+    const theme = { id: "server-night", name: "Night", kind: "dark", tokens: { ground: "#111" } };
+    const branding = { lightTheme: "macos-light", darkTheme: theme.id, customThemes: [JSON.stringify(theme)] };
+    expect(await code(plain.directory.setServerBranding({ branding }))).toBe(Code.PermissionDenied);
+    await admin.directory.setServerBranding({ branding });
+    for (const patch of [{ lightTheme: theme.id }, { customThemes: [] }, { customThemes: ["{"] },
+      { customThemes: [JSON.stringify({ ...theme, tokens: { ground: "url(test)" } })] }]) {
+      expect(await code(admin.directory.setServerBranding({ branding: { ...branding, ...patch } }))).toBe(Code.InvalidArgument);
+    }
+    expect(await plain.directory.getServerBranding({})).toMatchObject({ branding });
+    await admin.directory.setServerBranding({ branding: {} });
+    expect((await plain.directory.getServerBranding({})).branding?.customThemes).toEqual([]);
+  });
+
   it("shares the saved identity, checks write access and supports resetting both fields", async () => {
     const logoDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
     expect(await code(plain.directory.setServerBranding({ branding: { name: "Unauthorized" } }))).toBe(Code.PermissionDenied);

@@ -5,6 +5,8 @@ import { ServerBrandingSchema, type ServerBranding } from "../gen/harness/auth/v
 import { ApiError } from "../lib/errors.ts";
 import { parseAvatar } from "./account.ts";
 
+const THEME_LIMIT = 32;
+const THEME_BYTES = 16 * 1024;
 const BRANDING_KEY = "server.branding";
 const BRANDING_NAME_LIMIT = 64;
 const DEFAULT_LOGO_HEIGHT = 16;
@@ -30,7 +32,11 @@ export async function setBranding(request: ServerBranding) {
   if (request.logoHeight && (request.logoHeight < 12 || request.logoHeight > 32)) {
     throw new ApiError("invalid_request", "Logo height must be between 12 and 32 pixels");
   }
+  validateThemes(request);
   const value = {
+    lightTheme: request.lightTheme,
+    darkTheme: request.darkTheme,
+    customThemes: request.customThemes,
     logoHeight: request.logoHeight || DEFAULT_LOGO_HEIGHT,
     name,
     logoDataUrl: parseLogo(request.logoDataUrl),
@@ -53,5 +59,30 @@ function parseLogo(data: string) {
   } catch (cause) {
     if (!(cause instanceof ApiError)) throw cause;
     throw new ApiError("invalid_request", "Use a PNG, JPEG or WebP logo up to 256 × 256 pixels and 200 KB");
+  }
+}
+
+function validateThemes(request: ServerBranding) {
+  const invalid = new ApiError("invalid_request", "Invalid server theme");
+  if (request.customThemes.length > THEME_LIMIT) throw invalid;
+  const kinds = new Map<string, string>();
+  for (const source of request.customThemes) {
+    if (Buffer.byteLength(source) > THEME_BYTES) throw invalid;
+    let theme;
+    try {
+      theme = JSON.parse(source);
+    } catch {
+      throw invalid;
+    }
+    if (typeof theme?.id !== "string" || !/^server-[a-z0-9-]{1,80}$/.test(theme.id) || kinds.has(theme.id)
+      || !["light", "dark"].includes(theme.kind) || typeof theme.name !== "string" || !theme.name.trim() || theme.name.length > 100
+      || typeof theme.tokens?.ground !== "string" || !Object.values(theme.tokens).every(color =>
+        typeof color === "string" && /^#(?:[a-f0-9]{3,4}|[a-f0-9]{6}|[a-f0-9]{8})$/i.test(color))) throw invalid;
+    kinds.set(theme.id, theme.kind);
+  }
+  for (const kind of ["light", "dark"] as const) {
+    const id = request[`${kind}Theme`];
+    if (!id) continue;
+    if (id.startsWith("server-") ? kinds.get(id) !== kind : !/^[a-z0-9-]{1,80}$/.test(id) || !id.endsWith(`-${kind}`)) throw invalid;
   }
 }

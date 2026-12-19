@@ -200,7 +200,12 @@ type ServerBranding struct {
 	LightShortLogo string `protobuf:"bytes,5,opt,name=light_short_logo,json=lightShortLogo,proto3" json:"light_short_logo,omitempty"`
 	LightLongLogo  string `protobuf:"bytes,6,opt,name=light_long_logo,json=lightLongLogo,proto3" json:"light_long_logo,omitempty"`
 	// Shared by all variants in CSS pixels. Zero uses the default (16 px).
-	LogoHeight    uint32 `protobuf:"varint,7,opt,name=logo_height,json=logoHeight,proto3" json:"logo_height,omitempty"`
+	LogoHeight uint32 `protobuf:"varint,7,opt,name=logo_height,json=logoHeight,proto3" json:"logo_height,omitempty"`
+	// Defaults for users without a personal selection in the corresponding mode.
+	LightTheme string `protobuf:"bytes,8,opt,name=light_theme,json=lightTheme,proto3" json:"light_theme,omitempty"`
+	DarkTheme  string `protobuf:"bytes,9,opt,name=dark_theme,json=darkTheme,proto3" json:"dark_theme,omitempty"`
+	// Harness JSON theme files, normalized before publication.
+	CustomThemes  []string `protobuf:"bytes,10,rep,name=custom_themes,json=customThemes,proto3" json:"custom_themes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -282,6 +287,27 @@ func (x *ServerBranding) GetLogoHeight() uint32 {
 		return x.LogoHeight
 	}
 	return 0
+}
+
+func (x *ServerBranding) GetLightTheme() string {
+	if x != nil {
+		return x.LightTheme
+	}
+	return ""
+}
+
+func (x *ServerBranding) GetDarkTheme() string {
+	if x != nil {
+		return x.DarkTheme
+	}
+	return ""
+}
+
+func (x *ServerBranding) GetCustomThemes() []string {
+	if x != nil {
+		return x.CustomThemes
+	}
+	return nil
 }
 
 type GetMyAccessRequest struct {
@@ -1507,7 +1533,7 @@ const file_harness_auth_v1_directory_proto_rawDesc = "" +
 	"\x18SetServerBrandingRequest\x12;\n" +
 	"\bbranding\x18\x01 \x01(\v2\x1f.harness.auth.v1.ServerBrandingR\bbranding\"X\n" +
 	"\x19SetServerBrandingResponse\x12;\n" +
-	"\bbranding\x18\x01 \x01(\v2\x1f.harness.auth.v1.ServerBrandingR\bbranding\"\x89\x02\n" +
+	"\bbranding\x18\x01 \x01(\v2\x1f.harness.auth.v1.ServerBrandingR\bbranding\"\xee\x02\n" +
 	"\x0eServerBranding\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\"\n" +
 	"\rlogo_data_url\x18\x02 \x01(\tR\vlogoDataUrl\x12&\n" +
@@ -1516,7 +1542,13 @@ const file_harness_auth_v1_directory_proto_rawDesc = "" +
 	"\x10light_short_logo\x18\x05 \x01(\tR\x0elightShortLogo\x12&\n" +
 	"\x0flight_long_logo\x18\x06 \x01(\tR\rlightLongLogo\x12\x1f\n" +
 	"\vlogo_height\x18\a \x01(\rR\n" +
-	"logoHeight\"\x14\n" +
+	"logoHeight\x12\x1f\n" +
+	"\vlight_theme\x18\b \x01(\tR\n" +
+	"lightTheme\x12\x1d\n" +
+	"\n" +
+	"dark_theme\x18\t \x01(\tR\tdarkTheme\x12#\n" +
+	"\rcustom_themes\x18\n" +
+	" \x03(\tR\fcustomThemes\"\x14\n" +
 	"\x12GetMyAccessRequest\"\x9f\x01\n" +
 	"\x13GetMyAccessResponse\x12.\n" +
 	"\x04role\x18\x01 \x01(\x0e2\x1a.harness.auth.v1.User.RoleR\x04role\x12\"\n" +
