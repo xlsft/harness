@@ -27,8 +27,11 @@ export function useSessionLaunch(text: Ref<string>) {
 
   const connection = useConnectionStore()
   let lifetime = new AbortController()
+  const resume = ref<() => Promise<void>>()
 
   function stopWaiting() {
+    resume.value = undefined
+    error.value = ''
     lifetime.abort()
     lifetime = new AbortController()
     waitingWork.value = null
@@ -38,7 +41,7 @@ export function useSessionLaunch(text: Ref<string>) {
   watch(() => connection.version, stopWaiting, { flush: 'sync' })
   onScopeDispose(() => lifetime.abort())
 
-  async function openSession(id: string, source: 'local' | 'host' | 'remote') {
+  async function openSession(id: string, source: 'local' | 'host' | 'remote' | 'ready') {
     const { signal } = lifetime
     if (source === 'host') await store.refreshList()
     if (source === 'remote') {
@@ -63,11 +66,12 @@ export function useSessionLaunch(text: Ref<string>) {
       error.value = ''
       worktreeFailed.value = false
       try {
-        await start(signal)
+        if (resume.value) await resume.value()
+        else await start(signal)
       } catch (cause) {
         if (signal.aborted) return
         error.value = cause instanceof Error ? cause.message : String(cause)
-        worktreeFailed.value = usingWorktree()
+        worktreeFailed.value = !resume.value && usingWorktree()
       } finally {
         if (!signal.aborted) busy.value = false
       }
@@ -88,27 +92,56 @@ export function useSessionLaunch(text: Ref<string>) {
       // Creation may unmount the form. Only a connection change invalidates the returned ID.
       if (version !== connection.version) return
       accepted(id)
-      await methods.sendFirst(id, message, attachments)
+      resume.value = async () => {
+        await methods.sendFirst(id, message, attachments)
+        if (version === connection.version) resume.value = undefined
+      }
+      await resume.value()
     },
 
-    async startHosted(input: Omit<StartWork, 'idempotencyKey'>) {
+    async startHosted(
+      input: Omit<StartWork, 'idempotencyKey'>,
+      files: Parameters<typeof readAttachments>[0] = [],
+      accepted?: () => void
+    ) {
       const { signal } = lifetime
       const repositoryKey = repositoryKeyOf(input.repositoryKey)
       if (!repositoryKey) throw new Error('Name the repository, as host/owner/name.')
-      let work = await hosts.start({ ...input, repositoryKey, baseRef: input.baseRef.trim(), idempotencyKey: crypto.randomUUID() })
+      const attachments = files.length ? await readAttachments(files) : []
       if (signal.aborted) return
-      if (text.value.trim() === input.prompt) text.value = ''
+      const prompt = attachments.length ? '' : input.prompt
+      const uuid = crypto.randomUUID()
+      let work = await hosts.start({ ...input, prompt, repositoryKey, baseRef: input.baseRef.trim(), idempotencyKey: uuid })
+      if (signal.aborted) return
+      if (!attachments.length && text.value.trim() === input.prompt) text.value = ''
       waitingWork.value = work
-      while (!work.sessionId && (work.state === 'queued' || work.state === 'preparing')) {
-        await waitForPoll(signal, HOST_POLL_MS)
-        if (signal.aborted) return
-        work = await hosts.get(work.id)
-        if (signal.aborted) return
-        waitingWork.value = work
+      let sent = !attachments.length
+      resume.value = async () => {
+        while (!work.sessionId && (work.state === 'queued' || work.state === 'preparing')) {
+          await waitForPoll(signal, HOST_POLL_MS)
+          if (signal.aborted) return
+          work = await hosts.get(work.id)
+          if (signal.aborted) return
+          waitingWork.value = work
+        }
+        waitingWork.value = null
+        if (!work.sessionId) {
+          resume.value = undefined
+          throw new Error(work.error || `The host did not start it (${work.state}).`)
+        }
+        const id = work.sessionId
+        if (!sent) {
+          await store.refreshList()
+          if (signal.aborted) return
+          await store.send(id, input.prompt, attachments, uuid)
+          if (signal.aborted) return
+          sent = true
+          accepted?.()
+        }
+        await openSession(id, attachments.length ? 'ready' : 'host')
+        if (!signal.aborted) resume.value = undefined
       }
-      waitingWork.value = null
-      if (!work.sessionId) throw new Error(work.error || `The host did not start it (${work.state}).`)
-      await openSession(work.sessionId, 'host')
+      await resume.value()
     },
 
     async cancelWaiting() {
@@ -139,5 +172,5 @@ export function useSessionLaunch(text: Ref<string>) {
     }
   }
 
-  return { busy, error, worktreeFailed, waitingWork, ...methods, openRemote: (id: string) => openSession(id, 'remote') }
+  return { busy, error, resume, worktreeFailed, waitingWork, ...methods, openRemote: (id: string) => openSession(id, 'remote') }
 }

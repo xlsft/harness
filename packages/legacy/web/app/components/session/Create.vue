@@ -7,7 +7,7 @@ const { folder, options, prompt, launch, destination, forkOf, canUseWorktree, ch
 const { cwd, folders, branches, current, baseRef, fromPr, suggest, browsing } = folder
 const { engine, mode, worktree, acpMode, controls } = options
 const { box, text, files, fromLink } = prompt
-const { busy, error, worktreeFailed, waitingWork, cancelWaiting } = launch
+const { busy, error, resume, worktreeFailed, waitingWork, cancelWaiting } = launch
 const { hosts, host, draft: checkout, cloud, hostName, landingOptions } = destination
 
 function closeMenu() {
@@ -123,6 +123,12 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
             {{ tt('Cancel') }}
           </UiButton>
         </div>
+        <p
+          v-if="waitingWork && files.length"
+          class="text-xs text-muted"
+        >
+          {{ tt('Keep this page open until your files have been sent.') }}
+        </p>
         <button
           type="button"
           class="self-start text-toned hover:text-strong"
@@ -248,8 +254,15 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
             >
               {{ error }}
             </p>
+            <UiButton
+              v-if="resume"
+              :disabled="busy"
+              @click="start"
+            >
+              {{ tt('Continue with the created session') }}
+            </UiButton>
             <div
-              v-if="worktreeFailed"
+              v-else-if="worktreeFailed"
               class="flex items-center gap-2 px-2.5 py-1 text-[12px] text-muted"
             >
               <span class="min-w-0 flex-1">{{ tt('Could not create a worktree, so nothing started. The session can edit the folder itself instead.') }}</span>

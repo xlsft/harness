@@ -295,6 +295,7 @@ export class ConnectHostsApi implements HostsApi {
       repositoryKey: w.repositoryKey,
       baseRef: w.baseRef,
       prompt: w.prompt,
+      deferPrompt: !w.prompt,
       model: w.model,
       effort: w.effort ? EFFORT[w.effort] : undefined,
       permissionMode: w.permissionMode ? MODE[w.permissionMode] : undefined,

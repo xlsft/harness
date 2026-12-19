@@ -6,7 +6,7 @@ import { useSessionLaunch } from '~/composables/session/useSessionLaunch'
 
 const connection = reactive({ version: 1 })
 vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
-const session = { send: vi.fn(), refreshList: vi.fn(), drafts: {} as Record<string, string> }
+const session = { createSession: vi.fn(), send: vi.fn(), refreshList: vi.fn(), drafts: {} as Record<string, string> }
 const hosts = { list: vi.fn(), start: vi.fn(), get: vi.fn(), cancel: vi.fn() }
 vi.mock('~/stores/session.store', () => ({ useSessionStore: () => session }))
 vi.mock('~/stores/hosts.store', () => ({ useHostsStore: () => hosts }))
@@ -196,4 +196,54 @@ it('keeps text typed after dispatch when the host accepts the original prompt', 
   accepted.resolve({ id: 'work', sessionId: 'new' })
   await pending
   expect(text.value).toBe('Later edit')
+})
+
+it.each(['hello', ''])('delivers files with the original hosted prompt once, including an empty prompt "%s"', async (prompt) => {
+  const { launch } = setup()
+  const accepted = vi.fn()
+  const files = [{ file: new File(['hello'], 'note.txt') }]
+  hosts.start.mockResolvedValueOnce({ id: 'work', state: 'running', sessionId: 'hosted' })
+  const submit = () => launch.submit(() => launch.startHosted({ ...request, prompt }, files, accepted), () => false)
+  session.send.mockRejectedValueOnce(new Error('offline'))
+  await submit()
+  expect(hosts.start).toHaveBeenCalledWith(expect.objectContaining({ prompt: '' }))
+  expect(accepted).not.toHaveBeenCalled()
+  expect(replace).not.toHaveBeenCalled()
+  await submit()
+  expect(hosts.start).toHaveBeenCalledOnce()
+  expect(session.send).toHaveBeenCalledWith('hosted', prompt, [expect.objectContaining({
+    name: 'note.txt', data: new TextEncoder().encode('hello')
+  })], expect.any(String))
+  expect(session.send.mock.calls[0]).toEqual(session.send.mock.calls[1])
+  expect(accepted).toHaveBeenCalledOnce()
+  expect(replace).toHaveBeenCalledOnce()
+})
+
+it('reopens a created local session without creating another one after a navigation failure', async () => {
+  const { launch } = setup()
+  replace.mockRejectedValueOnce(new Error('navigation'))
+  const start = vi.fn(() => launch.startLocal({ cwd: '/repo' }, 'hello', [], vi.fn()))
+  session.createSession.mockResolvedValueOnce('created')
+  await launch.submit(start, () => true)
+  expect(launch.worktreeFailed.value).toBe(false)
+  await launch.submit(start, () => true)
+  expect(start).toHaveBeenCalledOnce()
+  expect(session.send).toHaveBeenCalledExactlyOnceWith('created', 'hello', [])
+})
+
+it('resumes polling the same host job after a temporary read failure', async () => {
+  vi.useFakeTimers()
+  const { launch } = setup()
+  hosts.start.mockResolvedValueOnce({ id: 'queued', state: 'queued' })
+  hosts.get.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ sessionId: 'ready' })
+  const submit = () => launch.submit(() => launch.startHosted(request), () => false)
+  const first = submit()
+  await vi.advanceTimersByTimeAsync(1000)
+  await first
+  const retry = submit()
+  await vi.advanceTimersByTimeAsync(1000)
+  await retry
+  expect(hosts.start).toHaveBeenCalledOnce()
+  expect(hosts.get).toHaveBeenCalledTimes(2)
+  expect(replace).toHaveBeenCalledOnce()
 })

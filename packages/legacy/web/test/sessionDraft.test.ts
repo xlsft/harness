@@ -96,7 +96,7 @@ it('passes the chosen checkout and model to the host without creating a local se
   await draft.start()
   expect(hosted).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
     hostId: 'machine', model: 'chosen', repositoryKey: 'example.org/org/project', prompt: 'Review changes'
-  }))
+  }), [], expect.any(Function))
   expect(create).not.toHaveBeenCalled()
   expect(send).not.toHaveBeenCalled()
 })

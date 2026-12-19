@@ -70,10 +70,15 @@ export function useSessionDraft(closeMenu: () => void) {
   function start() {
     const original = text.value
     const message = original.trim()
-    if (!message && !files.value.length) return
+    if (!launch.resume.value && !message && !files.value.length) return
     const inWorktree = canUseWorktree.value && worktree.value
     return launch.submit(() => {
       folder.cancelPicker()
+      const submitted = [...files.value]
+      function accept() {
+        if (text.value === original) text.value = ''
+        files.value = files.value.filter(file => !submitted.includes(file))
+      }
       if (destination.host.value) {
         return launch.startHosted({
           ...destination.draft.value,
@@ -81,20 +86,18 @@ export function useSessionDraft(closeMenu: () => void) {
           model: model.value,
           effort: serverEffort.value,
           permissionMode: mode.value
-        })
+        }, submitted, accept)
       }
 
       const source = issue?.connection === issues.connection ? issue : undefined
       const pullRequest = fromPr.value.trim()
       const branch = pullRequest ? { baseRef: '', fromPr: pullRequest } : { baseRef: baseRef.value, branch: source?.branch }
       const { request, remember } = options.prepareLocal(cwd.value, inWorktree ? branch : undefined)
-      const submitted = [...files.value]
       return launch.startLocal({ ...request, forkOf: forkOf.value?.meta.id }, message, submitted, (id) => {
         remember()
         folder.remember(request.cwd)
         if (source) void linkIssue(source, id, inWorktree)
-        if (text.value === original) text.value = ''
-        files.value = files.value.filter(file => !submitted.includes(file))
+        accept()
       })
     }, () => inWorktree)
   }
