@@ -12,9 +12,11 @@ export const useSearchSettingsStore = defineStore('searchSettings', () => {
 
   async function update(patch: Partial<SearchSettings>, send: (api: ProvidersApi) => Promise<SearchSettings>) {
     if (!settings.value) return
-    const next = { ...settings.value, ...patch }
-    next.effectiveProviderId = next.myProviderId || next.defaultProviderId
-    await save(settings, next, send)
+    await save(settings, (current) => {
+      const next = { ...current, ...patch }
+      next.effectiveProviderId = next.myProviderId || next.defaultProviderId
+      return next
+    }, send)
   }
 
   return {

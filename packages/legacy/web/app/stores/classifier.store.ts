@@ -20,15 +20,16 @@ export const useClassifierStore = defineStore('classifier', () => {
 
   async function saveDefault(patch: Partial<ClassifierSettings>) {
     if (!settings.value) return
-    const next = { ...settings.value, ...patch }
-    await save(settings, next, api => api.setClassifier({ ...next, enabled: !!next.providerId }), syncDefault)
+    await save(settings, current => ({ ...current, ...patch }), (api, next) => api.setClassifier({ ...next, enabled: !!next.providerId }), syncDefault)
   }
 
   async function setMine(patch: Partial<ClassifierOverride>) {
     if (!my.value) return
-    const mine = { ...my.value.mine, ...patch }
-    if (mine.choice !== 'provider') mine.providerId = ''
-    await save(my, { ...my.value, mine }, api => api.setMyClassifier(mine))
+    await save(my, (current) => {
+      const mine = { ...current.mine, ...patch }
+      if (mine.choice !== 'provider') mine.providerId = ''
+      return { ...current, mine }
+    }, (api, next) => api.setMyClassifier(next.mine))
   }
 
   function load(admin: boolean) {
