@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { usePolicyForm } from '~/composables/settings/usePolicyForm'
 import PolicySections from './Sections.vue'
-import { POLICY_CLOUD_LIMITS, POLICY_PLUGIN_LISTS, POLICY_RULES } from '~/lib/enterprise/policy'
+import { POLICY_CLOUD_LIMITS, POLICY_PLUGIN_LISTS, POLICY_RELEASE_CHANNELS, POLICY_RULES } from '~/lib/enterprise/policy'
 import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
 defineProps<{ managed?: ManagedPolicyView }>()
@@ -16,10 +16,6 @@ const DEFER_CHOICES = [
   { value: '', label: tt('Each user chooses') },
   { value: 'on', label: tt('Loaded on demand') },
   { value: 'off', label: tt('Always loaded') }
-]
-const RELEASE_CHANNELS = [
-  { value: 'stable', label: tt('Stable') },
-  { value: 'prerelease', label: tt('Prerelease') }
 ]
 </script>
 
@@ -208,7 +204,7 @@ const RELEASE_CHANNELS = [
             v-model="policy.releaseChannel"
             :label="tt('Release channel')"
             :description="tt('Stable offers only final releases. Prerelease offers the newest final or RC release by semver. Both respect the maximum version and never downgrade.')"
-            :options="RELEASE_CHANNELS"
+            :options="POLICY_RELEASE_CHANNELS"
             :disabled="!writable"
           />
         </template>

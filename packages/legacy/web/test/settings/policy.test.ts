@@ -151,7 +151,7 @@ it('displays the effective policy already loaded by Settings without another pre
     ...emptyManagedPolicy(), active: true, deferBuiltinTools: undefined, disabledModes: [], localModelsDisabled: false,
     denyRules: ['Write'], askRules: ['Read'], allowRules: ['List'], restrictProviders: true, restrictMcpServers: true,
     restrictSkills: true, blockedSkills: ['build'], externalSkillSearchDisabled: true,
-    pluginUiDisabled: true, pluginUiNetworkDisabled: true, maxClientVersion: '0.9.0'
+    pluginUiDisabled: true, pluginUiNetworkDisabled: true, maxClientVersion: '0.9.0', releaseChannel: 'prerelease'
   }
   const wrapper = mount(Frame, {
     props: { managed },
@@ -165,10 +165,10 @@ it('displays the effective policy already loaded by Settings without another pre
   expect(rows()).toEqual([
     ['Denied', 'Write'], ['Always asks', 'Read'], ['Allowed', 'List'],
     ['Providers', 'none'], ['Skills', 'Only none. Blocked: build. External skill search is off.'],
-    ['Plugin panes', 'Off.'], ['MCP servers', 'none'], ['Client versions', 'Up to 0.9.0']
+    ['Plugin panes', 'Off.'], ['MCP servers', 'none'], ['Client versions', 'Up to 0.9.0'], ['Release channel', 'Prerelease']
   ])
   await wrapper.setProps({ managed: { ...managed, deferBuiltinTools: false, minClientVersion: '0.2.0' } })
-  expect(rows().slice(-2)).toEqual([['Rarely used tools', 'Always loaded.'], ['Client versions', '0.2.0 to 0.9.0']])
+  expect(rows().slice(-3)).toEqual([['Rarely used tools', 'Always loaded.'], ['Client versions', '0.2.0 to 0.9.0'], ['Release channel', 'Prerelease']])
   await wrapper.setProps({ managed: { ...managed, active: false } })
   expect(rows()).toEqual([])
   expect(wrapper.text()).toContain('Your administrator has set nothing here.')

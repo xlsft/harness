@@ -22,6 +22,12 @@ export const POLICY_CLOUD_LIMITS = [
   { key: 'cloudMaxSessionsPerGroup', label: tt('Per group') }
 ] as const
 
+/** Update channels shared by the policy editor and effective summary. */
+export const POLICY_RELEASE_CHANNELS = [
+  { value: 'stable', label: tt('Stable') },
+  { value: 'prerelease', label: tt('Prerelease') }
+]
+
 function resolveVersionBounds({ minClientVersion: min, maxClientVersion: max }: ManagedPolicyView) {
   if (min && max) return tt('{0} to {1}', [min, max])
   if (min) return tt('{0} or newer', [min])
@@ -65,5 +71,6 @@ export function resolvePolicyRows(policy: ManagedPolicyView) {
     add(tt('Rarely used tools'), policy.deferBuiltinTools ? tt('Loaded on demand.') : tt('Always loaded.'))
   }
   add(tt('Client versions'), resolveVersionBounds(policy), 'version')
+  add(tt('Release channel'), POLICY_RELEASE_CHANNELS.find(channel => channel.value === policy.releaseChannel)?.label ?? policy.releaseChannel)
   return rows
 }
