@@ -36,7 +36,7 @@ async function setup(mode: 'list' | 'board' = 'list') {
         UiTabs: { template: `<button @click="$emit('update:modelValue', 'list')">List</button>` },
         UiSelect: { template: `<button @click="$emit('update:modelValue', '${project.id}')" />` },
         UiInput: { props: ['modelValue'], template: `<input :value="modelValue" @input="$emit('update:modelValue', $event.target.value)">` },
-        UiButton: { template: '<button><slot /></button>' }, UiToggle: true, UiEmpty: true, UiNotice: { template: '<div role="alert"><slot /></div>' },
+        UiButton: { template: '<button><slot /></button>' }, UiToggle: { template: `<button type="button" @click="$emit('update:modelValue', true)">Share board</button>` }, UiEmpty: true, UiNotice: { template: '<div role="alert"><slot /></div>' },
         AppExternalLink: true, IssuesProjectForm: true, IssuesBoardForm: true,
         IssuesDetail: { template: `<button aria-label="Update issue" @click="$emit('changed')" />` }
       }
@@ -182,6 +182,18 @@ it('does not continue loading a project after its workspace has unmounted', asyn
   delayed.resolve(rows)
   await flushPromises()
   expect(board).not.toHaveBeenCalled()
+})
+
+it('requires a fresh sharing choice when switching projects', async () => {
+  const { wrapper, api, project } = await setup('board')
+  await wrapper.findAll('button').find(row => row.text() === 'Share board')!.trigger('click')
+  await wrapper.get('[aria-label="Project"]').trigger('click')
+  await flushPromises()
+  const create = vi.spyOn(api, 'createBoard')
+  await wrapper.get('input[aria-label="New board"]').setValue('Private')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(create).toHaveBeenCalledExactlyOnceWith({ name: 'Private', projectId: project.id, scope: BoardScope.PERSONAL })
 })
 
 it('creates one board and preserves the next name typed during creation', async () => {

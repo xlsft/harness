@@ -11,7 +11,6 @@ import {
   outputNote,
   priorityLabel,
   PRIORITIES,
-  ProjectLevel,
   ProjectScope,
   type Card
 } from '~/lib/issues/types'
@@ -26,7 +25,7 @@ const state = ref<{
 const route = useRoute()
 const { projects, boards, board, cards, list, views } = storeToRefs(issues)
 const {
-  projectId, boardId, project, loaded, loadingBoards, error, shared, syncing,
+  projectId, boardId, project, loaded, loadingBoards, error, shared, canManage, syncing,
   loadProjects, selectProject, selectBoard, drafts, commands,
   mode, fields, applyView, removeView, removing
 } = useIssueWorkspace()
@@ -48,7 +47,6 @@ watch(() => issues.connection, () => {
   state.value.editing = undefined
 })
 
-const canManage = computed(() => project.value?.level === ProjectLevel.MANAGE)
 const columns = computed(() => {
   const current = board.value
   if (!current) return []
