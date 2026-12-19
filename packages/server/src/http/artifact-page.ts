@@ -20,6 +20,8 @@ input[type=radio],input[type=checkbox]{margin:0;padding:0;width:14px;height:14px
 dialog{border-radius:var(--radius-panel);width:min(380px,90vw);padding:18px}dialog::backdrop{background:#0007}form{flex-wrap:wrap;justify-content:flex-end;gap:12px}form label{width:100%;padding:0}form label:hover{background:none}
 .danger{color:var(--color-bad)}.access{border:1px solid var(--color-line)}hr{border:0;border-top:1px solid var(--color-line)}
 #ask{background:var(--color-accent);color:var(--color-on-accent);padding:5px 9px;font-size:12px;white-space:nowrap}
+/* Keep the dismissal click in the viewer, out of the sandbox. */
+header:has(details[open]) ~ iframe{pointer-events:none}
 iframe{border:0;width:100%;flex:1;min-height:0;background:var(--color-surface)}output:not(:empty){padding:8px 16px;background:var(--color-hover)}[hidden]{display:none}
 @media(max-width:620px){header>details{position:static}aside{right:8px;top:100%}header{gap:2px}}
 @media(max-width:400px){header{padding-inline:6px}section{gap:2px}summary{padding-inline:6px}section svg{display:none}}

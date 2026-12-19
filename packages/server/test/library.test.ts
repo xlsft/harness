@@ -137,6 +137,8 @@ describe("library", () => {
       expect(viewer.status).toBe(200);
       expect(viewer.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
       expect(html).toContain('id="access"');
+      expect(html).toContain('header:has(details[open]) ~ iframe{pointer-events:none}');
+      expect(html).toMatch(/<header>.*<details>.*<details id="access".*<\/header>.*<iframe id="page"/s);
       expect(html).toContain('id="askPage"');
       expect(html).not.toContain('id="question"');
       expect(html).toContain('data-session="first-editor"');
