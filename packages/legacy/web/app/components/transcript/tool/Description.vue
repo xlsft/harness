@@ -3,16 +3,16 @@ defineProps<{ text: string, running: boolean, verb?: string, failed?: boolean }>
 </script>
 
 <template>
-  <span class="min-w-0 truncate">
+  <span class="grid min-w-0 truncate">
     <Transition
       name="h-description"
       type="transition"
-      mode="out-in"
       :appear="running"
+      @before-leave="element => element.setAttribute('aria-hidden', 'true')"
     >
       <span
         :key="text"
-        class="block truncate"
+        class="h-description col-start-1 row-start-1 block min-w-0 truncate"
         :class="{ 'h-shimmer': running }"
       >
         <span

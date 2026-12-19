@@ -339,23 +339,35 @@
   --stream-ink: var(--color-muted);
 }
 
+@utility h-description {
+  @media (prefers-reduced-motion: no-preference) {
+    &.h-shimmer {
+      animation: h-shimmer 2.2s linear infinite;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .h-description-enter-active,
   .h-description-leave-active {
-    transition: opacity 240ms ease-in;
+    mask-image: linear-gradient(to right, black 30%, transparent 50%);
+    mask-size: 340% 100%;
+    transition: opacity 480ms ease-in-out, mask-position 920ms ease-in-out;
+  }
+
+  .h-description-enter-from {
+    opacity: 0;
+    mask-position: 64% 0;
+  }
+
+  .h-description-leave-active {
+    transition-timing-function: ease-out, ease-in-out;
+    pointer-events: none;
+    user-select: none;
   }
 
   .h-description-leave-to {
     opacity: 0;
-  }
-
-  .h-description-enter-active {
-    mask-image: linear-gradient(to right, black 44%, transparent 50%);
-    mask-size: 230% 100%;
-    transition: mask-position 620ms ease-out;
-  }
-
-  .h-description-enter-from {
-    mask-position: 100% 0;
   }
 }
 

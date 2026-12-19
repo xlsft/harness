@@ -256,3 +256,18 @@ it('replaces a tool description only when its text changes and stops shimmering 
   expect(page.get('.block').element).toBe(next.element)
   page.unmount()
 })
+
+it('overlaps tool labels during a change and exposes only the latest description', async () => {
+  const page = mount(Description, {
+    props: { text: 'Check files', running: true },
+    global: { stubs: { transition: false } }
+  })
+  await page.setProps({ text: 'Read config' })
+  expect(page.get('.h-description-leave-active').text()).toBe('Check files')
+  expect(page.get('.h-description-enter-active').text()).toBe('Read config')
+  await page.setProps({ text: 'Run tests' })
+  const current = page.findAll('.h-description:not([aria-hidden])')
+  expect(current).toHaveLength(1)
+  expect(current[0]!.text()).toBe('Run tests')
+  expect(current[0]!.classes()).toContain('h-shimmer')
+})
