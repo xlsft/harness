@@ -29,6 +29,8 @@ var reconnect = &llm.APIError{Type: "authentication", Message: "Reconnect ChatGP
 // Subscription belongs to one Harness identity on one installation.
 type Subscription struct {
 	path     string
+	provider string
+	hfClient string
 	registry *Registry
 }
 
@@ -53,7 +55,7 @@ func WrapPersonal(core gateway.Gateway, server, user string) gateway.Gateway {
 	gw := Wrap(core)
 	if r, ok := gw.(*Router); ok && server != "" && user != "" {
 		owner := fmt.Sprintf("%x.json", sha256.Sum256([]byte(server+"\x00"+user)))
-		r.Plan = &Subscription{filepath.Join(config.Home(), "subscriptions", owner), r.Local}
+		r.Plan = &Subscription{path: filepath.Join(config.Home(), "subscriptions", owner), registry: r.Local, provider: chatGPT, hfClient: huggingFaceClient(server)}
 	}
 	return gw
 }
@@ -63,7 +65,7 @@ func (r *Registry) SetSubscriptionDisabled(off bool) { r.subscriptionOff.Store(o
 
 // Disabled checks policy on every request, including existing sessions.
 func (p *Subscription) Disabled() bool {
-	return p == nil || Disabled() || p.registry.PolicyDisabled() || p.registry.subscriptionOff.Load()
+	return p == nil || Disabled() || p.registry.PolicyDisabled() || p.registry.subscriptionOff.Load() || !p.registry.planAllowed(p.provider)
 }
 
 func (p *Subscription) metadata() (registration, error) {
@@ -121,7 +123,7 @@ func (p *Subscription) update(ctx context.Context, edit func(*registration) erro
 	if reg.Credentials != before.Credentials {
 		reg.Key = ""
 		if reg.Credentials.Access != "" && os.Getenv("HARNESS_KEYRING") != "0" {
-			key := "chatgpt:" + uuid.NewString()
+			key := p.provider + ":" + uuid.NewString()
 			raw, err := json.Marshal(reg.Credentials)
 			if err != nil {
 				return err

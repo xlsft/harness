@@ -19,23 +19,24 @@ import (
 
 const dynamicClient = "dynamic_agent_client"
 
-func (reg *registration) authorize(ctx context.Context, launch func(string) error) (string, error) {
+type callback struct {
+	values                    url.Values
+	redirect, nonce, verifier string
+}
+
+func browserGrant(ctx context.Context, expectedIssuer, endpoint string, query url.Values, launch func(string) error) (callback, error) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
-		return "", err
+		return callback{}, err
 	}
 	redirect := "http://" + listener.Addr().String() + "/auth/callback"
 	state, nonce, verifier := rand.Text(), rand.Text(), oauth2.GenerateVerifier()
-	query := url.Values{
-		"response_type": {"code"}, "client_id": {reg.Client}, "ext_agent_host_id": {reg.Host},
-		"scope":    {"openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"},
-		"resource": {resource}, "redirect_uri": {redirect}, "state": {state}, "nonce": {nonce},
-		"code_challenge_method": {"S256"}, "code_challenge": {oauth2.S256ChallengeFromVerifier(verifier)},
-	}
-	if reg.Client == "" {
-		query.Set("client_id", dynamicClient)
-		query.Set("agent_name_hint", "Harness")
-	}
+	query.Set("response_type", "code")
+	query.Set("redirect_uri", redirect)
+	query.Set("state", state)
+	query.Set("nonce", nonce)
+	query.Set("code_challenge_method", "S256")
+	query.Set("code_challenge", oauth2.S256ChallengeFromVerifier(verifier))
 	result := make(chan url.Values, 1)
 	server := http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -45,7 +46,7 @@ func (reg *registration) authorize(ctx context.Context, launch func(string) erro
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		io.WriteString(w, "Return to Harness to check your ChatGPT connection.")
+		io.WriteString(w, "Return to Harness to check your connection.")
 		select {
 		case result <- q:
 		default:
@@ -55,28 +56,43 @@ func (reg *registration) authorize(ctx context.Context, launch func(string) erro
 	defer server.Close()
 	stopped := make(chan error, 1)
 	go func() { stopped <- server.Serve(listener) }()
-	if err := launch(issuer + "/api/accounts/authorize?" + query.Encode()); err != nil {
-		return "", err
+	if err := launch(endpoint + "?" + query.Encode()); err != nil {
+		return callback{}, err
 	}
 	select {
 	case <-ctx.Done():
-		return "", ctx.Err()
+		return callback{}, ctx.Err()
 	case err := <-stopped:
-		return "", err
+		return callback{}, err
 	case q := <-result:
-		if q.Get("error") != "" || q.Get("code") == "" || (q.Has("iss") && q.Get("iss") != issuer) {
-			return "", errors.New("ChatGPT sign-in declined")
+		if q.Get("error") != "" || q.Get("code") == "" || (q.Has("iss") && q.Get("iss") != expectedIssuer) {
+			return callback{}, errors.New("sign-in declined")
 		}
-		client := q.Get("client_id")
-		if reg.Client == "" {
-			reg.Client = client
-		}
-		if reg.Client == "" || reg.Client == dynamicClient || (client != "" && client != reg.Client) {
-			return "", errors.New("invalid ChatGPT registration")
-		}
-		reg.Credentials = tokens{}
-		return nonce, reg.exchange(ctx, url.Values{"grant_type": {"authorization_code"}, "code": {q.Get("code")}, "code_verifier": {verifier}, "redirect_uri": {redirect}})
+		return callback{q, redirect, nonce, verifier}, nil
 	}
+}
+
+func (reg *registration) authorize(ctx context.Context, launch func(string) error) (string, error) {
+	query := url.Values{"client_id": {reg.Client}, "ext_agent_host_id": {reg.Host},
+		"scope": {"openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"}, "resource": {resource}}
+	if reg.Client == "" {
+		query.Set("client_id", dynamicClient)
+		query.Set("agent_name_hint", "Harness")
+	}
+	grant, err := browserGrant(ctx, issuer, issuer+"/api/accounts/authorize", query, launch)
+	if err != nil {
+		return "", err
+	}
+	q := grant.values
+	client := q.Get("client_id")
+	if reg.Client == "" {
+		reg.Client = client
+	}
+	if reg.Client == "" || reg.Client == dynamicClient || (client != "" && client != reg.Client) {
+		return "", errors.New("invalid ChatGPT registration")
+	}
+	reg.Credentials = tokens{}
+	return grant.nonce, reg.exchange(ctx, url.Values{"grant_type": {"authorization_code"}, "code": {q.Get("code")}, "code_verifier": {grant.verifier}, "redirect_uri": {grant.redirect}})
 }
 
 func oauthPost(ctx context.Context, path string, form url.Values) (*http.Response, error) {

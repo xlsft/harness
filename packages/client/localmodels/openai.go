@@ -65,6 +65,7 @@ func toolResultText(b llm.ContentBlock) string {
 // ---- request ----
 
 type oaMessage struct {
+	Reasoning  string       `json:"reasoning_content,omitempty"`
 	Role       string       `json:"role"`
 	Content    any          `json:"content"`
 	ToolCalls  []oaToolCall `json:"tool_calls,omitempty"`
@@ -108,9 +109,9 @@ type oaRequest struct {
 	ToolChoice    any             `json:"tool_choice,omitempty"`
 }
 
-// buildOpenAIRequest converts a request for model (the provider's own name). Thinking blocks of earlier turns
-// are not sent back; images go as data URLs when vision is not known to be missing.
-func buildOpenAIRequest(req *llm.Request, model Model, withTools bool) oaRequest {
+// buildOpenAIRequest converts a request for model (the provider's own name). Only plans supporting interleaved
+// reasoning receive prior thinking alongside assistant tool calls.
+func buildOpenAIRequest(req *llm.Request, model Model, withTools, replayThinking bool) oaRequest {
 	out := oaRequest{Model: model.Name, Stream: true, StreamOptions: map[string]bool{"include_usage": true}, MaxTokens: req.MaxTokens}
 	if sys := systemText(req); sys != "" {
 		out.Messages = append(out.Messages, oaMessage{Role: "system", Content: sys})
@@ -122,6 +123,10 @@ func buildOpenAIRequest(req *llm.Request, model Model, withTools bool) oaRequest
 			text := ""
 			for _, b := range m.Content {
 				switch b.Type {
+				case llm.BlockThinking:
+					if replayThinking {
+						msg.Reasoning += b.Thinking
+					}
 				case llm.BlockText:
 					text += b.Text
 				case llm.BlockToolUse:

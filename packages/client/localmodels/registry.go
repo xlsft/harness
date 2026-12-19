@@ -76,6 +76,7 @@ type Registry struct {
 	keys  map[string]string
 
 	subscriptionOff atomic.Bool
+	planPolicy      atomic.Pointer[map[string]bool]
 	policyOff       atomic.Bool
 	usage           atomic.Pointer[UsageReporter]
 	now             func() time.Time
@@ -625,7 +626,7 @@ func (r *Registry) open(ctx context.Context, cfg ProviderConfig, m Model, req *l
 		}
 		return ollamaStream(body, req.Model, onDone), nil
 	}
-	body, err := postStream(ctx, r.http, openAIBase(cfg)+"/chat/completions", key, buildOpenAIRequest(req, m, withTools), cfg.Name)
+	body, err := postStream(ctx, r.http, openAIBase(cfg)+"/chat/completions", key, buildOpenAIRequest(req, m, withTools, false), cfg.Name)
 	if err != nil {
 		return nil, err
 	}

@@ -27,8 +27,8 @@ func (s *Server) localCatalogModel(ctx context.Context, id string) (llm.Model, b
 	if !localmodels.IsLocal(id) {
 		return llm.Model{}, false, nil
 	}
-	if provider, _, _ := localmodels.ParseModelID(id); provider == "chatgpt" {
-		m, err := s.subscription().Lookup(id)
+	if plan, ok := s.subscription().ForModel(id); ok {
+		m, err := plan.Lookup(id)
 		if err != nil {
 			return llm.Model{}, false, localErr(err)
 		}

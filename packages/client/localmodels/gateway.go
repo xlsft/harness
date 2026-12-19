@@ -32,7 +32,11 @@ func Wrap(core gateway.Gateway) gateway.Gateway {
 
 // Stream implements gateway.Gateway.
 func (r *Router) Stream(ctx context.Context, req *llm.Request) (gateway.EventStream, error) {
-	if provider, _, _ := ParseModelID(req.Model); provider == chatGPT {
+	provider, _, _ := ParseModelID(req.Model)
+	if plan, ok := findPlan(provider); ok {
+		return r.Plan.forPlan(plan).streamPlan(ctx, req, plan)
+	}
+	if provider == chatGPT {
 		return r.Plan.stream(ctx, req)
 	}
 	if IsLocal(req.Model) && r.Local != nil {
@@ -50,6 +54,9 @@ func (r *Router) Models(ctx context.Context) (*llm.Catalog, error) {
 		local = r.Local.Models(ctx)
 	}
 	local = append(local, r.Plan.catalog()...)
+	for _, plan := range plans {
+		local = append(local, r.Plan.forPlan(plan).catalog()...)
+	}
 	if err != nil && len(local) == 0 {
 		return core, err
 	}
