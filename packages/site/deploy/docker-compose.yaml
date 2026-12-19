@@ -1,0 +1,31 @@
+name: harness-xlsft-com
+
+services:
+  site:
+    image: ghcr.io/xlsft/harness/site:${APP_TAG:-latest}
+    pull_policy: always
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+    networks:
+      - traefik
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: traefik
+      traefik.http.routers.harness-site.rule: Host(`harness.xlsft.com`)
+      traefik.http.routers.harness-site.entrypoints: websecure
+      traefik.http.routers.harness-site.tls.certresolver: letsencrypt
+      traefik.http.services.harness-site.loadbalancer.server.port: "3000"
+
+networks:
+  traefik:
+    external: true
