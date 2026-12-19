@@ -1,0 +1,67 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@theme {
+  --font-sans: "Cascadia Code Variable", monospace;
+  --font-mono: "Cascadia Code Variable", monospace;
+  --color-ink: #101113;
+  --color-azure: #1469ed;
+  --color-line: #d9dadd;
+  --color-mutedcopy: #56585f;
+}
+
+@layer base {
+  :root { --ui-radius: 0; }
+  body { color: var(--color-ink); }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid #549bff; outline-offset: 4px; }
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+  }
+}
+
+@utility gutter {
+  padding-inline: clamp(1.15rem, 4.5vw, 7rem);
+}
+
+@utility nav {
+  @apply py-2 transition-colors hover:text-azure active:text-blue-800;
+}
+
+@utility cta {
+  @apply justify-center rounded-none! shadow-none! px-3! py-3! text-sm font-medium tracking-tight active:scale-98 sm:px-6! sm:py-4! sm:text-base!;
+}
+
+@utility word {
+  --start: 57.14%;
+  --end: 100%;
+  &[data-model="1"] { --start: 28.57%; --end: 71.43%; }
+  &[data-model="2"] { --start: 0%; --end: 28.57%; }
+  & text {
+    font-size: 350px;
+    font-weight: 650;
+    letter-spacing: -0.038em;
+  }
+}
+
+@utility selection {
+  pointer-events: none;
+  left: var(--start);
+  right: calc(100% - var(--end));
+  top: 20%;
+  [data-model="2"] & { top: 0; }
+  bottom: 0;
+  background: #2282ff40;
+  border-right: 3px solid var(--color-azure);
+  @media (prefers-reduced-motion: no-preference) {
+    transition: top .45s ease, left .45s cubic-bezier(.2,.8,.2,1), right .45s cubic-bezier(.2,.8,.2,1);
+  }
+}
+
+@utility picker {
+  @apply pointer-events-auto absolute bottom-full flex items-center gap-2 bg-azure px-4 py-2.5 text-sm font-medium whitespace-nowrap text-white hover:bg-blue-700 active:bg-blue-800 sm:text-base;
+  right: -3px;
+  @media (width < 34rem) {
+    [data-model="2"] & { right: auto; left: 0; }
+  }
+}
