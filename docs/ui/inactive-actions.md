@@ -152,7 +152,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Remote preview errors** — Report object download errors directly and show the original machine only for remote files without a transferred copy. Covered by sentPreview.test.ts.
 - [x] **IDE target labels** — Use the same native target check for IDE navigation and tooltips. URLs, terminals and whole-session diffs open in panes. Covered by transcriptOutput.test.ts.
 - [x] **Side chat on close** — Stop all active answers when closing the pane and prevent a pending first tab from starting generation after disposal. Preserve saved chats. Covered by sideChatPane.test.ts.
-- [ ] **Unsaved line reviews** — Opening another line replaces the current [comment draft](../../packages/legacy/web/app/composables/review/useDiffComments.ts). Collapsing or virtualizing the file can discard local comments in progress and unsent replies. Decide whether to retain them per file.
+- [x] **Unsaved line reviews** — Keep independent drafts for each line or existing comment while the file is open. Covered by diffView.test.ts.
 - [ ] **Issue comment deletion** — [Issue details](../../packages/legacy/web/app/components/issues/Detail.vue) offers immediate comment deletion even on a read-only board. Confirm which permissions depend on authorship and when to ask for confirmation.
 - [x] **Browser addresses with ports** — Follow Go browser.NormalizeURL for host ports. Local names and IP addresses use HTTP. Other bare hosts use HTTPS. Explicit protocols stay intact.
 
