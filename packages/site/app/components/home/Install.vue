@@ -17,8 +17,7 @@ const address = computed(() => {
 
 const clients = computed(() => [
   { label: tt('Open in browser'), icon: 'i-lucide-globe', href: address.value, hint: address.value || tt('Enter server URL') },
-  { label: tt('Desktop app'), icon: 'i-simple-icons-apple', href: 'https://github.com/xlsft/harness/releases/latest', hint: tt('macOS · Beta') },
-  { label: tt('Install the CLI'), icon: 'i-lucide-terminal', href: 'https://github.com/xlsft/harness/blob/main/docs/release.md#installing', hint: tt('Installation guide') }
+  { label: tt('Desktop app'), icon: 'i-simple-icons-apple', href: 'https://github.com/xlsft/harness/releases/latest', hint: tt('macOS · Beta') }
 ])
 
 async function copy() {
