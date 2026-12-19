@@ -56,7 +56,7 @@ export function useSessionLaunch(text: Ref<string>) {
     // Local creation can itself replace the empty session screen before the first send.
     if (source !== 'local' && signal.aborted) return
     const { new: _new, cwd: _cwd, fork: _fork, draft: _draft, ...query } = route.query
-    if (source === 'local') delete query.issue
+    delete query.issue
     await router.replace({ query: { ...query, session: id } })
   }
 
@@ -109,7 +109,7 @@ export function useSessionLaunch(text: Ref<string>) {
     async startHosted(
       input: Omit<StartWork, 'idempotencyKey'>,
       files: Parameters<typeof readAttachments>[0] = [],
-      accepted?: () => void
+      accepted?: (id: string) => void
     ) {
       const { signal } = lifetime
       const repositoryKey = repositoryKeyOf(input.repositoryKey)
@@ -123,6 +123,7 @@ export function useSessionLaunch(text: Ref<string>) {
       if (!attachments.length && text.value.trim() === input.prompt) text.value = ''
       waitingWork.value = work
       let sent = !attachments.length
+      let acknowledged = false
       resume.value = async () => {
         while (!work.sessionId && (work.state === 'queued' || work.state === 'preparing')) {
           await waitForPoll(signal, HOST_POLL_MS)
@@ -143,7 +144,10 @@ export function useSessionLaunch(text: Ref<string>) {
           await store.send(id, input.prompt, attachments, uuid)
           if (signal.aborted) return
           sent = true
-          accepted?.()
+        }
+        if (!acknowledged) {
+          acknowledged = true
+          accepted?.(id)
         }
         await openSession(id, attachments.length ? 'ready' : 'host')
         if (!signal.aborted) resume.value = undefined

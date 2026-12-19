@@ -56,15 +56,16 @@ it('opens a remote machine session even if the list refresh failed', async () =>
   session.refreshList.mockRejectedValueOnce(new Error('offline'))
   await launch.openRemote('remote')
   expect(session.refreshList).toHaveBeenCalledBefore(replace)
-  expect(replace).toHaveBeenCalledWith({ query: { session: 'remote', issue: 'card', panes: 'files' } })
+  expect(replace).toHaveBeenCalledWith({ query: { session: 'remote', panes: 'files' } })
 })
 
-it('follows queued host work and keeps the issue parameter after refreshing the session list', async () => {
+it('acknowledges a queued host session and clears the consumed issue query', async () => {
   vi.useFakeTimers()
   const { launch, text } = setup()
   hosts.start.mockResolvedValueOnce({ id: 'work', state: 'queued' })
   hosts.get.mockResolvedValueOnce({ id: 'work', state: 'running', sessionId: 'hosted' })
-  const start = launch.submit(() => launch.startHosted(request))
+  const accepted = vi.fn()
+  const start = launch.submit(() => launch.startHosted(request, [], accepted))
   await vi.advanceTimersByTimeAsync(0)
   expect(text.value).toBe('')
   expect(launch.busy.value).toBe(true)
@@ -72,9 +73,10 @@ it('follows queued host work and keeps the issue parameter after refreshing the 
   await vi.advanceTimersByTimeAsync(1000)
   await start
   expect(hosts.start).toHaveBeenCalledWith({ ...request, repositoryKey: 'github.com/team/app', idempotencyKey: expect.any(String) })
+  expect(accepted).toHaveBeenCalledExactlyOnceWith('hosted')
   expect(hosts.get).toHaveBeenCalledWith('work')
   expect(session.refreshList).toHaveBeenCalledBefore(replace)
-  expect(replace).toHaveBeenCalledWith({ query: { session: 'hosted', issue: 'card', panes: 'files' } })
+  expect(replace).toHaveBeenCalledWith({ query: { session: 'hosted', panes: 'files' } })
   expect(launch.busy.value).toBe(false)
 })
 

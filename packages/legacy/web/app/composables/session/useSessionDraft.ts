@@ -79,6 +79,7 @@ export function useSessionDraft(closeMenu: () => void) {
         if (text.value === original) text.value = ''
         files.value = files.value.filter(file => !submitted.includes(file))
       }
+      const source = issue?.connection === issues.connection ? issue : undefined
       if (destination.host.value) {
         return launch.startHosted({
           ...destination.draft.value,
@@ -86,10 +87,12 @@ export function useSessionDraft(closeMenu: () => void) {
           model: model.value,
           effort: serverEffort.value,
           permissionMode: mode.value
-        }, submitted, accept)
+        }, submitted, (id) => {
+          if (source) void linkIssue(source, id, false)
+          if (submitted.length) accept()
+        })
       }
 
-      const source = issue?.connection === issues.connection ? issue : undefined
       const pullRequest = fromPr.value.trim()
       const branch = pullRequest ? { baseRef: '', fromPr: pullRequest } : { baseRef: baseRef.value, branch: source?.branch }
       const { request, remember } = options.prepareLocal(cwd.value, inWorktree ? branch : undefined)

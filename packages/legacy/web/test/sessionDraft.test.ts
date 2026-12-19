@@ -167,6 +167,19 @@ it('does not attach an accepted issue to a replacement server with the same issu
   expect(link).not.toHaveBeenCalled()
 })
 
+it('links a hosted draft to the issue it used without claiming a local branch', async () => {
+  const { open, issues, link } = setup({ issue: 'crd_1' })
+  vi.spyOn(issues, 'prepareIssueSession').mockResolvedValue(createMessage(PrepareIssueSessionResponseSchema, { branch: 'issue/1', prompt: 'Work' }))
+  const draft = open()
+  await flushPromises()
+  draft.destination.host.value = 'machine'
+  vi.spyOn(draft.launch, 'startHosted').mockImplementation(async (_, __, accept) => {
+    accept?.('hosted')
+  })
+  await draft.start()
+  expect(link).toHaveBeenCalledExactlyOnceWith('crd_1', 'hosted', '')
+})
+
 it('links the issue submitted with the session even when creation clears the route', async () => {
   const { open, issues, route, link, create } = setup({ issue: 'crd_1' })
   vi.spyOn(issues, 'prepareIssueSession').mockResolvedValue(createMessage(PrepareIssueSessionResponseSchema, { folder: '/repo', branch: 'issue/1', prompt: 'Work' }))
