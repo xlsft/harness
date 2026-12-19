@@ -134,7 +134,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **LDAP edits during checks and saves** — Invalidate test feedback after edits and keep newer settings and passwords when a save completes. Covered by identitySettings.test.ts.
 - [x] **Restoring SSH after a failed tunnel lookup** — Missing, timed-out and failed tunnel checks mark the connection lost. Startup blocks local session initialization until explicit reconnect or return to this computer. Covered by ssh.store.test.ts.
 - [x] **Search results during typing** — Editing the query retires previous hits before the debounce delay.
-- [ ] **Failed search sources** — A failed source can look empty. Should the palette expose per-source errors and retries?
+- [x] **Failed search sources** — Show each failure as a keyboard-accessible retry row and retain results from other sources. Covered by searchModal.test.ts.
 
 - [x] **Managed desktop server** — Wait for the machine policy before accepting manual input or login. Older shells without policy support unlock the form. Covered by desktopSignIn.test.ts.
 - [ ] **Environment recovery** — The [environment editor](../../packages/legacy/web/app/composables/environment/useEnvironmentForm.ts) isolates each connection. Decide whether to offer recovery of unsaved variables when returning to the same workspace.

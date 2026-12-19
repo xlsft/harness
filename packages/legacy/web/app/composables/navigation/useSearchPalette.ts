@@ -13,7 +13,7 @@ const SEARCH_RECENT_LIMIT = 30
 const SEARCH_SESSION_PREVIEW = 6
 const SEARCH_PROJECT_PREVIEW = 4
 
-interface Item { key: string, icon: IconName, label: string, hint?: string, run: () => void }
+interface Item { key: string, icon: IconName, label: string, hint?: string, retry?: boolean, run: () => void }
 interface Group { title: string, items: Item[], empty?: string }
 
 // Match in order, so "hrns pln" finds "harness plan".
@@ -53,7 +53,7 @@ export function useSearchPalette() {
     tab.value = 'all'
   }, { immediate: true })
 
-  const { files, transcripts, artifacts, scopeLimit } = useSearchResults(open, text, kind, () => {
+  const { files, transcripts, artifacts, failures, scopeLimit } = useSearchResults(open, text, kind, () => {
     const meta = store.current?.meta
     return meta?.remote ? undefined : meta?.id
   })
@@ -89,7 +89,9 @@ export function useSearchPalette() {
     const all = kind.value === 'all'
     const needle = text.value.toLowerCase().replace(/\s+/g, '')
     const result: Group[] = []
-    function add(title: string, items: Item[], empty?: string) {
+    function add(title: string, items: Item[], empty?: string, scope?: SearchKind) {
+      const failure = scope && failures[scope]
+      if (failure) items.push({ key: `retry:${scope}`, icon: 'retry', label: tt('Try again'), hint: failure.message, retry: true, run: failure.retry })
       if (items.length || empty) result.push({ title, items, empty })
     }
 
@@ -98,7 +100,7 @@ export function useSearchPalette() {
       if (needle) {
         const hits = sessions.filter(({ meta }) => matches(`${meta.title} ${basename(meta.cwd)}`, needle))
         add(tt('Sessions'), hits.slice(0, all ? SEARCH_SESSION_PREVIEW : scopeLimit).map(createSessionItem))
-        add(tt('In transcripts'), transcripts.value.map(createSessionItem))
+        add(tt('In transcripts'), transcripts.value.map(createSessionItem), undefined, 'sessions')
       } else {
         const attention = sessions.filter(({ meta }) => meta.status === 'needs_input' || meta.status === 'error' || meta.unread).slice(0, SEARCH_ATTENTION_LIMIT)
         const seen = new Set(attention.map(({ meta }) => meta.id))
@@ -111,7 +113,7 @@ export function useSearchPalette() {
       add(tt('Code'), files.value.map(path => ({
         key: `f:${path}`, icon: 'file', label: basename(path), hint: path,
         run: () => show({ kind: 'file', path, lineStart: 0, lineEnd: 0 })
-      })))
+      })), undefined, 'code')
     }
     if (kind.value === 'artifacts' || (all && needle)) {
       add(tt('Artifacts'), artifacts.value.map((artifact) => {
@@ -121,7 +123,7 @@ export function useSearchPalette() {
           hint: `${view.label}${artifact.mine ? '' : ` · ${artifact.ownerName || tt('Shared')}`}`,
           run: () => openArtifact(artifact.id)
         }
-      }), needle ? undefined : tt('Nothing published yet.'))
+      }), needle ? undefined : tt('Nothing published yet.'), 'artifacts')
     }
     if (kind.value === 'projects' || (all && needle)) {
       const hits = projects.value.filter(project => matches(project.label, needle))
@@ -153,7 +155,7 @@ export function useSearchPalette() {
     },
     select(item = active.value) {
       if (!open.value || !item || !rows.value.includes(item)) return
-      open.value = false
+      if (!item.retry) open.value = false
       item.run()
     }
   }
