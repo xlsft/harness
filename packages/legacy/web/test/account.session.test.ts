@@ -76,6 +76,7 @@ it('remembers only the first destination while logout is in flight and permits r
   const menu = scope.run(() => useAccountSwitcher(open))!
   const pending = Promise.withResolvers<null>()
   bridge.logout.mockReturnValueOnce(pending.promise)
+  signInServer.remember('https://original.example.org')
   const switching = menu.switchTo(' two.example.org/// ')
   await menu.switchTo('ignored.example.org')
   expect(signInServer.read()).toBe('https://two.example.org')
@@ -84,6 +85,8 @@ it('remembers only the first destination while logout is in flight and permits r
   await switching
   expect(menu.state.value.error).toBe('offline')
   expect(reload).not.toHaveBeenCalled()
+  expect(takeAutoSignIn()).toBe(false)
+  expect(signInServer.read()).toBe('https://original.example.org')
   await menu.switchTo('retry.example.org')
   expect(signInServer.read()).toBe('https://retry.example.org')
   expect(takeAutoSignIn()).toBe(true)

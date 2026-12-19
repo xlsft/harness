@@ -1,5 +1,5 @@
 import { computed, ref, watch, watchEffect, type Ref } from 'vue'
-import { recentAccounts, rememberAccount, signInServer, type RecentAccount } from '~/lib/account/recent'
+import { recentAccounts, rememberAccount, signInServer, takeAutoSignIn, type RecentAccount } from '~/lib/account/recent'
 import { forgetClientEndpoint } from '~~/modules/platform/endpoint'
 import { errorText } from '~/lib/error'
 import { useAccountStore } from '~/stores/account.store'
@@ -79,10 +79,13 @@ export function useAccountSwitcher(open: Ref<boolean>) {
       const target = url.trim().replace(/\/+$/, '')
       if (!target || state.value.pending) return
       state.value = { pending: true }
+      const previous = signInServer.read()
       signInServer.remember(target, { autoSignIn: true })
+      const destination = signInServer.read()
       try {
         await current.signOut()
       } catch (cause) {
+        if (signInServer.read() === destination && takeAutoSignIn()) signInServer.remember(previous)
         state.value = { error: errorText(cause) }
       }
     }
