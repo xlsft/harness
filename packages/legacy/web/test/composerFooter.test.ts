@@ -82,11 +82,11 @@ describe('the footer usage ring', () => {
   })
 })
 
-it('keeps missing agent capacity unknown in the ring and estimates warnings independently of matching server models', () => {
+it('shows only used tokens for agents with unknown capacity even when a server model has the same ID', () => {
   const session = sessionWith([], 210_000)
   session.meta.model = 'm'
   const summary = resolveSessionContext(session, [{ id: 'm', contextWindow: 500_000, provider: '', price: '' }])
-  expect(summary).toMatchObject({ used: 210_000, percent: 105, nearLimit: true, ringWindow: 0, ringPercent: 0 })
+  expect(summary).toMatchObject({ used: 210_000, percent: 0, nearLimit: false, ringWindow: 0, ringPercent: 0 })
   expect(mountFooter(session).attributes('stroke-dasharray')).toBe('0 50.27')
 })
 
