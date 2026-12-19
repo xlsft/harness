@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { useAppearance } from '~/composables/settings/useAppearance'
 import type { ServerBranding } from '~/gen/harness/auth/v1/directory_pb'
-import { themeById, type ThemeKind } from '~/themes'
+import { resolveServerThemes } from '~/themes/import'
+import type { ThemeKind } from '~/themes'
 
-defineProps<{ draft: ServerBranding }>()
-const { appearance, kind, themes } = useAppearance()
+const props = defineProps<{ draft: ServerBranding }>()
+const { kind } = useAppearance()
 const mode = ref<ThemeKind>(kind.value)
-const colors = computed(() => themeById(appearance.value[mode.value], mode.value, themes.value).tokens)
+const colors = computed(() => resolveServerThemes(props.draft)[mode.value].tokens)
 const modes = [{ value: 'dark', label: tt('Dark') }, { value: 'light', label: tt('Light') }] as const
 const rows = [
   { label: tt('New session'), icon: 'plus' },

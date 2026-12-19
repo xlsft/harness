@@ -17,6 +17,7 @@ const dev = import.meta.dev
 useTurnNotifications()
 useUserNotifications()
 useDeviceSettings()
+useBrandingStore()
 // Browsers keep audio locked until the user interacts: decode the notification sounds on the first gesture.
 onMounted(primeSounds)
 useScreenReader().start()

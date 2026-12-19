@@ -34,12 +34,8 @@ export function createSettings() {
       keywords: 'admin users roles passwords quotas limits spend budget groups auditor billing'
     },
     {
-      key: 'server', label: tt('Server'), icon: 'server', group: 'you', web: true, capability: 'branding.write',
-      keywords: 'name logo branding identity'
-    },
-    {
-      key: 'appearance', label: tt('Appearance'), icon: 'palette', group: 'app',
-      keywords: 'theme light dark mode system colours'
+      key: 'appearance', label: tt('Appearance'), icon: 'palette', group: 'app', web: true,
+      keywords: 'name logo branding identity theme light dark mode system colours transcript view focus thinking verbose'
     },
     {
       key: 'sessions', label: tt('Sessions'), icon: 'session', group: 'app',
@@ -47,7 +43,7 @@ export function createSettings() {
     },
     {
       key: 'styles', label: tt('Output styles'), icon: 'brush', group: 'app', web: true,
-      keywords: 'transcript view focus thinking verbose presets defaults'
+      keywords: 'presets defaults'
     },
     {
       key: 'sandbox', label: tt('Sandbox'), icon: 'box', group: 'app',

@@ -67,7 +67,10 @@ const { query, groups, options, section, select, managed, version } = useSetting
       :key="section"
       class="relative min-w-0 flex-1 overflow-y-auto px-(--set-gutter) pt-5 pb-8 [--set-gutter:28px] max-sm:[--set-gutter:16px]"
     >
-      <SettingsAppearanceFrame v-if="section === 'appearance'" />
+      <SettingsAppearanceFrame
+        v-if="section === 'appearance'"
+        :key="version"
+      />
 
       <SettingsAccountUsage
         v-else-if="section === 'usage'"
@@ -161,10 +164,6 @@ const { query, groups, options, section, select, managed, version } = useSetting
 
       <SettingsAccountProfile v-else-if="section === 'account'" />
 
-      <SettingsServerFrame
-        v-else-if="section === 'server'"
-        :key="version"
-      />
       <SettingsAboutFrame v-else />
     </div>
   </div>

@@ -2,13 +2,15 @@
 // active theme's tokens go on <html> as --color-* variables with a `light` / `dark` class; the resolved
 // variables are cached for the head script (nuxt.config.ts) so the next load starts in the right theme.
 import { computed, readonly, ref, watch } from 'vue'
+import type { ServerBranding } from '~/gen/harness/auth/v1/directory_pb'
+import { resolveServerThemes } from '~/themes/import'
 import { setWindowGround } from '~~/modules/platform/desktop'
 import {
-  APPEARANCE_KEY, CUSTOM_THEMES_KEY, DEFAULT_MATH_FONT, DEFAULT_THEME, THEME_CACHE_KEY, THEMES, UI_SIZE_DEFAULT, isMathFont, themeById, themeVars,
+  APPEARANCE_KEY, CUSTOM_THEMES_KEY, DEFAULT_MATH_FONT, THEME_CACHE_KEY, UI_SIZE_DEFAULT, isMathFont, themeById, themeVars,
   type Appearance, type AppearanceMode, type MathFont, type Theme, type ThemeKind
 } from '~/themes'
 
-const DEFAULTS: Appearance = { mode: 'system', light: DEFAULT_THEME.light, dark: DEFAULT_THEME.dark, uiSize: UI_SIZE_DEFAULT, codeSize: 0, codeFont: '', terminalFont: '', mathFont: '' }
+const DEFAULTS: Appearance = { mode: 'system', light: '', dark: '', uiSize: UI_SIZE_DEFAULT, codeSize: 0, codeFont: '', terminalFont: '', mathFont: '' }
 const size = (v: unknown, min: number, max: number, fallback: number) => typeof v === 'number' && v >= min && v <= max ? v : fallback
 
 function read(): Appearance {
@@ -38,13 +40,22 @@ function readCustom(): Theme[] {
   }
 }
 
-const appearance = ref<Appearance>({ ...DEFAULTS })
+const preferences = ref<Appearance>({ ...DEFAULTS })
 const custom = ref<Theme[]>([])
-const systemDark = ref(true)
+const server = ref<ReturnType<typeof resolveServerThemes>>(resolveServerThemes())
+const themes = computed<Theme[]>(() => [...server.value.themes, ...custom.value])
+const appearance = computed<Appearance>(() => {
+  const selected = { ...preferences.value }
+  for (const mode of ['light', 'dark'] as const) {
+    if (!themes.value.some(item => item.kind === mode && item.id === selected[mode])) selected[mode] = server.value[mode].id
+  }
+  return selected
+})
+const systemDark = ref<boolean>(true)
 let started = false
 
 const kind = computed<ThemeKind>(() => appearance.value.mode === 'system' ? (systemDark.value ? 'dark' : 'light') : appearance.value.mode)
-const theme = computed<Theme>(() => themeById(appearance.value[kind.value], kind.value, custom.value))
+const theme = computed<Theme>(() => themeById(appearance.value[kind.value], kind.value, themes.value))
 // '' in the preference means "whatever the theme says"; the default covers imported themes that leave it out.
 const mathFont = computed<MathFont>(() => appearance.value.mathFont || theme.value.math || DEFAULT_MATH_FONT)
 
@@ -71,11 +82,16 @@ function apply(t: Theme, a: Appearance) {
   } catch { /* private mode: the next load starts from the defaults */ }
 }
 
+/** @param branding Shared palettes for the active connection, cleared on disconnect. */
+export function applyServerThemes(branding?: ServerBranding) {
+  server.value = resolveServerThemes(branding)
+}
+
 /** Read the stored theme once, follow system changes and apply document tokens. */
 export function startAppearance() {
   if (started || !import.meta.client) return
   started = true
-  appearance.value = read()
+  preferences.value = read()
   custom.value = readCustom()
   const media = window.matchMedia('(prefers-color-scheme: dark)')
   systemDark.value = media.matches
@@ -86,9 +102,9 @@ export function startAppearance() {
 /** @returns Browser appearance, active theme and persistent theme and typography actions. */
 export function useAppearance() {
   function set(patch: Partial<Appearance>) {
-    appearance.value = { ...appearance.value, ...patch }
+    preferences.value = { ...preferences.value, ...patch }
     try {
-      localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearance.value))
+      localStorage.setItem(APPEARANCE_KEY, JSON.stringify(preferences.value))
     } catch { /* kept for this page only */ }
   }
   function saveCustom(next: Theme[]) {
@@ -104,10 +120,12 @@ export function useAppearance() {
   }
   function removeTheme(t: Theme) {
     saveCustom(custom.value.filter(x => x.id !== t.id))
-    if (appearance.value[t.kind] === t.id) set({ [t.kind]: DEFAULT_THEME[t.kind] })
+    if (appearance.value[t.kind] === t.id) set({ [t.kind]: '' })
   }
   return {
-    themes: computed(() => [...THEMES, ...custom.value]),
+    themes,
+    server,
+    preferences: readonly(preferences),
     isCustom: (t: Theme) => custom.value.some(x => x.id === t.id),
     importTheme,
     removeTheme,

@@ -6,17 +6,17 @@ describe('settings navigation', () => {
     const catalog = createSettings()
     const web = catalog.allowed({ serverOnly: true, can: () => true })
     expect(web.map(item => item.key)).toEqual([
-      'account', 'usage', 'users', 'server', 'styles', 'hosts', 'models', 'images', 'roles',
+      'account', 'usage', 'users', 'appearance', 'styles', 'hosts', 'models', 'images', 'roles',
       'ldap', 'sso', 'provisioning', 'audit', 'policy'
     ])
     const limited = catalog.allowed({ serverOnly: true, can: permission => permission === 'roles.read' })
-    expect(limited.map(item => item.key)).toEqual(['account', 'usage', 'styles', 'hosts', 'models', 'images', 'roles'])
+    expect(limited.map(item => item.key)).toEqual(['account', 'usage', 'appearance', 'styles', 'hosts', 'models', 'images', 'roles'])
   })
 
   it('keeps permissions independent of the navigation group', () => {
     const catalog = createSettings()
     const entries = catalog.allowed({ can: () => true })
-    expect(entries.filter(item => item.group === 'you').map(item => item.key)).toEqual(['account', 'usage', 'users', 'server'])
+    expect(entries.filter(item => item.group === 'you').map(item => item.key)).toEqual(['account', 'usage', 'users'])
     expect(entries.filter(item => item.group === 'ai').at(-1)?.key).toBe('chat')
     expect(catalog.allowed({ can: () => false }).filter(item => ['chat', 'users', 'server'].includes(item.key))).toEqual([])
   })

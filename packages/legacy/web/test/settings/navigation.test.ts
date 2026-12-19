@@ -74,7 +74,7 @@ it('does not read client preferences in web settings even after reconnect', asyn
   await nextTick()
   connection.version++
   await nextTick()
-  expect(menu.section.value).toBe('account')
+  expect(menu.section.value).toBe('appearance')
   expect(load).toHaveBeenCalledTimes(2)
   expect(read).not.toHaveBeenCalled()
   scope.stop()

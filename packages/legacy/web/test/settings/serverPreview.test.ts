@@ -46,7 +46,7 @@ it('marks missing logos explicitly and resets the four independent slots', async
       mocks: { tt },
       stubs: {
         UiSettingsSection: { template: '<section><slot /></section>' }, UiButton: { template: '<button><slot /></button>' },
-        UiIconButton: true, UiIcon: true, UiField: true, SettingsServerPreview: { props: ['draft'], template: '<div class="preview" />' }, SettingsLoader: true
+        UiIconButton: true, UiIcon: true, UiField: true, SettingsThemes: true, SettingsServerPreview: { props: ['draft'], template: '<div class="preview" />' }, SettingsLoader: true
       }
     }
   })

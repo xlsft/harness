@@ -1,3 +1,4 @@
+import { applyServerThemes } from '~/composables/settings/useAppearance'
 import { defineStore } from 'pinia'
 import { ref, shallowRef, watch } from 'vue'
 import { DirectoryService, type ServerBranding } from '~/gen/harness/auth/v1/directory_pb'
@@ -43,6 +44,7 @@ export const useBrandingStore = defineStore('branding', () => {
     }
   }
 
+  watch(identity, applyServerThemes, { immediate: true, flush: 'sync' })
   watch(() => session.transport, () => {
     revision++
     identity.value = undefined

@@ -1,16 +1,23 @@
 <script setup lang="ts">
+import type { IconName } from '~~/modules/ui/utils/icons'
 import { create } from '@bufbuild/protobuf'
 import { Scope } from '~/gen/harness/common/v1/scope_pb'
 import { DocumentKind, PutDocumentRequestSchema, type Document, type PutDocumentRequest } from '~/gen/harness/sync/v1/sync_pb'
 import { useSettingsRead } from '~/composables/settings/useSettingsRead'
-import { resolveBuiltins, resolveViews, STYLE_VIEWS } from '~/stores/styles.store'
+import { resolveBuiltins } from '~/stores/styles.store'
 import { errorText } from '~/lib/error'
 
 const styles = useStylesStore()
 const access = useAccess()
 const toast = useToast()
+const STYLE_ICONS: Record<string, IconName> = {
+  default: 'chat',
+  proactive: 'ai',
+  concise: 'list',
+  explanatory: 'info',
+  learning: 'doc'
+}
 const builtins = resolveBuiltins()
-const views = resolveViews()
 const request = ref<PutDocumentRequest>()
 const state = ref<{ busy?: boolean, error?: string, original?: Document, retry: number }>({ retry: 0 })
 const { data, failure } = useSettingsRead(async () => {
@@ -19,11 +26,11 @@ const { data, failure } = useSettingsRead(async () => {
 }, undefined, computed<number>(() => state.value.retry))
 
 const methods = {
-  edit(document?: Document) {
+  edit(scope: Scope, document?: Document) {
     state.value.original = document
     state.value.error = undefined
     request.value = create(PutDocumentRequestSchema, {
-      ref: { scope: document?.scope ?? Scope.USER, kind: DocumentKind.OUTPUT_STYLE, key: document?.key },
+      ref: { scope: document?.scope ?? scope, kind: DocumentKind.OUTPUT_STYLE, key: document?.key },
       baseVersion: document?.version ?? 0n, content: document?.content, targetRoles: document?.targetRoles, source: 'web'
     })
   },
@@ -51,18 +58,18 @@ const methods = {
     if (!draft.ref.key) return
     return methods.change(() => styles.save(draft))
   },
-  options(scope: Scope, key: 'outputStyle' | 'transcriptView') {
-    const options = key === 'transcriptView'
-      ? STYLE_VIEWS.map(value => ({ value, label: views[value] }))
-      : [...builtins, ...styles.presets.filter(d => scope === Scope.USER || d.scope === Scope.ORG).map(d => ({ value: d.key, label: d.key }))]
+  presets(scope: Scope) {
+    return styles.presets.filter(item => scope === Scope.USER || item.scope === Scope.ORG)
+  },
+  options(scope: Scope) {
+    const options = [...builtins, ...methods.presets(scope).map(d => ({ value: d.key, label: d.key }))]
     if (scope === Scope.USER) options.unshift({ value: '', label: tt('Use server default') })
     return options
   },
-  selected(scope: Scope, key: 'outputStyle' | 'transcriptView') {
-    const value = styles.preference(scope, key)
-    if (value && methods.options(scope, key).some(option => option.value === value)) return value
-    if (scope === Scope.USER) return ''
-    return key === 'outputStyle' ? 'default' : 'normal'
+  selected(scope: Scope) {
+    const value = styles.preference(scope, 'outputStyle')
+    if (value && methods.options(scope).some(option => option.value === value)) return value
+    return scope === Scope.USER ? '' : 'default'
   }
 }
 const admin = computed<boolean>(() => access.can('policy.documents'))
@@ -79,34 +86,35 @@ const admin = computed<boolean>(() => access.can('policy.documents'))
     </UiButton>
   </UiNotice>
   <SettingsLoader v-else-if="!data" />
-  <template v-else>
+  <SettingsScope
+    v-else
+    v-slot="{ scope }"
+    :editable="admin"
+    :label="tt('Output styles')"
+  >
     <UiSettingsSection
-      v-for="scope in admin ? [Scope.USER, Scope.ORG] : [Scope.USER]"
       :key="scope"
-      :title="scope === Scope.USER ? tt('My defaults') : tt('Server defaults')"
+      class="mb-6"
+      :title="tt('Defaults')"
       :description="scope === Scope.USER ? tt('Your choices override server defaults. Output style applies to new sessions.') : tt('Used by everyone without a personal override.')"
     >
-      <div class="set-grid">
-        <UiSettingsSelect
-          v-for="key in (['transcriptView', 'outputStyle'] as const)"
-          :key="key"
-          :label="key === 'transcriptView' ? tt('Transcript view') : tt('Output style')"
-          :model-value="methods.selected(scope, key)"
-          :options="methods.options(scope, key)"
-          :disabled="state.busy"
-          @update:model-value="methods.change(() => styles.saveDefault(scope, key, $event || undefined))"
-        />
-      </div>
+      <UiSettingsSelect
+        :label="tt('Output style')"
+        :model-value="methods.selected(scope)"
+        :options="methods.options(scope)"
+        :disabled="state.busy"
+        @update:model-value="methods.change(() => styles.saveDefault(scope, 'outputStyle', $event || undefined))"
+      />
     </UiSettingsSection>
-    <section class="mt-2 mb-6 flex flex-col gap-3">
+    <section class="mb-6 flex flex-col gap-3">
       <div class="flex items-center justify-between gap-3">
-        <h3 class="text-sm font-semibold text-strong">
+        <h3 class="set-h">
           {{ tt('Output styles') }}
         </h3>
         <UiButton
           size="md"
           :disabled="state.busy"
-          @click="methods.edit()"
+          @click="methods.edit(scope)"
         >
           <UiIcon
             name="plus"
@@ -120,16 +128,15 @@ const admin = computed<boolean>(() => access.can('policy.documents'))
           :key="item.value"
           class="set-tile flex items-center gap-3 px-4 py-3"
         >
-          <UiMonogram icon="box" />
+          <UiMonogram :icon="STYLE_ICONS[item.value] ?? 'box'" />
           <span class="flex-1 text-sm text-strong">{{ item.label }}</span>
           <span class="set-desc">{{ tt('Built-in') }}</span>
         </div>
         <SettingsProviderTile
-          v-for="preset in styles.presets"
+          v-for="preset in methods.presets(scope)"
           :key="preset.id"
           :name="preset.key"
-          :icon="preset.scope === Scope.ORG ? 'server' : 'box'"
-          @click="methods.edit(preset)"
+          @click="methods.edit(scope, preset)"
         >
           {{ preset.scope === Scope.ORG ? tt('Global') : tt('Yours') }}
         </SettingsProviderTile>
@@ -197,5 +204,5 @@ const admin = computed<boolean>(() => access.can('policy.documents'))
         </UiButton>
       </template>
     </SettingsAddDialog>
-  </template>
+  </SettingsScope>
 </template>

@@ -1,7 +1,6 @@
 import { computed } from 'vue'
 import { useAppearance } from './useAppearance'
 import { CODE_SIZE_DEFAULT, DEFAULT_MATH_FONT, MATH_FONTS, MATH_FONT_LABELS, UI_SIZE_DEFAULT, isMathFont, resolveThemeFont, themeById } from '~/themes'
-import { themeFromVsCode } from '~/themes/vscode'
 import { availableLocales, chooseLocale, currentLocale, tt } from '~~/modules/locales/runtime'
 
 function sizeOptions(sizes: number[], defaultSize?: number) {
@@ -12,7 +11,6 @@ function sizeOptions(sizes: number[], defaultSize?: number) {
 export function useAppearanceSettings() {
   const settings = useAppearance()
   const { appearance, theme, themes, setSizes } = settings
-  const toast = useToast()
   const uiSizes = sizeOptions([12, 13, 14, 15, 16], UI_SIZE_DEFAULT)
   const codeSizes = [
     { value: '0', label: tt('Default · {0} px', [CODE_SIZE_DEFAULT]) },
@@ -66,19 +64,9 @@ export function useAppearanceSettings() {
     window.location.reload()
   }
 
-  async function importFile(file: File) {
-    try {
-      const imported = themeFromVsCode(await file.text(), file.name)
-      settings.importTheme(imported)
-      toast.add({ title: tt('Imported {0}', [imported.name]), description: tt('Now your {0} theme.', [imported.kind]), color: 'neutral' })
-    } catch (cause) {
-      toast.add({ title: tt('Could not import the theme'), description: cause instanceof Error ? cause.message : String(cause), color: 'error' })
-    }
-  }
-
   return {
-    appearance, themes, kind: settings.kind, isCustom: settings.isCustom, removeTheme: settings.removeTheme, setTheme: settings.setTheme,
+    appearance,
     mode, uiSize: sizeField('uiSize'), codeSize: sizeField('codeSize'), uiSizes, codeSizes, mathFont, mathOptions,
-    fontFields, saveFont, previews, importFile, locales: availableLocales(), locale: currentLocale(), pickLocale
+    fontFields, saveFont, previews, locales: availableLocales(), locale: currentLocale(), pickLocale
   }
 }
