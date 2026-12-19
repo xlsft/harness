@@ -80,5 +80,8 @@
   "Phone": "Телефон",
   "Running": "В работе",
   "Added p95 to the report. It’s down to 420 ms.": "Добавил p95 в отчёт. Он снизился до 420 мс.",
-  "Replay demo": "Повторить демо"
+  "Replay demo": "Повторить демо",
+  "To do": "В плане",
+  "Done": "Готово",
+  "Choose a column to move WEB-42.": "Выберите колонку, чтобы переместить WEB-42."
 }

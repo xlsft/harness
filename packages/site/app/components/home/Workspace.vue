@@ -51,12 +51,7 @@ const state = ref<{ panel: typeof panels[number]['id'] }>({ panel: 'artifact' })
           </template>
           <HomeCloud v-else-if="panel.id === 'session'" />
           <HomeRemote v-else-if="panel.id === 'remote'" />
-          <template v-else-if="panel.id === 'issues'">
-            <h3 class="demo-title">{{ tt('Slow checkout on mobile') }}</h3>
-            <div class="flex flex-wrap items-center gap-3 text-blue-300"><UIcon name="i-simple-icons-jira" /> Jira / WEB-42 <UIcon name="i-lucide-refresh-cw" /> {{ tt('In review') }}</div>
-            <p class="text-zinc-300">{{ tt('Pull issues into a project board, start a session from a task and send updates back to the tracker.') }}</p>
-            <p class="text-sm leading-7">Jira · Linear · YouTrack · GitHub · GitLab</p>
-          </template>
+          <HomeIssues v-else-if="panel.id === 'issues'" />
           <template v-else>
             <h3 class="demo-title">{{ tt('Search the docs your team already uses.') }}</h3>
             <p class="text-zinc-300">{{ tt('Agents can search shared notes and read current pages directly from Confluence, Linear and YouTrack.') }}</p>
