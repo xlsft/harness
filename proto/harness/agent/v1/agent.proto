@@ -505,6 +505,9 @@ service AgentService {
   rpc ListSubscriptions(ListSubscriptionsRequest) returns (ListSubscriptionsResponse);
   rpc ConnectSubscription(ConnectSubscriptionRequest) returns (stream ConnectSubscriptionResponse);
   rpc DisconnectSubscription(DisconnectSubscriptionRequest) returns (DisconnectSubscriptionResponse);
+
+  // Anonymous, size-limited reads for chat links on the public web.
+  rpc PreviewLink(PreviewLinkRequest) returns (PreviewLinkResponse);
 }
 
 message CreateObjectTicketRequest {}
@@ -2195,4 +2198,19 @@ message SetSessionRelayRequest {
 message SetSessionRelayResponse {
   // The session after the change (relay_enabled is the effective state).
   SessionInfo session = 1;
+}
+
+message PreviewLinkRequest {
+  string url = 1;
+  // Read only the preview image when the tooltip opens.
+  bool image = 2;
+  bool skip_icon = 3;
+}
+
+message PreviewLinkResponse {
+  string title = 1;
+  string description = 2;
+  string image_url = 3;
+  string icon_data_url = 4;
+  string image_data_url = 5;
 }

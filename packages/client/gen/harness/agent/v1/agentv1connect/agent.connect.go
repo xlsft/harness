@@ -542,6 +542,9 @@ const (
 	// AgentServiceDisconnectSubscriptionProcedure is the fully-qualified name of the AgentService's
 	// DisconnectSubscription RPC.
 	AgentServiceDisconnectSubscriptionProcedure = "/harness.agent.v1.AgentService/DisconnectSubscription"
+	// AgentServicePreviewLinkProcedure is the fully-qualified name of the AgentService's PreviewLink
+	// RPC.
+	AgentServicePreviewLinkProcedure = "/harness.agent.v1.AgentService/PreviewLink"
 )
 
 // AgentServiceClient is a client for the harness.agent.v1.AgentService service.
@@ -944,6 +947,8 @@ type AgentServiceClient interface {
 	ListSubscriptions(context.Context, *connect.Request[v1.ListSubscriptionsRequest]) (*connect.Response[v1.ListSubscriptionsResponse], error)
 	ConnectSubscription(context.Context, *connect.Request[v1.ConnectSubscriptionRequest]) (*connect.ServerStreamForClient[v1.ConnectSubscriptionResponse], error)
 	DisconnectSubscription(context.Context, *connect.Request[v1.DisconnectSubscriptionRequest]) (*connect.Response[v1.DisconnectSubscriptionResponse], error)
+	// Anonymous, size-limited reads for chat links on the public web.
+	PreviewLink(context.Context, *connect.Request[v1.PreviewLinkRequest]) (*connect.Response[v1.PreviewLinkResponse], error)
 }
 
 // NewAgentServiceClient constructs a client for the harness.agent.v1.AgentService service. By
@@ -2007,6 +2012,12 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("DisconnectSubscription")),
 			connect.WithClientOptions(opts...),
 		),
+		previewLink: connect.NewClient[v1.PreviewLinkRequest, v1.PreviewLinkResponse](
+			httpClient,
+			baseURL+AgentServicePreviewLinkProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("PreviewLink")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -2187,6 +2198,7 @@ type agentServiceClient struct {
 	listSubscriptions            *connect.Client[v1.ListSubscriptionsRequest, v1.ListSubscriptionsResponse]
 	connectSubscription          *connect.Client[v1.ConnectSubscriptionRequest, v1.ConnectSubscriptionResponse]
 	disconnectSubscription       *connect.Client[v1.DisconnectSubscriptionRequest, v1.DisconnectSubscriptionResponse]
+	previewLink                  *connect.Client[v1.PreviewLinkRequest, v1.PreviewLinkResponse]
 }
 
 // Initialize calls harness.agent.v1.AgentService.Initialize.
@@ -3064,6 +3076,11 @@ func (c *agentServiceClient) DisconnectSubscription(ctx context.Context, req *co
 	return c.disconnectSubscription.CallUnary(ctx, req)
 }
 
+// PreviewLink calls harness.agent.v1.AgentService.PreviewLink.
+func (c *agentServiceClient) PreviewLink(ctx context.Context, req *connect.Request[v1.PreviewLinkRequest]) (*connect.Response[v1.PreviewLinkResponse], error) {
+	return c.previewLink.CallUnary(ctx, req)
+}
+
 // AgentServiceHandler is an implementation of the harness.agent.v1.AgentService service.
 type AgentServiceHandler interface {
 	Initialize(context.Context, *connect.Request[v1.InitializeRequest]) (*connect.Response[v1.InitializeResponse], error)
@@ -3464,6 +3481,8 @@ type AgentServiceHandler interface {
 	ListSubscriptions(context.Context, *connect.Request[v1.ListSubscriptionsRequest]) (*connect.Response[v1.ListSubscriptionsResponse], error)
 	ConnectSubscription(context.Context, *connect.Request[v1.ConnectSubscriptionRequest], *connect.ServerStream[v1.ConnectSubscriptionResponse]) error
 	DisconnectSubscription(context.Context, *connect.Request[v1.DisconnectSubscriptionRequest]) (*connect.Response[v1.DisconnectSubscriptionResponse], error)
+	// Anonymous, size-limited reads for chat links on the public web.
+	PreviewLink(context.Context, *connect.Request[v1.PreviewLinkRequest]) (*connect.Response[v1.PreviewLinkResponse], error)
 }
 
 // NewAgentServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -4523,6 +4542,12 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("DisconnectSubscription")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentServicePreviewLinkHandler := connect.NewUnaryHandler(
+		AgentServicePreviewLinkProcedure,
+		svc.PreviewLink,
+		connect.WithSchema(agentServiceMethods.ByName("PreviewLink")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/harness.agent.v1.AgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AgentServiceInitializeProcedure:
@@ -4875,6 +4900,8 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceConnectSubscriptionHandler.ServeHTTP(w, r)
 		case AgentServiceDisconnectSubscriptionProcedure:
 			agentServiceDisconnectSubscriptionHandler.ServeHTTP(w, r)
+		case AgentServicePreviewLinkProcedure:
+			agentServicePreviewLinkHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -5582,4 +5609,8 @@ func (UnimplementedAgentServiceHandler) ConnectSubscription(context.Context, *co
 
 func (UnimplementedAgentServiceHandler) DisconnectSubscription(context.Context, *connect.Request[v1.DisconnectSubscriptionRequest]) (*connect.Response[v1.DisconnectSubscriptionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.DisconnectSubscription is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) PreviewLink(context.Context, *connect.Request[v1.PreviewLinkRequest]) (*connect.Response[v1.PreviewLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.PreviewLink is not implemented"))
 }

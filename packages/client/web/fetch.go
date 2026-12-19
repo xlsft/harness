@@ -328,28 +328,7 @@ func (t *WebFetch) client(ctx context.Context, u *url.URL) *http.Client {
 		if allowPrivate || (proxyHost != "" && strings.EqualFold(addr, hostPort(proxyHost))) {
 			return dialer.DialContext(ctx, network, addr)
 		}
-		host, port, err := net.SplitHostPort(addr)
-		if err != nil {
-			return nil, err
-		}
-		var addrs []netip.Addr
-		if a, err := netip.ParseAddr(host); err == nil {
-			addrs = []netip.Addr{a}
-		} else if addrs, err = g.Resolve(ctx, host); err != nil {
-			return nil, err
-		}
-		var lastErr error = &blockedError{host: host}
-		for _, a := range addrs {
-			if netguard.IsPrivateAddr(a) {
-				continue
-			}
-			c, err := dialer.DialContext(ctx, network, net.JoinHostPort(a.Unmap().String(), port))
-			if err == nil {
-				return c, nil
-			}
-			lastErr = err
-		}
-		return nil, lastErr
+		return dialPublic(ctx, g, dialer, network, addr)
 	}
 	tr := &http.Transport{
 		Proxy:                 proxy,
@@ -522,4 +501,29 @@ func formatBytes(n int) string {
 		return fmt.Sprintf("%.1f KB", float64(n)/(1<<10))
 	}
 	return fmt.Sprintf("%d bytes", n)
+}
+
+func dialPublic(ctx context.Context, g *netguard.Guard, dialer *net.Dialer, network, addr string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, err
+	}
+	var addrs []netip.Addr
+	if a, err := netip.ParseAddr(host); err == nil {
+		addrs = []netip.Addr{a}
+	} else if addrs, err = g.Resolve(ctx, host); err != nil {
+		return nil, err
+	}
+	var lastErr error = &blockedError{host: host}
+	for _, a := range addrs {
+		if netguard.IsPrivateAddr(a) {
+			continue
+		}
+		c, err := dialer.DialContext(ctx, network, net.JoinHostPort(a.Unmap().String(), port))
+		if err == nil {
+			return c, nil
+		}
+		lastErr = err
+	}
+	return nil, lastErr
 }
