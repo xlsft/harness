@@ -39,7 +39,7 @@ const connections = [
         <UIcon name="i-lucide-box" class="size-9 shrink-0" />
         <div>
           <h3 class="text-xl font-medium tracking-tight">{{ tt('Or your own model') }}</h3>
-          <p class="mt-1 text-sm">{{ tt('Any OpenAI-compatible API') }}</p>
+          <p class="mt-1 text-sm">{{ tt('On your hardware or in the cloud') }}</p>
         </div>
       </div>
     </div>
@@ -47,7 +47,7 @@ const connections = [
       <li
         v-for="connection in connections"
         :key="connection.icon"
-        class="flex items-center gap-3 bg-white px-4 py-5 text-sm sm:justify-center sm:py-6 sm:text-base"
+        class="flex items-center gap-2 bg-white px-3 py-5 text-sm sm:justify-center sm:py-6 lg:gap-3 xl:text-base max-lg:odd:pl-(--site-gutter) max-lg:even:pr-(--site-gutter) lg:first:pl-(--site-gutter) lg:last:pr-(--site-gutter) lg:first:justify-start lg:last:justify-end"
       >
         <UIcon :name="connection.icon" class="size-5 shrink-0 text-azure" />
         {{ connection.label() }}

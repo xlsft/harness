@@ -11,7 +11,10 @@
 }
 
 @layer base {
-  :root { --ui-radius: 0; }
+  :root {
+    --ui-radius: 0;
+    --site-gutter: clamp(1.15rem, 4.5vw, 7rem);
+  }
   body { color: var(--color-ink); }
   button { cursor: pointer; }
   :focus-visible { outline: 3px solid #549bff; outline-offset: 4px; }
@@ -21,7 +24,7 @@
 }
 
 @utility gutter {
-  padding-inline: clamp(1.15rem, 4.5vw, 7rem);
+  padding-inline: var(--site-gutter);
 }
 
 @utility nav {
