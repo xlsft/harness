@@ -36,11 +36,6 @@
 }
 
 @utility word {
-  --start: 57.14%;
-  --end: 100%;
-  &[data-model="1"] { --start: 28.57%; --end: 71.43%; }
-  &[data-model="2"] { --start: 0%; --end: 28.57%; }
-  &[data-model="3"] { --start: 42.86%; --end: 85.71%; }
   & text {
     font-size: 350px;
     font-weight: 650;
@@ -48,26 +43,30 @@
   }
 }
 
-@utility selection {
-  pointer-events: none;
-  left: var(--start);
-  right: calc(100% - var(--end));
-  top: 20%;
-  [data-model="2"] & { top: 0; }
-  bottom: 0;
-  background: #2282ff40;
-  border-right: 3px solid var(--color-azure);
-  @media (prefers-reduced-motion: no-preference) {
-    transition: top .45s ease, left .45s cubic-bezier(.2,.8,.2,1), right .45s cubic-bezier(.2,.8,.2,1);
+@utility collaborators {
+  @apply pointer-events-none absolute inset-x-0 bottom-0 top-1/5 select-none;
+  & > span {
+    @apply absolute inset-y-0 border-r-2 sm:border-r-3;
+    left: calc(100% / 7);
+    width: calc(200% / 7);
+    background: color-mix(in srgb, currentColor 18%, transparent);
+    @media (prefers-reduced-motion: no-preference) {
+      animation: select-letters 8s cubic-bezier(.22,.8,.3,1) infinite;
+    }
+    &:last-child {
+      left: calc(500% / 7);
+      animation-delay: -4s;
+    }
+    & > span {
+      @apply absolute -right-0.5 bottom-full text-white px-2 py-1 text-xs font-medium sm:-right-0.75 sm:px-4 sm:py-2 sm:text-base;
+    }
   }
 }
 
-@utility picker {
-  @apply pointer-events-auto absolute bottom-full flex items-center gap-2 bg-azure px-4 py-2.5 text-sm font-medium whitespace-nowrap text-white hover:bg-blue-700 active:bg-blue-800 sm:text-base;
-  right: -3px;
-  @media (width < 34rem) {
-    [data-model="2"] & { right: auto; left: 0; }
-  }
+@keyframes select-letters {
+  0%, 10%, 90%, 100% { width: 0; }
+  17%, 27%, 78% { width: calc(100% / 7); }
+  36%, 70% { width: calc(200% / 7); }
 }
 
 @utility demo-title {

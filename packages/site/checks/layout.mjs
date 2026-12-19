@@ -53,3 +53,9 @@ test('workspace previews contain no controls or links', () => {
   const previews = page.split('id="example-artifact"')[1].split('</section>')[0]
   assert.doesNotMatch(previews, /<(button|input|textarea|select|a)\b|tabindex=/)
 })
+
+test('hero collaborators are decorative and have no model controls', () => {
+  const word = page.split('<h1')[1].split('<h2')[0]
+  assert.match(word, /aria-hidden="true" class="collaborators"/)
+  assert.doesNotMatch(word, /<button|<select|aria-haspopup|data-model/)
+})

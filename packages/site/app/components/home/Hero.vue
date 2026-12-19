@@ -1,28 +1,17 @@
 <script setup lang="ts">
-import { useModelStore } from '~/stores/model.store'
-
 const { tt } = useLanguage()
-const model = useModelStore()
 </script>
 
 <template>
   <section class="gutter relative pt-18 pb-12 lg:pt-20 lg:pb-16">
-    <div class="word relative" :data-model="model.state.index">
+    <div class="word relative">
       <h1 class="sr-only">Harness</h1>
       <svg aria-hidden="true" viewBox="0 0 1200 290" class="block w-full overflow-visible" fill="currentColor">
         <text x="-7" y="265" textLength="1200" lengthAdjust="spacingAndGlyphs">harness</text>
       </svg>
-      <div class="selection absolute">
-        <UDropdownMenu
-          :items="model.models.map((item, index) => ({ label: item.name, icon: item.icon, onSelect: () => model.select(index) }))"
-          :content="{ align: 'end' }"
-        >
-          <button type="button" class="picker" :aria-label="tt('Choose a connection') + ' · ' + model.active.name">
-            <UIcon :name="model.active.icon" class="size-5" />
-            {{ model.active.name }}
-            <UIcon name="i-lucide-chevron-down" class="size-4" />
-          </button>
-        </UDropdownMenu>
+      <div aria-hidden="true" class="collaborators">
+        <span class="text-azure *:bg-azure"><span>Mia</span></span>
+        <span class="text-violet-600 *:bg-violet-600"><span>Alex</span></span>
       </div>
     </div>
     <div class="mt-9 flex flex-col gap-7 lg:mt-12 xl:flex-row xl:items-end xl:justify-between">
