@@ -137,3 +137,14 @@ it('reserves the favicon slot through metadata and image loading', async () => {
   expect(wrapper.get('a > [aria-hidden]').element).toBe(slot.element)
   wrapper.unmount()
 })
+
+it('truncates long inline titles but keeps the complete title in the tooltip', async () => {
+  const title = 'Long page title '.repeat(12).trim()
+  links.page.mockResolvedValue(create(PreviewLinkResponseSchema, { title }))
+  const { wrapper } = mountLink('https://example.org')
+  await flushPromises()
+  const label = wrapper.get('a > span:last-child')
+  expect(label.classes()).toEqual(expect.arrayContaining(['max-w-56', 'truncate']))
+  expect(wrapper.get('span.wrap-anywhere.font-medium').text()).toBe(title)
+  wrapper.unmount()
+})

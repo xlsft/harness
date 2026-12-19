@@ -127,15 +127,15 @@ watch([() => state.value.open, () => state.value.page, () => state.value.artifac
       </span>
       <span
         v-if="badge"
-        class="truncate font-medium text-strong"
+        class="min-w-0 max-w-56 truncate font-medium text-strong"
       >{{ badge }}</span>
       <span
         v-if="title && title !== badge"
-        class="truncate"
+        class="min-w-0 max-w-56 truncate"
       >{{ title }}</span>
       <span
         v-else-if="!badge"
-        class="truncate"
+        class="min-w-0 max-w-56 truncate"
       ><slot>{{ href }}</slot></span>
     </a>
     <template #content>
@@ -149,7 +149,7 @@ watch([() => state.value.open, () => state.value.page, () => state.value.artifac
       >
       <span
         v-if="title"
-        class="line-clamp-2 wrap-anywhere font-medium text-strong"
+        class="wrap-anywhere font-medium text-strong"
       >{{ title }}</span>
       <span
         v-if="state.page?.description"
