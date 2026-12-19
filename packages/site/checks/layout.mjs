@@ -29,3 +29,9 @@ test('all four connection methods are visible together', () => {
   assert.equal(models.match(/<li\b/g)?.length, 4)
   assert.doesNotMatch(models, /<button|\sinert\b/)
 })
+
+test('the cloud diagram has no interactive controls', () => {
+  const cloud = page.split('id="example-session"')[1].split('id="example-remote"')[0]
+  assert.doesNotMatch(cloud, /<button|aria-pressed|tabindex=/)
+  assert.equal(cloud.match(/viewBox="0 0 600 44"/gi)?.length, 2)
+})

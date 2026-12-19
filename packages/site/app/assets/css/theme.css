@@ -84,10 +84,7 @@
   stroke-dasharray: 10 110;
   stroke-dashoffset: 10;
   @media (prefers-reduced-motion: no-preference) {
-    animation: cloud-signal 1.25s ease-in-out both;
+    animation: cloud-signal 1.2s ease-in-out both;
+    &.cloud-outbound { animation-delay: 1.2s; }
   }
-}
-
-@utility cloud-outbound {
-  animation-delay: 1.25s;
 }

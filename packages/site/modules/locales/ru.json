@@ -100,8 +100,6 @@
   "Your own virtual machine.": "Ваша виртуальная машина.",
   "Your files and tools live on your server. Open the same workspace from your laptop, phone or any other device.": "Файлы и инструменты остаются на вашем сервере. Открывайте одно и то же окружение с ноутбука, телефона или любого другого устройства.",
   "Your Harness server": "Ваш сервер Harness",
-  "Pause animation": "Приостановить анимацию",
-  "Play animation": "Запустить анимацию",
   "Start a session from an issue.": "Начните сессию из задачи.",
   "Bring your team’s issues into one board. Move a task here and its status updates in your tracker.": "Соберите задачи команды на одной доске. Переместите карточку, и статус обновится в вашем трекере."
 }
