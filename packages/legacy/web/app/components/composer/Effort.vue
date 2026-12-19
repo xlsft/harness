@@ -36,7 +36,7 @@ const last = computed<number>(() => props.levels.length - 1)
   >
     <div
       v-if="levels.length"
-      class="flex w-88 max-w-screen flex-col gap-3 p-4 text-xs"
+      class="flex w-60 max-w-screen flex-col gap-2 p-2.5 text-xs"
     >
       <div class="flex items-baseline justify-between gap-2 text-muted">
         <span>{{ label }}</span>
@@ -45,31 +45,49 @@ const last = computed<number>(() => props.levels.length - 1)
           <span v-if="selected.recommended"> {{ tt('· Recommended') }}</span>
         </span>
       </div>
-      <div class="effort-track relative flex items-center">
+      <div class="effort-track relative flex items-center has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
         <div
           aria-hidden="true"
-          class="h-8 w-full bg-line"
+          class="pointer-events-none h-5 w-full bg-line"
         >
           <div
-            class="relative h-full overflow-hidden bg-accent"
+            class="effort-fill relative h-full bg-accent motion-safe:transition-all motion-safe:duration-200 motion-safe:ease-out"
             :style="{ width: `calc((100% - var(--thumb)) * ${last > 0 ? index / last : 0} + var(--thumb) / 2)` }"
           >
-            <div
-              v-if="last > 0 && index === last"
-              class="effort-flow absolute inset-0 motion-reduce:hidden"
+            <Transition
+              enter-active-class="motion-safe:transition-opacity motion-safe:duration-200"
+              leave-active-class="motion-safe:transition-opacity motion-safe:duration-150"
+              enter-from-class="opacity-0"
+              leave-to-class="opacity-0"
             >
-              <span
-                v-for="i in EFFORT_PARTICLES"
-                :key="i"
-                class="effort-particle absolute rounded-full bg-white"
-                :style="{
-                  top: 10 + i * 47 % 78 + '%',
-                  width: 1 + i * 7 % 11 / 5 + 'px',
-                  animationDuration: 1.8 + i * 13 % 32 / 10 + 's',
-                  animationDelay: -i * 1.37 + 's'
-                }"
-              />
-            </div>
+              <div
+                v-if="last > 0 && index === last"
+                class="effort-flow absolute inset-0 overflow-hidden motion-reduce:hidden"
+              >
+                <span
+                  v-for="i in EFFORT_PARTICLES"
+                  :key="i"
+                  class="effort-particle absolute rounded-full bg-white"
+                  :style="{
+                    top: 10 + i * 47 % 78 + '%',
+                    width: 1 + i * 7 % 11 / 5 + 'px',
+                    animationDuration: 1.8 + i * 13 % 32 / 10 + 's',
+                    animationDelay: -i * 1.37 + 's'
+                  }"
+                />
+              </div>
+            </Transition>
+          </div>
+          <div class="absolute inset-x-3 inset-y-0 flex items-center justify-between">
+            <span
+              v-for="(level, i) in levels"
+              :key="level.id"
+              class="w-px motion-safe:transition-colors"
+              :class="[
+                level.id === recommended ? 'h-3.5 opacity-90' : 'h-1.5 opacity-45',
+                i < index ? 'bg-black' : 'bg-strong'
+              ]"
+            />
           </div>
         </div>
         <input
@@ -80,7 +98,7 @@ const last = computed<number>(() => props.levels.length - 1)
           :disabled="last === 0"
           :aria-label="label"
           :aria-valuetext="selected.recommended ? selected.label + ' ' + tt('· Recommended') : selected.label"
-          class="effort-range absolute inset-0 m-0 h-full w-full cursor-grab appearance-none border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent active:cursor-grabbing disabled:cursor-default"
+          class="effort-range absolute inset-0 m-0 h-full w-full cursor-grab appearance-none border-0 bg-transparent p-0 opacity-0 active:cursor-grabbing disabled:cursor-default"
           @input="pick"
         >
       </div>

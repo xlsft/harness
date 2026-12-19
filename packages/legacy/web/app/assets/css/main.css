@@ -278,8 +278,22 @@
 }
 
 @utility effort-track {
-  --thumb: --spacing(9);
+  --thumb: --spacing(6);
   height: var(--thumb);
+}
+
+@utility effort-fill {
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 0;
+    z-index: 1;
+    width: var(--thumb);
+    height: var(--thumb);
+    transform: translate(50%, -50%);
+    background: var(--color-strong);
+  }
 }
 
 @utility effort-range {
@@ -287,7 +301,6 @@
     appearance: none;
     width: var(--thumb);
     height: var(--thumb);
-    background: var(--color-strong);
   }
 
   &::-moz-range-thumb {
@@ -295,7 +308,6 @@
     height: var(--thumb);
     border: 0;
     border-radius: 0;
-    background: var(--color-strong);
   }
 }
 
