@@ -4,9 +4,12 @@ import type { BrowserStateVM, BrowserTabVM } from '~/lib/browser/state'
 
 function resolveDestination(input: string) {
   const value = input.trim()
-  if (!value || /^[a-z][a-z0-9+.-]*:/i.test(value)) return value
-  if (/^(localhost|127\.|\[::1\])/.test(value)) return `http://${value}`
-  if (/\s/.test(value) || !value.includes('.')) return `https://duckduckgo.com/?q=${encodeURIComponent(value)}`
+  const hostPort = /^[a-z0-9.-]+:\d+(?:[/?#]|$)/i.test(value)
+  if (!value || (!hostPort && /^[a-z][a-z0-9+.-]*:/i.test(value))) return value
+  // Match browser.NormalizeURL for loopback names and IP literals.
+  const host = value.split(/[/?#]/, 1)[0]!.replace(/:\d+$/, '').toLowerCase()
+  if (host === 'localhost' || host.endsWith('.localhost') || /^\d+(?:\.\d+){3}$/.test(host) || /^\[[\da-f:]+\]$/.test(host)) return `http://${value}`
+  if (/\s/.test(value) || (!hostPort && !value.includes('.'))) return `https://duckduckgo.com/?q=${encodeURIComponent(value)}`
   return `https://${value}`
 }
 

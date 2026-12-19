@@ -154,7 +154,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [ ] **Side chat on close** — Closing the [pane](../../packages/legacy/web/app/composables/sidechat/useSideChat.ts) retires navigation callbacks. Decide whether closing should also stop an ongoing answer.
 - [ ] **Unsaved line reviews** — Opening another line replaces the current [comment draft](../../packages/legacy/web/app/composables/review/useDiffComments.ts). Collapsing or virtualizing the file can discard local comments in progress and unsent replies. Decide whether to retain them per file.
 - [ ] **Issue comment deletion** — [Issue details](../../packages/legacy/web/app/components/issues/Detail.vue) offers immediate comment deletion even on a read-only board. Confirm which permissions depend on authorship and when to ask for confirmation.
-- [ ] **Browser addresses with ports** — The [address resolver](../../packages/legacy/web/app/composables/browser/useBrowserNavigation.ts) treats localhost:3000 as a scheme. Decide which host and port combinations should receive a default HTTP scheme.
+- [x] **Browser addresses with ports** — Follow Go browser.NormalizeURL for host ports. Local names and IP addresses use HTTP. Other bare hosts use HTTPS. Explicit protocols stay intact.
 
 ## Delivery and recovery
 
