@@ -7,6 +7,10 @@ const emit = defineEmits<{ close: [], saved: [] }>()
 const { draft: form, shown, timing, modes, hosts, folders, valid, submit, pending, error } = useScheduleForm(props.draft, () => emit('saved'))
 const advanced = ref<boolean>(false)
 const title = computed<string>(() => form.value.id ? tt('Edit scheduled task') : tt('New scheduled task'))
+
+function dismiss() {
+  if (!pending.value) shown.value = false
+}
 </script>
 
 <template>
@@ -18,7 +22,7 @@ const title = computed<string>(() => form.value.id ? tt('Edit scheduled task') :
     class="max-h-full w-[min(560px,100%)] overflow-hidden bg-default text-[12.5px]"
     appear
     @after-leave="emit('close')"
-    @dismiss="shown = false"
+    @dismiss="dismiss"
     @submit.prevent="submit"
   >
     <div class="dialog-head">
@@ -28,11 +32,15 @@ const title = computed<string>(() => form.value.id ? tt('Edit scheduled task') :
       <UiIconButton
         icon="close"
         :label="tt('Close')"
-        @click="shown = false"
+        :disabled="pending"
+        @click="dismiss"
       />
     </div>
 
-    <div class="flex min-h-0 flex-1 flex-col gap-4 dialog-body">
+    <div
+      :inert="pending"
+      class="flex min-h-0 flex-1 flex-col gap-4 dialog-body"
+    >
       <UiField
         v-model="form.name"
         :label="tt('Name')"
@@ -210,7 +218,8 @@ const title = computed<string>(() => form.value.id ? tt('Edit scheduled task') :
     <div class="dialog-actions">
       <UiButton
         size="md"
-        @click="shown = false"
+        :disabled="pending"
+        @click="dismiss"
       >
         {{ tt('Cancel') }}
       </UiButton>

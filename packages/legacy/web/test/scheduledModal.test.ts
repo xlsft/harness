@@ -60,6 +60,11 @@ it('keeps the save bound to its original connection during a server switch', asy
   await wrapper.get('form').trigger('submit')
   await wrapper.get('form').trigger('submit')
   expect(save).toHaveBeenCalledOnce()
+  expect(wrapper.get('.dialog-body').attributes('inert')).toBeDefined()
+  wrapper.getComponent(UiModal).vm.$emit('dismiss', 'escape')
+  wrapper.getComponent(UiModal).vm.$emit('dismiss', 'backdrop')
+  await flushPromises()
+  expect(wrapper.getComponent(UiModal).props('open')).toBe(true)
   schedules.connection++
   pending.resolve(undefined)
   await flushPromises()
