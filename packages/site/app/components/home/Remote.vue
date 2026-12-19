@@ -17,10 +17,10 @@ const { tt } = useLanguage()
         <h4 class="text-sm font-medium tracking-tight sm:text-lg">{{ tt('Checkout latency') }}</h4>
         <div class="mt-3 flex flex-wrap gap-3 sm:gap-6">
           <div v-for="metric in ['Median', 'p95']" :key="metric">
-            <span class="block text-xs text-mutedcopy">{{ metric }}</span>
+            <span class="block text-xs text-mutedcopy">{{ metric === 'Median' ? tt('Median') : metric }}</span>
             <span class="text-lg font-medium tracking-tighter sm:text-2xl" :class="metric === 'Median' ? 'text-azure' : 'text-ink'">
-              <template v-if="metric === 'Median'">120 ms</template>
-              <span v-else class="demo-response">420 ms</span>
+              <template v-if="metric === 'Median'">120 {{ tt('ms') }}</template>
+              <span v-else class="demo-response">420 {{ tt('ms') }}</span>
             </span>
           </div>
         </div>

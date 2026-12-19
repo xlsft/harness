@@ -1,5 +1,12 @@
 <script setup lang="ts">
-const { tt, language } = useLanguage()
+const { tt, language, languages } = useLanguage()
+
+const items = computed(() => languages.map(({ code, label }) => ({
+  label,
+  active: language.value === code,
+  icon: language.value === code ? 'i-lucide-check' : undefined,
+  onSelect: () => { language.value = code }
+})))
 </script>
 
 <template>
@@ -17,15 +24,13 @@ const { tt, language } = useLanguage()
         <UIcon name="i-simple-icons-github" class="size-5" />
         GitHub
       </a>
-      <button
-        type="button"
-        class="nav flex items-center gap-2"
-        :aria-label="tt('Switch to Russian')"
-        @click="language = language === 'en' ? 'ru' : 'en'"
-      >
-        <UIcon name="i-lucide-globe" class="size-4" />
-        {{ language === 'en' ? 'RU' : 'EN' }}
-      </button>
+      <UDropdownMenu :items="items" :content="{ align: 'end' }">
+        <button type="button" class="nav flex items-center gap-1.5" :aria-label="tt('Choose language')">
+          <UIcon name="i-lucide-globe" class="size-4" />
+          {{ language === 'zh-Hans' ? '中文' : language.toUpperCase() }}
+          <UIcon name="i-lucide-chevron-down" class="size-3.5" />
+        </button>
+      </UDropdownMenu>
     </nav>
   </header>
 </template>

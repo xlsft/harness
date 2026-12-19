@@ -31,7 +31,7 @@ const { tt } = useLanguage()
             <img src="/logo.svg" alt="" class="w-5 brightness-0 invert">
             {{ tt('Ask Agent') }}
           </span>
-          <mark class="bg-blue-200 py-0.5 text-ink">{{ tt('median latency fell from 320 to 120 ms') }}</mark>.
+          <mark class="bg-blue-200 py-0.5 text-ink">{{ tt('median latency fell from 320 to 120 ms.') }}</mark>
         </span>
       </p>
       <table class="mt-3 w-full text-right text-xs">
@@ -45,8 +45,8 @@ const { tt } = useLanguage()
         <tbody>
           <tr v-for="row in [[tt('Median'), 320, 120], ['p95', 840, 420]]" :key="row[0]" class="border-b border-line">
             <th class="px-2 py-1 text-left font-normal">{{ row[0] }}</th>
-            <td class="px-2">{{ row[1] }} ms</td>
-            <td class="px-2 text-green-700">{{ row[2] }} ms</td>
+            <td class="px-2">{{ row[1] }} {{ tt('ms') }}</td>
+            <td class="px-2 text-green-700">{{ row[2] }} {{ tt('ms') }}</td>
           </tr>
         </tbody>
       </table>
