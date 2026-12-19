@@ -28,6 +28,7 @@ function makeStore(models: ModelInfo[]) {
     models,
     drafts: {} as Record<string, string>,
     draftFiles: {} as Record<string, File[]>,
+    fork: vi.fn(async () => 'child'),
     refreshModels: vi.fn(async () => {}),
     quietly: (p: Promise<unknown>) => p.catch(() => {}),
     mcpCommands: async () => [],
@@ -104,6 +105,23 @@ afterEach(() => {
   wrapper?.unmount()
   wrapper = undefined
   vi.unstubAllGlobals()
+})
+
+it('forks an ended session once and allows retry after a refusal', async () => {
+  store = makeStore([])
+  store.fork.mockRejectedValueOnce(new Error('not connected'))
+  session.meta.status = 'ended'
+  vi.stubGlobal('useSessionStore', () => store)
+  await mountComposer()
+  const button = wrapper!.get('button')
+  await Promise.all([button.trigger('click'), button.trigger('click')])
+  await flushPromises()
+  expect(store.fork).toHaveBeenCalledExactlyOnceWith(session.meta.id)
+  expect(wrapper!.get('[role="alert"]').text()).toContain('Could not fork')
+  await button.trigger('click')
+  await flushPromises()
+  expect(store.fork).toHaveBeenCalledTimes(2)
+  expect(wrapper!.find('[role="alert"]').exists()).toBe(false)
 })
 
 describe('composer model availability', () => {

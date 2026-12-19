@@ -5,6 +5,7 @@
 // the model sees it next), `#` saves to memory; `+` opens a menu for these. Status line, store drafts (rewind, fork,
 // edit a queued message), attachments, drop, voice, context warning, permission waiting, offline and ended states.
 // The field itself is ComposerBox, shared with the new-session screen; this is what it means in a session.
+import { errorText } from '~/lib/error'
 import { resolveSessionContext } from '~/lib/session/context'
 import { isBusyStatus } from '~/lib/session/turnState'
 import { useComposerInput } from '~/composables/composer/useComposerInput'
@@ -22,6 +23,29 @@ const mode = ref<ComposerMode>('normal')
 
 const id = computed<string>(() => props.session.meta.id)
 useComposerDraft(id, { text, mode }, () => !!props.preset)
+
+const state = ref<{ forking?: boolean, failure?: string }>({})
+
+async function continueSession() {
+  if (state.value.forking) return
+  const source = id.value
+  state.value = { forking: true }
+  try {
+    if (props.session.meta.remote) {
+      await navigateTo({ path: '/', query: { new: '1', fork: source } })
+      return
+    }
+    if (!await store.fork(source)) throw new Error('not connected')
+  } catch (cause) {
+    if (id.value === source) state.value = { failure: errorText(cause) }
+  } finally {
+    if (id.value === source) state.value.forking = undefined
+  }
+}
+
+watch(id, () => {
+  state.value = {}
+})
 
 const status = computed(() => props.session.meta.status)
 const busy = computed(() => isBusyStatus(status.value))
@@ -196,11 +220,19 @@ const { memoryTarget, error, submit, retry } = useComposerSubmission(
       >
         <UiIcon name="lock" />
         <span class="flex-1">{{ tt('Session ended · {0}', [session.endedReason || 'closed']) }}</span>
+        <span
+          v-if="state.failure"
+          role="alert"
+          class="text-bad"
+        >{{ tt('Could not fork') }} · {{ state.failure }}</span>
         <UiButton
+          v-if="!session.meta.unsupported.includes('fork')"
           variant="primary"
           size="sm"
+          :disabled="state.forking"
+          @click="continueSession"
         >
-          {{ tt('Fork to continue') }}
+          {{ state.forking ? tt('Creating') : tt('Fork to continue') }}
         </UiButton>
       </div>
 
