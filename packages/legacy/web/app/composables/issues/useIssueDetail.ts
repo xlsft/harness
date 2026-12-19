@@ -4,6 +4,7 @@ import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
 import { errorText } from '~/lib/error'
 import { CardRelationKind, type Card, type CardPatch } from '~/lib/issues/types'
+import { useAccountStore } from '~/stores/account.store'
 import { useIssuesStore } from '~/stores/issues.store'
 import { useIssueDrafts } from './useIssueDrafts'
 
@@ -16,6 +17,9 @@ import { useIssueDrafts } from './useIssueDrafts'
 export function useIssueDetail(selection: string, events: { changed: () => void, close: () => void }) {
   const issues = useIssuesStore()
   const sessions = useSessionStore()
+  const account = useAccountStore()
+  const commentRemoval = useSubmissionLock()
+  const confirmingComment = ref<string>()
   const { openSession } = useSessionNavigation('link')
   const { detail, detailBoard: board, members } = storeToRefs(issues)
   const connection = issues.connection
@@ -69,7 +73,12 @@ export function useIssueDetail(selection: string, events: { changed: () => void,
   const createDraft = useIssueDrafts(act)
   const comment = createDraft((_, raw) => card.value && issues.commentCard({ id: card.value.id, text: raw }), refresh)
   const relation = createDraft(other => card.value && issues.relate(card.value.id, Number(relKind.value), other), refresh)
+  function canRemoveComment(authorId: string) {
+    return current() && !!card.value && (!!board.value?.canConfigure || (!!authorId && authorId === account.profile?.id))
+  }
+
   const actions = {
+    canRemoveComment,
     save: (patch: CardPatch) => change(row => issues.updateCard(row.id, patch)),
     move: (stageId: string) => change(row => issues.moveCard(row.id, { stageId, expectedVersion: row.version })),
     toggleAssignee(id: string) {
@@ -78,7 +87,16 @@ export function useIssueDetail(selection: string, events: { changed: () => void,
     },
     retryOutput: () => change(row => issues.retryOutput(row.id)),
     unlink: (link: Card['relations'][number]) => change(row => issues.relate(row.id, link.kind, link.cardId, true)),
-    deleteComment: (id: string) => change(() => issues.deleteCardComment({ id })),
+    deleteComment(id: string) {
+      const entry = detail.value?.comments.find(item => item.id === id)
+      if (!entry || !canRemoveComment(entry.authorId) || commentRemoval.pending.value) return
+      if (confirmingComment.value !== id) {
+        confirmingComment.value = id
+        return
+      }
+      confirmingComment.value = undefined
+      return commentRemoval.run(() => change(() => issues.deleteCardComment({ id })))
+    },
     remove() {
       if (!state.value.confirming) {
         state.value.confirming = true
@@ -104,7 +122,11 @@ export function useIssueDetail(selection: string, events: { changed: () => void,
   })) ?? [])
 
   return {
-    ready: act(() => issues.loadDetail(selection)), state, board, detail, members, card, canEdit,
+    confirmingComment, removingComment: commentRemoval.pending,
+    ready: act(async () => {
+      await issues.loadDetail(selection)
+      if (current() && !board.value?.canConfigure && detail.value?.comments.length) void account.load()
+    }), state, board, detail, members, card, canEdit,
     comment, relation, relKind, actions, deleting, linkedSessions
   }
 }

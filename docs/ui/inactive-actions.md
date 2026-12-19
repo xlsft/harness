@@ -153,7 +153,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **IDE target labels** — Use the same native target check for IDE navigation and tooltips. URLs, terminals and whole-session diffs open in panes. Covered by transcriptOutput.test.ts.
 - [x] **Side chat on close** — Stop all active answers when closing the pane and prevent a pending first tab from starting generation after disposal. Preserve saved chats. Covered by sideChatPane.test.ts.
 - [x] **Unsaved line reviews** — Keep independent drafts for each line or existing comment while the file is open. Covered by diffView.test.ts.
-- [ ] **Issue comment deletion** — [Issue details](../../packages/legacy/web/app/components/issues/Detail.vue) offers immediate comment deletion even on a read-only board. Confirm which permissions depend on authorship and when to ask for confirmation.
+- [x] **Issue comment deletion** — Require confirmation and recheck authorship or board configuration rights before deletion. Covered by issues.detail.test.ts.
 - [x] **Browser addresses with ports** — Follow Go browser.NormalizeURL for host ports. Local names and IP addresses use HTTP. Other bare hosts use HTTPS. Explicit protocols stay intact.
 
 ## Delivery and recovery

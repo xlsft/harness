@@ -111,6 +111,26 @@ it('refreshes the open card and notifies its owner after a successful edit', asy
   }
 })
 
+it('requires confirmation and rechecks management rights before deleting a comment', async () => {
+  const { api, issues, wrapper } = mountDetail()
+  try {
+    await flushPromises()
+    await api.comment('crd_1', 'Review me')
+    await issues.loadDetail('crd_1')
+    const remove = vi.spyOn(api, 'deleteComment')
+    await wrapper.get('[aria-label="Remove this comment"]').trigger('click')
+    expect(remove).not.toHaveBeenCalled()
+    const board = await api.getBoard('brd_flow')
+    vi.spyOn(api, 'getBoard').mockResolvedValueOnce({ ...board, board: { ...board.board, canConfigure: false } })
+    await issues.loadDetail('crd_1')
+    await flushPromises()
+    expect(wrapper.find('[aria-label="Confirm delete"]').exists()).toBe(false)
+    expect(remove).not.toHaveBeenCalled()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
 it('submits a comment once and preserves text entered during the request', async () => {
   const { api, changed, wrapper } = mountDetail()
   try {
