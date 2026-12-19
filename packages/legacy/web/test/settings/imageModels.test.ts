@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import SettingsScope from '~/components/settings/Scope.vue'
 import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import SettingsAddButton from '~/components/settings/AddButton.vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -37,13 +38,13 @@ function setup(images: MockImagesApi, device?: { imageModel: string }) {
   const wrapper = mount(Images, {
     props: { serverOnly: !device },
     global: {
-      components: { SettingsProviderRemove, SettingsModelsResults, SettingsAddButton, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, UiButton, UiField, UiInput },
+      components: { SettingsScope, SettingsProviderRemove, SettingsModelsResults, SettingsAddButton, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, UiButton, UiField, UiInput },
       mocks: { tt },
       stubs: {
         SettingsImagesProviders: { name: 'SettingsImagesProviders', props: ['groups'], template: '<div><div v-for="group in groups" :key="group.key"><slot :group="group" /></div></div>' },
         UiModal: { template: '<div role="dialog"><slot /></div>' },
         UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' },
-        UiSettingsRow: { template: '<div><slot /></div>' }, UiIcon: true, UiSelect: true,
+        UiSettingsRow: { template: '<div><slot /></div>' }, UiTabs: true, UiIcon: true, UiSelect: true,
         UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
         UiMenu: { template: '<div><slot name="trigger"/><slot/></div>' },
         UiMenuItem: { template: '<button><slot/></button>' },

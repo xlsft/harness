@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import SettingsScope from '~/components/settings/Scope.vue'
 import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { useReadAloud } from '~/composables/speech/useReadAloud'
@@ -38,9 +39,10 @@ import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/Se
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 
 const global = {
-  components: { SettingsProviderRemove, SettingsModelsResults, SettingsProviderTile, SettingsAddButton, SettingsAddDialog, SettingsProviderEntry, SettingsProviderFilter, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, SettingsProviderForm, UiButton, UiField, UiInput, UiSettingsSelect, UiSettingsToggle },
+  components: { SettingsScope, SettingsProviderRemove, SettingsModelsResults, SettingsProviderTile, SettingsAddButton, SettingsAddDialog, SettingsProviderEntry, SettingsProviderFilter, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, SettingsProviderForm, UiButton, UiField, UiInput, UiSettingsSelect, UiSettingsToggle },
   mocks: { tt },
   stubs: {
+    UiTabs: true,
     SettingsImagesProviders: { props: ['groups'], template: '<div><div v-for="group in groups" :key="group.key"><slot :group="group" /></div></div>' },
     UiModal: { template: '<div role="dialog"><slot /></div>' },
     UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' },

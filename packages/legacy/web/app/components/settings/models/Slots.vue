@@ -67,45 +67,54 @@ function set(key: keyof ModelSlots, id: string) {
     <h3 class="m-0 text-[13px] font-semibold text-strong">
       {{ tt('Defaults') }}
     </h3>
-    <p class="m-0 mt-1 mb-2 text-[12px] text-muted">
-      {{ tt('Chat, subagent, title and background models apply to everyone. Choose your own advisor.') }}
-    </p>
-    <UiNotice
-      v-if="error"
-      variant="error"
-      appearance="outline"
-      class="mb-3"
+    <SettingsScope
+      v-slot="{ server }"
+      :label="tt('Defaults')"
+      :editable="editable && !!$slots.default"
     >
-      {{ error }}
-    </UiNotice>
-    <template v-if="loaded">
-      <UiSettingsRow
-        v-for="row in ROWS"
-        :key="row.key"
-        variant="wide"
-        :label="row.label"
-        :description="row.desc"
+      <p
+        v-if="!editable"
+        class="m-0 mt-1 mb-2 text-[12px] text-muted"
       >
-        <div
-          v-if="editable"
-          class="w-[300px] shrink-0 max-sm:w-full"
+        {{ tt('Chat, subagent, title and background models apply to everyone. Choose your own advisor.') }}
+      </p>
+      <UiNotice
+        v-if="error"
+        variant="error"
+        appearance="outline"
+        class="mb-3"
+      >
+        {{ error }}
+      </UiNotice>
+      <template v-if="loaded && (server || !editable || !$slots.default)">
+        <UiSettingsRow
+          v-for="row in ROWS"
+          :key="row.key"
+          variant="wide"
+          :label="row.label"
+          :description="row.desc"
         >
-          <SettingsModelsPicker
-            :providers="providers"
-            :model-value="slots[row.key]"
-            :fallback="label('', row.key)"
-            :label="row.label"
-            :disabled="saving"
-            @update:model-value="set(row.key, $event)"
-          />
-        </div>
-        <span
-          v-else
-          class="text-[12.5px]"
-          :class="slots[row.key] ? 'text-strong' : 'text-muted'"
-        >{{ label(slots[row.key], row.key) }}</span>
-      </UiSettingsRow>
-    </template>
-    <slot />
+          <div
+            v-if="editable"
+            class="w-[300px] shrink-0 max-sm:w-full"
+          >
+            <SettingsModelsPicker
+              :providers="providers"
+              :model-value="slots[row.key]"
+              :fallback="label('', row.key)"
+              :label="row.label"
+              :disabled="saving"
+              @update:model-value="set(row.key, $event)"
+            />
+          </div>
+          <span
+            v-else
+            class="text-[12.5px]"
+            :class="slots[row.key] ? 'text-strong' : 'text-muted'"
+          >{{ label(slots[row.key], row.key) }}</span>
+        </UiSettingsRow>
+      </template>
+      <slot v-if="!server" />
+    </SettingsScope>
   </section>
 </template>

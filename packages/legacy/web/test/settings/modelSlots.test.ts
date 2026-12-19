@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import SettingsScope from '~/components/settings/Scope.vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -26,7 +27,9 @@ async function setup(editable = true) {
     props: { providers: [] },
     global: {
       mocks: { tt },
+      components: { SettingsScope },
       stubs: {
+        UiTabs: true,
         UiSettingsRow: { template: '<div><slot /></div>' },
         UiNotice: { template: '<p role="alert"><slot /></p>' },
         SettingsModelsPicker: { props: ['modelValue'], template: '<button @click="$emit(\'update:modelValue\', \'two\')">{{ modelValue }}</button>' }
@@ -90,7 +93,7 @@ it('uses the chat search for server defaults and saves or clears a model', async
   const wrapper = mount(Slots, {
     props: { providers: (await api.list()).providers },
     global: {
-      components: { SettingsModelsPicker, ComposerModels, UiMenu, UiMenuItem, UiInput },
+      components: { SettingsScope, SettingsModelsPicker, ComposerModels, UiMenu, UiMenuItem, UiInput },
       mocks: { tt },
       stubs: {
         UiSettingsRow: { template: '<div><slot /></div>' },
