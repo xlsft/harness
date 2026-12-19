@@ -79,7 +79,6 @@
   "Your agent keeps working on your computer. Use your phone to check progress or send instructions while the computer stays online.": "Агент работает на вашем компьютере. Пока компьютер в сети, вы можете следить за ходом работы и давать поручения с телефона.",
   "Your computer": "Ваш компьютер",
   "Find answers in team docs.": "Ответы из документов команды.",
-  "Your agent can search shared notes and read the original page in Confluence, Linear or YouTrack.": "Агент ищет по общим заметкам и читает исходные страницы в Confluence, Linear и YouTrack.",
   "Desktop": "Компьютер",
   "Tablet": "Планшет",
   "Browser": "Браузер",
@@ -92,5 +91,6 @@
   "Metric": "Метрика",
   "Before": "До",
   "After": "После",
-  "Median": "Медиана"
+  "Median": "Медиана",
+  "Your agent searches shared notes and opens the original documents right where your team keeps them.": "Агент ищет по общим заметкам и открывает документы там, где команда их ведёт."
 }
