@@ -5,7 +5,7 @@ import { emptySsoProvider } from '~/lib/enterprise/types'
 const {
   providers, form, result, confirming, edit, change, changing, test, testing,
   roles, roleIds, writable, loading, error, settings, saveSettings, savingSettings,
-  mfaPolicy, saveMfa, toggleMfaRole
+  savingMfa, mfaPolicy, saveMfa, toggleMfaRole
 } = useSsoSettings()
 const choosing = ref(false)
 const PROTOCOLS = [
@@ -211,7 +211,7 @@ const PROTOCOLS = [
       <UiSettingsToggle
         :label="tt('Require a second factor')"
         :model-value="mfaPolicy.required"
-        :disabled="!writable"
+        :disabled="!writable || savingMfa"
         @update:model-value="saveMfa({ required: $event })"
       />
       <UiSettingsRow
@@ -227,7 +227,7 @@ const PROTOCOLS = [
             <input
               type="checkbox"
               :checked="mfaPolicy.roles.includes(r)"
-              :disabled="!writable"
+              :disabled="!writable || savingMfa"
               @change="toggleMfaRole(r)"
             >{{ roles.label(r) }}
           </label>
@@ -238,7 +238,7 @@ const PROTOCOLS = [
         :description="tt('People signing in through SSO are not asked again.')"
         :toggle-label="tt('Do not ask people signing in through SSO')"
         :model-value="mfaPolicy.exemptSso"
-        :disabled="!writable"
+        :disabled="!writable || savingMfa"
         @update:model-value="saveMfa({ exemptSso: $event })"
       />
     </template>

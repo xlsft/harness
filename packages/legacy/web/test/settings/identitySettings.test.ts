@@ -258,7 +258,8 @@ it('preserves a rejected sign-in requirement draft and its error until a success
 
 it('updates MFA immediately and restores a refused switch independently of the SSO draft', async () => {
   const policy = { required: true, roles: [], exemptSso: false }
-  const setMfaPolicy = vi.fn().mockResolvedValueOnce(policy).mockRejectedValueOnce(new Error('Denied'))
+  const request = Promise.withResolvers<typeof policy>()
+  const setMfaPolicy = vi.fn().mockReturnValueOnce(request.promise).mockRejectedValueOnce(new Error('Denied'))
   const { global } = setup({
     listSso: async () => [],
     getSsoSettings: async () => ({ requireSso: false, breakGlassLogins: [] }),
@@ -269,6 +270,11 @@ it('updates MFA immediately and restores a refused switch independently of the S
   await flushPromises()
   await wrapper.get('[aria-label="Require SSO"]').trigger('click')
   await wrapper.get('[aria-label="Require a second factor"]').trigger('click')
+  const other = wrapper.get('[aria-label="Do not ask people signing in through SSO"]')
+  expect(other.attributes('disabled')).toBeDefined()
+  await other.trigger('click')
+  expect(setMfaPolicy).toHaveBeenCalledOnce()
+  request.resolve(policy)
   await flushPromises()
   expect(setMfaPolicy).toHaveBeenCalledWith(policy)
   const trust = wrapper.get('[aria-label="Do not ask people signing in through SSO"]')
