@@ -105,7 +105,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Authenticator secrets after switching actions** — Clear the input and previous recovery codes on action changes and after deactivation. Preserve input for a rejected attempt at the same action. Covered by accountMfa.test.ts.
 - [x] **Multiple aliases for a provider model** — Show each saved alias separately, require its name before removal from discovery, and match the exact model ID. Covered by providerModels.test.ts.
 - [x] **Refused manual model addition** — The model editor retains failed identifiers and edits made during submission. See [provider model tests](../../packages/legacy/web/test/settings/providerModels.test.ts).
-- [ ] **Remote defaults during unrelated saves** — [Remote](../../packages/legacy/web/app/components/settings/hosts/Remote.vue) now preserves the local destination when chat identities refresh. Decide how to surface a conflicting default changed by another client.
+- [x] **Remote defaults during unrelated saves** — Re-read remote defaults before updating. If another client changed them, keep the draft and require a second save for the same revision.
 - [x] **ACP agent removal** — Require the installed agent name and keep the action locked during changes.
 - [x] **Preview during narration** — Use shared playback and disable previews while a message is loading or playing. Covered by readAloud.test.ts.
 - [x] **Hook list after saving** — Keep the confirmed switch if the list refresh fails. Offer to reload the list without resending the write. Covered by settings/session.test.ts.

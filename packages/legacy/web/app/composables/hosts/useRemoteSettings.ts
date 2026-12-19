@@ -1,4 +1,5 @@
 import { computed, onMounted, onScopeDispose, ref, shallowRef } from 'vue'
+import { tt } from '~~/modules/locales/runtime'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useChatActions } from '~/composables/settings/useChatBotForm'
 import { useRemoteChat } from '~/composables/hosts/useRemoteChat'
@@ -31,6 +32,11 @@ export function useRemoteSettings() {
   const { error, run } = useChatActions()
   const remoteChat = useRemoteChat(run, current)
   const { pending: saving, run: submit } = useSubmissionLock()
+  function snapshot(value?: ChatDefaults) {
+    return JSON.stringify([value?.deviceId ?? '', value?.folder ?? '', value?.mode ?? '', value?.agentHostId ?? '', value?.repositoryKey ?? ''])
+  }
+  let baseline: string | undefined
+  let confirmation: { remote: string, draft: ChatDefaults } | undefined
   const accepted = shallowRef<ChatDefaults>()
   const destination = computed<ChatDefaults>(() => ({
     ...defaults.value,
@@ -47,6 +53,7 @@ export function useRemoteSettings() {
       if (!current()) return
       policyOff.value = prefs?.managedPolicy?.remoteStartsDisabled ?? false
       chatPolicyOff.value = prefs?.managedPolicy?.chatAppsDisabled ?? false
+      if (prefs) baseline = snapshot(prefs.chatDefaults)
       if (prefs?.chatDefaults) Object.assign(defaults.value, { agentHostId: '', repositoryKey: '', ...prefs.chatDefaults })
       await remoteChat.chat.load()
       if (!current()) return
@@ -68,7 +75,21 @@ export function useRemoteSettings() {
       return submit(async () => {
         accepted.value = undefined
         const chatDefaults = destination.value
-        if (await run(() => preferences.update({ chatDefaults }))) accepted.value = chatDefaults
+        await run(async () => {
+          const prefs = await preferences.read()
+          if (!current() || chatDefaults !== destination.value) return
+          const remote = snapshot(prefs.chatDefaults)
+          if (remote !== baseline && remote !== snapshot(chatDefaults)
+            && (confirmation?.remote !== remote || confirmation.draft !== chatDefaults)) {
+            confirmation = { remote, draft: chatDefaults }
+            throw new Error(tt('The destination changed on another device. Save again to replace it with your draft, or reopen settings to load the other destination.'))
+          }
+          confirmation = undefined
+          if (remote !== snapshot(chatDefaults)) await preferences.update({ chatDefaults })
+          if (!current()) return
+          baseline = snapshot(chatDefaults)
+          accepted.value = chatDefaults
+        })
       })
     }
   }

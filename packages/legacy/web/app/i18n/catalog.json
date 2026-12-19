@@ -2432,6 +2432,7 @@
   "The connection of the linked issue was removed",
   "The connection to {0} was lost.",
   "The default model reviews actions in Auto mode.",
+  "The destination changed on another device. Save again to replace it with your draft, or reopen settings to load the other destination.",
   "The engine enforces the disk size (overlay2 on xfs with pquota, btrfs, zfs)",
   "The engine's default (runc)",
   "The file changed after it was sent; this is how it is now.",

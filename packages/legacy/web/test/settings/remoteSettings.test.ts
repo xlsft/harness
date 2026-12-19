@@ -99,7 +99,7 @@ it('keeps the destination draft while bot changes refresh chat availability', as
 })
 
 it('saves a destination once and only acknowledges the submitted draft', async () => {
-  const { wrapper, update } = await setup(true)
+  const { wrapper, read, update } = await setup(true)
   const pending = Promise.withResolvers<undefined>()
   update.mockReturnValueOnce(pending.promise)
   await flushPromises()
@@ -109,6 +109,7 @@ it('saves a destination once and only acknowledges the submitted draft', async (
   await Promise.all([form.trigger('submit'), form.trigger('submit')])
   expect(update).toHaveBeenCalledExactlyOnceWith({ chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: 'host', repositoryKey: 'first' } })
   await repository.setValue('second')
+  read.mockResolvedValue({ chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: 'host', repositoryKey: 'first' } })
   pending.resolve(undefined)
   await flushPromises()
   expect(wrapper.text()).not.toContain('Saved')
@@ -118,6 +119,22 @@ it('saves a destination once and only acknowledges the submitted draft', async (
   expect(wrapper.text()).toContain('Saved')
   await repository.setValue('third')
   expect(wrapper.text()).not.toContain('Saved')
+})
+
+it('retains a local destination until an external change is acknowledged', async () => {
+  const { wrapper, read, update } = await setup(true)
+  await flushPromises()
+  const repository = wrapper.get<HTMLInputElement>('input[aria-label="Repository"]')
+  await repository.setValue('local')
+  read.mockResolvedValue({ chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: 'host', repositoryKey: 'other' } })
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(wrapper.text()).toContain('changed on another device')
+  expect(update).not.toHaveBeenCalled()
+  expect(repository.element.value).toBe('local')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(update).toHaveBeenCalledOnce()
 })
 
 it('retires a pending bot save and discards credentials when the server changes', async () => {
