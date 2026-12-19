@@ -69,6 +69,7 @@ try {
     class="max-h-[60svh] overflow-y-auto"
     :save="save"
     :remove="remove"
+    :target="board.name || board.id"
     @close="emit('close')"
   >
     <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-toned">

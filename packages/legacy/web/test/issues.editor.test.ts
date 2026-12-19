@@ -2,6 +2,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
+import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import IssuesEditor from '~/components/issues/Editor.vue'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
@@ -11,20 +13,24 @@ afterEach(() => vi.unstubAllGlobals())
 
 function mountEditor(props: InstanceType<typeof IssuesEditor>['$props']) {
   for (const [name, value] of Object.entries({ ref, computed, watch, tt })) vi.stubGlobal(name, value)
-  return mount(IssuesEditor, { props, global: { components: { UiButton, UiNotice }, mocks: { tt } } })
+  return mount(IssuesEditor, { props, global: { components: { UiButton, UiNotice, UiInput, SettingsProviderRemove }, stubs: { UiModal: { template: '<div><slot /></div>' }, UiIconButton: true }, mocks: { tt } } })
 }
 
 it('shares one lock between submission and confirmed deletion, including retries', async () => {
   const request = Promise.withResolvers<undefined>()
   const remove = vi.fn(() => request.promise)
   const save = vi.fn(async () => {})
-  const wrapper = mountEditor({ save, remove })
+  const wrapper = mountEditor({ save, remove, target: 'Project' })
   try {
     const deleteButton = wrapper.findAll('button').at(-1)!
     await deleteButton.trigger('click')
     expect(remove).not.toHaveBeenCalled()
-    expect(deleteButton.text()).toBe(tt('Delete with all its issues'))
-    await deleteButton.trigger('click')
+    expect(wrapper.text()).toContain(tt('Delete with all its issues'))
+    const confirm = () => wrapper.findAll('button').find(button => button.text() === tt('Confirm'))!
+    await wrapper.get('input').setValue('Other')
+    expect(confirm().attributes('disabled')).toBeDefined()
+    await wrapper.get('input').setValue('Project')
+    await confirm().trigger('click')
     await wrapper.trigger('submit')
     expect(remove).toHaveBeenCalledExactlyOnceWith()
     expect(save).not.toHaveBeenCalled()
@@ -34,6 +40,10 @@ it('shares one lock between submission and confirmed deletion, including retries
     expect(wrapper.get('[role=alert]').text()).toBe('Cannot remove')
     await wrapper.trigger('submit')
     expect(save).toHaveBeenCalledExactlyOnceWith()
+    await flushPromises()
+    await deleteButton.trigger('click')
+    expect(confirm().attributes('disabled')).toBeDefined()
+    expect(remove).toHaveBeenCalledOnce()
   } finally {
     wrapper.unmount()
   }

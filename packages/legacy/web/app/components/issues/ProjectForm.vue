@@ -138,6 +138,7 @@ if (!props.project && props.seed) folders.value.push(props.seed)
     v-model:error="state.error"
     :save="save"
     :dialog="compact"
+    :target="project?.metadata?.name || project?.externalKey || project?.id"
     :remove="!compact && project && canManage ? remove : undefined"
     :submit-label="project ? tt('Save') : compact ? tt('Create project') : tt('Create')"
     @close="emit('close')"
