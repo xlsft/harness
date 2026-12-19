@@ -24,10 +24,34 @@ export function useRunnerDirectory(runners: () => HostView[], refresh: () => voi
   let revision = 0
   let disposed = false
 
-  function save(id: string) {
+  const baseline = new Map<string, string>()
+  const conflicts = reactive(new Map<string, RunnerConfigForm>())
+  const saving = reactive(new Set<string>())
+
+  function reload(id: string) {
+    const remote = conflicts.get(id)
+    if (!remote) return
+    forms.value[id] = remote
+    baseline.set(id, JSON.stringify(remote))
+    conflicts.delete(id)
+  }
+
+  async function save(id: string) {
     const form = forms.value[id]
-    if (!form) return
-    return settings.update(id, { runner: runnerConfigFromForm(form) }, () => toast.add({ title: tt('Saved') }))
+    if (!form || saving.has(id)) return
+    const version = connection.version
+    const runner = runnerConfigFromForm(form)
+    saving.add(id)
+    try {
+      await settings.update(id, { runner }, () => {
+        if (forms.value[id] !== form) return
+        baseline.set(id, JSON.stringify(runnerForm(runner)))
+        conflicts.delete(id)
+        toast.add({ title: tt('Saved') })
+      })
+    } finally {
+      if (connection.version === version) saving.delete(id)
+    }
   }
 
   function load() {
@@ -60,9 +84,35 @@ export function useRunnerDirectory(runners: () => HostView[], refresh: () => voi
     }
   }
 
+  watch(() => connection.version, () => {
+    forms.value = {}
+    newConfig.value = runnerForm(null)
+    baseline.clear()
+    conflicts.clear()
+    saving.clear()
+  }, { flush: 'sync' })
+
   watch(runners, (rows) => {
-    // Polling must keep the editable copies of machines that are still present.
-    forms.value = Object.fromEntries(rows.map(row => [row.id, forms.value[row.id] ?? runnerForm(row.cloud)]))
+    const live = new Set(rows.map(row => row.id))
+    for (const id of baseline.keys()) {
+      if (live.has(id)) continue
+      baseline.delete(id)
+      conflicts.delete(id)
+    }
+    forms.value = Object.fromEntries(rows.map(({ id, cloud }) => {
+      const next = runnerForm(cloud)
+      const remote = JSON.stringify(next)
+      const draft = forms.value[id]
+      const previous = baseline.get(id)
+      if (draft && JSON.stringify(draft) !== previous && JSON.stringify(draft) !== remote) {
+        if (previous !== remote) conflicts.set(id, next)
+        else conflicts.delete(id)
+        return [id, draft]
+      }
+      baseline.set(id, remote)
+      conflicts.delete(id)
+      return [id, next]
+    }))
   }, { immediate: true })
 
   watch([() => connection.version, settings.canAll, () => JSON.stringify(ids.value)], ([server], [previous]) => {
@@ -77,5 +127,5 @@ export function useRunnerDirectory(runners: () => HostView[], refresh: () => voi
     disposed = true
   })
 
-  return { ...settings, sessions, mine, forms, newConfig, save, stop, stopping }
+  return { ...settings, sessions, mine, forms, newConfig, save, saving, conflicts, reload, stop, stopping }
 }

@@ -8,7 +8,7 @@ const props = defineProps<{ runners: HostView[], groups: UiSelectOption[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const {
   error, confirming, token, canWrite, adding, draft, creating, canAdd, addMachine, update, setLimit, remove,
-  sessions, mine, forms, newConfig, save, stop, stopping
+  sessions, mine, forms, newConfig, save, saving, conflicts, reload, stop, stopping
 } = useRunnerDirectory(() => props.runners, () => emit('changed'))
 const audiences = computed<UiSelectOption[]>(() => [{ value: '', label: tt('Everyone') }, ...props.groups])
 </script>
@@ -106,13 +106,27 @@ const audiences = computed<UiSelectOption[]>(() => [{ value: '', label: tt('Ever
           </span>
         </div>
         <SettingsHostsConfig v-model="forms[r.id]!" />
+        <p
+          v-if="conflicts.has(r.id)"
+          class="text-sm text-toned"
+        >
+          {{ tt('Another administrator changed these settings. Your edits are still here.') }}
+        </p>
         <div class="flex gap-2">
           <UiButton
             size="md"
             variant="primary"
+            :disabled="saving.has(r.id)"
             @click="save(r.id)"
           >
-            {{ tt('Save') }}
+            {{ conflicts.has(r.id) ? tt('Overwrite server settings') : tt('Save') }}
+          </UiButton>
+          <UiButton
+            v-if="conflicts.has(r.id)"
+            :disabled="saving.has(r.id)"
+            @click="reload(r.id)"
+          >
+            {{ tt('Discard edits and reload') }}
           </UiButton>
           <span class="flex-1" />
           <UiButton

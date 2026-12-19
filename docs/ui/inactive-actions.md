@@ -101,7 +101,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Removed plugin details** — Close the detail sheet and name the removed plugin if the refreshed catalog or the local plugin list no longer contains it.
 - [x] **Opening disabled schedules** — Opening or refreshing the page leaves automatic runs off and history accessible. Only Enable writes the preference. Covered by scheduledPage and store tests.
 - [x] **Usage user picker** — Keep the 90-day directory independent of shorter report ranges. Covered by usageReport.test.ts.
-- [ ] **Runner configuration during polling** — [Runner drafts](../../packages/legacy/web/app/composables/hosts/useRunnerDirectory.ts) now drop removed IDs and preserve edits to listed machines. Decide how to surface concurrent administrator edits and handle identical IDs across servers.
+- [x] **Runner configuration during polling** — Clean forms follow polling. Conflicting local edits offer overwrite or reload. Connection changes discard drafts before accepting the same machine ID.
 - [x] **Authenticator secrets after switching actions** — Clear the input and previous recovery codes on action changes and after deactivation. Preserve input for a rejected attempt at the same action. Covered by accountMfa.test.ts.
 - [x] **Multiple aliases for a provider model** — Show each saved alias separately, require its name before removal from discovery, and match the exact model ID. Covered by providerModels.test.ts.
 - [x] **Refused manual model addition** — The model editor retains failed identifiers and edits made during submission. See [provider model tests](../../packages/legacy/web/test/settings/providerModels.test.ts).

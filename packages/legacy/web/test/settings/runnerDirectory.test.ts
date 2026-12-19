@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { computed, markRaw, reactive, ref, watch } from 'vue'
+import { useRunnerDirectory } from '~/composables/hosts/useRunnerDirectory'
+import { computed, effectScope, nextTick, shallowRef, markRaw, reactive, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import SettingsHostsSessions from '~/components/settings/hosts/Sessions.vue'
 import Runners from '~/components/settings/hosts/Runners.vue'
@@ -84,4 +85,29 @@ it('drops administrative rows on access loss without repeating reads for unchang
   await flushPromises()
   expect(wrapper.text()).not.toContain(session.repositoryKey)
   expect(list.mock.calls).toEqual([[], [runner.id], []])
+})
+
+it('refreshes clean runner settings and keeps conflicting drafts scoped to their server', async () => {
+  const { runner } = await setup()
+  const rows = shallowRef([runner])
+  const scope = effectScope()
+  const directory = scope.run(() => useRunnerDirectory(() => rows.value, vi.fn()))!
+  const replace = async (image: string) => {
+    rows.value = [{ ...runner, cloud: { ...runner.cloud!, image } }]
+    await nextTick()
+  }
+  await replace('new')
+  expect(directory.forms.value[runner.id]!.image).toBe('new')
+  directory.forms.value[runner.id]!.image = 'draft'
+  await replace('other')
+  expect(directory.forms.value[runner.id]!.image).toBe('draft')
+  expect(directory.conflicts.get(runner.id)?.image).toBe('other')
+  directory.reload(runner.id)
+  expect(directory.forms.value[runner.id]!.image).toBe('other')
+  directory.forms.value[runner.id]!.image = 'private'
+  useSessionStore().transport = markRaw(new MockTransport())
+  expect(directory.forms.value[runner.id]).toBeUndefined()
+  await replace('second')
+  expect(directory.forms.value[runner.id]!.image).toBe('second')
+  scope.stop()
 })
