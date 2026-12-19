@@ -50,14 +50,7 @@ const state = ref<{ panel: typeof panels[number]['id'] }>({ panel: 'artifact' })
             <HomeArtifact />
           </template>
           <HomeCloud v-else-if="panel.id === 'session'" />
-          <template v-else-if="panel.id === 'remote'">
-            <h3 class="demo-title">{{ tt('One session, two devices.') }}</h3>
-            <p class="text-zinc-300">{{ tt('Check progress or give new instructions from another device while your agent stays on the original machine.') }}</p>
-            <div class="flex items-center gap-3 text-blue-300"><UIcon name="i-lucide-monitor" /> runner-01</div>
-            <p>{{ tt('The median is down to 120 ms. Which other metric should I check?') }}</p>
-            <div class="flex items-center gap-3 text-blue-300"><UIcon name="i-lucide-smartphone" /> {{ tt('You · phone') }}</div>
-            <p>{{ tt('Include p95 in the same report.') }}</p>
-          </template>
+          <HomeRemote v-else-if="panel.id === 'remote'" />
           <template v-else-if="panel.id === 'issues'">
             <h3 class="demo-title">{{ tt('Slow checkout on mobile') }}</h3>
             <div class="flex flex-wrap items-center gap-3 text-blue-300"><UIcon name="i-simple-icons-jira" /> Jira / WEB-42 <UIcon name="i-lucide-refresh-cw" /> {{ tt('In review') }}</div>
