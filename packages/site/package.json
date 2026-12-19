@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "nuxt dev",
-    "build": "nuxt generate && node --test checks/layout.mjs",
+    "build": "nuxt generate && node scripts/delivery.mjs && node --test checks/*.mjs",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "lint": "eslint .",
@@ -23,6 +23,7 @@
   "devDependencies": {
     "@nuxt/eslint": "^1.17.0",
     "eslint": "^10.13.0",
+    "postcss": "8.5.32",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.3.13"
   },
