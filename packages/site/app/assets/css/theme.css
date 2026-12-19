@@ -74,3 +74,20 @@
 @utility section-title {
   @apply text-3xl font-medium tracking-tighter text-balance xl:text-4xl;
 }
+
+@keyframes cloud-signal {
+  from { stroke-dashoffset: 10; }
+  to { stroke-dashoffset: -100; }
+}
+
+@utility cloud-pulse {
+  stroke-dasharray: 10 110;
+  stroke-dashoffset: 10;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: cloud-signal 1.25s ease-in-out both;
+  }
+}
+
+@utility cloud-outbound {
+  animation-delay: 1.25s;
+}
