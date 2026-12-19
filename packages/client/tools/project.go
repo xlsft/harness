@@ -14,9 +14,9 @@ import (
 // ProjectWorkerRequest is a worker to start for a task of the coordinator's graph.
 type ProjectWorkerRequest struct {
 	TaskID, Prompt string
-	// Target is "worktree" (default), "here" or a host id from ProjectStatus; Cwd is the folder on that host.
-	Target, Cwd string
-	Model       string
+	// Target is "worktree" (default) or "here".
+	Target string
+	Model  string
 }
 
 // ProjectCoordinator is implemented by an Interactor whose session coordinates a project run.
@@ -89,14 +89,13 @@ func (t *ProjectWorkerStart) Run(ctx context.Context, env *Env, call Call) Resul
 		TaskID string `json:"task_id"`
 		Prompt string `json:"prompt"`
 		Target string `json:"target"`
-		Cwd    string `json:"cwd"`
 		Model  string `json:"model"`
 	}
 	return runProject(ctx, env, call, projectTool{t.on}, &in, func(c ProjectCoordinator) (string, error) {
 		if strings.TrimSpace(in.TaskID) == "" || strings.TrimSpace(in.Prompt) == "" {
 			return "", errors.New("task_id and prompt are required")
 		}
-		return c.ProjectWorkerStart(ctx, ProjectWorkerRequest{TaskID: in.TaskID, Prompt: in.Prompt, Target: in.Target, Cwd: in.Cwd, Model: in.Model})
+		return c.ProjectWorkerStart(ctx, ProjectWorkerRequest{TaskID: in.TaskID, Prompt: in.Prompt, Target: in.Target, Model: in.Model})
 	})
 }
 

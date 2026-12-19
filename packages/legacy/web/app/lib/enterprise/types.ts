@@ -184,11 +184,6 @@ export interface ManagedPolicy {
   deferBuiltinTools: boolean | null
   pluginUiDisabled: boolean
   pluginUiNetworkDisabled: boolean
-  // Chat apps (Slack, Telegram) start no sessions; no session starts through the relay (phone, chat apps); nobody connects a
-  // Telegram bot of their own.
-  chatAppsDisabled: boolean
-  remoteStartsDisabled: boolean
-  personalChatBotsDisabled: boolean
   // The client versions allowed (X.Y.Z); '' is no bound.
   minClientVersion: string
   maxClientVersion: string
@@ -207,7 +202,7 @@ export interface ManagedPolicyState {
 }
 
 export function emptyManagedPolicy(): ManagedPolicy {
-  return { allowRules: [], askRules: [], denyRules: [], managedRulesOnly: false, sandboxRequired: false, sandboxOutsideRefused: false, restrictProviders: false, allowedProviders: [], personalProvidersDisabled: false, personalHostsDisabled: false, cloudDisabled: false, cloudBypassPermissionsAllowed: false, cloudEgressAllow: [], cloudMaxSessionsPerUser: 0, cloudMaxSessionsPerGroup: 0, restrictMcpServers: false, allowedMcpServers: [], restrictPluginSources: false, allowedPluginSources: [], blockedPluginSources: [], distributedMarketplaces: [], distributedPlugins: [], blockedPlugins: [], restrictSkills: false, allowedSkills: [], blockedSkills: [], externalSkillSearchDisabled: false, minClientVersion: '', maxClientVersion: '', releaseChannel: 'stable', deferBuiltinTools: null, pluginUiDisabled: false, pluginUiNetworkDisabled: false, chatAppsDisabled: false, remoteStartsDisabled: false, personalChatBotsDisabled: false }
+  return { allowRules: [], askRules: [], denyRules: [], managedRulesOnly: false, sandboxRequired: false, sandboxOutsideRefused: false, restrictProviders: false, allowedProviders: [], personalProvidersDisabled: false, personalHostsDisabled: false, cloudDisabled: false, cloudBypassPermissionsAllowed: false, cloudEgressAllow: [], cloudMaxSessionsPerUser: 0, cloudMaxSessionsPerGroup: 0, restrictMcpServers: false, allowedMcpServers: [], restrictPluginSources: false, allowedPluginSources: [], blockedPluginSources: [], distributedMarketplaces: [], distributedPlugins: [], blockedPlugins: [], restrictSkills: false, allowedSkills: [], blockedSkills: [], externalSkillSearchDisabled: false, minClientVersion: '', maxClientVersion: '', releaseChannel: 'stable', deferBuiltinTools: null, pluginUiDisabled: false, pluginUiNetworkDisabled: false }
 }
 
 // --- roles (roles.proto, docs/design/roles.md) -------------------------------------------------------------

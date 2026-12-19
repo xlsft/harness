@@ -218,6 +218,13 @@
       "when": 1797701288976,
       "tag": "0030_odd_serpent_society",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797719965706,
+      "tag": "0031_retire_remote_starts",
+      "breakpoints": true
     }
   ]
 }

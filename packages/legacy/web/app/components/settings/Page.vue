@@ -94,9 +94,6 @@ const { query, groups, options, section, select, managed, version } = useSetting
         :key="section"
         :variant="section === 'trackers' ? 'tracker' : 'knowledge'"
       />
-      <SettingsHostsRemote v-else-if="section === 'remote'" />
-
-      <SettingsChatFrame v-else-if="section === 'chat'" />
 
       <SettingsSessionsFrame
         v-else-if="section === 'sessions'"

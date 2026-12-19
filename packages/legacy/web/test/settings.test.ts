@@ -17,8 +17,8 @@ describe('settings navigation', () => {
     const catalog = createSettings()
     const entries = catalog.allowed({ can: () => true })
     expect(entries.filter(item => item.group === 'you').map(item => item.key)).toEqual(['account', 'usage', 'users'])
-    expect(entries.filter(item => item.group === 'ai').at(-1)?.key).toBe('chat')
-    expect(catalog.allowed({ can: () => false }).filter(item => ['chat', 'users', 'server'].includes(item.key))).toEqual([])
+    expect(entries.filter(item => ['chat', 'remote'].includes(item.key))).toEqual([])
+    expect(catalog.allowed({ can: () => false }).filter(item => ['users', 'server'].includes(item.key))).toEqual([])
   })
 
   it('keeps active managed rules visible without granting access to other admin screens', () => {

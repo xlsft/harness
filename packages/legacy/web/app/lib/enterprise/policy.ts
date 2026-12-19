@@ -61,10 +61,6 @@ export function resolvePolicyRows(policy: ManagedPolicyView) {
   if (policy.pluginUiDisabled || policy.pluginUiNetworkDisabled) {
     add(tt('Plugin panes'), policy.pluginUiDisabled ? tt('Off.') : tt('No network.'))
   }
-  add(tt('Remote starts'), [
-    policy.remoteStartsDisabled && tt('Remote starts are off.'),
-    policy.chatAppsDisabled && tt('Chat apps are off.')
-  ].filter(Boolean).join(' '))
   if (policy.localModelsDisabled) add(tt('Local models'), tt('Not allowed.'))
   if (policy.restrictMcpServers) add(tt('MCP servers'), policy.allowedMcpServers.join(', ') || 'none')
   if (policy.deferBuiltinTools !== undefined) {

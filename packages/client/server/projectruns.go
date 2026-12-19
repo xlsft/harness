@@ -32,15 +32,13 @@ import (
 
 // Project runs (docs/design/coordinator.md): a coordinator session with a run record next to it, in
 // HARNESS_HOME/project-runs/<id>.json. The coordinator's task graph is the plan; workers are sessions started like
-// SessionStart ones (linked, the coordinator's mode and rules), here, in worktrees or on the user's hosts through the
-// relay. Limits are enforced here, not by the model: parallel workers, budget, the managed policy.
+// SessionStart ones (linked, the coordinator's mode and rules), here or in worktrees.
+// Limits are enforced here, not by the model: parallel workers, budget, the managed policy.
 
 const (
 	projectRunPrefix = "prun_"
 	// projectReportChars bounds a worker's report on record.
 	projectReportChars = 600
-	// projectPollEvery is how often remote workers are looked up in the server's inbox while some run.
-	projectPollEvery = 30 * time.Second
 	// projectGitTimeout bounds a merge.
 	projectGitTimeout = 2 * time.Minute
 	// Targets.
@@ -55,8 +53,6 @@ type projectRuns struct {
 	mu     sync.Mutex
 	loaded bool
 	byID   map[string]*agentv1.ProjectRun
-	// polling are the runs whose remote workers are being followed.
-	polling map[string]bool
 }
 
 func projectRunsDir() string { return filepath.Join(config.Home(), "project-runs") }
@@ -94,7 +90,7 @@ func (r *projectRuns) loadLocked() {
 	if r.loaded {
 		return
 	}
-	r.loaded, r.byID, r.polling = true, map[string]*agentv1.ProjectRun{}, map[string]bool{}
+	r.loaded, r.byID = true, map[string]*agentv1.ProjectRun{}
 	files, _ := filepath.Glob(filepath.Join(projectRunsDir(), projectRunPrefix+"*.json"))
 	for _, f := range files {
 		data, err := os.ReadFile(f)
@@ -381,40 +377,14 @@ func targetsText(ts []*agentv1.ProjectTarget) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// projectTargets lists where workers can run: here, a worktree (in a repository), and the user's hosts that accept new
-// sessions (always-on hosts).
+// projectTargets lists the local folder and worktree options.
 func (s *Server) projectTargets(ctx context.Context, run *agentv1.ProjectRun) []*agentv1.ProjectTarget {
 	out := []*agentv1.ProjectTarget{{Id: targetHere, Label: "the coordinator's folder", Available: true}}
 	wt := &agentv1.ProjectTarget{Id: targetWorktree, Label: "a new git worktree on this machine", Available: true}
 	if out, err := exec.CommandContext(ctx, "git", "-C", run.GetCwd(), "rev-parse", "--is-inside-work-tree").Output(); err != nil || strings.TrimSpace(string(out)) != "true" {
 		wt.Available, wt.Reason = false, "the folder is not a git repository"
 	}
-	out = append([]*agentv1.ProjectTarget{wt}, out...)
-	if s.Relay == nil {
-		return out
-	}
-	cctx, cancel := context.WithTimeout(ctx, sessionSyncTimeout)
-	defer cancel()
-	res, err := relayCall(cctx, s.Relay, relayv1connect.RelayServiceClient.ListHosts, &relayv1.ListHostsRequest{})
-	if err != nil {
-		return out
-	}
-	for _, h := range res.GetHosts() {
-		if s.DeviceID != "" && h.GetDeviceId() == s.DeviceID {
-			continue
-		}
-		t := &agentv1.ProjectTarget{Id: h.GetHostId(), Label: h.GetDeviceName(), Remote: true, Available: h.GetOnline() && h.GetDaemon()}
-		switch {
-		case !h.GetOnline():
-			t.Reason = "offline"
-		case !h.GetDaemon():
-			t.Reason = "does not accept new sessions (not an always-on host)"
-		default:
-			t.Label += " (folders under " + strings.Join(h.GetAllowedRoots(), ", ") + ")"
-		}
-		out = append(out, t)
-	}
-	return out
+	return append([]*agentv1.ProjectTarget{wt}, out...)
 }
 
 // ---- The coordinator's tools (tools.ProjectCoordinator on the live session) ----
@@ -505,13 +475,8 @@ func budgetReason(run *agentv1.ProjectRun) string {
 	return ""
 }
 
-// workerMode is the mode a worker gets: the coordinator's, never more; bypass never on another machine; a mode the
-// policy disables falls back to default.
-func workerMode(coord permissions.Mode, remote bool, st *settings.Settings) permissions.Mode {
-	m := coord
-	if remote && m == permissions.ModeBypassPermissions {
-		m = permissions.ModeDefault
-	}
+// workerMode applies the local policy to the coordinator's mode.
+func workerMode(m permissions.Mode, st *settings.Settings) permissions.Mode {
 	if st != nil {
 		for _, d := range st.Permissions.DisabledModes {
 			if string(m) == d {
@@ -559,6 +524,9 @@ func (ls *liveSession) ProjectWorkerStart(ctx context.Context, r tools.ProjectWo
 	target := r.Target
 	if target == "" {
 		target = targetWorktree
+	}
+	if target != targetWorktree && target != targetHere {
+		return "", errors.New("workers can only start here or in a local worktree")
 	}
 	// The limits, checked and the worker reserved under the run's lock, so two starts can't both take the last slot.
 	name := "w-" + strings.TrimPrefix(task.ID, "t") + "-" + uuid.NewString()[:4]
@@ -611,15 +579,7 @@ func (ls *liveSession) ProjectWorkerStart(ctx context.Context, r tools.ProjectWo
 	}
 	prompt := workerPrompt(runSnap, task, r.Prompt)
 	coordMode := ls.sess.Permissions.Mode()
-	var started *agentv1.ProjectWorker
-	switch target {
-	case targetWorktree, targetHere:
-		mode := workerMode(coordMode, false, ls.sess.Settings)
-		started, err = ls.startLocalWorker(ctx, task, prompt, target == targetWorktree, r.Model, mode)
-	default:
-		mode := workerMode(coordMode, true, ls.sess.Settings)
-		started, err = s.startRemoteWorker(ctx, runSnap, target, r.Cwd, r.Model, task, prompt, mode)
-	}
+	started, err := ls.startLocalWorker(ctx, task, prompt, target == targetWorktree, r.Model, workerMode(coordMode, ls.sess.Settings))
 	if err != nil {
 		dropWorker()
 		pending := tools.GraphPending
@@ -638,19 +598,11 @@ func (ls *liveSession) ProjectWorkerStart(ctx context.Context, r tools.ProjectWo
 	})
 	// It may have reported already, before it was on record.
 	s.syncWorkerFromInbox(started.GetSessionId())
-	if started.GetRemote() {
-		s.followRemoteWorkers(id)
-	}
 	out := fmt.Sprintf("Started worker %s for task %s (session %s, %s).", name, task.ID, started.GetSessionId(), target)
 	if started.GetBranch() != "" {
 		out += " It works on branch " + started.GetBranch() + "."
 	}
-	if started.GetRemote() {
-		out += " It runs on " + started.GetDeviceName() + "; ProjectStatus shows its state and report."
-	} else {
-		out += " Its report comes back to you when it ends a turn."
-	}
-	return out, nil
+	return out + " Its report comes back to you when it ends a turn.", nil
 }
 
 // startLocalWorker starts a linked session here (the SessionStart path) in the given mode.
@@ -661,40 +613,6 @@ func (ls *liveSession) startLocalWorker(ctx context.Context, task tools.GraphTas
 	}
 	host, _ := os.Hostname()
 	return &agentv1.ProjectWorker{SessionId: linked.ID, DeviceId: ls.srv.DeviceID, DeviceName: host, Branch: linked.WorktreeBranch, WorktreePath: linked.WorktreePath}, nil
-}
-
-// startRemoteWorker spawns a session on one of the user's hosts through the relay.
-func (s *Server) startRemoteWorker(ctx context.Context, run *agentv1.ProjectRun, hostID, cwd, model string, task tools.GraphTask, prompt string, mode permissions.Mode) (*agentv1.ProjectWorker, error) {
-	if s.Relay == nil {
-		return nil, fmt.Errorf("target %q: this client is not connected to the relay; use %q or %q", hostID, targetWorktree, targetHere)
-	}
-	var host *agentv1.ProjectTarget
-	for _, t := range s.projectTargets(ctx, run) {
-		if t.GetId() == hostID {
-			host = t
-		}
-	}
-	switch {
-	case host == nil || !host.GetRemote():
-		return nil, fmt.Errorf("unknown target %q: ProjectStatus lists the targets", hostID)
-	case !host.GetAvailable():
-		return nil, fmt.Errorf("host %s is %s", host.GetLabel(), host.GetReason())
-	}
-	if cwd == "" {
-		cwd = run.GetCwd()
-	}
-	create := &agentv1.CreateSessionRequest{Cwd: cwd, Model: model, PermissionMode: modeToProto(mode)}
-	first := &agentv1.SendUserMessageRequest{Uuid: uuid.NewString(), Content: pbconv.Blocks([]llm.ContentBlock{llm.TextBlock(prompt)})}
-	cctx, cancel := context.WithTimeout(ctx, 2*relayCommandTimeout)
-	defer cancel()
-	res, err := relayCall(cctx, s.Relay, relayv1connect.RelayServiceClient.SpawnSession, &relayv1.SpawnSessionRequest{HostId: hostID,
-		Spawn: &relayv1.SpawnSessionCommand{Create: create, InitialMessage: first, Worktree: true}, Options: commandOptions("spawn-" + run.GetId() + "-" + task.ID + "-" + first.Uuid)})
-	if err != nil {
-		return nil, relayError(err)
-	}
-	info := res.GetSession()
-	return &agentv1.ProjectWorker{SessionId: info.GetId(), Remote: true, DeviceId: info.GetDeviceId(), DeviceName: host.GetLabel(),
-		Branch: info.GetWorktree().GetBranch(), WorktreePath: info.GetWorktree().GetPath()}, nil
 }
 
 // ProjectWorkerMerge implements tools.ProjectCoordinator.
@@ -1047,37 +965,6 @@ func (s *Server) refreshRemoteWorkers(ctx context.Context, runID string) (active
 		s.closeWorkerTask(runID, w)
 	}
 	return active
-}
-
-// followRemoteWorkers polls the server's inbox for a run's remote workers until none of them works any more.
-func (s *Server) followRemoteWorkers(runID string) {
-	r := &s.runs
-	r.mu.Lock()
-	if r.polling[runID] {
-		r.mu.Unlock()
-		return
-	}
-	r.polling[runID] = true
-	r.mu.Unlock()
-	go func() {
-		defer func() {
-			r.mu.Lock()
-			delete(r.polling, runID)
-			r.mu.Unlock()
-		}()
-		t := time.NewTicker(projectPollEvery)
-		defer t.Stop()
-		for {
-			select {
-			case <-s.ctx.Done():
-				return
-			case <-t.C:
-			}
-			if s.refreshRemoteWorkers(s.ctx, runID) == 0 {
-				return
-			}
-		}
-	}()
 }
 
 // ---- RPCs ----

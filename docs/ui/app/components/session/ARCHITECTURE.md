@@ -24,10 +24,6 @@ Run `pnpm exec vitest run test/sessionOptions.test.ts test/sessionCreateMenus.te
 
 [useSidebarControls](../../../../../packages/legacy/web/app/composables/navigation/useSidebarControls.ts) binds the header to the sidebar's shared column and overlay state. On a narrow browser screen, Sessions opens the overlay. Desktop reserves room for window controls when the sidebar collapses. Exercise both layouts in `test/sidebarHeader.test.ts` and the slotted controls in `test/composerTools.test.ts`.
 
-## Remote prompt fields
-
-[Move](../../../../../packages/legacy/web/app/components/session/Move.vue) and [RemoteStart](../../../../../packages/legacy/web/app/components/session/create/RemoteStart.vue) bind their prompt to the plain [multiline control](../../../modules/ui/ARCHITECTURE.md). Each owner still decides when to send and which session or destination receives the text. Verify prompt submission in `test/remoteStart.test.ts`.
-
 ## Sidebar menus
 
 [Menu](../../../../../packages/legacy/web/app/components/session/Menu.vue) and [GroupMenu](../../../../../packages/legacy/web/app/components/session/GroupMenu.vue) share [useSidebarMenu](../../../../../packages/legacy/web/app/composables/session/useSidebarMenu.ts). Each view decides whether its row has local folder actions. The composable resolves the current path on click, closes the menu before dispatch and routes failures to the relevant row. Clipboard errors stay with [useCopyText](../../../../../packages/legacy/web/app/composables/platform/useCopyText.ts).
@@ -48,9 +44,8 @@ The central card and footer menu share [useSessionHost](../../../../../packages/
 | --- | --- | --- |
 | Local or continued here | Read attachments before creating the session. The store selects it. Clear the issue parameter after scheduling the link. | Send after navigation. A rejection restores the text in the new session and reports any need to attach files again. |
 | Always-on host or cloud | Normalize the repository, submit the work once and poll while queued or preparing. Await the session list before navigating. | The host takes the prompt with the work request. |
-| Another machine | [RemoteStart](../../../../../packages/legacy/web/app/components/session/create/RemoteStart.vue) supplies the started ID. A failed list refresh can recover on the next poll. | The remote start request already carries the message. |
 
-Exercise the ordering, query cleanup and different list failure policies in `test/sessionLaunch.test.ts`.
+Exercise the ordering and query cleanup in `test/sessionLaunch.test.ts`.
 
 A host poll belongs to the mounted draft and connection. Closing the form stops local checks. Only an explicit Cancel asks the host to cancel work. Late checks cannot clear a newer submission lock or navigate after a connection change. A local first message can still be sent after the session has replaced an initially empty screen.
 

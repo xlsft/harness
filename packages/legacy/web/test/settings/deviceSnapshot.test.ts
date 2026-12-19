@@ -15,14 +15,14 @@ function setup() {
 
 it('reads the active device snapshot and returns a detached copy', async () => {
   const { device, session, client } = setup()
-  await client.updateDeviceSettings({ allowRemoteStarts: true })
+  await client.updateDeviceSettings({ notifications: false })
   const read = vi.spyOn(client, 'getDeviceSettings')
   const settings = await device.getDeviceSettings()
   expect(read).toHaveBeenCalledOnce()
   expect(session.deviceSettingsLoaded).toBe(true)
   expect(settings).toEqual(session.deviceSettings)
-  settings.allowRemoteStarts = false
-  expect(session.deviceSettings.allowRemoteStarts).toBe(true)
+  settings.notifications = true
+  expect(session.deviceSettings.notifications).toBe(false)
   session.$dispose()
 })
 

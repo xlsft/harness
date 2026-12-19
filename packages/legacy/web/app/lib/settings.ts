@@ -74,10 +74,6 @@ export function createSettings() {
       keywords: 'always-on machine host daemon server container cloud remote capacity load workers team isolation'
     },
     {
-      key: 'remote', label: tt('Remote starts'), icon: 'relay', group: 'app',
-      keywords: 'remote starts start phone mobile dispatch machine slack telegram chat link account defaults relay bot always-on host'
-    },
-    {
       key: 'import', label: tt('Import'), icon: 'download', group: 'app',
       keywords: 'import bring claude code migrate memory skills agents commands output styles mcp sessions history'
     },
@@ -112,10 +108,6 @@ export function createSettings() {
     {
       key: 'ssh', label: tt('SSH hosts'), icon: 'terminal', group: 'ai',
       keywords: 'ssh hosts remote machine server tunnel known hosts key'
-    },
-    {
-      key: 'chat', label: tt('Chat apps'), icon: 'chat', group: 'ai', capability: 'policy.write',
-      keywords: 'slack telegram chat app integration bot token signing secret teams mention thread webhook polling botfather'
     },
     {
       key: 'roles', label: tt('Permissions'), icon: 'shield', group: 'server', web: true, capability: 'roles.read',

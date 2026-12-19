@@ -107,8 +107,6 @@ const (
 type deviceSettingsFile struct {
 	Theme         string `json:"theme,omitempty"`
 	Notifications *bool  `json:"notifications,omitempty"`
-	// AllowRemoteStarts: nil (the default) is off.
-	AllowRemoteStarts *bool `json:"allowRemoteStarts,omitempty"`
 	// ImageModel is the device-local image model (config.DeviceImageModel reads it for sessions).
 	ImageModel string `json:"imageModel,omitempty"`
 }
@@ -124,8 +122,7 @@ func readDeviceSettings() deviceSettingsFile {
 }
 
 func deviceSettingsProto(f deviceSettingsFile) *agentv1.DeviceSettings {
-	return &agentv1.DeviceSettings{Theme: f.Theme, Notifications: f.Notifications == nil || *f.Notifications, ImageModel: f.ImageModel,
-		AllowRemoteStarts: f.AllowRemoteStarts != nil && *f.AllowRemoteStarts}
+	return &agentv1.DeviceSettings{Theme: f.Theme, Notifications: f.Notifications == nil || *f.Notifications, ImageModel: f.ImageModel}
 }
 
 // updateDeviceSettings changes the given fields and tells the frontends watching this client's sessions.
@@ -134,16 +131,10 @@ func (s *Server) updateDeviceSettings(theme *string, notifications *bool, imageM
 	if len(imageModel) > 0 {
 		im = imageModel[0]
 	}
-	return s.updateDeviceSettingsFull(theme, notifications, im, nil)
-}
-
-// updateDeviceSettingsFull is updateDeviceSettings with the remote start switch, which only a frontend on this machine
-// changes (never the model, never a relay command).
-func (s *Server) updateDeviceSettingsFull(theme *string, notifications *bool, imageModel *string, remoteStarts *bool) (deviceSettingsFile, error) {
 	s.deviceMu.Lock()
 	f := readDeviceSettings()
-	if imageModel != nil {
-		id := strings.TrimSpace(*imageModel)
+	if im != nil {
+		id := strings.TrimSpace(*im)
 		if id != "" {
 			if _, _, err := s.localModels().ImageProvider(id); err != nil {
 				s.deviceMu.Unlock()
@@ -162,20 +153,10 @@ func (s *Server) updateDeviceSettingsFull(theme *string, notifications *bool, im
 	if notifications != nil {
 		f.Notifications = notifications
 	}
-	remoteChanged := false
-	if remoteStarts != nil {
-		was := f.AllowRemoteStarts != nil && *f.AllowRemoteStarts
-		remoteChanged = was != *remoteStarts
-		on := *remoteStarts
-		f.AllowRemoteStarts = &on
-	}
 	err := writeDeviceSettings(f)
 	s.deviceMu.Unlock()
 	if err != nil {
 		return f, err
-	}
-	if remoteChanged {
-		s.refreshRelayHost()
 	}
 	s.mu.Lock()
 	live := make([]*liveSession, 0, len(s.live))
@@ -209,10 +190,7 @@ func (s *Server) GetDeviceSettings(context.Context, *connect.Request[agentv1.Get
 }
 
 func (s *Server) UpdateDeviceSettings(ctx context.Context, req *connect.Request[agentv1.UpdateDeviceSettingsRequest]) (*connect.Response[agentv1.UpdateDeviceSettingsResponse], error) {
-	if req.Msg.AllowRemoteStarts != nil && isRelayOrigin(ctx) {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("remote starts are turned on or off only on the machine itself"))
-	}
-	f, err := s.updateDeviceSettingsFull(req.Msg.Theme, req.Msg.Notifications, req.Msg.ImageModel, req.Msg.AllowRemoteStarts)
+	f, err := s.updateDeviceSettings(req.Msg.Theme, req.Msg.Notifications, req.Msg.ImageModel)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}

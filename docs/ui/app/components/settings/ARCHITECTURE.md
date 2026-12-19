@@ -29,7 +29,7 @@ Run `pnpm exec vitest run test/settings` from the UI package.
 
 ## Shared fields and provider editors
 
-[SettingsToggle](../../../../../packages/legacy/web/modules/ui/components/layout/settings-toggle/SettingsToggle.vue) uses the row label as the switch's accessible name. The owner chooses where to store the value. [Screen reader mode](../../../../../packages/legacy/web/app/components/settings/appearance/Frame.vue) and [automatic reading](../../../../../packages/legacy/web/app/components/settings/speech/Kind.vue) stay in this browser. [Remote starts](../../../../../packages/legacy/web/app/components/settings/hosts/Remote.vue) changes the device snapshot and respects managed policy. A change to automatic reading never sends a provider update. See the [speech tests](../../../../../packages/legacy/web/test/settings/modelForms.test.ts) and [remote policy tests](../../../../../packages/legacy/web/test/settings/remoteFolders.test.ts).
+[SettingsToggle](../../../../../packages/legacy/web/modules/ui/components/layout/settings-toggle/SettingsToggle.vue) uses the row label as the switch's accessible name. The owner chooses where to store the value. [Screen reader mode](../../../../../packages/legacy/web/app/components/settings/appearance/Frame.vue) and [automatic reading](../../../../../packages/legacy/web/app/components/settings/speech/Kind.vue) stay in this browser. A change to automatic reading never sends a provider update. See the [speech tests](../../../../../packages/legacy/web/test/settings/modelForms.test.ts).
 
 Policy, LDAP and SSO bind multiline configuration to [UiTextarea](../../../modules/ui/ARCHITECTURE.md). The control supplies monospace text, focus treatment and vertical resizing. Keep line splitting, secret handling and request construction in the owning form. [Provider cards](models/ARCHITECTURE.md) give credentials and balance estimates separate editing lifetimes.
 
@@ -41,13 +41,9 @@ Policy, LDAP and SSO bind multiline configuration to [UiTextarea](../../../modul
 
 ## Device settings
 
-[Remote starts](../../../../../packages/legacy/web/app/components/settings/hosts/Remote.vue), [notifications](../../../../../packages/legacy/web/app/components/settings/sessions/Frame.vue), [local image selection](../../../../../packages/legacy/web/app/components/settings/models/Images.vue) and [appearance](../../../../../packages/legacy/web/app/composables/settings/useDeviceSettings.ts) share the [session store](../../../../../packages/legacy/web/app/stores/session.store.ts) snapshot. The [device store](../../../../../packages/legacy/web/app/stores/device.store.ts) preserves its read API by refreshing this snapshot and returning a separate copy. A read spanning a client replacement rejects.
+[Notifications](../../../../../packages/legacy/web/app/components/settings/sessions/Frame.vue), [local image selection](../../../../../packages/legacy/web/app/components/settings/models/Images.vue) and [appearance](../../../../../packages/legacy/web/app/composables/settings/useDeviceSettings.ts) share the [session store](../../../../../packages/legacy/web/app/stores/session.store.ts) snapshot. The [device store](../../../../../packages/legacy/web/app/stores/device.store.ts) preserves its read API by refreshing this snapshot and returning a separate copy. A read spanning a client replacement rejects.
 
-1. Opening Remote starts requests a refresh. Later device events update the mounted switch through the same snapshot.
-2. Managed policy can disable the switch while preserving the machine's stored choice.
-3. The switch writes only `allowRemoteStarts`. The store owns the result and the form reports a failure. Chat destinations and account identities retain their own loading and editing state.
-
-Run `pnpm exec vitest run test/settings/deviceSnapshot.test.ts test/settings/remoteFolders.test.ts test/settings/session.test.ts` from the UI package. Check snapshot replacement, policy masking and field presence.
+Run `pnpm exec vitest run test/settings/deviceSnapshot.test.ts test/settings/session.test.ts` from the UI package. Check snapshot replacement, policy masking and field presence.
 
 ## Provider connection forms
 

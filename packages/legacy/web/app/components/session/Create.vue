@@ -26,9 +26,7 @@ const worktreeDetail = computed<string>(() => {
 const environmentMenu = computed(() => ({
   agentHosts: hosts.value,
   current: host.value,
-  remote: !forkOf.value,
   onPick: pickHost,
-  onRemote: openRemote,
   onSsh: openSsh,
   onClose: closeMenu
 }))
@@ -36,27 +34,12 @@ const environmentMenu = computed(() => ({
 // What the client finds for the chosen folder. An agent's own commands are known once its session runs.
 const commands = useSlashMenu(() => engine.value ? null : { cwd: cwd.value }, () => text.value)
 
-// Start on a machine: the session runs on another of the user's machines (phone dispatch).
-const remoteOpen = ref(false)
 const connecting = ref<SshHost>()
 
 async function openSsh(selected: SshHost) {
   closeMenu()
   await nextTick()
   connecting.value = selected
-}
-
-// Opened from the environment menu: wait until the menu has closed and given focus back, or the dialog takes that as a
-// click outside and closes at once.
-function openRemote() {
-  closeMenu()
-  setTimeout(() => {
-    remoteOpen.value = true
-  }, 150)
-}
-async function startedRemote(id: string) {
-  remoteOpen.value = false
-  await launch.openRemote(id)
 }
 
 const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitespace-nowrap hover:bg-hover hover:text-toned'
@@ -391,19 +374,6 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
       :host="connecting"
       @close="connecting = undefined"
     />
-    <UiModal
-      :open="remoteOpen"
-      :label="tt('Start on a machine')"
-      class="max-h-full w-full max-w-md overflow-hidden bg-default"
-      data-settings-controls
-      @dismiss="remoteOpen = false"
-    >
-      <SessionCreateRemoteStart
-        @close="remoteOpen = false"
-        @started="startedRemote"
-      />
-    </UiModal>
-
     <EnvironmentDirectoryPicker
       v-model:open="browsing"
       :start="cwd"

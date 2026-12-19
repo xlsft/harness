@@ -51,14 +51,6 @@ it('opens a local session before sending and hands rejected text to its composer
   expect(add).toHaveBeenCalledWith(expect.objectContaining({ description: 'offline' }))
 })
 
-it('opens a remote machine session even if the list refresh failed', async () => {
-  const { launch } = setup()
-  session.refreshList.mockRejectedValueOnce(new Error('offline'))
-  await launch.openRemote('remote')
-  expect(session.refreshList).toHaveBeenCalledBefore(replace)
-  expect(replace).toHaveBeenCalledWith({ query: { session: 'remote', panes: 'files' } })
-})
-
 it('acknowledges a queued host session and clears the consumed issue query', async () => {
   vi.useFakeTimers()
   const { launch, text } = setup()
@@ -126,17 +118,6 @@ it('keeps the next attempt locked and visible after a cancelled host poll return
   expect(replace).not.toHaveBeenCalled()
   await launch.cancelWaiting()
   await second
-})
-
-it('does not navigate on a previous client after its list refresh resolves', async () => {
-  const { launch } = setup()
-  const list = Promise.withResolvers<undefined>()
-  session.refreshList.mockReturnValueOnce(list.promise)
-  const pending = launch.openRemote('previous')
-  connection.version++
-  list.resolve(undefined)
-  await pending
-  expect(replace).not.toHaveBeenCalled()
 })
 
 it('keeps the checkout draft when switching hosts and uses a branch for cloud-only work', async () => {

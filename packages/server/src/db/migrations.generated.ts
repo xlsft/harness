@@ -461,5 +461,18 @@ export const migrations: { id: string; statements: string[] }[] = [
     "statements": [
       "ALTER TABLE \"artifact_version\" ADD COLUMN \"session_id\" text;"
     ]
+  },
+  {
+    "id": "0031_retire_remote_starts",
+    "statements": [
+      "DROP TABLE \"chat_app\" CASCADE;",
+      "DROP TABLE \"chat_bot\" CASCADE;",
+      "DROP TABLE \"chat_button\" CASCADE;",
+      "DROP TABLE \"chat_delivery\" CASCADE;",
+      "DROP TABLE \"chat_identity\" CASCADE;",
+      "DROP TABLE \"chat_link_code\" CASCADE;",
+      "DROP TABLE \"chat_thread\" CASCADE;",
+      "ALTER TABLE \"relay_host\" DROP COLUMN \"remote_starts\";"
+    ]
   }
 ];

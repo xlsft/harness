@@ -40,8 +40,6 @@ func PolicyManaged(docs []*syncv1.Document) permissions.ManagedPolicy {
 			BlockedSkills    []string        `json:"blockedSkills"`
 			NoSkillSearch    bool            `json:"disableExternalSkillSearch"`
 			DeferTools       *bool           `json:"deferBuiltinTools"`
-			NoChatApps       bool            `json:"disableChatApps"`
-			NoRemoteStarts   bool            `json:"disableRemoteStarts"`
 			MinClient        string          `json:"minimumClientVersion"`
 			MaxClient        string          `json:"maximumClientVersion"`
 			ReleaseChannel   string          `json:"releaseChannel"`
@@ -76,8 +74,6 @@ func PolicyManaged(docs []*syncv1.Document) permissions.ManagedPolicy {
 			v := *raw.DeferTools
 			m.DeferBuiltinTools = &v
 		}
-		m.ChatAppsDisabled = m.ChatAppsDisabled || raw.NoChatApps
-		m.RemoteStartsDisabled = m.RemoteStartsDisabled || raw.NoRemoteStarts
 		// The strictest bounds win: the highest minimum, the lowest maximum. A bound that isn't a version is ignored.
 		if v := normVersion(raw.MinClient); v != "" {
 			if c, _ := selfupdate.Compare(v, m.MinClientVersion); m.MinClientVersion == "" || c > 0 {

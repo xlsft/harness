@@ -109,9 +109,6 @@ export function policyView(p: ManagedPolicyPb | undefined): ManagedPolicy {
     deferBuiltinTools: p?.deferBuiltinTools ?? null,
     pluginUiDisabled: p?.pluginUiDisabled ?? false,
     pluginUiNetworkDisabled: p?.pluginUiNetworkDisabled ?? false,
-    chatAppsDisabled: p?.chatAppsDisabled ?? false,
-    remoteStartsDisabled: p?.remoteStartsDisabled ?? false,
-    personalChatBotsDisabled: p?.personalChatBotsDisabled ?? false,
     minClientVersion: p?.minClientVersion ?? '',
     maxClientVersion: p?.maxClientVersion ?? '',
     releaseChannel: p?.releaseChannel || 'stable'

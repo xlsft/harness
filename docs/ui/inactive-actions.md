@@ -121,7 +121,7 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Socket creation failure** — Reject invalid socket construction immediately without exposing tickets. Retain the existing backoff for network interruptions. Covered by socketReconnect.test.ts.
 - [x] **Cloud checkout after a machine selection** — Clear the full-copy flag when Cloud hides the control. Covered by sessionLaunch.test.ts.
 - [x] **Removing a saved SSH host** — After name confirmation and successful deletion, the local service disconnects the active tunnel and the window reopens locally. Failures preserve the selection.
-- [x] **Browser context for one-time links** — SSO tests and Telegram use AppExternalLink on explicit click. Desktop uses the system browser and web preserves the current browser profile without sending the referrer.
+- [x] **Browser context for one-time links** — SSO tests use AppExternalLink on explicit click. Desktop uses the system browser and web preserves the current browser profile without sending the referrer.
 - [x] **Automatic compaction warning** — New chats capture the configured threshold. Resume uses the recorded value or the historical 95% default for legacy chats. Show actual usage without claiming a fixed threshold. Covered by compact_session_test.go.
 - [x] **Memory edits while disconnected** — Reject disconnected note operations and keep rejected edits open. Covered by settings/session.test.ts.
 - [x] **Installation after leaving a listing** — Notify on completion or failure without replacing a different listing. Ignore results from older connections.
@@ -144,7 +144,6 @@ Open a transcript with an [error-level notice](../../packages/legacy/web/app/lib
 - [x] **Plugin status colors** — Use the same status resolver in the list and detail. Both unreadable and modified installations are blocked, with separate labels and the existing red list tone. Covered by extensions.detail.test.ts.
 - [x] **Rewind before a tool starts** — The live Go server runs Rewind through Driver.Exclusive and Agent.Rewind rejects a busy turn. Keep the existing replay behavior for unpositioned tool owners. The checkpoint replay test covers partially started groups.
 - [x] **Generated passwords** — Serialize generation across user creation and resets. Require dismissing the current one-time credential before generating the next. Covered by userServer.test.ts.
-- [x] **Telegram editor** — Clear unsaved tokens on cancel and require a typed bot or team name before disconnecting personal and shared chat apps.
 - [x] **Attachment edits during export** — Keep edits and discard an outdated result after undo, text or drawing changes. Covered by attachmentEditor.test.ts.
 - [x] **Schedule removal and webhook rotation** — Require the schedule name for deletion and replacing the webhook. Warn that the previous address immediately stops working. Discard confirmations on connection changes.
 - [x] **Device decisions before session metadata** — Wait for an explicitly local session before accepting a device approval or refusal. Covered by transcriptDevice.test.ts.

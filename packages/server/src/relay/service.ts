@@ -34,16 +34,12 @@ import {
   type HostStateSchema,
   type OpenHostStreamResponseSchema,
   type PresenceSchema,
-  type SpawnSessionCommand,
   type SubscribeSessionResponseSchema,
 } from "../gen/harness/relay/v1/relay_pb.ts";
 import { AsyncQueue, Mutex } from "../lib/async.ts";
 import { ApiError } from "../lib/errors.ts";
 import { newId } from "../lib/ids.ts";
 import type { Principal } from "../services/devices.ts";
-import { record as recordAudit } from "../audit/log.ts";
-import { ListRecentFoldersRequestSchema, type RecentFolder } from "../gen/harness/agent/v1/agent_pb.ts";
-import { serverPolicyFor } from "../services/managed-policy.ts";
 import { relayBus, type HostFeedItem, type SessionFeedItem } from "./bus.ts";
 import { foldInbox, type InboxUpdate } from "./inbox.ts";
 
@@ -86,7 +82,6 @@ function envMs(name: string, def: number): number {
 export const heartbeatMs = () => Math.min(envMs("HARNESS_RELAY_HEARTBEAT_MS", 20_000), 20_000);
 /** How long held calls (wait_for_ack, permission answers, queries) wait for the host ack. */
 const ackWaitMs = () => envMs("HARNESS_RELAY_ACK_WAIT_MS", 10_000);
-const spawnWaitMs = () => envMs("HARNESS_RELAY_SPAWN_WAIT_MS", 30_000);
 
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 const unb64 = (s: string) => new Uint8Array(Buffer.from(s, "base64"));
@@ -156,13 +151,6 @@ async function requireOwnHost(p: Principal, hostId: string): Promise<HostRow> {
   return row;
 }
 
-/** A host of the caller's user (viewer side); NOT_FOUND for anyone else's. */
-async function requireUserHost(p: Principal, hostId: string): Promise<HostRow> {
-  const [row] = await getDb().select().from(schema.relayHost).where(eq(schema.relayHost.id, hostId));
-  if (!row || row.userId !== p.user.id) throw new ApiError("not_found", `Host ${hostId} not found`);
-  return row;
-}
-
 /** A session of the caller's user; NOT_FOUND for unknown sessions and other users' sessions alike. */
 async function requireUserSession(p: Principal, sessionId: string): Promise<SessionRow> {
   if (!sessionId) throw new ApiError("invalid_request", "session_id is required");
@@ -212,7 +200,6 @@ export interface RegisterHostInput {
   allowedRoots: string[];
   tunnels: boolean;
   pty: boolean;
-  remoteStarts?: boolean;
 }
 
 export async function registerHost(p: Principal, input: RegisterHostInput): Promise<{ hostId: string; heartbeatIntervalSeconds: number }> {
@@ -227,7 +214,6 @@ export async function registerHost(p: Principal, input: RegisterHostInput): Prom
     allowedRoots: roots,
     tunnels: input.tunnels,
     pty: input.pty,
-    remoteStarts: !!input.remoteStarts,
     lastSeenAt: now,
   };
   const db = getDb();
@@ -239,7 +225,7 @@ export async function registerHost(p: Principal, input: RegisterHostInput): Prom
   return { hostId: row!.id, heartbeatIntervalSeconds: Math.max(1, Math.round(heartbeatMs() / 1000)) };
 }
 
-/** Unacked, unexpired commands for a host: its host-level commands and those of the sessions it owns. */
+/** Unacked, unexpired commands for a host: commands for the sessions it owns. */
 async function pendingCommandsForHost(hostId: string): Promise<CommandRow[]> {
   const db = getDb();
   const owned = db
@@ -259,7 +245,6 @@ async function pendingCommandsForHost(hostId: string): Promise<CommandRow[]> {
         eq(schema.relayCommand.state, "queued"),
         gt(schema.relayCommand.expiresAt, new Date()),
         or(
-          and(eq(schema.relayCommand.hostId, hostId), eq(schema.relayCommand.sessionId, "")),
           inArray(schema.relayCommand.sessionId, owned),
           and(eq(schema.relayCommand.kind, "deliverAutoFixJob"), inArray(schema.relayCommand.sessionId, closed)),
         ),
@@ -276,7 +261,7 @@ async function pendingCommandsForSession(sessionId: string): Promise<CommandRow[
     .orderBy(asc(schema.relayCommand.ord));
 }
 
-/** The wire form of a stored command, routed to `epoch` (0 for host-level commands). */
+/** The wire form of a stored command, routed to `epoch`. */
 function commandForDelivery(row: CommandRow, epoch: number): Command {
   const c = decodeCommand(row.command);
   c.epoch = BigInt(epoch);
@@ -316,7 +301,7 @@ export async function* openHostStream(p: Principal, hostId: string, signal: Abor
       .where(and(eq(schema.relaySession.hostId, hostId), eq(schema.relaySession.active, true)));
     for (const s of owned) epochs.set(s.id, s.epoch);
     for (const row of await pendingCommandsForHost(hostId)) {
-      const cmd = commandForDelivery(row, row.sessionId ? (epochs.get(row.sessionId) ?? 0) : 0);
+      const cmd = commandForDelivery(row, epochs.get(row.sessionId) ?? 0);
       sent.add(`${cmd.commandId}/${cmd.epoch}`);
       yield { event: { case: "command", value: cmd } };
     }
@@ -542,12 +527,8 @@ export async function ackCommands(p: Principal, hostId: string, acks: CommandAck
     if (!ack.commandId) continue;
     const [row] = await db.select().from(schema.relayCommand).where(eq(schema.relayCommand.id, ack.commandId));
     if (!row || row.userId !== p.user.id || row.state !== "queued") continue;
-    if (row.sessionId) {
-      const [s] = await db.select({ hostId: schema.relaySession.hostId }).from(schema.relaySession).where(eq(schema.relaySession.id, row.sessionId));
-      if (s?.hostId !== hostId) continue;
-    } else if (row.hostId !== hostId) {
-      continue;
-    }
+    const [s] = await db.select({ hostId: schema.relaySession.hostId }).from(schema.relaySession).where(eq(schema.relaySession.id, row.sessionId));
+    if (s?.hostId !== hostId) continue;
     const updated = await db
       .update(schema.relayCommand)
       .set({ state: "acked", ack: b64(toBinary(CommandAckSchema, ack)), ackedAt: new Date() })
@@ -607,7 +588,7 @@ export async function queueServerCommand(userId: string, sessionId: string, payl
     return "queued";
   }
   const p = { user: { id: userId } } as Principal;
-  await enqueue(p, { session }, payload, create(CommandOptionsSchema, { idempotencyKey: key }), ttlS * 1000, "server");
+  await enqueue(p, session, payload, create(CommandOptionsSchema, { idempotencyKey: key }), ttlS * 1000, "server");
   return "queued";
 }
 
@@ -703,7 +684,6 @@ export async function listHosts(p: Principal): Promise<Init<typeof HostSchema>[]
       allowedRoots: Array.isArray(h.allowedRoots) ? (h.allowedRoots as string[]) : [],
       tunnels: h.tunnels,
       pty: h.pty,
-      remoteStarts: h.remoteStarts,
       sessions: own.map((s) => {
         const info = sessionInfoOf(s);
         info.status = online ? (s.status as SessionStatus) || info.status : SessionStatus.WAITING_FOR_CONNECTION;
@@ -898,9 +878,6 @@ function checkPayload(payload: CommandPayload): void {
   if (payload.case === "setPermissionMode" && payload.value.mode === PermissionMode.BYPASS_PERMISSIONS) {
     throw new ApiError("permission", "bypassPermissions cannot be enabled remotely");
   }
-  if (payload.case === "spawnSession" && payload.value.create?.permissionMode === PermissionMode.BYPASS_PERMISSIONS) {
-    throw new ApiError("permission", "bypassPermissions cannot be enabled remotely");
-  }
 }
 
 /** Waits for the ack of a command until `deadline` (ms epoch). */
@@ -920,14 +897,7 @@ async function waitForAck(commandId: string, deadline: number): Promise<CommandA
   }
 }
 
-interface EnqueueTarget {
-  /** Session commands: routed to the session's current owner. */
-  session?: SessionRow;
-  /** Host-level commands (spawn). */
-  hostId?: string;
-}
-
-async function enqueue(p: Principal, target: EnqueueTarget, payload: CommandPayload, opts: CommandOptions | undefined, ttlMs: number, frontend: string): Promise<{ row: CommandRow; fresh: boolean }> {
+async function enqueue(p: Principal, session: SessionRow, payload: CommandPayload, opts: CommandOptions | undefined, ttlMs: number, frontend: string): Promise<{ row: CommandRow; fresh: boolean }> {
   const db = getDb();
   const key = opts?.idempotencyKey || null;
   if (key) {
@@ -937,7 +907,7 @@ async function enqueue(p: Principal, target: EnqueueTarget, payload: CommandPayl
   const now = new Date();
   const expires = new Date(now.getTime() + ttlMs);
   const id = newId("cmd");
-  const sessionId = target.session?.id ?? "";
+  const sessionId = session.id;
   const cmd = create(CommandSchema, {
     commandId: id,
     sessionId,
@@ -953,7 +923,7 @@ async function enqueue(p: Principal, target: EnqueueTarget, payload: CommandPayl
     .values({
       id,
       userId: p.user.id,
-      hostId: target.hostId ?? "",
+      hostId: "",
       sessionId,
       kind: payload.case ?? "",
       command: encodeCommand(cmd),
@@ -970,11 +940,7 @@ async function enqueue(p: Principal, target: EnqueueTarget, payload: CommandPayl
     return { row: existing, fresh: false };
   }
   const row = inserted[0]!;
-  if (target.session) {
-    relayBus().publishHost(target.session.hostId, { kind: "command", command: commandForDelivery(row, target.session.epoch) });
-  } else if (target.hostId) {
-    relayBus().publishHost(target.hostId, { kind: "command", command: commandForDelivery(row, 0) });
-  }
+  relayBus().publishHost(session.hostId, { kind: "command", command: commandForDelivery(row, session.epoch) });
   return { row, fresh: true };
 }
 
@@ -1008,7 +974,7 @@ export async function sendSessionCommand(
   if (!session.active && !cloud) throw new ApiError("failed_precondition", `Session ${session.id} is no longer remote-controllable`);
   // Query results are only useful to the waiting caller: they expire with the wait.
   const ttlMs = hold === "query" ? ackWaitMs() : (payload.case === "deliverSessionNote" ? SESSION_NOTE_TTL_S : ttlSeconds(opts)) * 1000;
-  const { row } = await enqueue(p, { session }, payload, opts, ttlMs, frontend);
+  const { row } = await enqueue(p, session, payload, opts, ttlMs, frontend);
   const wait = hold === "optional" ? opts?.waitForAck : true;
   return outcomeOf(row, wait ? Date.now() + ackWaitMs() : undefined);
 }
@@ -1032,108 +998,8 @@ export function commandResult(o: CommandOutcome): Init<typeof CommandResultSchem
   return { commandId: o.commandId, delivery: o.delivery, ack: o.ack };
 }
 
-/** Whether `dir` lies inside `root` (both absolute; POSIX or Windows style). */
-export function isUnderRoot(dir: string, root: string): boolean {
-  const lib = /^[a-zA-Z]:[\\/]|^\\\\/.test(root) ? win32 : posix;
-  const rel = lib.relative(lib.resolve(root), lib.resolve(dir));
-  return rel === "" || (!rel.startsWith("..") && !lib.isAbsolute(rel));
-}
-
 function isAbsolutePath(p: string): boolean {
   return posix.isAbsolute(p) || win32.isAbsolute(p);
-}
-
-/** Who asked for a remote start, for the audit log. */
-export interface SpawnOrigin {
-  /** "web", "mobile", "slack", ... */
-  frontend: string;
-  ip?: string;
-}
-
-async function auditSpawn(p: Principal, host: HostRow, cwd: string, origin: SpawnOrigin, outcome: "success" | "failure", extra: Record<string, unknown>): Promise<void> {
-  await recordAudit({
-    action: "relay.remote_start",
-    outcome,
-    actor: { id: p.user.id, label: p.user.email, ip: origin.ip },
-    target: { type: "device", id: host.deviceId, label: await deviceName(host.deviceId) },
-    details: { host_id: host.id, folder: cwd, frontend: origin.frontend, daemon: host.daemon, ...extra },
-  });
-}
-
-/** Refuses remote starts the organization's policy turns off. */
-export async function requireRemoteStartsAllowed(p: Principal): Promise<void> {
-  const policy = await serverPolicyFor({ role: p.user.role ?? "user" });
-  if (policy.remoteStartsDisabled) throw new ApiError("permission", "Your organization's policy turned remote starts off");
-}
-
-/**
- * SpawnSession (a remote start): daemon hosts under an allowed root, or hosts that take remote starts (the host checks the
- * folder is one of its recent ones); held until the host created the session. Every attempt on an existing host is audited.
- */
-export async function spawnSession(
-  p: Principal,
-  hostId: string,
-  spawn: SpawnSessionCommand | undefined,
-  opts: CommandOptions | undefined,
-  frontend: string,
-  origin?: Partial<SpawnOrigin>,
-): Promise<SessionInfo> {
-  if (!spawn?.create) throw new ApiError("invalid_request", "spawn.create is required");
-  const payload: CommandPayload = { case: "spawnSession", value: spawn };
-  checkPayload(payload);
-  const host = await requireUserHost(p, hostId);
-  const cwd = spawn.create.cwd;
-  const who: SpawnOrigin = { frontend: origin?.frontend || opts?.frontend || frontend, ip: origin?.ip };
-  try {
-    await requireRemoteStartsAllowed(p);
-    if (!host.daemon && !host.remoteStarts) throw new ApiError("failed_precondition", "This machine does not take remote starts (turn them on in its settings)");
-    if (!cwd || !isAbsolutePath(cwd)) throw new ApiError("invalid_request", "spawn.create.cwd must be an absolute path");
-    if (!host.remoteStarts) {
-      const roots = Array.isArray(host.allowedRoots) ? (host.allowedRoots as string[]) : [];
-      if (!roots.some((r) => isUnderRoot(cwd, r))) throw new ApiError("permission", `${cwd} is not under an allowed root of this host`);
-    }
-    if (!isOnline(host)) throw new ApiError("overloaded", "The host is offline");
-    const wait = spawnWaitMs();
-    const { row } = await enqueue(p, { hostId }, payload, opts, wait, frontend);
-    const r = await outcomeOf(row, Date.now() + wait);
-    if (r.delivery !== DeliveryState.ACKED || !r.ack) throw new ApiError("overloaded", "The host did not create the session in time");
-    throwOnFailedAck(r.ack);
-    if (r.ack.result.case !== "spawnSession" || !r.ack.result.value.session) throw new ApiError("internal", "The host acked without a session");
-    const session = r.ack.result.value.session;
-    await auditSpawn(p, host, cwd, who, "success", { session_id: session.id });
-    return session;
-  } catch (err) {
-    await auditSpawn(p, host, cwd, who, "failure", { error: err instanceof ApiError ? err.message : String(err) });
-    throw err;
-  }
-}
-
-/** The recent folders of a host that takes remote starts, asked live (a host-level query command). */
-export async function listHostFolders(p: Principal, hostId: string, limit: number, frontend: string): Promise<RecentFolder[]> {
-  const host = await requireUserHost(p, hostId);
-  await requireRemoteStartsAllowed(p);
-  if (!host.remoteStarts) throw new ApiError("failed_precondition", "This machine does not take remote starts");
-  if (!isOnline(host)) throw new ApiError("overloaded", "The host is offline");
-  const payload: CommandPayload = { case: "listRecentFolders", value: create(ListRecentFoldersRequestSchema, { limit: Math.max(0, Math.min(limit, 200)) }) };
-  const wait = ackWaitMs();
-  const { row } = await enqueue(p, { hostId }, payload, undefined, wait, frontend);
-  const r = await outcomeOf(row, Date.now() + wait);
-  if (r.delivery !== DeliveryState.ACKED || !r.ack) throw new ApiError("overloaded", "The host did not answer in time (offline or busy)");
-  throwOnFailedAck(r.ack);
-  if (r.ack.result.case !== "listRecentFolders") throw new ApiError("internal", "The host acked without folders");
-  return r.ack.result.value.folders;
-}
-
-/** Online hosts of the user that take remote starts (daemon hosts included), most recently seen first. */
-export async function remoteStartHosts(userId: string): Promise<(HostRow & { name: string })[]> {
-  const db = getDb();
-  const hosts = await db.select().from(schema.relayHost).where(eq(schema.relayHost.userId, userId));
-  const now = Date.now();
-  const out: (HostRow & { name: string })[] = [];
-  for (const h of hosts) {
-    if ((h.remoteStarts || h.daemon) && isOnline(h, now)) out.push({ ...h, name: await deviceName(h.deviceId) });
-  }
-  return out.sort((a, b) => b.lastSeenAt.getTime() - a.lastSeenAt.getTime());
 }
 
 /** Whether a session's machine is up: false for a session no machine mirrors, or one whose machine went away. */

@@ -237,9 +237,6 @@ it('keeps organization switches in their original sections and submits each inde
     ['Allow skipping permission checks in the cloud', 'cloudBypassPermissionsAllowed'],
     ['Turn off external skill search', 'externalSkillSearchDisabled'],
     ['Turn off plugin panes', 'pluginUiDisabled'],
-    ['Turn off remote starts', 'remoteStartsDisabled'],
-    ['Turn off chat apps', 'chatAppsDisabled'],
-    ['Turn off personal chat bots', 'personalChatBotsDisabled'],
     ['Keep plugin panes offline', 'pluginUiNetworkDisabled']
   ] as const
   const expected = { ...policy }

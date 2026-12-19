@@ -47,7 +47,6 @@ import { ConnectLimitsApi } from '~/lib/limits/connect'
 import { ConnectPluginsApi } from '~/lib/plugins/connect'
 import { ConnectLibraryApi } from '~/lib/library/connect'
 import { ConnectIssuesApi } from '~/lib/issues/connect'
-import { ConnectRemoteApi } from '~/lib/remote/connect'
 import { ConnectBrowserApi } from '~/lib/browser/connect'
 
 const EFFORT_NAME: Partial<Record<Effort, EffortName>> = {
@@ -61,11 +60,10 @@ const EFFORT_NAME: Partial<Record<Effort, EffortName>> = {
 function preferencesVM(p: UserPreferences_pb | undefined): UserPreferences {
   const b = p?.sandbox
   const m = p?.managedPolicy
-  return { autoMemoryEnabled: p?.autoMemoryEnabled ?? true, managedPolicy: { active: m?.active ?? false, allowRules: m?.allowRules ?? [], askRules: m?.askRules ?? [], denyRules: m?.denyRules ?? [], managedRulesOnly: m?.managedRulesOnly ?? false, sandboxRequired: m?.sandboxRequired ?? false, sandboxOutsideRefused: m?.sandboxOutsideRefused ?? false, disabledModes: m?.disabledModes ?? [], restrictProviders: m?.restrictProviders ?? false, allowedProviders: m?.allowedProviders ?? [], personalProvidersDisabled: m?.personalProvidersDisabled ?? false, restrictMcpServers: m?.restrictMcpServers ?? false, allowedMcpServers: m?.allowedMcpServers ?? [], localModelsDisabled: m?.localModelsDisabled ?? false, restrictSkills: m?.restrictSkills ?? false, allowedSkills: m?.allowedSkills ?? [], blockedSkills: m?.blockedSkills ?? [], externalSkillSearchDisabled: m?.externalSkillSearchDisabled ?? false, minClientVersion: m?.minClientVersion ?? '', maxClientVersion: m?.maxClientVersion ?? '', releaseChannel: m?.releaseChannel || 'stable', deferBuiltinTools: m?.deferBuiltinTools, pluginUiDisabled: m?.pluginUiDisabled ?? false, pluginUiNetworkDisabled: m?.pluginUiNetworkDisabled ?? false, chatAppsDisabled: m?.chatAppsDisabled ?? false, remoteStartsDisabled: m?.remoteStartsDisabled ?? false }, compactIdleSessions: p?.compactIdleSessions ?? true, contribution: p?.contribution ?? true, autoCompactPct: p?.autoCompactPct || 95, deferBuiltinTools: p?.deferBuiltinTools ?? true, prMonitorWakesPerHour: p?.prMonitorWakesPerHour || 30, subagentMaxDepth: p?.subagentMaxDepth || 2, subagentMaxRunning: p?.subagentMaxRunning || 8, workflowMaxAgents: p?.workflowMaxAgents || 30, lspEnabled: p?.lspEnabled ?? true, lspDiagnostics: p?.lspDiagnostics ?? true, lspDiagnosticsStartServer: p?.lspDiagnosticsStartServer ?? false, ideDiffs: p?.ideDiffs ?? true, ideReviewAllEdits: p?.ideReviewAllEdits ?? false,
+  return { autoMemoryEnabled: p?.autoMemoryEnabled ?? true, managedPolicy: { active: m?.active ?? false, allowRules: m?.allowRules ?? [], askRules: m?.askRules ?? [], denyRules: m?.denyRules ?? [], managedRulesOnly: m?.managedRulesOnly ?? false, sandboxRequired: m?.sandboxRequired ?? false, sandboxOutsideRefused: m?.sandboxOutsideRefused ?? false, disabledModes: m?.disabledModes ?? [], restrictProviders: m?.restrictProviders ?? false, allowedProviders: m?.allowedProviders ?? [], personalProvidersDisabled: m?.personalProvidersDisabled ?? false, restrictMcpServers: m?.restrictMcpServers ?? false, allowedMcpServers: m?.allowedMcpServers ?? [], localModelsDisabled: m?.localModelsDisabled ?? false, restrictSkills: m?.restrictSkills ?? false, allowedSkills: m?.allowedSkills ?? [], blockedSkills: m?.blockedSkills ?? [], externalSkillSearchDisabled: m?.externalSkillSearchDisabled ?? false, minClientVersion: m?.minClientVersion ?? '', maxClientVersion: m?.maxClientVersion ?? '', releaseChannel: m?.releaseChannel || 'stable', deferBuiltinTools: m?.deferBuiltinTools, pluginUiDisabled: m?.pluginUiDisabled ?? false, pluginUiNetworkDisabled: m?.pluginUiNetworkDisabled ?? false }, compactIdleSessions: p?.compactIdleSessions ?? true, contribution: p?.contribution ?? true, autoCompactPct: p?.autoCompactPct || 95, deferBuiltinTools: p?.deferBuiltinTools ?? true, prMonitorWakesPerHour: p?.prMonitorWakesPerHour || 30, subagentMaxDepth: p?.subagentMaxDepth || 2, subagentMaxRunning: p?.subagentMaxRunning || 8, workflowMaxAgents: p?.workflowMaxAgents || 30, lspEnabled: p?.lspEnabled ?? true, lspDiagnostics: p?.lspDiagnostics ?? true, lspDiagnosticsStartServer: p?.lspDiagnosticsStartServer ?? false, ideDiffs: p?.ideDiffs ?? true, ideReviewAllEdits: p?.ideReviewAllEdits ?? false,
     sandbox: { enabled: b?.enabled ?? true, allowedWritePaths: b?.allowedWritePaths ?? [], allowedHosts: b?.allowedHosts ?? [], allowLocalhost: b?.allowLocalhost ?? true, autoAllowBash: b?.autoAllowBash ?? false, outsideWithoutPrompt: b?.outsideWithoutPrompt ?? false },
     hooksEnabled: p?.hooksEnabled ?? true, schedulesEnabled: p?.schedulesEnabled ?? true, goalMaxTurns: p?.goalMaxTurns || 20, bestOfNParallel: p?.bestOfNParallel ?? 0, bestOfNBudgetUsd: p?.bestOfNBudgetUsd ?? 0,
-    modelTuning: { speedTier: p?.modelTuning?.speedTier ?? '', cacheTtl: p?.modelTuning?.cacheTtl ?? '', advisorModel: p?.modelTuning?.advisorModel ?? '' }, imageModel: p?.imageModel ?? '',
-    chatDefaults: { deviceId: p?.chatDefaults?.deviceId ?? '', folder: p?.chatDefaults?.folder ?? '', mode: p?.chatDefaults?.permissionMode ?? '', agentHostId: p?.chatDefaults?.agentHostId ?? '', repositoryKey: p?.chatDefaults?.repositoryKey ?? '' } }
+    modelTuning: { speedTier: p?.modelTuning?.speedTier ?? '', cacheTtl: p?.modelTuning?.cacheTtl ?? '', advisorModel: p?.modelTuning?.advisorModel ?? '' }, imageModel: p?.imageModel ?? '' }
 }
 
 const CONFIGURED_HOOK_STATUS: Partial<Record<ConfiguredHook_Status, ConfiguredHookVM['status']>> = {
@@ -124,7 +122,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     this.pluginsApi = new ConnectPluginsApi(transport)
     this.libraryApi = new ConnectLibraryApi(transport, baseUrl)
     this.issuesApi = new ConnectIssuesApi(transport)
-    this.remoteApi = new ConnectRemoteApi(transport)
     this.browserApi = new ConnectBrowserApi(transport, baseUrl)
   }
 
@@ -364,12 +361,12 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
 
   async getDeviceSettings(): Promise<DeviceSettings> {
     const res = await this.client.getDeviceSettings({})
-    return { theme: res.settings?.theme ?? '', notifications: res.settings?.notifications ?? true, imageModel: res.settings?.imageModel ?? '', allowRemoteStarts: res.settings?.allowRemoteStarts ?? false }
+    return { theme: res.settings?.theme ?? '', notifications: res.settings?.notifications ?? true, imageModel: res.settings?.imageModel ?? '' }
   }
 
   async updateDeviceSettings(patch: Partial<DeviceSettings>): Promise<DeviceSettings> {
-    const res = await this.client.updateDeviceSettings({ theme: patch.theme, notifications: patch.notifications, imageModel: patch.imageModel, allowRemoteStarts: patch.allowRemoteStarts })
-    return { theme: res.settings?.theme ?? '', notifications: res.settings?.notifications ?? true, imageModel: res.settings?.imageModel ?? '', allowRemoteStarts: res.settings?.allowRemoteStarts ?? false }
+    const res = await this.client.updateDeviceSettings({ theme: patch.theme, notifications: patch.notifications, imageModel: patch.imageModel })
+    return { theme: res.settings?.theme ?? '', notifications: res.settings?.notifications ?? true, imageModel: res.settings?.imageModel ?? '' }
   }
 
   async setSessionRelay(sessionId: string, enabled: boolean) {
@@ -405,7 +402,7 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
   }
 
   async updateUserPreferences(patch: Partial<UserPreferences>): Promise<UserPreferences> {
-    const res = await this.client.updateUserPreferences({ autoMemoryEnabled: patch.autoMemoryEnabled, compactIdleSessions: patch.compactIdleSessions, contribution: patch.contribution, autoCompactPct: patch.autoCompactPct, deferBuiltinTools: patch.deferBuiltinTools, prMonitorWakesPerHour: patch.prMonitorWakesPerHour, subagentMaxDepth: patch.subagentMaxDepth, subagentMaxRunning: patch.subagentMaxRunning, workflowMaxAgents: patch.workflowMaxAgents, lspEnabled: patch.lspEnabled, lspDiagnostics: patch.lspDiagnostics, lspDiagnosticsStartServer: patch.lspDiagnosticsStartServer, ideDiffs: patch.ideDiffs, ideReviewAllEdits: patch.ideReviewAllEdits, sandbox: patch.sandbox, hooksEnabled: patch.hooksEnabled, schedulesEnabled: patch.schedulesEnabled, goalMaxTurns: patch.goalMaxTurns, bestOfNParallel: patch.bestOfNParallel, bestOfNBudgetUsd: patch.bestOfNBudgetUsd, modelTuning: patch.modelTuning && { speedTier: patch.modelTuning.speedTier, cacheTtl: patch.modelTuning.cacheTtl, advisorModel: patch.modelTuning.advisorModel }, imageModel: patch.imageModel, chatDefaults: patch.chatDefaults && { deviceId: patch.chatDefaults.deviceId, folder: patch.chatDefaults.folder, permissionMode: patch.chatDefaults.mode, agentHostId: patch.chatDefaults.agentHostId ?? '', repositoryKey: patch.chatDefaults.repositoryKey ?? '' } })
+    const res = await this.client.updateUserPreferences({ autoMemoryEnabled: patch.autoMemoryEnabled, compactIdleSessions: patch.compactIdleSessions, contribution: patch.contribution, autoCompactPct: patch.autoCompactPct, deferBuiltinTools: patch.deferBuiltinTools, prMonitorWakesPerHour: patch.prMonitorWakesPerHour, subagentMaxDepth: patch.subagentMaxDepth, subagentMaxRunning: patch.subagentMaxRunning, workflowMaxAgents: patch.workflowMaxAgents, lspEnabled: patch.lspEnabled, lspDiagnostics: patch.lspDiagnostics, lspDiagnosticsStartServer: patch.lspDiagnosticsStartServer, ideDiffs: patch.ideDiffs, ideReviewAllEdits: patch.ideReviewAllEdits, sandbox: patch.sandbox, hooksEnabled: patch.hooksEnabled, schedulesEnabled: patch.schedulesEnabled, goalMaxTurns: patch.goalMaxTurns, bestOfNParallel: patch.bestOfNParallel, bestOfNBudgetUsd: patch.bestOfNBudgetUsd, modelTuning: patch.modelTuning && { speedTier: patch.modelTuning.speedTier, cacheTtl: patch.modelTuning.cacheTtl, advisorModel: patch.modelTuning.advisorModel }, imageModel: patch.imageModel })
     return preferencesVM(res.preferences)
   }
 
@@ -528,11 +525,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
 
   library() {
     return this.libraryApi
-  }
-
-  private remoteApi!: ConnectRemoteApi
-  remote() {
-    return this.remoteApi
   }
 }
 

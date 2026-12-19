@@ -20,7 +20,6 @@ import { MockHostsApi, registerHosts } from '~~/test/fixtures/settings/hosts'
 import type { DoctorCheckVM, DoctorReport } from '~/lib/doctor'
 import { registerSsh } from '~~/test/fixtures/settings/ssh'
 import { registerVcs } from '~~/test/fixtures/settings/vcs'
-import { MockRemoteApi, registerRemote } from '~~/test/fixtures/settings/remote'
 import { SlashCommandResult_Action } from '~/gen/harness/agent/v1/slash_commands_pb'
 import type { SlashCatalog, SlashTarget } from '~/lib/session/slashCommands'
 import { mockSlashCatalog } from '~~/test/fixtures/session/slash'
@@ -201,7 +200,6 @@ export class MockTransport implements SessionTransport {
     registerSpeech(router, () => this.speech())
     registerPlugins(router, () => this.plugins())
     registerProviders(router, () => this.providers())
-    registerRemote(router, () => this.remote())
     registerHosts(router, () => this.hosts())
     registerEnterprise(router, () => this.enterprise())
     registerIssues(router, () => this.issues())
@@ -250,9 +248,9 @@ export class MockTransport implements SessionTransport {
   private disabledSkills = new Set<string>()
   // Message tokens per session for the context breakdown (a compaction shrinks them).
   private messageTokens = new Map<string, number>()
-  private preferences: UserPreferences = { autoMemoryEnabled: true, compactIdleSessions: true, contribution: true, autoCompactPct: 95, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox: { enabled: true, allowedWritePaths: [], allowedHosts: [], allowLocalhost: true, autoAllowBash: false, outsideWithoutPrompt: false }, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' }, imageModel: '' }
+  private preferences: UserPreferences = { autoMemoryEnabled: true, compactIdleSessions: true, contribution: true, autoCompactPct: 95, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox: { enabled: true, allowedWritePaths: [], allowedHosts: [], allowLocalhost: true, autoAllowBash: false, outsideWithoutPrompt: false }, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, imageModel: '' }
   private hookTrusted = false
-  private deviceSettings: DeviceSettings = { theme: '', notifications: true, imageModel: '', allowRemoteStarts: false }
+  private deviceSettings: DeviceSettings = { theme: '', notifications: true, imageModel: '' }
   private tick: number
   private now: () => number
 
@@ -1811,11 +1809,6 @@ export class MockTransport implements SessionTransport {
 
   library() {
     return this.libraryApi
-  }
-
-  private remoteApi = new MockRemoteApi()
-  remote() {
-    return this.remoteApi
   }
 
   private prSeq = 0

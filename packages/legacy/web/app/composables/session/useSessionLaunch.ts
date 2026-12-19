@@ -43,16 +43,9 @@ export function useSessionLaunch(text: Ref<string>) {
   watch(() => connection.version, stopWaiting, { flush: 'sync' })
   onScopeDispose(() => lifetime.abort())
 
-  async function openSession(id: string, source: 'local' | 'host' | 'remote' | 'ready') {
+  async function openSession(id: string, source: 'local' | 'host' | 'ready') {
     const { signal } = lifetime
     if (source === 'host') await store.refreshList()
-    if (source === 'remote') {
-      try {
-        await store.refreshList()
-      } catch {
-        // The machine already returned an ID. A subsequent session poll can populate the sidebar.
-      }
-    }
     // Local creation can itself replace the empty session screen before the first send.
     if (source !== 'local' && signal.aborted) return
     const { new: _new, cwd: _cwd, fork: _fork, draft: _draft, ...query } = route.query
@@ -191,5 +184,5 @@ export function useSessionLaunch(text: Ref<string>) {
     }
   }
 
-  return { busy, error, resume, worktreeFailed, waitingWork, ...methods, openRemote: (id: string) => openSession(id, 'remote') }
+  return { busy, error, resume, worktreeFailed, waitingWork, ...methods }
 }

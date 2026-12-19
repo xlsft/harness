@@ -6,9 +6,8 @@
 import type { SshHost } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { CLOUD_HOST, hostLoadText, type HostView } from '~/lib/hosts/types'
 
-// remote: offers "Another machine…", a session started on one of the user's other machines (docs/design/chat.md).
-const props = defineProps<{ agentHosts?: HostView[], current?: string, remote?: boolean }>()
-const emit = defineEmits<{ close: [], pick: [hostId: string], remote: [], ssh: [host: SshHost] }>()
+const props = defineProps<{ agentHosts?: HostView[], current?: string }>()
+const emit = defineEmits<{ close: [], pick: [hostId: string], ssh: [host: SshHost] }>()
 const ssh = useSshStore()
 const query = ref('')
 const shown = computed<SshHost[]>(() => ssh.hosts.filter(h => `${h.name} ${h.destination}`.toLowerCase().includes(query.value.trim().toLowerCase())))
@@ -43,11 +42,6 @@ function pickAgentHost(id: string) {
   emit('close')
 }
 
-function startRemote() {
-  emit('remote')
-  emit('close')
-}
-
 function pickLocal() {
   emit('pick', '')
   if (ssh.host) ssh.leave()
@@ -75,15 +69,6 @@ function pickLocal() {
     @click="pickLocal"
   >
     {{ tt('This computer') }}
-  </UiMenuItem>
-  <UiMenuItem
-    v-if="remote"
-    data-remote-start
-    icon="phone"
-    :description="tt('one of yours, online')"
-    @click="startRemote"
-  >
-    {{ tt('Another machine…') }}
   </UiMenuItem>
   <template v-if="showCloud">
     <div class="my-1 h-px bg-line" />

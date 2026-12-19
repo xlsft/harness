@@ -24,13 +24,13 @@ it('keeps local edits independent until the client answers', async () => {
 
 it('loads client preferences on startup and replaces them on subsequent refreshes', async () => {
   const { store, client } = setup()
-  await client.updateDeviceSettings({ theme: 'dark', allowRemoteStarts: true })
+  await client.updateDeviceSettings({ theme: 'dark' })
   await store.refreshDeviceSettings()
   expect(store.deviceSettingsLoaded).toBe(true)
-  expect(store.deviceSettings).toMatchObject({ theme: 'dark', allowRemoteStarts: true })
-  await client.updateDeviceSettings({ theme: '', allowRemoteStarts: false })
+  expect(store.deviceSettings).toMatchObject({ theme: 'dark' })
+  await client.updateDeviceSettings({ theme: '' })
   await store.refreshDeviceSettings()
-  expect(store.deviceSettings).toMatchObject({ theme: '', allowRemoteStarts: false })
+  expect(store.deviceSettings).toMatchObject({ theme: '' })
   store.$dispose()
 })
 
@@ -101,11 +101,11 @@ it.each(['replace', 'reconnect', 'dispose'])('drops a pending first read on %s',
   if (action !== 'dispose') store.$dispose()
 })
 
-it('restores the remote start switch when the client refuses the change', async () => {
+it('restores the notification switch when the client refuses the change', async () => {
   const { store, client } = setup()
   vi.spyOn(client, 'updateDeviceSettings').mockRejectedValueOnce(new Error('refused'))
-  await expect(store.updateDeviceSettings({ allowRemoteStarts: true })).rejects.toThrow('refused')
-  expect(store.deviceSettings.allowRemoteStarts).toBe(false)
+  await expect(store.updateDeviceSettings({ notifications: false })).rejects.toThrow('refused')
+  expect(store.deviceSettings.notifications).toBe(true)
   store.$dispose()
 })
 
@@ -113,12 +113,12 @@ it('does not undo a later successful change when a previous request fails', asyn
   const { store, client } = setup()
   const save = Promise.withResolvers<typeof store.deviceSettings>()
   vi.spyOn(client, 'updateDeviceSettings').mockReturnValueOnce(save.promise)
-  const pending = store.updateDeviceSettings({ allowRemoteStarts: true })
-  await store.updateDeviceSettings({ allowRemoteStarts: false })
-  await store.updateDeviceSettings({ allowRemoteStarts: true })
+  const pending = store.updateDeviceSettings({ notifications: false })
+  await store.updateDeviceSettings({ notifications: true })
+  await store.updateDeviceSettings({ notifications: false })
   save.reject(new Error('refused'))
   await expect(pending).rejects.toThrow('refused')
-  expect(store.deviceSettings.allowRemoteStarts).toBe(true)
+  expect(store.deviceSettings.notifications).toBe(false)
   store.$dispose()
 })
 
@@ -135,16 +135,16 @@ it('finishes the initial read without reverting a newer save', async () => {
   store.$dispose()
 })
 
-it('ignores a remote start refusal from a previous connection', async () => {
+it('ignores a notification change refusal from a previous connection', async () => {
   const { store, client } = setup()
   const save = Promise.withResolvers<typeof store.deviceSettings>()
   vi.spyOn(client, 'updateDeviceSettings').mockReturnValueOnce(save.promise)
-  const pending = store.updateDeviceSettings({ allowRemoteStarts: true })
+  const pending = store.updateDeviceSettings({ notifications: false })
   store.transport = null
   store.transport = client
   save.reject(new Error('refused'))
   await expect(pending).rejects.toThrow('refused')
-  expect(store.deviceSettings.allowRemoteStarts).toBe(true)
+  expect(store.deviceSettings.notifications).toBe(false)
   store.$dispose()
 })
 

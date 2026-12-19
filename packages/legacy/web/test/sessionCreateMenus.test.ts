@@ -37,29 +37,20 @@ describe('session creation menus', () => {
     wrapper.unmount()
   })
 
-  it('keeps the local selection separate from starting on another machine', async () => {
-    vi.stubGlobal('useSshStore', () => ({ hosts: [], list: async () => [] }))
-    const wrapper = mount(EnvMenu, { global, props: { remote: true } })
-    expect(wrapper.get('button[role="menuitemradio"]').attributes('aria-checked')).toBe('true')
-    await wrapper.get('button[data-remote-start]').trigger('click')
-    expect(wrapper.emitted('remote')).toHaveLength(1)
-    expect(wrapper.emitted('close')).toHaveLength(1)
-    expect(wrapper.emitted('pick')).toBeUndefined()
-    wrapper.unmount()
-  })
-
-  it('uses one keyboard menu and leaves remote starts out of forked sessions', async () => {
+  it('keeps the local environment selected without a remote start action', async () => {
     vi.stubGlobal('useSshStore', () => ({ hosts: [], list: async () => [] }))
     const wrapper = mount({
       components: { UiMenu, EnvMenu },
       template: `
         <UiMenu label="Environment">
           <template #trigger><button type="button">Environment</button></template>
-          <EnvMenu :remote="false" />
+          <EnvMenu />
         </UiMenu>
       `
     }, { global, attachTo: document.body })
     expect(wrapper.findAll('[role=menu]')).toHaveLength(1)
+    expect(wrapper.get('[role=menuitemradio]').attributes('aria-checked')).toBe('true')
+    expect(wrapper.text()).not.toContain('Another machine…')
     expect(wrapper.find('[data-remote-start]').exists()).toBe(false)
     await wrapper.get('[role=menuitemradio]').trigger('keydown', { key: 'ArrowDown' })
     expect(document.activeElement).toBe(wrapper.get('[role=menuitem]').element)

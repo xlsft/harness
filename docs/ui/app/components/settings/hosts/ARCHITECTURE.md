@@ -24,19 +24,10 @@ Each mounted section calls [useHostSettings](../../../../../../packages/legacy/w
 
 A registration holds the section's [submission lock](../../../../../../packages/legacy/web/app/composables/forms/useFormSubmission.ts) until refresh completes. Changing servers clears the token, team selection and confirmation. Each server gets its own lock and error notice. A late registration cannot reveal a token, clear another draft or trigger another list request.
 
-## Remote identities and bots
-
-[Remote](../../../../../../packages/legacy/web/app/components/settings/hosts/Remote.vue) keys [RemoteControls](../../../../../../packages/legacy/web/app/components/settings/hosts/RemoteControls.vue) by connection version. Switching servers discards credentials, pending controls and destination drafts. [useRemoteSettings](../../../../../../packages/legacy/web/app/composables/hosts/useRemoteSettings.ts) checks the server and mounted scope before each subsequent read. It owns device policy and saves one destination snapshot at a time. [Destination](../../../../../../packages/legacy/web/app/components/settings/hosts/Destination.vue) owns machine choices and recent folders. The saved folder stays selectable even if the latest list omits it.
-
-[useRemoteChat](../../../../../../packages/legacy/web/app/composables/hosts/useRemoteChat.ts) manages linked accounts and the personal Telegram bot. Only the latest request for a provider can replace its link. [Link](../../../../../../packages/legacy/web/app/components/settings/hosts/Link.vue) presents personal links, organization links and text codes. [useChatBotForm](../../../../../../packages/legacy/web/app/composables/settings/useChatBotForm.ts) serializes save and removal through the identity refresh. Failure preserves the token for retry. A successful change preserves destination edits.
-
-Run `pnpm exec vitest run test/settings/remoteSettings.test.ts test/settings/remoteFolders.test.ts` to check switching servers, overlapping requests and draft retention.
-
 ## Concurrent directory reads
 
 [Schedules](../../../../../../packages/legacy/web/app/stores/schedule.store.ts) ask the [hosts store](../../../../../../packages/legacy/web/app/stores/hosts.store.ts) for personal machines. An overlapping personal request joins that read. The administrator directory has its own pending request, even on the same connection. No completed list is cached. A successful edit forces a fresh read for the displayed scope. Later callers join that replacement.
 
-[useConnectionRead](../../../../../../packages/legacy/web/app/lib/session/client.ts) also serves recent folders. Changing connections detaches the pending read and rejects late results even when the same client instance reconnects. [Host store tests](../../../../../../packages/legacy/web/test/hosts.store.test.ts) cover scope separation, reconnect and refresh after mutation.
 
 The directory checks for work and machine changes every 15 seconds while connected. A slow request skips the next tick. A mutation replaces the current request immediately, so an older list or group response cannot overwrite the update. Switching servers clears all three collections before reloading permissions. Closing the panel stops the timer. [Directory tests](../../../../../../packages/legacy/web/test/settings/hostDirectory.test.ts) exercise the timer, replacement and reconnect with the same client.
 

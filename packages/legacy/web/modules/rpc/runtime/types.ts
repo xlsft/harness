@@ -20,7 +20,6 @@ import type { createServiceResolver } from './client'
 import type { AgentCommands } from '~/gen/harness/agent/v1/agent_commands'
 import type { HostsApi } from '~/lib/hosts/types'
 import type { DoctorReport } from '~/lib/doctor'
-import type { RemoteApi } from '~/lib/remote/types'
 import type { OutgoingAttachment } from '~/lib/session/attachments'
 import type { ObjectTicket } from '~/lib/session/objects'
 import type { ComputerPermissionVM, ComputerProfileVM, ComputerTierName, QuestionReply } from '~/lib/session/types'
@@ -173,17 +172,6 @@ export interface UserPreferences {
   modelTuning: ModelTuningPreferences
   // The image model of the ImageGeneration tool on every device ('' the server default); Settings > Images.
   imageModel: string
-  // Where sessions a chat app starts run (synced; the server reads it). Empty fields: the server picks.
-  chatDefaults: ChatDefaults
-}
-
-export interface ChatDefaults {
-  deviceId: string
-  folder: string
-  mode: string
-  // An always-on host (its id) instead of a machine, and the repository it checks out (host/owner/name).
-  agentHostId?: string
-  repositoryKey?: string
 }
 
 /** Saved speed, cache and advisor choices for the model. */
@@ -357,8 +345,6 @@ export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>,
 
   // User administration and LDAP for admins (harness.auth.v1.AdminService, forwarded to the server by the client).
   users(): UsersApi
-  // Start on a machine (phone), Settings > Remote and Chat apps.
-  remote(): RemoteApi
   enterprise(): EnterpriseApi
   hosts(): HostsApi
 

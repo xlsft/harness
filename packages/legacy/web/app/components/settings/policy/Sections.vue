@@ -78,18 +78,6 @@ const POLICY_SECTIONS = {
         description: tt('Plugins show no panes or status-bar items on any device. The rest of a plugin still runs as approved.')
       },
       {
-        key: 'remoteStartsDisabled', label: tt('Turn off remote starts'),
-        description: tt('No session starts on a machine from the phone, a chat app or another device, even where its owner allows it. Sessions already running stay.')
-      },
-      {
-        key: 'chatAppsDisabled', label: tt('Turn off chat apps'),
-        description: tt('Mentions and messages to the Slack app or the Telegram bots start and steer nothing; people get a short notice.')
-      },
-      {
-        key: 'personalChatBotsDisabled', label: tt('Turn off personal chat bots'),
-        description: tt('Nobody connects a Telegram bot of their own; the organization\'s bot still works.')
-      },
-      {
         key: 'pluginUiNetworkDisabled', label: tt('Keep plugin panes offline'),
         description: tt('Plugin panes reach no network, whatever their manifest declares and devices allowed.')
       }

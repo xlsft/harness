@@ -71,7 +71,7 @@ export const PERMISSION_CATALOG: readonly PermissionInfo[] = [
   P("hosts.read", "hosts", "See every host", "Every always-on host and the work on it"),
   P("hosts.write", "hosts", "Manage hosts", "Create team hosts, change and remove any host"),
   P("projects.write", "projects", "Manage global projects", "Create global projects and manage every global project"),
-  P("connections.write", "connections", "Manage connections", "Connect GitHub and GitLab, company issue trackers, knowledge sources and chat apps; see every repository event"),
+  P("connections.write", "connections", "Manage connections", "Connect GitHub and GitLab, company issue trackers and knowledge sources; see every repository event"),
 ];
 
 export const CAPABILITIES: readonly string[] = PERMISSION_CATALOG.map((p) => p.id);

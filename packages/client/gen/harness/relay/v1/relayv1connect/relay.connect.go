@@ -126,12 +126,6 @@ const (
 	// RelayServiceGetSessionFileDiffProcedure is the fully-qualified name of the RelayService's
 	// GetSessionFileDiff RPC.
 	RelayServiceGetSessionFileDiffProcedure = "/harness.relay.v1.RelayService/GetSessionFileDiff"
-	// RelayServiceSpawnSessionProcedure is the fully-qualified name of the RelayService's SpawnSession
-	// RPC.
-	RelayServiceSpawnSessionProcedure = "/harness.relay.v1.RelayService/SpawnSession"
-	// RelayServiceListHostFoldersProcedure is the fully-qualified name of the RelayService's
-	// ListHostFolders RPC.
-	RelayServiceListHostFoldersProcedure = "/harness.relay.v1.RelayService/ListHostFolders"
 	// RelayServiceRequestTunnelProcedure is the fully-qualified name of the RelayService's
 	// RequestTunnel RPC.
 	RelayServiceRequestTunnelProcedure = "/harness.relay.v1.RelayService/RequestTunnel"
@@ -170,7 +164,7 @@ type RelayServiceClient interface {
 	// Registers the calling device process as a host. Returns a host id used by the other host RPCs.
 	// One host per client process; `harness daemon` registers with daemon = true and its allowed roots.
 	RegisterHost(context.Context, *connect.Request[v1.RegisterHostRequest]) (*connect.Response[v1.RegisterHostResponse], error)
-	// Downstream channel for a host: commands for its registered sessions, spawn requests, tunnel requests and
+	// Downstream channel for a host: commands for its registered sessions, tunnel requests and
 	// heartbeats. One stream per host id: opening a new one closes the previous (ABORTED). On open, the server
 	// first redelivers all unacked commands of the host's sessions (in command order), then live ones.
 	OpenHostStream(context.Context, *connect.Request[v1.OpenHostStreamRequest]) (*connect.ServerStreamForClient[v1.OpenHostStreamResponse], error)
@@ -227,14 +221,6 @@ type RelayServiceClient interface {
 	// The Changes pane of a session of another machine: what is on its disk (docs/design/hosts.md, decision 31).
 	GetSessionDiff(context.Context, *connect.Request[v1.GetSessionDiffRequest]) (*connect.Response[v1.GetSessionDiffResponse], error)
 	GetSessionFileDiff(context.Context, *connect.Request[v1.GetSessionFileDiffRequest]) (*connect.Response[v1.GetSessionFileDiffResponse], error)
-	// "New session on machine X in folder Y" (a remote start, docs/design/chat.md). To daemon hosts under their allowed
-	// roots, and to hosts that take remote starts in one of their recent folders (checked by the host). The server checks
-	// what it can (roots, the host's switch, the managed policy) and audits every attempt. Held until the host acks with
-	// the created session (max ~30 s).
-	SpawnSession(context.Context, *connect.Request[v1.SpawnSessionRequest]) (*connect.Response[v1.SpawnSessionResponse], error)
-	// The recent folders of a host that takes remote starts, asked live (a query command, max ~10 s): where a remote start
-	// may run. FAILED_PRECONDITION when the host does not take remote starts, UNAVAILABLE when it is offline or slow.
-	ListHostFolders(context.Context, *connect.Request[v1.ListHostFoldersRequest]) (*connect.Response[v1.ListHostFoldersResponse], error)
 	// Tunnels from the viewer's side.
 	// Asks a host to open a tunnel (preview port or PTY); held until the host registered it (max ~10 s).
 	RequestTunnel(context.Context, *connect.Request[v1.RequestTunnelRequest]) (*connect.Response[v1.RequestTunnelResponse], error)
@@ -478,18 +464,6 @@ func NewRelayServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(relayServiceMethods.ByName("GetSessionFileDiff")),
 			connect.WithClientOptions(opts...),
 		),
-		spawnSession: connect.NewClient[v1.SpawnSessionRequest, v1.SpawnSessionResponse](
-			httpClient,
-			baseURL+RelayServiceSpawnSessionProcedure,
-			connect.WithSchema(relayServiceMethods.ByName("SpawnSession")),
-			connect.WithClientOptions(opts...),
-		),
-		listHostFolders: connect.NewClient[v1.ListHostFoldersRequest, v1.ListHostFoldersResponse](
-			httpClient,
-			baseURL+RelayServiceListHostFoldersProcedure,
-			connect.WithSchema(relayServiceMethods.ByName("ListHostFolders")),
-			connect.WithClientOptions(opts...),
-		),
 		requestTunnel: connect.NewClient[v1.RequestTunnelRequest, v1.RequestTunnelResponse](
 			httpClient,
 			baseURL+RelayServiceRequestTunnelProcedure,
@@ -589,8 +563,6 @@ type relayServiceClient struct {
 	listSlashCommands      *connect.Client[v1.ListSlashCommandsRequest, v1.ListSlashCommandsResponse]
 	getSessionDiff         *connect.Client[v1.GetSessionDiffRequest, v1.GetSessionDiffResponse]
 	getSessionFileDiff     *connect.Client[v1.GetSessionFileDiffRequest, v1.GetSessionFileDiffResponse]
-	spawnSession           *connect.Client[v1.SpawnSessionRequest, v1.SpawnSessionResponse]
-	listHostFolders        *connect.Client[v1.ListHostFoldersRequest, v1.ListHostFoldersResponse]
 	requestTunnel          *connect.Client[v1.RequestTunnelRequest, v1.RequestTunnelResponse]
 	listTunnels            *connect.Client[v1.ListTunnelsRequest, v1.ListTunnelsResponse]
 	authorizeTunnel        *connect.Client[v1.AuthorizeTunnelRequest, v1.AuthorizeTunnelResponse]
@@ -773,16 +745,6 @@ func (c *relayServiceClient) GetSessionFileDiff(ctx context.Context, req *connec
 	return c.getSessionFileDiff.CallUnary(ctx, req)
 }
 
-// SpawnSession calls harness.relay.v1.RelayService.SpawnSession.
-func (c *relayServiceClient) SpawnSession(ctx context.Context, req *connect.Request[v1.SpawnSessionRequest]) (*connect.Response[v1.SpawnSessionResponse], error) {
-	return c.spawnSession.CallUnary(ctx, req)
-}
-
-// ListHostFolders calls harness.relay.v1.RelayService.ListHostFolders.
-func (c *relayServiceClient) ListHostFolders(ctx context.Context, req *connect.Request[v1.ListHostFoldersRequest]) (*connect.Response[v1.ListHostFoldersResponse], error) {
-	return c.listHostFolders.CallUnary(ctx, req)
-}
-
 // RequestTunnel calls harness.relay.v1.RelayService.RequestTunnel.
 func (c *relayServiceClient) RequestTunnel(ctx context.Context, req *connect.Request[v1.RequestTunnelRequest]) (*connect.Response[v1.RequestTunnelResponse], error) {
 	return c.requestTunnel.CallUnary(ctx, req)
@@ -839,7 +801,7 @@ type RelayServiceHandler interface {
 	// Registers the calling device process as a host. Returns a host id used by the other host RPCs.
 	// One host per client process; `harness daemon` registers with daemon = true and its allowed roots.
 	RegisterHost(context.Context, *connect.Request[v1.RegisterHostRequest]) (*connect.Response[v1.RegisterHostResponse], error)
-	// Downstream channel for a host: commands for its registered sessions, spawn requests, tunnel requests and
+	// Downstream channel for a host: commands for its registered sessions, tunnel requests and
 	// heartbeats. One stream per host id: opening a new one closes the previous (ABORTED). On open, the server
 	// first redelivers all unacked commands of the host's sessions (in command order), then live ones.
 	OpenHostStream(context.Context, *connect.Request[v1.OpenHostStreamRequest], *connect.ServerStream[v1.OpenHostStreamResponse]) error
@@ -896,14 +858,6 @@ type RelayServiceHandler interface {
 	// The Changes pane of a session of another machine: what is on its disk (docs/design/hosts.md, decision 31).
 	GetSessionDiff(context.Context, *connect.Request[v1.GetSessionDiffRequest]) (*connect.Response[v1.GetSessionDiffResponse], error)
 	GetSessionFileDiff(context.Context, *connect.Request[v1.GetSessionFileDiffRequest]) (*connect.Response[v1.GetSessionFileDiffResponse], error)
-	// "New session on machine X in folder Y" (a remote start, docs/design/chat.md). To daemon hosts under their allowed
-	// roots, and to hosts that take remote starts in one of their recent folders (checked by the host). The server checks
-	// what it can (roots, the host's switch, the managed policy) and audits every attempt. Held until the host acks with
-	// the created session (max ~30 s).
-	SpawnSession(context.Context, *connect.Request[v1.SpawnSessionRequest]) (*connect.Response[v1.SpawnSessionResponse], error)
-	// The recent folders of a host that takes remote starts, asked live (a query command, max ~10 s): where a remote start
-	// may run. FAILED_PRECONDITION when the host does not take remote starts, UNAVAILABLE when it is offline or slow.
-	ListHostFolders(context.Context, *connect.Request[v1.ListHostFoldersRequest]) (*connect.Response[v1.ListHostFoldersResponse], error)
 	// Tunnels from the viewer's side.
 	// Asks a host to open a tunnel (preview port or PTY); held until the host registered it (max ~10 s).
 	RequestTunnel(context.Context, *connect.Request[v1.RequestTunnelRequest]) (*connect.Response[v1.RequestTunnelResponse], error)
@@ -1143,18 +1097,6 @@ func NewRelayServiceHandler(svc RelayServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(relayServiceMethods.ByName("GetSessionFileDiff")),
 		connect.WithHandlerOptions(opts...),
 	)
-	relayServiceSpawnSessionHandler := connect.NewUnaryHandler(
-		RelayServiceSpawnSessionProcedure,
-		svc.SpawnSession,
-		connect.WithSchema(relayServiceMethods.ByName("SpawnSession")),
-		connect.WithHandlerOptions(opts...),
-	)
-	relayServiceListHostFoldersHandler := connect.NewUnaryHandler(
-		RelayServiceListHostFoldersProcedure,
-		svc.ListHostFolders,
-		connect.WithSchema(relayServiceMethods.ByName("ListHostFolders")),
-		connect.WithHandlerOptions(opts...),
-	)
 	relayServiceRequestTunnelHandler := connect.NewUnaryHandler(
 		RelayServiceRequestTunnelProcedure,
 		svc.RequestTunnel,
@@ -1285,10 +1227,6 @@ func NewRelayServiceHandler(svc RelayServiceHandler, opts ...connect.HandlerOpti
 			relayServiceGetSessionDiffHandler.ServeHTTP(w, r)
 		case RelayServiceGetSessionFileDiffProcedure:
 			relayServiceGetSessionFileDiffHandler.ServeHTTP(w, r)
-		case RelayServiceSpawnSessionProcedure:
-			relayServiceSpawnSessionHandler.ServeHTTP(w, r)
-		case RelayServiceListHostFoldersProcedure:
-			relayServiceListHostFoldersHandler.ServeHTTP(w, r)
 		case RelayServiceRequestTunnelProcedure:
 			relayServiceRequestTunnelHandler.ServeHTTP(w, r)
 		case RelayServiceListTunnelsProcedure:
@@ -1452,14 +1390,6 @@ func (UnimplementedRelayServiceHandler) GetSessionDiff(context.Context, *connect
 
 func (UnimplementedRelayServiceHandler) GetSessionFileDiff(context.Context, *connect.Request[v1.GetSessionFileDiffRequest]) (*connect.Response[v1.GetSessionFileDiffResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.relay.v1.RelayService.GetSessionFileDiff is not implemented"))
-}
-
-func (UnimplementedRelayServiceHandler) SpawnSession(context.Context, *connect.Request[v1.SpawnSessionRequest]) (*connect.Response[v1.SpawnSessionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.relay.v1.RelayService.SpawnSession is not implemented"))
-}
-
-func (UnimplementedRelayServiceHandler) ListHostFolders(context.Context, *connect.Request[v1.ListHostFoldersRequest]) (*connect.Response[v1.ListHostFoldersResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.relay.v1.RelayService.ListHostFolders is not implemented"))
 }
 
 func (UnimplementedRelayServiceHandler) RequestTunnel(context.Context, *connect.Request[v1.RequestTunnelRequest]) (*connect.Response[v1.RequestTunnelResponse], error) {

@@ -62,13 +62,10 @@ message ManagedPolicy {
   bool plugin_ui_disabled = 400;
   // disablePluginUiNetwork: plugin panes reach no network, whatever their manifest declares and devices approved.
   bool plugin_ui_network_disabled = 401;
-  // disableChatApps: chat apps (Slack) start and steer no sessions; inbound requests get a short notice.
-  bool chat_apps_disabled = 280;
-  // disableRemoteStarts: no session starts through the relay (phone, chat apps, daemon hosts); the server refuses and
-  // clients stop offering it.
-  bool remote_starts_disabled = 281;
-  // disablePersonalChatBots: nobody connects a chat bot of their own (Telegram); the organization's bot still works.
-  bool personal_chat_bots_disabled = 380;
+  reserved 280, 281;
+  reserved "chat_apps_disabled", "remote_starts_disabled";
+  reserved 380;
+  reserved "personal_chat_bots_disabled";
   // Best-of-N (docs/design/hosts.md, decision 29). maxAttempts: attempts in a group, 2 to 5; 0, the default of 5.
   int32 max_attempts = 360;
   // maxParallelAttempts: attempts of a group that work at once; 0, no cap.
