@@ -3,6 +3,7 @@
 // attachments, drop target, voice, `/` and `@` menus and the send button. What the text means is the parent's: it owns
 // the draft (text, mode, files), gets `submit` and says what the screen has. `busy` is a running turn (queue and stop),
 // `sending` a send under way; the #top, #instead (in place of the field) and #bottom slots sit in the same column.
+import { useSlots } from 'vue'
 import { useComposerDictation } from '~/composables/composer/useComposerDictation'
 import { useComposerField } from '~/composables/composer/useComposerField'
 import type { ComposerFile, ComposerMode, ComposerPreset, MenuOption } from '~/utils/composer'
@@ -36,6 +37,49 @@ const {
   hasText, showSuggestion, menu, menuIndex, options, pick, acceptSuggestion
 } = useComposerField(props, { text, mode, files, suggestion }, () => emit('submit'))
 const { recording, transcribing, canRecord, elapsed, waveform, methods: voice } = useComposerDictation(text, send, props.preset?.recording)
+const slots = useSlots()
+const drop = {
+  reset() {
+    dragging.value = 0
+  },
+  leave(event: DragEvent) {
+    if (!event.relatedTarget) drop.reset()
+  },
+  handle(event: DragEvent) {
+    const data = event.dataTransfer
+    if (!data || (!data.types.includes('Files') && !data.files.length)) return
+    event.preventDefault()
+    if (slots.instead || props.sending || mode.value !== 'normal' || previewing.value) {
+      data.dropEffect = 'none'
+      drop.reset()
+      return
+    }
+    if (event.type === 'drop') {
+      attachments.drop(event)
+      focusEnd()
+      return
+    }
+    data.dropEffect = 'copy'
+    dragging.value = Math.max(1, Array.from(data.items).filter(item => item.kind === 'file').length)
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('dragenter', drop.handle, true)
+  window.addEventListener('dragover', drop.handle, true)
+  window.addEventListener('drop', drop.handle, true)
+  window.addEventListener('dragleave', drop.leave, true)
+  window.addEventListener('dragend', drop.reset)
+  window.addEventListener('blur', drop.reset)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('dragenter', drop.handle, true)
+  window.removeEventListener('dragover', drop.handle, true)
+  window.removeEventListener('drop', drop.handle, true)
+  window.removeEventListener('dragleave', drop.leave, true)
+  window.removeEventListener('dragend', drop.reset)
+  window.removeEventListener('blur', drop.reset)
+})
 defineExpose({ focusEnd })
 
 // The "+" menu: attach files, mention a folder, start a slash command, or a shell command.
@@ -86,11 +130,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
 </script>
 
 <template>
-  <div
-    class="flex flex-col gap-1.5"
-    @dragenter.prevent="dragging = Math.max(1, dragging)"
-    @dragover.prevent
-  >
+  <div class="flex flex-col gap-1.5">
     <slot name="top" />
 
     <!-- menus -->
@@ -114,8 +154,6 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
     <div
       v-else-if="dragging"
       class="flex min-h-[88px] flex-col items-center justify-center gap-1.5 border border-dashed border-accent bg-accent/8 text-[12.5px] text-strong"
-      @dragleave.prevent="dragging = 0"
-      @drop.prevent="attachments.drop"
     >
       <UiIcon
         name="upload"
@@ -169,7 +207,6 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
       v-else
       class="border bg-surface"
       :class="frame"
-      @drop.prevent="attachments.drop"
     >
       <div
         v-if="files.length"

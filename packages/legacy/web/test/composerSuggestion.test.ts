@@ -231,9 +231,16 @@ describe('composer field lifetime and submission', () => {
     await nextTick()
     const first = box.get('textarea').element
     expect(observe).toHaveBeenCalledWith(first)
-    await box.trigger('dragenter')
+    const data = new DataTransfer()
+    data.items.add(new File(['note'], 'note.txt'))
+    const event = new DragEvent('dragenter')
+    Object.defineProperty(event, 'dataTransfer', { value: data })
+    window.dispatchEvent(event)
+    await nextTick()
     expect(disconnect).toHaveBeenCalledOnce()
-    await box.get('.border-dashed').trigger('dragleave')
+    expect(box.find('.border-dashed').exists()).toBe(true)
+    window.dispatchEvent(new DragEvent('dragleave'))
+    await nextTick()
     const next = box.get('textarea').element
     expect(next).not.toBe(first)
     expect(observe).toHaveBeenLastCalledWith(next)

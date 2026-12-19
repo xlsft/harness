@@ -91,3 +91,27 @@ describe('the quote mirror and the caret', () => {
     expect(textarea.element.parentElement!.querySelector('div[aria-hidden="true"]')).toBeNull()
   })
 })
+
+it('accepts files across the window once and leaves internal drags alone', async () => {
+  const box = mountBox('draft')
+  const data = new DataTransfer()
+  function drag(type: string) {
+    const event = new DragEvent(type, { cancelable: true, bubbles: true })
+    Object.defineProperty(event, 'dataTransfer', { value: data })
+    document.body.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  data.setData('text/plain', 'card')
+  expect(drag('dragover')).toBe(false)
+  data.items.add(new File(['notes'], 'notes.txt'))
+  expect(drag('dragover')).toBe(true)
+  await nextTick()
+  expect(box.text()).toContain('to attach')
+  expect(drag('drop')).toBe(true)
+  await nextTick()
+  expect(box.emitted('update:files')).toEqual([[[expect.objectContaining({ name: 'notes.txt' })]]])
+  expect(box.find('textarea').exists()).toBe(true)
+  box.unmount()
+  wrapper = undefined
+  expect(drag('dragover')).toBe(false)
+})
