@@ -43,7 +43,7 @@ func TestTaskOutputIncrementalReads(t *testing.T) {
 	if r.IsError || s["condition_met"] != true || s["matched_line"] != "one" || s["status"] != "running" {
 		t.Fatalf("pattern read: %q %+v", text(r), s)
 	}
-	if s["stdout"] != "one\n" || !strings.Contains(text(r), "Matched after") {
+	if s["stdout"] != "one\n" || !strings.Contains(text(r), "Matched after") || strings.Count(text(r), "one") != 1 {
 		t.Fatalf("pattern read output: %q", text(r))
 	}
 
@@ -77,6 +77,9 @@ func TestTaskOutputTimeoutAndErrors(t *testing.T) {
 	}
 	if r.IsError || s["timed_out"] != true || s["status"] != "running" || !strings.Contains(text(r), "Timed out after") {
 		t.Fatalf("timeout: %q %+v", text(r), s)
+	}
+	if strings.Count(text(r), "byte 0") != 1 || !strings.Contains(text(r), "running") {
+		t.Fatalf("expected one read position and task status: %q", text(r))
 	}
 	if env.Tasks.Reported(id) {
 		t.Fatal("a running task is not reported")

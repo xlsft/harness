@@ -346,20 +346,25 @@ func (*TaskOutput) Run(ctx context.Context, env *Env, call Call) Result {
 		switch {
 		case w.matched:
 			met = true
-			fmt.Fprintf(&sb, "Matched after %s: %s\n", seconds(w.elapsed), w.line)
+			line := StripTerminalCodes(w.line)
+			if line != "" && strings.HasSuffix(strings.TrimRight(out, "\r\n"), line) {
+				fmt.Fprintf(&sb, "Matched after %s (last line).\n", seconds(w.elapsed))
+			} else {
+				fmt.Fprintf(&sb, "Matched after %s: %s\n", seconds(w.elapsed), line)
+			}
 		case w.finished && re != nil:
 			fmt.Fprintf(&sb, "The task finished after %s without a line matching the pattern.\n", seconds(w.elapsed))
 		case w.finished || !w.info.Running:
 			met = re == nil
 			fmt.Fprintf(&sb, "Finished after %s of waiting.\n", seconds(w.elapsed))
 		case w.skipped:
-			sb.WriteString("The task is still running; waiting stopped for a new user message.\n")
+			sb.WriteString("TaskOutput waiting stopped for a new user message.\n")
 		case w.timedOut:
-			fmt.Fprintf(&sb, "Timed out after %s; the task is still running.\n", seconds(w.elapsed))
+			fmt.Fprintf(&sb, "Timed out after %s.\n", seconds(w.elapsed))
 		}
 	}
 	if out == "" {
-		fmt.Fprintf(&sb, "No new output since byte %d.\n", from)
+		fmt.Fprintf(&sb, "No new output since byte %d.\n", scan.off)
 	} else {
 		fmt.Fprintf(&sb, "Output from byte %d to %d:\n", from, scan.off)
 		if dropped > 0 {
@@ -368,9 +373,7 @@ func (*TaskOutput) Run(ctx context.Context, env *Env, call Call) Result {
 		sb.WriteString(strings.TrimRight(out, "\n"))
 		sb.WriteString("\n")
 	}
-	if w.info.Running {
-		fmt.Fprintf(&sb, "The next TaskOutput call continues from byte %d.", scan.off)
-	}
+
 	structured := map[string]any{
 		"task_id": w.info.ID, "command": w.info.Command, "status": TaskState(w.info), "reason": string(w.info.Reason),
 		"stdout": out, "offset": from, "next_offset": scan.off, "truncated": dropped > 0, "output_file": info.OutputPath,
