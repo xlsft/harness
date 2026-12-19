@@ -29,7 +29,7 @@ it("offers selected content only from the displayed sandbox and opens a draft on
 
 it("installs the SDK before author scripts and targets only its trusted viewer", () => {
   const html = injectHarness("<!doctype html><head><script>start()</script></head>", {
-    id: "art_1", base: "https://example.org/api/artifacts/art_1/data", mode: "remote", visibility: "public", token: "token",
+    id: "art_1", base: "https://example.org/api/artifacts/art_1/data", mode: "remote", visibility: "shared", token: "token",
   });
   expect(html.indexOf("window.harness")).toBeLessThan(html.indexOf("start()"));
   const parent = { postMessage: vi.fn() };
@@ -38,4 +38,14 @@ it("installs the SDK before author scripts and targets only its trusted viewer",
   });
   expect(window.harness.askAgent("Explain 20 USD")).toBe(true);
   expect(parent.postMessage).toHaveBeenCalledWith({ type: "harness:ask", text: "Explain 20 USD" }, "https://example.org");
+});
+
+it("omits the agent API and selection listener from public pages while keeping storage", () => {
+  const html = injectHarness("<head></head>", {
+    id: "art_1", base: "https://example.org/api/artifacts/art_1/data", mode: "remote", visibility: "public", token: "token",
+  });
+  const window = runInNewContext(html.split("<script>")[1]!.split("</script>")[0] + ";window", { window: {} });
+  expect(window.harness.askAgent).toBeUndefined();
+  expect(window.harness.db.get).toBeTypeOf("function");
+  expect(html).not.toContain("selectionchange");
 });

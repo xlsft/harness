@@ -27,7 +27,7 @@ iframe{border:0;width:100%;flex:1;min-height:0;background:var(--color-surface)}o
 @media(max-width:400px){header{padding-inline:6px}section{gap:2px}summary{padding-inline:6px}section svg{display:none}}
 `;
 
-const ARTIFACT_SCRIPT = `
+const renderArtifactScript = (canAsk: boolean) => `
 const get = id => document.getElementById(id)
 const menus = document.querySelectorAll('details')
 const closeMenus = () => menus.forEach(menu => menu.open = false)
@@ -37,7 +37,7 @@ document.addEventListener('click', event => menus.forEach(menu => {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') closeMenus()
 })
-${ARTIFACT_ASK_SCRIPT}
+${canAsk ? ARTIFACT_ASK_SCRIPT : ""}
 const link = new URL(location.pathname, location.origin).href
 get('copy').onclick = async () => {
   closeMenus()
@@ -52,7 +52,7 @@ get('copy').onclick = async () => {
 }
 document.querySelectorAll('[data-version]').forEach(button => button.onclick = () => {
   const query = '?version=' + button.dataset.version
-  resetSelection()
+  ${canAsk ? "resetSelection()" : ""}
   get('page').src = 'content' + query
   get('download').href = 'content' + query + '&download=1'
   get('version').textContent = button.textContent + ' ▾'
@@ -90,7 +90,7 @@ if (access) {
       indexable = saved.indexable
       document.title = get('title').title = get('title').textContent = saved.title
       get('status').textContent = 'Saved'
-      if (reload) get('page').src = get('page').src
+      if (reload) location.reload()
       closeMenus()
       get('edit').close()
     } catch (error) {
@@ -136,6 +136,7 @@ if (access) {
 export function renderArtifact({ row, versions, mine }: Awaited<ReturnType<typeof artifactPage>>, method: string): Response {
   const nonce = randomBytes(18).toString("base64");
   const title = esc(row.title);
+  const canAsk = row.visibility !== "public";
   const options = [
     ["private", "Private", "Only you"],
     ["shared", "Organisation", "Everyone signed in on this server"],
@@ -149,9 +150,9 @@ export function renderArtifact({ row, versions, mine }: Awaited<ReturnType<typeo
 <details><summary aria-label="Artifact actions">•••</summary><aside>
 <small>Edited ${row.updatedAt.toISOString().slice(0, 10)}</small><hr>
 ${mine ? '<button id="rename">Rename</button>' : ""}
-<button id="askPage">Ask Agent</button><button id="copy">Copy link</button><a id="download" href="content?version=${row.currentVersion}&amp;download=1" download>Download</a>
+${canAsk ? '<button id="askPage">Ask Agent</button>' : ""}<button id="copy">Copy link</button><a id="download" href="content?version=${row.currentVersion}&amp;download=1" download>Download</a>
 ${mine ? '<hr><button id="remove" class="danger">Delete</button>' : ""}
-</aside></details><button hidden id="ask">Ask Agent</button></section>
+</aside></details>${canAsk ? '<button hidden id="ask">Ask Agent</button>' : ""}</section>
 ${versions.length > 1 ? `<details><summary id="version">Version ${row.currentVersion} ▾</summary><aside>${versions.map(v => `<button data-version="${v.number}">Version ${v.number}</button>`).join("")}</aside></details>` : ""}
 ${mine ? `<details id="access" data-visibility="${row.visibility}"><summary id="audience" class="access" aria-label="Who can open this artifact">Access ▾</summary><aside>
 <small>Who can open this artifact</small>
@@ -161,9 +162,9 @@ ${options.map(([value, label, hint]) => `<label><input type="radio" name="access
 </header><output id="status" role="status"></output><input hidden readonly id="link" type="text" aria-label="Artifact link">
 ${mine ? `<dialog id="edit"><form id="form"><label for="name" id="prompt"></label><input type="text" id="name" required maxlength="200">
 <div id="error" role="alert"></div><button id="cancel" type="button">Cancel</button><button id="submit" type="submit">Save</button></form></dialog>` : ""}
-${ARTIFACT_ASK_DIALOG}
+${canAsk ? ARTIFACT_ASK_DIALOG : ""}
 <iframe id="page" sandbox="allow-scripts" referrerpolicy="no-referrer" title="${title}" src="content?version=${row.currentVersion}"></iframe>
-<script nonce="${nonce}">${ARTIFACT_SCRIPT}</script></body></html>`;
+<script nonce="${nonce}">${renderArtifactScript(canAsk)}</script></body></html>`;
   return new Response(method === "HEAD" ? null : html, { headers: {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "private, no-store",

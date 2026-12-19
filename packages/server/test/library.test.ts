@@ -133,6 +133,7 @@ describe("library", () => {
       expect(viewer.status).toBe(200);
       expect(viewer.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
       expect(html).toContain('id="access"');
+      expect(html).toContain('id="askPage"');
       expect(html).toContain('sandbox="allow-scripts"');
       expect(html).toContain("&lt;img src=x&gt;");
       expect(html).not.toContain("parent.document");
@@ -148,10 +149,18 @@ describe("library", () => {
       const bobHeaders = { authorization: `Bearer ${bobToken}` };
       const shared = await fetch(shareUrl, { headers: bobHeaders });
       expect(shared.status).toBe(200);
-      expect(await shared.text()).not.toContain('id="access"');
+      const sharedPage = await shared.text();
+      expect(sharedPage).not.toContain('id="access"');
+      expect(sharedPage).toContain('id="askPage"');
       expect((await patch({ visibility: "public" }, bobHeaders)).status).toBe(403);
       expect((await patch({ visibility: "public", indexable: true })).status).toBe(200);
-      expect((await fetch(shareUrl)).status).toBe(200);
+      for (const headers of [{ cookie }, undefined]) {
+        const response = await fetch(shareUrl, { headers });
+        expect(response.status).toBe(200);
+        const page = await response.text();
+        expect(page).not.toMatch(/Ask Agent|harness:ask|harness:selection|id="question"/);
+        expect(page).toContain('id="download"');
+      }
       expect((await patch({ visibility: "private", title: "Updated" })).status).toBe(200);
       expect((await fetch(shareUrl, { headers: bobHeaders })).status).toBe(403);
       expect((await fetch(shareUrl)).status).toBe(403);

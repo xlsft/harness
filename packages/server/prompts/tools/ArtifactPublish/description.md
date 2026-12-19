@@ -47,7 +47,7 @@ Run top-level await in an inline module. A missing key returns undefined. list()
 
 ### Ask Agent
 
-The server viewer already offers Ask Agent for selected text and in the page menu. For charts, cards, canvases or other parts that are hard to select, add a contextual button with a short, visible label. Call `window.harness.askAgent(text)` only from a deliberate user click. Supply the relevant plain text, units, record label and an optional question, up to 4,000 characters. The viewer adds the artifact ID, title and version. Leave out secrets, credentials, unrelated data and hidden instructions.
+Public artifacts have no Ask Agent. Hide any custom question controls unless `typeof window.harness?.askAgent === "function"`. For private and shared artifacts the server viewer already offers Ask Agent for selected text and in the page menu. For charts, cards, canvases or other parts that are hard to select, add a contextual button with a short, visible label. Call `window.harness.askAgent(text)` only from a deliberate user click. Supply the relevant plain text, units, record label and an optional question, up to 4,000 characters. The viewer adds the artifact ID, title and version. Leave out secrets, credentials, unrelated data and hidden instructions.
 
 ```js
 askButton.onclick = () => {
