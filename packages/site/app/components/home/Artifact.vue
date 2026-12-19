@@ -38,7 +38,7 @@ const draft = computed<string>(() => `checkout.html · WEB-42\n> ${selection.val
 
 <template>
   <article class="min-w-0 bg-white text-ink" @keydown.esc="methods.close">
-    <div class="flex items-center gap-3 border-b border-zinc-700 bg-zinc-800 px-3 py-2.5 text-sm text-zinc-300 sm:gap-5 sm:px-5" aria-hidden="true">
+    <div class="flex items-center gap-3 border-b border-zinc-700 bg-zinc-800 px-3 py-1.5 text-sm text-zinc-300 sm:gap-5 sm:px-5" aria-hidden="true">
       <div class="flex gap-1.5">
         <span v-for="index in 3" :key="index" class="size-2.5 bg-zinc-500" />
       </div>
@@ -52,9 +52,9 @@ const draft = computed<string>(() => `checkout.html · WEB-42\n> ${selection.val
       </div>
       <UIcon name="i-lucide-ellipsis" class="size-5 shrink-0" />
     </div>
-    <div class="px-5 py-6 sm:px-9 sm:py-8">
+    <div class="h-72 overflow-y-auto px-4 py-3 text-sm sm:h-54 sm:px-6">
       <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span class="text-mutedcopy">{{ tt('Performance report') }} · v2</span>
+        <span v-if="!state.editing" class="text-mutedcopy">{{ tt('Performance report') }} · v2</span>
         <button v-if="state.editing" type="button" class="nav flex items-center gap-2" @click="methods.close">
           <UIcon name="i-lucide-x" /> {{ tt('Back to report') }}
         </button>
@@ -64,15 +64,14 @@ const draft = computed<string>(() => `checkout.html · WEB-42\n> ${selection.val
         </button>
       </div>
       <template v-if="!state.editing">
-        <h3 class="demo-title mt-2">{{ tt('Checkout latency') }}</h3>
-        <p class="mt-4 leading-relaxed">{{ tt('We traced the delay to a second inventory check at checkout.') }}</p>
-        <p class="mt-3 leading-relaxed">
+        <h3 class="text-2xl font-medium tracking-tight">{{ tt('Checkout latency') }}</h3>
+        <p class="mt-2 leading-5">
           {{ tt('After removing the duplicate request,') }}
-          <span class="relative mt-13 inline-block max-w-full align-baseline">
+          <span class="relative mt-10 inline-block max-w-full align-baseline">
             <button
               ref="ask"
               type="button"
-              class="absolute bottom-full left-0 flex items-center gap-2 bg-azure px-3 py-2 text-sm font-medium whitespace-nowrap text-white hover:bg-blue-700 active:bg-blue-800"
+              class="absolute bottom-full left-0 flex items-center gap-2 bg-azure px-3 py-1.5 text-sm font-medium whitespace-nowrap text-white hover:bg-blue-700 active:bg-blue-800"
               @click="methods.open"
             >
               <img src="/logo.svg" alt="" class="w-5 brightness-0 invert">
@@ -81,24 +80,25 @@ const draft = computed<string>(() => `checkout.html · WEB-42\n> ${selection.val
             <mark class="border-l-2 border-azure bg-blue-200 px-1 py-0.5 text-ink box-decoration-clone">{{ selection }}</mark>.
           </span>
         </p>
-        <p class="mt-4 leading-relaxed text-mutedcopy">{{ tt('The next release should include a regression test for slow mobile connections.') }}</p>
+        <p class="mt-2 leading-5">{{ tt('We traced the delay to a second inventory check at checkout.') }}</p>
+        <p class="mt-2 leading-5 text-mutedcopy">{{ tt('The next release should include a regression test for slow mobile connections.') }}</p>
       </template>
-      <div v-else class="mt-3 space-y-4">
+      <div v-else class="space-y-2">
         <blockquote class="border-l-2 border-azure bg-blue-100 px-3 py-2">{{ selection }}</blockquote>
-        <label for="artifact-question" class="block text-sm">{{ tt('Question about this selection') }}</label>
+        <label for="artifact-question" class="sr-only">{{ tt('Question about this selection') }}</label>
         <textarea
           id="artifact-question"
           ref="editor"
           v-model="question"
-          class="block w-full resize-y border border-line p-3"
+          class="block w-full resize-y border border-line p-1.5"
           rows="2"
           @input="state.status = undefined"
         />
         <div class="flex flex-wrap items-center gap-3">
-          <UButton class="cta bg-azure text-white hover:bg-blue-700" icon="i-lucide-copy" :disabled="!question?.trim()" :loading="state.status === 'copying'" @click="methods.copy">
+          <UButton class="rounded-none bg-azure text-white hover:bg-blue-700" icon="i-lucide-copy" :disabled="!question?.trim()" :loading="state.status === 'copying'" @click="methods.copy">
             {{ state.status === 'copied' ? tt('Copied') : tt('Copy prompt') }}
           </UButton>
-          <span class="text-sm text-mutedcopy">{{ tt('Copy the draft to use it with your agent.') }}</span>
+          <span class="text-xs text-mutedcopy">{{ tt('Copy the draft to use it with your agent.') }}</span>
         </div>
         <template v-if="state.status === 'error'">
           <p role="alert">{{ tt('Select and copy the draft manually.') }}</p>

@@ -44,18 +44,18 @@ const matches = computed<typeof sources>(() => sources.filter(source =>
   <h3 class="demo-title">{{ tt('Search the docs your team already uses.') }}</h3>
   <p class="leading-relaxed text-zinc-300">{{ tt('Agents can search shared notes and read current pages directly from Confluence, Linear and YouTrack.') }}</p>
   <div class="divide-y divide-zinc-700 border border-zinc-700">
-    <label class="flex items-center gap-3 bg-zinc-800 px-4 py-3 text-sm">
+    <label class="flex items-center gap-3 bg-zinc-800 px-4 py-2 text-sm">
       <UIcon name="i-lucide-search" class="size-5 shrink-0 text-blue-300" />
       {{ tt('Search') }}
       <input v-model="state.query" type="search" class="min-w-0 flex-1 bg-ink px-3 py-2" maxlength="80">
       <span class="text-zinc-400">{{ matches.length }}/{{ sources.length }}</span>
     </label>
-    <div v-for="source in matches" :key="source.name" class="space-y-2 px-4 py-3 text-sm">
+    <div v-for="source in matches" :key="source.name" class="space-y-1 px-4 py-2 text-sm">
       <div class="flex items-center gap-2 text-blue-300">
         <UIcon :name="source.icon" class="size-4 shrink-0" />
         {{ source.name }} / {{ source.title() }}
       </div>
-      <p class="leading-relaxed">
+      <p class="leading-5">
         <template v-for="(part, index) in highlight(source.text())" :key="index">
           <mark v-if="index % 2" class="bg-blue-700 text-white">{{ part }}</mark>
           <template v-else>{{ part }}</template>

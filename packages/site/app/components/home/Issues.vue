@@ -12,7 +12,7 @@ const state = ref<{ stage: number }>({ stage: 1 })
   <h3 class="demo-title">{{ tt('Slow checkout on mobile') }}</h3>
   <p class="leading-relaxed text-zinc-300">{{ tt('Pull issues into a project board, start a session from a task and send updates back to the tracker.') }}</p>
   <div class="border border-zinc-700">
-    <div class="flex flex-wrap items-center justify-between gap-2 bg-zinc-800 px-4 py-3 text-sm">
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-zinc-800 px-4 py-2 text-sm">
       <span class="flex items-center gap-2"><UIcon name="i-simple-icons-jira" class="text-blue-400" /> Jira / WEB-42</span>
       <span class="flex items-center gap-2 text-blue-300"><UIcon name="i-lucide-refresh-cw" />{{ stages[state.stage]!.label() }}</span>
     </div>
@@ -23,7 +23,7 @@ const state = ref<{ stage: number }>({ stage: 1 })
         type="button"
         :aria-label="stage.label()"
         :aria-pressed="index === state.stage"
-        class="group flex min-w-0 flex-col gap-3 p-2 text-left text-sm hover:bg-zinc-800 active:bg-zinc-700 aria-pressed:bg-zinc-900 sm:p-4"
+        class="group flex min-w-0 flex-col gap-2 p-2 text-left text-sm hover:bg-zinc-800 active:bg-zinc-700 aria-pressed:bg-zinc-900 sm:p-3"
         @click="state.stage = index"
       >
         <span class="flex flex-wrap items-center gap-2">
@@ -34,12 +34,12 @@ const state = ref<{ stage: number }>({ stage: 1 })
           <span class="font-medium">WEB-42</span>
           {{ tt('Checkout latency') }}
         </span>
-        <span v-else class="flex min-h-22 w-full flex-1 items-center justify-center border border-dashed border-zinc-700 text-zinc-400 group-hover:border-blue-400 group-hover:text-blue-300">
+        <span v-else class="flex min-h-19 w-full flex-1 items-center justify-center border border-dashed border-zinc-700 text-zinc-400 group-hover:border-blue-400 group-hover:text-blue-300">
           <UIcon name="i-lucide-plus" class="size-5" />
         </span>
       </button>
     </div>
-    <p class="border-t border-zinc-700 px-4 py-3 text-sm text-zinc-400">{{ tt('Choose a column to move WEB-42.') }}</p>
+    <p class="border-t border-zinc-700 px-4 py-2 text-sm text-zinc-400">{{ tt('Choose a column to move WEB-42.') }}</p>
   </div>
   <div class="flex flex-wrap gap-x-5 gap-y-3 text-sm">
     <span

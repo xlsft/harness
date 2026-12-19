@@ -12,7 +12,7 @@ const state = ref<{ panel: typeof panels[number]['id'] }>({ panel: 'artifact' })
 
 <template>
   <section id="workspace" class="bg-ink text-white">
-    <div class="gutter flex flex-wrap items-center justify-between gap-3 border-b border-zinc-700 py-6">
+    <div class="gutter flex flex-wrap items-center justify-between gap-3 border-b border-zinc-700 py-3">
       <h2 class="flex items-center gap-3 text-lg tracking-tight">
         <UIcon name="i-lucide-folder-git-2" class="size-5 text-blue-400" />
         {{ tt('Project demo') }} / checkout
@@ -27,23 +27,23 @@ const state = ref<{ panel: typeof panels[number]['id'] }>({ panel: 'artifact' })
           type="button"
           :aria-pressed="state.panel === panel.id"
           :aria-controls="`example-${panel.id}`"
-          class="flex min-w-0 items-center gap-2 wrap-anywhere border-zinc-700 px-3 py-4 text-left text-sm text-zinc-300 hover:bg-zinc-800 active:bg-zinc-700 aria-pressed:bg-azure aria-pressed:text-white max-lg:border-b max-lg:odd:border-r max-lg:last:col-span-2 max-lg:last:border-r-0 sm:text-base lg:gutter lg:py-6 lg:not-last:border-b xl:text-lg"
+          class="flex min-w-0 items-center gap-2 wrap-anywhere border-zinc-700 px-3 py-3 text-left text-sm text-zinc-300 hover:bg-zinc-800 active:bg-zinc-700 aria-pressed:bg-azure aria-pressed:text-white max-lg:border-b max-lg:odd:border-r max-lg:last:col-span-2 max-lg:last:border-r-0 sm:text-base lg:gutter lg:py-4 lg:not-last:border-b xl:text-lg"
           @click="state.panel = panel.id"
         >
           <UIcon :name="panel.icon" class="size-5 shrink-0" />
           {{ panel.label() }}
         </button>
       </div>
-      <div aria-live="polite" class="gutter grid min-h-100 min-w-0 items-center py-10 lg:col-span-2">
+      <div aria-live="polite" class="gutter grid min-w-0 items-center py-5 lg:col-span-2">
         <div
           v-for="panel in panels"
           :id="`example-${panel.id}`"
           :key="panel.id"
           :inert="state.panel !== panel.id"
-          class="col-start-1 row-start-1 flex min-w-0 flex-col gap-6 inert:invisible"
+          class="col-start-1 row-start-1 flex min-w-0 flex-col gap-3 inert:invisible"
         >
           <template v-if="panel.id === 'artifact'">
-            <p class="leading-relaxed text-zinc-300">
+            <p class="text-sm leading-6 text-zinc-300">
               {{ tt('Keep an artifact private, share it with your team or publish it for anyone with the link.') }}
               {{ tt('Each artifact can save state in its own database, so everyone on a shared checklist sees the same progress.') }}
             </p>
