@@ -7,8 +7,7 @@ const panels = [
   { id: 'issues', icon: 'i-lucide-list-checks', label: () => tt('Issue tracker') },
   { id: 'knowledge', icon: 'i-lucide-book-open', label: () => tt('Knowledge base') }
 ] as const
-const latency = { median: [320, 120], p95: [840, 420] } as const
-const state = ref<{ panel: typeof panels[number]['id'], p95?: boolean }>({ panel: 'artifact' })
+const state = ref<{ panel: typeof panels[number]['id'] }>({ panel: 'artifact' })
 </script>
 
 <template>
@@ -36,31 +35,7 @@ const state = ref<{ panel: typeof panels[number]['id'], p95?: boolean }>({ panel
         </button>
       </div>
       <div id="example" aria-live="polite" class="gutter flex min-h-100 min-w-0 flex-col justify-center gap-6 py-10 lg:col-span-2">
-        <template v-if="state.panel === 'artifact'">
-          <p class="text-zinc-300">{{ tt('Open a report or prototype your agent published, without digging through chat.') }}</p>
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <h3 class="demo-title">{{ tt('Checkout latency') }}</h3>
-            <button type="button" class="flex items-center gap-2 py-2 text-sm text-blue-300 hover:text-white active:text-blue-400" :aria-pressed="!!state.p95" @click="state.p95 = state.p95 ? undefined : true">
-              <UIcon name="i-lucide-refresh-cw" class="size-4" />
-              {{ state.p95 ? tt('Show median') : tt('Show p95') }}
-            </button>
-          </div>
-          <div class="space-y-5">
-            <div v-for="(label, index) in [tt('Before'), tt('After')]" :key="index">
-              <div class="mb-2 flex justify-between gap-2 text-sm">
-                <span>{{ label }}</span>
-                <span>{{ latency[state.p95 ? 'p95' : 'median'][index] }} ms</span>
-              </div>
-              <div class="h-7 bg-zinc-800" aria-hidden="true">
-                <div
-                  class="h-full motion-safe:transition-all"
-                  :class="index === 0 ? 'bg-zinc-500' : 'bg-blue-500'"
-                  :style="{ width: latency[state.p95 ? 'p95' : 'median'][index]! / 10 + '%' }"
-                />
-              </div>
-            </div>
-          </div>
-        </template>
+        <HomeArtifact v-if="state.panel === 'artifact'" />
         <template v-else-if="state.panel === 'session'">
           <h3 class="demo-title">{{ tt('A workspace for every task.') }}</h3>
           <p class="text-zinc-300">{{ tt('Run tasks in parallel on your own servers. Each session gets a separate container and its own Git branch.') }}</p>
