@@ -63,7 +63,11 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
       </h1>
     </PageHeader>
 
-    <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-5">
+    <div class="flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-3 overflow-y-auto px-5">
+      <SessionGreeting
+        v-if="!forkOf"
+        class="shrink-0 pt-4 @2xl:pb-16"
+      />
       <div class="relative w-full max-w-[440px] shrink-0 border border-accented bg-surface text-[12.5px]">
         <AppMascot class="absolute right-5 bottom-full" />
         <div
