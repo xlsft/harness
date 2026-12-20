@@ -1,0 +1,486 @@
+syntax = "proto3";
+
+package harness.cloud.v1;
+
+// Harness server API for cloud instances. No client SSH to guests, session
+// transport, hypervisor commands or client-supplied provisioning scripts.
+//
+// Only admin has the following permissions by default:
+// cloud.instances.create, cloud.instances.edit (including access and reinstall),
+// cloud.instances.delete and cloud.hosts.manage. Check permissions on every
+// request, confirmation and stream update. Role management uses RoleService.
+// Direct assignment or current group membership grants use and metrics, never
+// management. Management alone does not grant a guest login.
+//
+// IDs and revisions are opaque. Times are RFC 3339 UTC. Mutations returning an
+// operation require a caller-generated request_id. A retry by the same caller
+// with the same request and ID returns the original operation, even after a
+// plan was consumed. Reject reuse with a different payload. Mutations with a
+// stale revision fail ABORTED. Never include credentials in responses or errors.
+service CloudService {
+  // Immutable for this caller and session. Revocation also closes live previews.
+  rpc BindSession(BindSessionRequest) returns (BindSessionResponse);
+  rpc GetSessionBinding(GetSessionBindingRequest) returns (GetSessionBindingResponse);
+  // The first message and each subsequent change are complete, caller-scoped
+  // snapshots. Reconnect to replace local state, including revoked assignments.
+  rpc WatchInstances(WatchInstancesRequest) returns (stream WatchInstancesResponse);
+  rpc GetCatalog(GetCatalogRequest) returns (GetCatalogResponse);
+  // Minimal directory for creators and editors, without exposing admin records.
+  rpc ListAccessTargets(ListAccessTargetsRequest) returns (ListAccessTargetsResponse);
+  rpc GetInstanceLimits(GetInstanceLimitsRequest) returns (GetInstanceLimitsResponse);
+  rpc CreateInstance(CreateInstanceRequest) returns (CreateInstanceResponse);
+  // Never replaces an image, erases data or removes installed software.
+  rpc UpdateInstance(UpdateInstanceRequest) returns (UpdateInstanceResponse);
+  // No side effects. Only ConfirmPlan may authorize the destructive reinstall.
+  rpc PlanReinstall(PlanReinstallRequest) returns (PlanReinstallResponse);
+  rpc DeleteInstance(DeleteInstanceRequest) returns (DeleteInstanceResponse);
+  rpc WatchInstanceMetrics(WatchInstanceMetricsRequest) returns (stream WatchInstanceMetricsResponse);
+
+  // Host inventory, onboarding, limits and evacuation require cloud.hosts.manage.
+  // First and subsequent messages are complete snapshots, including this server.
+  rpc WatchHosts(WatchHostsRequest) returns (stream WatchHostsResponse);
+  // No credentials are offered before the operator has reviewed the fingerprint.
+  rpc InspectHostKey(InspectHostKeyRequest) returns (InspectHostKeyResponse);
+  rpc PrepareHost(PrepareHostRequest) returns (PrepareHostResponse);
+  rpc AddHost(AddHostRequest) returns (AddHostResponse);
+  // Can set limits or enable a host. Cannot disable it or move instances.
+  rpc UpdateHost(UpdateHostRequest) returns (UpdateHostResponse);
+  // No side effects. Includes every affected instance, even if it cannot move.
+  rpc PlanDisableHost(PlanDisableHostRequest) returns (PlanDisableHostResponse);
+
+  // Recheck the caller, permissions, expiry, revisions and placement before
+  // executing exactly the reviewed plan. No substitution of destinations.
+  // Reject expired or stale plans with ABORTED and require a fresh preview.
+  rpc ConfirmPlan(ConfirmPlanRequest) returns (ConfirmPlanResponse);
+  // Authorized initiator or relevant manager only. Send current state first,
+  // including on reconnect, then changes through terminal success or failure.
+  rpc WatchOperation(WatchOperationRequest) returns (stream WatchOperationResponse);
+}
+
+// Integer ceilings, not instantaneous consumption. One GiB is 2^30 bytes.
+// Guests consume resources on demand, including a growing disk up to disk_gib.
+// Account for the entire limits when placing instances, including pending work.
+message Resources {
+  uint32 vcpu = 1;
+  uint32 ram_gib = 2;
+  uint32 disk_gib = 3;
+}
+
+message Usage {
+  string measured_at = 1;
+  // Average cores in use during this sample, not a percentage.
+  double cpu_cores = 2;
+  uint64 ram_bytes = 3;
+  uint64 disk_bytes = 4;
+}
+
+message GetCatalogRequest {}
+
+message GetCatalogResponse {
+  repeated Image images = 1;
+  repeated Software software = 2;
+  // Ordered choices for external host registration. The first is the default.
+  repeated Engine engines = 3;
+}
+
+// Stable server identifier and display name. Initially "gvisor" / "gVisor".
+// Keep referenced engines resolvable even if they no longer accept new hosts.
+message Engine {
+  string id = 1;
+  string name = 2;
+  bool available = 3;
+  string unavailable_reason = 4;
+}
+
+// Stable server ID independent of the display label. Initial releases are
+// Ubuntu 26.04, Ubuntu 24.04, Debian 12 and Debian 13. Harness retrieves images
+// from official sources on the server. The client cannot supply an image URL.
+message Image {
+  string id = 1;
+  string name = 2;
+  bool available = 3;
+  string unavailable_reason = 4;
+}
+
+// Server-defined cloud-init bundles, including Docker, Python, JS/TS, Rust,
+// Go, C/C++, Java, Ruby, PHP, .NET, database clients and command line tools.
+message Software {
+  string id = 1;
+  string name = 2;
+  repeated string tools = 3;
+  // Explicit allowlist. An empty list means no supported images.
+  repeated string image_ids = 4;
+  bool available = 5;
+  string unavailable_reason = 6;
+}
+
+// Directory IDs, never display names or Linux logins. Resolve group membership
+// dynamically. An empty list grants nobody access through that category.
+message InstanceAccess {
+  repeated string user_ids = 1;
+  repeated string group_ids = 2;
+}
+
+message ListAccessTargetsRequest {
+  // Required. Return only targets of this kind.
+  AccessTargetKind kind = 1;
+  string query = 2;
+  uint32 page_size = 3;
+  string page_token = 4;
+}
+
+enum AccessTargetKind {
+  ACCESS_TARGET_KIND_UNSPECIFIED = 0;
+  ACCESS_TARGET_KIND_USER = 1;
+  ACCESS_TARGET_KIND_GROUP = 2;
+}
+
+message AccessTarget {
+  string id = 1;
+  string name = 2;
+  // Only for users with a Harness login.
+  string username = 3;
+}
+
+message ListAccessTargetsResponse {
+  repeated AccessTarget targets = 1;
+  string next_page_token = 2;
+}
+
+enum InstanceState {
+  INSTANCE_STATE_UNSPECIFIED = 0;
+  INSTANCE_STATE_PROVISIONING = 1;
+  INSTANCE_STATE_RUNNING = 2;
+  INSTANCE_STATE_UPDATING = 3;
+  INSTANCE_STATE_REINSTALLING = 4;
+  INSTANCE_STATE_MOVING = 5;
+  INSTANCE_STATE_DELETING = 6;
+  INSTANCE_STATE_UNAVAILABLE = 7;
+  INSTANCE_STATE_FAILED = 8;
+}
+
+message Instance {
+  string id = 1;
+  string revision = 2;
+  string name = 3;
+  string image_id = 4;
+  Resources limits = 5;
+  repeated string installed_software_ids = 6;
+  // Omitted when the caller cannot inspect assignments.
+  InstanceAccess access = 7;
+  InstanceState state = 8;
+  // Actual placement, never a client-selected target. No connection details.
+  string host_id = 9;
+  string host_name = 10;
+  string operation_id = 11;
+  bool can_use = 12;
+  bool can_edit = 13;
+  bool can_delete = 14;
+  // Inherited from the chosen host. Immutable across edits, reinstalls and moves.
+  string engine_id = 15;
+  // Absent on older servers that always allowed internet access.
+  optional bool allow_internet = 16;
+}
+
+message WatchInstancesRequest {}
+
+message WatchInstancesResponse {
+  repeated Instance instances = 1;
+}
+
+message GetInstanceLimitsRequest {
+  // Omit for creation. Editing uses the current host and credits the existing
+  // allocation. A disk may only grow, including during reinstall.
+  optional string instance_id = 1;
+  // Omit on first open to receive a feasible default, if one exists.
+  Resources requested = 2;
+}
+
+message GetInstanceLimitsResponse {
+  Resources minimum = 1;
+  // For each axis hold the other two fixed. Maxima may be on different hosts
+  // and are not a valid combined request. A zero means no feasible value.
+  Resources maximum = 2;
+  Resources suggested = 3;
+  bool fits = 4;
+}
+
+// Revalidate catalog compatibility and capacity atomically on admission.
+// Best Fit chooses the eligible host minimizing the sum of remaining fractions
+// of vCPU, RAM and disk after allocation. All three must fit on one
+// host. Return RESOURCE_EXHAUSTED if no enabled, ready host can fit them.
+message CreateInstanceRequest {
+  string request_id = 1;
+  string name = 2;
+  string image_id = 3;
+  Resources limits = 4;
+  repeated string software_ids = 5;
+  InstanceAccess access = 6;
+  // Defaults to true. When false, disconnect after initial software installation.
+  optional bool allow_internet = 7;
+}
+
+message CreateInstanceResponse {
+  string operation_id = 1;
+  string instance_id = 2;
+}
+
+// Omitted fields are unchanged. A present access message replaces both lists,
+// including an explicit empty message to revoke all assignments.
+message InstanceChanges {
+  optional string name = 1;
+  Resources limits = 2;
+  repeated string add_software_ids = 3;
+  InstanceAccess access = 4;
+  // Applied live. Enable and save before requesting additional software.
+  optional bool allow_internet = 5;
+}
+
+message UpdateInstanceRequest {
+  string request_id = 1;
+  string instance_id = 2;
+  string revision = 3;
+  InstanceChanges changes = 4;
+}
+
+message UpdateInstanceResponse {
+  string operation_id = 1;
+}
+
+message PlanReinstallRequest {
+  string instance_id = 1;
+  string revision = 2;
+  // Must differ from the installed image. Reject incompatible bundles before
+  // planning. Reinstall all previously installed bundles plus additions.
+  string image_id = 3;
+  InstanceChanges changes = 4;
+}
+
+message PlanReinstallResponse {
+  Plan plan = 1;
+  string instance_name = 2;
+  string current_image_id = 3;
+  string target_image_id = 4;
+  repeated string software_ids = 5;
+}
+
+message DeleteInstanceRequest {
+  string request_id = 1;
+  string instance_id = 2;
+  string revision = 3;
+}
+
+message DeleteInstanceResponse {
+  string operation_id = 1;
+}
+
+message WatchInstanceMetricsRequest {
+  string instance_id = 1;
+}
+
+message WatchInstanceMetricsResponse {
+  // First message on every connection replaces history with the last hour.
+  // Subsequent batches contain new samples in time order. No synthetic zeroes
+  // for missing observations. Stop the stream on revocation.
+  bool snapshot = 1;
+  repeated Usage samples = 2;
+}
+
+// Fleet management is independent of guest access. The built-in host can be
+// disabled just like an external host. Its display name follows server branding.
+message Host {
+  string id = 1;
+  string revision = 2;
+  string name = 3;
+  bool this_server = 4;
+  // External host only. Never return SSH credentials or login details.
+  string address = 5;
+  bool enabled = 6;
+  bool online = 7;
+  Resources hardware = 8;
+  Resources limits = 9;
+  // Sum of reserved instance limits, not actual utilization. When hardware
+  // shrinks, clamp host limits but leave instance limits unchanged. Block
+  // placement if any allocation exceeds its ceiling, until corrected.
+  Resources allocated = 10;
+  bool over_capacity = 11;
+  string operation_id = 12;
+  // Fixed at registration. The built-in server always uses "gvisor".
+  string engine_id = 14;
+  reserved 13;
+  reserved "role";
+}
+
+message WatchHostsRequest {}
+
+message WatchHostsResponse {
+  repeated Host hosts = 1;
+}
+
+message InspectHostKeyRequest {
+  string address = 1;
+  // Omitted means the standard SSH port.
+  optional uint32 port = 2;
+}
+
+message InspectHostKeyResponse {
+  // Short-lived reference bound to the caller, endpoint and observed key.
+  string inspection_id = 1;
+  string algorithm = 2;
+  string fingerprint_sha256 = 3;
+  string expires_at = 4;
+}
+
+message PrepareHostRequest {
+  string request_id = 1;
+  string inspection_id = 2;
+  // Require explicit confirmation. Verify the pinned key again before
+  // authentication. A mismatch fails closed without sending the password.
+  string confirmed_fingerprint_sha256 = 3;
+  string username = 4;
+  // Write-only bootstrap credential sent over a protected connection.
+  // Never persist, log, echo or include in operation or idempotency records.
+  string password = 5;
+  // Required catalog ID. Verify availability and host compatibility before setup.
+  // Bind the engine to the registration so AddHost cannot substitute it.
+  string engine_id = 7;
+  reserved 6;
+  reserved "role";
+}
+
+message PrepareHostResponse {
+  // Successful completion supplies a PreparedHost through WatchOperation.
+  string operation_id = 1;
+}
+
+message PreparedHost {
+  // Short-lived, single-use and bound to this caller and verified host.
+  // A prepared host is not schedulable until AddHost succeeds.
+  string registration_id = 1;
+  string expires_at = 2;
+  string address = 3;
+  Resources hardware = 4;
+  // All CPU and RAM and 90% of available disk, rounded down.
+  Resources default_limits = 5;
+  string engine_id = 7;
+  reserved 6;
+  reserved "role";
+}
+
+message AddHostRequest {
+  string request_id = 1;
+  string registration_id = 2;
+  string name = 3;
+  // Omit to accept the defaults. Revalidate against current hardware.
+  Resources limits = 4;
+  // Omitted means enabled.
+  optional bool enabled = 5;
+}
+
+message AddHostResponse {
+  string operation_id = 1;
+  string host_id = 2;
+}
+
+message UpdateHostRequest {
+  string request_id = 1;
+  string host_id = 2;
+  string revision = 3;
+  // Omitted limits stay unchanged.
+  Resources limits = 4;
+  // True enables placement. False leaves the current state unchanged.
+  bool enable = 5;
+}
+
+message UpdateHostResponse {
+  string operation_id = 1;
+}
+
+message PlanDisableHostRequest {
+  string host_id = 1;
+  string revision = 2;
+  // Optional simultaneous edit of the source limits, applied only on success.
+  Resources limits = 3;
+}
+
+message InstanceMove {
+  string instance_id = 1;
+  string instance_name = 2;
+  Resources limits = 3;
+  // No destination means this instance could not be placed.
+  optional string destination_host_id = 4;
+  string destination_host_name = 5;
+}
+
+message PlanDisableHostResponse {
+  // Only consider enabled, ready destinations with the source host's engine.
+  // Absent if any instance cannot move. No moves or limit changes may be
+  // applied in that case. Even a host with no instances requires confirmation.
+  Plan plan = 1;
+  repeated InstanceMove moves = 2;
+}
+
+// Opaque short-lived authorization to confirm one immutable proposal. Bound
+// to the caller, target, exact changes and relevant resource revisions.
+message Plan {
+  string id = 1;
+  string expires_at = 2;
+}
+
+message ConfirmPlanRequest {
+  string request_id = 1;
+  oneof confirmation {
+    // Explicit consent to erase all instance data and install the reviewed image.
+    string erase_and_reinstall_plan_id = 2;
+    // Move all reviewed instances and disable the source only after success.
+    string move_and_disable_plan_id = 3;
+  }
+}
+
+message ConfirmPlanResponse {
+  string operation_id = 1;
+}
+
+enum OperationState {
+  OPERATION_STATE_UNSPECIFIED = 0;
+  OPERATION_STATE_PENDING = 1;
+  OPERATION_STATE_RUNNING = 2;
+  OPERATION_STATE_SUCCEEDED = 3;
+  OPERATION_STATE_FAILED = 4;
+}
+
+message OperationFailure {
+  // Stable machine-readable error code and a sanitized explanation.
+  string code = 1;
+  string message = 2;
+}
+
+message WatchOperationRequest {
+  string operation_id = 1;
+}
+
+message WatchOperationResponse {
+  string operation_id = 1;
+  OperationState state = 2;
+  // Present for FAILED only. A transport interruption is not a job failure.
+  OperationFailure failure = 3;
+  // Only the initiating operator may retrieve this result of PrepareHost.
+  PreparedHost prepared_host = 4;
+}
+
+
+message BindSessionRequest {
+  string session_id = 1;
+  string instance_id = 2;
+}
+message BindSessionResponse {
+  string instance_id = 1;
+  string name = 2;
+}
+message GetSessionBindingRequest {
+  string session_id = 1;
+}
+message GetSessionBindingResponse {
+  optional string instance_id = 1;
+  string name = 2;
+}
