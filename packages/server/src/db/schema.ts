@@ -353,10 +353,32 @@ export const syncDocumentRevision = pgTable(
   (t) => [primaryKey({ columns: [t.documentId, t.version] })],
 );
 
+/** Telegram credentials and audience, including personal bots managed by a root bot. */
+export const chatApp = pgTable("chat_app", {
+  id: text("id").primaryKey(),
+  username: text("username").notNull(),
+  token: text("token").notNull(),
+  cloud: boolean("cloud").notNull(),
+  userIds: text("user_ids").array().notNull(),
+  parentId: text("parent_id"),
+  owner: text("owner"),
+  offset: int8("offset").notNull().default(0),
+});
+
+/** One active Harness identity per bot and Telegram sender. */
+export const chatLink = pgTable("chat_link", {
+  id: text("id").primaryKey(),
+  appId: text("app_id").notNull().references(() => chatApp.id, { onDelete: "cascade" }),
+  sender: text("sender").notNull(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+}, t => [uniqueIndex("chat_link_sender").on(t.appId, t.sender)]);
+
 /** Session metadata (SessionMetadata). `info` is the protobuf JSON of harness.agent.v1.SessionInfo. */
 export const syncSession = pgTable(
   "sync_session",
   {
+    chatLinkId: text("chat_link_id").references(() => chatLink.id, { onDelete: "cascade" }),
+    chatTopic: text("chat_topic"),
     id: text("id").primaryKey(),
     userId: text("user_id")
       .notNull()
@@ -374,7 +396,7 @@ export const syncSession = pgTable(
     createdAt: ts("created_at").notNull(),
     lastActivityAt: ts("last_activity_at").notNull(),
   },
-  (t) => [index("sync_session_user_activity_idx").on(t.userId, t.lastActivityAt)],
+  (t) => [uniqueIndex("sync_session_chat_topic").on(t.chatLinkId, t.chatTopic), index("sync_session_user_activity_idx").on(t.userId, t.lastActivityAt)],
 );
 
 /**

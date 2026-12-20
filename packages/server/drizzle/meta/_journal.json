@@ -225,6 +225,13 @@
       "when": 1797719965706,
       "tag": "0031_retire_remote_starts",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797761605498,
+      "tag": "0032_chat_apps",
+      "breakpoints": true
     }
   ]
 }

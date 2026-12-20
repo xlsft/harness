@@ -474,5 +474,19 @@ export const migrations: { id: string; statements: string[] }[] = [
       "DROP TABLE \"chat_thread\" CASCADE;",
       "ALTER TABLE \"relay_host\" DROP COLUMN \"remote_starts\";"
     ]
+  },
+  {
+    "id": "0032_chat_apps",
+    "statements": [
+      "CREATE TABLE \"chat_app\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"username\" text NOT NULL,\n\t\"token\" text NOT NULL,\n\t\"cloud\" boolean NOT NULL,\n\t\"user_ids\" text[] NOT NULL,\n\t\"parent_id\" text,\n\t\"owner\" text,\n\t\"offset\" bigint DEFAULT 0 NOT NULL\n);",
+      "CREATE TABLE \"chat_link\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"app_id\" text NOT NULL,\n\t\"sender\" text NOT NULL,\n\t\"user_id\" text NOT NULL\n);",
+      "ALTER TABLE \"sync_session\" ADD COLUMN \"chat_link_id\" text;",
+      "ALTER TABLE \"sync_session\" ADD COLUMN \"chat_topic\" text;",
+      "ALTER TABLE \"chat_link\" ADD CONSTRAINT \"chat_link_app_id_chat_app_id_fk\" FOREIGN KEY (\"app_id\") REFERENCES \"public\".\"chat_app\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+      "ALTER TABLE \"chat_link\" ADD CONSTRAINT \"chat_link_user_id_user_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"user\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+      "CREATE UNIQUE INDEX \"chat_link_sender\" ON \"chat_link\" USING btree (\"app_id\",\"sender\");",
+      "ALTER TABLE \"sync_session\" ADD CONSTRAINT \"sync_session_chat_link_id_chat_link_id_fk\" FOREIGN KEY (\"chat_link_id\") REFERENCES \"public\".\"chat_link\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+      "CREATE UNIQUE INDEX \"sync_session_chat_topic\" ON \"sync_session\" USING btree (\"chat_link_id\",\"chat_topic\");"
+    ]
   }
 ];

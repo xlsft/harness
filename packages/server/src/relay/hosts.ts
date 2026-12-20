@@ -477,7 +477,7 @@ async function checkMove(p: Principal, branch: string, base: string, forkSession
   checkWorkBranch(branch, base);
   if (!forkSessionId) throw new ApiError("invalid_request", "fork_session_id is required to move a session");
   const s = await getDb().query.syncSession.findFirst({ where: and(eq(schema.syncSession.id, forkSessionId), eq(schema.syncSession.userId, p.user.id)) });
-  if (!s) throw new ApiError("failed_precondition", "The server has no transcript of this session: turn sync on and try again");
+  if (!s || s.chatLinkId) throw new ApiError("failed_precondition", "The server has no transcript of this session: turn sync on and try again");
 }
 
 /** The caller's own move, while it waits for its push. */

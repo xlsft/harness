@@ -3,7 +3,7 @@
  * Transcript entries are stored byte-exact, deduplicated by uuid, with a server-assigned seq.
  */
 import { clone, create, equals, fromJson, toJson, type JsonValue } from "@bufbuild/protobuf";
-import { and, asc, desc, eq, exists, gt, ilike, inArray, lt, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, ilike, inArray, isNull, lt, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { ensureDb, getDb, schema } from "../db/index.ts";
 import { PullRequestSchema, SessionInfoSchema, type PullRequest_State, type SessionInfo, type SessionStatus } from "../gen/harness/agent/v1/agent_pb.ts";
 import { Mutex } from "../lib/async.ts";
@@ -65,9 +65,9 @@ function resolvePath(path: string): { kind: "info" } | { kind: "field"; localNam
   return { kind: "field", localName: f.localName };
 }
 
-async function ownedSession(p: Principal, id: string): Promise<SessionRow> {
+async function ownedSession(p: Principal, id: string, chatLinkId?: string): Promise<SessionRow> {
   const row = await getDb().query.syncSession.findFirst({ where: eq(schema.syncSession.id, id) });
-  if (!row || row.userId !== p.user.id) throw new ApiError("not_found", `Session ${id} not found`);
+  if (!row || row.userId !== p.user.id || row.chatLinkId !== (chatLinkId ?? null)) throw new ApiError("not_found", `Session ${id} not found`);
   return row;
 }
 
@@ -75,6 +75,7 @@ export async function upsertSession(
   p: Principal,
   input: { info?: SessionInfo; promptBundleVersion: string },
   updatePaths: string[],
+  chat?: { linkId: string; topic: string },
 ): Promise<SessionView> {
   const incoming = input.info;
   if (!incoming?.id) throw new ApiError("invalid_request", "session.info.id is required");
@@ -86,7 +87,7 @@ export async function upsertSession(
     const db = getDb();
     const s = schema.syncSession;
     const cur = await db.query.syncSession.findFirst({ where: eq(s.id, incoming.id) });
-    if (cur && cur.userId !== p.user.id) throw new ApiError("permission", "The session belongs to another user");
+    if (cur && (cur.userId !== p.user.id || cur.chatLinkId !== (chat?.linkId ?? null))) throw new ApiError("permission", "The session belongs to another user");
 
     let info: SessionInfo;
     let bundle = cur?.promptBundleVersion ?? "";
@@ -132,7 +133,7 @@ export async function upsertSession(
     } else {
       [row] = (await db
         .insert(s)
-        .values({ id: incoming.id, userId: p.user.id, lastSeq: 0, createdAt: now, lastActivityAt: now, ...cols })
+        .values({ chatLinkId: chat?.linkId, chatTopic: chat?.topic, id: incoming.id, userId: p.user.id, lastSeq: 0, createdAt: now, lastActivityAt: now, ...cols })
         .returning()) as [SessionRow];
     }
     return sessionView(row);
@@ -173,7 +174,7 @@ function stripNul<T>(v: T): T {
   return v;
 }
 
-export async function appendSessionEvents(p: Principal, sessionId: string, entries: EntryInput[]) {
+export async function appendSessionEvents(p: Principal, sessionId: string, entries: EntryInput[], chatLinkId?: string) {
   if (!sessionId) throw new ApiError("invalid_request", "session_id is required");
   if (entries.length > MAX_ENTRIES) throw new ApiError("invalid_request", `At most ${MAX_ENTRIES} entries per call`);
   let bytes = 0;
@@ -188,7 +189,7 @@ export async function appendSessionEvents(p: Principal, sessionId: string, entri
   await ensureDb();
 
   return sessionMutex.run(async () => {
-    await ownedSession(p, sessionId);
+    await ownedSession(p, sessionId, chatLinkId);
     return getDb().transaction(async (tx) => {
       const s = schema.syncSession;
       const e = schema.syncSessionEntry;
@@ -228,7 +229,7 @@ export async function appendSessionEvents(p: Principal, sessionId: string, entri
           type: x.type ?? "",
           timestamp: x.timestamp ?? "",
           entryJson: x.entryJson,
-          searchText: extractSearchText(x.entryJson),
+          searchText: chatLinkId ? "" : extractSearchText(x.entryJson),
         });
       }
       for (let i = 0; i < values.length; i += 50) await tx.insert(e).values(values.slice(i, i + 50));
@@ -265,7 +266,7 @@ export async function searchTranscripts(p: Principal, query: string, limit = 0):
     .selectDistinctOn([s.lastActivityAt, s.id], { sessionId: s.id, title: s.title, lastActivityAt: s.lastActivityAt, text: e.searchText })
     .from(e)
     .innerJoin(s, eq(s.id, e.sessionId))
-    .where(and(eq(s.userId, p.user.id), eq(s.archived, false), sql`to_tsvector('simple', ${e.searchText}) @@ ${q}`))
+    .where(and(isNull(s.chatLinkId), eq(s.userId, p.user.id), eq(s.archived, false), sql`to_tsvector('simple', ${e.searchText}) @@ ${q}`))
     .orderBy(desc(s.lastActivityAt), desc(s.id), asc(e.seq))
     .limit(n);
   return rows.map((r) => ({ sessionId: r.sessionId, title: r.title, snippet: transcriptSnippet(r.text, query), lastActivityAt: r.lastActivityAt.toISOString() }));
@@ -290,14 +291,14 @@ export async function getSession(p: Principal, sessionId: string): Promise<Sessi
 }
 
 /** Deletes a session of the caller with its transcript (entries and PR links cascade) and its objects. */
-export async function deleteSession(p: Principal, sessionId: string): Promise<void> {
+export async function deleteSession(p: Principal, sessionId: string, chatLinkId?: string): Promise<void> {
   if (!sessionId) throw new ApiError("invalid_request", "session_id is required");
   await ensureDb();
   await sessionMutex.run(async () => {
     const s = schema.syncSession;
     const rows = await getDb()
       .delete(s)
-      .where(and(eq(s.id, sessionId), eq(s.userId, p.user.id)))
+      .where(and(eq(s.id, sessionId), eq(s.userId, p.user.id), chatLinkId ? eq(s.chatLinkId, chatLinkId) : isNull(s.chatLinkId)))
       .returning({ id: s.id });
     if (!rows.length) throw new ApiError("not_found", `Session ${sessionId} not found`);
   });
@@ -335,7 +336,7 @@ export async function listSessions(p: Principal, f: ListSessionsInput): Promise<
   const s = schema.syncSession;
   const e = schema.syncSessionEntry;
   const size = Math.min(Math.max(f.pageSize || 50, 1), 200);
-  const conds: (SQL | undefined)[] = [eq(s.userId, p.user.id)];
+  const conds: (SQL | undefined)[] = [isNull(s.chatLinkId), eq(s.userId, p.user.id)];
   if (f.repo) conds.push(eq(s.repo, f.repo));
   if (f.cwd) conds.push(eq(s.cwd, f.cwd));
   if (f.deviceId) conds.push(eq(s.deviceId, f.deviceId));
@@ -406,10 +407,10 @@ async function firstPrompts(ids: string[]): Promise<Map<string, string>> {
 }
 
 /** Entries of one thread (the main thread for agentId "", otherwise that subagent), in seq order. */
-export async function getSessionTranscript(p: Principal, sessionId: string, afterSeq: number, pageSize?: number, agentId = "") {
+export async function getSessionTranscript(p: Principal, sessionId: string, afterSeq: number, pageSize?: number, agentId = "", chatLinkId?: string) {
   if (!sessionId) throw new ApiError("invalid_request", "session_id is required");
   await ensureDb();
-  await ownedSession(p, sessionId);
+  await ownedSession(p, sessionId, chatLinkId);
   const e = schema.syncSessionEntry;
   const size = Math.min(Math.max(pageSize || 500, 1), 2000);
   const rows = await getDb()
@@ -437,7 +438,7 @@ export async function setSessionPullRequest(sessionId: string, pr: SessionPullRe
     const db = getDb();
     const s = schema.syncSession;
     const cur = await db.query.syncSession.findFirst({ where: eq(s.id, sessionId) });
-    if (!cur) return false;
+    if (!cur || cur.chatLinkId) return false;
     const info = sessionView(cur).info;
     const next = create(PullRequestSchema, { url: pr.url, number: pr.number, state: pr.state });
     if (info.pullRequest && equals(PullRequestSchema, info.pullRequest, next)) return false;

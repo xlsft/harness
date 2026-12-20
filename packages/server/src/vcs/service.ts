@@ -260,7 +260,7 @@ export async function getPullRequest(p: Principal, repositoryKey: string, number
 async function ownedSession(p: Principal, sessionId: string) {
   await ensureDb();
   const s = await getDb().query.syncSession.findFirst({ where: eq(schema.syncSession.id, sessionId) });
-  if (!s || s.userId !== p.user.id) throw new ApiError("not_found", `Session ${sessionId} not found`);
+  if (!s || s.chatLinkId || s.userId !== p.user.id) throw new ApiError("not_found", `Session ${sessionId} not found`);
   return s;
 }
 
