@@ -4,7 +4,10 @@
  * capability negotiation, fallback, keep-alive pings, usage/cost accounting.
  */
 import { create } from "@bufbuild/protobuf";
-import { Code, ConnectError } from "@connectrpc/connect";
+import { createConnectTransport } from "@connectrpc/connect-node";
+import { AgentService } from "../src/gen/harness/agent/v1/agent_pb.ts";
+import { LibraryService } from "../src/gen/harness/agent/v1/library_pb.ts";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ErrorInfoSchema, ErrorType } from "../src/gen/harness/common/v1/errors_pb.ts";
 import { Effort, Role, StopReason, Thinking_Mode, ToolChoice_Mode } from "../src/gen/harness/llm/v1/content_pb.ts";
@@ -596,4 +599,23 @@ describe("accounting and misc", () => {
     expect(raw).not.toContain("test-beta");
     expect(rows.find((p) => p.id === "anthropic-mock")!.apiKeyEnc).toMatch(/^v1\./);
   });
+});
+
+it("restricts browser preferences and keeps web memory separate from repositories", async () => {
+  const { cookie } = await deviceLogin(ts);
+  const opts = { headers: { cookie, origin: ts.url } };
+  const transport = createConnectTransport({ baseUrl: ts.url, httpVersion: "1.1" });
+  const agent = createClient(AgentService, transport);
+  const library = createClient(LibraryService, transport);
+  await expect(agent.getUserPreferences({}, { headers: { cookie } })).rejects.toMatchObject({ code: Code.Unauthenticated });
+  await agent.updateUserPreferences({ autoCompactPct: 75, autoMemoryEnabled: false }, opts);
+  await expect(agent.updateUserPreferences({ autoCompactPct: 2 }, opts)).rejects.toMatchObject({ code: Code.InvalidArgument });
+  expect((await agent.getUserPreferences({}, opts)).preferences).toMatchObject({ autoCompactPct: 75, autoMemoryEnabled: false });
+  await agent.updateUserPreferences({ autoCompactPct: 95, autoMemoryEnabled: true }, opts);
+  const projectKey = (await library.listAutoMemory({}, opts)).projects[0]!.projectKey;
+  const note = { projectKey, name: "sample.md", content: "test note" };
+  await expect(library.saveAutoMemoryFile({ ...note, projectKey: "other/project" }, opts)).rejects.toMatchObject({ code: Code.InvalidArgument });
+  await library.saveAutoMemoryFile(note, opts);
+  expect((await library.listAutoMemory({}, opts)).projects[0]?.files[0]?.content).toBe(note.content);
+  expect((await library.deleteAutoMemoryFile({ projectKey, name: note.name }, opts)).project?.files).toHaveLength(0);
 });
