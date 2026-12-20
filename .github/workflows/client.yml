@@ -19,6 +19,10 @@ concurrency:
 
 jobs:
   ci:
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [vet, race]
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -37,9 +41,11 @@ jobs:
           cache-dependency-path: packages/client/go.sum
 
       - name: Vet
+        if: matrix.check == 'vet'
         run: go vet ./...
 
       - name: Test
+        if: matrix.check == 'race'
         run: go test -race ./...
 
   # The Linux command sandbox against a real kernel, under each backend. HARNESS_SANDBOX_REQUIRE makes a backend that does not
@@ -126,7 +132,6 @@ jobs:
 
   # Keeps every platform compiling. Only macOS goes out in a release, through .goreleaser.yaml.
   build:
-    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
