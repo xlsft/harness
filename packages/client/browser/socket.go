@@ -363,6 +363,8 @@ func (b *Browser) userCommand(ctx context.Context, v *viewer, cmd command) error
 			return err
 		}
 		return c.Call(ctx, t.session, "Page.stopLoading", nil, nil)
+	case "devTools":
+		return b.toggleDevTools(ctx)
 	case "newTab":
 		u := strings.TrimSpace(cmd.URL)
 		if u == "" {

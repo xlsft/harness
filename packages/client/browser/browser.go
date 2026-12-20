@@ -90,6 +90,7 @@ type screencast struct {
 
 // tab is one page target.
 type tab struct {
+	inspected           string
 	id, target, session string
 	url, title, favicon string
 	loading             bool
@@ -610,7 +611,7 @@ func (b *Browser) onBrowserEvent(c *conn, ev event) {
 		if json.Unmarshal(ev.Params, &p) != nil {
 			return
 		}
-		if p.TargetInfo.Type != "page" {
+		if p.TargetInfo.Type != "page" && (b.attached || !strings.HasPrefix(p.TargetInfo.URL, "devtools://devtools/bundled/")) {
 			if p.WaitingForDebugger {
 				go c.Call(context.Background(), p.SessionID, "Runtime.runIfWaitingForDebugger", nil, nil)
 			}

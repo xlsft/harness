@@ -30,8 +30,21 @@ const acting = computed(() => action.value?.phase === 'started')
 const target = computed(() => acting.value ? resolveTarget(action.value?.rect) : null)
 
 const menuOpen = ref<boolean>(props.menu === 'settings')
-async function runMenu(command: 'copy' | 'clear' | 'stop') {
+function handleShortcut(event: KeyboardEvent) {
+  if (!tab.value || realChrome.value || event.isComposing) return
+  const inspect = event.code === 'KeyI' && (
+    (event.metaKey && event.altKey && !event.ctrlKey && !event.shiftKey)
+    || (event.ctrlKey && event.shiftKey && !event.metaKey && !event.altKey)
+  )
+  if (event.key !== 'F12' && !inspect) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.type === 'keydown' && !event.repeat) void runMenu('devTools')
+}
+
+async function runMenu(command: 'copy' | 'clear' | 'stop' | 'devTools') {
   menuOpen.value = false
+  if (command === 'devTools') return navigation.toggleDevTools()
   if (command === 'copy') {
     if (tab.value?.url) await copyText(tab.value.url)
   } else if (command === 'clear') {
@@ -70,6 +83,8 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
     :close-label="tt('Close browser')"
     :add-label="state ? tt('New browser tab') : undefined"
     toolbar-size="sm"
+    @keydown.capture="handleShortcut"
+    @keyup.capture="handleShortcut"
     @add="navigation.newTab()"
   >
     <template #tabs>
@@ -102,6 +117,13 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
         @click="runMenu('copy')"
       >
         {{ tt('Copy page address') }}
+      </UiMenuItem>
+      <UiMenuItem
+        v-if="!realChrome"
+        :disabled="!tab"
+        @click="runMenu('devTools')"
+      >
+        {{ tt('Chrome DevTools') }}
       </UiMenuItem>
       <UiMenuItem @click="runMenu('clear')">
         {{ tt('Clear browsing data') }}

@@ -6,7 +6,7 @@
 // [uint32 big-endian header length][header JSON][JPEG]. Text frames are JSON messages:
 //   received: {"type":"state","state":...}, {"type":"action","action":...}, {"type":"error","message":"..."},
 //             {"type":"cursor","tab":"t1","cursor":"pointer"}, {"type":"closed","reason":"..."} (the browser stopped)
-//   sent:     navigate, back, forward, reload, stop, newTab, closeTab, switchTab, viewport, mouse, key, paste, takeover
+//   sent:     navigate, back, forward, reload, stop, devTools, newTab, closeTab, switchTab, viewport, mouse, key, paste, takeover
 //
 // When the socket drops (the client restarted its listener, the network blipped), the connection asks for a fresh
 // ticket and reconnects with backoff. It stops for good when the browser closes, on close(), or after too many
@@ -151,6 +151,11 @@ export class BrowserConnection {
 
   stop() {
     this.command({ type: 'stop' })
+  }
+
+  /** Show Chrome DevTools for the current page or close the active inspector. */
+  toggleDevTools() {
+    this.live({ type: 'devTools' })
   }
 
   newTab(url = '') {

@@ -47,6 +47,7 @@ export function useBrowserNavigation(connection: () => BrowserConnection | null,
   }
 
   const navigation = {
+    toggleDevTools: () => connection()?.toggleDevTools(),
     newTab: () => connection()?.newTab(),
     switchTab: (id: string) => connection()?.switchTab(id),
     closeTab: (id: string) => connection()?.closeTab(id),

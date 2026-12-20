@@ -29,6 +29,7 @@ package harness.agent.v1;
 //     {"type":"closed","reason":"..."}                                     the browser stopped; the socket closes
 // UI → server (text frames, JSON):
 //     {"type":"navigate","url":"https://..."}  {"type":"back"}  {"type":"forward"}  {"type":"reload"}  {"type":"stop"}
+//     {"type":"devTools"}   toggle Chrome DevTools for the active embedded page
 //     {"type":"newTab","url":"..."}  {"type":"closeTab","tab":"t2"}  {"type":"switchTab","tab":"t2"}
 //     {"type":"viewport","preset":"desktop"|"tablet"|"mobile"|"custom","width":800,"height":600}
 //     {"type":"mouse","event":"move"|"down"|"up"|"wheel","x":10,"y":20,"button":"left"|"middle"|"right"|"none",
