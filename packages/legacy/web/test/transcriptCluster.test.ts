@@ -10,6 +10,7 @@ import TranscriptMessageThinking from '~/components/transcript/message/Thinking.
 import TranscriptFrame from '~/components/transcript/Frame.vue'
 import { createSessionState } from '~/lib/session/reducer'
 import type { AssistantItem, SessionState, ToolItem, TurnItem } from '~/lib/session/types'
+import { resolveContext } from '~/lib/context'
 import { useReaction } from '~/composables/account/useReaction'
 import { tt } from '~~/modules/locales/runtime'
 
@@ -445,4 +446,23 @@ it('switches detail levels without losing answers or failed calls', async () => 
   await page.setProps({ view: 'verbose' })
   expect(page.findComponent(ToolClusterStub).exists()).toBe(false)
   expect(page.getComponent(MarkdownBlockStub).props('text')).toBe('answer')
+})
+
+it('binds resend to the clicked prompt and keeps read-only history immutable', async () => {
+  const store = useSessionStore()
+  vi.stubGlobal('useSessionStore', () => store)
+  const session = sessionWith([
+    { kind: 'user', id: 'first', text: 'original', attachments: [] },
+    { kind: 'user', id: 'last', text: 'latest', attachments: [] }
+  ])
+  const page = mountTranscript(session)
+  function commands() {
+    const event = new MouseEvent('contextmenu', { bubbles: true })
+    page.get('[data-passage]').element.dispatchEvent(event)
+    return resolveContext(event)!
+  }
+  await commands().find(item => item.label === 'Send again')!.run!()
+  expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', 'original', undefined)
+  await page.setProps({ session: { ...session, meta: { ...session.meta, remote: true } } })
+  expect(commands().map(item => item.label)).toEqual(['Copy message'])
 })

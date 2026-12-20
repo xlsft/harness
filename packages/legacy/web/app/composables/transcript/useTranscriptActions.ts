@@ -6,7 +6,7 @@ import { speakable } from '~/lib/speech/speakable'
 import { rewindSession } from '~/lib/session/recovery'
 import { newUuid } from '~~/modules/platform/identity'
 import { resolveTurn, resolveVersions } from '~/lib/session/turn'
-import type { SessionState } from '~/lib/session/types'
+import type { SessionState, UserItem } from '~/lib/session/types'
 import { tt } from '~~/modules/locales/runtime'
 
 /**
@@ -32,7 +32,25 @@ export function useTranscriptActions(session: () => SessionState) {
     }
   }
 
+  async function sendPrompt(prompt: UserItem, send: (files?: OutgoingAttachment[]) => Promise<unknown>) {
+    const source = id.value
+    const version = store.connectionVersion
+    if (!prompt.attachments.length) return send()
+    const files: OutgoingAttachment[] = []
+    for (const attachment of prompt.attachments) {
+      const data = await readAttachment(attachment)
+      if (version !== store.connectionVersion || id.value !== source) return
+      const { name, mediaType, kind } = attachment
+      files.push({ name, mediaType, data, kind: mediaType === 'text/plain' ? 'text' : kind })
+    }
+    await send(files)
+  }
+
   const messages = {
+    resend(prompt: UserItem) {
+      const source = id.value
+      return run(tt('Could not send the message'), () => sendPrompt(prompt, files => store.send(source, prompt.text, files)))
+    },
     copy(text: string) {
       return copyText(text, tt('Message copied'))
     },
@@ -115,7 +133,6 @@ export function useTranscriptActions(session: () => SessionState) {
       const { prompt } = resolveTurn(session().items, turnId)
       if (!prompt) return
       const source = id.value
-      const version = store.connectionVersion
       return run(tt('Could not retry'), async () => {
         const footer = session().items.find(item => item.id === turnId)
         const root = displayed.value.controls.get(turnId)?.root ?? turnId
@@ -134,15 +151,7 @@ export function useTranscriptActions(session: () => SessionState) {
             throw cause
           }
         }
-        if (!prompt.attachments.length) return send()
-        const files: OutgoingAttachment[] = []
-        for (const attachment of prompt.attachments) {
-          const data = await readAttachment(attachment)
-          if (version !== store.connectionVersion || id.value !== source) return
-          const { name, mediaType, kind } = attachment
-          files.push({ name, mediaType, data, kind: mediaType === 'text/plain' ? 'text' : kind })
-        }
-        await send(files)
+        await sendPrompt(prompt, send)
       })
     },
     tryAgain() {

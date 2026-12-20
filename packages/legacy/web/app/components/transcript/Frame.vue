@@ -6,6 +6,7 @@ import type { TranscriptView } from '~/stores/styles.store'
 import { resolveSlashCommand } from '~/lib/session/slashCommands'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { isBusyStatus } from '~/lib/session/turnState'
+import { useMessageMenu } from '~/composables/transcript/useMessageMenu'
 import { useTranscriptActions } from '~/composables/transcript/useTranscriptActions'
 import type { SessionState, UserItem } from '~/lib/session/types'
 import { hasActions, isWaiting, pendingMessages } from '~/lib/session/delivery'
@@ -60,7 +61,8 @@ const lastUser = computed(() => {
   return u ? 'u:' + u.id : ''
 })
 
-const { messages, turns, speaking, speechLoading } = useTranscriptActions(() => props.session)
+const transcript = useTranscriptActions(() => props.session)
+const { messages, turns, speaking, speechLoading } = transcript
 const { current } = useReaction()
 
 function react(event: MouseEvent, id: string) {
@@ -83,6 +85,7 @@ function react(event: MouseEvent, id: string) {
 
 const picker = usePickerRequest()
 const { pending: retrying, run: submitRetry } = useSubmissionLock()
+const context = useMessageMenu(() => props.session, transcript, () => readOnly.value, submitRetry)
 const canTryAgain = computed(() => {
   const { meta, items } = props.session
   if (readOnly.value || queued.value.length || (meta.status !== 'error' && meta.status !== 'idle')) return false
@@ -123,6 +126,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
     <AppContext
       :key="`menu-${session.meta.id}`"
       :session="session.meta"
+      :bottom="toBottom"
       :root="scroller"
     />
     <TranscriptMessageSelection
@@ -153,6 +157,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
       <div
         v-else
         ref="content"
+        data-transcript-body
         class="mx-auto flex w-full max-w-[790px] shrink-0 flex-col gap-[15px]"
       >
         <template
@@ -190,6 +195,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
             :data-passage="b.key"
             :text="b.text"
             :streaming="b.streaming"
+            @contextmenu="context.assistant($event, b.messageId, b.text)"
             @mousedown="react($event, b.messageId)"
             @dblclick="react($event, b.messageId)"
           />
@@ -198,6 +204,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
               v-if="b.item.kind === 'user'"
               :data-passage="b.key"
               class="group/msg flex flex-col gap-1"
+              @contextmenu="context.user($event, b.item as UserItem)"
             >
               <TranscriptMessageUser
                 :commands="commands"
@@ -236,6 +243,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
                   :data-passage="`assistant:${b.item.id}:tx${i}`"
                   :text="blk.text"
                   :streaming="b.item.streaming && i === b.item.blocks.length - 1"
+                  @contextmenu="context.assistant($event, b.item.id, blk.text)"
                   @mousedown="react($event, b.item.id)"
                   @dblclick="react($event, b.item.id)"
                 />

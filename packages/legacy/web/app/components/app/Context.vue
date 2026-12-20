@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { SessionMeta } from '~/lib/session/types'
+import { useConversationMenu } from '~/composables/transcript/useConversationMenu'
 import { useCodeActions } from '~/composables/transcript/useCodeActions'
 import { useLinkActions } from '~/composables/platform/useLinkActions'
 import { useCopyText } from '~/composables/platform/useCopyText'
@@ -7,11 +8,12 @@ import { useImageActions } from '~/composables/transcript/useImageActions'
 import * as Context from '~/lib/context'
 import { useEditActions } from '~/composables/platform/useEditActions'
 
-const props = defineProps<{ root?: HTMLElement | null, inline?: boolean, session?: SessionMeta }>()
+const props = defineProps<{ root?: HTMLElement | null, inline?: boolean, session?: SessionMeta, bottom?: () => void }>()
 const toast = useToast()
 const edit = useEditActions()
 const copy = useCopyText()
 const linkActions = useLinkActions()
+const conversation = props.session && props.bottom ? useConversationMenu(() => props.session!, props.bottom) : undefined
 const codeActions = props.session ? useCodeActions() : undefined
 const images = useImageActions()
 const state = ref<{
@@ -50,7 +52,10 @@ const methods = {
     const text = field ? target.value.slice(target.selectionStart ?? 0, target.selectionEnd ?? 0) : range && selection?.toString()
     if (text) items.push({ label: tt('Copy selection'), icon: 'copy', kbd: 'meta+c', run: () => copy(text, tt('Copied')) })
     if (field) items.push(...edit.field(target, text))
-    if (text && !field) items.push(edit.search(text))
+    if (text && !field) {
+      if (conversation) items.push(...conversation.selection(text))
+      items.push(edit.search(text))
+    }
     const image = props.root && target.closest<HTMLImageElement>('img:not([data-favicon])')
     const source = image?.currentSrc || image?.src
     if (image && source) {
@@ -70,12 +75,14 @@ const methods = {
         const text = block.textContent
         if (text) items.push({ label: tt('Copy code'), icon: 'code', run: () => copy(text, tt('Copied')) })
         if (text && props.session && codeActions) items.push(...codeActions(props.session, text, code.dataset.language, code.dataset.filename))
-      } else if (!items.length) {
+      } else if (!commands && !items.length) {
         const text = target.closest<HTMLElement>('p, li, td, th, h1, h2, h3, h4, h5, h6, .select-text')?.innerText
         if (text) items.push({ label: tt('Copy text'), icon: 'clipboard', run: () => copy(text, tt('Copied')) })
       }
     }
-    if (commands) items.push(...commands)
+    if (commands && text && conversation) items.push({ label: tt('Message actions'), icon: 'more', divider: true, children: commands })
+    else if (commands) items.push(...commands)
+    if (!items.length && conversation && (target === props.root || target.hasAttribute('data-transcript-body'))) items.push(...conversation.background())
     if (!items.length) return
     event.preventDefault()
     event.stopPropagation()
