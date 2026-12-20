@@ -27,6 +27,7 @@
  * an admin account taken over through the API; it does not protect against someone holding both the
  * server secret (HARNESS_SECRET) and the database.
  */
+import { finishSubscription, subscriptionAccess } from "./subscriptions.ts";
 import { randomBytes } from "node:crypto";
 import type { DeleteProviderRequest } from "../gen/harness/llm/v1/providers_pb.ts";
 import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
@@ -132,7 +133,7 @@ export function publicProvider(r: Row) {
     id: r.id,
     scope: r.ownerUserId ? ("personal" as const) : ("global" as const),
     group: r.kind as ProviderGroup,
-    preset_id: presetOf(r)?.id ?? null,
+    preset_id: r.presetId ?? presetOf(r)?.id ?? null,
     billing: billingOf(r),
     type: r.type,
     display_name: r.presetId === "openrouter-decisions" && r.displayName === "OpenRouter decisions" ? presetOf(r)?.display_name ?? r.displayName : resolveImageName(r),
@@ -325,6 +326,7 @@ async function syncLegacyCredential(providerId: string) {
 
 export async function addProviderCredential(providerId: string, input: { api_key: string; label?: string }, owner: ProviderOwner = null) {
   const provider = await findInScope(providerId, owner);
+  if (provider.presetId?.startsWith("oauth-")) throw new ApiError("invalid_request", "Reconnect this subscription instead");
   if (presetOf(provider)?.cloud) throw new ApiError("invalid_request", "Cloud providers use one native credential set");
   const key = input.api_key.trim();
   if (!key) throw new ApiError("invalid_request", "api_key is required");
@@ -400,6 +402,22 @@ function checkType(kind: ProviderGroup, type: string | undefined, custom = false
   const allowed: readonly string[] = kind === "image" ? IMAGE_PROTOCOLS.map(protocol => protocol.id) : kind === "classifier" ? CLASSIFIER_TYPES : kind === "search" ? (custom ? CUSTOM_SEARCH_TYPES : SEARCH_TYPES) : LLM_TYPES;
   if (!type || !allowed.includes(type)) throw new ApiError("invalid_request", `type must be one of ${allowed.join(", ")}`);
   return type;
+}
+
+/** Publish a personal subscription after proof of consent. OAuth grants never enter the API key pool. */
+export async function connectSubscription(user: PublicUser, cookie: string, callback: URL) {
+  await ensureDb();
+  const id = personalId();
+  const credentials = await finishSubscription(user, cookie, callback, id);
+  const db = getDb();
+  const existing = await db.select().from(schema.provider).where(scopeCond({ userId: user.id }));
+  const previous = existing.find(row => row.presetId === credentials.presetId);
+  if (previous) throw new ApiError("invalid_request", "Disconnect the previous subscription first");
+  if (existing.length >= MAX_PERSONAL_PROVIDERS) throw new ApiError("invalid_request", "Personal provider limit reached");
+  const now = new Date();
+  await db.insert(schema.provider).values({
+    ...credentials, id, ownerUserId: user.id, kind: "llm", apiKeyHint: "OAuth", createdAt: now, updatedAt: now,
+  });
 }
 
 export async function createProvider(input: ProviderInput, owner: ProviderOwner = null) {
@@ -501,6 +519,7 @@ export async function createProvider(input: ProviderInput, owner: ProviderOwner 
 
 export async function updateProvider(id: string, input: ProviderInput, owner: ProviderOwner = null) {
   const cur = await findInScope(id, owner);
+  if (cur.presetId?.startsWith("oauth-") && Object.keys(input).some(key => key !== "enabled" && key !== "display_name" && input[key as keyof ProviderInput] !== undefined)) throw new ApiError("invalid_request", "Subscription credentials and endpoints are fixed");
   if (owner && input.allow_private_network) throw new ApiError("invalid_request", "Only global providers may reach private networks");
   const patch: Partial<Row> = { updatedAt: new Date() };
   if (input.type !== undefined) patch.type = checkType(cur.kind as ProviderGroup, input.type, !presetOf(cur));
@@ -654,7 +673,7 @@ export async function loadProviderRuntime(id: string): Promise<ProviderRuntime> 
   if (!r) throw new ApiError("internal", `Provider ${id} is missing`);
   const preset = presetOf(r);
   const rows = preset?.cloud ? [] : await credentialRows(id);
-  const storedSecret = (preset?.cloud || !rows.length) && r.apiKeyEnc ? decryptSecret(r.apiKeyEnc, `${r.id}:api_key`, secretKey(r.ownerUserId)) : undefined;
+  const storedSecret = r.presetId?.startsWith("oauth-") ? await subscriptionAccess(r) : (preset?.cloud || !rows.length) && r.apiKeyEnc ? decryptSecret(r.apiKeyEnc, `${r.id}:api_key`, secretKey(r.ownerUserId)) : undefined;
   let secret = storedSecret;
   const credentials: ProviderCredentialRuntime[] = [];
   if (rows.length) {

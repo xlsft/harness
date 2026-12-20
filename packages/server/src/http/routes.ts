@@ -14,6 +14,8 @@ export const routes: RouteDef[] = [
   { route: "/api/apps/telegram/:id", method: "post", handler: "./src/http/routes/telegram.ts" },
   { route: "/api/cloud/preview", method: "get", handler: "./src/http/routes/cloud-tunnel.ts" },
   { route: "/api/cloud/ssh", method: "get", handler: "./src/http/routes/cloud-tunnel.ts" },
+  { route: "/api/subscriptions", handler: "./src/http/routes/subscriptions.ts" },
+  { route: "/api/subscriptions/callback", method: "get", handler: "./src/http/routes/subscriptions.ts" },
   { route: "/.well-known/oauth-cimd", method: "get", handler: "./src/http/routes/oauth-cimd.ts" },
   { route: "/api/health", method: "get", handler: "./src/http/routes/health.ts" },
 
