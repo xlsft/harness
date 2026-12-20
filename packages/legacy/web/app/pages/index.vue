@@ -10,7 +10,7 @@ const store = useSessionStore()
 const styles = useStylesStore()
 const route = useRoute()
 const { panes, tree, width: paneAreaWidth } = usePaneWorkspace()
-const { paneArea, wide } = usePaneViewport(paneAreaWidth)
+const { workspace, ready, paneArea, wide } = usePaneViewport(paneAreaWidth)
 const chat = useTemplateRef<InstanceType<typeof SplitterPanel>>('chat')
 const CHAT_MIN_WIDTH = 320
 
@@ -44,104 +44,110 @@ useSlashActions()
   >
     <AppSidebar />
 
-    <SplitterGroup
-      :key="session?.meta.id ?? 'none'"
-      direction="horizontal"
-      :auto-save-id="`harness-main-split-${session?.meta.id ?? 'none'}`"
+    <div
+      ref="workspace"
       class="h-svh min-w-0 flex-1"
     >
-      <SplitterPanel
-        id="main"
-        ref="chat"
-        :order="0"
-        collapsible
-        size-unit="px"
-        :min-size="CHAT_MIN_WIDTH"
-        :collapsed-size="0"
-        :inert="chat?.isCollapsed"
-        class="@container flex min-h-0 min-w-0 flex-col"
+      <SplitterGroup
+        v-if="ready"
+        :key="session?.meta.id ?? 'none'"
+        direction="horizontal"
+        :auto-save-id="`harness-main-split-${session?.meta.id ?? 'none'}`"
+        class="size-full"
       >
-        <template v-if="session">
-          <PageHeader
-            bordered
-            class="relative flex-nowrap"
+        <SplitterPanel
+          id="main"
+          ref="chat"
+          :order="0"
+          collapsible
+          size-unit="px"
+          :min-size="CHAT_MIN_WIDTH"
+          :collapsed-size="0"
+          :inert="chat?.isCollapsed"
+          class="@container flex min-h-0 min-w-0 flex-col"
+        >
+          <template v-if="session">
+            <PageHeader
+              bordered
+              class="relative flex-nowrap"
+            >
+              <SessionHeader :session="session" />
+            </PageHeader>
+            <TranscriptFrame
+              :view="styles.view(session.meta.id)"
+              :session="session"
+              class="min-h-0 flex-1"
+            />
+            <!-- Over the chat's last 24px, so the chat scrolls behind the top of the text box -->
+            <div class="pointer-events-none relative z-10 -mt-6 shrink-0 px-5 pb-[11px]">
+              <div class="pointer-events-auto mx-auto flex max-w-[790px] flex-col gap-1.5">
+                <AccountCloud :session="session" />
+                <RemoteNotice
+                  v-if="readOnly"
+                  :session="session"
+                />
+                <ComposerFrame
+                  v-else
+                  :session="session"
+                />
+              </div>
+            </div>
+          </template>
+          <SessionCreate v-else-if="composing" />
+          <div
+            v-else
+            class="flex flex-1 items-center justify-center text-[12.5px] text-muted"
           >
-            <SessionHeader :session="session" />
-          </PageHeader>
-          <TranscriptFrame
-            :view="styles.view(session.meta.id)"
-            :session="session"
-            class="min-h-0 flex-1"
+            {{ store.error || tt('Connecting to the harness client…') }}
+          </div>
+        </SplitterPanel>
+
+        <template v-if="session && tree && wide">
+          <UiSplitHandle
+            dir="row"
+            :class="chat?.isCollapsed && 'opacity-0 focus-visible:opacity-100'"
           />
-          <!-- Over the chat's last 24px, so the chat scrolls behind the top of the text box -->
-          <div class="pointer-events-none relative z-10 -mt-6 shrink-0 px-5 pb-[11px]">
-            <div class="pointer-events-auto mx-auto flex max-w-[790px] flex-col gap-1.5">
-              <AccountCloud :session="session" />
-              <RemoteNotice
-                v-if="readOnly"
-                :session="session"
-              />
-              <ComposerFrame
-                v-else
+          <SplitterPanel
+            id="panes"
+            :order="1"
+            :default-size="paneShare"
+            :min-size="8"
+            class="@container flex min-h-0 min-w-0 flex-col"
+          >
+            <PageHeader
+              v-if="chat?.isCollapsed"
+              bordered
+            >
+              <SessionHeader :session="session">
+                <template #title>
+                  <h1
+                    class="m-0 min-w-0 truncate px-1 font-display text-sm font-semibold text-strong"
+                    :title="session.meta.title"
+                  >
+                    {{ session.meta.title || tt('Untitled session') }}
+                  </h1>
+                  <UiIconButton
+                    icon="right"
+                    :label="tt('Open session')"
+                    :size="32"
+                    @click="chat?.expand()"
+                  />
+                </template>
+              </SessionHeader>
+            </PageHeader>
+            <div
+              ref="paneArea"
+              class="min-h-0 flex-1"
+            >
+              <PaneLayout
+                :node="tree"
                 :session="session"
               />
             </div>
-          </div>
+          </SplitterPanel>
         </template>
-        <SessionCreate v-else-if="composing" />
-        <div
-          v-else
-          class="flex flex-1 items-center justify-center text-[12.5px] text-muted"
-        >
-          {{ store.error || tt('Connecting to the harness client…') }}
-        </div>
-      </SplitterPanel>
-
-      <template v-if="session && tree && wide">
-        <UiSplitHandle
-          dir="row"
-          :class="chat?.isCollapsed && 'opacity-0 focus-visible:opacity-100'"
-        />
-        <SplitterPanel
-          id="panes"
-          :order="1"
-          :default-size="paneShare"
-          :min-size="8"
-          class="@container flex min-h-0 min-w-0 flex-col"
-        >
-          <PageHeader
-            v-if="chat?.isCollapsed"
-            bordered
-          >
-            <SessionHeader :session="session">
-              <template #title>
-                <h1
-                  class="m-0 min-w-0 truncate px-1 font-display text-sm font-semibold text-strong"
-                  :title="session.meta.title"
-                >
-                  {{ session.meta.title || tt('Untitled session') }}
-                </h1>
-                <UiIconButton
-                  icon="right"
-                  :label="tt('Open session')"
-                  :size="32"
-                  @click="chat?.expand()"
-                />
-              </template>
-            </SessionHeader>
-          </PageHeader>
-          <div
-            ref="paneArea"
-            class="min-h-0 flex-1"
-          >
-            <PaneLayout
-              :node="tree"
-              :session="session"
-            />
-          </div>
-        </SplitterPanel>
-      </template>
-    </SplitterGroup>
+      </SplitterGroup>
+    </div>
 
     <div
       v-if="session && !wide && covering"

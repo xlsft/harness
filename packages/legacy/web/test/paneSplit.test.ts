@@ -21,7 +21,7 @@ afterEach(() => {
   localStorage.clear()
 })
 
-it('restores the split from the right chevron without replacing the pane', async () => {
+it.each([0, 1000])('restores the split after mounting at %i pixels without replacing the pane', async (width) => {
   const media = Object.assign(new EventTarget(), { matches: true })
   vi.stubGlobal('matchMedia', () => media)
   const togglePane = vi.fn()
@@ -33,7 +33,20 @@ it('restores the split from the right chevron without replacing the pane', async
     useStylesStore: () => ({ view: vi.fn() }), useRoute: () => ({ query: {} }),
     useShowRequests: vi.fn(), useSlashActions: vi.fn(), useShortcuts: vi.fn()
   })) vi.stubGlobal(name, value)
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1000, 800))
+  const observers = new Set<() => void>()
+  vi.stubGlobal('ResizeObserver', class extends ResizeObserver {
+    constructor(private callback: ResizeObserverCallback) {
+      super(callback)
+    }
+
+    observe(element: Element) {
+      observers.add(() => this.callback([{
+        target: element, contentRect: element.getBoundingClientRect(),
+        borderBoxSize: [], contentBoxSize: [], devicePixelContentBoxSize: []
+      }], this))
+    }
+  })
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, width, 800))
   const wrapper = mount(Index, {
     global: {
       components: { SessionHeader },
@@ -51,6 +64,14 @@ it('restores the split from the right chevron without replacing the pane', async
     }
   })
   try {
+    await nextTick()
+    if (!width) {
+      for (const notify of observers) notify()
+      await nextTick()
+      expect(wrapper.find('#main').exists()).toBe(false)
+      width = 1000
+    }
+    for (const notify of observers) notify()
     await nextTick()
     const chat = wrapper.getComponent(SplitterPanel).vm
     const pane = wrapper.get('pane-layout-stub').element
