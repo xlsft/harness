@@ -590,6 +590,27 @@ describe("web console and the served UI", () => {
     expect((await call("/harness.sync.v1.SyncService/GetDocument", ts.url)).status).toBe(401);
   });
 
+  it("limits browser history to owned folderless sessions and preserves text turns", async () => {
+    const cookie = await signIn(ts.url, ADMIN.email, ADMIN.password);
+    const call = (method: string, body: unknown) => fetch(ts.url + "/harness.sync.v1.SyncService/" + method, {
+      method: "POST", headers: { "content-type": "application/json", cookie, origin: ts.url }, body: JSON.stringify(body),
+    });
+    const id = crypto.randomUUID();
+    const folder = crypto.randomUUID();
+    await admin.sync.upsertSession({ session: { info: { id: folder, cwd: "/project" } } });
+    expect((await call("UpsertSession", { session: { info: { id, noFolder: true } } })).status).toBe(200);
+    expect((await call("GetSessionTranscript", { sessionId: folder })).status).toBe(403);
+    expect((await call("UpsertSession", { session: { info: { id: folder, noFolder: true } } })).status).toBe(403);
+    expect((await call("DeleteSession", { sessionId: folder })).status).toBe(404);
+    const page = await (await call("ListSessions", {})).json();
+    expect(page.sessions.map((item: { info: { id: string } }) => item.info.id)).toEqual([id]);
+    const entries = [{ type: "user", uuid: crypto.randomUUID(), entryJson: JSON.stringify({ message: { content: "Hello" } }) }];
+    expect((await call("AppendSessionEvents", { sessionId: id, entries })).status).toBe(200);
+    const transcript = await (await call("GetSessionTranscript", { sessionId: id })).json();
+    expect(JSON.parse(transcript.entries[0].entryJson).message.content).toBe("Hello");
+    expect((await call("PutDocument", { ref: { kind: DocumentKind.SETTINGS, scope: Scope.USER, key: "user" }, content: '{"hooksEnabled":true}' })).status).toBe(403);
+  });
+
   it("serves the app when it is there, with its routes, and never over the APIs", async () => {
     expect((await fetch(`${ts.url}/`)).status).toBe(404);
     const dir = mkdtempSync(join(tmpdir(), "harness-web-"));
