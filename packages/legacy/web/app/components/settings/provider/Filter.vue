@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const query = defineModel<string>()
 defineEmits<{ refresh: [] }>()
-defineProps<{ refreshing?: boolean, refreshable?: boolean }>()
+defineProps<{ refreshing?: boolean, refreshable?: boolean, placeholder?: string }>()
 </script>
 
 <template>
@@ -11,8 +11,8 @@ defineProps<{ refreshing?: boolean, refreshable?: boolean }>()
       type="search"
       icon="search"
       size="regular"
-      :placeholder="tt('Find a provider')"
-      :aria-label="tt('Find a provider')"
+      :placeholder="placeholder ?? tt('Find a provider')"
+      :aria-label="placeholder ?? tt('Find a provider')"
       class="min-w-0 flex-1"
       autofocus
     />
