@@ -41,7 +41,13 @@ export function formatTokens(n: number): string {
   return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
 }
 
+/**
+ * Format a turn cost without rounding a small charge to zero.
+ * @param usd Turn cost in US dollars.
+ * @returns A dollar amount or a sub-cent bound.
+ */
 export function formatCost(usd: number): string {
+  if (usd > 0 && usd < 0.01) return '<$0.01'
   return `$${usd.toFixed(2)}`
 }
 
