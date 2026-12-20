@@ -259,7 +259,7 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
     upstream.enqueue({ sse: sse([
       ["message_start", { type: "message_start", message: { id: "first", role: "assistant", type: "message", content: [], usage: { input_tokens: 10, output_tokens: 1 } } }],
       ["content_block_start", { type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "tool1", name: "ReadTasks", input: {} } }],
-      ["content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify({ query: "", description: "My tasks" }) } }],
+      ["content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify({ query: "", description: "Мои задачи" }) } }],
       ["content_block_stop", { type: "content_block_stop", index: 0 }],
       ["message_delta", { type: "message_delta", delta: { stop_reason: "tool_use" }, usage: { output_tokens: 20 } }],
       ["message_stop", { type: "message_stop" }],
@@ -271,7 +271,7 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
       bot,
       {
         update_id: 1,
-        message: { message_id: 1, chat: { type: "private", id: 7 }, from: { id: 7 }, message_thread_id: 33, text: "Hi" },
+        message: { message_id: 1, chat: { type: "private", id: 7 }, from: { id: 7 }, message_thread_id: 33, text: "Покажи мои задачи" },
       },
       AbortSignal.timeout(15000),
     );
@@ -283,7 +283,7 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
             chat_id: 7,
             message_thread_id: 33,
             protect_content: true,
-            rich_message: expect.objectContaining({ markdown: expect.stringMatching(/^<details><summary>My tasks<\/summary>[\s\S]*✓ ReadTasks[\s\S]*Hello[\s\S]*<tg-button-row[\s\S]*<\/tg-button-row>$/) }),
+            rich_message: expect.objectContaining({ markdown: expect.stringMatching(/^<details><summary>Мои задачи<\/summary>[\s\S]*✓ ReadTasks[\s\S]*Hello[\s\S]*<tg-button-row[\s\S]*<\/tg-button-row>$/) }),
           }),
         ),
       { timeout: 15000 },
@@ -297,10 +297,18 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
     const auth = await identity.resolve(app!, "7");
     const thread = await openThread(p, auth!.link.id, "7:33");
     expect(await thread.read()).toEqual([
-      { role: "user", content: "Hi" },
+      { role: "user", content: "Покажи мои задачи" },
       { role: "assistant", content: "Hello" },
     ]);
     expect(upstream.requests).toHaveLength(3);
+    for (const { body } of upstream.requests.slice(0, 2)) {
+      const system = JSON.stringify(body.system);
+      expect(system).toContain("Use the language of the user's latest request");
+      expect(system).toContain("even after tool errors");
+      expect(system).not.toContain("Reply in en");
+      const search = body.tools.find((tool: { name: string }) => tool.name === "WebSearch");
+      expect(search.input_schema.properties.description.description).toContain("language of the user's latest request");
+    }
     expect(upstream.requests[0]?.body.tools.map((tool: { name: string }) => tool.name)).toContain("KnowledgeSearch");
   } finally {
     await ts.close();

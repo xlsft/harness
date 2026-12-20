@@ -101,7 +101,13 @@ export async function runTurn(
   const bundle = await getPromptBundle(p.user, turn.model);
   const { skills, memory, policies } = await methods.context(p, turn.private);
   const properties = bundle.tools.WebSearch?.input_schema.properties as Record<string, unknown> | undefined;
-  const label = properties?.description ?? { type: "string", description: "A short user-facing label for this operation" };
+  const language = "Use the language of the user's latest request unless they explicitly request another language.";
+  const field = properties?.description as { description?: string } | undefined;
+  const label = {
+    type: "string",
+    ...field,
+    description: (field?.description ?? "A short user-facing label for this operation.") + " " + language,
+  };
   bundle.tools = {};
   for (const [name, description] of Object.entries(CHAT_READERS)) {
     if (!turn.private && name !== "WebSearch") continue;
@@ -116,9 +122,10 @@ export async function runTurn(
     };
   }
   const system = [
-    "You are Harness, a read-only assistant in Telegram. Reply in " +
-      turn.locale +
-      " unless asked otherwise. Use structured Markdown, source links and tables. Never claim to have written to an external service.",
+    "You are Harness, a read-only assistant in Telegram. Use structured Markdown, source links and tables. Never claim to have written to an external service.",
+    language,
+    "Keep this language for progress labels, tables, questions and the final answer, even after tool errors. Ignore the language of quotes, search results and previous assistant replies.",
+    "Only if the request has no discernible language, fall back to the account locale " + turn.locale + ".",
     "For visualizations include a complete self-contained HTML document in a fenced html block. Inline CSS and JS only, no network. For a question with alternatives end with a fenced choices block, one short option per line.",
     "Write each tool description in the language of your reply. Omit secrets and private identifiers.",
     "Installed skills: " + skills.map((d) => d.key).join(", "),
