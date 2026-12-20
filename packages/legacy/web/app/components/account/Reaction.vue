@@ -62,7 +62,7 @@ watch(() => props.selected, (emoji, previous) => {
       <div
         role="group"
         :aria-label="variant === 'settings' ? tt('Default reaction') : tt('React')"
-        class="grid grid-cols-5 gap-1 border border-accented bg-elevated p-1"
+        class="menu-panel grid grid-cols-5 gap-1"
       >
         <button
           v-for="(name, emoji) in CHAT_REACTIONS"
@@ -70,8 +70,8 @@ watch(() => props.selected, (emoji, previous) => {
           type="button"
           :title="name"
           :aria-pressed="variant === 'settings' ? current === emoji : undefined"
-          class="flex size-9 items-center justify-center border text-lg hover:bg-hover focus-visible:outline focus-visible:outline-accent active:bg-raised"
-          :class="current === emoji ? 'border-accent bg-raised' : 'border-transparent'"
+          class="flex size-8 items-center justify-center rounded-control border text-[16px] leading-none hover:bg-raised focus-visible:bg-raised focus-visible:outline focus-visible:outline-accent active:bg-accent/25"
+          :class="current === emoji ? 'border-accent' : 'border-transparent'"
           @click="state.open = undefined; variant === 'settings' ? select(emoji) : emit('react', emoji)"
         >
           {{ emoji === '❤' ? '❤️' : emoji }}

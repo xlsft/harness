@@ -33,3 +33,14 @@ it('keeps the same control radius and footprint when a reaction replaces the but
   trigger.unmount()
   badge.unmount()
 })
+
+it('distinguishes hover from the default reaction outline and emits the chosen emoji', async () => {
+  const wrapper = mountReaction()
+  expect(wrapper.get('[role=group]').classes()).toContain('menu-panel')
+  const options = wrapper.findAll('[role=group] button')
+  expect(options.filter(option => option.classes().includes('border-accent'))).toHaveLength(1)
+  for (const option of options) expect(option.classes()).toContain('hover:bg-raised')
+  await wrapper.get('button[title="grinning face"]').trigger('click')
+  expect(wrapper.emitted('react')).toEqual([['😁']])
+  wrapper.unmount()
+})
