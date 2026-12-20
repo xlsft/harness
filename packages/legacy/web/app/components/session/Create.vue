@@ -60,86 +60,92 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
     </PageHeader>
 
     <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-5">
-      <div
-        v-if="forkOf"
-        class="flex w-full max-w-[440px] items-center gap-2.5 border border-accented bg-surface px-3 py-2 text-[12.5px]"
-      >
-        <UiIcon
-          name="branch"
-          :size="14"
-          class="shrink-0 text-muted"
+      <div class="relative w-full max-w-[440px] shrink-0 border border-accented bg-surface text-[12.5px]">
+        <AppMascot
+          v-if="!host"
+          class="absolute right-5 bottom-full"
         />
-        <span class="min-w-0 flex-1 truncate text-strong">{{ forkOf.meta.title }}</span>
-        <span class="shrink-0 text-[11px] text-muted">{{ forkOf.meta.deviceName ? tt('from {0}', [forkOf.meta.deviceName]) : tt('from another machine') }}</span>
-      </div>
-      <div
-        v-if="host"
-        class="flex w-full max-w-[440px] flex-col gap-2 border border-accented bg-surface p-3 text-[12.5px]"
-      >
-        <UiField
-          v-model="checkout.repositoryKey"
-          :label="tt('Repository on {0}', [hostName])"
-          placeholder="github.com/owner/repository"
-        />
-        <UiField
-          v-model="checkout.baseRef"
-          :label="tt('Starting from')"
-          placeholder="the default branch"
-        />
-        <label class="flex flex-col gap-1 text-muted">
-          {{ tt('The work lands as') }}
-          <UiSelect
-            v-model="checkout.landing"
-            :options="landingOptions"
-            :aria-label="tt('The work lands as')"
-          />
-        </label>
-        <span
-          v-if="!cloud"
-          class="flex items-center gap-2 text-muted"
-        >
-          <UiToggle
-            v-model="checkout.freshClone"
-            :label="tt('A full copy of the repository (slower, fully separate)')"
-          />
-          {{ tt('A full copy of the repository (slower, fully separate)') }}
-        </span>
         <div
-          v-if="waitingWork"
-          class="flex items-center gap-2 text-toned"
+          v-if="forkOf"
+          class="flex items-center gap-2.5 border-b border-accented px-3 py-2"
         >
-          <span class="flex-1">{{ cloud ? workStateText(waitingWork) : tt('Waiting for {0} to start it…', [hostName]) }}</span>
-          <UiButton
-            size="sm"
-            @click="cancelWaiting"
-          >
-            {{ tt('Cancel') }}
-          </UiButton>
+          <UiIcon
+            name="branch"
+            :size="14"
+            class="shrink-0 text-muted"
+          />
+          <span
+            class="min-w-0 flex-1 truncate text-strong"
+            :title="forkOf.meta.title"
+          >{{ forkOf.meta.title }}</span>
+          <span
+            class="max-w-1/2 truncate text-xs text-muted"
+            :title="forkOf.meta.deviceName"
+          >{{ forkOf.meta.deviceName ? tt('from {0}', [forkOf.meta.deviceName]) : tt('from another machine') }}</span>
         </div>
-        <p
-          v-if="waitingWork && files.length"
-          class="text-xs text-muted"
-        >
-          {{ tt('Keep this page open until your files have been sent.') }}
-        </p>
-        <button
-          type="button"
-          class="self-start text-toned hover:text-strong"
-          @click="pickHost('')"
-        >
-          {{ tt('Back to this computer') }}
-        </button>
-      </div>
-      <div
-        v-else
-        class="relative w-full max-w-[440px]"
-      >
-        <!-- The cat sits on the card -->
-        <AppMascot class="absolute right-5 bottom-full" />
         <div
+          v-if="host"
+          class="flex flex-col gap-2 p-3"
+        >
+          <UiField
+            v-model="checkout.repositoryKey"
+            :label="tt('Repository on {0}', [hostName])"
+            placeholder="github.com/owner/repository"
+          />
+          <UiField
+            v-model="checkout.baseRef"
+            :label="tt('Starting from')"
+            placeholder="the default branch"
+          />
+          <label class="flex flex-col gap-1 text-muted">
+            {{ tt('The work lands as') }}
+            <UiSelect
+              v-model="checkout.landing"
+              :options="landingOptions"
+              :aria-label="tt('The work lands as')"
+            />
+          </label>
+          <span
+            v-if="!cloud"
+            class="flex items-center gap-2 text-muted"
+          >
+            <UiToggle
+              v-model="checkout.freshClone"
+              :label="tt('A full copy of the repository (slower, fully separate)')"
+            />
+            {{ tt('A full copy of the repository (slower, fully separate)') }}
+          </span>
+          <div
+            v-if="waitingWork"
+            class="flex items-center gap-2 text-toned"
+          >
+            <span class="flex-1">{{ cloud ? workStateText(waitingWork) : tt('Waiting for {0} to start it…', [hostName]) }}</span>
+            <UiButton
+              size="sm"
+              @click="cancelWaiting"
+            >
+              {{ tt('Cancel') }}
+            </UiButton>
+          </div>
+          <p
+            v-if="waitingWork && files.length"
+            class="text-xs text-muted"
+          >
+            {{ tt('Keep this page open until your files have been sent.') }}
+          </p>
+          <button
+            type="button"
+            class="self-start text-toned hover:text-strong"
+            @click="pickHost('')"
+          >
+            {{ tt('Back to this computer') }}
+          </button>
+        </div>
+        <div
+          v-else
           role="radiogroup"
           :aria-label="tt('Folder')"
-          class="overflow-hidden border border-accented bg-surface text-[12.5px]"
+          class="overflow-hidden"
         >
           <UiOption
             role="radio"
@@ -205,19 +211,18 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
             <SessionCreateEnvMenu v-bind="environmentMenu" />
           </UiMenu>
         </div>
+        <SessionCreateWorktree
+          v-if="canUseWorktree"
+          v-model="worktree"
+          :detail="worktreeDetail"
+          class="flex w-full items-center gap-2.5 border-t px-3 py-2 text-left"
+        />
+        <SessionCreateProjectImport
+          v-if="!host && cwd"
+          :key="cwd"
+          :cwd="cwd"
+        />
       </div>
-
-      <SessionCreateWorktree
-        v-if="canUseWorktree"
-        v-model="worktree"
-        :detail="worktreeDetail"
-        class="flex w-full max-w-[440px] items-center gap-2.5 border px-3 py-2 text-left text-[12.5px]"
-      />
-      <SessionCreateProjectImport
-        v-if="!host && cwd"
-        :key="cwd"
-        :cwd="cwd"
-      />
     </div>
 
     <div class="shrink-0 px-5 pb-[11px]">

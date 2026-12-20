@@ -49,7 +49,7 @@ onMounted(async () => {
 <template>
   <div
     v-if="scan || report"
-    class="w-full max-w-[440px] border border-default px-3 py-2 text-[12px] text-muted"
+    class="border-t border-accented px-3 py-2 text-[12px] text-muted"
     :role="error || report?.errors ? 'alert' : undefined"
   >
     <template v-if="scan">

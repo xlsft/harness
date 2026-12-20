@@ -3,8 +3,11 @@ import { create as createMessage } from '@bufbuild/protobuf'
 import { PrepareIssueSessionResponseSchema } from '~/gen/harness/agent/v1/trackers_pb'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { markRaw, reactive, ref } from 'vue'
+import { computed, markRaw, reactive, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import SessionCreate from '~/components/session/Create.vue'
+import { createSessionState } from '~/lib/session/reducer'
+import { tt } from '~~/modules/locales/runtime'
 import { useSessionDraft } from '~/composables/session/useSessionDraft'
 import { useIssuesStore } from '~/stores/issues.store'
 import { useSessionStore } from '~/stores/session.store'
@@ -43,6 +46,33 @@ function setup(query: Record<string, string> = {}) {
   }
   return { open, create, send, session, route, issues, link }
 }
+
+it('keeps the remote session summary inside the folder card above the choices', () => {
+  const { session } = setup({ fork: 'remote', cwd: '/repo' })
+  session.sessions.remote = createSessionState('remote', { title: 'Open calculator', deviceName: 'Laptop' })
+  vi.stubGlobal('tt', tt)
+  vi.stubGlobal('ref', ref)
+  vi.stubGlobal('computed', computed)
+  vi.stubGlobal('useSlashMenu', vi.fn())
+  vi.stubGlobal('useSshStore', () => ({}))
+  const page = mount(SessionCreate, {
+    global: {
+      mocks: { tt },
+      stubs: [
+        'PageHeader', 'SessionGreeting', 'AppMascot', 'UiIcon', 'UiOption', 'UiMenu',
+        'SessionCreateEnvMenu', 'SessionCreateWorktree', 'SessionCreateProjectImport',
+        'ComposerBox', 'ComposerSessionControls', 'EnvironmentFolderMenu', 'SshConnectModal',
+        'UiModal', 'SessionCreateRemoteStart', 'EnvironmentDirectoryPicker', 'UiField', 'UiSelect', 'UiToggle', 'UiButton'
+      ]
+    }
+  })
+  const choices = page.get('[role="radiogroup"]').element
+  const summary = choices.previousElementSibling
+  expect(summary?.textContent).toContain('Open calculator')
+  expect(summary?.textContent).toContain('from Laptop')
+  expect(page.get('session-create-worktree-stub').element.parentElement).toBe(choices.parentElement)
+  expect(page.get('session-create-project-import-stub').element.parentElement).toBe(choices.parentElement)
+})
 
 it('prepares the issue once, keeps a failed worktree draft and links the in-place retry', async () => {
   const { open, create, send, link, issues } = setup({ issue: 'crd_1' })
