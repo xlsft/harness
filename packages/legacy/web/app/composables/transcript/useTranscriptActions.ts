@@ -4,7 +4,8 @@ import { errorText } from '~/lib/error'
 import { readAttachment, type OutgoingAttachment } from '~/lib/session/attachments'
 import { speakable } from '~/lib/speech/speakable'
 import { rewindSession } from '~/lib/session/recovery'
-import { resolveTurn } from '~/lib/session/turn'
+import { newUuid } from '~~/modules/platform/identity'
+import { resolveTurn, resolveVersions } from '~/lib/session/turn'
 import type { SessionState } from '~/lib/session/types'
 import { tt } from '~~/modules/locales/runtime'
 
@@ -58,8 +59,41 @@ export function useTranscriptActions(session: () => SessionState) {
     }
   }
 
+  const versions = useState<Record<string, { retries: Record<string, string>, selected: Record<string, number> }>>('answer-versions', () => ({}))
+  const scope = computed(() => JSON.stringify(['answer-versions', store.account?.server, store.userEmail, id.value, session().logId]))
+  // Keep only delivery IDs and positions across reloads of this tab.
+  watch(scope, (key) => {
+    if (versions.value[key]) return
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null')
+      if (saved?.retries && saved.selected) versions.value[key] = saved
+    } catch {
+      // Embedded clients can disable storage. The live transcript still works.
+    }
+  }, { immediate: true })
+  watch(() => versions.value[scope.value], (state) => {
+    if (!state) return
+    try {
+      sessionStorage.setItem(scope.value, JSON.stringify(state))
+    } catch {
+      // A full or unavailable storage area must not block retries.
+    }
+  }, { deep: true })
+  const displayed = computed(() => {
+    const state = versions.value[scope.value]
+    return resolveVersions(session().items, state?.retries ?? {}, state?.selected ?? {})
+  })
   const pending = new Set<string>()
   const turns = {
+    displayed,
+    isRetry(uuid: string) {
+      return !!versions.value[scope.value]?.retries[uuid]
+    },
+    select(turnId: string, index: number) {
+      const group = displayed.value.controls.get(turnId)
+      if (!group || index < 0 || index >= group.count) return
+      versions.value[scope.value]!.selected[group.root] = index
+    },
     async react(turnId: string, emoji: string) {
       const turn = session().items.find(item => item.kind === 'turn' && item.id === turnId)
       const key = id.value + ':' + turnId
@@ -83,7 +117,24 @@ export function useTranscriptActions(session: () => SessionState) {
       const source = id.value
       const version = store.connectionVersion
       return run(tt('Could not retry'), async () => {
-        if (!prompt.attachments.length) return store.send(source, prompt.text)
+        const footer = session().items.find(item => item.id === turnId)
+        const root = displayed.value.controls.get(turnId)?.root ?? turnId
+        const key = scope.value
+        versions.value[key] ??= { retries: {}, selected: {} }
+        const state = versions.value[key]!
+        const send = async (files?: OutgoingAttachment[]) => {
+          if (footer?.kind !== 'turn') return files ? store.send(source, prompt.text, files) : store.send(source, prompt.text)
+          const uuid = newUuid()
+          state.retries[uuid] = root
+          Reflect.deleteProperty(state.selected, root)
+          try {
+            await store.send(source, prompt.text, files, uuid)
+          } catch (cause) {
+            Reflect.deleteProperty(state.retries, uuid)
+            throw cause
+          }
+        }
+        if (!prompt.attachments.length) return send()
         const files: OutgoingAttachment[] = []
         for (const attachment of prompt.attachments) {
           const data = await readAttachment(attachment)
@@ -91,7 +142,7 @@ export function useTranscriptActions(session: () => SessionState) {
           const { name, mediaType, kind } = attachment
           files.push({ name, mediaType, data, kind: mediaType === 'text/plain' ? 'text' : kind })
         }
-        await store.send(source, prompt.text, files)
+        await send(files)
       })
     },
     tryAgain() {

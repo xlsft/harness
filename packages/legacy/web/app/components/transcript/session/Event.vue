@@ -7,6 +7,7 @@ import type { CompactItem, HookItem, NoticeItem, TurnItem } from '~/lib/session/
 const props = defineProps<{
   notice?: NoticeItem
   retrying?: boolean
+  version?: { index: number, count: number }
   readOnly?: boolean
   hook?: HookItem
   compact?: CompactItem
@@ -20,7 +21,7 @@ const props = defineProps<{
   noFork?: boolean
 }>()
 const summaryOpen = ref(false)
-const emit = defineEmits<{ retry: [], switchModel: [], copy: [], fork: [], readAloud: [], react: [emoji: string] }>()
+const emit = defineEmits<{ select: [index: number], retry: [], switchModel: [], copy: [], fork: [], readAloud: [], react: [emoji: string] }>()
 
 // What the row says after the command: the hook's own words, else how it ended.
 const hookResult = computed(() => {
@@ -200,6 +201,25 @@ const usageLine = computed(() => {
       :icon-size="14"
       @click="emit('retry')"
     />
+    <template v-if="version">
+      <UiIconButton
+        icon="arrow-left"
+        :label="tt('Previous version')"
+        :size="26"
+        :icon-size="14"
+        :disabled="!version.index"
+        @click="emit('select', version.index - 1)"
+      />
+      <span class="tabular-nums">{{ version.index + 1 }}/{{ version.count }}</span>
+      <UiIconButton
+        icon="arrow-right"
+        :label="tt('Next version')"
+        :size="26"
+        :icon-size="14"
+        :disabled="version.index === version.count - 1"
+        @click="emit('select', version.index + 1)"
+      />
+    </template>
     <UiIconButton
       v-if="!noFork"
       icon="branch"

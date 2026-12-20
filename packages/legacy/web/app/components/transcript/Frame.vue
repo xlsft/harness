@@ -19,7 +19,7 @@ provide('md-session-id', computed(() => props.session.meta.id))
 
 // Messages not read by the agent yet: handed to the client (sending, sent), in the client's queue, then in this
 // browser's queue (lib/session/delivery.ts).
-const queued = computed(() => pendingMessages(props.session, store.outbox[props.session.meta.id]))
+const queued = computed(() => pendingMessages(props.session, store.outbox[props.session.meta.id]).filter(item => !turns?.isRetry(item.id)))
 // A single folder such as /tmp is syntactically a command. Consult the
 // session catalog only for transcripts with a possible command.
 const commandCandidate = computed<string>(() => {
@@ -113,7 +113,8 @@ const nextStep = computed(() => {
   return null
 })
 const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBottom } = useTranscriptViewport(
-  () => props.session, () => queued.value.length, () => props.view ?? 'normal'
+  () => props.session, () => queued.value.length, () => props.view ?? 'normal',
+  () => turns?.displayed.value.items ?? props.session.items
 )
 </script>
 
@@ -333,12 +334,14 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
             <TranscriptSessionEvent
               v-else-if="b.item.kind === 'turn'"
               :turn="b.item"
+              :version="turns?.displayed.value.controls.get(b.item.id)"
               :read-only="readOnly"
               :speaking="speaking === b.item.id"
               :speech-loading="speechLoading === b.item.id"
               :read-hint="turns.readHint(b.item.id)"
               :no-fork="session.meta.unsupported.includes('fork')"
-              :retrying="retrying"
+              :retrying="retrying || working"
+              @select="turns?.select(b.item.id, $event)"
               @react="turns.react(b.item.id, $event)"
               @copy="turns.copy(b.item.id)"
               @retry="submitRetry(async () => turns.retry(b.item.id))"

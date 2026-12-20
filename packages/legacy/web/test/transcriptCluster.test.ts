@@ -195,7 +195,7 @@ describe('turn commands', () => {
     await vi.waitFor(() => expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', '', [
       expect.objectContaining({ name: 'one.pdf', kind: 'document', data: new Uint8Array([1, 2]) }),
       expect.objectContaining({ name: 'notes', kind: 'text', data: new Uint8Array([65]) })
-    ]))
+    ], expect.any(String)))
   })
 
   it('retries the prompt before an error notice and opens the model menu', async () => {
@@ -266,6 +266,36 @@ describe('turn commands', () => {
     preference.select('👍')
   })
 
+  it('keeps a retry at its original position and switches without another send', async () => {
+    const store = useSessionStore()
+    vi.stubGlobal('useSessionStore', () => store)
+    const turn: TurnItem = {
+      kind: 'turn', id: 't1', model: 'm', result: 'success', durationMs: 1, costUsd: 0, errorMessage: '',
+      usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
+    }
+    const items: SessionState['items'] = [
+      { kind: 'user', id: 'u1', text: 'first', attachments: [] },
+      assistant('a1', [{ type: 'text', text: 'original' }]), turn,
+      { kind: 'user', id: 'u2', text: 'first', attachments: [] },
+      assistant('a2', [{ type: 'text', text: 'later' }]), { ...turn, id: 't2' }
+    ]
+    const page = mountTranscript(sessionWith(items))
+    const rows = () => page.findAllComponents({ name: 'TranscriptSessionEvent' })
+    rows()[0]!.vm.$emit('retry')
+    await flushPromises()
+    const uuid = vi.mocked(store.send).mock.calls[0]![3]!
+    await page.setProps({ session: sessionWith([...items,
+      { kind: 'user', id: 'u3', text: 'first', attachments: [], clientIds: [uuid] },
+      assistant('a3', [{ type: 'text', text: 'replacement' }]), { ...turn, id: 't3' }
+    ]) })
+    const texts = () => page.findAllComponents(MarkdownBlockStub).map(block => block.props('text'))
+    expect(texts()).toEqual(['replacement', 'later'])
+    rows()[0]!.vm.$emit('select', 0)
+    await nextTick()
+    expect(texts()).toEqual(['original', 'later'])
+    expect(store.send).toHaveBeenCalledTimes(1)
+  })
+
   it('uses the preceding prompt for retry and the following prompt as the fork boundary', async () => {
     const store = useSessionStore()
     vi.stubGlobal('useSessionStore', () => store)
@@ -285,7 +315,7 @@ describe('turn commands', () => {
     row.vm.$emit('fork')
     row.vm.$emit('read-aloud')
     await flushPromises()
-    expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', 'first')
+    expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', 'first', undefined, expect.any(String))
     expect(store.fork).toHaveBeenCalledExactlyOnceWith('s1', { at: 'u2', draft: '' })
     expect(toggle).toHaveBeenCalledExactlyOnceWith('t1', 'answer')
   })

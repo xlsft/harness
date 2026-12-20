@@ -13,22 +13,23 @@ const LATEST_EDGE_PX = 120
  * @param session The session displayed in this frame.
  * @param pendingCount Number of messages in the client queue and local outbox.
  * @param view Current session detail level.
+ * @param items Projected transcript with the selected answer versions.
  * @returns Visible history, chapter navigation, pinned plan and scroll controls.
  */
-export function useTranscriptViewport(session: () => SessionState, pendingCount: () => number, view: () => TranscriptView = () => 'normal') {
+export function useTranscriptViewport(session: () => SessionState, pendingCount: () => number, view: () => TranscriptView = () => 'normal', items = () => session().items) {
   const scroller = ref<HTMLElement | null>(null)
   const content = ref<HTMLElement | null>(null)
   const scrolledUp = ref<boolean>(false)
   const limit = ref<number>(HISTORY_PAGE_SIZE)
   const sessionId = computed<string>(() => session().meta.id)
-  const transcript = computed(() => buildTranscript(session().items, view()))
+  const transcript = computed(() => buildTranscript(items(), view()))
   const blocks = computed<Block[]>(() => {
     const all = transcript.value.blocks
     return all.length > limit.value ? all.slice(-limit.value) : all
   })
   const pinnedPlan = computed(() => transcript.value.pinnedPlan)
-  const chapters = computed<Chapter[]>(() => chaptersOf(session().items))
-  const latest = computed(() => session().items.findLast(item => item.kind === 'user' || item.kind === 'assistant'))
+  const chapters = computed<Chapter[]>(() => chaptersOf(items()))
+  const latest = computed(() => items().findLast(item => item.kind === 'user' || item.kind === 'assistant'))
 
   function onScroll() {
     const element = scroller.value
