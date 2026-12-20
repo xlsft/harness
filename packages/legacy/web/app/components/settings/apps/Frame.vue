@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { create } from '@bufbuild/protobuf'
 import { ConnectTelegramRequestSchema, type ConnectTelegramRequest, type ChatApp } from '~/gen/harness/apps/v1/apps_pb'
+import { resolveTelegramError, validateTelegram } from '~/lib/settings/telegram'
 
 const store = useChatAppsStore()
 const request = ref<ConnectTelegramRequest>(create(ConnectTelegramRequestSchema))
@@ -23,7 +24,7 @@ const keepLocal = computed(() => selected.value?.cloud === false && !request.val
 const canConnect = computed(() => {
   const { token, apiId, apiHash } = request.value
   if (!selected.value && !token.trim()) return false
-  return !local.value || keepLocal.value || (/^[1-9][0-9]*$/.test(apiId.trim()) && !!apiHash.trim())
+  return !local.value || keepLocal.value || !!(apiId.trim() || apiHash.trim())
 })
 
 const methods = {
@@ -69,6 +70,11 @@ const methods = {
           apiHash: local.value ? request.value.apiHash.trim() : '',
           groupIds: state.value.telegramGroups?.split(/[\s,]+/).filter(Boolean) ?? []
         })
+        const error = validateTelegram(settings)
+        if (error) {
+          state.value.error = error
+          return
+        }
         const result = app ? await store.update(app.id, settings) : await store.connect(settings)
         if (result.webhookConflict) {
           request.value.replaceWebhook = true
@@ -76,13 +82,15 @@ const methods = {
           return
         }
       }
+    } catch (cause) {
+      state.value.error = resolveTelegramError(cause) ?? (removing
+        ? tt('Could not disconnect the bot. Try again.')
+        : app ? tt('Could not save changes') : tt('Could not connect the bot. Try again.'))
+      return
+    } finally {
       state.value.busy = undefined
-      methods.close()
-    } catch {
-      state.value.busy = undefined
-      if (removing) state.value.error = tt('Could not disconnect the bot. Try again.')
-      else state.value.error = app ? tt('Could not save changes') : tt('Could not connect. Check the bot token and try again.')
     }
+    methods.close()
   }
 }
 
