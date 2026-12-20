@@ -15,11 +15,11 @@ import { getPromptBundle } from "../services/prompts.ts";
 import { listChanges, type DocRow } from "../services/sync.ts";
 
 const methods = {
-  async context(p: Principal) {
+  async context(p: Principal, personal = true) {
     const docs: DocRow[] = [];
     let token = "";
     do {
-      const page = await listChanges(p, 0, [DocumentKind.SKILL, DocumentKind.MEMORY, DocumentKind.POLICY], 100, token);
+      const page = await listChanges(p, 0, personal ? [DocumentKind.SKILL, DocumentKind.MEMORY, DocumentKind.POLICY] : [DocumentKind.POLICY], 100, token);
       for (const item of page.changes) if ("document" in item && item.document.scope !== Scope.PROJECT) docs.push(item.document);
       token = page.nextPageToken;
     } while (token);
@@ -34,7 +34,7 @@ const methods = {
       .map((d) => d.content)
       .join("\n")
       .slice(0, 8000);
-    return { skills, memory };
+    return { skills, memory, policies };
   },
   async read(p: Principal, tool: string, query: string, skills: DocRow[], signal: AbortSignal) {
     switch (tool) {
@@ -92,7 +92,7 @@ export async function runTurn(
   },
 ) {
   const bundle = await getPromptBundle(p.user, turn.model);
-  const { skills, memory } = turn.private ? await methods.context(p) : { skills: [], memory: "" };
+  const { skills, memory, policies } = await methods.context(p, turn.private);
   bundle.tools = {};
   for (const [name, description] of Object.entries(CHAT_READERS)) {
     if (!turn.private && name !== "WebSearch") continue;
@@ -121,6 +121,13 @@ export async function runTurn(
   const operations: string[] = [];
   try {
     await write({
+      allowWebSearch: !policies.some((policy) => policy.managed_rules_only),
+      permissions: {
+        name: "policySettings",
+        allow: policies.flatMap((policy) => policy.allow_rules),
+        ask: policies.flatMap((policy) => policy.ask_rules),
+        deny: policies.flatMap((policy) => policy.deny_rules),
+      },
       model: turn.model,
       system,
       effort: turn.effort,

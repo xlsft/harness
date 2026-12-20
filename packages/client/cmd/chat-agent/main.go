@@ -22,6 +22,8 @@ import (
 )
 
 type turn struct {
+	Permissions                  permissions.Source
+	AllowWebSearch               bool
 	Model, System, Effort, Quote string
 	Bundle                       prompts.Bundle
 	History                      []llm.Message
@@ -114,9 +116,13 @@ func run(ctx context.Context, input io.Reader, output io.Writer) error {
 		}
 		t.Input = append(t.Input, llm.TextBlock(documents.Untrusted(file.Name, string([]rune(text)[:min(60000, len([]rune(text)))]))))
 	}
+	policy := permissions.Config{DefaultMode: permissions.ModePlan, DisableBypassPermissions: true, Sources: []permissions.Source{t.Permissions}}
+	if t.AllowWebSearch {
+		policy.Allow = []string{"WebSearch"}
+	}
 	a := agent.New(agent.Config{
 		Gateway: b, Bundle: &t.Bundle, Model: t.Model, SystemPrompt: t.System, Effort: t.Effort,
-		Tools: registry, ToolEnv: tools.NewEnv("", ""), Permissions: permissions.New(permissions.Config{DefaultMode: permissions.ModePlan, DisableBypassPermissions: true}),
+		Tools: registry, ToolEnv: tools.NewEnv("", ""), Permissions: permissions.New(policy),
 		History: session.Conversation{Messages: t.History}, MaxTurns: 12, MaxTokens: 8192,
 	})
 	result := a.RunTurn(ctx, t.Input)
