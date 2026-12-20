@@ -51,3 +51,10 @@ it('clears a dismissed search before reopening the select', async () => {
   await wrapper.get('[role=option]').trigger('click')
   expect(wrapper.emitted('update:modelValue')).toEqual([['0']])
 })
+
+it('associates field help with the select button', async () => {
+  const wrapper = mountSelect([{ value: 'a', label: 'A' }])
+  await wrapper.setProps({ ariaDescribedby: 'field-help' })
+  expect(wrapper.get('button').attributes('aria-describedby')).toBe('field-help')
+  wrapper.unmount()
+})

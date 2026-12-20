@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { clone, create } from '@bufbuild/protobuf'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import {
   AddHostRequestSchema, InspectHostKeyRequestSchema, PrepareHostRequestSchema, ResourcesSchema, UpdateHostRequestSchema,
   type AddHostRequest, type Host, type InspectHostKeyResponse, type PlanDisableHostResponse, type PreparedHost, type UpdateHostRequest
@@ -8,6 +8,7 @@ import {
 import { useCloudStore } from '~/stores/cloud.store'
 
 const cloud = useCloudStore()
+const formId = useId()
 const state = ref<{
   error?: string
   pending?: boolean
@@ -309,49 +310,69 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
         </label>
       </div>
     </div>
-    <div
-      v-else
-      class="set-tile grid gap-3 p-4 text-xs sm:grid-cols-2"
-    >
-      <label class="dialog-field">
-        {{ tt('Host name') }}
+    <template v-else>
+      <UiSettingsRow
+        :for="`${formId}-name`"
+        :label="tt('Host name')"
+        :description="tt('This name appears in the host list.')"
+      >
         <UiInput
+          :id="`${formId}-name`"
           v-model="registration.name"
           :disabled="busy"
+          class="w-full shrink-0 sm:w-48"
           size="regular"
         />
-      </label>
-      <div class="dialog-field">
-        {{ tt('Engine') }}
-        <UiSelect
-          v-model="credentials.engineId"
-          :disabled="busy"
-          :options="engines"
-          :aria-label="tt('Engine')"
-        />
-      </div>
-      <label class="dialog-field">
-        {{ tt('Host address') }}
+      </UiSettingsRow>
+      <UiSettingsRow :label="tt('Engine')">
+        <template #description>
+          <span
+            :id="`${formId}-engine-hint`"
+            class="set-desc"
+          >{{ tt('The engine runs and isolates instances on this host.') }}</span>
+        </template>
+        <div class="w-full shrink-0 sm:w-48">
+          <UiSelect
+            v-model="credentials.engineId"
+            :disabled="busy"
+            :options="engines"
+            :aria-label="tt('Engine')"
+            :aria-describedby="`${formId}-engine-hint`"
+          />
+        </div>
+      </UiSettingsRow>
+      <UiSettingsRow
+        :for="`${formId}-address`"
+        :label="tt('Host address')"
+        :description="tt('Enter a hostname or IP address without a port.')"
+      >
         <UiInput
+          :id="`${formId}-address`"
           v-model="endpoint.address"
           :disabled="busy"
+          class="w-full shrink-0 sm:w-48"
           size="regular"
           placeholder="host.example.com"
         />
-      </label>
-      <label class="dialog-field">
-        {{ tt('SSH port') }}
+      </UiSettingsRow>
+      <UiSettingsRow
+        :for="`${formId}-port`"
+        :label="tt('SSH port')"
+        :description="tt('Leave blank to use port 22.')"
+      >
         <UiInput
+          :id="`${formId}-port`"
           v-model="state.port"
           :disabled="busy"
+          class="w-full shrink-0 sm:w-48"
           type="number"
           size="regular"
           placeholder="22"
           min="1"
           max="65535"
         />
-      </label>
-    </div>
+      </UiSettingsRow>
+    </template>
     <template #footer>
       <UiButton
         size="md"

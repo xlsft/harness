@@ -6,6 +6,7 @@ import { createHostSettings } from '~~/test/fixtures/settings/cloudHosts'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import Hosts from '~/components/settings/cloud/Hosts.vue'
 import Frame from '~/components/settings/cloud/Frame.vue'
+import UiSettingsRow from '~~/modules/ui/components/layout/settings-row/SettingsRow.vue'
 import UiTabs from '~~/modules/ui/components/navigation/tabs/Tabs.vue'
 import { tt } from '~~/modules/locales/runtime'
 
@@ -67,7 +68,7 @@ function mountHosts(settings: ReturnType<typeof createHostSettings>) {
   return mount(Hosts, {
     global: {
       mocks: { tt },
-      components: { UiInput },
+      components: { UiInput, UiSettingsRow },
       stubs: {
         UiSelect: true,
         UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' },
@@ -116,7 +117,16 @@ it('requires explicit key confirmation before accepting SSH credentials and subm
     await nextTick()
   }
   await click('Add host')
+  const dialog = page.get('[role=dialog]')
+  const rows = dialog.findAll('.set-row')
+  expect(rows.map(row => row.get('.set-label > span').text())).toEqual(['Host name', 'Engine', 'Host address', 'SSH port'])
+  for (const row of rows) {
+    expect(row.get('.set-desc').text()).toBeTruthy()
+    expect(row.findAll('input, ui-select-stub')).toHaveLength(1)
+  }
   const fields = page.findAll('input')
+  expect(fields[1]!.attributes('placeholder')).toBe('host.example.com')
+  expect(fields[2]!.attributes('placeholder')).toBe('22')
   await fields[0]!.setValue('Edge')
   await fields[1]!.setValue('edge.example')
   await fields[2]!.setValue('2222')
