@@ -520,7 +520,7 @@ func (b *Browser) CloseTab(ctx context.Context, id string) error {
 func (b *Browser) SwitchTab(ctx context.Context, id string) error {
 	b.mu.Lock()
 	t, c := b.tabs[id], b.conn
-	if t == nil || c == nil {
+	if t == nil || t.inspected != "" || c == nil {
 		b.mu.Unlock()
 		return fmt.Errorf("no tab %q", id)
 	}
@@ -544,13 +544,24 @@ func (b *Browser) SetViewport(ctx context.Context, vp Viewport) error {
 	b.viewport = vp
 	c, ua := b.conn, b.userAgent
 	var sessions []string
+	var inspected []*tab
 	for _, id := range b.order {
-		sessions = append(sessions, b.tabs[id].session)
+		page := b.tabs[id]
+		if page.tools != nil {
+			sessions = append(sessions, page.tools.session)
+			inspected = append(inspected, page)
+		} else {
+			sessions = append(sessions, page.session)
+		}
 	}
 	b.sc.needsStart = true
 	b.notifyLocked(true)
 	b.mu.Unlock()
 	if c != nil {
+		for _, page := range inspected {
+			sizeToolsWindow(ctx, c, page.target, vp)
+			b.resizeInspected(c, page, nil)
+		}
 		for _, s := range sessions {
 			if err := applyViewport(ctx, c, s, vp, ua); err != nil {
 				return err

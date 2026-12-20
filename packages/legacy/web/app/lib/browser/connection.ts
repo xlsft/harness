@@ -77,6 +77,7 @@ export class BrowserConnection {
   state: BrowserConnectionState = 'idle'
   // The browser's latest state (undefined until the first one arrives).
   browser?: BrowserStateVM
+  dock?: BrowserDock
   // Why the connection ended: the browser's close reason, or the error it gave up on.
   closedReason = ''
   error?: unknown
@@ -90,7 +91,7 @@ export class BrowserConnection {
   private ready?: Promise<void>
   private settle?: { resolve: () => void, reject: (err: unknown) => void }
 
-  private readonly cursorEvent = createSocketEvent<[cursor: string]>()
+  private readonly cursorEvent = createSocketEvent<[cursor: string, tab: string]>()
   private readonly frameEvent = createSocketEvent<[frame: BrowserFrame]>()
   private readonly stateEvent = createSocketEvent<[state: BrowserStateVM]>()
   private readonly actionEvent = createSocketEvent<[action: BrowserActionVM]>()
@@ -185,8 +186,8 @@ export class BrowserConnection {
     this.live({ type: 'key', ...input })
   }
 
-  paste(text: string) {
-    this.live({ type: 'paste', text })
+  paste(text: string, tab?: string) {
+    this.live({ type: 'paste', text, tab })
   }
 
   /** The user takes the browser over (the agent's action tools fail) or hands it back. */
@@ -244,6 +245,7 @@ export class BrowserConnection {
       if (this.over()) return
       this.opened = true
       ticket = res.ticket
+      this.dock = undefined
       this.setBrowser(res.state)
     } catch (err) {
       if (!this.over()) this.retry(err)
@@ -306,7 +308,7 @@ export class BrowserConnection {
   }
 
   private message(text: string) {
-    let msg: { type?: string, cursor?: string, tab?: string, state?: JsonValue, action?: JsonValue, message?: string, reason?: string }
+    let msg: { type?: string, cursor?: string, dock?: BrowserDock | null, tab?: string, state?: JsonValue, action?: JsonValue, message?: string, reason?: string }
     try {
       msg = JSON.parse(text)
     } catch {
@@ -314,11 +316,12 @@ export class BrowserConnection {
     }
     switch (msg.type) {
       case 'cursor':
-        if (msg.tab && msg.tab === this.browser?.activeTabId && typeof msg.cursor === 'string' && /^[a-z-]+$/.test(msg.cursor)) {
-          this.cursorEvent.emit(msg.cursor)
+        if (msg.tab && (msg.tab === this.browser?.activeTabId || msg.tab === this.dock?.id) && typeof msg.cursor === 'string' && /^[a-z-]+$/.test(msg.cursor)) {
+          this.cursorEvent.emit(msg.cursor, msg.tab)
         }
         break
       case 'state':
+        this.dock = msg.dock ?? undefined
         if (msg.state !== undefined) this.setBrowser(stateView(fromJson(BrowserStateSchema, msg.state, { ignoreUnknownFields: true })))
         break
       case 'action':
@@ -342,4 +345,15 @@ export function browserSocketUrl(agentUrl: string) {
 /** Opens browser sockets with the page's WebSocket (the ticket goes in a subprotocol entry, never the URL). */
 export function webSocketOpener(agentUrl: string, WS?: typeof WebSocket): BrowserLink['socket'] {
   return createAgentSocketOpener(browserSocketUrl(agentUrl), BROWSER_SUBPROTOCOL, WS)
+}
+
+/** Page rectangle in the native Chrome DevTools surface, in CSS pixels. */
+export interface BrowserDock {
+  id: string
+  x: number
+  y: number
+  width: number
+  height: number
+  outerWidth: number
+  outerHeight: number
 }

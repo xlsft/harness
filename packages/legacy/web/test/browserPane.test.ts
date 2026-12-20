@@ -8,6 +8,7 @@ import { tt } from '~~/modules/locales/runtime'
 import UiPanel from '../modules/ui/components/layout/panel/Panel.vue'
 import UiInput from '../modules/ui/components/form/input/Input.vue'
 
+const dock = ref<import('~/lib/browser/connection').BrowserDock>()
 const url = 'https://example.org/private'
 const editing = ref(false)
 const address = ref('')
@@ -21,7 +22,8 @@ vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ closePane })
 vi.mock('~/composables/browser/useSessionBrowser', () => ({
   useSessionBrowser: () => ({
     realChrome: ref(false),
-    view: { canvas: ref(), stage: ref(), drawn: ref({ width: 0, height: 0 }) },
+    dock, inspector: { canvas: ref() },
+    view: { frame: ref({ width: 600, height: 600 }), canvas: ref(), stage: ref(), drawn: ref({ width: 0, height: 0 }) },
     navigation: { closeTab, toggleDevTools },
     tabs, stopBrowser,
     tab: ref({ url }),
@@ -31,6 +33,7 @@ vi.mock('~/composables/browser/useSessionBrowser', () => ({
 }))
 
 afterEach(() => {
+  dock.value = undefined
   tabs.value = []
   vi.clearAllMocks()
   vi.unstubAllGlobals()
@@ -58,6 +61,17 @@ function mountBrowser() {
   })
   return { wrapper, add }
 }
+
+it('overlays the page on the native DevTools placeholder in the same pane', () => {
+  dock.value = { id: 'tools', x: 200, y: 0, width: 600, height: 600, outerWidth: 800, outerHeight: 600 }
+  const { wrapper } = mountBrowser()
+  const [tools, page] = wrapper.findAll('canvas')
+  expect(tools!.isVisible()).toBe(true)
+  expect(page!.isVisible()).toBe(true)
+  expect(page!.element.parentElement?.style.left).toBe('25%')
+  expect(page!.element.parentElement?.style.width).toBe('75%')
+  wrapper.unmount()
+})
 
 it('edits the browser address until blur and navigates on Enter', async () => {
   const { wrapper } = mountBrowser()

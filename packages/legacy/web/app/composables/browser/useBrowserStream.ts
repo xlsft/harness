@@ -1,4 +1,4 @@
-import { ref, watch, type Ref } from 'vue'
+import { ref, shallowRef, watch, type Ref } from 'vue'
 import { useOpenDeepLink } from '~/composables/navigation/useDeepLinks'
 import { usePaneFullscreen } from '~/composables/panes/usePaneFullscreen'
 import { useAppearance } from '~/composables/settings/useAppearance'
@@ -6,7 +6,7 @@ import { resolveArtifactLinkId, readArtifactDraft } from '~/lib/library/artifact
 import { resolveArtifactThemeUrl } from '~/lib/library/artifactTheme'
 import { useBrowserNavigation } from './useBrowserNavigation'
 import { useBrowserSurface } from './useBrowserSurface'
-import type { BrowserConnection, BrowserConnectionState } from '~/lib/browser/connection'
+import type { BrowserConnection, BrowserConnectionState, BrowserDock } from '~/lib/browser/connection'
 import { errorText } from '~/lib/error'
 import { useLibraryStore } from '~/stores/library.store'
 import { useBrowserStore } from '~/stores/browser.store'
@@ -24,7 +24,9 @@ export function useBrowserStream(error: Ref<string>) {
   const link = ref<BrowserConnectionState>('idle')
   let active: BrowserConnection | null = null
   let listeners: (() => void)[] = []
-  const surface = useBrowserSurface(() => active)
+  const dock = shallowRef<BrowserDock>()
+  const surface = useBrowserSurface(() => active, dock)
+  const inspector = useBrowserSurface(() => active, dock, true)
   const { accept, controls } = useBrowserNavigation(() => active, surface.view.canvas)
 
   watch([link, () => controls.tab.value?.id, () => controls.tab.value?.url], () => surface.setCursor(), { flush: 'sync' })
@@ -104,6 +106,8 @@ export function useBrowserStream(error: Ref<string>) {
     link.value = 'idle'
     accept(null)
     surface.clear()
+    inspector.clear()
+    dock.value = undefined
   }
 
   async function connect(sessionId: string | undefined, retryOpen = true) {
@@ -119,9 +123,19 @@ export function useBrowserStream(error: Ref<string>) {
     }
     active = connection
     listeners = [
-      connection.onFrame(surface.render),
-      connection.onCursor(surface.setCursor),
-      connection.onState(accept),
+      connection.onFrame((frame) => {
+        if (frame.tabId === dock.value?.id) inspector.render(frame)
+        else if (frame.tabId === connection.browser?.activeTabId) surface.render(frame)
+      }),
+      connection.onCursor((cursor, tab) => {
+        if (tab === dock.value?.id) inspector.setCursor(cursor)
+        else surface.setCursor(cursor)
+      }),
+      connection.onState((snapshot) => {
+        if (dock.value?.id !== connection.dock?.id) inspector.clear()
+        dock.value = connection.dock
+        accept(snapshot)
+      }),
       connection.onError(message => (error.value = message)),
       connection.onConnectionChange(state => (link.value = state))
     ]
@@ -144,5 +158,5 @@ export function useBrowserStream(error: Ref<string>) {
     }
   }
 
-  return { connect, disconnect, controls: { ...controls, view: surface.view, link } }
+  return { connect, disconnect, controls: { ...controls, view: surface.view, inspector: inspector.view, dock, link } }
 }

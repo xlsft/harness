@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
-import type { BrowserConnection } from '~/lib/browser/connection'
+import type { BrowserConnection, BrowserDock } from '~/lib/browser/connection'
 import type { BrowserActionVM, BrowserFrame, ViewportPreset } from '~/lib/browser/state'
 import type { OpenBrowserOptions } from '~/lib/browser/types'
 
@@ -12,11 +12,13 @@ const VIEWPORT_RESIZE_DELAY = 200
  * Size the browser stream and project coordinates between page and panel CSS pixels.
  * @param connection Current browser receiving viewport changes.
  * @param frame Dimensions of the last painted frame, independent of the requested size.
+ * @param dock Native splitter geometry when inspecting the page.
  * @returns Mount points, coordinate transforms and viewport commands for the surface.
  */
 export function useBrowserViewport(
   connection: () => BrowserConnection | null,
-  frame: Readonly<Ref<Pick<BrowserFrame, 'width' | 'height'> | null>>
+  frame: Readonly<Ref<Pick<BrowserFrame, 'width' | 'height'> | null>>,
+  dock?: Readonly<Ref<BrowserDock | undefined>>
 ) {
   const canvas = ref<HTMLCanvasElement | null>(null)
   const stage = ref<HTMLElement | null>(null)
@@ -28,7 +30,7 @@ export function useBrowserViewport(
   let display: MediaQueryList | undefined
 
   const drawn = computed<{ width: number, height: number }>(() => {
-    const image = frame.value
+    const image = dock?.value ? { width: dock.value.outerWidth, height: dock.value.outerHeight } : frame.value
     const { width, height } = stageSize.value
     if (!image?.width || !image.height || !width || !height) return { width: 0, height: 0 }
     const scale = Math.min(1, width / image.width, height / image.height)
@@ -117,6 +119,7 @@ export function useBrowserViewport(
   }
 
   onMounted(() => {
+    if (!stage.value) return
     watchDisplay()
     observer = new ResizeObserver(([entry]) => {
       if (!entry) return

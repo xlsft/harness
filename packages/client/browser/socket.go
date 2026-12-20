@@ -36,6 +36,7 @@ type viewer struct {
 	scroll  sync.WaitGroup
 	cursor  chan command
 	frame   chan []byte
+	tools   chan []byte
 	msgs    chan []byte
 	state   chan struct{}
 	done    chan struct{}
@@ -51,26 +52,27 @@ func newViewer() *viewer {
 		wheels: make(chan struct{}, wheelLimit),
 		cursor: make(chan command, 1),
 		frame:  make(chan []byte, 1),
+		tools:  make(chan []byte, 1),
 		msgs:   make(chan []byte, 64),
 		state:  make(chan struct{}, 1),
 		done:   make(chan struct{}),
 	}
 }
 
-// offerFrame replaces a frame the viewer has not sent yet; it reports whether one was dropped.
-func (v *viewer) offerFrame(f []byte) (dropped bool) {
+// offerLatest replaces a frame the viewer has not sent yet; it reports whether one was dropped.
+func offerLatest(queue chan []byte, f []byte) (dropped bool) {
 	select {
-	case v.frame <- f:
+	case queue <- f:
 		return false
 	default:
 	}
 	select {
-	case <-v.frame:
+	case <-queue:
 		dropped = true
 	default:
 	}
 	select {
-	case v.frame <- f:
+	case queue <- f:
 	default:
 	}
 	return dropped
@@ -171,7 +173,10 @@ func (b *Browser) addViewer(ctx context.Context) (*viewer, error) {
 	}
 	b.viewers[v] = struct{}{}
 	if b.lastFrame != nil {
-		v.offerFrame(b.lastFrame)
+		offerLatest(v.frame, b.lastFrame)
+	}
+	if b.sc.toolsFrame != nil {
+		offerLatest(v.tools, b.sc.toolsFrame)
 	}
 	b.mu.Unlock()
 	v.signalState()
@@ -227,7 +232,7 @@ func dispatchCommands(ctx context.Context, input <-chan command, dispatch func(c
 			}
 			next := <-input
 			if cmd.Type == "mouse" && cmd.Event == "wheel" && next.Type == cmd.Type && next.Event == cmd.Event &&
-				cmd.Modifiers == next.Modifiers && cmd.X == next.X && cmd.Y == next.Y {
+				cmd.Tab == next.Tab && cmd.Modifiers == next.Modifiers && cmd.X == next.X && cmd.Y == next.Y {
 				cmd.DeltaX += next.DeltaX
 				cmd.DeltaY += next.DeltaY
 				continue
@@ -312,6 +317,7 @@ func (b *Browser) serveSocket(c *websocket.Conn) {
 		defer wc()
 		return c.Write(wctx, typ, p)
 	}
+	var shownPage, shownTools string
 	for {
 		select {
 		case <-ctx.Done():
@@ -322,12 +328,35 @@ func (b *Browser) serveSocket(c *websocket.Conn) {
 			_ = c.Close(websocket.StatusNormalClosure, "browser closed")
 			return
 		case <-v.state:
-			msg, _ := json.Marshal(map[string]any{"type": "state", "state": protoJSON(b.State())})
+			b.mu.Lock()
+			dock, state, sites := b.dockLocked(), b.stateLocked(), b.sites
+			// A static surface can emit its only frame before its first state.
+			if shownPage != b.active && b.lastFrame != nil && b.sc.tab == b.active {
+				offerLatest(v.frame, b.lastFrame)
+			}
+			shownPage = b.active
+			if dock == nil {
+				shownTools = ""
+			} else if shownTools != dock.ID {
+				shownTools = dock.ID
+				if b.sc.toolsFrame != nil && b.tabs[dock.ID].session == b.sc.toolsSession {
+					offerLatest(v.tools, b.sc.toolsFrame)
+				}
+			}
+			b.mu.Unlock()
+			if sites != nil {
+				state.AllowedSites = sites()
+			}
+			msg, _ := json.Marshal(map[string]any{"type": "state", "state": protoJSON(state), "dock": dock})
 			if write(websocket.MessageText, msg) != nil {
 				return
 			}
 		case m := <-v.msgs:
 			if write(websocket.MessageText, m) != nil {
+				return
+			}
+		case f := <-v.tools:
+			if write(websocket.MessageBinary, f) != nil {
 				return
 			}
 		case f := <-v.frame:
@@ -411,7 +440,7 @@ func (b *Browser) userCommand(ctx context.Context, v *viewer, cmd command) error
 	case "key":
 		return b.userKey(ctx, cmd)
 	case "paste":
-		t, c, err := b.activeTab(ctx)
+		t, c, err := b.inputTab(ctx, cmd)
 		if err != nil {
 			return err
 		}
@@ -439,7 +468,7 @@ func (b *Browser) SetTakenOver(on bool) {
 var mouseButtons = map[string]int{"left": 1, "right": 2, "middle": 4}
 
 func (b *Browser) userMouse(ctx context.Context, v *viewer, cmd command) error {
-	t, c, err := b.activeTab(ctx)
+	t, c, err := b.inputTab(ctx, cmd)
 	if err != nil {
 		return err
 	}
@@ -490,7 +519,7 @@ func (b *Browser) userMouse(ctx context.Context, v *viewer, cmd command) error {
 }
 
 func (b *Browser) userKey(ctx context.Context, cmd command) error {
-	t, c, err := b.activeTab(ctx)
+	t, c, err := b.inputTab(ctx, cmd)
 	if err != nil {
 		return err
 	}

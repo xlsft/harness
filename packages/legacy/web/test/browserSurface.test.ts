@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useBrowserSurface } from '~/composables/browser/useBrowserSurface'
 import type { BrowserFrame } from '~/lib/browser/types'
@@ -11,7 +11,7 @@ const frame: BrowserFrame = {
   seq: 1, timestamp: 0, mime: 'image/jpeg', data: new Uint8Array()
 }
 
-function surface(transfer?: (bitmap: ImageBitmap) => void) {
+function surface(transfer?: (bitmap: ImageBitmap) => void, inspector = false) {
   const connection = new MockBrowserApi().open('one')
   const draw = vi.fn()
   const decode = vi.fn()
@@ -30,7 +30,8 @@ function surface(transfer?: (bitmap: ImageBitmap) => void) {
   let screen!: ReturnType<typeof useBrowserSurface>
   const wrapper = mount(defineComponent({
     setup() {
-      screen = useBrowserSurface(() => connection)
+      const dock = inspector ? ref({ id: 'tools', x: 0, y: 0, width: 400, height: 480, outerWidth: 640, outerHeight: 480 }) : undefined
+      screen = useBrowserSurface(() => connection, dock, inspector)
       return () => h('div', { ref: screen.view.stage }, h('canvas', { ref: screen.view.canvas }))
     }
   }))
@@ -92,6 +93,25 @@ describe('browser surface', () => {
     expect(draw).toHaveBeenCalledOnce()
     expect(first.close).toHaveBeenCalledOnce()
     expect(next.close).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('addresses inspector input without switching the inspected page', async () => {
+    const { connection, decode, screen, wrapper } = surface(undefined, true)
+    const mouse = vi.spyOn(connection, 'mouse')
+    const key = vi.spyOn(connection, 'key')
+    const paste = vi.spyOn(connection, 'paste')
+    decode.mockResolvedValue({ width: 640, height: 480, close: vi.fn() })
+    screen.render({ ...frame, tabId: 'tools' })
+    await flushPromises()
+    screen.view.mouse('down', new MouseEvent('mousedown', { clientX: 310, clientY: 140 }))
+    screen.view.onKey('down', new KeyboardEvent('keydown', { key: 'a' }))
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text', 'test')
+    screen.view.onPaste(new ClipboardEvent('paste', { clipboardData }))
+    expect(mouse).toHaveBeenCalledWith(expect.objectContaining({ tab: 'tools', x: 600, y: 240 }))
+    expect(key).toHaveBeenCalledWith(expect.objectContaining({ tab: 'tools', key: 'a' }))
+    expect(paste).toHaveBeenCalledWith('test', 'tools')
     wrapper.unmount()
   })
 

@@ -23,6 +23,8 @@ package harness.agent.v1;
 //     width/height are the page viewport in CSS px; the image may be smaller or larger (scale = image px per CSS px).
 //   text frames (JSON):
 //     {"type":"state","state":<BrowserState as JSON, proto3 JSON names>}   on connect and on every change
+//     state messages may include "dock":{"id":"t2","x":0,"y":0,"width":600,"height":600,"outerWidth":900,"outerHeight":600}
+//     Paint the active page in that rectangle over the inspector frame identified by dock.id.
 //     {"type":"action","action":<BrowserAction as JSON>}                    the agent acts (overlay)
 //     {"type":"cursor","tab":"t1","cursor":"pointer"}                       CSS cursor for this viewer
 //     {"type":"error","message":"..."}                                     a command failed
@@ -35,7 +37,7 @@ package harness.agent.v1;
 //     {"type":"mouse","event":"move"|"down"|"up"|"wheel","x":10,"y":20,"button":"left"|"middle"|"right"|"none",
 //      "clickCount":1,"deltaX":0,"deltaY":120,"modifiers":0}      coordinates in page CSS px of the active tab
 //     {"type":"key","event":"down"|"up"|"char","key":"a","code":"KeyA","text":"a","keyCode":65,"modifiers":0}
-//     {"type":"paste","text":"..."}
+//     {"type":"paste","text":"..."}   mouse, key and paste may include "tab":dock.id to address the inspector
 //     {"type":"takeover","on":true}   the user takes the browser over: the agent's action tools fail until "on":false
 //   modifiers is a bit mask: 1 Alt, 2 Ctrl, 4 Meta, 8 Shift (as in CDP Input.dispatch*).
 //

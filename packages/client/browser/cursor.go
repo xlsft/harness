@@ -47,6 +47,9 @@ func (b *Browser) watchCursor(ctx context.Context, v *viewer) {
 		case cmd := <-v.cursor:
 			b.mu.Lock()
 			t, c, attached := b.tabs[b.active], b.conn, b.attached
+			if t != nil && t.tools != nil && t.tools.id == cmd.Tab {
+				t = t.tools
+			}
 			b.mu.Unlock()
 			if t == nil || c == nil || t.id != cmd.Tab {
 				continue

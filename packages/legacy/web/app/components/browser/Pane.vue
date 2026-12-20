@@ -13,9 +13,20 @@ const { closePane } = usePanes()
 const {
   remote, connected, availability, installing, state, link, error,
   address, editing, tabs, tab, blank, takenOver, realChrome, recording, chromeAvailable,
-  view, navigation, stopPhase, switchChrome, toggleRecording, start, install, go, clearData, stopBrowser, interrupt
+  view, inspector, dock, navigation, stopPhase, switchChrome, toggleRecording, start, install, go, clearData, stopBrowser, interrupt
 } = useSessionBrowser(() => props.session)
 const { canvas, stage, frame, drawn, preset, pickViewport, resolveTarget, mouse, onMove, onWheel, onKey, onPaste } = view
+const { canvas: toolsCanvas } = inspector
+const pageStyle = computed(() => {
+  const bounds = dock.value
+  if (!bounds) return
+  return {
+    left: `${100 * bounds.x / bounds.outerWidth}%`,
+    top: `${100 * bounds.y / bounds.outerHeight}%`,
+    width: `${100 * bounds.width / bounds.outerWidth}%`,
+    height: `${100 * bounds.height / bounds.outerHeight}%`
+  }
+})
 const viewportBar = ref<boolean>(false)
 
 const PRESETS: { key: ViewportPreset, label: string }[] = [
@@ -302,30 +313,51 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
     >
       <!-- The page -->
       <div
-        v-show="state && !blank && frame"
+        v-show="state && (!blank || dock) && frame"
         class="relative shrink-0"
         :style="{ width: `${drawn.width}px`, height: `${drawn.height}px` }"
       >
         <canvas
-          ref="canvas"
+          v-show="dock"
+          ref="toolsCanvas"
           tabindex="0"
-          :aria-label="tt('Page')"
-          class="block size-full outline-none"
-          @mousedown.prevent="mouse('down', $event)"
-          @mouseup="mouse('up', $event)"
-          @mousemove="onMove"
-          @wheel.prevent="onWheel"
+          :aria-label="tt('Chrome DevTools')"
+          class="absolute inset-0 block size-full outline-none"
+          @pointerdown="toolsCanvas?.setPointerCapture($event.pointerId)"
+          @mousedown.prevent="inspector.mouse('down', $event)"
+          @mouseup="inspector.mouse('up', $event)"
+          @mousemove="inspector.onMove"
+          @wheel.prevent="inspector.onWheel"
           @contextmenu.prevent
-          @keydown="onKey('down', $event)"
-          @keyup="onKey('up', $event)"
-          @paste.prevent="onPaste"
+          @keydown="inspector.onKey('down', $event)"
+          @keyup="inspector.onKey('up', $event)"
+          @paste.prevent="inspector.onPaste"
         />
         <div
-          v-if="target"
-          aria-hidden="true"
-          class="pointer-events-none absolute outline-2 outline-offset-2 outline-accent"
-          :style="target"
-        />
+          class="absolute left-0 top-0 size-full"
+          :style="pageStyle"
+        >
+          <canvas
+            ref="canvas"
+            tabindex="0"
+            :aria-label="tt('Page')"
+            class="block size-full outline-none"
+            @mousedown.prevent="mouse('down', $event)"
+            @mouseup="mouse('up', $event)"
+            @mousemove="onMove"
+            @wheel.prevent="onWheel"
+            @contextmenu.prevent
+            @keydown="onKey('down', $event)"
+            @keyup="onKey('up', $event)"
+            @paste.prevent="onPaste"
+          />
+          <div
+            v-if="target"
+            aria-hidden="true"
+            class="pointer-events-none absolute outline-2 outline-offset-2 outline-accent"
+            :style="target"
+          />
+        </div>
       </div>
 
       <UiEmpty
@@ -362,7 +394,7 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
         </UiButton>
       </UiEmpty>
       <UiEmpty
-        v-else-if="state && blank"
+        v-else-if="state && blank && !dock"
         variant="panel"
         icon="globe"
         :title="tt('Browse with the agent')"
