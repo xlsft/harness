@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { SplitterPanel } from 'reka-ui'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import UiSplitHandle from '~~/modules/ui/components/layout/split-handle/SplitHandle.vue'
 import SessionHeader from '~/components/session/Header.vue'
 import Index from '~/pages/index.vue'
 import { createSessionState } from '~/lib/session/reducer'
@@ -48,8 +49,9 @@ it.each([0, 1000])('restores the split after mounting at %i pixels without repla
   })
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, width, 800))
   const wrapper = mount(Index, {
+    attachTo: document.body,
     global: {
-      components: { SessionHeader },
+      components: { SessionHeader, UiSplitHandle },
       mocks: { tt: String },
       stubs: {
         UDashboardGroup: { template: '<div><slot /></div>' },
@@ -59,7 +61,7 @@ it.each([0, 1000])('restores the split after mounting at %i pixels without repla
         UiIcon: true, AppSidebar: true, SessionFrame: true, SessionCreate: true,
         SessionTitle: true, ComposerTools: true,
         UiMenu: { template: '<div><slot name="trigger" /></div>' }, TranscriptFrame: true, RemoteNotice: true, ComposerFrame: true,
-        AccountCloud: true, UiSplitHandle: true, PaneLayout: true, PaneHost: true
+        AccountCloud: true, PaneLayout: true, PaneHost: true
       }
     }
   })
@@ -75,19 +77,23 @@ it.each([0, 1000])('restores the split after mounting at %i pixels without repla
     await nextTick()
     const chat = wrapper.getComponent(SplitterPanel).vm
     const pane = wrapper.get('pane-layout-stub').element
-    chat.resize(110)
+    const handle = wrapper.get('[role="separator"]')
+    await handle.trigger('mousedown', { clientX: 600, clientY: 300, buttons: 1 })
+    await handle.trigger('mousemove', { clientX: 5, clientY: 300, buttons: 1 })
+    await handle.trigger('mouseup', { clientX: 5, clientY: 300 })
     await nextTick()
     expect(chat.getSize()).toBe(0)
     expect(wrapper.get('#main').attributes()).toHaveProperty('inert')
+    expect(getComputedStyle(wrapper.get('#panes').element).pointerEvents).not.toBe('none')
     const header = wrapper.get('#panes header')
     expect(header.get('h1').text()).toBe('Review')
     expect(header.find('ui-icon-stub[name="chat"]').exists()).toBe(false)
-    expect(wrapper.get('ui-split-handle-stub').classes()).toContain('opacity-0')
+    expect(handle.classes()).toContain('opacity-0')
     expect(header.get('button[icon="globe"]').attributes('active')).toBe('true')
     await header.get('button[icon="terminal"]').trigger('click')
     expect(togglePane).toHaveBeenCalledWith('terminal')
     await wrapper.get('button[icon="right"]').trigger('click')
-    expect(wrapper.get('ui-split-handle-stub').classes()).not.toContain('opacity-0')
+    expect(handle.classes()).not.toContain('opacity-0')
     expect(chat.getSize()).toBeGreaterThanOrEqual(320)
     expect(wrapper.find('button[icon="right"]').exists()).toBe(false)
     expect(wrapper.get('pane-layout-stub').element).toBe(pane)
