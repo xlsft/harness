@@ -1,26 +1,23 @@
 import { defineStore } from 'pinia'
 import { usePreferencesStore } from '~/stores/preferences.store'
-import { useEnvironmentStore } from '~/stores/environment.store'
 import { createSharedRead } from '~/lib/sharedRead'
 import { computed, shallowRef, watch } from 'vue'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useSessionClient } from '~/lib/session/client'
-import { AgentService, type RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { scheduleOfDraft, type Schedule, type ScheduleDraft, type ScheduleList, type ScheduleRun } from '~/lib/schedule/types'
 
-/** Refresh interval for runs started independently on the client. */
+/** Refresh interval for runs started on the server. */
 export const SCHEDULE_REFRESH = 5000
 
-/** Owns the schedules, run history and machine choices for the active connection. */
+/** Owns the schedules and run history for the active connection. */
 export const useScheduleStore = defineStore('schedule', () => {
   const { client, connected } = useSessionClient()
   const connection = useConnectionStore()
   const preferences = usePreferencesStore()
-  const environment = useEnvironmentStore()
   const agent = () => client().rpc(AgentService)
-  const state = { list: 0, runs: 0, choices: 0 }
+  const state = { list: 0, runs: 0 }
   const data = shallowRef<ScheduleList>()
-  const folders = shallowRef<RecentFolder[]>([])
   const runs = shallowRef<ScheduleRun[]>([])
   const openRuns = shallowRef<string>()
 
@@ -50,15 +47,6 @@ export const useScheduleStore = defineStore('schedule', () => {
       if (!schedule) return
       const next = await agent().listScheduleRuns({ id: schedule })
       if (id === state.runs) runs.value = next.runs
-    },
-    async loadChoices() {
-      if (!connected.value) return
-      const id = ++state.choices
-      const [recent] = await Promise.allSettled([
-        environment.listRecentFolders()
-      ])
-      if (id !== state.choices) return
-      folders.value = recent.status === 'fulfilled' ? recent.value : []
     },
     async save(draft: ScheduleDraft) {
       const schedule = scheduleOfDraft(draft)
@@ -92,9 +80,7 @@ export const useScheduleStore = defineStore('schedule', () => {
     state.list++
     schedules.invalidate()
     state.runs++
-    state.choices++
     data.value = undefined
-    folders.value = []
     runs.value = []
     openRuns.value = undefined
   }, { flush: 'sync' })
@@ -102,7 +88,6 @@ export const useScheduleStore = defineStore('schedule', () => {
   return {
     connection: computed(() => connection.version),
     data: data as Readonly<typeof data>,
-    folders: folders as Readonly<typeof folders>,
     runs: runs as Readonly<typeof runs>,
     openRuns: openRuns as Readonly<typeof openRuns>,
     ...methods

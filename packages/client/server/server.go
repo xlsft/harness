@@ -205,8 +205,10 @@ type Server struct {
 	// UsageWatch tunes the watch over sessions whose provider is out of usage (usagelimit.go).
 	UsageWatch UsageWatchTimings
 
-	// ScheduleSync follows and writes the schedule documents (schedules.go); nil: schedules stay on this machine.
+	// ScheduleSync follows and writes the schedule documents (schedules.go); nil disables synchronization.
 	ScheduleSync *syncclient.Syncer
+	// ServerSchedules reserves scheduled execution for the read-only runner on core.
+	ServerSchedules bool
 	// CoreURL is the signed-in server, for the URL of a webhook.
 	CoreURL string
 	// scopeMigrated holds the harness servers whose unbound transcripts were already assigned to them

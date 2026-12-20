@@ -103,13 +103,13 @@ it('isolates late run notices, refreshes and locks from the next server', async 
   await button('Run now').trigger('click')
   previous.resolve(create(RunScheduleNowResponseSchema, { queuedOnOtherDevice: true }))
   await flushPromises()
-  expect(wrapper.text()).not.toContain('Asked')
+  expect(wrapper.text()).not.toContain('Queued on the server.')
   expect(button('Run now').element.disabled).toBe(true)
   expect(list).toHaveBeenCalledOnce()
   current.resolve(create(RunScheduleNowResponseSchema, { queuedOnOtherDevice: true }))
   await flushPromises()
   expect(list).toHaveBeenCalledTimes(2)
-  expect(wrapper.text()).toContain('Asked this machine to run it')
+  expect(wrapper.text()).toContain('Queued on the server.')
 })
 
 it('requires a schedule name and keeps the dialog open for a failed deletion', async () => {

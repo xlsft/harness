@@ -21,24 +21,27 @@ function setup() {
   return { session, client, list, environment: useEnvironmentStore() }
 }
 
-it('shares recent folders across concurrent sessions, imports, schedules and extensions only', async () => {
+it('shares recent folders across concurrent sessions, imports and extensions only', async () => {
   const { list, environment } = setup()
   const folders = [create(RecentFolderSchema, { path: '/work' })]
   list.mockResolvedValue(create(ListRecentFoldersResponseSchema, { folders }))
-  const schedules = useScheduleStore()
   const [session, imports, paths] = await Promise.all([
     environment.listRecentFolders(),
     useDeviceStore().listRecentFolders(),
-    useExtensionsStore().listFolders(),
-    schedules.loadChoices()
+    useExtensionsStore().listFolders()
   ])
   expect(list).toHaveBeenCalledOnce()
   expect(session).toEqual(folders)
   expect(imports).toEqual(folders)
-  expect(schedules.folders).toEqual(folders)
   expect(paths).toEqual(['/work'])
   await environment.listRecentFolders()
   expect(list).toHaveBeenCalledTimes(2)
+})
+
+it('loads server schedules without requesting recent folders from this machine', async () => {
+  const { list } = setup()
+  await useScheduleStore().load()
+  expect(list).not.toHaveBeenCalled()
 })
 
 it('keeps the original failure for callers and lets the next read retry', async () => {

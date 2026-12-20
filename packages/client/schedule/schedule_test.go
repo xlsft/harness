@@ -438,3 +438,14 @@ func TestStoreSurvivesConcurrentChanges(t *testing.T) {
 		t.Fatalf("%d records", len(st.Records))
 	}
 }
+
+func TestServerSchedulesNeverRunOnDevice(t *testing.T) {
+	r := Runner{DeviceID: "old-device", ServerSchedules: true}
+	for _, origin := range []Origin{"", OriginUser, OriginLoop, OriginWakeup} {
+		for _, local := range []bool{true, false} {
+			if r.Mine(Task{DeviceID: r.DeviceID, DeviceLocal: local, Origin: origin}) {
+				t.Fatalf("local dispatch of %q (local=%t)", origin, local)
+			}
+		}
+	}
+}

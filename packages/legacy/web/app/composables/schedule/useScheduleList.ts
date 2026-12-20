@@ -46,17 +46,17 @@ export function useScheduleList() {
       toggleRuns(id: string) {
         return history.run(() => run(() => schedules.loadRuns(openRuns.value === id ? undefined : id)))
       },
-      runNow({ id, deviceName }: Schedule) {
+      runNow({ id }: Schedule) {
         return change(async () => {
           const { queued } = await schedules.runNow(id)
-          if (queued) notice.value = tt('Asked {0} to run it. It starts when that machine is up.', [deviceName || tt('its machine')])
+          if (queued) notice.value = tt('Queued on the server.')
         })
       }
     })
   }
 
   const actions = shallowRef(createActions())
-  const initialize = () => Promise.all([actions.value.load(), schedules.loadChoices()])
+  const initialize = () => actions.value.load()
   watch(connection, () => {
     actions.value = createActions()
     void initialize()

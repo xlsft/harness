@@ -2,8 +2,6 @@ import { computed, ref, watch } from 'vue'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import { cronOfSimple, simpleOfCron, type ScheduleDraft } from '~/lib/schedule/types'
 import { useScheduleStore } from '~/stores/schedule.store'
-import { tt } from '~~/modules/locales/runtime'
-import type { UiSelectOption } from '~~/modules/ui/types'
 
 /**
  * @param initial Detached starting values for a new, template or existing task.
@@ -23,22 +21,6 @@ export function useScheduleForm(initial: ScheduleDraft, saved: () => void) {
     weekday: String(simple.weekday)
   })
 
-  const modes = [
-    { value: '', label: tt('As in settings') },
-    { value: 'default', label: tt('Ask for everything') },
-    { value: 'acceptEdits', label: tt('Accept edits') },
-    { value: 'auto', label: tt('Auto') },
-    { value: 'plan', label: tt('Plan only') },
-    { value: 'dontAsk', label: tt('Refuse what would ask') },
-    { value: 'bypassPermissions', label: tt('Skip permission checks') }
-  ]
-
-  const folders = computed<UiSelectOption[]>(() => {
-    const paths = new Set(schedules.folders.map(f => f.path))
-    if (initial.cwd) paths.add(initial.cwd)
-    return [{ value: '', label: tt('No folder') }, ...[...paths].map(path => ({ value: path, label: path }))]
-  })
-
   // A submit can occur in the same turn as the last trigger input.
   watch(timing, ({ frequency, time, minute, weekday }) => {
     if (frequency === 'custom') return
@@ -46,14 +28,14 @@ export function useScheduleForm(initial: ScheduleDraft, saved: () => void) {
     draft.value.cron = cronOfSimple({ frequency, time: clock, weekday: Number(weekday) })
   }, { deep: true, flush: 'sync' })
 
-  const valid = computed<boolean>(() => shown.value && connection === schedules.connection && !!draft.value.prompt.trim())
+  const valid = computed<boolean>(() => shown.value && connection === schedules.connection && draft.value.trigger !== 'file' && !!draft.value.prompt.trim())
   const { submit, pending, error } = useFormSubmission(async () => {
     if (!valid.value) return
-    await schedules.save({ ...draft.value })
+    await schedules.save({ ...draft.value, cwd: '', worktree: false, permissionMode: 'dontAsk' })
     if (connection !== schedules.connection) return
     shown.value = false
     saved()
   })
 
-  return { draft, shown, timing, modes, folders, valid, submit, pending, error }
+  return { draft, shown, timing, valid, submit, pending, error }
 }

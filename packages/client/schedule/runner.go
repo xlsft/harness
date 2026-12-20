@@ -30,7 +30,9 @@ type Fire struct {
 
 // Runner decides what is due. All time goes through Tick, so a test hands it the clock.
 type Runner struct {
-	Store *Store
+	// ServerSchedules prevents any local dispatch, including manual triggers.
+	ServerSchedules bool
+	Store           *Store
 	// DeviceID and DeviceName are this machine's.
 	DeviceID, DeviceName string
 	// Start begins a run and returns soon.
@@ -138,6 +140,9 @@ func (r *Runner) Holding() bool { return r.holding.Load() }
 
 // Mine reports whether this machine runs the task.
 func (r *Runner) Mine(t Task) bool {
+	if r.ServerSchedules {
+		return false
+	}
 	return t.DeviceLocal || (t.DeviceID != "" && t.DeviceID == r.DeviceID)
 }
 
@@ -179,6 +184,9 @@ func countActive(st *State) int {
 
 // Tick runs what is due at now. It takes the lease first, so one client at a time runs this machine's tasks.
 func (r *Runner) Tick(now time.Time) {
+	if r.ServerSchedules {
+		return
+	}
 	r.init()
 	grace := r.Grace
 	if grace <= 0 {

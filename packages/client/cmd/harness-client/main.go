@@ -102,6 +102,11 @@ func run(args []string) int {
 			return cmdLogout(ctx)
 		case "whoami":
 			return cmdWhoami(ctx, args[1:])
+		case "hosted-schedule":
+			if err := hostedSchedule(os.Stdin, os.Stdout); err != nil {
+				return fail(err)
+			}
+			return 0
 		case "hosted":
 			if err := hostedTurn(ctx, os.Stdin, os.Stdout); err != nil {
 				return fail(err)
@@ -371,6 +376,7 @@ type wired struct {
 // the relay host (nil: as it comes).
 func wireServer(ctx context.Context, srv *server.Server, serverURL string, remote bool, log *slog.Logger, relayOptions func(*relay.Options)) wired {
 	var out wired
+	srv.ServerSchedules = true
 	tokens, url, user, err := bootstrap.Tokens(serverURL)
 	if err != nil {
 		return out

@@ -6,6 +6,7 @@ import { closeDb } from "../../db/index.ts";
 import { startH2cServer } from "../../rpc/h2c.ts";
 import { migrateAvatars } from "../../services/account.ts";
 import { startBoardSync } from "../../services/board-sync.ts";
+import { createScheduler } from "../../services/schedules.ts";
 import { startModelPriceRefresh } from "../../services/price-refresh.ts";
 import { startObjectSweep } from "../../services/objects.ts";
 import { flushForwarders, kickForwarders } from "../../audit/forward.ts";
@@ -16,9 +17,11 @@ export default definePlugin(async (nitroApp) => {
   // Graceful shutdown (SIGTERM/SIGINT): end the pg pool, or close PGlite so its data dir is left clean.
   startTelemetry();
   let stopCloud: ReturnType<typeof startCloud> | undefined;
+  const scheduler = process.env.HARNESS_HOSTED_CLIENT ? createScheduler(process.env.HARNESS_HOSTED_CLIENT) : undefined;
   nitroApp.hooks.hook("close", async () => {
     await connections.stop();
     await stopCloud?.();
+    await scheduler?.stop();
     await flushForwarders().catch(() => {});
     await stopTelemetry().catch(() => {});
     await closeDb();
@@ -32,6 +35,7 @@ export default definePlugin(async (nitroApp) => {
   startModelPriceRefresh();
   stopCloud = startCloud();
   startBoardSync();
+  scheduler?.start();
   await connections.start();
   // Events written while a SIEM was unreachable or the server was down go out now; old ones past the retention go.
   kickForwarders();

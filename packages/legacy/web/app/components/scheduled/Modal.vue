@@ -4,7 +4,7 @@ import { FREQUENCY_OPTIONS, TRIGGER_OPTIONS, WEEKDAY_OPTIONS, type ScheduleDraft
 
 const props = defineProps<{ draft: ScheduleDraft }>()
 const emit = defineEmits<{ close: [], saved: [] }>()
-const { draft: form, shown, timing, modes, folders, valid, submit, pending, error } = useScheduleForm(props.draft, () => emit('saved'))
+const { draft: form, shown, timing, valid, submit, pending, error } = useScheduleForm(props.draft, () => emit('saved'))
 const advanced = ref<boolean>(false)
 const title = computed<string>(() => form.value.id ? tt('Edit scheduled task') : tt('New scheduled task'))
 
@@ -138,19 +138,11 @@ function dismiss() {
             {{ tt('minutes') }}
           </label>
         </div>
-        <UiTextarea
-          v-if="form.trigger === 'file'"
-          v-model="form.paths"
-          rows="2"
-          variant="code"
-          :aria-label="tt('Files to watch in the folder, one pattern per line')"
-          placeholder="src/**/*.go"
-        />
         <p
           v-if="form.trigger === 'file'"
           class="m-0 text-[11.5px] text-muted"
         >
-          {{ tt('Files to watch in the folder, one pattern per line.') }}
+          {{ tt('Choose a time or webhook to replace the file trigger.') }}
         </p>
         <p
           v-if="form.trigger === 'webhook'"
@@ -160,13 +152,12 @@ function dismiss() {
         </p>
       </div>
 
-      <UiSettingsSelect
-        v-model="form.cwd"
-        :label="tt('Folder')"
-        :description="tt('Where each run works. Without one it only talks.')"
-        :options="folders"
-        wide
-      />
+      <UiNotice
+        v-if="draft.cwd || draft.worktree"
+        variant="info"
+      >
+        {{ tt('Saving removes the local folder and worktree. The server can only use read-only tools.') }}
+      </UiNotice>
 
       <UiDisclosureRow
         :expanded="advanced"
@@ -175,19 +166,9 @@ function dismiss() {
         <template #summary>
           <span class="flex-1 text-strong">{{ tt('Advanced settings') }}</span>
         </template>
-        <UiSettingsSelect
-          v-model="form.permissionMode"
-          :label="tt('Permissions')"
-          :options="modes"
-          wide
-        />
         <UiSettingsToggle
           v-model="form.catchUp"
           :label="tt('Run once when back if a time was missed')"
-        />
-        <UiSettingsToggle
-          v-model="form.worktree"
-          :label="tt('Each run on its own copy of the repository')"
         />
       </UiDisclosureRow>
     </div>

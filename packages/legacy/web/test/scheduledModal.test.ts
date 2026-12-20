@@ -85,20 +85,15 @@ it('submits a time edit from the same event turn', async () => {
   wrapper.unmount()
 })
 
-it('retains the original folder and advanced settings across disclosure changes', async () => {
+it('saves a folderless read-only task without mutating the original draft', async () => {
   const { wrapper, draft } = setup('/archived')
-  const disclosure = wrapper.get('button[aria-expanded]')
-  await disclosure.trigger('click')
-  const rows = wrapper.findAllComponents({ name: 'UiSettingsSelect' })
-  expect(rows.map(row => row.attributes('label'))).toEqual(['Folder', 'Permissions'])
-  const worktree = '[role="switch"][aria-label="Each run on its own copy of the repository"]'
-  await wrapper.get(worktree).trigger('click')
-  await disclosure.trigger('click')
-  await disclosure.trigger('click')
-  expect(wrapper.get(worktree).attributes('aria-checked')).toBe('true')
-  expect(draft.worktree).toBe(false)
+  await wrapper.get('button[aria-expanded]').trigger('click')
+  expect(wrapper.text()).toContain('Saving removes the local folder')
+  expect(wrapper.findComponent({ name: 'UiSettingsSelect' }).exists()).toBe(false)
+  expect(wrapper.find('[aria-label="Each run on its own copy of the repository"]').exists()).toBe(false)
   await wrapper.get('textarea').setValue('Prepare the report')
   await wrapper.get('form').trigger('submit')
-  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ cwd: '/archived', worktree: true }))
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ cwd: '', worktree: false, permissionMode: 'dontAsk' }))
+  expect(draft.cwd).toBe('/archived')
   wrapper.unmount()
 })

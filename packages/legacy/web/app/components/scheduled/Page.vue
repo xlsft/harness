@@ -19,7 +19,7 @@ import {
 } from '~/lib/schedule/types'
 import { draftOfTemplate, SCHEDULE_TEMPLATES, type ScheduleTemplate } from '~/lib/schedule/templates'
 
-const store = useSessionStore()
+const templates = SCHEDULE_TEMPLATES.filter(template => template.id === 'issue-triage')
 const { openSession } = useSessionNavigation()
 const { connection, data, runs, openRuns, list, actions, ready } = useScheduleList()
 const draft = ref<ScheduleDraft>()
@@ -31,9 +31,7 @@ function resolveScheduleName(schedule: Schedule) {
 }
 
 function startNew(template?: ScheduleTemplate) {
-  const session = store.current?.meta
-  const cwd = session?.noFolder ? '' : session?.cwd ?? ''
-  draft.value = template ? draftOfTemplate(template, cwd) : emptyScheduleDraft(cwd)
+  draft.value = template ? draftOfTemplate(template, '') : emptyScheduleDraft('')
 }
 
 watch(connection, () => {
@@ -54,6 +52,7 @@ await ready
       <UiButton
         variant="primary"
         size="md"
+        :disabled="data?.synced === false"
         @click="startNew()"
       >
         <UiIcon
@@ -64,9 +63,9 @@ await ready
     </div>
 
     <p class="m-0 text-[12.5px] text-muted">
-      {{ tt('Tasks run on a machine where xlsft`s harness is up: what comes due while it\'s down runs when it\'s back, or is recorded as missed.') }}
+      {{ tt('Scheduled tasks run on the server with read-only tools.') }}
       <template v-if="data && !data.synced">
-        {{ tt('No server is connected, so these stay on this machine.') }}
+        {{ tt('Connect a server to schedule tasks.') }}
       </template>
     </p>
 
@@ -103,10 +102,11 @@ await ready
         v-if="data && !list.length"
         icon="clock"
         :title="tt('No scheduled tasks yet.')"
-        :description="tt('Start from a template below, set one up by hand, or type /loop 10m <prompt> in a session.')"
+        :description="tt('Start from a template below or set up a task manually.')"
       >
         <UiButton
           size="md"
+          :disabled="data?.synced === false"
           @click="startNew()"
         >
           {{ tt('Set up manually') }}
@@ -165,7 +165,7 @@ await ready
                 icon="play"
                 :size="26"
                 :label="tt('Run now')"
-                :disabled="actions.busy"
+                :disabled="actions.busy || !!s.problem || !data?.synced"
                 @click="actions.runNow(s)"
               />
               <UiIconButton
@@ -216,17 +216,6 @@ await ready
             />
           </div>
           <div
-            v-if="!s.thisDevice && data?.deviceId && !s.deviceLocal"
-            class="pr-3 pb-2.5 pl-[52px]"
-          >
-            <UiButton
-              :disabled="actions.busy"
-              @click="actions.moveHere(s.id)"
-            >
-              {{ tt('Run here instead') }}
-            </UiButton>
-          </div>
-          <div
             v-if="openRuns === s.id"
             class="flex flex-col pr-3 pb-2.5 pl-[52px]"
           >
@@ -272,10 +261,11 @@ await ready
     <template v-if="tab === 'templates' || (data && !list.length)">
       <div class="grid grid-cols-2 gap-x-8 gap-y-6 max-sm:grid-cols-1">
         <button
-          v-for="t in SCHEDULE_TEMPLATES"
+          v-for="t in templates"
           :key="t.id"
           type="button"
           class="-m-2 flex items-start gap-3 rounded-control p-2 text-left hover:bg-hover"
+          :disabled="data?.synced === false"
           @click="startNew(t)"
         >
           <span class="flex size-9 shrink-0 items-center justify-center rounded-control border border-line bg-raised text-toned">
