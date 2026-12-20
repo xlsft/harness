@@ -118,9 +118,9 @@ await store.load()
     </div>
     <p
       v-else-if="!store.catalog.apps.length"
-      class="set-desc"
+      class="set-tile m-0 p-5 text-center text-[12.5px] text-muted"
     >
-      {{ tt('Add Telegram to start chatting with a bot.') }}
+      {{ tt('No chat apps connected.') }}
     </p>
     <div
       v-else
