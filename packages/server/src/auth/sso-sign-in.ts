@@ -55,7 +55,7 @@ const secretsAad = (idHash: string) => `sso_flow:${idHash}`;
 /** Local paths a sign-in may return to; anything else goes to /device. */
 export function safeReturnTo(raw: string | null | undefined): string {
   const v = raw ?? "";
-  return /^\/(device(\?code=[A-Za-z0-9-]{1,32})?)?$/.test(v) ? v : "/device";
+  return /^\/(telegram\/[a-f0-9]{48}|device(\?code=[A-Za-z0-9-]{1,32})?)?$/.test(v) ? v : "/device";
 }
 
 /** Reused from the cookie when there is one, so two tabs signing in at once do not undo each other. */

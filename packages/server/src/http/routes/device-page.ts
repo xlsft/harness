@@ -212,7 +212,7 @@ export default defineHandler(async (event) => {
   const session = principal?.via === "session" ? principal : undefined;
   const queryCode = event.url.searchParams.get("code") ?? "";
   const rawReturn = event.url.searchParams.get("return");
-  // Only the web UI's root: signing in from it goes back to it, everything else stays on this page.
+  // Only same-origin destinations explicitly allowed by safeReturnTo.
   const returnTo = rawReturn && safeReturnTo(rawReturn) === rawReturn && !rawReturn.startsWith("/device") ? rawReturn : "";
 
   // Signed in, but the second factor is owed: nothing else on this page until it is given.
