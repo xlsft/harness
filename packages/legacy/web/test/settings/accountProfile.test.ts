@@ -47,7 +47,7 @@ async function mountProfile() {
     }
   })
   await flushPromises()
-  return { wrapper, api, me }
+  return { wrapper, api, me, client }
 }
 
 it('shares the menu request on first open and refreshes both views when settings reopens', async () => {
@@ -230,7 +230,7 @@ it('recovers a failed desktop sign-out after confirmation', async () => {
 it('offers the device language in the desktop account only', async () => {
   const mode = vi.spyOn(desktop, 'isDesktop').mockReturnValue(false)
   try {
-    const { wrapper } = await mountProfile()
+    const { wrapper, client } = await mountProfile()
     expect(wrapper.findComponent({ name: 'Language' }).exists()).toBe(false)
     await wrapper.setData({ open: false })
     mode.mockReturnValue(true)
@@ -248,6 +248,8 @@ it('offers the device language in the desktop account only', async () => {
       expect(reload).not.toHaveBeenCalled()
       language.vm.$emit('update:modelValue', 'ru')
       expect(localStorage.getItem('harness-locale')).toBe('ru')
+      await flushPromises()
+      expect(client.accountLocale).toBe('ru')
       expect(reload).toHaveBeenCalledOnce()
     } finally {
       localStorage.removeItem('harness-locale')

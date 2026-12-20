@@ -1,3 +1,4 @@
+import { ChatAppService } from '~/gen/harness/apps/v1/apps_pb'
 // MockTransport: replays scripted harness.agent.v1 histories (./session/scenario.ts) and answers commands with
 // scripted live turns, so every screen and card of the design can be reached without a client.
 //
@@ -188,7 +189,12 @@ export class MockTransport implements SessionTransport {
   private subscriptionOAuth?: boolean
   private subscription?: boolean
   private plan?: string
+  accountLocale = 'en'
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
+    router.rpc(ChatAppService.method.setLanguage, ({ locale }) => {
+      this.accountLocale = locale
+      return {}
+    })
     registerAccount(router, () => this.account())
     registerFiles(router, () => this.files())
     registerProject(router, () => this.projectImport())
