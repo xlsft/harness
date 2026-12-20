@@ -2,7 +2,7 @@
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { openDb, schema } from "../src/db/index.ts";
 import { runMigrations } from "../src/db/migrate.ts";
@@ -35,8 +35,9 @@ describe("PGlite on disk", () => {
     const db = openDb({ driver: "pglite", dataDir: dir });
     try {
       await runMigrations(db.inTransaction, before);
-      const now = new Date();
-      await db.db.insert(schema.user).values({ id: "u1", name: "Old", email: "old@test.local", emailVerified: true, image: "data:image/png;base64,AAAA", createdAt: now, updatedAt: now });
+      // Seed the historical schema without referencing columns added by later migrations.
+      await db.db.execute(sql`insert into "user" (id, name, email, email_verified, image, created_at, updated_at)
+        values ('u1', 'Old', 'old@test.local', true, 'data:image/png;base64,AAAA', now(), now())`);
       expect(await runMigrations(db.inTransaction)).toContain("0010_objects");
       const row = await db.db.query.user.findFirst({ where: eq(schema.user.id, "u1") });
       expect(row?.image).toBe("data:image/png;base64,AAAA");
