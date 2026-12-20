@@ -14,6 +14,13 @@ import { listProjects } from "../services/projects.ts";
 import { getPromptBundle } from "../services/prompts.ts";
 import { listChanges, type DocRow } from "../services/sync.ts";
 
+/** User-facing progress for one read, excluding its raw arguments and result. */
+export interface Operation {
+  name: string;
+  description: string;
+  status: "◌" | "✓" | "✗";
+}
+
 const methods = {
   async context(p: Principal, personal = true) {
     const docs: DocRow[] = [];
@@ -88,21 +95,32 @@ export async function runTurn(
     quote?: string;
     files?: { name: string; data: string }[];
     signal: AbortSignal;
-    progress: (text: string, operations: string[]) => Promise<void>;
+    progress: (text: string, operations: Operation[]) => Promise<void>;
   },
 ) {
   const bundle = await getPromptBundle(p.user, turn.model);
   const { skills, memory, policies } = await methods.context(p, turn.private);
+  const properties = bundle.tools.WebSearch?.input_schema.properties as Record<string, unknown> | undefined;
+  const label = properties?.description ?? { type: "string", description: "A short user-facing label for this operation" };
   bundle.tools = {};
   for (const [name, description] of Object.entries(CHAT_READERS)) {
     if (!turn.private && name !== "WebSearch") continue;
-    bundle.tools[name] = { description, input_schema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } };
+    bundle.tools[name] = {
+      description,
+      input_schema: {
+        type: "object",
+        properties: { query: { type: "string" }, description: label },
+        required: ["query", "description"],
+        additionalProperties: false,
+      },
+    };
   }
   const system = [
     "You are Harness, a read-only assistant in Telegram. Reply in " +
       turn.locale +
       " unless asked otherwise. Use structured Markdown, source links and tables. Never claim to have written to an external service.",
     "For visualizations include a complete self-contained HTML document in a fenced html block. Inline CSS and JS only, no network. For a question with alternatives end with a fenced choices block, one short option per line.",
+    "Write each tool description in the language of your reply. Omit secrets and private identifiers.",
     "Installed skills: " + skills.map((d) => d.key).join(", "),
   ].join("\n");
   const signal = AbortSignal.any([turn.signal, AbortSignal.timeout(300000)]);
@@ -118,7 +136,7 @@ export async function runTurn(
     signal.throwIfAborted();
     if (!child.stdin.write(JSON.stringify(value) + "\n")) await once(child.stdin, "drain", { signal });
   }
-  const operations: string[] = [];
+  const operations: Operation[] = [];
   try {
     await write({
       allowWebSearch: !policies.some((policy) => policy.managed_rules_only),
@@ -155,14 +173,16 @@ export async function runTurn(
         continue;
       }
       if (!Object.hasOwn(bundle.tools, item.tool)) throw new Error("Tool is unavailable");
-      operations.push("◌ " + item.tool);
+      const description = typeof item.input?.description === "string" ? item.input.description.trim().replace(/\s+/g, " ").slice(0, 120) : "";
+      const operation: Operation = { name: item.tool, description, status: "◌" };
+      operations.push(operation);
       await turn.progress("", operations);
       try {
         const data = await methods.read(p, item.tool, String(item.input?.query ?? ""), skills, signal);
         await write({ text: JSON.stringify(data ?? []).slice(0, 32000) });
-        operations[operations.length - 1] = "✓ " + item.tool;
+        operation.status = "✓";
       } catch {
-        operations[operations.length - 1] = "✗ " + item.tool;
+        operation.status = "✗";
         await write({ failed: true });
       }
     }

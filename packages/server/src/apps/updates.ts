@@ -15,7 +15,7 @@ import { commands, translate } from "./locale.ts";
 import { media } from "./media.ts";
 import { protect, render, rich, trySendWidget } from "./render.ts";
 import { createSignInCard } from "./signin.ts";
-import { runTurn, listSkills } from "./runtime.ts";
+import { runTurn, listSkills, type Operation } from "./runtime.ts";
 import { openThread } from "./session.ts";
 import type { Bot, Telegram } from "./telegram.ts";
 
@@ -231,8 +231,10 @@ const methods = {
       input.unshift({ type: "text", text });
       let last = 0;
       let drafts = direct;
-      const progress = async (body: string, tools: string[]) => {
-        if (!drafts || Date.now() - last < 1000) return;
+      let shownOperations = 0;
+      const progress = async (body: string, tools: Operation[]) => {
+        if (!drafts || (tools.length === shownOperations && Date.now() - last < 1000)) return;
+        shownOperations = tools.length;
         last = Date.now();
         try {
           await bot.call(
@@ -241,7 +243,7 @@ const methods = {
               ...target,
               draft_id: draft,
               can_stop: true,
-              rich_message: body || tools.length ? rich(body.slice(-3000), tools, locale) : { blocks: [{ type: "thinking", text: t("progress") }] },
+              rich_message: body || tools.length ? rich(body.slice(-3000), tools) : { blocks: [{ type: "thinking", text: t("progress") }] },
             },
             cancel,
           );

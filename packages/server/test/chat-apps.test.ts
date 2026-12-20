@@ -15,7 +15,7 @@ import { getDb, schema } from "../src/db/index.ts";
 import { ConnectTelegramRequestSchema } from "../src/gen/harness/apps/v1/apps_pb.ts";
 import { authenticateAccessToken } from "../src/services/devices.ts";
 import { anthropicThinkingText } from "./fixtures/upstream.ts";
-import { MockUpstream } from "./helpers/mock-upstream.ts";
+import { MockUpstream, sse } from "./helpers/mock-upstream.ts";
 import { adminApi, deviceLogin, startTestServer } from "./helpers/server.ts";
 
 test.each(["en", "ru", "zh"])("sign-in widget fits Telegram limits in %s", async (locale) => {
@@ -31,7 +31,9 @@ afterEach(async () => {
 test("rich responses split on sentences, preserve Unicode and protect private copy actions", () => {
   expect(splitAnswer("First part. Second part.", 14)).toEqual(["First part.", "Second part."]);
   expect(splitAnswer("🍎".repeat(2000)).join("")).toBe("🍎".repeat(2000));
-  expect(rich("A", ["✓ Skill"], "ru").markdown).toContain("<details>");
+  const response = rich("A", [{ name: "ReadTasks", description: "Мои задачи <test>", status: "✓" }]);
+  expect(response.markdown).toContain("<summary>Мои задачи &lt;test&gt;</summary>");
+  expect(response.markdown).toContain("✓ ReadTasks");
   expect(fitsWidget("<b>OK</b>")).toBe(true);
   expect(fitsWidget("甲".repeat(12000))).toBe(false);
   expect(JSON.stringify(actions("secret", 2, false, true, "thread"))).not.toMatch(/secret|copy|voice/);
@@ -228,6 +230,14 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
       .values({ id: "123", username: "HarnessBot", token: "test", cloud: true, userIds: [] })
       .returning();
     await identity.bind(app!.id, "7", p.user.id);
+    upstream.enqueue({ sse: sse([
+      ["message_start", { type: "message_start", message: { id: "first", role: "assistant", type: "message", content: [], usage: { input_tokens: 10, output_tokens: 1 } } }],
+      ["content_block_start", { type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "tool1", name: "ReadTasks", input: {} } }],
+      ["content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify({ query: "", description: "My tasks" }) } }],
+      ["content_block_stop", { type: "content_block_stop", index: 0 }],
+      ["message_delta", { type: "message_delta", delta: { stop_reason: "tool_use" }, usage: { output_tokens: 20 } }],
+      ["message_stop", { type: "message_stop" }],
+    ]) });
     upstream.enqueue({ sse: anthropicThinkingText });
     upstream.enqueue({ sse: anthropicThinkingText });
     await receive(
@@ -247,7 +257,7 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
             chat_id: 7,
             message_thread_id: 33,
             protect_content: true,
-            rich_message: expect.objectContaining({ markdown: expect.stringMatching(/^Hello[\s\S]*<tg-button-row[\s\S]*<\/tg-button-row>$/) }),
+            rich_message: expect.objectContaining({ markdown: expect.stringMatching(/^<details><summary>My tasks<\/summary>[\s\S]*✓ ReadTasks[\s\S]*Hello[\s\S]*<tg-button-row[\s\S]*<\/tg-button-row>$/) }),
           }),
         ),
       { timeout: 15000 },
@@ -260,7 +270,7 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
       { role: "user", content: "Hi" },
       { role: "assistant", content: "Hello" },
     ]);
-    expect(upstream.requests).toHaveLength(2);
+    expect(upstream.requests).toHaveLength(3);
     expect(upstream.requests[0]?.body.tools.map((tool: { name: string }) => tool.name)).toContain("KnowledgeSearch");
   } finally {
     await ts.close();

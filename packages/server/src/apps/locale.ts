@@ -27,7 +27,6 @@ const messages = {
   new: ["New chat", "Новый чат", "新对话"],
   other: ["Your own answer", "Свой вариант", "自定义回答"],
   progress: ["Working…", "Выполняю…", "处理中…"],
-  tools: ["Operations", "Операции", "操作"],
   sent: ["Sent", "Отправлено", "已发送"],
   help: ["Ask a question or attach a file.", "Задайте вопрос или прикрепите файл.", "提问或附加文件。"],
   voice: ["Always read aloud", "Всегда озвучивать", "总是朗读"],

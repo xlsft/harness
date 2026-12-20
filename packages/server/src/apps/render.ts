@@ -6,6 +6,7 @@ import type { Principal } from "../services/devices.ts";
 import { putObject } from "../services/objects.ts";
 import { prepareMessages, runMessages } from "../services/gateway.ts";
 import { translate } from "./locale.ts";
+import type { Operation } from "./runtime.ts";
 import type { Bot } from "./telegram.ts";
 
 const CHAT_BODY_LIMIT = 3600;
@@ -101,11 +102,12 @@ export function actions(answer: string, seq: number, voice: boolean, sensitive: 
   return `<tg-button-row align="left">\n${buttons.join("\n")}\n</tg-button-row>`;
 }
 
-/** Format server-controlled operation names as a native collapsible rich block. */
-export function rich(text: string, tools: string[], locale: string) {
-  const details = tools.length
-    ? "<details><summary>" + translate(locale)("tools") + " · " + tools.length + "</summary>\n\n" + tools.join("\n\n") + "\n\n</details>\n\n"
-    : "";
+/** Keep each operation's label visible with its technical name inside the disclosure. */
+export function rich(text: string, tools: Operation[]) {
+  const details = tools.map(({ status, name, description }) => {
+    const title = escapeRich(description || name);
+    return `<details><summary>${title}</summary>\n\n${status} ${escapeRich(name)}\n\n</details>\n\n`;
+  }).join("");
   return { markdown: details + text.replace(/</g, "&lt;"), skip_entity_detection: true };
 }
 
@@ -117,7 +119,7 @@ export async function render(
     target: Record<string, unknown>;
     locale: string;
     answer: string;
-    operations: string[];
+    operations: Operation[];
     seq: number;
     sessionId: string;
     voice: boolean;
@@ -147,7 +149,7 @@ export async function render(
   const parts = splitAnswer(body);
   for (const [index, part] of parts.entries()) {
     const fields = { ...target, protect_content: sensitive };
-    const message = rich(part, index === 0 ? operations : [], locale);
+    const message = rich(part, index === 0 ? operations : []);
     if (index === parts.length - 1 && options.private) {
       message.markdown += "\n\n" + actions(body, seq, options.voice, sensitive, options.sessionId);
     }
