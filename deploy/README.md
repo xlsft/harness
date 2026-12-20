@@ -141,41 +141,20 @@ second build, and the image ships one. `/api/health` says where it is (`"web": "
 a signed-in client reports `<server>/?session=<id>` as the web link of a session (`InitializeResponse.web_url`) unless
 `HARNESS_WEB_URL` on the client names another UI.
 
-What it can do depends on whether a client is connected, because the server never runs code: sessions, tools and files live
-on a client.
+The browser opens the sign-in flow directly. Use a server model to start a folderless chat or open an existing
+session from **Remote sessions**. Account settings, administration and integrations follow the signed-in user's
+permissions. The UI requests exclusion from search indexes. Authentication controls access.
 
-| | Without a client | With a client |
-|---|---|---|
-| Sign in (password, LDAP, SSO, second factor) | Yes | Yes |
-| Account, second factor, own usage | Yes | Yes |
-| By role: users, groups and quotas, LDAP, SSO, provisioning, audit log, managed policy, providers, usage of everyone | Yes | Yes |
-| Agent sessions, tools, terminal, files, history on that machine, sandbox, local models and everything else on the device | **No** | Yes |
+The image includes `harness-client` at `HARNESS_HOSTED_CLIENT=/usr/local/bin/harness-client`. Core starts it
+on demand. No additional client container or device token is required. Hosted chat can search knowledge and the web,
+read issues and publish self-contained artifacts. It has no terminal or access to a device workspace.
 
-To connect one, run it on your machine, or anywhere the browser can reach it, with the page's address allowed:
+Remote sessions use the relay. Available history can be read offline. The original device must be online to send
+messages, interrupt work or answer approval requests. Use the desktop app for local files, terminals and local models.
 
-```bash
-harness-client login https://harness.example.com
-harness-client serve --listen 127.0.0.1:7801 --cors-origin https://harness.example.com
-```
-
-and enter its address and the token it prints on the page. The browser talks to that client directly and the server never sees
-the token; the choice lasts as long as the tab.
-
-How the pieces talk:
-
-```
-browser (UI from https://harness.example.com)
-  ├── server: sign-in cookie, administration (users, providers, policy, usage)  → core, same origin
-  └── agent work: sessions, tools, files, terminal                              → harness-client serve, http://127.0.0.1:7801
-                                                                                  with its token; core never sees it
-harness-client ── model calls, sync, relay ──────────────────────────────────────→ core, with the device's own sign-in
-```
-
-The page holds no secret of its own and runs no code on the server. The client allows the page's origin only because
-`--cors-origin` names it, and every call carries the token, so another site open in the same browser can't drive it. For another machine add `--allow-non-loopback` to the client and read the
-warning it prints: the connection is plain HTTP, and browsers refuse a plain HTTP address from an HTTPS page unless it is
-loopback, so put TLS in front of it. Safari is stricter and may refuse plain HTTP to loopback from an HTTPS page too; use another browser, or the
-desktop app.
+Scheduled tasks run on the server with read-only tools. Upgrade desktop clients alongside the server to avoid
+older clients running an offline copy. Review paused tasks in the desktop editor after migration.
+See [server setup](../packages/server/README.md#scheduled-tasks) for runner requirements.
 
 ## Cloud machines
 
