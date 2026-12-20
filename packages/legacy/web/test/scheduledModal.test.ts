@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { computed, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import ScheduledModal from '~/components/scheduled/Modal.vue'
-import { emptyScheduleDraft, type ScheduleDraft } from '~/lib/schedule/types'
+import { emptyScheduleDraft, TRIGGER_OPTIONS, type ScheduleDraft } from '~/lib/schedule/types'
 import { tt } from '~~/modules/locales/runtime'
 import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import UiTextarea from '~~/modules/ui/components/form/textarea/Textarea.vue'
@@ -19,9 +19,10 @@ vi.mock('~/stores/schedule.store', () => ({ useScheduleStore: () => schedules })
 
 afterEach(() => vi.unstubAllGlobals())
 
-function setup(cwd = '') {
+function setup(cwd = '', trigger?: ScheduleDraft['trigger']) {
   for (const [name, value] of Object.entries({ computed, ref, watch, tt })) vi.stubGlobal(name, value)
   const draft = emptyScheduleDraft(cwd)
+  if (trigger) draft.trigger = trigger
   const wrapper = mount(ScheduledModal, {
     props: { draft },
     global: {
@@ -95,5 +96,17 @@ it('saves a folderless read-only task without mutating the original draft', asyn
   await wrapper.get('form').trigger('submit')
   expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ cwd: '', worktree: false, permissionMode: 'dontAsk' }))
   expect(draft.cwd).toBe('/archived')
+  wrapper.unmount()
+})
+
+it('keeps legacy file triggers visible for replacement without offering them on new tasks', async () => {
+  expect(TRIGGER_OPTIONS.map(option => option.value)).not.toContain('file')
+  const { wrapper } = setup('', 'file')
+  expect(wrapper.text()).toContain('Choose a time or webhook to replace the file trigger.')
+  save.mockClear()
+  await wrapper.get('textarea').setValue('Prepare the report')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(save).not.toHaveBeenCalled()
   wrapper.unmount()
 })

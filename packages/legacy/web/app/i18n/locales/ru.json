@@ -2855,7 +2855,6 @@
   "When": "Время",
   "When a webhook arrives": "При получении вебхука",
   "When an edit would ask for permission, its change also opens in your editor's diff, where you can accept or reject it.": "Если правка требует разрешения, она также откроется в окне сравнения редактора. Там её можно принять или отклонить.",
-  "When files change": "При изменении файлов",
   "Where it goes": "Куда добавить",
   "Where should we begin?": "С чего начнём?",
   "Where the server goes": "Куда добавить сервер",

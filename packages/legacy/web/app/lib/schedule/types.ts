@@ -32,7 +32,6 @@ export const TRIGGER_OPTIONS: { value: TriggerChoice, label: string }[] = [
   { value: 'once', label: tt('Once') },
   { value: 'interval', label: tt('Every…') },
   { value: 'cron', label: tt('Schedule') },
-  { value: 'file', label: tt('When files change') },
   { value: 'webhook', label: tt('When a webhook arrives') }
 ]
 
