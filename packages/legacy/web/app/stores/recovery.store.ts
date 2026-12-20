@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { useConnectionStore } from './connection.store'
 import { errorText } from '~/lib/error'
 import { isNetworkError } from '~/lib/session/streams'
 
@@ -25,7 +24,6 @@ export function canRetry(cause: unknown) {
 
 /** Serializes corrective actions and expires their confirmations on a connection or target change. */
 export const useRecoveryStore = defineStore('recovery', () => {
-  const connection = useConnectionStore()
   const queue = shallowRef<(Recovery & { reason: string, finish: (ok: boolean) => void })[]>([])
   const active = computed(() => queue.value[0])
   const choice = ref('')
@@ -46,7 +44,6 @@ export const useRecoveryStore = defineStore('recovery', () => {
     while (active.value) finish(false)
   }
 
-  watch(() => connection.version, clear, { flush: 'sync' })
   watch(() => [active.value, active.value?.current()], ([, valid]) => {
     if (valid === false && !pending.value) finish(false)
   }, { flush: 'sync' })
@@ -79,5 +76,5 @@ export const useRecoveryStore = defineStore('recovery', () => {
     if (!pending.value) finish(false)
   }
 
-  return { active, pending, choice, ready, failure, offer, confirm, cancel }
+  return { active, pending, choice, ready, failure, offer, confirm, cancel, clear }
 })

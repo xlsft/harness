@@ -56,3 +56,26 @@ it('shows a failed correction and waits for a fresh confirmation', async () => {
   expect(canRetry(new ConnectError('offline', Code.PermissionDenied))).toBe(false)
   expect(canRetry(new ConnectError('busy', Code.Unavailable))).toBe(true)
 })
+
+it('expires pending and queued corrections when switching directly between clients', async () => {
+  const session = useSessionStore()
+  session.transport = new MockTransport()
+  const store = useRecoveryStore()
+  const first = request()
+  const queued = request()
+  const { promise, resolve } = Promise.withResolvers<undefined>()
+  first.perform.mockReturnValueOnce(promise)
+  const confirmation = store.confirm()
+
+  session.transport = new MockTransport()
+  expect(await first.result).toBe(false)
+  expect(await queued.result).toBe(false)
+  expect(queued.perform).not.toHaveBeenCalled()
+
+  const next = request()
+  resolve(undefined)
+  await confirmation
+  await store.confirm()
+  expect(await next.result).toBe(true)
+  expect(next.perform).toHaveBeenCalledOnce()
+})
