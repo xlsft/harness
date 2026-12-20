@@ -34,7 +34,6 @@ const MODES = [
           :select-label="tt('Appearance mode')"
         />
       </SettingsThemes>
-      <SettingsAppearanceTranscript />
       <UiSettingsSelect
         v-model="uiSize"
         :label="tt('Text size')"
@@ -106,6 +105,7 @@ const MODES = [
         :description="tt('Code and the terminal; independent of the text size.')"
         :options="codeSizes"
       />
+      <SettingsAppearanceTranscript />
     </template>
     <template v-else>
       <SettingsServerFrame v-if="access.can('branding.write')" />
