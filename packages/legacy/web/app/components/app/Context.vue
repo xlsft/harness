@@ -2,7 +2,7 @@
 import { useLinkActions } from '~/composables/platform/useLinkActions'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { useImageActions } from '~/composables/transcript/useImageActions'
-import type * as Context from '~/lib/context'
+import * as Context from '~/lib/context'
 import { useEditActions } from '~/composables/platform/useEditActions'
 
 const props = defineProps<{ root?: HTMLElement | null, inline?: boolean }>()
@@ -16,6 +16,7 @@ const state = ref<{
   items: Context.Item[]
   field?: boolean
   range?: Range
+  parent?: Context.Item[]
   busy?: string
 }>({ items: [] })
 
@@ -33,7 +34,8 @@ const methods = {
   open(event: MouseEvent) {
     const target = event.target
     if (!(target instanceof Element)) return
-    const field = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+    const commands = Context.resolveContext(event)
+    const field = !commands && (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)
     if (field && (target.type === 'password' || target !== document.activeElement)) return
     const items: typeof state.value.items = []
     const selection = window.getSelection()
@@ -69,18 +71,33 @@ const methods = {
         if (text) items.push({ label: tt('Copy text'), icon: 'clipboard', run: () => copy(text, tt('Copied')) })
       }
     }
+    if (commands) items.push(...commands)
     if (!items.length) return
     event.preventDefault()
     event.stopPropagation()
     if (state.value.busy) return
     state.value = { items, range, field: field || undefined, point: { x: event.clientX, y: event.clientY } }
   },
+  back() {
+    if (!state.value.parent) return
+    state.value.items = state.value.parent
+    state.value.parent = undefined
+  },
   async run(item: typeof state.value.items[number]) {
     if (state.value.busy) return
     const menu = state.value
+    if (item.children) {
+      menu.parent = menu.items
+      menu.items = [
+        { label: tt('Back'), icon: 'arrow-left', run: methods.back },
+        ...item.children
+      ]
+      return
+    }
+    if (item.run === methods.back) return methods.back()
     menu.busy = item.label
     try {
-      await item.run()
+      await item.run?.()
     } catch {
       toast.add({ title: tt('Could not complete this action'), color: 'error' })
     } finally {
@@ -122,6 +139,7 @@ watch(() => props.root === undefined ? document.documentElement : props.root, (r
       />
       <UiMenuItem
         :icon="state.busy === item.label ? 'loading' : item.icon"
+        :sub="!!item.children"
         :kbd="item.kbd"
         :danger="item.danger"
         :title="item.disabled"

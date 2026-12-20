@@ -27,7 +27,7 @@ export function useFileActions(
   const copyText = useCopyText()
   const { openTerminal } = useTerminalRequests()
   const { desktop, openWithDefaultApp, revealInFolder, attach } = useFileCommands()
-  const menu = ref<{ row: FileTarget, point: MenuPoint }>()
+  const menu = ref<{ row: FileTarget, point: MenuPoint, tab?: boolean }>()
 
   const methods = {
     openRow(row: Pick<TreeRow, 'path' | 'git' | 'name' | 'kind'>, point: MenuPoint) {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTabMenu } from '~/composables/navigation/useTabMenu'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import type { PanelControls, UiTab } from '~~/modules/ui/types'
 import { useTerminalTabs } from '~/composables/terminal/useTerminalTabs'
@@ -45,6 +46,7 @@ const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item 
   label: item.info.title || item.info.cwd.split('/').pop() || 'shell',
   status: resolveTabStatus(item)
 })))
+const tabMenu = useTabMenu(workspaceTabs, closeTab, entry => create(entry.title))
 </script>
 
 <template>
@@ -62,8 +64,9 @@ const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item 
       <UiTabs
         v-model="selected"
         :label="tt('Terminal tabs')"
-        :tabs="workspaceTabs"
+        :tabs="tabMenu.tabs.value"
         variant="workspace"
+        @context="tabMenu.context"
         @close="closeTab"
       >
         <template #leading>

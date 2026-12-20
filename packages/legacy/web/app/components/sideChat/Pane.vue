@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTabMenu } from '~/composables/navigation/useTabMenu'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import type { PanelControls } from '~~/modules/ui/types'
 import { useSideChat } from '~/composables/sidechat/useSideChat'
@@ -38,6 +39,7 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
     if (thread.value) thread.value.scrollTop = thread.value.scrollHeight
   })
 })
+const tabMenu = useTabMenu(workspaceTabs, closeChat)
 </script>
 
 <template>
@@ -52,8 +54,9 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
       <UiTabs
         :model-value="ctl?.selectedId"
         :label="tt('Side chats')"
-        :tabs="workspaceTabs"
+        :tabs="tabMenu.tabs.value"
         variant="workspace"
+        @context="tabMenu.context"
         @update:model-value="ctl?.select($event)"
         @close="closeChat"
       >

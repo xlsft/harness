@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTabMenu } from '~/composables/navigation/useTabMenu'
 import type { PanelControls, UiTab } from '~~/modules/ui/types'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { usePanes } from '~/composables/panes/usePanes'
@@ -83,6 +84,7 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
     : undefined,
   item
 })))
+const tabMenu = useTabMenu(workspaceTabs, closeTab, entry => navigation.newTab(entry.item.url))
 </script>
 
 <template>
@@ -102,8 +104,9 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
       <UiTabs
         :model-value="tab?.id"
         :label="tt('Browser tabs')"
-        :tabs="workspaceTabs"
+        :tabs="tabMenu.tabs.value"
         variant="workspace"
+        @context="tabMenu.context"
         @update:model-value="navigation.switchTab($event)"
         @close="closeTab"
       >

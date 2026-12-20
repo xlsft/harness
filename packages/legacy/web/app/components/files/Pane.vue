@@ -44,6 +44,22 @@ const workspaceTabs = computed<UiTab<string>[]>(() => vs.value.tabs.map(item => 
   label: baseName(item.path),
   preview: !item.pinned
 })))
+function closeGroup(path: string, group: 'others' | 'right') {
+  const index = vs.value.tabs.findIndex(tab => tab.path === path)
+  menuOpen.value = false
+  if (index < 0) return
+  const targets = vs.value.tabs.filter((_, i) => group === 'right' ? i > index : i !== index)
+  for (const tab of targets) closeTab(tab.path)
+}
+
+function openTabMenu(entry: UiTab<string>, event: MouseEvent) {
+  const path = entry.value
+  const index = vs.value.tabs.findIndex(tab => tab.path === path)
+  if (index < 0) return
+  openTab(path, event)
+  if (menu.value) menu.value.tab = true
+  event.stopPropagation()
+}
 </script>
 
 <template>
@@ -65,7 +81,7 @@ const workspaceTabs = computed<UiTab<string>[]>(() => vs.value.tabs.map(item => 
         @update:model-value="selectTab"
         @close="closeTab"
         @double-click="entry => pinTab(entry.value)"
-        @context="(entry, event) => openTab(entry.value, event)"
+        @context="openTabMenu"
       />
     </template>
     <template #actions>
@@ -315,6 +331,36 @@ const workspaceTabs = computed<UiTab<string>[]>(() => vs.value.tabs.map(item => 
       :point="menu.point"
       align="start"
     >
+      <template v-if="menu.tab">
+        <UiMenuItem
+          v-if="vs.tabs.some(tab => tab.path === menu?.row.path && !tab.pinned)"
+          icon="pin"
+          @click="pinTab(menu.row.path); menuOpen = false"
+        >
+          {{ tt('Pin') }}
+        </UiMenuItem>
+        <UiMenuItem
+          v-if="vs.tabs.length > 1"
+          icon="close"
+          @click="closeGroup(menu.row.path, 'others')"
+        >
+          {{ tt('Close other tabs') }}
+        </UiMenuItem>
+        <UiMenuItem
+          v-if="vs.tabs.at(-1)?.path !== menu.row.path"
+          icon="close"
+          @click="closeGroup(menu.row.path, 'right')"
+        >
+          {{ tt('Close tabs to the right') }}
+        </UiMenuItem>
+        <UiMenuItem
+          icon="close"
+          @click="closeTab(menu.row.path); menuOpen = false"
+        >
+          {{ tt('Close tab') }}
+        </UiMenuItem>
+        <div class="my-1 h-px bg-line-strong" />
+      </template>
       <template
         v-for="a in actions"
         :key="a.label"
