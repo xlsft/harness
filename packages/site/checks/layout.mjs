@@ -8,7 +8,7 @@ test('workspace reserves space for every panel before hydration', () => {
   const section = page.split('<section id="workspace"')[1].split('</section>')[0]
   const controls = [...section.matchAll(/aria-controls="([^"]+)"/g)].map(match => match[1])
   const panels = section.match(/<[^>]*\binert:invisible\b[^>]*>/g)
-  assert.equal(controls.length, 5)
+  assert.deepEqual(controls, ['example-artifact', 'example-remote', 'example-issues', 'example-knowledge'])
   assert.deepEqual(panels.map(tag => tag.match(/id="([^"]+)"/)?.[1]), controls)
   assert.equal(panels.filter(tag => !/\sinert(?:\s|=|>)/.test(tag)).length, 1)
   for (const panel of panels) {
@@ -33,18 +33,8 @@ test('all four connection methods are visible together', () => {
   assert.doesNotMatch(models, /<button|\sinert\b/)
 })
 
-test('the cloud diagram has no interactive controls', () => {
-  const cloud = page.split('id="example-session"')[1].split('id="example-remote"')[0]
-  assert.doesNotMatch(cloud, /<button|aria-pressed|tabindex=/)
-  for (const session of ['checkout', 'api', 'mobile']) {
-    const group = cloud.split(`<g data-route="${session}"`)[1].split('</g>')[0]
-    assert.ok(group.match(/class="cloud-pulse stroke-white"/g).length >= 2)
-    assert.equal(group.match(/cloud-outbound/g).length, 1)
-  }
-})
-
 test('Ask Agent is a passive annotation on the report', () => {
-  const report = page.split('id="example-artifact"')[1].split('id="example-session"')[0]
+  const report = page.split('id="example-artifact"')[1].split('id="example-remote"')[0]
   assert.match(report, /Ask Agent\s*<\/span>/)
   assert.doesNotMatch(report, /<textarea/)
 })

@@ -54,33 +54,6 @@
   @apply text-3xl font-medium tracking-tighter text-balance xl:text-4xl;
 }
 
-@keyframes cloud-link {
-  0%, 26% { opacity: 1; }
-  34%, 92% { opacity: 0; }
-  100% { opacity: 1; }
-}
-
-@keyframes cloud-signal {
-  0% { stroke-dashoffset: 14; }
-  14%, 100% { stroke-dashoffset: -100; }
-}
-
-@utility cloud-map {
-  & [data-route="checkout"] { --phase: 0s; }
-  & [data-route="api"] { --phase: -5.6s; }
-  & [data-route="mobile"] { --phase: -2.8s; }
-  & .cloud-link:not([data-route="checkout"]) { opacity: 0; }
-  & .cloud-pulse { stroke-dasharray: 14 100; stroke-dashoffset: 14; }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .demo-scene:not([inert]) & {
-      & .cloud-link { animation: cloud-link 8.4s var(--phase) ease-in-out infinite; }
-      & .cloud-pulse { animation: cloud-signal 8.4s var(--phase) ease-in-out infinite; }
-      & .cloud-outbound { animation-delay: calc(var(--phase) + 1s); }
-    }
-  }
-}
-
 @keyframes artifact-select {
   0%, 9% { background-size: 2px 100%; }
   34%, 100% { background-size: 100% 100%; }

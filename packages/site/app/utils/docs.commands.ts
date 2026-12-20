@@ -20,9 +20,6 @@ export const commands = {
 volumes:
   harness-data:`,
   up: 'docker compose up -d',
-  image: 'docker build -f deploy/Dockerfile.agent -t harness-agent .',
-  runner: `sudo install -d /var/lib/harness-runner/cache
-HARNESS_SERVER_URL=https://harness.example.com docker compose -f compose.runner.yml up -d`,
   upgrade: `docker compose pull
 docker compose up -d
 docker compose logs --tail 80 harness`,

@@ -187,34 +187,30 @@ export function useDocs() {
     },
     {
       group: tt('Working with agents'),
-      path: '/docs/cloud',
-      title: tt('Cloud sessions'),
-      intro: tt('Use a hosted workspace when the work should live on your infrastructure independently of your laptop.'),
+      path: '/docs/parallel',
+      title: tt('Local parallel work'),
+      intro: tt('Use /delegate to split a project into tasks or /bestof to compare solutions to one task. Start both commands on the computer where the files live.'),
       sections: [
         {
-          id: 'connect',
-          title: tt('Open a workspace'),
+          id: 'delegate',
+          title: tt('Divide the work'),
           body: [
-            tt('Choose an available cloud environment for a new session and select the repository. Open that session from another device signed in to the same account. Local files on your laptop are not automatically available there.')
+            tt('Agree on a plan in the session, then send /delegate --workers 2. The coordinator can start helpers in the current folder or in separate Git worktrees. Check progress with /delegate status.')
           ]
         },
         {
-          id: 'runner',
-          title: tt('Prepare a runner'),
+          id: 'bestof',
+          title: tt('Compare solutions'),
           body: [
-            tt('Admins need a machine with Docker or Podman. From the repository root, build the agent image with the tools your tasks need. Keep credentials out of the image.')
-          ],
-          command: commands.image
+            tt('In a Git repository, try /bestof fix the failing import test. Review each diff and open a session to inspect its changes. Keep one attempt before discarding the others. Confirming removes their worktrees and branches.')
+          ]
         },
         {
-          id: 'register',
-          title: tt('Register the runner'),
+          id: 'storage',
+          title: tt('Where results live'),
           body: [
-            tt('In Settings → Always-on hosts → Cloud runners, add a node. Set the image, allowed group, concurrency and resource limits. Save the one-time token in deploy/runner-token with permissions 600. From deploy, run the command below with your own server address.'),
-            tt('Each session runs in a separate container. Idle containers can be reclaimed. Commit important changes and verify the network allowlist if dependencies fail to install.')
-          ],
-          command: commands.runner,
-          link: { to: 'https://github.com/xlsft/harness/blob/main/deploy/README.md#cloud-sessions', label: tt('Runner isolation and limits') }
+            tt('The comparison stays on this computer. Conversation sync and model requests still use your server. Keep the client running while the helpers work.')
+          ]
         }
       ]
     },
@@ -242,7 +238,7 @@ export function useDocs() {
           id: 'offline',
           title: tt('When control stops'),
           body: [
-            tt('Check the host connection, account and server address. Reconnect the original device and inspect the last event before repeating a command. For work independent of that device, start a cloud session instead.')
+            tt('Check the host connection, account and server address. Reconnect the original device and inspect the last event before repeating a command.')
           ]
         }
       ]

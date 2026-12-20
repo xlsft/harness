@@ -2,7 +2,6 @@
 const { tt } = useLanguage()
 const panels = [
   { id: 'artifact', icon: 'i-lucide-file-chart-column', label: () => tt('Artifacts') },
-  { id: 'session', icon: 'i-lucide-cloud', label: () => tt('Cloud sessions') },
   { id: 'remote', icon: 'i-lucide-monitor-smartphone', label: () => tt('Remote control') },
   { id: 'issues', icon: 'i-lucide-list-checks', label: () => tt('Issue tracker') },
   { id: 'knowledge', icon: 'i-lucide-book-open', label: () => tt('Knowledge base') }
@@ -20,14 +19,14 @@ const state = ref<{ panel: typeof panels[number]['id'] }>({ panel: 'artifact' })
       <span class="text-sm text-zinc-400">WEB-42</span>
     </div>
     <div class="grid lg:grid-cols-3">
-      <div class="grid grid-cols-2 border-zinc-700 lg:grid-cols-1 lg:grid-rows-5 lg:border-r">
+      <div class="grid grid-cols-2 border-zinc-700 lg:grid-cols-1 lg:grid-rows-4 lg:border-r">
         <button
           v-for="panel in panels"
           :key="panel.id"
           type="button"
           :aria-pressed="state.panel === panel.id"
           :aria-controls="`example-${panel.id}`"
-          class="flex min-w-0 items-center gap-2 wrap-anywhere border-zinc-700 px-3 py-3 text-left text-sm text-zinc-300 hover:bg-zinc-800 active:bg-zinc-700 aria-pressed:bg-azure aria-pressed:text-white max-lg:border-b max-lg:odd:border-r max-lg:last:col-span-2 max-lg:last:border-r-0 sm:text-base lg:gutter lg:py-4 lg:not-last:border-b xl:text-lg"
+          class="flex min-w-0 items-center gap-2 wrap-anywhere border-zinc-700 px-3 py-3 text-left text-sm text-zinc-300 hover:bg-zinc-800 active:bg-zinc-700 aria-pressed:bg-azure aria-pressed:text-white max-lg:border-b max-lg:odd:border-r sm:text-base lg:gutter lg:py-4 lg:not-last:border-b xl:text-lg"
           @click="state.panel = panel.id"
         >
           <UIcon :name="panel.icon" class="size-5 shrink-0" />
@@ -51,7 +50,6 @@ const state = ref<{ panel: typeof panels[number]['id'] }>({ panel: 'artifact' })
             </div>
             <HomeArtifact />
           </template>
-          <HomeCloud v-else-if="panel.id === 'session'" />
           <HomeRemote v-else-if="panel.id === 'remote'" />
           <HomeIssues v-else-if="panel.id === 'issues'" />
           <HomeKnowledge v-else />
