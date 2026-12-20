@@ -1,6 +1,5 @@
 import { nextTick, ref, watch, type Ref } from 'vue'
 import type { ComposerFile, ComposerPreset } from '~/utils/composer'
-import { quoteLine } from './useQuoteRequests'
 
 /**
  * Bind a message box to its editable draft and context sent by other panes.
@@ -32,7 +31,6 @@ export function useComposerInput(context: 'new' | 'session', preset?: ComposerPr
 }
 
 function useSessionInserts(text: Ref<string>, focusEnd: () => void) {
-  const { reply } = useQuoteRequests()
   const appended = useState<string>('composer-append', () => '')
 
   function appendParagraph(paragraph: string) {
@@ -41,11 +39,6 @@ function useSessionInserts(text: Ref<string>, focusEnd: () => void) {
     nextTick(focusEnd)
   }
 
-  watch(reply, (selection) => {
-    if (!selection) return
-    appendParagraph(`> ${quoteLine(selection)}\n\n`)
-    reply.value = ''
-  })
   watch(appended, (output) => {
     if (!output) return
     appendParagraph(output)

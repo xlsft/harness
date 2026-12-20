@@ -156,6 +156,7 @@ const { memoryTarget, error, submit, retry } = useComposerSubmission(
     v-model:mode="mode"
     v-model:files="files"
     v-model:suggestion="nextPrompt"
+    :session-id="id"
     :commands="commands"
     :suggest="suggest"
     :placeholder="placeholder"

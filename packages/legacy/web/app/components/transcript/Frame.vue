@@ -120,6 +120,12 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
 
 <template>
   <div class="relative flex min-h-0 flex-col">
+    <TranscriptMessageSelection
+      :key="session.meta.id"
+      :root="scroller"
+      :session="session.meta.id"
+      :side-chat="!session.meta.unsupported.includes('side_chat')"
+    />
     <div
       ref="scroller"
       role="log"
@@ -129,7 +135,6 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
       class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-y-none px-5 pt-[21px] pb-[144px]"
       @scroll="onScroll"
     >
-      <TranscriptMessageSelection :root="scroller" />
       <ImageViewer :session="session" />
       <!-- The history is being replayed (first open): shown at once when it is in -->
       <div
@@ -177,6 +182,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
           <MarkdownBlock
             v-else-if="b.kind === 'text'"
             chat
+            :data-passage="b.key"
             :text="b.text"
             :streaming="b.streaming"
             @mousedown="react($event, b.messageId)"
@@ -185,6 +191,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
           <template v-else>
             <div
               v-if="b.item.kind === 'user'"
+              :data-passage="b.key"
               class="group/msg flex flex-col gap-1"
             >
               <TranscriptMessageUser
@@ -221,6 +228,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
                 <MarkdownBlock
                   v-else
                   chat
+                  :data-passage="`assistant:${b.item.id}:tx${i}`"
                   :text="blk.text"
                   :streaming="b.item.streaming && i === b.item.blocks.length - 1"
                   @mousedown="react($event, b.item.id)"

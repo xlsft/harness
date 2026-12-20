@@ -10,7 +10,6 @@ function setup() {
   const scope = effectScope()
   const paths = ref<string[]>([])
   const output = ref('')
-  const reply = ref('')
   const link = ref<LinkDraft | null>(null)
   const draft = ref<unknown>()
   vi.stubGlobal('useState', (key: string) => {
@@ -18,9 +17,8 @@ function setup() {
     if (key === 'composer-append') return output
     throw new Error(`Unexpected state ${key}`)
   })
-  vi.stubGlobal('useQuoteRequests', () => ({ reply }))
   vi.stubGlobal('useLinkDraft', () => link)
-  return { scope, paths, reply, output, draft, link }
+  return { scope, paths, output, draft, link }
 }
 
 it('takes queued mentions before the artifact preset and waits for loading before consuming the pending link', async () => {
@@ -68,8 +66,8 @@ it('preserves typed text across repeated, malformed and empty prompts and stops 
   expect(input.text.value).toBe('Typed\n\nMore')
 })
 
-it('appends live mentions, quoted selections and terminal output once in an open session', async () => {
-  const { scope, paths, output, reply } = setup()
+it('appends live mentions and terminal output once in an open session', async () => {
+  const { scope, paths, output } = setup()
   paths.value = ['before']
   output.value = 'pwd'
   const input = scope.run(() => useComposerInput('session', { text: 'Ask ', files: [{ name: 'file', size: 5 }] }))!
@@ -80,9 +78,5 @@ it('appends live mentions, quoted selections and terminal output once in an open
   await nextTick()
   expect(input.text.value).toBe('Ask\n\npwd @before @after ')
   expect(paths.value).toEqual([])
-  reply.value = 'first\nsecond'
-  await nextTick()
-  expect(input.text.value).toBe('Ask\n\npwd @before @after\n\n> first second\n\n')
-  expect(reply.value).toBe('')
   scope.stop()
 })

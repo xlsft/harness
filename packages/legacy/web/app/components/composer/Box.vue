@@ -3,14 +3,18 @@
 // attachments, drop target, voice, `/` and `@` menus and the send button. What the text means is the parent's: it owns
 // the draft (text, mode, files), gets `submit` and says what the screen has. `busy` is a running turn (queue and stop),
 // `sending` a send under way; the #top, #instead (in place of the field) and #bottom slots sit in the same column.
+import Dictation from '~/components/Dictation.vue'
 import { composeArtifactDraft, resolveArtifactContext } from '~/lib/library/artifactContext'
 import { useSlots } from 'vue'
+import { composeAnnotations, resolveAnnotations } from '~/lib/session/annotations'
+import { useAnnotationsStore } from '~/stores/annotations.store'
 import { useComposerDictation } from '~/composables/composer/useComposerDictation'
 import { useComposerField } from '~/composables/composer/useComposerField'
 import type { ComposerFile, ComposerMode, ComposerPreset, MenuOption } from '~/utils/composer'
 import { useFolderMention } from '~/composables/composer/useFolderMention'
 
 const props = withDefaults(defineProps<{
+  sessionId?: string
   commands: MenuOption[]
   // The rows of the @ menu for what follows the @.
   suggest: (query: string) => Promise<MenuOption[]>
@@ -33,23 +37,36 @@ const draft = defineModel<string>('text', { required: true })
 const mode = defineModel<ComposerMode>('mode', { default: 'normal' })
 const files = defineModel<ComposerFile[]>('files', { required: true })
 const suggestion = defineModel<string>('suggestion', { default: '' })
+const annotations = props.sessionId ? useAnnotationsStore() : undefined
+const selection = computed<ReturnType<typeof resolveAnnotations>>(() => annotations && mode.value === 'normal'
+  ? resolveAnnotations(draft.value)
+  : { notes: [], body: draft.value })
 const context = computed<ReturnType<typeof resolveArtifactContext>>(() => mode.value === 'normal'
-  ? resolveArtifactContext(draft.value)
-  : { cards: [], body: draft.value })
+  ? resolveArtifactContext(selection.value.body)
+  : { cards: [], body: selection.value.body })
 const text = computed<string>({
   get: () => context.value.body,
-  set: (body) => { draft.value = composeArtifactDraft(context.value.cards, body) }
+  set: (body) => { draft.value = composeAnnotations(selection.value.notes, composeArtifactDraft(context.value.cards, body)) }
 })
 function removeContext(index: number) {
-  draft.value = composeArtifactDraft(context.value.cards.filter((_, i) => i !== index), text.value)
+  draft.value = composeAnnotations(selection.value.notes, composeArtifactDraft(context.value.cards.filter((_, i) => i !== index), text.value))
   focusEnd()
 }
 const {
   input, focused, focusEnd, onInput, onKeydown, send, canSend, hasContent, dragging, previewing, attachments,
   hasText, showSuggestion, menu, menuIndex, options, pick, acceptSuggestion
-} = useComposerField(props, { text, mode, files, suggestion, hasContext: () => !!context.value.cards.length }, () => emit('submit'))
+} = useComposerField(props, { text, mode, files, suggestion, hasContext: () => !!context.value.cards.length || !!selection.value.notes.length }, () => emit('submit'))
 const { recording, transcribing, canRecord, elapsed, waveform, methods: voice } = useComposerDictation(text, send, props.preset?.recording)
 const slots = useSlots()
+watch([() => props.sessionId, mode, input], ([session, current, field], _, cleanup) => {
+  if (!session || !annotations || !field || current !== 'normal') return
+  cleanup(annotations.bind({
+    session,
+    read: () => selection.value.notes,
+    write: (notes) => { draft.value = composeAnnotations(notes, selection.value.body) },
+    focus: focusEnd
+  }))
+}, { flush: 'post' })
 const drop = {
   reset() {
     dragging.value = 0
@@ -176,35 +193,13 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
     </div>
 
     <!-- voice recording -->
-    <div
+    <Dictation
       v-else-if="recording"
-      class="flex min-h-11 items-center gap-2.5 border border-bad bg-surface px-2"
+      :elapsed="elapsed"
+      :waveform="waveform"
+      @cancel="voice.stop('cancel')"
+      @insert="voice.stop('insert')"
     >
-      <span class="size-2 bg-bad" /><span class="text-[12px] text-strong">{{ elapsed }}</span>
-      <div class="flex h-6 min-w-0 flex-1 items-center justify-end gap-0.5 overflow-hidden">
-        <span
-          v-for="(h, i) in waveform"
-          :key="i"
-          class="w-0.5 shrink-0 bg-bad"
-          :style="{ height: `${h}px` }"
-        />
-      </div>
-      <UiIconButton
-        icon="close"
-        :label="tt('Cancel recording')"
-        variant="outline"
-        :icon-size="13"
-        @click="voice.stop('cancel')"
-      />
-      <UiIconButton
-        icon="check"
-        :label="tt('Insert the text')"
-        :tooltip="tt('Insert the text without sending')"
-        variant="outline"
-        :icon-size="14"
-        white
-        @click="voice.stop('insert')"
-      />
       <UiIconButton
         icon="up"
         :label="tt('Send')"
@@ -212,7 +207,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
         variant="primary"
         @click="voice.stop('send')"
       />
-    </div>
+    </Dictation>
 
     <!-- input -->
     <div
@@ -220,6 +215,25 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
       class="border bg-surface"
       :class="frame"
     >
+      <div
+        v-if="selection.notes.length"
+        class="flex max-h-40 flex-wrap gap-2 overflow-auto p-2 pb-0"
+      >
+        <UiButton
+          v-for="(note, index) in selection.notes"
+          :key="index"
+          size="md"
+          class="min-w-0 max-w-64 shrink! items-start! bg-raised text-left focus-visible:outline-accent active:bg-hover"
+          :title="note.quote"
+          @click="annotations?.open(index, $event.currentTarget)"
+        >
+          <UiAnnotationCard
+            v-bind="note"
+            :index="index"
+            :multiple="selection.notes.length > 1"
+          />
+        </UiButton>
+      </div>
       <div
         v-if="context.cards.length"
         class="grid max-h-48 grid-cols-1 gap-1.5 overflow-y-auto px-2 pt-2"
@@ -247,7 +261,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
         />
       </div>
       <div
-        class="flex gap-1.5 px-2"
+        class="flex gap-1 px-2"
         :class="multiline ? 'items-end py-2' : 'min-h-[42px] items-center'"
         :style="!files.length && !multiline ? { minHeight: '42px' } : undefined"
       >
@@ -304,7 +318,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
             {{ tt('Slash commands') }}
           </UiMenuItem>
           <UiMenuItem
-            v-if="hasShell && !context.cards.length"
+            v-if="hasShell && !context.cards.length && !selection.notes.length"
             icon="term"
             @click="plus('shell')"
           >

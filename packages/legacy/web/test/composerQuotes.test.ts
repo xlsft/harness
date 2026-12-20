@@ -4,6 +4,10 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { useAnnotationsStore } from '~/stores/annotations.store'
+import UiAnnotationCard from '../modules/ui/components/data/annotation-card/AnnotationCard.vue'
+import UiButton from '../modules/ui/components/element/button/Button.vue'
 import UiIconButton from '../modules/ui/components/element/icon-button/IconButton.vue'
 import ComposerBox from '~/components/composer/Box.vue'
 import ArtifactsContext from '~/components/artifacts/Context.vue'
@@ -37,9 +41,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function mountBox(text: string) {
+function mountBox(text: string, sessionId?: string) {
   wrapper = mount(ComposerBox, {
     props: {
+      sessionId,
       commands: [],
       suggest: async () => [],
       placeholder: 'Message agent',
@@ -49,7 +54,7 @@ function mountBox(text: string) {
       suggestion: ''
     },
     global: {
-      components: { ArtifactsContext, UPopover: PopoverStub, UTooltip: PopoverStub, UiIconButton },
+      components: { UiAnnotationCard, UiButton, ArtifactsContext, UPopover: PopoverStub, UTooltip: PopoverStub, UiIconButton },
       stubs: { UiIcon: true, UModal: true, ComposerMenus: true, UiMenuItem: true, EnvironmentDirectoryPicker: true, ComposerAttachmentThumb: true, ComposerAttachmentPreview: true },
       mocks: { tt }
     }
@@ -151,4 +156,28 @@ it('can submit an attached selection without an additional question', async () =
   expect(field.element.value).toBe('')
   await field.trigger('keydown', { key: 'Enter' })
   expect(box.emitted('submit')).toHaveLength(1)
+})
+
+it('keeps annotations outside the field and submits them without additional text', async () => {
+  setActivePinia(createPinia())
+  const store = useAnnotationsStore()
+  const box = mountBox('draft', 'session')
+  await flushPromises()
+  expect(store.session).toBe('session')
+  const note = { quote: 'selected', comment: 'check' }
+  store.update([note])
+  await box.setProps({ text: box.emitted('update:text')!.at(-1)![0] as string })
+  expect(box.get('textarea').element.value).toBe('draft')
+  expect(box.get('button[title="selected"]').text()).toContain('check')
+  await box.get('button[title="selected"]').trigger('click')
+  expect(store.edit?.index).toBe(0)
+  expect(store.edit?.trigger).toBe(box.get('button[title="selected"]').element)
+  await box.get('textarea').setValue('')
+  await box.setProps({ text: box.emitted('update:text')!.at(-1)![0] as string })
+  expect(store.notes).toEqual([note])
+  await box.get('textarea').trigger('keydown', { key: 'Enter' })
+  expect(box.emitted('submit')).toHaveLength(1)
+  await box.setProps({ text: '' })
+  expect(store.notes).toEqual([])
+  expect(box.find('button[title="selected"]').exists()).toBe(false)
 })
