@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// SshHostServiceConnectCloudInstanceProcedure is the fully-qualified name of the SshHostService's
+	// ConnectCloudInstance RPC.
+	SshHostServiceConnectCloudInstanceProcedure = "/harness.agent.v1.SshHostService/ConnectCloudInstance"
 	// SshHostServiceListSshHostsProcedure is the fully-qualified name of the SshHostService's
 	// ListSshHosts RPC.
 	SshHostServiceListSshHostsProcedure = "/harness.agent.v1.SshHostService/ListSshHosts"
@@ -64,6 +67,7 @@ const (
 
 // SshHostServiceClient is a client for the harness.agent.v1.SshHostService service.
 type SshHostServiceClient interface {
+	ConnectCloudInstance(context.Context, *connect.Request[v1.ConnectCloudInstanceRequest]) (*connect.ServerStreamForClient[v1.ConnectCloudInstanceResponse], error)
 	ListSshHosts(context.Context, *connect.Request[v1.ListSshHostsRequest]) (*connect.Response[v1.ListSshHostsResponse], error)
 	// Adds a host, or updates the one with this id. INVALID_ARGUMENT for a destination ssh would not take as one.
 	SaveSshHost(context.Context, *connect.Request[v1.SaveSshHostRequest]) (*connect.Response[v1.SaveSshHostResponse], error)
@@ -92,6 +96,12 @@ func NewSshHostServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 	baseURL = strings.TrimRight(baseURL, "/")
 	sshHostServiceMethods := v1.File_harness_agent_v1_ssh_hosts_proto.Services().ByName("SshHostService").Methods()
 	return &sshHostServiceClient{
+		connectCloudInstance: connect.NewClient[v1.ConnectCloudInstanceRequest, v1.ConnectCloudInstanceResponse](
+			httpClient,
+			baseURL+SshHostServiceConnectCloudInstanceProcedure,
+			connect.WithSchema(sshHostServiceMethods.ByName("ConnectCloudInstance")),
+			connect.WithClientOptions(opts...),
+		),
 		listSshHosts: connect.NewClient[v1.ListSshHostsRequest, v1.ListSshHostsResponse](
 			httpClient,
 			baseURL+SshHostServiceListSshHostsProcedure,
@@ -151,15 +161,21 @@ func NewSshHostServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // sshHostServiceClient implements SshHostServiceClient.
 type sshHostServiceClient struct {
-	listSshHosts       *connect.Client[v1.ListSshHostsRequest, v1.ListSshHostsResponse]
-	saveSshHost        *connect.Client[v1.SaveSshHostRequest, v1.SaveSshHostResponse]
-	deleteSshHost      *connect.Client[v1.DeleteSshHostRequest, v1.DeleteSshHostResponse]
-	checkSshHostKey    *connect.Client[v1.CheckSshHostKeyRequest, v1.CheckSshHostKeyResponse]
-	trustSshHostKey    *connect.Client[v1.TrustSshHostKeyRequest, v1.TrustSshHostKeyResponse]
-	forgetSshHostKey   *connect.Client[v1.ForgetSshHostKeyRequest, v1.ForgetSshHostKeyResponse]
-	connectSshHost     *connect.Client[v1.ConnectSshHostRequest, v1.ConnectSshHostResponse]
-	disconnectSshHost  *connect.Client[v1.DisconnectSshHostRequest, v1.DisconnectSshHostResponse]
-	listSshConnections *connect.Client[v1.ListSshConnectionsRequest, v1.ListSshConnectionsResponse]
+	connectCloudInstance *connect.Client[v1.ConnectCloudInstanceRequest, v1.ConnectCloudInstanceResponse]
+	listSshHosts         *connect.Client[v1.ListSshHostsRequest, v1.ListSshHostsResponse]
+	saveSshHost          *connect.Client[v1.SaveSshHostRequest, v1.SaveSshHostResponse]
+	deleteSshHost        *connect.Client[v1.DeleteSshHostRequest, v1.DeleteSshHostResponse]
+	checkSshHostKey      *connect.Client[v1.CheckSshHostKeyRequest, v1.CheckSshHostKeyResponse]
+	trustSshHostKey      *connect.Client[v1.TrustSshHostKeyRequest, v1.TrustSshHostKeyResponse]
+	forgetSshHostKey     *connect.Client[v1.ForgetSshHostKeyRequest, v1.ForgetSshHostKeyResponse]
+	connectSshHost       *connect.Client[v1.ConnectSshHostRequest, v1.ConnectSshHostResponse]
+	disconnectSshHost    *connect.Client[v1.DisconnectSshHostRequest, v1.DisconnectSshHostResponse]
+	listSshConnections   *connect.Client[v1.ListSshConnectionsRequest, v1.ListSshConnectionsResponse]
+}
+
+// ConnectCloudInstance calls harness.agent.v1.SshHostService.ConnectCloudInstance.
+func (c *sshHostServiceClient) ConnectCloudInstance(ctx context.Context, req *connect.Request[v1.ConnectCloudInstanceRequest]) (*connect.ServerStreamForClient[v1.ConnectCloudInstanceResponse], error) {
+	return c.connectCloudInstance.CallServerStream(ctx, req)
 }
 
 // ListSshHosts calls harness.agent.v1.SshHostService.ListSshHosts.
@@ -209,6 +225,7 @@ func (c *sshHostServiceClient) ListSshConnections(ctx context.Context, req *conn
 
 // SshHostServiceHandler is an implementation of the harness.agent.v1.SshHostService service.
 type SshHostServiceHandler interface {
+	ConnectCloudInstance(context.Context, *connect.Request[v1.ConnectCloudInstanceRequest], *connect.ServerStream[v1.ConnectCloudInstanceResponse]) error
 	ListSshHosts(context.Context, *connect.Request[v1.ListSshHostsRequest]) (*connect.Response[v1.ListSshHostsResponse], error)
 	// Adds a host, or updates the one with this id. INVALID_ARGUMENT for a destination ssh would not take as one.
 	SaveSshHost(context.Context, *connect.Request[v1.SaveSshHostRequest]) (*connect.Response[v1.SaveSshHostResponse], error)
@@ -233,6 +250,12 @@ type SshHostServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewSshHostServiceHandler(svc SshHostServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	sshHostServiceMethods := v1.File_harness_agent_v1_ssh_hosts_proto.Services().ByName("SshHostService").Methods()
+	sshHostServiceConnectCloudInstanceHandler := connect.NewServerStreamHandler(
+		SshHostServiceConnectCloudInstanceProcedure,
+		svc.ConnectCloudInstance,
+		connect.WithSchema(sshHostServiceMethods.ByName("ConnectCloudInstance")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sshHostServiceListSshHostsHandler := connect.NewUnaryHandler(
 		SshHostServiceListSshHostsProcedure,
 		svc.ListSshHosts,
@@ -289,6 +312,8 @@ func NewSshHostServiceHandler(svc SshHostServiceHandler, opts ...connect.Handler
 	)
 	return "/harness.agent.v1.SshHostService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case SshHostServiceConnectCloudInstanceProcedure:
+			sshHostServiceConnectCloudInstanceHandler.ServeHTTP(w, r)
 		case SshHostServiceListSshHostsProcedure:
 			sshHostServiceListSshHostsHandler.ServeHTTP(w, r)
 		case SshHostServiceSaveSshHostProcedure:
@@ -315,6 +340,10 @@ func NewSshHostServiceHandler(svc SshHostServiceHandler, opts ...connect.Handler
 
 // UnimplementedSshHostServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedSshHostServiceHandler struct{}
+
+func (UnimplementedSshHostServiceHandler) ConnectCloudInstance(context.Context, *connect.Request[v1.ConnectCloudInstanceRequest], *connect.ServerStream[v1.ConnectCloudInstanceResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.SshHostService.ConnectCloudInstance is not implemented"))
+}
 
 func (UnimplementedSshHostServiceHandler) ListSshHosts(context.Context, *connect.Request[v1.ListSshHostsRequest]) (*connect.Response[v1.ListSshHostsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.SshHostService.ListSshHosts is not implemented"))

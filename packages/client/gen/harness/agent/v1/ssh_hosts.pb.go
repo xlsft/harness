@@ -1065,6 +1065,118 @@ func (x *ListSshConnectionsResponse) GetConnections() []*SshConnection {
 	return nil
 }
 
+type ConnectCloudInstanceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	InstanceId    string                 `protobuf:"bytes,1,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
+	Origin        string                 `protobuf:"bytes,2,opt,name=origin,proto3" json:"origin,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectCloudInstanceRequest) Reset() {
+	*x = ConnectCloudInstanceRequest{}
+	mi := &file_harness_agent_v1_ssh_hosts_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectCloudInstanceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectCloudInstanceRequest) ProtoMessage() {}
+
+func (x *ConnectCloudInstanceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_ssh_hosts_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectCloudInstanceRequest.ProtoReflect.Descriptor instead.
+func (*ConnectCloudInstanceRequest) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_ssh_hosts_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ConnectCloudInstanceRequest) GetInstanceId() string {
+	if x != nil {
+		return x.InstanceId
+	}
+	return ""
+}
+
+func (x *ConnectCloudInstanceRequest) GetOrigin() string {
+	if x != nil {
+		return x.Origin
+	}
+	return ""
+}
+
+type ConnectCloudInstanceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Stage         string                 `protobuf:"bytes,1,opt,name=stage,proto3" json:"stage,omitempty"`
+	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	Connection    *SshConnection         `protobuf:"bytes,3,opt,name=connection,proto3" json:"connection,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectCloudInstanceResponse) Reset() {
+	*x = ConnectCloudInstanceResponse{}
+	mi := &file_harness_agent_v1_ssh_hosts_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectCloudInstanceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectCloudInstanceResponse) ProtoMessage() {}
+
+func (x *ConnectCloudInstanceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_ssh_hosts_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectCloudInstanceResponse.ProtoReflect.Descriptor instead.
+func (*ConnectCloudInstanceResponse) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_ssh_hosts_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ConnectCloudInstanceResponse) GetStage() string {
+	if x != nil {
+		return x.Stage
+	}
+	return ""
+}
+
+func (x *ConnectCloudInstanceResponse) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *ConnectCloudInstanceResponse) GetConnection() *SshConnection {
+	if x != nil {
+		return x.Connection
+	}
+	return nil
+}
+
 var File_harness_agent_v1_ssh_hosts_proto protoreflect.FileDescriptor
 
 const file_harness_agent_v1_ssh_hosts_proto_rawDesc = "" +
@@ -1122,14 +1234,25 @@ const file_harness_agent_v1_ssh_hosts_proto_rawDesc = "" +
 	"\x19DisconnectSshHostResponse\"\x1b\n" +
 	"\x19ListSshConnectionsRequest\"_\n" +
 	"\x1aListSshConnectionsResponse\x12A\n" +
-	"\vconnections\x18\x01 \x03(\v2\x1f.harness.agent.v1.SshConnectionR\vconnections*\xc0\x01\n" +
+	"\vconnections\x18\x01 \x03(\v2\x1f.harness.agent.v1.SshConnectionR\vconnections\"V\n" +
+	"\x1bConnectCloudInstanceRequest\x12\x1f\n" +
+	"\vinstance_id\x18\x01 \x01(\tR\n" +
+	"instanceId\x12\x16\n" +
+	"\x06origin\x18\x02 \x01(\tR\x06origin\"\x8f\x01\n" +
+	"\x1cConnectCloudInstanceResponse\x12\x14\n" +
+	"\x05stage\x18\x01 \x01(\tR\x05stage\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\x12?\n" +
+	"\n" +
+	"connection\x18\x03 \x01(\v2\x1f.harness.agent.v1.SshConnectionR\n" +
+	"connection*\xc0\x01\n" +
 	"\x10SshHostKeyStatus\x12#\n" +
 	"\x1fSSH_HOST_KEY_STATUS_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cSSH_HOST_KEY_STATUS_VERIFIED\x10\x01\x12\x1f\n" +
 	"\x1bSSH_HOST_KEY_STATUS_UNKNOWN\x10\x02\x12\x1f\n" +
 	"\x1bSSH_HOST_KEY_STATUS_CHANGED\x10\x03\x12#\n" +
-	"\x1fSSH_HOST_KEY_STATUS_UNREACHABLE\x10\x042\xae\a\n" +
-	"\x0eSshHostService\x12]\n" +
+	"\x1fSSH_HOST_KEY_STATUS_UNREACHABLE\x10\x042\xa7\b\n" +
+	"\x0eSshHostService\x12w\n" +
+	"\x14ConnectCloudInstance\x12-.harness.agent.v1.ConnectCloudInstanceRequest\x1a..harness.agent.v1.ConnectCloudInstanceResponse0\x01\x12]\n" +
 	"\fListSshHosts\x12%.harness.agent.v1.ListSshHostsRequest\x1a&.harness.agent.v1.ListSshHostsResponse\x12Z\n" +
 	"\vSaveSshHost\x12$.harness.agent.v1.SaveSshHostRequest\x1a%.harness.agent.v1.SaveSshHostResponse\x12`\n" +
 	"\rDeleteSshHost\x12&.harness.agent.v1.DeleteSshHostRequest\x1a'.harness.agent.v1.DeleteSshHostResponse\x12f\n" +
@@ -1154,29 +1277,31 @@ func file_harness_agent_v1_ssh_hosts_proto_rawDescGZIP() []byte {
 }
 
 var file_harness_agent_v1_ssh_hosts_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_harness_agent_v1_ssh_hosts_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_harness_agent_v1_ssh_hosts_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_harness_agent_v1_ssh_hosts_proto_goTypes = []any{
-	(SshHostKeyStatus)(0),              // 0: harness.agent.v1.SshHostKeyStatus
-	(*SshHost)(nil),                    // 1: harness.agent.v1.SshHost
-	(*ListSshHostsRequest)(nil),        // 2: harness.agent.v1.ListSshHostsRequest
-	(*ListSshHostsResponse)(nil),       // 3: harness.agent.v1.ListSshHostsResponse
-	(*SaveSshHostRequest)(nil),         // 4: harness.agent.v1.SaveSshHostRequest
-	(*SaveSshHostResponse)(nil),        // 5: harness.agent.v1.SaveSshHostResponse
-	(*DeleteSshHostRequest)(nil),       // 6: harness.agent.v1.DeleteSshHostRequest
-	(*DeleteSshHostResponse)(nil),      // 7: harness.agent.v1.DeleteSshHostResponse
-	(*CheckSshHostKeyRequest)(nil),     // 8: harness.agent.v1.CheckSshHostKeyRequest
-	(*CheckSshHostKeyResponse)(nil),    // 9: harness.agent.v1.CheckSshHostKeyResponse
-	(*TrustSshHostKeyRequest)(nil),     // 10: harness.agent.v1.TrustSshHostKeyRequest
-	(*TrustSshHostKeyResponse)(nil),    // 11: harness.agent.v1.TrustSshHostKeyResponse
-	(*ForgetSshHostKeyRequest)(nil),    // 12: harness.agent.v1.ForgetSshHostKeyRequest
-	(*ForgetSshHostKeyResponse)(nil),   // 13: harness.agent.v1.ForgetSshHostKeyResponse
-	(*ConnectSshHostRequest)(nil),      // 14: harness.agent.v1.ConnectSshHostRequest
-	(*SshConnection)(nil),              // 15: harness.agent.v1.SshConnection
-	(*ConnectSshHostResponse)(nil),     // 16: harness.agent.v1.ConnectSshHostResponse
-	(*DisconnectSshHostRequest)(nil),   // 17: harness.agent.v1.DisconnectSshHostRequest
-	(*DisconnectSshHostResponse)(nil),  // 18: harness.agent.v1.DisconnectSshHostResponse
-	(*ListSshConnectionsRequest)(nil),  // 19: harness.agent.v1.ListSshConnectionsRequest
-	(*ListSshConnectionsResponse)(nil), // 20: harness.agent.v1.ListSshConnectionsResponse
+	(SshHostKeyStatus)(0),                // 0: harness.agent.v1.SshHostKeyStatus
+	(*SshHost)(nil),                      // 1: harness.agent.v1.SshHost
+	(*ListSshHostsRequest)(nil),          // 2: harness.agent.v1.ListSshHostsRequest
+	(*ListSshHostsResponse)(nil),         // 3: harness.agent.v1.ListSshHostsResponse
+	(*SaveSshHostRequest)(nil),           // 4: harness.agent.v1.SaveSshHostRequest
+	(*SaveSshHostResponse)(nil),          // 5: harness.agent.v1.SaveSshHostResponse
+	(*DeleteSshHostRequest)(nil),         // 6: harness.agent.v1.DeleteSshHostRequest
+	(*DeleteSshHostResponse)(nil),        // 7: harness.agent.v1.DeleteSshHostResponse
+	(*CheckSshHostKeyRequest)(nil),       // 8: harness.agent.v1.CheckSshHostKeyRequest
+	(*CheckSshHostKeyResponse)(nil),      // 9: harness.agent.v1.CheckSshHostKeyResponse
+	(*TrustSshHostKeyRequest)(nil),       // 10: harness.agent.v1.TrustSshHostKeyRequest
+	(*TrustSshHostKeyResponse)(nil),      // 11: harness.agent.v1.TrustSshHostKeyResponse
+	(*ForgetSshHostKeyRequest)(nil),      // 12: harness.agent.v1.ForgetSshHostKeyRequest
+	(*ForgetSshHostKeyResponse)(nil),     // 13: harness.agent.v1.ForgetSshHostKeyResponse
+	(*ConnectSshHostRequest)(nil),        // 14: harness.agent.v1.ConnectSshHostRequest
+	(*SshConnection)(nil),                // 15: harness.agent.v1.SshConnection
+	(*ConnectSshHostResponse)(nil),       // 16: harness.agent.v1.ConnectSshHostResponse
+	(*DisconnectSshHostRequest)(nil),     // 17: harness.agent.v1.DisconnectSshHostRequest
+	(*DisconnectSshHostResponse)(nil),    // 18: harness.agent.v1.DisconnectSshHostResponse
+	(*ListSshConnectionsRequest)(nil),    // 19: harness.agent.v1.ListSshConnectionsRequest
+	(*ListSshConnectionsResponse)(nil),   // 20: harness.agent.v1.ListSshConnectionsResponse
+	(*ConnectCloudInstanceRequest)(nil),  // 21: harness.agent.v1.ConnectCloudInstanceRequest
+	(*ConnectCloudInstanceResponse)(nil), // 22: harness.agent.v1.ConnectCloudInstanceResponse
 }
 var file_harness_agent_v1_ssh_hosts_proto_depIdxs = []int32{
 	1,  // 0: harness.agent.v1.ListSshHostsResponse.hosts:type_name -> harness.agent.v1.SshHost
@@ -1185,29 +1310,32 @@ var file_harness_agent_v1_ssh_hosts_proto_depIdxs = []int32{
 	0,  // 3: harness.agent.v1.CheckSshHostKeyResponse.status:type_name -> harness.agent.v1.SshHostKeyStatus
 	15, // 4: harness.agent.v1.ConnectSshHostResponse.connection:type_name -> harness.agent.v1.SshConnection
 	15, // 5: harness.agent.v1.ListSshConnectionsResponse.connections:type_name -> harness.agent.v1.SshConnection
-	2,  // 6: harness.agent.v1.SshHostService.ListSshHosts:input_type -> harness.agent.v1.ListSshHostsRequest
-	4,  // 7: harness.agent.v1.SshHostService.SaveSshHost:input_type -> harness.agent.v1.SaveSshHostRequest
-	6,  // 8: harness.agent.v1.SshHostService.DeleteSshHost:input_type -> harness.agent.v1.DeleteSshHostRequest
-	8,  // 9: harness.agent.v1.SshHostService.CheckSshHostKey:input_type -> harness.agent.v1.CheckSshHostKeyRequest
-	10, // 10: harness.agent.v1.SshHostService.TrustSshHostKey:input_type -> harness.agent.v1.TrustSshHostKeyRequest
-	12, // 11: harness.agent.v1.SshHostService.ForgetSshHostKey:input_type -> harness.agent.v1.ForgetSshHostKeyRequest
-	14, // 12: harness.agent.v1.SshHostService.ConnectSshHost:input_type -> harness.agent.v1.ConnectSshHostRequest
-	17, // 13: harness.agent.v1.SshHostService.DisconnectSshHost:input_type -> harness.agent.v1.DisconnectSshHostRequest
-	19, // 14: harness.agent.v1.SshHostService.ListSshConnections:input_type -> harness.agent.v1.ListSshConnectionsRequest
-	3,  // 15: harness.agent.v1.SshHostService.ListSshHosts:output_type -> harness.agent.v1.ListSshHostsResponse
-	5,  // 16: harness.agent.v1.SshHostService.SaveSshHost:output_type -> harness.agent.v1.SaveSshHostResponse
-	7,  // 17: harness.agent.v1.SshHostService.DeleteSshHost:output_type -> harness.agent.v1.DeleteSshHostResponse
-	9,  // 18: harness.agent.v1.SshHostService.CheckSshHostKey:output_type -> harness.agent.v1.CheckSshHostKeyResponse
-	11, // 19: harness.agent.v1.SshHostService.TrustSshHostKey:output_type -> harness.agent.v1.TrustSshHostKeyResponse
-	13, // 20: harness.agent.v1.SshHostService.ForgetSshHostKey:output_type -> harness.agent.v1.ForgetSshHostKeyResponse
-	16, // 21: harness.agent.v1.SshHostService.ConnectSshHost:output_type -> harness.agent.v1.ConnectSshHostResponse
-	18, // 22: harness.agent.v1.SshHostService.DisconnectSshHost:output_type -> harness.agent.v1.DisconnectSshHostResponse
-	20, // 23: harness.agent.v1.SshHostService.ListSshConnections:output_type -> harness.agent.v1.ListSshConnectionsResponse
-	15, // [15:24] is the sub-list for method output_type
-	6,  // [6:15] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	15, // 6: harness.agent.v1.ConnectCloudInstanceResponse.connection:type_name -> harness.agent.v1.SshConnection
+	21, // 7: harness.agent.v1.SshHostService.ConnectCloudInstance:input_type -> harness.agent.v1.ConnectCloudInstanceRequest
+	2,  // 8: harness.agent.v1.SshHostService.ListSshHosts:input_type -> harness.agent.v1.ListSshHostsRequest
+	4,  // 9: harness.agent.v1.SshHostService.SaveSshHost:input_type -> harness.agent.v1.SaveSshHostRequest
+	6,  // 10: harness.agent.v1.SshHostService.DeleteSshHost:input_type -> harness.agent.v1.DeleteSshHostRequest
+	8,  // 11: harness.agent.v1.SshHostService.CheckSshHostKey:input_type -> harness.agent.v1.CheckSshHostKeyRequest
+	10, // 12: harness.agent.v1.SshHostService.TrustSshHostKey:input_type -> harness.agent.v1.TrustSshHostKeyRequest
+	12, // 13: harness.agent.v1.SshHostService.ForgetSshHostKey:input_type -> harness.agent.v1.ForgetSshHostKeyRequest
+	14, // 14: harness.agent.v1.SshHostService.ConnectSshHost:input_type -> harness.agent.v1.ConnectSshHostRequest
+	17, // 15: harness.agent.v1.SshHostService.DisconnectSshHost:input_type -> harness.agent.v1.DisconnectSshHostRequest
+	19, // 16: harness.agent.v1.SshHostService.ListSshConnections:input_type -> harness.agent.v1.ListSshConnectionsRequest
+	22, // 17: harness.agent.v1.SshHostService.ConnectCloudInstance:output_type -> harness.agent.v1.ConnectCloudInstanceResponse
+	3,  // 18: harness.agent.v1.SshHostService.ListSshHosts:output_type -> harness.agent.v1.ListSshHostsResponse
+	5,  // 19: harness.agent.v1.SshHostService.SaveSshHost:output_type -> harness.agent.v1.SaveSshHostResponse
+	7,  // 20: harness.agent.v1.SshHostService.DeleteSshHost:output_type -> harness.agent.v1.DeleteSshHostResponse
+	9,  // 21: harness.agent.v1.SshHostService.CheckSshHostKey:output_type -> harness.agent.v1.CheckSshHostKeyResponse
+	11, // 22: harness.agent.v1.SshHostService.TrustSshHostKey:output_type -> harness.agent.v1.TrustSshHostKeyResponse
+	13, // 23: harness.agent.v1.SshHostService.ForgetSshHostKey:output_type -> harness.agent.v1.ForgetSshHostKeyResponse
+	16, // 24: harness.agent.v1.SshHostService.ConnectSshHost:output_type -> harness.agent.v1.ConnectSshHostResponse
+	18, // 25: harness.agent.v1.SshHostService.DisconnectSshHost:output_type -> harness.agent.v1.DisconnectSshHostResponse
+	20, // 26: harness.agent.v1.SshHostService.ListSshConnections:output_type -> harness.agent.v1.ListSshConnectionsResponse
+	17, // [17:27] is the sub-list for method output_type
+	7,  // [7:17] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_harness_agent_v1_ssh_hosts_proto_init() }
@@ -1221,7 +1349,7 @@ func file_harness_agent_v1_ssh_hosts_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_agent_v1_ssh_hosts_proto_rawDesc), len(file_harness_agent_v1_ssh_hosts_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   20,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
