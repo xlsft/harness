@@ -89,6 +89,7 @@ export default defineHandler((event) => {
   const entry = found ?? (extname(rel) ? undefined : (file(join(root, "200.html")) ?? file(join(root, "index.html"))));
   if (!entry) return notFound();
   const type = TYPES[extname(entry.path).toLowerCase()] ?? "application/octet-stream";
+  const miniApp = event.url.pathname === "/" && event.url.searchParams.get("miniapp") === "telegram";
   const immutable = entry.path.includes(`${sep}_nuxt${sep}`) && !entry.path.endsWith(".html");
   return new Response(event.req.method === "HEAD" ? null : (Readable.toWeb(createReadStream(entry.path)) as ReadableStream), {
     headers: {
@@ -97,7 +98,9 @@ export default defineHandler((event) => {
       "cache-control": immutable ? "public, max-age=31536000, immutable" : "no-cache",
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
-      ...(type.startsWith("text/html") ? { "content-security-policy": CSP, "x-frame-options": "DENY" } : {}),
+      ...(type.startsWith("text/html") && (miniApp
+        ? { "content-security-policy": CSP.replace("frame-ancestors 'none'", "frame-ancestors https://web.telegram.org") }
+        : { "content-security-policy": CSP, "x-frame-options": "DENY" })),
     },
   });
 });

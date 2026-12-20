@@ -585,6 +585,9 @@ describe("web console and the served UI", () => {
     try {
       const root = await fetch(`${ts.url}/`);
       expect(root.status).toBe(200);
+      const telegram = await fetch(`${ts.url}/?miniapp=telegram`);
+      expect(telegram.headers.get("content-security-policy")).toContain("frame-ancestors https://web.telegram.org");
+      expect(telegram.headers.has("x-frame-options")).toBe(false);
       expect(root.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
       expect(await root.text()).toContain("index");
       expect(await fetch(`${ts.url}/settings`).then((r) => r.text())).toContain("app");
