@@ -62,15 +62,27 @@ export const identity = {
     return item.message;
   },
   async bind(appId: string, sender: string, userId: string) {
-    await getDb().insert(links).values({ id: randomUUID(), sender, appId, userId }).onConflictDoNothing();
+    const bound = await getDb()
+      .insert(links)
+      .values({ id: randomUUID(), sender, appId, userId })
+      .onConflictDoUpdate({ target: [links.appId, links.sender], set: { active: true }, setWhere: eq(links.userId, userId) })
+      .returning({ id: links.id });
+    if (!bound.length) throw new ApiError("permission", "Telegram account already linked");
   },
   async resolve(app: Connection, sender: string) {
     await rolesFresh();
     const link = await getDb().query.chatLink.findFirst({ where: and(eq(links.appId, app.id), eq(links.sender, sender)) });
-    if (!link) return;
+    if (!link?.active) return;
     const account = await getDb().query.user.findFirst({ where: eq(schema.user.id, link.userId) });
     if (!account || account.banned || !(await methods.permitted(app, sender, link.userId))) throw new ApiError("permission", "Access denied");
     return { link, locale: account.locale, principal: { user: toPublicUser(account), via: "session" } satisfies Principal };
+  },
+  async logout(app: Connection, sender: string) {
+    await getDb()
+      .update(links)
+      .set({ active: false })
+      .where(and(eq(links.appId, app.id), eq(links.sender, sender)));
+    for (const [key, item] of challenges) if (item.sender === sender && item.app === app.id) challenges.delete(key);
   },
   async forget(app: Connection, sender: string) {
     await getDb()

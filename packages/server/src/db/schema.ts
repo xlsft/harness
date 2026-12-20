@@ -374,6 +374,7 @@ export const chatLink = pgTable("chat_link", {
   id: text("id").primaryKey(),
   appId: text("app_id").notNull().references(() => chatApp.id, { onDelete: "cascade" }),
   sender: text("sender").notNull(),
+  active: boolean("active").notNull().default(true),
   voice: boolean("voice").notNull().default(false),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
 }, t => [uniqueIndex("chat_link_sender").on(t.appId, t.sender)]);

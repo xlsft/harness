@@ -509,5 +509,11 @@ export const migrations: { id: string; statements: string[] }[] = [
       "ALTER TABLE \"chat_app\" ADD COLUMN \"directory_group_ids\" text[] DEFAULT '{}'::text[] NOT NULL;",
       "ALTER TABLE \"chat_app\" ADD COLUMN \"local_credentials\" text;"
     ]
+  },
+  {
+    "id": "0035_chat_link_activity",
+    "statements": [
+      "ALTER TABLE \"chat_link\" ADD COLUMN \"active\" boolean DEFAULT true NOT NULL;"
+    ]
   }
 ];

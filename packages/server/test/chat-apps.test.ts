@@ -77,6 +77,14 @@ test("webhook takeover needs confirmation, binding needs the original sender and
       ).toBe(200);
     }
     await vi.waitFor(() => expect(calls.filter((c) => c === "sendMessage")).toHaveLength(1));
+    const original = (await identity.resolve(app, "7"))!.link;
+    await identity.logout(app, "7");
+    expect(await identity.resolve(app, "7")).toBeUndefined();
+    await identity.bind(app.id, "7", p.user.id);
+    expect((await identity.resolve(app, "7"))!.link.id).toBe(original.id);
+    await identity.forget(app, "7");
+    expect(await getDb().query.chatLink.findFirst()).toBeUndefined();
+    await identity.bind(app.id, "7", p.user.id);
     await connections.disconnect(app.id);
     expect(await identity.resolve(app, "7")).toBeUndefined();
   } finally {

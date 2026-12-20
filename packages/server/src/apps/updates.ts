@@ -91,7 +91,8 @@ const methods = {
     try {
       if (!direct && app.groupIds.length && !app.groupIds.includes(String(m.chat.id))) return await say(t("denied"));
       if (direct && (text === "/logout" || callback === "forget")) {
-        await identity.forget(app, sender);
+        if (callback === "forget") await identity.forget(app, sender);
+        else await identity.logout(app, sender);
         return await say(t("logout"));
       }
       const start = direct && /^\/start ([a-f0-9]{48})$/.exec(text);
@@ -143,7 +144,10 @@ const methods = {
         const name = words.shift()!.replace(/^@/, "");
         const user = await getDb().query.user.findFirst({ where: eq(schema.user.username, name) });
         const receiver =
-          user && (await getDb().query.chatLink.findFirst({ where: and(eq(schema.chatLink.userId, user.id), eq(schema.chatLink.appId, app.id)) }));
+          user &&
+          (await getDb().query.chatLink.findFirst({
+            where: and(eq(schema.chatLink.active, true), eq(schema.chatLink.userId, user.id), eq(schema.chatLink.appId, app.id)),
+          }));
         if (!receiver || !(await identity.resolve(app, receiver.sender))) return await say(t("unavailable"));
         await bot.call("sendMessage", {
           chat_id: receiver.sender,
@@ -416,7 +420,7 @@ export async function runSchedules(app: Connection, bot: Bot, signal: AbortSigna
     .select({ row: s, sender: link.sender })
     .from(s)
     .innerJoin(link, eq(s.chatLinkId, link.id))
-    .where(and(eq(link.appId, app.id), lte(s.chatNext, new Date())));
+    .where(and(eq(link.appId, app.id), eq(link.active, true), lte(s.chatNext, new Date())));
   for (const { row, sender } of due) {
     if (!row.chatSchedule || !row.chatNext || !row.chatTopic?.startsWith(sender + ":")) continue;
     const [minutes, ...words] = decryptSecret(row.chatSchedule, row.id).split(" ");

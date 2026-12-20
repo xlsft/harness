@@ -246,6 +246,13 @@
       "when": 1797770033373,
       "tag": "0034_chat_instances",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797770803789,
+      "tag": "0035_chat_link_activity",
+      "breakpoints": true
     }
   ]
 }
