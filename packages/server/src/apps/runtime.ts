@@ -1,0 +1,173 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
+import type { ContentBlock, Message } from "../gateway/types.ts";
+import { Scope } from "../gen/harness/common/v1/scope_pb.ts";
+import { DocumentKind } from "../gen/harness/sync/v1/sync_pb.ts";
+import { searchForUser } from "../search/resolve.ts";
+import { listCards } from "../services/boards.ts";
+import type { Principal } from "../services/devices.ts";
+import { prepareMessages, runMessages } from "../services/gateway.ts";
+import { getKnowledgeDocument, searchKnowledge } from "../services/knowledge.ts";
+import { managedOf } from "../services/managed-policy.ts";
+import { listProjects } from "../services/projects.ts";
+import { getPromptBundle } from "../services/prompts.ts";
+import { listChanges, type DocRow } from "../services/sync.ts";
+
+const methods = {
+  async context(p: Principal) {
+    const docs: DocRow[] = [];
+    let token = "";
+    do {
+      const page = await listChanges(p, 0, [DocumentKind.SKILL, DocumentKind.MEMORY, DocumentKind.POLICY], 100, token);
+      for (const item of page.changes) if ("document" in item && item.document.scope !== Scope.PROJECT) docs.push(item.document);
+      token = page.nextPageToken;
+    } while (token);
+    const policies = docs.filter((d) => d.kind === DocumentKind.POLICY).map((d) => managedOf(JSON.parse(d.content)));
+    const skills = docs.filter(
+      (d) =>
+        d.kind === DocumentKind.SKILL &&
+        policies.every((policy) => !policy.blocked_skills.includes(d.key) && (!policy.restrict_skills || policy.allowed_skills.includes(d.key))),
+    );
+    const memory = docs
+      .filter((d) => d.kind === DocumentKind.MEMORY)
+      .map((d) => d.content)
+      .join("\n")
+      .slice(0, 8000);
+    return { skills, memory };
+  },
+  async read(p: Principal, tool: string, query: string, skills: DocRow[], signal: AbortSignal) {
+    switch (tool) {
+      case "KnowledgeSearch":
+        return (await searchKnowledge(p, { query, limit: 8 })).hits;
+      case "KnowledgeRead":
+        return (await getKnowledgeDocument(p, query)).row.content;
+      case "ReadTasks":
+        return (await listCards(p, { query }, 30)).map((c) => ({
+          key: c.key,
+          title: c.row.title,
+          description: c.row.description,
+          updated: c.row.updatedAt,
+          stage: c.row.stageId,
+        }));
+      case "ReadProject":
+        return (await listProjects(p)).map((project) => project.metadata);
+      case "WebSearch":
+        return (await searchForUser(p.user, { query, signal })).results;
+      default:
+        throw new Error("Unknown chat tool");
+      case "Skill":
+        return skills.find((d) => d.key === query)?.content;
+    }
+  },
+};
+
+const CHAT_READERS = {
+  KnowledgeSearch: "Search accessible knowledge by query",
+  KnowledgeRead: "Read a knowledge document by document_id",
+  ReadTasks: "Look up visible board tasks by text. Empty query lists recent tasks",
+  ReadProject: "List accessible projects",
+  Skill: "Read an installed skill by exact name",
+  WebSearch: "Search public web pages. Never send private information",
+};
+
+/** Run one turn in the existing Go agent. The child receives no credentials or host tools.
+ * @param p Verified Harness identity.
+ * @param turn Selected model, isolated session context and delivery callbacks.
+ * @returns The final answer from the agent.
+ */
+export async function runTurn(
+  p: Principal,
+  turn: {
+    model: string;
+    effort?: string;
+    locale: string;
+    private: boolean;
+    history: Message[];
+    input: ContentBlock[];
+    quote?: string;
+    files?: { name: string; data: string }[];
+    signal: AbortSignal;
+    progress: (text: string, operations: string[]) => Promise<void>;
+  },
+) {
+  const bundle = await getPromptBundle(p.user, turn.model);
+  const { skills, memory } = turn.private ? await methods.context(p) : { skills: [], memory: "" };
+  bundle.tools = {};
+  for (const [name, description] of Object.entries(CHAT_READERS)) {
+    if (!turn.private && name !== "WebSearch") continue;
+    bundle.tools[name] = { description, input_schema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } };
+  }
+  const system = [
+    "You are Harness, a read-only assistant in Telegram. Reply in " +
+      turn.locale +
+      " unless asked otherwise. Use structured Markdown, source links and tables. Never claim to have written to an external service.",
+    "For visualizations include a complete self-contained HTML document in a fenced html block. Inline CSS and JS only, no network. For a question with alternatives end with a fenced choices block, one short option per line.",
+    "Installed skills: " + skills.map((d) => d.key).join(", "),
+  ].join("\n");
+  const signal = AbortSignal.any([turn.signal, AbortSignal.timeout(300000)]);
+  const child = spawn(process.env.HARNESS_CHAT_AGENT || "/usr/local/bin/harness-chat-agent", [], {
+    env: {},
+    stdio: ["pipe", "pipe", "ignore"],
+    signal,
+  });
+  const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+  child.on("error", () => lines.close());
+  child.stdin.on("error", () => lines.close());
+  async function write(value: unknown) {
+    signal.throwIfAborted();
+    if (!child.stdin.write(JSON.stringify(value) + "\n")) await once(child.stdin, "drain", { signal });
+  }
+  const operations: string[] = [];
+  try {
+    await write({
+      model: turn.model,
+      system,
+      effort: turn.effort,
+      bundle,
+      history: turn.history,
+      input: turn.input,
+      files: turn.files,
+      quote: [turn.quote, memory].filter(Boolean).join("\n"),
+    });
+    for await (const line of lines) {
+      const item = JSON.parse(line);
+      if (typeof item.answer === "string") return { answer: String(item.answer), operations };
+      if (item.request) {
+        const prepared = await prepareMessages(p, item.request);
+        let text = "";
+        for await (const event of runMessages(prepared, p, signal)) {
+          if (event.event === "error") throw new Error("Model request failed");
+          await write(event);
+          const delta = event.data.delta as { type: string; text?: string } | undefined;
+          if (delta?.type === "text_delta") {
+            text += delta.text;
+            await turn.progress(text, operations);
+          }
+        }
+        continue;
+      }
+      if (!Object.hasOwn(bundle.tools, item.tool)) throw new Error("Tool is unavailable");
+      operations.push("◌ " + item.tool);
+      await turn.progress("", operations);
+      try {
+        const data = await methods.read(p, item.tool, String(item.input?.query ?? ""), skills, signal);
+        await write({ text: JSON.stringify(data ?? []).slice(0, 32000) });
+        operations[operations.length - 1] = "✓ " + item.tool;
+      } catch {
+        operations[operations.length - 1] = "✗ " + item.tool;
+        await write({ failed: true });
+      }
+    }
+    throw new Error("Chat agent stopped");
+  } finally {
+    lines.close();
+    child.stdin.end();
+    child.kill();
+  }
+}
+
+/** List skill names visible to the signed-in account after organizational restrictions. */
+export async function listSkills(p: Principal) {
+  return (await methods.context(p)).skills.map((d) => d.key);
+}
