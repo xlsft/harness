@@ -122,6 +122,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
   <div class="relative flex min-h-0 flex-col">
     <AppContext
       :key="`menu-${session.meta.id}`"
+      :session="session.meta"
       :root="scroller"
     />
     <TranscriptMessageSelection

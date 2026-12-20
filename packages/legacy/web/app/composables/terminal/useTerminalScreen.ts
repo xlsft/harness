@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, watch, type Ref, type SetupContext } from 'vue'
 import type { Terminal, ITheme } from '@xterm/xterm'
 import { openExternal } from '~~/modules/platform/desktop'
-import { mountTerminalScreen, type CursorStyle } from '~/lib/terminal/screen'
+import { pasteTerminal, mountTerminalScreen, type CursorStyle } from '~/lib/terminal/screen'
 import type { Theme } from '~/themes'
 
 // ANSI colours from the theme's tokens: the normal set, and brighter ones mixed toward the strong text colour.
@@ -151,6 +151,8 @@ export function useTerminalScreen(host: Ref<HTMLElement | null>, props: { cursor
     },
     focus: () => term?.focus(),
     clear: () => term?.clear(),
+    selection: () => term?.getSelection(),
+    paste: (text: string) => !!term && pasteTerminal(term, text),
     reset() {
       // Each attach replays the buffer. A previous replay can still be waiting for the renderer.
       pending.length = 0

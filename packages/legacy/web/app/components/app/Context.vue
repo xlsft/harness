@@ -1,15 +1,18 @@
 <script setup lang="ts">
+import type { SessionMeta } from '~/lib/session/types'
+import { useCodeActions } from '~/composables/transcript/useCodeActions'
 import { useLinkActions } from '~/composables/platform/useLinkActions'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { useImageActions } from '~/composables/transcript/useImageActions'
 import * as Context from '~/lib/context'
 import { useEditActions } from '~/composables/platform/useEditActions'
 
-const props = defineProps<{ root?: HTMLElement | null, inline?: boolean }>()
+const props = defineProps<{ root?: HTMLElement | null, inline?: boolean, session?: SessionMeta }>()
 const toast = useToast()
 const edit = useEditActions()
 const copy = useCopyText()
 const linkActions = useLinkActions()
+const codeActions = props.session ? useCodeActions() : undefined
 const images = useImageActions()
 const state = ref<{
   point?: { x: number, y: number }
@@ -60,12 +63,13 @@ const methods = {
     const link = target.closest<HTMLAnchorElement>('a[href]')
     if (link) items.push(...linkActions(link))
     if (props.root && !image && !link && !target.closest('button, input, textarea, [contenteditable]')) {
-      const code = target.closest('pre, code')
+      const code = target.closest<HTMLElement>('pre, code')
       if (code) {
         const block = code.cloneNode(true) as Element
         for (const number of block.querySelectorAll('.select-none')) number.remove()
         const text = block.textContent
         if (text) items.push({ label: tt('Copy code'), icon: 'code', run: () => copy(text, tt('Copied')) })
+        if (text && props.session && codeActions) items.push(...codeActions(props.session, text, code.dataset.language, code.dataset.filename))
       } else if (!items.length) {
         const text = target.closest<HTMLElement>('p, li, td, th, h1, h2, h3, h4, h5, h6, .select-text')?.innerText
         if (text) items.push({ label: tt('Copy text'), icon: 'clipboard', run: () => copy(text, tt('Copied')) })
