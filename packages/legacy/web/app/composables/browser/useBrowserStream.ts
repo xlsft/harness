@@ -27,6 +27,8 @@ export function useBrowserStream(error: Ref<string>) {
   const surface = useBrowserSurface(() => active)
   const { accept, controls } = useBrowserNavigation(() => active, surface.view.canvas)
 
+  watch([link, () => controls.tab.value?.id, () => controls.tab.value?.url], () => surface.setCursor(), { flush: 'sync' })
+
   const { theme } = useAppearance()
   const openLink = useOpenDeepLink()
   const fullscreen = usePaneFullscreen()
@@ -118,6 +120,7 @@ export function useBrowserStream(error: Ref<string>) {
     active = connection
     listeners = [
       connection.onFrame(surface.render),
+      connection.onCursor(surface.setCursor),
       connection.onState(accept),
       connection.onError(message => (error.value = message)),
       connection.onConnectionChange(state => (link.value = state))

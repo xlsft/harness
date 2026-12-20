@@ -12,6 +12,7 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
   const { point, checkFrame, cancelResize, viewportOption, view } = useBrowserViewport(connection, frame)
   const { canvas } = view
   let drawing: symbol | undefined
+  let pendingMove: MouseEvent | undefined
   let moveRequest: number | undefined
   let latest: BrowserFrame | null = null
 
@@ -21,12 +22,18 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
     void draw()
   }
 
+  function setCursor(cursor = '') {
+    if (canvas.value) canvas.value.style.cursor = cursor
+  }
+
   function clear() {
+    setCursor()
     frame.value = null
     latest = null
     drawing = undefined
     if (moveRequest !== undefined) cancelAnimationFrame(moveRequest)
     moveRequest = undefined
+    pendingMove = undefined
     cancelResize()
   }
 
@@ -71,10 +78,14 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
     if (event === 'down') canvas.value?.focus()
     connection()?.mouse({ event, ...p, button: BUTTONS[e.button] ?? 'left', clickCount: e.detail || 1, modifiers: modifierMask(e) })
   }
-  function onMove(e: MouseEvent) {
+  function onMove(event: MouseEvent) {
+    pendingMove = event
     if (moveRequest !== undefined) return
     moveRequest = requestAnimationFrame(() => {
       moveRequest = undefined
+      const e = pendingMove
+      pendingMove = undefined
+      if (!e) return
       const p = point(e)
       if (p) connection()?.mouse({ event: 'move', ...p, button: e.buttons & 1 ? 'left' : 'none', modifiers: modifierMask(e) })
     })
@@ -101,7 +112,7 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
   }
 
   return {
-    render, clear, viewportOption,
+    render, clear, setCursor, viewportOption,
     view: { ...view, frame, mouse, onMove, onWheel, onKey, onPaste }
   }
 }

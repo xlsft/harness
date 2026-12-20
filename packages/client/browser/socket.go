@@ -32,6 +32,7 @@ const (
 
 // viewer is one socket watching a browser.
 type viewer struct {
+	cursor  chan command
 	frame   chan []byte
 	msgs    chan []byte
 	state   chan struct{}
@@ -42,7 +43,7 @@ type viewer struct {
 }
 
 func newViewer() *viewer {
-	return &viewer{frame: make(chan []byte, 1), msgs: make(chan []byte, 64), state: make(chan struct{}, 1), done: make(chan struct{})}
+	return &viewer{cursor: make(chan command, 1), frame: make(chan []byte, 1), msgs: make(chan []byte, 64), state: make(chan struct{}, 1), done: make(chan struct{})}
 }
 
 // offerFrame replaces a frame the viewer has not sent yet; it reports whether one was dropped.
@@ -240,6 +241,7 @@ func (b *Browser) serveSocket(c *websocket.Conn) {
 		return
 	}
 	defer b.removeViewer(v)
+	go b.watchCursor(ctx, v)
 
 	// Keep reading while Chromium acknowledges the previous input. Bound the
 	// queue so slow navigation still applies backpressure to the socket.
@@ -450,7 +452,17 @@ func (b *Browser) userMouse(ctx context.Context, v *viewer, cmd command) error {
 		return nil
 	}
 	p["buttons"] = v.buttons
-	return c.Call(ctx, t.session, "Input.dispatchMouseEvent", p, nil)
+	if err := c.Call(ctx, t.session, "Input.dispatchMouseEvent", p, nil); err != nil {
+		return err
+	}
+	// One input dispatcher per viewer. Replace pending lookups without delaying clicks.
+	cmd.Tab = t.id
+	select {
+	case <-v.cursor:
+	default:
+	}
+	v.cursor <- cmd
+	return nil
 }
 
 func (b *Browser) userKey(ctx context.Context, cmd command) error {

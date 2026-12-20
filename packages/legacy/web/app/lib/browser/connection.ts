@@ -5,7 +5,7 @@
 // the ticket is one-time and short-lived, from OpenBrowser. Binary frames from the client are screencast frames:
 // [uint32 big-endian header length][header JSON][JPEG]. Text frames are JSON messages:
 //   received: {"type":"state","state":...}, {"type":"action","action":...}, {"type":"error","message":"..."},
-//             {"type":"closed","reason":"..."} (the browser stopped)
+//             {"type":"cursor","tab":"t1","cursor":"pointer"}, {"type":"closed","reason":"..."} (the browser stopped)
 //   sent:     navigate, back, forward, reload, stop, newTab, closeTab, switchTab, viewport, mouse, key, paste, takeover
 //
 // When the socket drops (the client restarted its listener, the network blipped), the connection asks for a fresh
@@ -90,6 +90,7 @@ export class BrowserConnection {
   private ready?: Promise<void>
   private settle?: { resolve: () => void, reject: (err: unknown) => void }
 
+  private readonly cursorEvent = createSocketEvent<[cursor: string]>()
   private readonly frameEvent = createSocketEvent<[frame: BrowserFrame]>()
   private readonly stateEvent = createSocketEvent<[state: BrowserStateVM]>()
   private readonly actionEvent = createSocketEvent<[action: BrowserActionVM]>()
@@ -101,6 +102,9 @@ export class BrowserConnection {
     this.sessionId = sessionId
     this.retries = createSocketRetry(() => this.dial(), opts)
   }
+
+  /** Subscribe to CSS cursor changes for the active tab. Returns an unsubscribe function. */
+  readonly onCursor = this.cursorEvent.subscribe
 
   /** A screencast frame of the active tab. Returns an unsubscribe function. */
   readonly onFrame = this.frameEvent.subscribe
@@ -297,13 +301,18 @@ export class BrowserConnection {
   }
 
   private message(text: string) {
-    let msg: { type?: string, state?: JsonValue, action?: JsonValue, message?: string, reason?: string }
+    let msg: { type?: string, cursor?: string, tab?: string, state?: JsonValue, action?: JsonValue, message?: string, reason?: string }
     try {
       msg = JSON.parse(text)
     } catch {
       return
     }
     switch (msg.type) {
+      case 'cursor':
+        if (msg.tab && msg.tab === this.browser?.activeTabId && typeof msg.cursor === 'string' && /^[a-z-]+$/.test(msg.cursor)) {
+          this.cursorEvent.emit(msg.cursor)
+        }
+        break
       case 'state':
         if (msg.state !== undefined) this.setBrowser(stateView(fromJson(BrowserStateSchema, msg.state, { ignoreUnknownFields: true })))
         break

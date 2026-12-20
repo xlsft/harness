@@ -661,3 +661,36 @@ func TestMotionRestoresSharpness(t *testing.T) {
 	}
 	t.Fatal("screencast stayed in motion mode after idle")
 }
+
+func TestLiveCursor(t *testing.T) {
+	m, _ := liveManager(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<style>body{margin:0}a,div{display:block;height:80px}</style><a href="/">link</a><div style="cursor:grab">drag</div>`)
+	}))
+	defer srv.Close()
+	b, err := m.Session("cursor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	if _, err := b.Navigate(ctx, srv.URL, true); err != nil {
+		t.Fatal(err)
+	}
+	v := newViewer()
+	go b.watchCursor(ctx, v)
+	for i, want := range []string{"pointer", "grab", "default"} {
+		if err := b.userMouse(ctx, v, command{Event: "move", X: 10, Y: float64(i*80 + 10)}); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case data := <-v.msgs:
+			var msg struct{ Type, Cursor, Tab string }
+			if json.Unmarshal(data, &msg) != nil || msg.Type != "cursor" || msg.Cursor != want || msg.Tab == "" {
+				t.Fatalf("expected %s, got %s", want, data)
+			}
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
+}

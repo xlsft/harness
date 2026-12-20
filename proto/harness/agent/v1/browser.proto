@@ -24,6 +24,7 @@ package harness.agent.v1;
 //   text frames (JSON):
 //     {"type":"state","state":<BrowserState as JSON, proto3 JSON names>}   on connect and on every change
 //     {"type":"action","action":<BrowserAction as JSON>}                    the agent acts (overlay)
+//     {"type":"cursor","tab":"t1","cursor":"pointer"}                       CSS cursor for this viewer
 //     {"type":"error","message":"..."}                                     a command failed
 //     {"type":"closed","reason":"..."}                                     the browser stopped; the socket closes
 // UI → server (text frames, JSON):

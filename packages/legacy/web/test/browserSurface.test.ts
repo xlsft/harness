@@ -47,6 +47,16 @@ afterEach(() => {
 })
 
 describe('browser surface', () => {
+  it('applies the page cursor without a new frame and clears it on disconnect', () => {
+    const { screen, wrapper } = surface()
+    const canvas = screen.view.canvas.value!
+    screen.setCursor('pointer')
+    expect(canvas.style.cursor).toBe('pointer')
+    screen.clear()
+    expect(canvas.style.cursor).toBe('')
+    wrapper.unmount()
+  })
+
   it('disposes an old bitmap without painting it over the new session', async () => {
     const { draw, decode, screen, wrapper } = surface()
     const first = { width: 640, height: 480, close: vi.fn() }
