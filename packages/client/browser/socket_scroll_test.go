@@ -90,3 +90,56 @@ func TestWheelPipeline(t *testing.T) {
 		t.Fatal("canceled wheel replies were not released")
 	}
 }
+
+func TestLiveWheelGesture(t *testing.T) {
+	m, _ := liveManager(t)
+	b, err := m.Session("wheel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	if _, err := b.Navigate(ctx, testServer(t).URL, true); err != nil {
+		t.Fatal(err)
+	}
+	page, c, err := b.activeTab(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := newViewer()
+	go b.watchCursor(ctx, v)
+	wheel := func() {
+		t.Helper()
+		if err := b.userCommand(ctx, v, command{Type: "mouse", Event: "wheel", X: 200, Y: 300, DeltaY: 80}); err != nil {
+			t.Fatal(err)
+		}
+		v.scroll.Wait()
+		select {
+		case <-v.msgs:
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
+	wheel()
+	var active bool
+	if err := b.evalIsolated(ctx, c, page, "!!globalThis.harnessWheelTimer", &active); err != nil || !active {
+		t.Fatalf("gesture did not start: %v", err)
+	}
+	wheel()
+	if err := b.evalIsolated(ctx, c, page, `window.addEventListener("wheel", event => event.preventDefault(), { passive: false, once: true })`, nil); err != nil {
+		t.Fatal(err)
+	}
+	// The page consumes the third event. Only the first two should move the document.
+	wheel()
+	var done bool
+	err = b.evalIsolated(ctx, c, page, `new Promise(resolve => {
+		const check = () => {
+			if (!globalThis.harnessWheelTimer) resolve(scrollY === 160)
+			else setTimeout(check, 20)
+		}
+		check()
+	})`, &done)
+	if err != nil || !done {
+		t.Fatalf("wheel distance or cleanup failed: %v", err)
+	}
+}
