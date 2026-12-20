@@ -619,3 +619,37 @@ it("restricts browser preferences and keeps web memory separate from repositorie
   expect((await library.listAutoMemory({}, opts)).projects[0]?.files[0]?.content).toBe(note.content);
   expect((await library.deleteAutoMemoryFile({ projectKey, name: note.name }, opts)).project?.files).toHaveLength(0);
 });
+
+it.runIf(process.env.HARNESS_TEST_CLIENT)("runs browser tools through the bundled client with one final reply", async () => {
+  const { cookie } = await deviceLogin(ts);
+  const oldPort = process.env.PORT;
+  process.env.PORT = new URL(ts.url).port;
+  process.env.HARNESS_HOSTED_CLIENT = process.env.HARNESS_TEST_CLIENT;
+  try {
+    const publication = anthropicToolUse.replace('"Read"', '"ArtifactPublish"')
+      .replace("file_path", "title")
+      .replace("/a.txt", 'Web report' + JSON.stringify('","name":"report.html","content":"<p>Report</p>').slice(1, -1));
+    up.enqueue({ sse: publication });
+    up.enqueue({ sse: anthropicThinkingText });
+    const events: Ev[] = [];
+    for await (const response of ts.gateway.streamMessage({
+      model: "claude-t", maxTokens: 1000, metadata: { sessionId: "browser-test" },
+      messages: [{ role: Role.USER, content: [{ block: { case: "text", value: { text: "Publish a report" } } }] }],
+    }, { headers: { cookie, origin: ts.url, "x-harness-turn": "hosted" } })) events.push(response.event);
+    expect(events.filter(e => e.case === "messageStop")).toHaveLength(1);
+    expect(up.requests).toHaveLength(2);
+    const names = up.requests[0]!.body.tools.map((tool: { name: string }) => tool.name);
+    expect(names).toContain("ArtifactList");
+    expect(names).toContain("ArtifactPublish");
+    expect(names).not.toContain("Bash");
+    expect(names).not.toContain("Read");
+    expect(JSON.stringify(up.requests[1]!.body.messages)).toContain("tool_result");
+    expect(JSON.stringify(up.requests[1]!.body.messages)).not.toContain('"is_error":true');
+    const catalog = await ts.as(token).artifacts.listArtifacts({});
+    expect(catalog.artifacts.some(a => a.title === "Web report" && a.mine && !a.indexable)).toBe(true);
+  } finally {
+    delete process.env.HARNESS_HOSTED_CLIENT;
+    if (oldPort === undefined) delete process.env.PORT;
+    else process.env.PORT = oldPort;
+  }
+});
