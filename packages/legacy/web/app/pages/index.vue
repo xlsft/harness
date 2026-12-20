@@ -11,6 +11,8 @@ const styles = useStylesStore()
 const route = useRoute()
 const { panes, tree, width: paneAreaWidth } = usePaneWorkspace()
 const { paneArea, wide } = usePaneViewport(paneAreaWidth)
+const chat = useTemplateRef<InstanceType<typeof SplitterPanel>>('chat')
+const CHAT_MIN_WIDTH = 320
 
 // Session details is a summary column, not something to cover the transcript with.
 const covering = computed(() => panes.value.filter(p => p !== 'details').at(-1))
@@ -50,8 +52,13 @@ useSlashActions()
     >
       <SplitterPanel
         id="main"
+        ref="chat"
         :order="0"
-        :min-size="10"
+        collapsible
+        size-unit="px"
+        :min-size="CHAT_MIN_WIDTH"
+        :collapsed-size="0"
+        :inert="chat?.isCollapsed"
         class="@container flex min-h-0 min-w-0 flex-col"
       >
         <template v-if="session">
@@ -97,11 +104,27 @@ useSlashActions()
           :order="1"
           :default-size="paneShare"
           :min-size="8"
-          class="min-h-0 min-w-0"
+          class="flex min-h-0 min-w-0 flex-col"
         >
+          <PageHeader
+            v-if="chat?.isCollapsed"
+            bordered
+          >
+            <UiIcon name="chat" />
+            <span
+              class="max-w-56 truncate text-sm text-muted"
+              :title="session.meta.title"
+            >{{ session.meta.title || tt('Untitled session') }}</span>
+            <UiIconButton
+              icon="right"
+              :label="tt('Open session')"
+              :size="32"
+              @click="chat.expand()"
+            />
+          </PageHeader>
           <div
             ref="paneArea"
-            class="size-full"
+            class="min-h-0 flex-1"
           >
             <PaneLayout
               :node="tree"
