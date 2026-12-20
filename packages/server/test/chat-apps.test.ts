@@ -3,9 +3,10 @@ import { afterEach, expect, test, vi } from "vitest";
 import { connections } from "../src/apps/connections.ts";
 import { identity } from "../src/apps/identity.ts";
 import { actions, fitsWidget, rich, splitAnswer } from "../src/apps/render.ts";
-import { runTurn } from "../src/apps/runtime.ts";
 import { Bot } from "../src/apps/telegram.ts";
-import { getDb } from "../src/db/index.ts";
+import { receive } from "../src/apps/updates.ts";
+import { openThread } from "../src/apps/session.ts";
+import { getDb, schema } from "../src/db/index.ts";
 import { ConnectTelegramRequestSchema } from "../src/gen/harness/apps/v1/apps_pb.ts";
 import { authenticateAccessToken } from "../src/services/devices.ts";
 import { anthropicThinkingText } from "./fixtures/upstream.ts";
@@ -120,19 +121,46 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
         })
       ).status,
     ).toBe(201);
+    expect((await adminApi(ts.url, accessToken, "PUT", "/api/admin/slots", { main: "chat", classifier: "chat" })).status).toBe(200);
+    const bot = new Bot("123:" + "a".repeat(36), true);
+    const calls = vi.spyOn(bot, "call").mockResolvedValue(true);
+    const [app] = await getDb()
+      .insert(schema.chatApp)
+      .values({ id: "123", username: "HarnessBot", token: "test", cloud: true, userIds: [] })
+      .returning();
+    await identity.bind(app!.id, "7", p.user.id);
     upstream.enqueue({ sse: anthropicThinkingText });
-    const progress = vi.fn(async () => undefined);
-    const result = await runTurn(p, {
-      model: "chat",
-      locale: "en",
-      private: true,
-      history: [],
-      input: [{ type: "text", text: "Hi" }],
-      signal: AbortSignal.timeout(10000),
-      progress,
-    });
-    expect(result.answer).toBe("Hello");
-    expect(JSON.stringify(progress.mock.calls)).not.toContain("Let me think");
+    upstream.enqueue({ sse: anthropicThinkingText });
+    await receive(
+      app!,
+      bot,
+      {
+        update_id: 1,
+        message: { message_id: 1, chat: { type: "private", id: 7 }, from: { id: 7 }, message_thread_id: 33, text: "Hi" },
+      },
+      AbortSignal.timeout(15000),
+    );
+    await vi.waitFor(
+      () =>
+        expect(calls).toHaveBeenCalledWith(
+          "sendRichMessage",
+          expect.objectContaining({
+            chat_id: 7,
+            message_thread_id: 33,
+            protect_content: true,
+            rich_message: expect.objectContaining({ markdown: "Hello" }),
+          }),
+        ),
+      { timeout: 15000 },
+    );
+    expect(JSON.stringify(calls.mock.calls)).not.toContain("Let me think");
+    const auth = await identity.resolve(app!, "7");
+    const thread = await openThread(p, auth!.link.id, "7:33");
+    expect(await thread.read()).toEqual([
+      { role: "user", content: "Hi" },
+      { role: "assistant", content: "Hello" },
+    ]);
+    expect(upstream.requests).toHaveLength(2);
     expect(upstream.requests[0]?.body.tools.map((tool: { name: string }) => tool.name)).toContain("KnowledgeSearch");
   } finally {
     await ts.close();
