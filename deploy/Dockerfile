@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 #
-# harness server: one container, four processes under s6-overlay (docs/PLAN.md §1.7):
+# harness server: one container, five processes under s6-overlay (docs/PLAN.md §1.7):
+#   telegram  Local Bot API, loopback only when Telegram credentials are supplied
 #   core      Nitro server (packages/server), Node 24, public :3000; also serves the web UI (packages/legacy/web)
 #   postgres  Postgres 17, unix socket /run/postgresql only, data in /data/postgres
 #   searxng   SearXNG under granian, 127.0.0.1:8888 only
@@ -19,6 +20,17 @@ ARG DEBIAN_TAG=trixie-slim
 
 # ---------------------------------------------------------------------------------------------
 # core: pnpm install + nitro build -> .output (self-contained: traced node_modules included)
+# Telegram Bot API 10.5, built with its pinned TDLib submodule.
+FROM debian:${DEBIAN_TAG} AS telegram-build
+ARG TELEGRAM_REVISION=5df614c91dab8662cfbb24a501ec89949fdcfebb
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates git g++ make cmake gperf libssl-dev zlib1g-dev
+WORKDIR /telegram
+RUN git init && git fetch --depth=1 https://github.com/tdlib/telegram-bot-api.git "$TELEGRAM_REVISION" \
+    && git checkout FETCH_HEAD && git submodule update --init --recursive --depth=1 \
+    && cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/out \
+    && cmake --build build --target install --parallel 2 && strip /out/bin/telegram-bot-api
+
 FROM node:${NODE_VERSION}-trixie-slim AS core-build
 ARG PNPM_VERSION=11.8.0
 RUN npm install -g --no-fund --no-audit pnpm@${PNPM_VERSION}
@@ -127,13 +139,14 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends postgresql-common; \
     sed -ri 's/#?\s*create_main_cluster\s*=.*/create_main_cluster = false/' /etc/postgresql-common/createcluster.conf; \
     apt-get install -y --no-install-recommends \
-      ca-certificates locales python3 tzdata "postgresql-${PG_MAJOR}"; \
+      ca-certificates locales python3 tzdata libssl3t64 zlib1g "postgresql-${PG_MAJOR}"; \
     rm -rf /var/lib/apt/lists/* /var/cache/debconf/*-old /usr/share/doc/* /usr/share/man/*; \
     # harness runs core and SearXNG; postgres (from the package) runs the database.
     groupadd --system --gid 1000 harness; \
     useradd --system --uid 1000 --gid harness --home-dir /nonexistent --no-create-home \
       --shell /usr/sbin/nologin harness
 
+COPY --from=telegram-build /out/bin/telegram-bot-api /usr/local/bin/telegram-bot-api
 COPY --from=s6 /s6root/ /
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=searxng-build /opt/searxng /opt/searxng

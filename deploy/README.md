@@ -614,3 +614,15 @@ tested:
 - Remove the Tor-only SearXNG engines (`ahmia`, `torch`) through `use_default_settings.engines.remove`.
   Without a Tor proxy they log "can't register engine" at startup. The error does no harm.
 - Put `/command` on `PATH` so `docker exec harness s6-svc ...` works without the full path.
+
+### Telegram Local Bot API
+
+The server image includes Telegram Bot API 10.5. Set both `TELEGRAM_API_ID` and
+`TELEGRAM_API_HASH` at container initialization using credentials from
+[Telegram](https://my.telegram.org). Keep these in the deployment secret store.
+s6 supervises the local service on loopback port 8081. Its private data and
+cached files live in `/data/telegram`. Budget disk space for downloads.
+Keep `HARNESS_PUBLIC_URL` reachable from users' browsers for sign-in and Mini Apps.
+Cloud webhooks require a public HTTPS URL. A local webhook stays inside the container.
+After migrating a bot from cloud to local, Telegram prevents signing back in
+to the cloud for ten minutes.
