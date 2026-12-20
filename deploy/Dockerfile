@@ -17,7 +17,6 @@
 
 ARG NODE_VERSION=24.22.2
 ARG DEBIAN_TAG=trixie-slim
-ARG TELEGRAM_SOURCE=telegram-export
 
 # ---------------------------------------------------------------------------------------------
 # core: pnpm install + nitro build -> .output (self-contained: traced node_modules included)
@@ -47,24 +46,8 @@ RUN go mod download
 COPY packages/client/ ./
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -o /harness-chat-agent ./cmd/chat-agent
 
-# Telegram Bot API 10.5, built with its pinned TDLib submodule.
-FROM debian:${DEBIAN_TAG} AS telegram-build
-ARG TELEGRAM_REVISION=5df614c91dab8662cfbb24a501ec89949fdcfebb
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates git g++ make cmake gperf libssl-dev zlib1g-dev
-WORKDIR /telegram
-RUN git init && git fetch --depth=1 https://github.com/tdlib/telegram-bot-api.git "$TELEGRAM_REVISION" \
-    && git checkout FETCH_HEAD && git submodule update --init --recursive --depth=1 \
-    && cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/out \
-    && cmake --build build --target install --parallel 2 && strip /out/bin/telegram-bot-api \
-    && /out/bin/telegram-bot-api --version
-
-# CI supplies both native builds as a named context. Standalone builds compile from source.
-FROM scratch AS telegram-export
-ARG TARGETARCH
-COPY --from=telegram-build /out/bin/telegram-bot-api /telegram-${TARGETARCH}/telegram-bot-api
-
-FROM ${TELEGRAM_SOURCE} AS telegram
+# Telegram Bot API 10.5 from scripts/telegram/Dockerfile, signed by telegram.yml.
+FROM ghcr.io/xlsft/harness@sha256:3655c9c6fd7f8124c734728630854a85d8ae12736b6864189d64a87676ef1f7a AS telegram
 
 FROM node:${NODE_VERSION}-trixie-slim AS core-build
 ARG PNPM_VERSION=11.8.0
@@ -192,8 +175,7 @@ COPY --from=cloud-client-build /out/cloud-client /opt/harness/cloudhost/harness-
 COPY --from=cloudhost-build /out/harness-cloudhost /opt/harness/cloudhost/harness-cloudhost
 COPY packages/cloudhost/deploy/harness-cloudhost.service /opt/harness/cloudhost/harness-cloudhost.service
 COPY --from=chat-build /harness-chat-agent /usr/local/bin/harness-chat-agent
-ARG TARGETARCH
-COPY --chmod=755 --from=telegram /telegram-${TARGETARCH}/telegram-bot-api /usr/local/bin/telegram-bot-api
+COPY --from=telegram /usr/local/bin/telegram-bot-api /usr/local/bin/telegram-bot-api
 COPY --from=s6 /s6root/ /
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=searxng-build /opt/searxng /opt/searxng

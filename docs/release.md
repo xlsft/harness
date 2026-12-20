@@ -88,8 +88,9 @@ not by `sort -V`, which orders a suffix after the plain version.
    up to 90 minutes for what's still running), a missing update key, or an image that sets `HARNESS_MIN_CLIENT_VERSION`.
 2. After preflight, `core`, `client`, `cli`, `ui`, `proto` and `e2e` repeat the normal checks in parallel with the builds below.
    Publication requires every check and build to succeed.
-3. `image` (`image.yml`): builds amd64, starts it (`scripts/e2e/image-smoke.sh`), builds both architectures, pushes `X.Y.Z`
-   and signs it.
+3. `image` builds and starts both Linux images in parallel on native AMD64 and ARM64 runners. Each checks the
+   server version, web UI and bundled executables with `scripts/e2e/image-smoke.sh`. The release exports each platform
+   by digest with its SBOM and provenance. Once both succeed, it creates the `X.Y.Z` index, verifies the platforms and signs it.
 4. `desktop` (`desktop.yml`) and `client-archives` (Goreleaser, `.goreleaser.yaml`) build for both architectures and keep the
    results as workflow artifacts.
    `desktop` also makes the installer packages (`scripts/release/build-pkg.sh`).
