@@ -1,3 +1,4 @@
+import { httpLink } from '~/lib/http'
 import { resolveArtifactLinkId } from '~/lib/library/artifactAsk'
 import { useBrowserStore } from '~/stores/browser.store'
 import { openExternal } from '~~/modules/platform/desktop'
@@ -5,14 +6,7 @@ import { openExternal } from '~~/modules/platform/desktop'
 export type SessionLinkEvent = { metaKey?: boolean, ctrlKey?: boolean, preventDefault: () => void }
 export type SessionLinkOutcome = 'internal' | 'blocked' | 'external' | 'embedded'
 
-export function httpLink(raw = ''): string {
-  try {
-    const url = new URL(raw)
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : ''
-  } catch {
-    return ''
-  }
-}
+export { httpLink }
 
 export function systemLinkModifier(event: Pick<SessionLinkEvent, 'metaKey' | 'ctrlKey'>, platform = navigator.platform): boolean {
   return !!event.metaKey || (!/mac/i.test(platform) && !!event.ctrlKey)
