@@ -58,6 +58,10 @@ export function createSettings() {
       keywords: 'memory auto notes remember forget index project MEMORY.md'
     },
     {
+      key: 'chat-apps', label: tt('Chat apps'), icon: 'session', group: 'app', web: true, capability: 'providers.write',
+      keywords: 'telegram bot messenger'
+    },
+    {
       key: 'codehosts', label: tt('Code hosting'), icon: 'pull-request', group: 'app',
       keywords: 'code hosting github gitlab vcs code host pull request merge request pr connect app oauth gh glab webhook'
     },
@@ -143,6 +147,7 @@ export function createSettings() {
     allowed(options: { serverOnly?: boolean, managed?: boolean, can: (capability: string) => boolean }) {
       return sections.filter((section: Entry) => {
         if (options.serverOnly && !section.web) return false
+        if (section.key === 'chat-apps' && !options.can('users.read')) return false
         if (!section.capability) return true
         if (section.key === 'policy' && options.managed) return true
         if (section.key === 'roles' && options.can('quotas.read')) return true

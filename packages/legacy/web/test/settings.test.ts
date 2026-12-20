@@ -6,7 +6,7 @@ describe('settings navigation', () => {
     const catalog = createSettings()
     const web = catalog.allowed({ serverOnly: true, can: () => true })
     expect(web.map(item => item.key)).toEqual([
-      'account', 'usage', 'users', 'appearance', 'styles', 'hosts', 'models', 'images', 'roles',
+      'account', 'usage', 'users', 'appearance', 'styles', 'chat-apps', 'hosts', 'models', 'images', 'roles',
       'ldap', 'sso', 'provisioning', 'audit', 'policy'
     ])
     const limited = catalog.allowed({ serverOnly: true, can: permission => permission === 'roles.read' })

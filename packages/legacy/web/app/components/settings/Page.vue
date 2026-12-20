@@ -87,6 +87,10 @@ const { query, groups, options, section, select, managed, version } = useSetting
       <SettingsSessionsHooks v-else-if="section === 'hooks'" />
 
       <SettingsConnectionsCodeHosts v-else-if="section === 'codehosts'" />
+      <SettingsAppsFrame
+        v-else-if="section === 'chat-apps'"
+        :key="version"
+      />
       <SettingsHostsFrame v-else-if="section === 'hosts'" />
 
       <SettingsConnectionsCatalog

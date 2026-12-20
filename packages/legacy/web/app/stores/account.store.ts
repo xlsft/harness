@@ -1,3 +1,4 @@
+import { ChatAppService } from '~/gen/harness/apps/v1/apps_pb'
 import { errorText } from '~/lib/error'
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
@@ -63,6 +64,9 @@ export const useAccountStore = defineStore('account', () => {
     async load({ cached = true, force = false } = {}) {
       if (!connected.value || (cached && profile.value && !force)) return
       await profileRead.read({ force })
+    },
+    async setLanguage(locale: string) {
+      if (connected.value) await client().rpc(ChatAppService).setLanguage({ locale })
     },
     async update(patch: MessageInitShape<typeof UpdateMeRequestSchema>) {
       invalidateReads()

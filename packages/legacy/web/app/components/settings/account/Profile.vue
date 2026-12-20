@@ -13,6 +13,7 @@ import { avatarColor } from '~~/modules/ui/utils/avatarColor'
 const ROLE_NAME: Partial<Record<User_Role, string>> = { [User_Role.ADMIN]: tt('Admin'), [User_Role.AUDITOR]: tt('Auditor'), [User_Role.BILLING]: tt('Billing') }
 
 const store = useSessionStore()
+const accountLanguage = useAccountStore()
 const toast = useToast()
 const { desktop, host, signOut } = useAccountSession()
 const recovery = useRecoveryStore()
@@ -43,9 +44,17 @@ const SIGN_IN = {
 }
 
 const methods = {
-  pickLocale(value: string) {
+  async pickLocale(value: string) {
     if (value === currentLocale()) return
-    if (chooseLocale(value)) return window.location.reload()
+    if (chooseLocale(value)) {
+      try {
+        await accountLanguage.setLanguage(value)
+      } catch {
+        toast.add({ title: tt('Language saved locally. Chat apps could not sync.'), color: 'error' })
+        return
+      }
+      return window.location.reload()
+    }
     toast.add({ title: tt('Could not save the language on this device.'), color: 'error' })
   },
   pickAvatar(event: Event) {
