@@ -5,7 +5,7 @@ import UiMenu from './Menu.vue'
 
 const global = {
   stubs: {
-    UPopover: { name: 'UPopover', props: ['reference'], template: '<div><slot /><slot name="content" /></div>' },
+    UPopover: { name: 'UPopover', props: ['reference', 'content'], template: '<div><slot /><slot name="content" /></div>' },
     UiIconButton: true
   }
 }
@@ -49,5 +49,25 @@ it('enters at the last command on ArrowUp and leaves horizontal arrows alone', a
   expect(document.activeElement).toBe(first!.element)
   await first!.trigger('keydown', { key: 'End' })
   expect(document.activeElement).toBe(last!.element)
+  wrapper.unmount()
+})
+
+it('defers focus for selection menus until the user navigates by keyboard', async () => {
+  const wrapper = mount(UiMenu, {
+    attachTo: document.body,
+    props: { label: 'Selection', open: true, preserveFocus: true, point: { x: 30, y: 50 } },
+    global,
+    slots: { default: '<button role="menuitem">Copy</button>' }
+  })
+  const popover = wrapper.getComponent({ name: 'UPopover' })
+  const event = new Event('openAutoFocus', { cancelable: true })
+  popover.props('content').onOpenAutoFocus(event)
+  expect(event.defaultPrevented).toBe(true)
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+  expect(document.activeElement).toBe(wrapper.get('button').element)
+  await wrapper.setProps({ preserveFocus: false })
+  const regular = new Event('openAutoFocus', { cancelable: true })
+  popover.props('content').onOpenAutoFocus(regular)
+  expect(regular.defaultPrevented).toBe(false)
   wrapper.unmount()
 })

@@ -27,7 +27,7 @@ function createMenu(html: string) {
     global: {
       mocks: { tt },
       stubs: {
-        UiMenu: { template: '<div role="menu"><slot /></div>' },
+        UiMenu: { name: 'UiMenu', props: ['preserveFocus'], template: '<div role="menu"><slot /></div>' },
         UiMenuItem: { template: '<button><slot /></button>' }
       }
     }
@@ -41,14 +41,7 @@ function createMenu(html: string) {
   return { root, wrapper, open, add, clipboard }
 }
 
-it('keeps the selection visible during menu focus and releases the highlight on dismissal', async () => {
-  const highlights = new Map<string, Set<Range>>()
-  vi.stubGlobal('CSS', { highlights })
-  vi.stubGlobal('Highlight', class extends Set<Range> {
-    constructor(range: Range) {
-      super([range])
-    }
-  })
+it('preserves the native range while opening and clicking the selection command', async () => {
   const { root, wrapper, open } = createMenu('<p>one two</p>')
   const range = document.createRange()
   range.setStart(root.firstChild!.firstChild!, 4)
@@ -56,14 +49,14 @@ it('keeps the selection visible during menu focus and releases the highlight on 
   const selection = window.getSelection()!
   selection.addRange(range)
   await open('p')
-  selection.removeAllRanges()
-  expect(Array.from(highlights.get('transcript-selection')!, String)).toEqual(['two'])
-  await wrapper.get('button').trigger('focus')
-  expect(selection.toString()).toBe('two')
-  root.dispatchEvent(new Event('scroll'))
-  await nextTick()
-  expect(highlights.size).toBe(0)
-  expect(selection.toString()).toBe('two')
+  expect(wrapper.getComponent({ name: 'UiMenu' }).props('preserveFocus')).toBe(true)
+  const down = new MouseEvent('mousedown', { cancelable: true })
+  wrapper.get('button').element.dispatchEvent(down)
+  expect(down.defaultPrevented).toBe(true)
+  expect(selection.getRangeAt(0)).toBe(range)
+  await wrapper.get('button').trigger('click')
+  await flushPromises()
+  expect(selection.getRangeAt(0)).toBe(range)
 })
 
 it('copies the selected range before focus changes, ignores editors and strips code gutters', async () => {

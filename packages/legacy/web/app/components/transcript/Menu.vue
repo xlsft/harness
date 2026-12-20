@@ -79,16 +79,6 @@ const methods = {
   }
 }
 
-// WebKit can hide the native selection while the menu has keyboard focus.
-watch(() => state.value.range, (range, _, cleanup) => {
-  if (!range || !globalThis.CSS?.highlights || !globalThis.Highlight) return
-  const highlight = new Highlight(range)
-  CSS.highlights.set('transcript-selection', highlight)
-  cleanup(() => {
-    if (CSS.highlights.get('transcript-selection') === highlight) CSS.highlights.delete('transcript-selection')
-  })
-})
-
 watch(() => props.root, (root, _, cleanup) => {
   if (!root) return
   root.addEventListener('contextmenu', methods.open)
@@ -106,6 +96,7 @@ watch(() => props.root, (root, _, cleanup) => {
     v-if="state.point"
     :open="true"
     :point="state.point"
+    :preserve-focus="!!state.range"
     :portal="!inline"
     :label="tt('Actions')"
     align="start"
