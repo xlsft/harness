@@ -44,6 +44,7 @@ function resolveFile(files, path) {
     if (files.has(path + suffix)) return path + suffix
   }
   if (/\.(json|css|svg|html)$/.test(path) && existsSync(new URL(path, ROOT))) return path
+  if (path.startsWith('../../shared/') && existsSync(new URL(path + '.ts', ROOT))) return path + '.ts'
   throw new Error('Unresolved local import ' + path)
 }
 

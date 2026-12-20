@@ -30,24 +30,19 @@ Run `pnpm exec vitest run test/sessionOptions.test.ts test/sessionCreateMenus.te
 
 For a sub-session, `useSessionTargets` offers the current window on every host. A browser can also open the current path with only the selected session ID in the query. Exports use the library store and [download helper](../../../../../packages/legacy/web/app/lib/download.ts) on both hosts. Verify host choices, path changes and download contents in `test/sessionCopyPath.test.ts`.
 
-## Host checkout
+## Cloud machines
 
-The central card and footer menu share [useSessionHost](../../../../../packages/legacy/web/app/composables/session/useSessionHost.ts). The checkout draft uses the destination fields of [StartWork](../../../../../packages/legacy/web/app/lib/hosts/types.ts). Both always-on machines and cloud runners offer a draft pull request or a branch. Only an always-on machine may keep the work on that machine. Choosing Cloud converts that choice to a branch and keeps the repository and base ref.
-
-[Create](../../../../../packages/legacy/web/app/components/session/Create.vue) combines the checkout with the prompt, model, effort and permission mode. [Launch](../../../../../packages/legacy/web/app/composables/session/useSessionLaunch.ts) normalizes the repository and trims the base ref on the outgoing request, leaving the draft intact. Exercise destination changes and the final request in `test/sessionLaunch.test.ts`.
+The environment menu lists accessible instances and opens a service SSH connection through Harness. The guest client creates the session under the assigned Linux user. Browser previews stay on the desktop.
 
 ## Handoff to the transcript
 
-[useSessionLaunch](../../../../../packages/legacy/web/app/composables/session/useSessionLaunch.ts) owns the submission lock, waiting state and transition to a session URL. All three paths remove the creation parameters `new`, `cwd`, `fork` and `draft`, replacing the session ID and preserving unrelated query values such as open panes.
+[useSessionLaunch](../../../../../packages/legacy/web/app/composables/session/useSessionLaunch.ts) owns the submission lock, waiting state and transition to a session URL. Session creation removes the creation parameters `new`, `cwd`, `fork` and `draft`, replacing the session ID and preserving unrelated query values such as open panes.
 
 | Destination | Before navigation | First message |
 | --- | --- | --- |
 | Local or continued here | Read attachments before creating the session. The store selects it. Clear the issue parameter after scheduling the link. | Send after navigation. A rejection restores the text in the new session and reports any need to attach files again. |
-| Always-on host or cloud | Normalize the repository, submit the work once and poll while queued or preparing. Await the session list before navigating. | The host takes the prompt with the work request. |
 
 Exercise the ordering and query cleanup in `test/sessionLaunch.test.ts`.
-
-A host poll belongs to the mounted draft and connection. Closing the form stops local checks. Only an explicit Cancel asks the host to cancel work. Late checks cannot clear a newer submission lock or navigate after a connection change. A local first message can still be sent after the session has replaced an initially empty screen.
 
 ## Select an existing session
 
@@ -70,16 +65,12 @@ Inside a transcript, selection lets [usePanes](../../../../../packages/legacy/we
 
 ## New session draft
 
-[useSessionDraft](../../../../../packages/legacy/web/app/composables/session/useSessionDraft.ts) combines folder, prompt, options, checkout and launch state. Local creation reads attachments, remembers accepted choices and schedules issue linking. Hosted work receives checkout, model and text directly. Create owns menus and the remote dialog. [Draft tests](../../../../../packages/legacy/web/test/sessionDraft.test.ts) cover both destinations and retries.
+[useSessionDraft](../../../../../packages/legacy/web/app/composables/session/useSessionDraft.ts) combines folder, prompt, options and launch state. Local creation reads attachments, remembers accepted choices and schedules issue linking. [Draft tests](../../../../../packages/legacy/web/test/sessionDraft.test.ts) cover creation and retries.
 
 A submission aborted during attachment reads cannot create a session. Local navigation can unmount the form. The first message and failed-send recovery remain tied to the connection that opened the session, even when another server reuses its ID.
 
 Issue preparation belongs to one route visit and connection. Returning to the same issue ignores late successes and failures from the prior visit. Local creation captures the issue before navigation so the backlink survives route cleanup. A new connection cannot reuse the previous branch or issue ID.
 
-Create shares worktree eligibility between the card, footer and request. [useSessionDraft](../../../../../packages/legacy/web/app/composables/session/useSessionDraft.ts) snapshots the destination, issue and prompt. useSessionOptions prepares the local choice and a callback to remember that exact choice after acceptance. [useSessionLaunch](../../../../../packages/legacy/web/app/composables/session/useSessionLaunch.ts) reads the submitted files before creation and verifies the original connection before handing the new ID to the first send. Later edits to the local draft and host prompt survive acceptance.
+Create shares worktree eligibility between the card, footer and request. [useSessionDraft](../../../../../packages/legacy/web/app/composables/session/useSessionDraft.ts) snapshots the destination, issue and prompt. useSessionOptions prepares the local choice and a callback to remember that exact choice after acceptance. [useSessionLaunch](../../../../../packages/legacy/web/app/composables/session/useSessionLaunch.ts) reads the submitted files before creation and verifies the original connection before handing the new ID to the first send. Later edits to the draft survive acceptance.
 
 The creation card and footer bind [Worktree](../../../../../packages/legacy/web/app/components/session/create/Worktree.vue) to the same draft flag. Only the card supplies branch or pull request details. [ProjectImport](../../../../../packages/legacy/web/app/components/session/create/ProjectImport.vue) mounts for the selected local folder. Its preview never starts an import. The Import button submits once, keeps the offer available after a rejected request and displays the returned report without rescanning. Switching folders creates a separate offer, so an older report cannot replace the active one. The [creation controls tests](../../../../../packages/legacy/web/test/sessionCreateControls.test.ts) exercise both switches, dismissal, retry and folder changes.
-
-## Moving an existing session
-
-[useSessionMove](../../../../../packages/legacy/web/app/composables/session/useSessionMove.ts) loads personal machines for each opening and checks the preferred host even when it matches the previous choice. Changing hosts immediately retires the prior approval. A working turn also requires the stop switch. A connection change closes the dialog. Closing a dialog retires its replies while the submission lock still protects the pending write. A late result cannot close another session's dialog. See [move tests](../../../../../packages/legacy/web/test/sessionMove.test.ts).
