@@ -2,6 +2,8 @@
 // User message (User.dc.html): right-aligned bubble. Slash commands and @mentions are highlighted,
 // a leading "> quote" line renders as a reply-to fragment, `queued` uses the dashed waiting style (a click takes it
 // back into the composer: `edit`), `pending` (handed to the client, not read yet) a plain muted one.
+import { resolveAnnotations } from '~/lib/session/annotations'
+import TranscriptMessageAnnotations from './Annotations.vue'
 import { resolveArtifactContext } from '~/lib/library/artifactContext'
 import { resolveSlashCommand } from '~/lib/session/slashCommands'
 import type { Attachment } from '~/lib/session/types'
@@ -64,7 +66,8 @@ function partsOf(body: string): Part[] {
 }
 const parsed = computed(() => {
   const text = fromVisual.value ? props.text.replace(FROM_VISUAL, '') : fromPlugin.value ? props.text.replace(FROM_PLUGIN, '') : props.text
-  const { cards, body: message } = resolveArtifactContext(text)
+  const { notes, body: draft } = resolveAnnotations(text)
+  const { cards, body: message } = resolveArtifactContext(draft)
   const blocks: ({ kind: 'quote', text: string } | { kind: 'body', parts: Part[] })[] = []
   let quote: string[] = []
   let body: string[] = []
@@ -90,7 +93,7 @@ const parsed = computed(() => {
     }
   }
   flush()
-  return { cards, blocks, rich: blocks.some(b => b.kind === 'body' && b.parts.some(p => p.kind !== 'text')) }
+  return { notes, cards, blocks, rich: blocks.some(b => b.kind === 'body' && b.parts.some(p => p.kind !== 'text')) }
 })
 </script>
 
@@ -135,12 +138,17 @@ const parsed = computed(() => {
       />
     </div>
     <button
-      v-else-if="queued && (parsed.blocks.length || parsed.cards.length)"
+      v-else-if="queued && (parsed.notes.length || parsed.blocks.length || parsed.cards.length)"
       type="button"
       :title="tt('Edit: back to the composer')"
       class="flex max-w-[78%] cursor-text flex-col gap-[7px] self-end border border-dashed border-accented px-3 py-[9px] text-left leading-[1.55] text-toned hover:border-accent"
       @click="emit('edit')"
     >
+      <TranscriptMessageAnnotations
+        v-if="parsed.notes.length"
+        :notes="parsed.notes"
+        :queued="queued"
+      />
       <ArtifactsContext
         v-for="(card, index) in parsed.cards"
         :key="index"
@@ -169,11 +177,16 @@ const parsed = computed(() => {
         >{{ p.t }}</span><template v-else>{{ p.t }}</template></template></span>
       </template>
     </button>
-    <template v-else-if="!parsed.blocks.length && !parsed.cards.length && attachments.length" />
+    <template v-else-if="!parsed.notes.length && !parsed.blocks.length && !parsed.cards.length && attachments.length" />
     <div
       v-else-if="pending"
       class="flex max-w-[78%] flex-col gap-[7px] self-end border border-default px-3 py-[9px] leading-[1.55] text-toned"
     >
+      <TranscriptMessageAnnotations
+        v-if="parsed.notes.length"
+        :notes="parsed.notes"
+        :queued="queued"
+      />
       <ArtifactsContext
         v-for="(card, index) in parsed.cards"
         :key="index"
@@ -237,6 +250,11 @@ const parsed = computed(() => {
         v-else-if="fromPlugin"
         class="self-start border border-accented px-[5px] text-[11.5px] text-muted"
       >{{ tt('from plugin {0}', [fromPlugin]) }}</span>
+      <TranscriptMessageAnnotations
+        v-if="parsed.notes.length"
+        :notes="parsed.notes"
+        :queued="queued"
+      />
       <ArtifactsContext
         v-for="(card, index) in parsed.cards"
         :key="index"

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { taskMessage } from '~/lib/session/delivery'
 import TranscriptToolOutput from '~/components/transcript/tool/Output.vue'
 import TranscriptMessageUser from '~/components/transcript/message/User.vue'
+import UiAnnotationCard from '~~/modules/ui/components/data/annotation-card/AnnotationCard.vue'
+import AnnotationPreview from '~/components/transcript/message/AnnotationPreview.vue'
 import ArtifactsContext from '~/components/artifacts/Context.vue'
 import { tt } from '~~/modules/locales/runtime'
 
@@ -31,9 +33,13 @@ function show(props: { text?: string, commands?: ReadonlySet<string>, attachment
   wrapper = mount(TranscriptMessageUser, {
     props: { text: '', ...props },
     global: {
-      components: { ArtifactsContext, TranscriptToolOutput },
+      components: { ArtifactsContext, TranscriptToolOutput, UiAnnotationCard },
       stubs: {
         TranscriptMessageMedia: { props: ['files'], template: '<div data-media>{{ files.length }}</div>' },
+        UPopover: {
+          data: () => ({ open: false }),
+          template: '<span @mouseenter.capture="open = true"><slot /><slot v-if="open" name="content" /></span>'
+        },
         TranscriptMessageReview: true,
         UiIcon: true
       },
@@ -112,4 +118,26 @@ it.each([{}, { queued: true }, { pending: true }])('renders artifact references 
   expect(card.text()).toContain('Total')
   expect(box.text()).not.toContain('art_123')
   expect(box.text()).toContain('Explain')
+})
+
+it.each([{}, { pending: true }, { queued: true }])('presents annotated replies as read-only cards alongside the message for %o', async (state) => {
+  const quote = 'Full selected passage '.repeat(20).trim()
+  const box = show({ ...state, text: `> Annotation 1\n> ${quote}\nComment: first\n  second\n\n> Annotation 2\n> more\n\nBody` })
+  const cards = box.findAllComponents(UiAnnotationCard)
+  expect(cards).toHaveLength(2)
+  expect(cards[0]!.text()).toContain('first\nsecond')
+  expect(cards[1]!.text()).toContain('Annotation 2')
+  expect(box.text()).toContain('Body')
+  expect(box.text()).not.toContain('Comment:')
+  expect(box.find('input, textarea').exists()).toBe(false)
+  expect(box.find('button button').exists()).toBe(false)
+  await cards[0]!.trigger('mouseenter')
+  const preview = box.getComponent(AnnotationPreview)
+  expect(preview.text()).toContain(quote)
+  expect(preview.text()).toContain('first\nsecond')
+  expect(preview.find('button, input, textarea').exists()).toBe(false)
+  if (!('queued' in state)) {
+    await cards[0]!.trigger('click')
+    expect(box.emitted('edit')).toBeUndefined()
+  }
 })
