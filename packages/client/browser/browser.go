@@ -1174,8 +1174,8 @@ func (b *Browser) syncScreencast() {
 	}
 	quality, vp := b.sc.quality, b.viewport
 	if b.sc.motion.timer != nil {
-		vp.Scale = min(vp.Scale, 1)
-		quality = min(quality, 75)
+		// Downscaling the stream blurs text on high-density displays even when the page is idle except for a video.
+		quality = min(quality, 80)
 	}
 	b.mu.Unlock()
 	if c == nil || (cur == want && !restart) {
@@ -1270,7 +1270,7 @@ func (b *Browser) onFrameLocked(c *conn, t *tab, params json.RawMessage) {
 
 const motionIdle = time.Second
 
-// A sustained stream benefits from smaller JPEGs. Leave page layout and devicePixelRatio intact.
+// Reduce JPEG quality during sustained motion without changing the pixel dimensions.
 type motionWindow struct {
 	start, last time.Time
 	frames      int

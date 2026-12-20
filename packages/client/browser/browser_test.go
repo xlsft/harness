@@ -694,3 +694,45 @@ func TestLiveCursor(t *testing.T) {
 		}
 	}
 }
+
+func TestLiveMotionResolution(t *testing.T) {
+	m, _ := liveManager(t)
+	b, err := m.Session("motion")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	if _, err := b.Navigate(ctx, testServer(t).URL, true); err != nil {
+		t.Fatal(err)
+	}
+	vp := Viewport{Width: 640, Height: 480, Scale: 2}
+	if err := b.SetViewport(ctx, vp); err != nil {
+		t.Fatal(err)
+	}
+	v, err := b.addViewer(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.removeViewer(v)
+	if _, err := b.Eval(ctx, `let n=0; function tick(){ document.body.style.background = ++n % 2 ? "red" : "blue"; requestAnimationFrame(tick) }; tick()`, time.Second, ""); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 24; i++ {
+		select {
+		case frame := <-v.frame:
+			if i < 16 {
+				continue
+			}
+			var h frameHeader
+			if err := json.Unmarshal(frame[4:4+binary.BigEndian.Uint32(frame)], &h); err != nil {
+				t.Fatal(err)
+			}
+			if h.Scale != vp.Scale || h.Width != float64(vp.Width) || h.Height != float64(vp.Height) {
+				t.Fatalf("motion changed resolution: %+v", h)
+			}
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
+}
