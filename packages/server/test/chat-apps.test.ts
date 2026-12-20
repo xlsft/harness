@@ -1,0 +1,133 @@
+import { create } from "@bufbuild/protobuf";
+import { afterEach, expect, test, vi } from "vitest";
+import { connections } from "../src/apps/connections.ts";
+import { identity } from "../src/apps/identity.ts";
+import { actions, fitsWidget, rich, splitAnswer } from "../src/apps/render.ts";
+import { runTurn } from "../src/apps/runtime.ts";
+import { Bot } from "../src/apps/telegram.ts";
+import { getDb } from "../src/db/index.ts";
+import { ConnectTelegramRequestSchema } from "../src/gen/harness/apps/v1/apps_pb.ts";
+import { authenticateAccessToken } from "../src/services/devices.ts";
+import { anthropicThinkingText } from "./fixtures/upstream.ts";
+import { MockUpstream } from "./helpers/mock-upstream.ts";
+import { adminApi, deviceLogin, startTestServer } from "./helpers/server.ts";
+
+afterEach(async () => {
+  await connections.stop();
+  vi.restoreAllMocks();
+});
+
+test("rich responses split on sentences, preserve Unicode and protect private copy actions", () => {
+  expect(splitAnswer("First part. Second part.", 14)).toEqual(["First part.", "Second part."]);
+  expect(splitAnswer("🍎".repeat(2000)).join("")).toBe("🍎".repeat(2000));
+  expect(rich("A", ["✓ Skill"], "ru").markdown).toContain("<details>");
+  expect(fitsWidget("<b>OK</b>")).toBe(true);
+  expect(fitsWidget("甲".repeat(12000))).toBe(false);
+  expect(JSON.stringify(actions("secret", 2, false, true, "thread"))).not.toMatch(/secret|copy|voice/);
+  expect(JSON.stringify(actions("hello", 2, true, false, "thread"))).toContain("voice:2:thread");
+});
+
+test("webhook takeover needs confirmation, binding needs the original sender and tokens stay private", async () => {
+  const ts = await startTestServer();
+  try {
+    const login = await deviceLogin(ts);
+    const p = (await authenticateAccessToken(login.accessToken))!;
+    const calls: string[] = [];
+    const token = "123:" + "x".repeat(36);
+    const stub = vi.spyOn(Bot.prototype, "call").mockImplementation(async (method) => {
+      calls.push(method);
+      if (method === "getWebhookInfo") return { url: "https://example.org/existing" };
+      if (method === "getMe") return { id: 123, username: "HarnessBot", is_bot: true };
+      if (method === "getUpdates") return await new Promise(() => {});
+      return true;
+    });
+    const req = create(ConnectTelegramRequestSchema, { token, cloud: true });
+    expect(await connections.connect(req)).toEqual({ webhookConflict: true });
+    expect(calls).toEqual(["getWebhookInfo"]);
+    req.replaceWebhook = true;
+    expect(JSON.stringify(await connections.connect(req))).not.toContain(token);
+    expect(stub).toHaveBeenCalledWith(
+      "setMySettings",
+      expect.objectContaining({ has_topics_enabled: true, can_manage_bots: true, supports_guest_queries: true, can_communicate_with_bots: true }),
+    );
+    const app = (await getDb().query.chatApp.findFirst())!;
+    expect(app.token).not.toContain(token);
+    const init = { message_id: 1, chat: { type: "private", id: 7 }, text: "hello" };
+    const path = new URL(identity.start(app, "7", init)).searchParams.get("return")!;
+    const response = await fetch(ts.url + path, { headers: { cookie: login.cookie } });
+    const key = (await response.text()).match(/start=([a-f0-9]+)/)?.[1]!;
+    expect(key).toBeTruthy();
+    expect(await identity.finish(app, "8", key)).toBeUndefined();
+    expect(await identity.finish(app, "7", key)).toEqual(init);
+    expect(await identity.finish(app, "7", key)).toBeUndefined();
+    expect((await identity.resolve(app, "7"))?.principal.user.id).toBe(p.user.id);
+    await expect(identity.resolve({ ...app, userIds: ["other"] }, "7")).rejects.toMatchObject({ type: "permission" });
+    const webhook = ts.url + "/api/apps/telegram/123";
+    expect((await fetch(webhook, { method: "POST", body: "{}" })).status).toBe(403);
+    const update = { update_id: 12345, message: { ...init, from: { id: 7 }, text: "/start" } };
+    for (let i = 0; i < 2; i++) {
+      expect(
+        (
+          await fetch(webhook, {
+            method: "POST",
+            headers: { "x-telegram-bot-api-secret-token": new Bot(token, true).secret() },
+            body: JSON.stringify(update),
+          })
+        ).status,
+      ).toBe(200);
+    }
+    await vi.waitFor(() => expect(calls.filter((c) => c === "sendMessage")).toHaveLength(1));
+    await connections.disconnect(app.id);
+    expect(await identity.resolve(app, "7")).toBeUndefined();
+  } finally {
+    await ts.close();
+  }
+});
+
+test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the existing authenticated gateway", async () => {
+  const ts = await startTestServer();
+  const upstream = await new MockUpstream().start();
+  try {
+    const { accessToken } = await deviceLogin(ts);
+    const p = (await authenticateAccessToken(accessToken))!;
+    expect(
+      (
+        await adminApi(ts.url, accessToken, "POST", "/api/admin/providers", {
+          id: "ai",
+          type: "anthropic",
+          base_url: upstream.url,
+          api_key: "test-key-for-chat",
+          allow_private_network: true,
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await adminApi(ts.url, accessToken, "POST", "/api/admin/models", {
+          id: "chat",
+          provider_id: "ai",
+          upstream_model: "claude-up",
+          context_window: 200000,
+          max_output_tokens: 8192,
+        })
+      ).status,
+    ).toBe(201);
+    upstream.enqueue({ sse: anthropicThinkingText });
+    const progress = vi.fn(async () => undefined);
+    const result = await runTurn(p, {
+      model: "chat",
+      locale: "en",
+      private: true,
+      history: [],
+      input: [{ type: "text", text: "Hi" }],
+      signal: AbortSignal.timeout(10000),
+      progress,
+    });
+    expect(result.answer).toBe("Hello");
+    expect(JSON.stringify(progress.mock.calls)).not.toContain("Let me think");
+    expect(upstream.requests[0]?.body.tools.map((tool: { name: string }) => tool.name)).toContain("KnowledgeSearch");
+  } finally {
+    await ts.close();
+    await upstream.stop();
+  }
+});
