@@ -1,6 +1,6 @@
 import { runInNewContext } from "node:vm";
 import { expect, it, vi } from "vitest";
-import { PAGE_THEME_SCRIPT } from "../src/http/page-theme.ts";
+import { PAGE_THEME, PAGE_THEME_SCRIPT } from "../src/http/page-theme.ts";
 
 it("accepts only toolbar presentation values and cleans the embedded URL", () => {
   const setProperty = vi.fn();
@@ -42,4 +42,9 @@ it("uses web appearance on direct navigation and carries desktop colors through 
   expect(style.colorScheme).toBe("dark");
   expect(style.setProperty).toHaveBeenCalledWith("--color-on-accent", "#111111");
   expect([...tab.values()].join("")).not.toContain("1234");
+});
+
+it("provides Cyrillic-capable system fonts when the Harness fonts are unavailable", () => {
+  const fonts = PAGE_THEME.match(/--font-sans:([^;]+);/)?.[1];
+  expect(fonts).toMatch(/JetBrains Mono.*Menlo.*Consolas.*DejaVu Sans Mono.*system-ui/);
 });

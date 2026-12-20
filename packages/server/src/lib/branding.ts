@@ -2,7 +2,7 @@
 export const PAGE_THEME = `
 :root{
  color-scheme:light dark;
- --font-sans:'Cascadia Mono','Cascadia Code','JetBrains Mono',ui-monospace,monospace;
+ --font-sans:'Cascadia Mono','Cascadia Code','JetBrains Mono',Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',system-ui,sans-serif;
  --color-ground:light-dark(#ffffff,#000000);
  --color-surface:light-dark(#fafafa,#0a0a0a);
  --color-hover:light-dark(#f2f2f2,#131313);
