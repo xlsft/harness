@@ -95,7 +95,7 @@ export async function runTurn(
     quote?: string;
     files?: { name: string; data: string }[];
     signal: AbortSignal;
-    progress: (text: string, operations: Operation[]) => Promise<void>;
+    progress?: (text: string, operations: Operation[]) => void;
   },
 ) {
   const bundle = await getPromptBundle(p.user, turn.model);
@@ -192,7 +192,7 @@ export async function runTurn(
           const delta = event.data.delta as { type: string; text?: string } | undefined;
           if (delta?.type === "text_delta") {
             text += delta.text;
-            await turn.progress(text, operations);
+            turn.progress?.(text, operations);
           }
         }
         continue;
@@ -201,7 +201,7 @@ export async function runTurn(
       const description = typeof item.input?.description === "string" ? item.input.description.trim().replace(/\s+/g, " ").slice(0, 120) : "";
       const operation: Operation = { name: item.tool, description, status: "◌" };
       operations.push(operation);
-      await turn.progress("", operations);
+      turn.progress?.("", operations);
       try {
         const data = await methods.read(p, item.tool, String(item.input?.query ?? ""), skills, signal);
         await write({ text: JSON.stringify(data ?? []).slice(0, 32000) });

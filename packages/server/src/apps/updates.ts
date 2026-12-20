@@ -13,9 +13,10 @@ import { usageReport } from "../services/usage.ts";
 import { identity, type Connection } from "./identity.ts";
 import { commands, translate } from "./locale.ts";
 import { media } from "./media.ts";
-import { protect, render, rich, trySendWidget } from "./render.ts";
+import { createDraft } from "./draft.ts";
+import { protect, render, trySendWidget } from "./render.ts";
 import { createSignInCard } from "./signin.ts";
-import { runTurn, listSkills, type Operation } from "./runtime.ts";
+import { runTurn, listSkills } from "./runtime.ts";
 import { openThread } from "./session.ts";
 import type { Bot, Telegram } from "./telegram.ts";
 
@@ -229,31 +230,6 @@ const methods = {
       }
       if (cmd === "/compact") text = "Summarize this conversation for future turns in " + locale;
       input.unshift({ type: "text", text });
-      let last = 0;
-      let drafts = direct;
-      let shownOperations = 0;
-      const progress = async (body: string, tools: Operation[]) => {
-        if (!drafts || (tools.length === shownOperations && Date.now() - last < 1000)) return;
-        shownOperations = tools.length;
-        last = Date.now();
-        try {
-          await bot.call(
-            "sendRichMessageDraft",
-            {
-              ...target,
-              draft_id: draft,
-              can_stop: true,
-              rich_message: body || tools.length ? rich(body.slice(-3000), tools) : { blocks: [{ type: "thinking", text: t("progress") }] },
-            },
-            cancel,
-          );
-        } catch {
-          cancel.throwIfAborted();
-          drafts = false;
-          await bot.call("sendChatAction", { ...target, action: "typing" }, cancel);
-        }
-      };
-      await progress("", []);
       const shared = groups.get(app.id + ":" + m.chat.id + ":" + (m.message_thread_id ?? 0));
       const quote = [
         m.quote?.text,
@@ -263,19 +239,27 @@ const methods = {
       ]
         .filter(Boolean)
         .join("\n");
-      const result = await runTurn(p, {
-        model,
-        effort: session.row?.chatEffort ?? undefined,
-        locale,
-        private: direct,
-        input,
-        files,
-        history,
-        quote,
-        signal: cancel,
-        progress,
-      });
-      const sensitive = await protect(p, result.answer, slots.classifier || slots.small || slots.main, cancel);
+      const preview = direct ? createDraft(bot, target, draft, t("progress"), cancel) : undefined;
+      let result;
+      let sensitive;
+      try {
+        preview?.update("", []);
+        result = await runTurn(p, {
+          model,
+          effort: session.row?.chatEffort ?? undefined,
+          locale,
+          private: direct,
+          input,
+          files,
+          history,
+          quote,
+          signal: cancel,
+          progress: preview?.update,
+        });
+        sensitive = await protect(p, result.answer, slots.classifier || slots.small || slots.main, cancel);
+      } finally {
+        await preview?.finish(!!result);
+      }
       cancel.throwIfAborted();
       if (!direct && sensitive) return await goPrivate();
       if (cmd === "/compact") await session.reset();

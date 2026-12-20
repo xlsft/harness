@@ -288,6 +288,10 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
         ),
       { timeout: 15000 },
     );
+    const drafts = calls.mock.calls.filter(([method]) => method === "sendRichMessageDraft");
+    expect(drafts.at(-2)?.[1]).toMatchObject({ rich_message: { markdown: expect.stringMatching(/Hel$/) } });
+    expect(drafts.at(-1)?.[1]).toMatchObject({ rich_message: { markdown: expect.stringMatching(/Hello$/) } });
+    expect(calls.mock.calls.at(-1)?.[0]).toBe("sendRichMessage");
     const delivered = calls.mock.calls.find(([method]) => method === "sendRichMessage")?.[1];
     expect(delivered).not.toHaveProperty("reply_markup");
     expect(delivered).toMatchObject({
