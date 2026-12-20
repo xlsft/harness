@@ -7,7 +7,7 @@ sessions, projects of their own); a role only grants administration.
 
 - A **permission** is an id from a fixed catalog (`packages/server/src/auth/roles.ts`, `PERMISSION_CATALOG`), grouped by
   area: users, roles, groups and provisioning, usage and quotas, audit, policy, sign-in, providers, provider limits,
-  MCP servers, always-on hosts, projects, connections. Nothing outside the catalog can be granted, and an id never
+  MCP servers, cloud machines, projects, connections. Nothing outside the catalog can be granted, and an id never
   changes meaning once released.
 - A **role** is a named set of permissions. Four are built in, with fixed ids and fixed sets:
   - `admin`: every permission. The last active admin cannot lose it.

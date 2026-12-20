@@ -177,82 +177,30 @@ warning it prints: the connection is plain HTTP, and browsers refuse a plain HTT
 loopback, so put TLS in front of it. Safari is stricter and may refuse plain HTTP to loopback from an HTTPS page too; use another browser, or the
 desktop app.
 
-## Always-on hosts
+## Cloud machines
 
-The server runs no agents. A host does: `harness-client daemon` on a server or in a container, which takes new sessions from the environment menu, schedules whose machine is away, and auto-fix jobs and @mentions, while laptops sleep. Design, decisions and the isolation limits: [docs/design/hosts.md](../docs/design/hosts.md).
+The optional [CloudHost service](../packages/cloudhost/README.md) runs on the
+Linux amd64 host. Mount its API directory into the Harness container with
+`--mount type=bind,src=/run/harness-cloudhost/api,dst=/run/harness-cloudhost/api,readonly`.
+The server account needs permission to connect to the socket. Use a dedicated group
+for the socket directory and socket. Ensure the effective GID of the core
+process matches it after the container switches to the harness account.
+Keep the socket accessible only to the service account.
 
-```bash
-docker build -f deploy/Dockerfile.host -t harness-host .   # from the repo root: git and a shell; add your toolchains on top
-```
+Migration `0036_cloud_machines` stores the host limits, instance configuration,
+user and group assignments, and operation records in the primary Harness
+database. On startup Harness checks the local host and resumes unfinished
+operations. An unavailable host stops accepting new instances. The database
+contains no guest disk images. Back up the persistent CloudHost data directory
+separately and restore it together with the corresponding database snapshot.
+Stop provisioning and quiesce guests before taking an offline copy.
 
-**A host for one person** is the default. Add it under Settings > Always-on hosts, or from a terminal with `harness-client daemon login https://harness.example.com`, and keep the token it gives:
-
-```bash
-cd deploy
-install -m 600 /dev/stdin host-token <<<"hdt_..."
-HARNESS_SERVER_URL=https://harness.example.com docker compose -f compose.host.yml up -d personal
-```
-
-Without Docker: `HARNESS_SERVER_URL=... HARNESS_DEVICE_TOKEN_FILE=... harness-client daemon --root /srv/harness`. Sessions land as a draft pull request (or a branch, or nothing: chosen in the menu). Git credentials come from your account on the server's code host connection, under Settings > VCS.
-
-**A host for a team**: an admin adds it for a group under Settings > Always-on hosts, and runs `compose.host.yml up -d team`. It runs as root in its container, with only the capabilities it needs to start each member's worker under a Unix user of its own, `--uid-base`, `--uid-count`. Where it can't do that (not Linux, not root) `--shared` refuses to start, and the server gives such a host no work. Read [what that separation does not cover](../docs/design/hosts.md#isolation-between-users): members share the kernel, the loopback network, and CPU and disk. If they must not trust each other, give each a host.
-
-What agents can use on a host is what is in the image. The OS sandbox applies where the client has a driver; the admin view says, and a policy requiring the sandbox refuses a host without one.
-
-| Flag | Default | |
-|---|---|---|
-| `--root` | `HARNESS_HOME/workspaces` | Where checkouts go. With `--shared`, where workers' homes go |
-| `--max-sessions` | what the app says, else 4 | Sessions working at once. What waits, queues |
-| `--idle-close` | 24 h | Close a session idle for this long; a job reopens it |
-| `--keep-workspaces` | 7 days | Remove a closed session's checkout after this long |
-| `--allowedTools` | none | Permission rules allowed without asking on this host |
-| `--name` | the machine's name | |
-
-On the server, `HARNESS_HOST_AWAY_GRACE_S` (120) is how long a session's machine is away before its pending jobs go to a host.
-
-## Cloud sessions
-
-A cloud session runs in a one-off container on a **runner node**: a machine of yours with Docker or Podman, where `harness-client runner` starts a container per session, removes it when the session has been idle (an hour by default) and starts another when the next message comes. State lives in the session's branch, pushed at the end of every turn, and in the transcript on the server. "Cloud" appears next to This computer and the hosts in the new-session menu for anyone a runner is for. Design, lifecycle and security model: [docs/design/cloud-sessions.md](../docs/design/cloud-sessions.md).
-
-**1. Build the sessions' image** on the runner node (or push it to a registry it can pull from):
-
-```bash
-docker build -f deploy/Dockerfile.agent -t harness-agent .   # from the repo root: git, Node + pnpm, Go, Python + uv, user 10001
-```
-
-Extend it per organization with `FROM harness-agent` (see the head of the Dockerfile). No secret goes into it.
-
-**2. Add the runner** as an admin under Settings > Always-on hosts > Cloud runners: a name, the group whose members may use it (none: everyone), how many containers at once, the image, the runtime, limits and timeouts. Keep the token it shows once.
-
-**3. Start it** on the node:
-
-```bash
-cd deploy
-install -m 600 /dev/stdin runner-token <<<"hdt_..."
-sudo install -d /var/lib/harness-runner/cache
-HARNESS_SERVER_URL=https://harness.example.com docker compose -f compose.runner.yml up -d
-```
-
-Without compose: `HARNESS_SERVER_URL=... HARNESS_DEVICE_TOKEN_FILE=... harness-client runner --cache-dir /var/lib/harness-runner/cache`, as a user that may use the engine's socket.
-
-| Flag | Default | |
-|---|---|---|
-| `--engine` | `DOCKER_HOST`, then `/var/run/docker.sock`, then `/run/podman/podman.sock` | The engine's API. Podman: run `podman system service` (rootful) and point here |
-| `--cache-dir` | `/var/lib/harness-runner/cache` | Caches per user (pnpm store, Go modules and build cache, uv), mounted into containers. A path on the engine's machine |
-| `--network` | `harness-cloud` | The containers' internal network; made if missing |
-| `--self-container` | `HARNESS_RUNNER_CONTAINER` | The runner's own container: it joins the network as `harness-egress` and serves the proxy there |
-| `--proxy-listen`, `--proxy-url` | the network's gateway, port 3128 | For a runner outside a container: where the proxy listens, and what containers are told |
-| `--agent-server-url` | `--server` | The server's address as containers reach it, through the proxy |
-
-**gVisor** (recommended): install `runsc` on the node and register it with the engine (`runsc install` for Docker, `runtimes` in `containers.conf` for Podman), then set the runner's runtime to `runsc`. It puts a user-space kernel between the agent and the node's kernel; builds get slower. What it adds and doesn't: [the design](../docs/design/cloud-sessions.md#what-gvisor-adds-and-what-it-doesnt).
-
-**Network.** Containers are on an internal network with no route out; the runner's proxy is their only way out, and lets each reach the allowlist of its user: the policy's cloud egress list (Settings > Managed policy), or by default the package registries and your code hosts, plus your server's public address. No private, loopback or metadata address unless an entry names it.
-
-**Limits.** CPU, memory (no swap on top) and processes per container are the engine's. Disk: set "engine enforces disk size" only where the storage driver supports a size (overlay2 on xfs with `pquota`, btrfs, zfs); otherwise the runner measures each container every five minutes and removes one that is over. The managed policy caps containers per user and per group, and keeps `bypassPermissions` off in the cloud unless it says otherwise.
-
-**Credentials.** The runner's token can only talk to the host service. Each container gets a token for its session's own device, copied in before it starts and deleted by the daemon once read; it is rotated every time a container starts. Git credentials come from the code host connection, per git command, as on hosts.
-
-On the server, `HARNESS_CLOUD_START_TIMEOUT_MS` (10 minutes) is how long a container has to come up before it is tried again (three times).
+When upgrading, stop legacy daemons and runners and back up the database first.
+Migration `0036_cloud_machines` revokes their device credentials and retains the
+old service records and conversations. It does not convert runner containers
+to instances. Upgrade clients together with the server because the old host
+RPCs have been removed. Admins can grant instance creation, editing, deletion
+and host management separately. Assign users or groups to grant instance use.
 
 ## Users and LDAP
 

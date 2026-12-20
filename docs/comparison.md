@@ -41,8 +41,8 @@ Plan names in brackets are the lowest tier the vendor lists. Codex rows cover al
 | Issue tracker surface | No | ? | Yes (Linear) |
 | Separate knowledge-work mode | No | Yes (Cowork) | Yes (Work mode) |
 | Deep links into the app | Yes (`harness://session/<id>`, `harness://new?prompt=&folder=` as a draft the user sends, `harness://settings/<section>`; web `?session=<id>`) | Yes (`claude-cli://`) | Yes |
-| Multi-agent inbox across sessions | Yes: Inbox screen and `harness-client agents`, across machines and always-on hosts | Yes (`claude agents`) | Yes (`codex agents`) |
-| Project coordinator over many cloud sessions | Yes: project runs, workers in worktrees or on always-on hosts, with limits | Yes, beta (Projects) | ? |
+| Multi-agent inbox across sessions | Yes: Inbox screen and `harness-client agents`, across machines | Yes (`claude agents`) | Yes (`codex agents`) |
+| Project coordinator across local sessions | Yes: project runs, local workers in the project folder or worktrees, with limits | Yes, beta (Projects) | ? |
 | Message from phone that spawns a desktop session | No | Yes (Dispatch) | ? |
 
 ## Install and updates
@@ -630,7 +630,7 @@ Plan names in brackets are the lowest tier the vendor lists. Codex rows cover al
 | Cloud agents, hosted VMs | No | Yes | Yes |
 | Cloud environment setup scripts | No | Yes | Yes |
 | Cloud network policy | No | Yes (4 levels) | Yes |
-| Best-of-N attempts | No | ? | Yes (`--attempts`) |
+| Best-of-N attempts | Yes, local Git worktrees via `/bestof` | ? | Yes (`--attempts`) |
 | Scheduled tasks, local | No (UI "soon") | Yes | Yes (app) |
 | Scheduled tasks, cloud | No | Yes, preview | Yes |
 | Event triggers (GitHub, Slack, Gmail) | No | Yes (GitHub) | Yes |
