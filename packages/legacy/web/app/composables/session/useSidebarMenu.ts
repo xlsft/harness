@@ -1,4 +1,4 @@
-import { computed, type Ref } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 import type { SessionState } from '~/lib/session/types'
 import type { IconName } from '~~/modules/ui/utils/icons'
 import { deleteSessionWithRecovery } from '~/lib/session/recovery'
@@ -9,7 +9,8 @@ import { useMenuCommand } from '~/composables/navigation/useRowMenuAction'
 import { ExportFormat } from '~/lib/library/types'
 import type { RowMenuItem } from '~/lib/menu'
 import { tt } from '~~/modules/locales/runtime'
-import { isDesktop, openExternal, revealInFolder } from '~~/modules/platform/desktop'
+import { useTerminalRequests } from '~/composables/terminal/useTerminalRequests'
+import { isDesktop, listFolderTargets, openFolder, openExternal, revealInFolder } from '~~/modules/platform/desktop'
 
 /**
  * Share local folder commands and action feedback between sidebar menus.
@@ -126,4 +127,40 @@ export function useSessionCommands(props: { session: SessionState, sub: boolean,
   })
 
   return { commands, ...targets }
+}
+
+/**
+ * @param folder Directory represented by this sidebar group.
+ * @param visible Whether the project menu is open.
+ * @param terminal Whether a local terminal pane is available.
+ * @returns Installed folder targets and the active session's terminal command.
+ */
+export function useProjectTargets(folder: () => string, visible: () => boolean, terminal: boolean) {
+  const ssh = isDesktop() ? useSshStore() : undefined
+  const shell = terminal ? useTerminalRequests() : undefined
+  const targets = ref<string[]>([])
+  watch([visible, folder, () => ssh?.host], async ([open, path, host], _, cleanup) => {
+    targets.value = []
+    if (!open || !path || !isDesktop() || host) return
+    let active = true
+    cleanup(() => {
+      active = false
+    })
+    try {
+      const names = await listFolderTargets()
+      if (active) targets.value = names
+    } catch {
+      // Older desktop shells only support revealing the folder.
+      if (active) targets.value = []
+    }
+  }, { immediate: true })
+  return computed<(RowMenuItem & { icon: IconName })[]>(() => {
+    const path = folder()
+    if (!path) return []
+    const items: (RowMenuItem & { icon: IconName })[] = targets.value.map(name => ({
+      label: tt('Open in {0}', [name]), icon: 'external', run: () => openFolder(name, path)
+    }))
+    if (shell) items.push({ label: tt('Open in terminal'), icon: 'term', run: () => shell.openTerminal(path) })
+    return items
+  })
 }

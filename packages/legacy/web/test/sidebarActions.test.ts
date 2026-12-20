@@ -114,7 +114,7 @@ it('gives the row menu to a single session or folder at a time', async () => {
   const { wrapper } = setup()
   const session = wrapper.get('#session')
   const folder = wrapper.get('#folder')
-  await folder.trigger('click')
+  await wrapper.get('section [aria-expanded]').trigger('contextmenu')
   expect(folder.attributes('aria-expanded')).toBe('true')
   await wrapper.get('[data-depth]').trigger('contextmenu')
   expect(folder.attributes('aria-expanded')).toBe('false')

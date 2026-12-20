@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useProjectTargets } from '~/composables/session/useSidebarMenu'
 import { resolveFolderLink } from '~/lib/issues/folder'
 import type { FolderProject, Project } from '~/lib/issues/types'
 
@@ -6,6 +7,7 @@ const props = defineProps<{
   name: string
   // The folder the menu acts on; '' for Chats (sessions without a folder).
   folder: string
+  terminal?: boolean
   projectMode?: boolean
   registered?: boolean
   pinned?: boolean
@@ -13,8 +15,9 @@ const props = defineProps<{
   links: FolderProject[]
 }>()
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ edit: [], togglePin: [], bind: [projectId: string] }>()
+const emit = defineEmits<{ create: [], edit: [], togglePin: [], bind: [projectId: string] }>()
 
+const targets = useProjectTargets(() => props.folder, () => open.value, !!props.terminal)
 const linked = computed(() => resolveFolderLink(props.links, props.folder))
 const linkedId = computed(() => linked.value?.projectId ?? '')
 const linkedHere = computed(() => linked.value?.folder === props.folder)
@@ -28,6 +31,20 @@ const linkedHere = computed(() => linked.value?.folder === props.folder)
     :folder="folder || undefined"
   >
     <template #leading="{ run }">
+      <UiMenuItem
+        icon="plus"
+        @click="run(() => emit('create'))"
+      >
+        {{ tt('New session') }}
+      </UiMenuItem>
+      <UiMenuItem
+        v-for="target in targets"
+        :key="target.label"
+        :icon="target.icon"
+        @click="run(target.run)"
+      >
+        {{ target.label }}
+      </UiMenuItem>
       <UiMenuItem
         icon="pin"
         @click="run(() => emit('togglePin'))"
@@ -59,7 +76,7 @@ const linkedHere = computed(() => linked.value?.folder === props.folder)
           <div
             role="menu"
             :aria-label="tt('Issues project')"
-            class="max-h-[320px] min-w-[200px] overflow-y-auto border border-accented bg-hover py-1 text-[12.5px]"
+            class="max-h-[320px] min-w-[200px] overflow-y-auto rounded-box border border-accented bg-hover py-1 text-[12.5px]"
           >
             <p
               v-if="!projects.length"

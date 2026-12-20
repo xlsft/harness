@@ -272,6 +272,7 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
             @lostpointercapture="groupDrag.end"
             @pointercancel="groupDrag.end"
             @click.capture="groupDrag.click"
+            @contextmenu.stop.prevent="actions.setMenu('group', g.key, true)"
             @click="toggleGroup(g.key)"
           >
             <UiIcon
@@ -290,7 +291,9 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
             class="size-5 shrink-0"
           >
             <SessionGroupMenu
+              :key="selected"
               :name="g.name"
+              :terminal="!!selected && !!store.current && !store.current.meta.remote"
               :folder="g.cwd"
               :pinned="g.pinned"
               :project-mode="grouping === 'project'"
@@ -298,6 +301,7 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
               :projects="projects"
               :links="links"
               :open="row.menu?.group === g.key"
+              @create="actions.create(g.cwd)"
               @edit="editor = { project: g.project, seed: g.cwd }"
               @update:open="actions.setMenu('group', g.key, $event)"
               @toggle-pin="togglePinGroup(g.key)"
@@ -382,7 +386,7 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
             @pointercancel="drag.end"
             @click.capture="drag.click"
             @click.prevent="actions.select(s.meta.id)"
-            @contextmenu.prevent="actions.setMenu('session', s.meta.id, true)"
+            @contextmenu.stop.prevent="actions.setMenu('session', s.meta.id, true)"
             @dblclick.prevent="actions.startRename(s.meta)"
           >
             <span
