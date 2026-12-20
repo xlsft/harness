@@ -13,7 +13,7 @@ import { usageReport } from "../services/usage.ts";
 import { identity, type Connection } from "./identity.ts";
 import { commands, translate } from "./locale.ts";
 import { media } from "./media.ts";
-import { fitsWidget, protect, render, rich } from "./render.ts";
+import { protect, render, rich, trySendWidget } from "./render.ts";
 import { createSignInCard } from "./signin.ts";
 import { runTurn, listSkills } from "./runtime.ts";
 import { openThread } from "./session.ts";
@@ -111,30 +111,10 @@ const methods = {
         const url = identity.start(app, sender, m);
         const keyboard = { inline_keyboard: [[{ text: t("signIn"), url }]] };
         const card = await createSignInCard(await getBranding(), m.from?.language_code);
-        if (fitsWidget(card.html)) {
-          try {
-            await bot.call("sendWidget", {
-              ...target,
-              width: 320,
-              protect_content: true,
-              html: card.html,
-              caption: card.caption,
-              reply_markup: keyboard,
-            });
-            return;
-          } catch (error) {
-            // Older Bot API servers may reject the widget. Never resend on uncertain delivery.
-            if (!(error instanceof ApiError) || (error.upstreamStatus !== 400 && error.upstreamStatus !== 404)) throw error;
-          }
-        }
+        const fields = { ...target, caption: card.caption, reply_markup: keyboard, protect_content: true };
+        if (await trySendWidget(bot, card.html, { ...fields, width: 320 })) return;
         try {
-          await bot.upload(
-            { ...target, caption: card.caption, reply_markup: keyboard, protect_content: true },
-            "photo",
-            await card.photo(),
-            "harness.png",
-            "image/png",
-          );
+          await bot.upload(fields, "photo", await card.photo(), "harness.png", "image/png");
           return;
         } catch (error) {
           // A chat can restrict media even when it accepts text messages.

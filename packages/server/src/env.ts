@@ -11,6 +11,7 @@ export interface Config {
   db: DbConfig;
   secret: string;
   publicUrl: string;
+  telegramWidgets: boolean;
   promptsDir: string;
   adminEmail?: string;
   adminPassword?: string;
@@ -47,6 +48,7 @@ export function config(): Config {
     dataDir,
     db: dbConfig(env.DATABASE_URL, dataDir),
     secret: loadSecret(dataDir, env.HARNESS_SECRET),
+    telegramWidgets: env.HARNESS_TELEGRAM_WIDGETS === "true",
     publicUrl: (env.HARNESS_PUBLIC_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/+$/, ""),
     promptsDir: resolve(env.HARNESS_PROMPTS_DIR || "./prompts"),
     adminEmail: env.HARNESS_ADMIN_EMAIL || undefined,

@@ -3,14 +3,14 @@ import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "../src/lib/errors.ts";
 import { connections } from "../src/apps/connections.ts";
 import { identity } from "../src/apps/identity.ts";
-import { actions, fitsWidget, rich, splitAnswer } from "../src/apps/render.ts";
+import { actions, fitsWidget, render, rich, splitAnswer, trySendWidget } from "../src/apps/render.ts";
 import { getBranding } from "../src/services/branding.ts";
 import { ServerBrandingSchema } from "../src/gen/harness/auth/v1/directory_pb.ts";
 import { createSignInCard } from "../src/apps/signin.ts";
 import { Bot } from "../src/apps/telegram.ts";
 import { receive } from "../src/apps/updates.ts";
 import { openThread } from "../src/apps/session.ts";
-import { config } from "../src/env.ts";
+import { config, resetConfig } from "../src/env.ts";
 import { getDb, schema } from "../src/db/index.ts";
 import { ConnectTelegramRequestSchema } from "../src/gen/harness/apps/v1/apps_pb.ts";
 import { authenticateAccessToken } from "../src/services/devices.ts";
@@ -24,6 +24,7 @@ test.each(["en", "ru", "zh"])("sign-in widget fits Telegram limits in %s", async
 
 afterEach(async () => {
   await connections.stop();
+  resetConfig();
   vi.restoreAllMocks();
 });
 
@@ -35,6 +36,44 @@ test("rich responses split on sentences, preserve Unicode and protect private co
   expect(fitsWidget("甲".repeat(12000))).toBe(false);
   expect(JSON.stringify(actions("secret", 2, false, true, "thread"))).not.toMatch(/secret|copy|voice/);
   expect(JSON.stringify(actions("hello", 2, true, false, "thread"))).toContain("voice:2:thread");
+});
+
+test("HTML uses a private artifact by default and on explicit widget rejection", async () => {
+  const ts = await startTestServer();
+  try {
+    const login = await deviceLogin(ts);
+    const p = (await authenticateAccessToken(login.accessToken))!;
+    const bot = new Bot("123:" + "x".repeat(36), true);
+    const call = vi.spyOn(bot, "call").mockResolvedValue(true);
+    const target = { chat_id: 7, message_thread_id: 33 };
+    const options = {
+      target, locale: "en", answer: "Chart\n```html\n<b>chart</b>\n```", operations: [],
+      seq: 1, sessionId: "thread", voice: false, sensitive: true, private: true,
+    };
+    config().telegramWidgets = false;
+    await render(bot, p, options);
+    expect(call).toHaveBeenCalledExactlyOnceWith("sendRichMessage", expect.objectContaining({
+      ...target, protect_content: true, rich_message: expect.objectContaining({ markdown: expect.stringContaining("/artifact/") }),
+    }));
+    config().telegramWidgets = true;
+    call.mockClear().mockRejectedValueOnce(new ApiError("upstream", "Widget unavailable", { upstreamStatus: 400 }));
+    await render(bot, p, options);
+    expect(call.mock.calls.map(([method]) => method)).toEqual(["sendWidget", "sendRichMessage"]);
+    const rows = await getDb().query.artifact.findMany();
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row).toMatchObject({ ownerId: p.user.id, visibility: "private", indexable: false });
+    call.mockClear();
+    expect(await render(bot, p, options)).toBe("Chart");
+    expect(call).toHaveBeenCalledWith("sendWidget", { ...target, html: "<b>chart</b>", protect_content: true });
+    expect(await getDb().query.artifact.findMany()).toHaveLength(2);
+    call.mockRejectedValueOnce(new ApiError("upstream", "Unknown method", { upstreamStatus: 404 }));
+    expect(await trySendWidget(bot, "<b>chart</b>", target)).toBe(false);
+    call.mockClear().mockRejectedValueOnce(new ApiError("upstream", "Timeout"));
+    await expect(render(bot, p, options)).rejects.toThrow("Timeout");
+    expect(call).toHaveBeenCalledTimes(1);
+  } finally {
+    await ts.close();
+  }
 });
 
 test("webhook takeover needs confirmation, binding needs the original sender and tokens stay private", async () => {
@@ -69,6 +108,7 @@ test("webhook takeover needs confirmation, binding needs the original sender and
     config().publicUrl = loopback.origin;
     const message = { ...init, message_thread_id: 33, from: { id: 7, language_code: "ru" }, text: "/start" };
     const bot = new Bot(token, true);
+    config().telegramWidgets = true;
     await receive(app, bot, { update_id: 101, message }, AbortSignal.timeout(5000));
     await vi.waitFor(() => expect(calls).toContain("sendWidget"));
     const card = stub.mock.calls.find(([method]) => method === "sendWidget")![1];
@@ -116,9 +156,10 @@ test("webhook takeover needs confirmation, binding needs the original sender and
     const original = (await identity.resolve(app, "7"))!.link;
     await identity.logout(app, "7");
     expect(await identity.resolve(app, "7")).toBeUndefined();
-    stub.mockRejectedValueOnce(new ApiError("upstream", "Unknown method", { upstreamStatus: 404 }));
+    config().telegramWidgets = false;
     await receive(app, bot, { update_id: 102, message }, AbortSignal.timeout(5000));
     await vi.waitFor(() => expect(stub).toHaveBeenCalledWith("sendPhoto", expect.any(FormData)));
+    expect(calls.filter((method) => method === "sendWidget")).toHaveLength(1);
     const photo = stub.mock.calls.find(([method]) => method === "sendPhoto")![1];
     if (!(photo instanceof FormData)) throw new Error("Expected multipart photo");
     expect(photo.get("message_thread_id")).toBe("33");
@@ -240,6 +281,7 @@ test("an unsupported Telegram flag does not block the remaining settings or deli
     await connections.disconnect("123");
   } finally {
     await connections.stop();
+  resetConfig();
     await server.close();
   }
 });

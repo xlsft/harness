@@ -1,4 +1,5 @@
 import { deflateSync } from "node:zlib";
+import { ApiError } from "../lib/errors.ts";
 import { config } from "../env.ts";
 import { publishArtifact } from "../services/artifacts.ts";
 import type { Principal } from "../services/devices.ts";
@@ -37,6 +38,18 @@ export function splitAnswer(text: string, limit = CHAT_BODY_LIMIT) {
 /** Validate both production Telegram widget byte limits before transmission. */
 export function fitsWidget(html: string) {
   return html.length > 0 && Buffer.byteLength(html) <= CHAT_WIDGET_BYTES && deflateSync(html, { level: 9 }).length <= CHAT_COMPRESSED_BYTES;
+}
+
+/** Return false when the caller should use its alternative presentation. Never retry uncertain deliveries. */
+export async function trySendWidget(bot: Bot, html: string, fields: Record<string, unknown>) {
+  if (!config().telegramWidgets || !fitsWidget(html)) return false;
+  try {
+    await bot.call("sendWidget", { ...fields, html });
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && (error.upstreamStatus === 400 || error.upstreamStatus === 404)) return false;
+    throw error;
+  }
 }
 
 /** Classify the full turn using the configured classifier, protecting uncertain results. */
@@ -109,17 +122,16 @@ export async function render(
   const html = options.answer.match(new RegExp(fence + "html\\s*([\\s\\S]*?)" + fence, "i"));
   const choices = options.answer.match(new RegExp(fence + "choices\\s*([\\s\\S]*?)" + fence));
   let answer = options.answer;
-  let widget = "";
   if (html?.[1] && options.private) {
     const source = html[1].trim();
-    if (fitsWidget(source)) widget = source;
-    else {
+    if (await trySendWidget(bot, source, { ...target, protect_content: sensitive })) {
+      answer = answer.replace(html[0], "");
+    } else {
       const use = { session_id: "", name: "visualization.html", content_type: "text/html" };
       const object = await putObject(p.user.id, Buffer.from(source), { ...use, kind: "artifact" });
       const { view } = await publishArtifact(p, { ...use, title: "Telegram", artifact_id: "", sha256: object.sha256 });
       answer = answer.replace(html[0], "[" + t("open") + "](" + config().publicUrl + "/artifact/" + view.row.id + ")");
     }
-    answer = answer.replace(html[0], "");
   }
   if (choices && options.private) answer = answer.replace(choices[0], "");
   const body = answer.trim() || t("open");
@@ -137,7 +149,6 @@ export async function render(
       await bot.call("sendMessage", { ...fields, text: part });
     }
   }
-  if (widget) await bot.call("sendWidget", { ...target, protect_content: sensitive, html: widget });
   if (choices?.[1] && options.private) {
     const keyboard = choices[1]
       .trim()

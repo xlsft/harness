@@ -629,3 +629,9 @@ Keep `HARNESS_PUBLIC_URL` reachable from users' browsers for sign-in and Mini Ap
 Cloud webhooks require a public HTTPS URL. A local webhook stays inside the container.
 After migrating a bot from cloud to local, Telegram prevents signing back in
 to the cloud for ten minutes.
+
+Telegram widgets are disabled by default. Sign-in uses a branded PNG and private
+HTML visualizations open in the Harness artifact viewer. Set
+`HARNESS_TELEGRAM_WIDGETS=true` on the server to try native widgets when Telegram
+allows them for your bot. Oversized widgets and explicit Bot API rejections
+(HTTP 400 or 404) use the same fallback. Timeouts do not trigger a second delivery.
