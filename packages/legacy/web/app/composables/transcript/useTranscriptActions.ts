@@ -1,3 +1,4 @@
+import { describeReaction } from '../../../../../shared/reactions'
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { errorText } from '~/lib/error'
@@ -59,6 +60,10 @@ export function useTranscriptActions(session: () => SessionState) {
   }
 
   const turns = {
+    react(turnId: string, emoji: string) {
+      const text = describeReaction(emoji, turnId)
+      if (text) return run(tt('Could not send reaction'), () => store.send(id.value, text))
+    },
     copy(turnId: string) {
       return messages.copy(resolveTurn(session().items, turnId).answer)
     },

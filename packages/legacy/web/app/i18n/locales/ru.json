@@ -2842,5 +2842,7 @@
   "Language saved locally. Chat apps could not sync.": "Язык сохранён локально. Синхронизация с чат-приложениями не удалась.",
   "Replace webhook and connect": "Заменить вебхук и подключить",
   "Separate IDs with commas. Leave blank to allow all chats. Restricting groups disables inline answers.": "Укажите ID через запятую. Пустой список разрешает все чаты. При ограничении групп встроенные ответы отключаются.",
-  "This bot already sends updates elsewhere. Replacing its webhook will stop that integration.": "Этот бот уже отправляет обновления другому сервису. Замена вебхука отключит ту интеграцию."
+  "This bot already sends updates elsewhere. Replacing its webhook will stop that integration.": "Этот бот уже отправляет обновления другому сервису. Замена вебхука отключит ту интеграцию.",
+  "React": "Добавить реакцию",
+  "Could not send reaction": "Не удалось отправить реакцию"
 }

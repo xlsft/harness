@@ -47,6 +47,7 @@ COPY packages/server/package.json packages/server/pnpm-lock.yaml packages/server
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --reporter=append-only \
       --network-concurrency 8 --fetch-retries 6
+COPY packages/shared/ /shared/
 COPY packages/server/ ./
 RUN pnpm build
 
@@ -61,6 +62,7 @@ WORKDIR /src
 COPY packages/legacy/web/package.json packages/legacy/web/pnpm-lock.yaml packages/legacy/web/pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
+COPY packages/shared/ /shared/
 COPY packages/legacy/web/ ./
 RUN NUXT_PUBLIC_TRANSPORT=web pnpm generate
 

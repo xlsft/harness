@@ -308,11 +308,13 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
             <TranscriptSessionEvent
               v-else-if="b.item.kind === 'turn'"
               :turn="b.item"
+              :read-only="readOnly"
               :speaking="speaking === b.item.id"
               :speech-loading="speechLoading === b.item.id"
               :read-hint="turns.readHint(b.item.id)"
               :no-fork="session.meta.unsupported.includes('fork')"
               :retrying="retrying"
+              @react="turns.react(b.item.id, $event)"
               @copy="turns.copy(b.item.id)"
               @retry="submitRetry(async () => turns.retry(b.item.id))"
               @fork="turns.fork(b.item.id)"

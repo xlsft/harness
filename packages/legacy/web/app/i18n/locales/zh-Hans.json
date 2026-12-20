@@ -2842,5 +2842,7 @@
   "Language saved locally. Chat apps could not sync.": "语言已保存在本机，无法同步到聊天应用。",
   "Replace webhook and connect": "替换 Webhook 并连接",
   "Separate IDs with commas. Leave blank to allow all chats. Restricting groups disables inline answers.": "用逗号分隔 ID。留空允许所有聊天。限制群组将禁用内联回复。",
-  "This bot already sends updates elsewhere. Replacing its webhook will stop that integration.": "此机器人已将更新发送到其他服务，替换 Webhook 将停止该集成。"
+  "This bot already sends updates elsewhere. Replacing its webhook will stop that integration.": "此机器人已将更新发送到其他服务，替换 Webhook 将停止该集成。",
+  "React": "添加回应",
+  "Could not send reaction": "无法发送回应"
 }
