@@ -86,7 +86,8 @@ not by `sort -V`, which orders a suffix after the plain version.
 
 1. `preflight`, which everything else waits for, refuses missing or invalid release notes, a bad tag, a tag not on `main`, a commit whose CI isn't green (it waits
    up to 90 minutes for what's still running), a missing update key, or an image that sets `HARNESS_MIN_CLIENT_VERSION`.
-2. `core`, `client`, `cli`, `ui`, `proto`, `e2e`: the normal checks, as reusable workflows, whatever their path filters say.
+2. After preflight, `core`, `client`, `cli`, `ui`, `proto` and `e2e` repeat the normal checks in parallel with the builds below.
+   Publication requires every check and build to succeed.
 3. `image` (`image.yml`): builds amd64, starts it (`scripts/e2e/image-smoke.sh`), builds both architectures, pushes `X.Y.Z`
    and signs it.
 4. `desktop` (`desktop.yml`) and `client-archives` (Goreleaser, `.goreleaser.yaml`) build for both architectures and keep the

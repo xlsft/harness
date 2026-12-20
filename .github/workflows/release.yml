@@ -95,7 +95,7 @@ jobs:
     uses: ./.github/workflows/e2e.yml
 
   image:
-    needs: [preflight, core, client, cli, ui, proto, e2e]
+    needs: preflight
     permissions:
       contents: read
       packages: write
@@ -105,7 +105,7 @@ jobs:
       version: ${{ needs.preflight.outputs.version }}
 
   desktop:
-    needs: [preflight, core, client, cli, ui, proto, e2e]
+    needs: preflight
     uses: ./.github/workflows/desktop.yml
     with:
       version: ${{ needs.preflight.outputs.version }}
@@ -124,7 +124,7 @@ jobs:
 
   # The harness-client archives and their SBOMs. Goreleaser publishes nothing here (.goreleaser.yaml).
   client-archives:
-    needs: [preflight, core, client, cli, ui, proto, e2e]
+    needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -152,7 +152,7 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: [preflight, image, desktop, client-archives]
+    needs: [preflight, core, client, cli, ui, proto, e2e, image, desktop, client-archives]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Releases never overlap: the moving tags and "latest" have one writer at a time.
