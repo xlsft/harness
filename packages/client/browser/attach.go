@@ -262,6 +262,9 @@ func (m *Manager) RealChromeAvailable(ctx context.Context) bool {
 // UseRealChrome moves the session's browser to the user's Chrome (on: attached from now on, restarting whatever ran) or back
 // to its own profile. Its tabs do not carry over: nothing the agent did in one profile moves into the other.
 func (b *Browser) UseRealChrome(ctx context.Context, on bool) error {
+	if b.cloud {
+		return errCloudURL
+	}
 	if on {
 		// Say no before stopping anything.
 		if _, err := findEndpoint(ctx, b.m.chromeDirs()); err != nil {
@@ -497,7 +500,9 @@ func (b *Browser) onDocumentPaused(c *conn, t *tab, params json.RawMessage) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if p.FrameID != t.target || b.siteAllowed(p.Request.URL) {
+	attached := b.Attached()
+	denied := (b.cloud && !cloudURL(p.Request.URL)) || (attached && previewURL(p.Request.URL))
+	if !denied && (!attached || p.FrameID != t.target || b.siteAllowed(p.Request.URL)) {
 		if err := c.Call(ctx, t.session, "Fetch.continueRequest", map[string]any{"requestId": p.RequestID}, nil); err != nil {
 			b.m.log().Debug("browser: continuing a request", "err", err)
 		}
@@ -505,6 +510,9 @@ func (b *Browser) onDocumentPaused(c *conn, t *tab, params json.RawMessage) {
 	}
 	if err := c.Call(ctx, t.session, "Fetch.failRequest", map[string]any{"requestId": p.RequestID, "errorReason": "BlockedByClient"}, nil); err != nil {
 		b.m.log().Debug("browser: blocking a request", "err", err)
+	}
+	if denied {
+		return
 	}
 	// Ask in the background; a yes takes the tab where it was going.
 	go func() {

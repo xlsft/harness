@@ -39,9 +39,11 @@ type Browser struct {
 	openingTools, toolsOwner string
 	m                        *Manager
 	sessionID                string
+	cloud                    bool
 	scMu                     sync.Mutex // orders screencast start/stop
 
 	mu        sync.Mutex
+	proxy     *previewProxy
 	cmd       *exec.Cmd
 	exited    chan struct{}
 	conn      *conn
@@ -261,6 +263,7 @@ func (t *tailBuffer) String() string {
 func (b *Browser) launchArgs(profile string) []string {
 	args := []string{
 		"--headless=new",
+		"--host-resolver-rules=MAP *.harness.host ~NOTFOUND, MAP *.harness.host. ~NOTFOUND, MAP harness.host ~NOTFOUND, MAP harness.host. ~NOTFOUND",
 		"--user-data-dir=" + profile,
 		"--no-first-run",
 		"--no-default-browser-check",
@@ -298,7 +301,7 @@ func (b *Browser) launch(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	profile := b.m.profileDir(b.sessionID)
+	profile := b.profileDir()
 	if err := os.MkdirAll(profile, 0o700); err != nil {
 		return err
 	}
@@ -307,7 +310,23 @@ func (b *Browser) launch(ctx context.Context) error {
 	for _, f := range []string{"SingletonLock", "SingletonSocket", "SingletonCookie"} {
 		_ = os.Remove(filepath.Join(profile, f))
 	}
-	cmd := exec.Command(exe.Path, b.launchArgs(profile)...)
+	args := b.launchArgs(profile)
+	var proxy *previewProxy
+	if b.cloud {
+		proxy, err = startPreviewProxy(b.m.Cloud, b.sessionID)
+		if err != nil {
+			return err
+		}
+		// Force loopback and redirects through the same authenticated allowlist.
+		args = append([]string{"--proxy-server=http://" + proxy.address, "--proxy-bypass-list=<-loopback>", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--disable-quic", "--disable-extensions"}, args...)
+	}
+	cmd := exec.Command(exe.Path, args...)
+	started := false
+	defer func() {
+		if !started && proxy != nil {
+			proxy.close()
+		}
+	}()
 	setProcessGroup(cmd)
 	stderr := &tailBuffer{}
 	cmd.Stderr = stderr
@@ -335,9 +354,13 @@ func (b *Browser) launch(ctx context.Context) error {
 		}
 		return fmt.Errorf("starting %s: %w", exe.Product, err)
 	}
+	started = true
 	exited := make(chan struct{})
 	go func() {
 		_ = cmd.Wait()
+		if proxy != nil {
+			proxy.close()
+		}
 		close(exited)
 	}()
 	fail := func(err error) error {
@@ -370,6 +393,7 @@ func (b *Browser) launch(ctx context.Context) error {
 	c = newConn(t, func(ev event) { b.onEvent(c, ev) })
 	b.mu.Lock()
 	b.cmd, b.exited, b.conn, b.stderr = cmd, exited, c, stderr
+	b.proxy = proxy
 	b.tabs, b.order, b.bySession, b.byTarget = map[string]*tab{}, nil, map[string]*tab{}, map[string]*tab{}
 	b.active, b.running, b.lastFrame = "", true, nil
 	b.sc.tab, b.sc.session = "", ""
@@ -388,6 +412,12 @@ func (b *Browser) launch(ctx context.Context) error {
 	b.mu.Lock()
 	b.userAgent = ver.UserAgent
 	b.mu.Unlock()
+	if b.cloud {
+		if err := c.Call(lctx, "", "Browser.setDownloadBehavior", map[string]any{"behavior": "deny"}, nil); err != nil {
+			b.stopWith(c, "launch_failed", false)
+			return fail(err)
+		}
+	}
 	if err := c.Call(lctx, "", "Target.setDiscoverTargets", map[string]any{"discover": true}, nil); err != nil {
 		b.stopWith(c, "launch_failed", false)
 		return fail(err)
@@ -539,6 +569,7 @@ func (b *Browser) stopWith(c *conn, reason string, graceful bool) {
 	cmd, exited := b.cmd, b.exited
 	b.rec = nil
 	b.conn, b.cmd, b.running = nil, nil, false
+	b.proxy = nil
 	b.tabs, b.order, b.bySession, b.byTarget, b.active = map[string]*tab{}, nil, map[string]*tab{}, map[string]*tab{}, ""
 	b.sc.motion.reset()
 	b.sc.toolsSession, b.sc.toolsFrame = "", nil
@@ -734,8 +765,16 @@ func (b *Browser) setupTab(c *conn, t *tab) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	b.mu.Lock()
-	vp, ua, attached := b.viewport, b.userAgent, b.attached
+	vp, ua, attached, proxy := b.viewport, b.userAgent, b.attached, b.proxy
 	b.mu.Unlock()
+	if proxy != nil {
+		patterns := []map[string]any{{"urlPattern": "*"}}
+		if err := c.Call(ctx, t.session, "Fetch.enable", map[string]any{"handleAuthRequests": true, "patterns": patterns}, nil); err != nil {
+			b.m.log().Warn("browser: preview authentication unavailable", "err", err)
+			_ = c.Call(ctx, "", "Target.closeTarget", map[string]any{"targetId": t.target}, nil)
+			return
+		}
+	}
 	if attached {
 		// Before anything else: a tab of the user's Chrome reaches no site without a grant.
 		patterns := []map[string]any{{"resourceType": "Document", "requestStage": "Request"}}
@@ -856,6 +895,10 @@ func epochMillis(ms float64) time.Time {
 // onTabEvent handles a tab's events. Caller holds b.mu.
 func (b *Browser) onTabEvent(c *conn, t *tab, ev event) {
 	switch ev.Method {
+	case "Fetch.authRequired":
+		if b.proxy != nil {
+			go b.proxy.authenticate(c, t.session, ev.Params)
+		}
 	case "Runtime.bindingCalled":
 		if t.inspected != "" {
 			b.updateDockLocked(c, t, ev.Params)

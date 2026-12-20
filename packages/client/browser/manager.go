@@ -38,6 +38,10 @@ const (
 
 // Manager owns the browsers of a client's sessions.
 type Manager struct {
+	// Cloud optionally routes private instance previews in embedded Chromium.
+	Cloud CloudPreview
+	// Guest forwards Browser tools over an authenticated reverse channel from a cloud agent.
+	Guest *GuestBridge
 	// Dir is HARNESS_HOME/browser: the downloaded build and the per-session profiles.
 	Dir string
 	// IdleTimeout stops a browser without viewers and tool calls for that long (0: DefaultIdleTimeout; <0: never).
@@ -85,7 +89,19 @@ var sessionIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 
 // Session returns the browser of a session, creating it (not started) on first use.
 func (m *Manager) Session(sessionID string) (*Browser, error) {
-	if !sessionIDPattern.MatchString(sessionID) {
+	return m.session(sessionID, false)
+}
+
+// CloudSession opens the isolated profile of a verified cloud session.
+func (m *Manager) CloudSession(sessionID string) (*Browser, error) {
+	if m.Cloud == nil {
+		return nil, ErrNotFound
+	}
+	return m.session(sessionID, true)
+}
+
+func (m *Manager) session(sessionID string, cloud bool) (*Browser, error) {
+	if !sessionIDPattern.MatchString(sessionID) || sessionID == "." || sessionID == ".." {
 		return nil, fmt.Errorf("invalid session id %q", sessionID)
 	}
 	m.mu.Lock()
@@ -99,7 +115,10 @@ func (m *Manager) Session(sessionID string) (*Browser, error) {
 	b := m.browsers[sessionID]
 	if b == nil {
 		b = newBrowser(m, sessionID)
+		b.cloud = cloud
 		m.browsers[sessionID] = b
+	} else if b.cloud != cloud {
+		return nil, errors.New("session belongs to a different browser context")
 	}
 	return b, nil
 }
@@ -143,10 +162,10 @@ func (m *Manager) CloseSession(sessionID string) {
 // DeleteProfile stops the session's browser and removes its profile.
 func (m *Manager) DeleteProfile(sessionID string) error {
 	m.CloseSession(sessionID)
-	if !sessionIDPattern.MatchString(sessionID) {
+	if !sessionIDPattern.MatchString(sessionID) || sessionID == "." || sessionID == ".." {
 		return nil
 	}
-	return os.RemoveAll(m.profileDir(sessionID))
+	return errors.Join(os.RemoveAll(m.profileDir(sessionID)), os.RemoveAll(m.cloudProfile(sessionID)))
 }
 
 // Close stops every browser.
@@ -159,6 +178,18 @@ func (m *Manager) Close() {
 	for _, b := range all {
 		b.shutdown("host_shutdown")
 	}
+}
+
+func (m *Manager) cloudProfile(id string) string {
+	hash := sha256.Sum256([]byte(id))
+	return filepath.Join(m.Dir, "cloud-profiles", hex.EncodeToString(hash[:]))
+}
+
+func (b *Browser) profileDir() string {
+	if b.cloud {
+		return b.m.cloudProfile(b.sessionID)
+	}
+	return b.m.profileDir(b.sessionID)
 }
 
 func (m *Manager) profileDir(sessionID string) string {

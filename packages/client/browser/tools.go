@@ -41,7 +41,15 @@ const (
 
 // Tools returns the browser tools bound to m.
 func (m *Manager) Tools() []tools.Tool {
-	base := toolBase{m: m}
+	list := browserTools(toolBase{m: m})
+	if m.Guest != nil {
+		for i, t := range list {
+			list[i] = &guestTool{Tool: t, bridge: m.Guest}
+		}
+	}
+	return list
+}
+func browserTools(base toolBase) []tools.Tool {
 	return []tools.Tool{
 		&navigateTool{base}, &snapshotTool{base}, &clickTool{base}, &typeTool{base}, &keyTool{base}, &scrollTool{base},
 		&screenshotTool{base}, &evalTool{base}, &tabsTool{base}, &consoleTool{base}, &networkTool{base}, &waitTool{base},
@@ -83,11 +91,17 @@ func (t *recordTool) Run(ctx context.Context, env *tools.Env, call tools.Call) t
 	return errResult(fmt.Errorf("InputValidationError: action must be \"start\" or \"stop\""))
 }
 
-type toolBase struct{ m *Manager }
+type toolBase struct {
+	m     *Manager
+	bound *Browser
+}
 
 func (t toolBase) browser(env *tools.Env) (*Browser, error) {
 	if env == nil || env.SessionID == "" {
 		return nil, errors.New("the browser needs a session")
+	}
+	if t.bound != nil {
+		return t.bound, nil
 	}
 	return t.m.Session(env.SessionID)
 }
@@ -96,6 +110,9 @@ func (t toolBase) browser(env *tools.Env) (*Browser, error) {
 func (t toolBase) existing(env *tools.Env) *Browser {
 	if env == nil {
 		return nil
+	}
+	if t.bound != nil {
+		return t.bound
 	}
 	return t.m.Lookup(env.SessionID)
 }
@@ -779,6 +796,7 @@ func (t *tabsTool) Run(ctx context.Context, env *tools.Env, call tools.Call) too
 	var note string
 	switch in.Action {
 	case "", "list":
+		note = b.previewHint(ctx)
 	case "new":
 		u := "about:blank"
 		if strings.TrimSpace(in.URL) != "" {

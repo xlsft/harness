@@ -61,7 +61,7 @@ func NormalizeURL(raw string) (string, error) {
 		host = h
 	}
 	scheme := "https://"
-	if IsLocalHost(host) || net.ParseIP(strings.Trim(host, "[]")) != nil {
+	if previewHost(host) || IsLocalHost(host) || net.ParseIP(strings.Trim(host, "[]")) != nil {
 		scheme = "http://"
 	}
 	u, err := url.Parse(scheme + s)
@@ -279,9 +279,15 @@ const navigationTimeout = 30 * time.Second
 
 // Navigate loads u in the active tab; with wait it returns once the page loaded (or the timeout passed).
 func (b *Browser) Navigate(ctx context.Context, u string, wait bool) (NavResult, error) {
+	if b.cloud && !cloudURL(u) {
+		return NavResult{}, errCloudURL
+	}
 	t, c, err := b.activeTab(ctx)
 	if err != nil {
 		return NavResult{}, err
+	}
+	if b.Attached() && previewURL(u) {
+		return NavResult{}, errors.New("cloud previews require the embedded browser")
 	}
 	if b.Attached() && !b.siteAllowed(u) {
 		if err := b.askSite(ctx, u); err != nil {
@@ -412,6 +418,9 @@ func (b *Browser) HistoryURL(delta int) string {
 
 // NewTab opens u in a new tab, makes it active and returns its id.
 func (b *Browser) NewTab(ctx context.Context, u string) (string, error) {
+	if b.cloud && !cloudURL(u) {
+		return "", errCloudURL
+	}
 	if err := b.Ensure(ctx); err != nil {
 		return "", err
 	}
@@ -425,6 +434,9 @@ func (b *Browser) NewTab(ctx context.Context, u string) (string, error) {
 		TargetID string `json:"targetId"`
 	}
 	if b.Attached() {
+		if previewURL(u) {
+			return "", errors.New("cloud previews require the embedded browser")
+		}
 		// The tab opens blank: it is guarded before it goes anywhere.
 		if !b.siteAllowed(u) {
 			if err := b.askSite(ctx, u); err != nil {
@@ -448,8 +460,14 @@ func (b *Browser) NewTab(ctx context.Context, u string) (string, error) {
 				}
 			}()
 		}
-	} else if err := c.Call(ctx, "", "Target.createTarget", map[string]any{"url": u}, &res); err != nil {
-		return "", err
+	} else {
+		initial := u
+		if b.cloud {
+			initial = "about:blank"
+		}
+		if err := c.Call(ctx, "", "Target.createTarget", map[string]any{"url": initial}, &res); err != nil {
+			return "", err
+		}
 	}
 	var id string
 	wctx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -464,7 +482,22 @@ func (b *Browser) NewTab(ctx context.Context, u string) (string, error) {
 	if err != nil || id == "" {
 		return "", errors.New("the new tab did not open")
 	}
-	return id, b.SwitchTab(ctx, id)
+	if err := b.SwitchTab(ctx, id); err != nil {
+		return id, err
+	}
+	// Wait for the proxy authentication handler to be installed before the first request.
+	if b.cloud && u != "about:blank" {
+		b.mu.Lock()
+		target := b.byTarget[res.TargetID]
+		b.mu.Unlock()
+		if target == nil {
+			return "", errors.New("the new tab was closed")
+		}
+		if err := c.Call(ctx, target.session, "Page.navigate", map[string]any{"url": u}, nil); err != nil {
+			return id, err
+		}
+	}
+	return id, nil
 }
 
 // showPage brings up a page of u's origin: the active tab if it is there or blank, else a tab that is there, else a
@@ -602,7 +635,7 @@ func (b *Browser) ClearData(ctx context.Context) error {
 	running := b.running
 	b.mu.Unlock()
 	if !running || c == nil {
-		return removeProfileData(b.m.profileDir(b.sessionID))
+		return removeProfileData(b.profileDir())
 	}
 	if err := c.Call(ctx, "", "Storage.clearCookies", map[string]any{}, nil); err != nil {
 		return err
