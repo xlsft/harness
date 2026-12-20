@@ -3,6 +3,9 @@
  * OpenAI translation (text, parallel tool calls), DeepSeek reasoning_content, retries,
  * capability negotiation, fallback, keep-alive pings, usage/cost accounting.
  */
+import { createScheduler } from "../src/services/schedules.ts";
+import { Scope } from "../src/gen/harness/common/v1/scope_pb.ts";
+import { DocumentKind } from "../src/gen/harness/sync/v1/sync_pb.ts";
 import { create } from "@bufbuild/protobuf";
 import { createConnectTransport } from "@connectrpc/connect-node";
 import { AgentService } from "../src/gen/harness/agent/v1/agent_pb.ts";
@@ -649,6 +652,63 @@ it.runIf(process.env.HARNESS_TEST_CLIENT)("runs browser tools through the bundle
     expect(catalog.artifacts.some(a => a.title === "Web report" && a.mine && !a.indexable)).toBe(true);
   } finally {
     delete process.env.HARNESS_HOSTED_CLIENT;
+    if (oldPort === undefined) delete process.env.PORT;
+    else process.env.PORT = oldPort;
+  }
+});
+
+it.runIf(process.env.HARNESS_TEST_CLIENT)("claims a synced schedule once, runs read-only and pauses device tasks", async () => {
+  const sync = ts.as(token).sync;
+  const oldPort = process.env.PORT;
+  process.env.PORT = new URL(ts.url).port;
+  const scheduler = createScheduler(process.env.HARNESS_TEST_CLIENT!);
+  const now = new Date();
+  const ref = (key: string, kind = DocumentKind.SCHEDULE) => ({ scope: Scope.USER, kind, key });
+  async function read(key: string, kind = DocumentKind.SCHEDULE) {
+    const result = await sync.getDocument({ selector: { case: "ref", value: ref(key, kind) } });
+    return JSON.parse(result.document!.content);
+  }
+  try {
+    for (const id of ["daily", "folder", "late", "missing"]) {
+      const task = {
+        id, origin: "user", deviceId: "desktop", name: id, prompt: "Say hello", model: id === "missing" ? "unknown" : "claude-t",
+        cwd: id === "folder" ? "/private/project" : "", createdAt: new Date(now.getTime() - 600000).toISOString(),
+        trigger: { kind: "once", at: new Date(now.getTime() - (id === "late" ? 300000 : 0)).toISOString() },
+      };
+      await sync.putDocument({ ref: ref(id), content: JSON.stringify(task) });
+    }
+    await sync.putDocument({ ref: ref("user", DocumentKind.SETTINGS), content: JSON.stringify({ schedulesEnabled: false }) });
+    await scheduler.tick(now);
+    await scheduler.idle();
+    expect(up.requests).toHaveLength(0);
+    await sync.putDocument({ ref: ref("user", DocumentKind.SETTINGS), content: JSON.stringify({ schedulesEnabled: true }) });
+    up.enqueue({ sse: anthropicThinkingText });
+    for (let i = 0; i < 2; i++) {
+      await scheduler.tick(now);
+      await scheduler.idle();
+    }
+    expect(await read("folder")).toMatchObject({ paused: true, cwd: "/private/project", serverProblem: expect.any(String) });
+    expect(await read("daily")).toMatchObject({ done: true, deviceId: "server", permissionMode: "dontAsk" });
+    expect((await read("late", DocumentKind.SCHEDULE_HISTORY)).runs[0].status).toBe("missed");
+    expect((await read("daily", DocumentKind.SCHEDULE_HISTORY)).runs).toEqual([
+      expect.objectContaining({ status: "succeeded", sessionId: expect.any(String) }),
+    ]);
+    expect(up.requests).toHaveLength(1);
+    const tools = up.requests[0]!.body.tools.map((tool: { name: string }) => tool.name);
+    expect(tools).not.toContain("ArtifactPublish");
+    expect(tools).not.toContain("Bash");
+    expect(tools).not.toContain("Read");
+    expect(await read("missing")).toMatchObject({ paused: true, serverProblem: "Server model unavailable" });
+    await sync.putDocument({ ref: ref("trg_manual", DocumentKind.SCHEDULE_TRIGGER), content: JSON.stringify({ scheduleId: "daily", source: "manual" }) });
+    up.enqueue({ sse: anthropicThinkingText });
+    await scheduler.tick(now);
+    await scheduler.idle();
+    await scheduler.tick(now);
+    await scheduler.idle();
+    expect(up.requests).toHaveLength(2);
+    expect((await read("daily", DocumentKind.SCHEDULE_HISTORY)).runs[0]).toMatchObject({ status: "succeeded", source: "manual" });
+  } finally {
+    await scheduler.stop();
     if (oldPort === undefined) delete process.env.PORT;
     else process.env.PORT = oldPort;
   }
