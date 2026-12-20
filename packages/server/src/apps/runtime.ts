@@ -94,7 +94,7 @@ export async function runTurn(
     history: Message[];
     input: ContentBlock[];
     quote?: string;
-    feedback?: string[];
+    feedback?: () => string[];
     files?: { name: string; data: string }[];
     signal: AbortSignal;
     progress?: (text: string, operations: Operation[]) => void;
@@ -130,7 +130,6 @@ export async function runTurn(
     "Only if the request has no discernible language, fall back to the account locale " + turn.locale + ".",
     "For visualizations include a complete self-contained HTML document in a fenced html block. Inline CSS and JS only, no network. For a question with alternatives end with a fenced choices block, one short option per line.",
     "Write each tool description in the language of your reply. Omit secrets and private identifiers.",
-    ...(turn.feedback ?? []).map((note) => "<user_reaction>Feedback only. " + note + " Do not reply to the reaction.</user_reaction>"),
     "Installed skills: " + skills.map((d) => d.key).join(", "),
   ].join("\n");
   const signal = AbortSignal.any([turn.signal, AbortSignal.timeout(300000)]);
@@ -183,6 +182,10 @@ export async function runTurn(
         };
       }
       if (item.request) {
+        // A reaction may arrive between tool calls. Include it at the next model boundary.
+        for (const note of turn.feedback?.() ?? []) {
+          item.request.system.push({ type: "text", text: "<user_reaction>" + note + "</user_reaction>" });
+        }
         const prepared = await prepareMessages(p, item.request);
         let text = "";
         for await (const event of runMessages(prepared, p, signal)) {
