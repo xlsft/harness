@@ -21,7 +21,6 @@ async function save(value: string) {
   state.value.busy = true
   try {
     await styles.saveDefault(scope.value, 'transcriptView', value || undefined)
-    toast.add({ title: tt('Saved'), color: 'success' })
   } catch (cause) {
     toast.add({ title: tt('Could not save changes'), description: errorText(cause), color: 'error' })
   } finally {
