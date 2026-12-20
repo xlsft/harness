@@ -13,6 +13,7 @@ import { identity, type Connection } from "./identity.ts";
 import { commands, translate } from "./locale.ts";
 import { media } from "./media.ts";
 import { protect, render, rich } from "./render.ts";
+import { SIGN_IN_BANNER } from "./signin.banner.ts";
 import { signInWidget } from "./signin.ts";
 import { runTurn, listSkills } from "./runtime.ts";
 import { openThread } from "./session.ts";
@@ -110,11 +111,30 @@ const methods = {
         const url = identity.start(app, sender, m);
         const keyboard = { inline_keyboard: [[{ text: t("signIn"), url }]] };
         try {
-          await bot.call("sendWidget", { ...target, html: signInWidget(m.from?.language_code), reply_markup: keyboard });
+          await bot.call("sendWidget", {
+            ...target,
+            width: 320,
+            protect_content: true,
+            html: signInWidget(m.from?.language_code),
+            reply_markup: keyboard,
+          });
           return;
         } catch (error) {
           // Older Bot API servers may reject the widget. Never resend on uncertain delivery.
           if (!(error instanceof ApiError) || (error.upstreamStatus !== 400 && error.upstreamStatus !== 404)) throw error;
+        }
+        try {
+          await bot.upload(
+            { ...target, caption: t("signInHint"), reply_markup: keyboard, protect_content: true },
+            "photo",
+            SIGN_IN_BANNER,
+            "harness.png",
+            "image/png",
+          );
+          return;
+        } catch (error) {
+          // A chat can restrict media even when it accepts text messages.
+          if (!(error instanceof ApiError) || error.upstreamStatus !== 400) throw error;
         }
         try {
           return await say(t("signInHint"), keyboard);

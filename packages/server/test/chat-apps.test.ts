@@ -116,16 +116,16 @@ test("webhook takeover needs confirmation, binding needs the original sender and
     expect(await identity.resolve(app, "7")).toBeUndefined();
     stub.mockRejectedValueOnce(new ApiError("upstream", "Unknown method", { upstreamStatus: 404 }));
     await receive(app, bot, { update_id: 102, message }, AbortSignal.timeout(5000));
-    await vi.waitFor(() =>
-      expect(stub).toHaveBeenCalledWith(
-        "sendMessage",
-        expect.objectContaining({
-          text: expect.stringContaining("вернитесь в Telegram"),
-          protect_content: true,
-          reply_markup: { inline_keyboard: [[{ text: "Войти в Harness", url: expect.stringContaining("/device") }]] },
-        }),
-      ),
-    );
+    await vi.waitFor(() => expect(stub).toHaveBeenCalledWith("sendPhoto", expect.any(FormData)));
+    const photo = stub.mock.calls.find(([method]) => method === "sendPhoto")![1];
+    if (!(photo instanceof FormData)) throw new Error("Expected multipart photo");
+    expect(photo.get("message_thread_id")).toBe("33");
+    expect(photo.get("caption")).toContain("Подключите аккаунт");
+    expect(photo.get("protect_content")).toBe("true");
+    expect(photo.get("photo")).toMatchObject({ type: "image/png" });
+    expect(JSON.parse(String(photo.get("reply_markup")))).toEqual({
+      inline_keyboard: [[{ text: "Войти в Harness", url: expect.stringContaining("/device") }]],
+    });
     await identity.bind(app.id, "7", p.user.id);
     expect((await identity.resolve(app, "7"))!.link.id).toBe(original.id);
     await identity.forget(app, "7");

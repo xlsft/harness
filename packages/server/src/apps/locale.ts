@@ -1,8 +1,8 @@
 const messages = {
   signInHint: [
-    "Sign in to your account, then return to Telegram to start chatting.",
-    "Войдите в аккаунт и вернитесь в Telegram, чтобы начать общение.",
-    "登录账号后，返回 Telegram 开始聊天。",
+    "Link your account to chat here.",
+    "Подключите аккаунт, чтобы общаться здесь.",
+    "关联账号后即可在这里聊天。",
   ],
   signIn: ["Sign in to Harness", "Войти в Harness", "登录 Harness"],
   ready: ["Connected. Send a message to begin.", "Готово. Напишите сообщение.", "已连接，请发送消息。"],
