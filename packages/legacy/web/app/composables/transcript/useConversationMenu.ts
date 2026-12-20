@@ -19,7 +19,16 @@ export function useConversationMenu(session: () => SessionMeta, bottom: () => vo
   const { openSearch } = useSearch()
   const { exportTargets } = useSessionTargets(computed<string>(() => session().id), bottom)
   const append = useState<string>('composer-append', () => '')
+  function toggle(): Item {
+    const { id } = session()
+    const expanded = styles.view(id) === 'verbose'
+    return {
+      label: expanded ? tt('Collapse tools') : tt('Expand tools'), icon: 'expand', kbd: 'ctrl+o',
+      run: () => styles.setView(id, expanded ? 'normal' : 'verbose')
+    }
+  }
   return {
+    toggle,
     selection(text: string) {
       const items: Item[] = []
       const { id, unsupported } = session()
@@ -40,14 +49,9 @@ export function useConversationMenu(session: () => SessionMeta, bottom: () => vo
       return items
     },
     background(): Item[] {
-      const { id } = session()
-      const expanded = styles.view(id) === 'verbose'
       return [
         { label: tt('Scroll to the latest'), icon: 'down', run: bottom },
-        {
-          label: expanded ? tt('Collapse tools') : tt('Expand tools'), icon: 'expand', kbd: 'ctrl+o',
-          run: () => styles.setView(id, expanded ? 'normal' : 'verbose')
-        },
+        toggle(),
         { label: tt('Search'), icon: 'search', kbd: 'meta+f', run: () => openSearch() },
         {
           label: tt('Export conversation'), icon: 'download', divider: true,

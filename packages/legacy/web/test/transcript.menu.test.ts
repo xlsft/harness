@@ -2,12 +2,13 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { nextTick, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import { workMenu } from '~/composables/files/useWorkMenu'
 import Menu from '~/components/app/Context.vue'
 import { openExternal } from '~~/modules/platform/desktop'
 import { saveFile } from '~/lib/download'
 import { tt } from '~~/modules/locales/runtime'
 
-vi.mock('~~/modules/platform/desktop', () => ({ openExternal: vi.fn() }))
+vi.mock('~~/modules/platform/desktop', () => ({ openExternal: vi.fn(), isDesktop: () => false }))
 vi.mock('~/lib/download', () => ({ saveFile: vi.fn() }))
 enableAutoUnmount(afterEach)
 afterEach(() => {
@@ -23,7 +24,10 @@ function createMenu(html: string, scope: 'transcript' | 'app' = 'transcript') {
   document.body.append(root)
   const add = vi.fn()
   const clipboard = { writeText: vi.fn(), write: vi.fn() }
-  for (const [name, value] of Object.entries({ ref, watch, tt, useToast: () => ({ add }), navigator: { clipboard } })) vi.stubGlobal(name, value)
+  for (const [name, value] of Object.entries({
+    useState: () => ref(), useSessionStore: () => ({ current: { meta: { cwd: '/repo' } } }),
+    useSshStore: () => ({}), useShow: () => ({}),
+    ref, watch, tt, useToast: () => ({ add }), navigator: { clipboard } })) vi.stubGlobal(name, value)
   const wrapper = mount(Menu, {
     props: scope === 'app' ? {} : { root },
     global: {
@@ -191,4 +195,15 @@ it('pastes only into the original unchanged draft', async () => {
   await flushPromises()
   expect(command).not.toHaveBeenCalled()
   Reflect.deleteProperty(document, 'execCommand')
+})
+
+it('copies a unified patch and resolves its workspace path', async () => {
+  const { root, wrapper, open, clipboard } = createMenu('<section>Change</section>', 'app')
+  root.addEventListener('contextmenu', event => workMenu.patch(event, 'src/a.ts', [
+    { oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: ['-old', '+new'] }
+  ]))
+  await open('section')
+  expect(wrapper.findAll('button').map(item => item.text())).toEqual(['Copy changes', 'Open file', 'Copy path', 'Copy relative path'])
+  await wrapper.get('button').trigger('click')
+  expect(clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining('-old\n+new'))
 })

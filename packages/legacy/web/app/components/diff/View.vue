@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workMenu } from '~/composables/files/useWorkMenu'
 import { DIFF_MODES, resolveDiffTabs, type DiffMode } from '~/lib/files/diff.mode'
 import { patchStats, type PatchHunk } from '~/utils/tools'
 import { resolvePatchRows, resolveSplitRows } from '~/lib/files/patch'
@@ -48,6 +49,7 @@ const { draft, draftRow, replies, commentsByLine, hasComments, actions } = useDi
   <div
     class="bg-surface"
     :class="bare ? '' : flush ? 'border-b border-default' : 'overflow-hidden border border-default'"
+    @contextmenu="workMenu.patch($event, path, hunks)"
   >
     <div
       v-if="!bare"

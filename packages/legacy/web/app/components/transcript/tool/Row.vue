@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workMenu } from '~/composables/files/useWorkMenu'
 import TranscriptToolDescription from './Description.vue'
 // One tool call as a collapsed row that expands into its full card (ToolGroup, ToolCluster).
 import { useToolHeader } from '~/composables/transcript/useToolHeader'
@@ -13,6 +14,7 @@ const open = ref<boolean>(false)
   <div
     class="flex items-center gap-[9px] pr-3 text-[12.5px] text-muted hover:bg-hover"
     :class="first ? '' : 'border-t border-default'"
+    @contextmenu="workMenu.tool($event, [tool])"
   >
     <button
       type="button"

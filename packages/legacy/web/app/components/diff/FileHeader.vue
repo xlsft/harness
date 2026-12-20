@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workMenu } from '~/composables/files/useWorkMenu'
 import { computed, ref } from 'vue'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { diff, type DiffGroup } from '~/lib/files/diff'
@@ -56,7 +57,10 @@ const statusColor = computed<string>(() => {
 </script>
 
 <template>
-  <div class="sticky top-0 z-10 flex items-center gap-2 border-b border-default bg-surface py-[3px] pr-1.5 pl-2 text-[12px] text-toned">
+  <div
+    class="sticky top-0 z-10 flex items-center gap-2 border-b border-default bg-surface py-[3px] pr-1.5 pl-2 text-[12px] text-toned"
+    @contextmenu="workMenu.patch($event, group.path, hunks)"
+  >
     <button
       type="button"
       class="flex min-w-0 flex-1 items-center gap-2 text-left"

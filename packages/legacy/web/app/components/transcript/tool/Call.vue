@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workMenu } from '~/composables/files/useWorkMenu'
 import TranscriptToolDescription from './Description.vue'
 import { useToolCall } from '~/composables/transcript/useToolCall'
 import { imageSrc } from '~/lib/session/objects'
@@ -24,6 +25,7 @@ const { open: openImage } = useImageViewer()
     v-if="kind === 'agent'"
     :tool="tool"
     :session-id="sessionId"
+    @contextmenu="workMenu.tool($event, [tool])"
   />
 
   <DiffView
@@ -32,6 +34,7 @@ const { open: openImage } = useImageViewer()
     :hunks="patchOf(tool)"
     :verb="tool.name === 'Write' ? 'Write' : 'Edit'"
     capped
+    @contextmenu="workMenu.tool($event, [tool])"
   />
 
   <!-- Headless with nothing to show renders nothing, so the group drops the empty body and its border. -->
@@ -43,6 +46,7 @@ const { open: openImage } = useImageViewer()
       'border-bad': !headless && isBash && failed,
       'border-l-2 border-l-bad': !headless && !isBash && failed
     }"
+    @contextmenu="workMenu.tool($event, [tool])"
   >
     <div
       v-if="!headless"

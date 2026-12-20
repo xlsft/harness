@@ -6,10 +6,12 @@ import { useLinkActions } from '~/composables/platform/useLinkActions'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { useImageActions } from '~/composables/transcript/useImageActions'
 import * as Context from '~/lib/context'
+import { useWorkMenu } from '~/composables/files/useWorkMenu'
 import { useEditActions } from '~/composables/platform/useEditActions'
 
 const props = defineProps<{ root?: HTMLElement | null, inline?: boolean, session?: SessionMeta, bottom?: () => void }>()
 const toast = useToast()
+const work = useWorkMenu()
 const edit = useEditActions()
 const copy = useCopyText()
 const linkActions = useLinkActions()
@@ -70,6 +72,8 @@ const methods = {
     if (props.root && !image && !link && !target.closest('button, input, textarea, [contenteditable]')) {
       const code = target.closest<HTMLElement>('pre, code')
       if (code) {
+        const file = code.tagName === 'CODE' && !code.closest('pre') && code.textContent?.trim().match(/^((?:\.{0,2}\/|[\w.-]+\/)[^\s:]+\.\w+)(?::(\d+))?$/)
+        if (file) items.push(...work.file(file[1]!, Number(file[2] ?? 0)))
         const block = code.cloneNode(true) as Element
         for (const number of block.querySelectorAll('.select-none')) number.remove()
         const text = block.textContent
@@ -79,6 +83,11 @@ const methods = {
         const text = target.closest<HTMLElement>('p, li, td, th, h1, h2, h3, h4, h5, h6, .select-text')?.innerText
         if (text) items.push({ label: tt('Copy text'), icon: 'clipboard', run: () => copy(text, tt('Copied')) })
       }
+    }
+    if (!field && !image && !link) {
+      const { items: actions, tools } = work.resolve(event, text)
+      if (tools && conversation) actions.push(conversation.toggle())
+      if (actions.length) items.push(...actions)
     }
     if (commands && text && conversation) items.push({ label: tt('Message actions'), icon: 'more', divider: true, children: commands })
     else if (commands) items.push(...commands)

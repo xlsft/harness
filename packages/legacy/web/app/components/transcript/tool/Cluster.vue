@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workMenu } from '~/composables/files/useWorkMenu'
 import TranscriptToolDescription from './Description.vue'
 // Tool calls in a row (one or more), with what the model said between them, folded into one line: the current action and
 // the time while it runs, what was done once it is over. Open, a list: a row per call (expands into its card) and a
@@ -63,7 +64,10 @@ const time = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
+  <div
+    class="flex flex-col gap-2"
+    @contextmenu="workMenu.tool($event, tools)"
+  >
     <div class="flex min-w-0 items-center gap-3">
       <button
         type="button"
