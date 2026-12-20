@@ -13,6 +13,7 @@ import { identity, type Connection } from "./identity.ts";
 import { commands, translate } from "./locale.ts";
 import { media } from "./media.ts";
 import { protect, render, rich } from "./render.ts";
+import { signInWidget } from "./signin.ts";
 import { runTurn, listSkills } from "./runtime.ts";
 import { openThread } from "./session.ts";
 import type { Bot, Telegram } from "./telegram.ts";
@@ -107,8 +108,16 @@ const methods = {
       if (!auth) {
         if (!direct) return await goPrivate();
         const url = identity.start(app, sender, m);
+        const keyboard = { inline_keyboard: [[{ text: t("signIn"), url }]] };
         try {
-          return await say(t("signIn"), { inline_keyboard: [[{ text: t("signIn"), url }]] });
+          await bot.call("sendWidget", { ...target, html: signInWidget(m.from?.language_code), reply_markup: keyboard });
+          return;
+        } catch (error) {
+          // Older Bot API servers may reject the widget. Never resend on uncertain delivery.
+          if (!(error instanceof ApiError) || (error.upstreamStatus !== 400 && error.upstreamStatus !== 404)) throw error;
+        }
+        try {
+          return await say(t("signInHint"), keyboard);
         } catch (error) {
           if (!(error instanceof ApiError) || error.upstreamStatus !== 400) throw error;
           // Private intranet URLs can be usable in the browser even when Telegram disallows them on buttons.

@@ -4,6 +4,7 @@ import { ApiError } from "../src/lib/errors.ts";
 import { connections } from "../src/apps/connections.ts";
 import { identity } from "../src/apps/identity.ts";
 import { actions, fitsWidget, rich, splitAnswer } from "../src/apps/render.ts";
+import { signInWidget } from "../src/apps/signin.ts";
 import { Bot } from "../src/apps/telegram.ts";
 import { receive } from "../src/apps/updates.ts";
 import { openThread } from "../src/apps/session.ts";
@@ -14,6 +15,10 @@ import { authenticateAccessToken } from "../src/services/devices.ts";
 import { anthropicThinkingText } from "./fixtures/upstream.ts";
 import { MockUpstream } from "./helpers/mock-upstream.ts";
 import { adminApi, deviceLogin, startTestServer } from "./helpers/server.ts";
+
+test.each(["en", "ru", "zh"])("sign-in widget fits Telegram limits in %s", (locale) => {
+  expect(fitsWidget(signInWidget(locale))).toBe(true);
+});
 
 afterEach(async () => {
   await connections.stop();
@@ -60,7 +65,20 @@ test("webhook takeover needs confirmation, binding needs the original sender and
     const loopback = new URL(origin);
     loopback.hostname = "localhost";
     config().publicUrl = loopback.origin;
-    const button = new URL(identity.start(app, "7", init));
+    const message = { ...init, message_thread_id: 33, from: { id: 7, language_code: "ru" }, text: "/start" };
+    const bot = new Bot(token, true);
+    await receive(app, bot, { update_id: 101, message }, AbortSignal.timeout(5000));
+    await vi.waitFor(() => expect(calls).toContain("sendWidget"));
+    const card = stub.mock.calls.find(([method]) => method === "sendWidget")![1];
+    expect(card).toMatchObject({
+      chat_id: 7,
+      message_thread_id: 33,
+      html: signInWidget("ru"),
+      reply_markup: { inline_keyboard: [[{ text: "Войти в Harness", url: expect.any(String) }]] },
+    });
+    if (!card || card instanceof FormData) throw new Error("Expected widget fields");
+    expect(card.html).not.toContain("/device");
+    const button = new URL((card.reply_markup as { inline_keyboard: { url: string }[][] }).inline_keyboard[0]![0]!.url);
     expect(button.hostname).toBe("127.0.0.1");
     const redirect = await fetch(button, { redirect: "manual" });
     expect(redirect.status).toBe(303);
@@ -74,7 +92,7 @@ test("webhook takeover needs confirmation, binding needs the original sender and
     const key = (await response.text()).match(/start=([a-f0-9]+)/)?.[1]!;
     expect(key).toBeTruthy();
     expect(await identity.finish(app, "8", key)).toBeUndefined();
-    expect(await identity.finish(app, "7", key)).toEqual(init);
+    expect(await identity.finish(app, "7", key)).toEqual(message);
     expect(await identity.finish(app, "7", key)).toBeUndefined();
     expect((await identity.resolve(app, "7"))?.principal.user.id).toBe(p.user.id);
     await expect(identity.resolve({ ...app, userIds: ["other"] }, "7")).rejects.toMatchObject({ type: "permission" });
@@ -96,6 +114,18 @@ test("webhook takeover needs confirmation, binding needs the original sender and
     const original = (await identity.resolve(app, "7"))!.link;
     await identity.logout(app, "7");
     expect(await identity.resolve(app, "7")).toBeUndefined();
+    stub.mockRejectedValueOnce(new ApiError("upstream", "Unknown method", { upstreamStatus: 404 }));
+    await receive(app, bot, { update_id: 102, message }, AbortSignal.timeout(5000));
+    await vi.waitFor(() =>
+      expect(stub).toHaveBeenCalledWith(
+        "sendMessage",
+        expect.objectContaining({
+          text: expect.stringContaining("вернитесь в Telegram"),
+          protect_content: true,
+          reply_markup: { inline_keyboard: [[{ text: "Войти в Harness", url: expect.stringContaining("/device") }]] },
+        }),
+      ),
+    );
     await identity.bind(app.id, "7", p.user.id);
     expect((await identity.resolve(app, "7"))!.link.id).toBe(original.id);
     await identity.forget(app, "7");
