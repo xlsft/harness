@@ -72,15 +72,18 @@ func (ChatMode) EnumDescriptor() ([]byte, []int) {
 }
 
 type ChatApp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Username      string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
-	UserIds       []string               `protobuf:"bytes,3,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
-	Mode          ChatMode               `protobuf:"varint,4,opt,name=mode,proto3,enum=harness.apps.v1.ChatMode" json:"mode,omitempty"`
-	Cloud         bool                   `protobuf:"varint,5,opt,name=cloud,proto3" json:"cloud,omitempty"`
-	GroupIds      []string               `protobuf:"bytes,6,rep,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Username string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	UserIds  []string               `protobuf:"bytes,3,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	Mode     ChatMode               `protobuf:"varint,4,opt,name=mode,proto3,enum=harness.apps.v1.ChatMode" json:"mode,omitempty"`
+	Cloud    bool                   `protobuf:"varint,5,opt,name=cloud,proto3" json:"cloud,omitempty"`
+	// Telegram chat IDs restrict where the bot can reply.
+	GroupIds []string `protobuf:"bytes,6,rep,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
+	// Harness directory groups grant access alongside individual accounts.
+	DirectoryGroupIds []string `protobuf:"bytes,7,rep,name=directory_group_ids,json=directoryGroupIds,proto3" json:"directory_group_ids,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ChatApp) Reset() {
@@ -151,6 +154,13 @@ func (x *ChatApp) GetCloud() bool {
 func (x *ChatApp) GetGroupIds() []string {
 	if x != nil {
 		return x.GroupIds
+	}
+	return nil
+}
+
+func (x *ChatApp) GetDirectoryGroupIds() []string {
+	if x != nil {
+		return x.DirectoryGroupIds
 	}
 	return nil
 }
@@ -254,13 +264,18 @@ func (x *ListAppsResponse) GetWebhookConflict() bool {
 type ConnectTelegramRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Token string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
-	// Empty allows every authenticated account on this server.
+	// Empty user and directory group lists allow every authenticated account.
 	UserIds        []string `protobuf:"bytes,2,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
 	Cloud          bool     `protobuf:"varint,3,opt,name=cloud,proto3" json:"cloud,omitempty"`
 	ReplaceWebhook bool     `protobuf:"varint,4,opt,name=replace_webhook,json=replaceWebhook,proto3" json:"replace_webhook,omitempty"`
-	GroupIds       []string `protobuf:"bytes,5,rep,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Telegram chat IDs, independent of the Harness access list.
+	GroupIds          []string `protobuf:"bytes,5,rep,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
+	DirectoryGroupIds []string `protobuf:"bytes,6,rep,name=directory_group_ids,json=directoryGroupIds,proto3" json:"directory_group_ids,omitempty"`
+	// Write-only Telegram application credentials for this local bot instance.
+	ApiId         string `protobuf:"bytes,7,opt,name=api_id,json=apiId,proto3" json:"api_id,omitempty"`
+	ApiHash       string `protobuf:"bytes,8,opt,name=api_hash,json=apiHash,proto3" json:"api_hash,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConnectTelegramRequest) Reset() {
@@ -328,6 +343,80 @@ func (x *ConnectTelegramRequest) GetGroupIds() []string {
 	return nil
 }
 
+func (x *ConnectTelegramRequest) GetDirectoryGroupIds() []string {
+	if x != nil {
+		return x.DirectoryGroupIds
+	}
+	return nil
+}
+
+func (x *ConnectTelegramRequest) GetApiId() string {
+	if x != nil {
+		return x.ApiId
+	}
+	return ""
+}
+
+func (x *ConnectTelegramRequest) GetApiHash() string {
+	if x != nil {
+		return x.ApiHash
+	}
+	return ""
+}
+
+type UpdateTelegramRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Replace access lists and transport settings. Blank secrets keep the saved values.
+	Settings      *ConnectTelegramRequest `protobuf:"bytes,2,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTelegramRequest) Reset() {
+	*x = UpdateTelegramRequest{}
+	mi := &file_harness_apps_v1_apps_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTelegramRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTelegramRequest) ProtoMessage() {}
+
+func (x *UpdateTelegramRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_apps_v1_apps_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTelegramRequest.ProtoReflect.Descriptor instead.
+func (*UpdateTelegramRequest) Descriptor() ([]byte, []int) {
+	return file_harness_apps_v1_apps_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *UpdateTelegramRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateTelegramRequest) GetSettings() *ConnectTelegramRequest {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
 type DisconnectAppRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -337,7 +426,7 @@ type DisconnectAppRequest struct {
 
 func (x *DisconnectAppRequest) Reset() {
 	*x = DisconnectAppRequest{}
-	mi := &file_harness_apps_v1_apps_proto_msgTypes[4]
+	mi := &file_harness_apps_v1_apps_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -349,7 +438,7 @@ func (x *DisconnectAppRequest) String() string {
 func (*DisconnectAppRequest) ProtoMessage() {}
 
 func (x *DisconnectAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_apps_v1_apps_proto_msgTypes[4]
+	mi := &file_harness_apps_v1_apps_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -362,7 +451,7 @@ func (x *DisconnectAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisconnectAppRequest.ProtoReflect.Descriptor instead.
 func (*DisconnectAppRequest) Descriptor() ([]byte, []int) {
-	return file_harness_apps_v1_apps_proto_rawDescGZIP(), []int{4}
+	return file_harness_apps_v1_apps_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *DisconnectAppRequest) GetId() string {
@@ -381,7 +470,7 @@ type SetLanguageRequest struct {
 
 func (x *SetLanguageRequest) Reset() {
 	*x = SetLanguageRequest{}
-	mi := &file_harness_apps_v1_apps_proto_msgTypes[5]
+	mi := &file_harness_apps_v1_apps_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -393,7 +482,7 @@ func (x *SetLanguageRequest) String() string {
 func (*SetLanguageRequest) ProtoMessage() {}
 
 func (x *SetLanguageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_apps_v1_apps_proto_msgTypes[5]
+	mi := &file_harness_apps_v1_apps_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -406,7 +495,7 @@ func (x *SetLanguageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetLanguageRequest.ProtoReflect.Descriptor instead.
 func (*SetLanguageRequest) Descriptor() ([]byte, []int) {
-	return file_harness_apps_v1_apps_proto_rawDescGZIP(), []int{5}
+	return file_harness_apps_v1_apps_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SetLanguageRequest) GetLocale() string {
@@ -424,7 +513,7 @@ type SetLanguageResponse struct {
 
 func (x *SetLanguageResponse) Reset() {
 	*x = SetLanguageResponse{}
-	mi := &file_harness_apps_v1_apps_proto_msgTypes[6]
+	mi := &file_harness_apps_v1_apps_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -436,7 +525,7 @@ func (x *SetLanguageResponse) String() string {
 func (*SetLanguageResponse) ProtoMessage() {}
 
 func (x *SetLanguageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_apps_v1_apps_proto_msgTypes[6]
+	mi := &file_harness_apps_v1_apps_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -449,32 +538,39 @@ func (x *SetLanguageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetLanguageResponse.ProtoReflect.Descriptor instead.
 func (*SetLanguageResponse) Descriptor() ([]byte, []int) {
-	return file_harness_apps_v1_apps_proto_rawDescGZIP(), []int{6}
+	return file_harness_apps_v1_apps_proto_rawDescGZIP(), []int{7}
 }
 
 var File_harness_apps_v1_apps_proto protoreflect.FileDescriptor
 
 const file_harness_apps_v1_apps_proto_rawDesc = "" +
 	"\n" +
-	"\x1aharness/apps/v1/apps.proto\x12\x0fharness.apps.v1\"\xb2\x01\n" +
+	"\x1aharness/apps/v1/apps.proto\x12\x0fharness.apps.v1\"\xe2\x01\n" +
 	"\aChatApp\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x19\n" +
 	"\buser_ids\x18\x03 \x03(\tR\auserIds\x12-\n" +
 	"\x04mode\x18\x04 \x01(\x0e2\x19.harness.apps.v1.ChatModeR\x04mode\x12\x14\n" +
 	"\x05cloud\x18\x05 \x01(\bR\x05cloud\x12\x1b\n" +
-	"\tgroup_ids\x18\x06 \x03(\tR\bgroupIds\"\x11\n" +
+	"\tgroup_ids\x18\x06 \x03(\tR\bgroupIds\x12.\n" +
+	"\x13directory_group_ids\x18\a \x03(\tR\x11directoryGroupIds\"\x11\n" +
 	"\x0fListAppsRequest\"\x94\x01\n" +
 	"\x10ListAppsResponse\x12,\n" +
 	"\x04apps\x18\x01 \x03(\v2\x18.harness.apps.v1.ChatAppR\x04apps\x12'\n" +
 	"\x0flocal_available\x18\x02 \x01(\bR\x0elocalAvailable\x12)\n" +
-	"\x10webhook_conflict\x18\x03 \x01(\bR\x0fwebhookConflict\"\xa5\x01\n" +
+	"\x10webhook_conflict\x18\x03 \x01(\bR\x0fwebhookConflict\"\x87\x02\n" +
 	"\x16ConnectTelegramRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x19\n" +
 	"\buser_ids\x18\x02 \x03(\tR\auserIds\x12\x14\n" +
 	"\x05cloud\x18\x03 \x01(\bR\x05cloud\x12'\n" +
 	"\x0freplace_webhook\x18\x04 \x01(\bR\x0ereplaceWebhook\x12\x1b\n" +
-	"\tgroup_ids\x18\x05 \x03(\tR\bgroupIds\"&\n" +
+	"\tgroup_ids\x18\x05 \x03(\tR\bgroupIds\x12.\n" +
+	"\x13directory_group_ids\x18\x06 \x03(\tR\x11directoryGroupIds\x12\x15\n" +
+	"\x06api_id\x18\a \x01(\tR\x05apiId\x12\x19\n" +
+	"\bapi_hash\x18\b \x01(\tR\aapiHash\"l\n" +
+	"\x15UpdateTelegramRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12C\n" +
+	"\bsettings\x18\x02 \x01(\v2'.harness.apps.v1.ConnectTelegramRequestR\bsettings\"&\n" +
 	"\x14DisconnectAppRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\",\n" +
 	"\x12SetLanguageRequest\x12\x16\n" +
@@ -483,11 +579,12 @@ const file_harness_apps_v1_apps_proto_rawDesc = "" +
 	"\bChatMode\x12\x19\n" +
 	"\x15CHAT_MODE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13CHAT_MODE_READ_ONLY\x10\x01\x12\x18\n" +
-	"\x14CHAT_MODE_READ_WRITE\x10\x022\xf5\x02\n" +
+	"\x14CHAT_MODE_READ_WRITE\x10\x022\xd2\x03\n" +
 	"\x0eChatAppService\x12X\n" +
 	"\vSetLanguage\x12#.harness.apps.v1.SetLanguageRequest\x1a$.harness.apps.v1.SetLanguageResponse\x12O\n" +
 	"\bListApps\x12 .harness.apps.v1.ListAppsRequest\x1a!.harness.apps.v1.ListAppsResponse\x12]\n" +
-	"\x0fConnectTelegram\x12'.harness.apps.v1.ConnectTelegramRequest\x1a!.harness.apps.v1.ListAppsResponse\x12Y\n" +
+	"\x0fConnectTelegram\x12'.harness.apps.v1.ConnectTelegramRequest\x1a!.harness.apps.v1.ListAppsResponse\x12[\n" +
+	"\x0eUpdateTelegram\x12&.harness.apps.v1.UpdateTelegramRequest\x1a!.harness.apps.v1.ListAppsResponse\x12Y\n" +
 	"\rDisconnectApp\x12%.harness.apps.v1.DisconnectAppRequest\x1a!.harness.apps.v1.ListAppsResponseB\xc3\x01\n" +
 	"\x13com.harness.apps.v1B\tAppsProtoP\x01ZCgithub.com/xlsft/harness/packages/client/gen/harness/apps/v1;appsv1\xa2\x02\x03HAX\xaa\x02\x0fHarness.Apps.V1\xca\x02\x0fHarness\\Apps\\V1\xe2\x02\x1bHarness\\Apps\\V1\\GPBMetadata\xea\x02\x11Harness::Apps::V1b\x06proto3"
 
@@ -504,33 +601,37 @@ func file_harness_apps_v1_apps_proto_rawDescGZIP() []byte {
 }
 
 var file_harness_apps_v1_apps_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_harness_apps_v1_apps_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_harness_apps_v1_apps_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_harness_apps_v1_apps_proto_goTypes = []any{
 	(ChatMode)(0),                  // 0: harness.apps.v1.ChatMode
 	(*ChatApp)(nil),                // 1: harness.apps.v1.ChatApp
 	(*ListAppsRequest)(nil),        // 2: harness.apps.v1.ListAppsRequest
 	(*ListAppsResponse)(nil),       // 3: harness.apps.v1.ListAppsResponse
 	(*ConnectTelegramRequest)(nil), // 4: harness.apps.v1.ConnectTelegramRequest
-	(*DisconnectAppRequest)(nil),   // 5: harness.apps.v1.DisconnectAppRequest
-	(*SetLanguageRequest)(nil),     // 6: harness.apps.v1.SetLanguageRequest
-	(*SetLanguageResponse)(nil),    // 7: harness.apps.v1.SetLanguageResponse
+	(*UpdateTelegramRequest)(nil),  // 5: harness.apps.v1.UpdateTelegramRequest
+	(*DisconnectAppRequest)(nil),   // 6: harness.apps.v1.DisconnectAppRequest
+	(*SetLanguageRequest)(nil),     // 7: harness.apps.v1.SetLanguageRequest
+	(*SetLanguageResponse)(nil),    // 8: harness.apps.v1.SetLanguageResponse
 }
 var file_harness_apps_v1_apps_proto_depIdxs = []int32{
 	0, // 0: harness.apps.v1.ChatApp.mode:type_name -> harness.apps.v1.ChatMode
 	1, // 1: harness.apps.v1.ListAppsResponse.apps:type_name -> harness.apps.v1.ChatApp
-	6, // 2: harness.apps.v1.ChatAppService.SetLanguage:input_type -> harness.apps.v1.SetLanguageRequest
-	2, // 3: harness.apps.v1.ChatAppService.ListApps:input_type -> harness.apps.v1.ListAppsRequest
-	4, // 4: harness.apps.v1.ChatAppService.ConnectTelegram:input_type -> harness.apps.v1.ConnectTelegramRequest
-	5, // 5: harness.apps.v1.ChatAppService.DisconnectApp:input_type -> harness.apps.v1.DisconnectAppRequest
-	7, // 6: harness.apps.v1.ChatAppService.SetLanguage:output_type -> harness.apps.v1.SetLanguageResponse
-	3, // 7: harness.apps.v1.ChatAppService.ListApps:output_type -> harness.apps.v1.ListAppsResponse
-	3, // 8: harness.apps.v1.ChatAppService.ConnectTelegram:output_type -> harness.apps.v1.ListAppsResponse
-	3, // 9: harness.apps.v1.ChatAppService.DisconnectApp:output_type -> harness.apps.v1.ListAppsResponse
-	6, // [6:10] is the sub-list for method output_type
-	2, // [2:6] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	4, // 2: harness.apps.v1.UpdateTelegramRequest.settings:type_name -> harness.apps.v1.ConnectTelegramRequest
+	7, // 3: harness.apps.v1.ChatAppService.SetLanguage:input_type -> harness.apps.v1.SetLanguageRequest
+	2, // 4: harness.apps.v1.ChatAppService.ListApps:input_type -> harness.apps.v1.ListAppsRequest
+	4, // 5: harness.apps.v1.ChatAppService.ConnectTelegram:input_type -> harness.apps.v1.ConnectTelegramRequest
+	5, // 6: harness.apps.v1.ChatAppService.UpdateTelegram:input_type -> harness.apps.v1.UpdateTelegramRequest
+	6, // 7: harness.apps.v1.ChatAppService.DisconnectApp:input_type -> harness.apps.v1.DisconnectAppRequest
+	8, // 8: harness.apps.v1.ChatAppService.SetLanguage:output_type -> harness.apps.v1.SetLanguageResponse
+	3, // 9: harness.apps.v1.ChatAppService.ListApps:output_type -> harness.apps.v1.ListAppsResponse
+	3, // 10: harness.apps.v1.ChatAppService.ConnectTelegram:output_type -> harness.apps.v1.ListAppsResponse
+	3, // 11: harness.apps.v1.ChatAppService.UpdateTelegram:output_type -> harness.apps.v1.ListAppsResponse
+	3, // 12: harness.apps.v1.ChatAppService.DisconnectApp:output_type -> harness.apps.v1.ListAppsResponse
+	8, // [8:13] is the sub-list for method output_type
+	3, // [3:8] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_harness_apps_v1_apps_proto_init() }
@@ -544,7 +645,7 @@ func file_harness_apps_v1_apps_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_apps_v1_apps_proto_rawDesc), len(file_harness_apps_v1_apps_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

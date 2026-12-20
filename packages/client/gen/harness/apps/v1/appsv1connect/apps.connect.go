@@ -41,6 +41,9 @@ const (
 	// ChatAppServiceConnectTelegramProcedure is the fully-qualified name of the ChatAppService's
 	// ConnectTelegram RPC.
 	ChatAppServiceConnectTelegramProcedure = "/harness.apps.v1.ChatAppService/ConnectTelegram"
+	// ChatAppServiceUpdateTelegramProcedure is the fully-qualified name of the ChatAppService's
+	// UpdateTelegram RPC.
+	ChatAppServiceUpdateTelegramProcedure = "/harness.apps.v1.ChatAppService/UpdateTelegram"
 	// ChatAppServiceDisconnectAppProcedure is the fully-qualified name of the ChatAppService's
 	// DisconnectApp RPC.
 	ChatAppServiceDisconnectAppProcedure = "/harness.apps.v1.ChatAppService/DisconnectApp"
@@ -51,6 +54,7 @@ type ChatAppServiceClient interface {
 	SetLanguage(context.Context, *connect.Request[v1.SetLanguageRequest]) (*connect.Response[v1.SetLanguageResponse], error)
 	ListApps(context.Context, *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error)
 	ConnectTelegram(context.Context, *connect.Request[v1.ConnectTelegramRequest]) (*connect.Response[v1.ListAppsResponse], error)
+	UpdateTelegram(context.Context, *connect.Request[v1.UpdateTelegramRequest]) (*connect.Response[v1.ListAppsResponse], error)
 	DisconnectApp(context.Context, *connect.Request[v1.DisconnectAppRequest]) (*connect.Response[v1.ListAppsResponse], error)
 }
 
@@ -83,6 +87,12 @@ func NewChatAppServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(chatAppServiceMethods.ByName("ConnectTelegram")),
 			connect.WithClientOptions(opts...),
 		),
+		updateTelegram: connect.NewClient[v1.UpdateTelegramRequest, v1.ListAppsResponse](
+			httpClient,
+			baseURL+ChatAppServiceUpdateTelegramProcedure,
+			connect.WithSchema(chatAppServiceMethods.ByName("UpdateTelegram")),
+			connect.WithClientOptions(opts...),
+		),
 		disconnectApp: connect.NewClient[v1.DisconnectAppRequest, v1.ListAppsResponse](
 			httpClient,
 			baseURL+ChatAppServiceDisconnectAppProcedure,
@@ -97,6 +107,7 @@ type chatAppServiceClient struct {
 	setLanguage     *connect.Client[v1.SetLanguageRequest, v1.SetLanguageResponse]
 	listApps        *connect.Client[v1.ListAppsRequest, v1.ListAppsResponse]
 	connectTelegram *connect.Client[v1.ConnectTelegramRequest, v1.ListAppsResponse]
+	updateTelegram  *connect.Client[v1.UpdateTelegramRequest, v1.ListAppsResponse]
 	disconnectApp   *connect.Client[v1.DisconnectAppRequest, v1.ListAppsResponse]
 }
 
@@ -115,6 +126,11 @@ func (c *chatAppServiceClient) ConnectTelegram(ctx context.Context, req *connect
 	return c.connectTelegram.CallUnary(ctx, req)
 }
 
+// UpdateTelegram calls harness.apps.v1.ChatAppService.UpdateTelegram.
+func (c *chatAppServiceClient) UpdateTelegram(ctx context.Context, req *connect.Request[v1.UpdateTelegramRequest]) (*connect.Response[v1.ListAppsResponse], error) {
+	return c.updateTelegram.CallUnary(ctx, req)
+}
+
 // DisconnectApp calls harness.apps.v1.ChatAppService.DisconnectApp.
 func (c *chatAppServiceClient) DisconnectApp(ctx context.Context, req *connect.Request[v1.DisconnectAppRequest]) (*connect.Response[v1.ListAppsResponse], error) {
 	return c.disconnectApp.CallUnary(ctx, req)
@@ -125,6 +141,7 @@ type ChatAppServiceHandler interface {
 	SetLanguage(context.Context, *connect.Request[v1.SetLanguageRequest]) (*connect.Response[v1.SetLanguageResponse], error)
 	ListApps(context.Context, *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error)
 	ConnectTelegram(context.Context, *connect.Request[v1.ConnectTelegramRequest]) (*connect.Response[v1.ListAppsResponse], error)
+	UpdateTelegram(context.Context, *connect.Request[v1.UpdateTelegramRequest]) (*connect.Response[v1.ListAppsResponse], error)
 	DisconnectApp(context.Context, *connect.Request[v1.DisconnectAppRequest]) (*connect.Response[v1.ListAppsResponse], error)
 }
 
@@ -153,6 +170,12 @@ func NewChatAppServiceHandler(svc ChatAppServiceHandler, opts ...connect.Handler
 		connect.WithSchema(chatAppServiceMethods.ByName("ConnectTelegram")),
 		connect.WithHandlerOptions(opts...),
 	)
+	chatAppServiceUpdateTelegramHandler := connect.NewUnaryHandler(
+		ChatAppServiceUpdateTelegramProcedure,
+		svc.UpdateTelegram,
+		connect.WithSchema(chatAppServiceMethods.ByName("UpdateTelegram")),
+		connect.WithHandlerOptions(opts...),
+	)
 	chatAppServiceDisconnectAppHandler := connect.NewUnaryHandler(
 		ChatAppServiceDisconnectAppProcedure,
 		svc.DisconnectApp,
@@ -167,6 +190,8 @@ func NewChatAppServiceHandler(svc ChatAppServiceHandler, opts ...connect.Handler
 			chatAppServiceListAppsHandler.ServeHTTP(w, r)
 		case ChatAppServiceConnectTelegramProcedure:
 			chatAppServiceConnectTelegramHandler.ServeHTTP(w, r)
+		case ChatAppServiceUpdateTelegramProcedure:
+			chatAppServiceUpdateTelegramHandler.ServeHTTP(w, r)
 		case ChatAppServiceDisconnectAppProcedure:
 			chatAppServiceDisconnectAppHandler.ServeHTTP(w, r)
 		default:
@@ -188,6 +213,10 @@ func (UnimplementedChatAppServiceHandler) ListApps(context.Context, *connect.Req
 
 func (UnimplementedChatAppServiceHandler) ConnectTelegram(context.Context, *connect.Request[v1.ConnectTelegramRequest]) (*connect.Response[v1.ListAppsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.apps.v1.ChatAppService.ConnectTelegram is not implemented"))
+}
+
+func (UnimplementedChatAppServiceHandler) UpdateTelegram(context.Context, *connect.Request[v1.UpdateTelegramRequest]) (*connect.Response[v1.ListAppsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.apps.v1.ChatAppService.UpdateTelegram is not implemented"))
 }
 
 func (UnimplementedChatAppServiceHandler) DisconnectApp(context.Context, *connect.Request[v1.DisconnectAppRequest]) (*connect.Response[v1.ListAppsResponse], error) {

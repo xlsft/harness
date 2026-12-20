@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/apps/v1/apps.proto.
  */
 export const file_harness_apps_v1_apps: GenFile = /*@__PURE__*/
-  fileDesc("ChpoYXJuZXNzL2FwcHMvdjEvYXBwcy5wcm90bxIPaGFybmVzcy5hcHBzLnYxIoQBCgdDaGF0QXBwEgoKAmlkGAEgASgJEhAKCHVzZXJuYW1lGAIgASgJEhAKCHVzZXJfaWRzGAMgAygJEicKBG1vZGUYBCABKA4yGS5oYXJuZXNzLmFwcHMudjEuQ2hhdE1vZGUSDQoFY2xvdWQYBSABKAgSEQoJZ3JvdXBfaWRzGAYgAygJIhEKD0xpc3RBcHBzUmVxdWVzdCJtChBMaXN0QXBwc1Jlc3BvbnNlEiYKBGFwcHMYASADKAsyGC5oYXJuZXNzLmFwcHMudjEuQ2hhdEFwcBIXCg9sb2NhbF9hdmFpbGFibGUYAiABKAgSGAoQd2ViaG9va19jb25mbGljdBgDIAEoCCJ0ChZDb25uZWN0VGVsZWdyYW1SZXF1ZXN0Eg0KBXRva2VuGAEgASgJEhAKCHVzZXJfaWRzGAIgAygJEg0KBWNsb3VkGAMgASgIEhcKD3JlcGxhY2Vfd2ViaG9vaxgEIAEoCBIRCglncm91cF9pZHMYBSADKAkiIgoURGlzY29ubmVjdEFwcFJlcXVlc3QSCgoCaWQYASABKAkiJAoSU2V0TGFuZ3VhZ2VSZXF1ZXN0Eg4KBmxvY2FsZRgBIAEoCSIVChNTZXRMYW5ndWFnZVJlc3BvbnNlKlgKCENoYXRNb2RlEhkKFUNIQVRfTU9ERV9VTlNQRUNJRklFRBAAEhcKE0NIQVRfTU9ERV9SRUFEX09OTFkQARIYChRDSEFUX01PREVfUkVBRF9XUklURRACMvUCCg5DaGF0QXBwU2VydmljZRJYCgtTZXRMYW5ndWFnZRIjLmhhcm5lc3MuYXBwcy52MS5TZXRMYW5ndWFnZVJlcXVlc3QaJC5oYXJuZXNzLmFwcHMudjEuU2V0TGFuZ3VhZ2VSZXNwb25zZRJPCghMaXN0QXBwcxIgLmhhcm5lc3MuYXBwcy52MS5MaXN0QXBwc1JlcXVlc3QaIS5oYXJuZXNzLmFwcHMudjEuTGlzdEFwcHNSZXNwb25zZRJdCg9Db25uZWN0VGVsZWdyYW0SJy5oYXJuZXNzLmFwcHMudjEuQ29ubmVjdFRlbGVncmFtUmVxdWVzdBohLmhhcm5lc3MuYXBwcy52MS5MaXN0QXBwc1Jlc3BvbnNlElkKDURpc2Nvbm5lY3RBcHASJS5oYXJuZXNzLmFwcHMudjEuRGlzY29ubmVjdEFwcFJlcXVlc3QaIS5oYXJuZXNzLmFwcHMudjEuTGlzdEFwcHNSZXNwb25zZULDAQoTY29tLmhhcm5lc3MuYXBwcy52MUIJQXBwc1Byb3RvUAFaQ2dpdGh1Yi5jb20veGxzZnQvaGFybmVzcy9wYWNrYWdlcy9jbGllbnQvZ2VuL2hhcm5lc3MvYXBwcy92MTthcHBzdjGiAgNIQViqAg9IYXJuZXNzLkFwcHMuVjHKAg9IYXJuZXNzXEFwcHNcVjHiAhtIYXJuZXNzXEFwcHNcVjFcR1BCTWV0YWRhdGHqAhFIYXJuZXNzOjpBcHBzOjpWMWIGcHJvdG8z");
+  fileDesc("ChpoYXJuZXNzL2FwcHMvdjEvYXBwcy5wcm90bxIPaGFybmVzcy5hcHBzLnYxIqEBCgdDaGF0QXBwEgoKAmlkGAEgASgJEhAKCHVzZXJuYW1lGAIgASgJEhAKCHVzZXJfaWRzGAMgAygJEicKBG1vZGUYBCABKA4yGS5oYXJuZXNzLmFwcHMudjEuQ2hhdE1vZGUSDQoFY2xvdWQYBSABKAgSEQoJZ3JvdXBfaWRzGAYgAygJEhsKE2RpcmVjdG9yeV9ncm91cF9pZHMYByADKAkiEQoPTGlzdEFwcHNSZXF1ZXN0Im0KEExpc3RBcHBzUmVzcG9uc2USJgoEYXBwcxgBIAMoCzIYLmhhcm5lc3MuYXBwcy52MS5DaGF0QXBwEhcKD2xvY2FsX2F2YWlsYWJsZRgCIAEoCBIYChB3ZWJob29rX2NvbmZsaWN0GAMgASgIIrMBChZDb25uZWN0VGVsZWdyYW1SZXF1ZXN0Eg0KBXRva2VuGAEgASgJEhAKCHVzZXJfaWRzGAIgAygJEg0KBWNsb3VkGAMgASgIEhcKD3JlcGxhY2Vfd2ViaG9vaxgEIAEoCBIRCglncm91cF9pZHMYBSADKAkSGwoTZGlyZWN0b3J5X2dyb3VwX2lkcxgGIAMoCRIOCgZhcGlfaWQYByABKAkSEAoIYXBpX2hhc2gYCCABKAkiXgoVVXBkYXRlVGVsZWdyYW1SZXF1ZXN0EgoKAmlkGAEgASgJEjkKCHNldHRpbmdzGAIgASgLMicuaGFybmVzcy5hcHBzLnYxLkNvbm5lY3RUZWxlZ3JhbVJlcXVlc3QiIgoURGlzY29ubmVjdEFwcFJlcXVlc3QSCgoCaWQYASABKAkiJAoSU2V0TGFuZ3VhZ2VSZXF1ZXN0Eg4KBmxvY2FsZRgBIAEoCSIVChNTZXRMYW5ndWFnZVJlc3BvbnNlKlgKCENoYXRNb2RlEhkKFUNIQVRfTU9ERV9VTlNQRUNJRklFRBAAEhcKE0NIQVRfTU9ERV9SRUFEX09OTFkQARIYChRDSEFUX01PREVfUkVBRF9XUklURRACMtIDCg5DaGF0QXBwU2VydmljZRJYCgtTZXRMYW5ndWFnZRIjLmhhcm5lc3MuYXBwcy52MS5TZXRMYW5ndWFnZVJlcXVlc3QaJC5oYXJuZXNzLmFwcHMudjEuU2V0TGFuZ3VhZ2VSZXNwb25zZRJPCghMaXN0QXBwcxIgLmhhcm5lc3MuYXBwcy52MS5MaXN0QXBwc1JlcXVlc3QaIS5oYXJuZXNzLmFwcHMudjEuTGlzdEFwcHNSZXNwb25zZRJdCg9Db25uZWN0VGVsZWdyYW0SJy5oYXJuZXNzLmFwcHMudjEuQ29ubmVjdFRlbGVncmFtUmVxdWVzdBohLmhhcm5lc3MuYXBwcy52MS5MaXN0QXBwc1Jlc3BvbnNlElsKDlVwZGF0ZVRlbGVncmFtEiYuaGFybmVzcy5hcHBzLnYxLlVwZGF0ZVRlbGVncmFtUmVxdWVzdBohLmhhcm5lc3MuYXBwcy52MS5MaXN0QXBwc1Jlc3BvbnNlElkKDURpc2Nvbm5lY3RBcHASJS5oYXJuZXNzLmFwcHMudjEuRGlzY29ubmVjdEFwcFJlcXVlc3QaIS5oYXJuZXNzLmFwcHMudjEuTGlzdEFwcHNSZXNwb25zZULDAQoTY29tLmhhcm5lc3MuYXBwcy52MUIJQXBwc1Byb3RvUAFaQ2dpdGh1Yi5jb20veGxzZnQvaGFybmVzcy9wYWNrYWdlcy9jbGllbnQvZ2VuL2hhcm5lc3MvYXBwcy92MTthcHBzdjGiAgNIQViqAg9IYXJuZXNzLkFwcHMuVjHKAg9IYXJuZXNzXEFwcHNcVjHiAhtIYXJuZXNzXEFwcHNcVjFcR1BCTWV0YWRhdGHqAhFIYXJuZXNzOjpBcHBzOjpWMWIGcHJvdG8z");
 
 /**
  * @generated from message harness.apps.v1.ChatApp
@@ -42,9 +42,18 @@ export type ChatApp = Message<"harness.apps.v1.ChatApp"> & {
   cloud: boolean;
 
   /**
+   * Telegram chat IDs restrict where the bot can reply.
+   *
    * @generated from field: repeated string group_ids = 6;
    */
   groupIds: string[];
+
+  /**
+   * Harness directory groups grant access alongside individual accounts.
+   *
+   * @generated from field: repeated string directory_group_ids = 7;
+   */
+  directoryGroupIds: string[];
 };
 
 /**
@@ -104,7 +113,7 @@ export type ConnectTelegramRequest = Message<"harness.apps.v1.ConnectTelegramReq
   token: string;
 
   /**
-   * Empty allows every authenticated account on this server.
+   * Empty user and directory group lists allow every authenticated account.
    *
    * @generated from field: repeated string user_ids = 2;
    */
@@ -121,9 +130,28 @@ export type ConnectTelegramRequest = Message<"harness.apps.v1.ConnectTelegramReq
   replaceWebhook: boolean;
 
   /**
+   * Telegram chat IDs, independent of the Harness access list.
+   *
    * @generated from field: repeated string group_ids = 5;
    */
   groupIds: string[];
+
+  /**
+   * @generated from field: repeated string directory_group_ids = 6;
+   */
+  directoryGroupIds: string[];
+
+  /**
+   * Write-only Telegram application credentials for this local bot instance.
+   *
+   * @generated from field: string api_id = 7;
+   */
+  apiId: string;
+
+  /**
+   * @generated from field: string api_hash = 8;
+   */
+  apiHash: string;
 };
 
 /**
@@ -132,6 +160,30 @@ export type ConnectTelegramRequest = Message<"harness.apps.v1.ConnectTelegramReq
  */
 export const ConnectTelegramRequestSchema: GenMessage<ConnectTelegramRequest> = /*@__PURE__*/
   messageDesc(file_harness_apps_v1_apps, 3);
+
+/**
+ * @generated from message harness.apps.v1.UpdateTelegramRequest
+ */
+export type UpdateTelegramRequest = Message<"harness.apps.v1.UpdateTelegramRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Replace access lists and transport settings. Blank secrets keep the saved values.
+   *
+   * @generated from field: harness.apps.v1.ConnectTelegramRequest settings = 2;
+   */
+  settings?: ConnectTelegramRequest | undefined;
+};
+
+/**
+ * Describes the message harness.apps.v1.UpdateTelegramRequest.
+ * Use `create(UpdateTelegramRequestSchema)` to create a new message.
+ */
+export const UpdateTelegramRequestSchema: GenMessage<UpdateTelegramRequest> = /*@__PURE__*/
+  messageDesc(file_harness_apps_v1_apps, 4);
 
 /**
  * @generated from message harness.apps.v1.DisconnectAppRequest
@@ -148,7 +200,7 @@ export type DisconnectAppRequest = Message<"harness.apps.v1.DisconnectAppRequest
  * Use `create(DisconnectAppRequestSchema)` to create a new message.
  */
 export const DisconnectAppRequestSchema: GenMessage<DisconnectAppRequest> = /*@__PURE__*/
-  messageDesc(file_harness_apps_v1_apps, 4);
+  messageDesc(file_harness_apps_v1_apps, 5);
 
 /**
  * @generated from message harness.apps.v1.SetLanguageRequest
@@ -165,7 +217,7 @@ export type SetLanguageRequest = Message<"harness.apps.v1.SetLanguageRequest"> &
  * Use `create(SetLanguageRequestSchema)` to create a new message.
  */
 export const SetLanguageRequestSchema: GenMessage<SetLanguageRequest> = /*@__PURE__*/
-  messageDesc(file_harness_apps_v1_apps, 5);
+  messageDesc(file_harness_apps_v1_apps, 6);
 
 /**
  * @generated from message harness.apps.v1.SetLanguageResponse
@@ -178,7 +230,7 @@ export type SetLanguageResponse = Message<"harness.apps.v1.SetLanguageResponse">
  * Use `create(SetLanguageResponseSchema)` to create a new message.
  */
 export const SetLanguageResponseSchema: GenMessage<SetLanguageResponse> = /*@__PURE__*/
-  messageDesc(file_harness_apps_v1_apps, 6);
+  messageDesc(file_harness_apps_v1_apps, 7);
 
 /**
  * @generated from enum harness.apps.v1.ChatMode
@@ -236,6 +288,14 @@ export const ChatAppService: GenService<{
   connectTelegram: {
     methodKind: "unary";
     input: typeof ConnectTelegramRequestSchema;
+    output: typeof ListAppsResponseSchema;
+  },
+  /**
+   * @generated from rpc harness.apps.v1.ChatAppService.UpdateTelegram
+   */
+  updateTelegram: {
+    methodKind: "unary";
+    input: typeof UpdateTelegramRequestSchema;
     output: typeof ListAppsResponseSchema;
   },
   /**

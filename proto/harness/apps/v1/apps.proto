@@ -7,6 +7,7 @@ service ChatAppService {
   rpc SetLanguage(SetLanguageRequest) returns (SetLanguageResponse);
   rpc ListApps(ListAppsRequest) returns (ListAppsResponse);
   rpc ConnectTelegram(ConnectTelegramRequest) returns (ListAppsResponse);
+  rpc UpdateTelegram(UpdateTelegramRequest) returns (ListAppsResponse);
   rpc DisconnectApp(DisconnectAppRequest) returns (ListAppsResponse);
 }
 
@@ -23,7 +24,10 @@ message ChatApp {
   repeated string user_ids = 3;
   ChatMode mode = 4;
   bool cloud = 5;
+  // Telegram chat IDs restrict where the bot can reply.
   repeated string group_ids = 6;
+  // Harness directory groups grant access alongside individual accounts.
+  repeated string directory_group_ids = 7;
 }
 
 message ListAppsRequest {}
@@ -36,11 +40,22 @@ message ListAppsResponse {
 
 message ConnectTelegramRequest {
   string token = 1;
-  // Empty allows every authenticated account on this server.
+  // Empty user and directory group lists allow every authenticated account.
   repeated string user_ids = 2;
   bool cloud = 3;
   bool replace_webhook = 4;
+  // Telegram chat IDs, independent of the Harness access list.
   repeated string group_ids = 5;
+  repeated string directory_group_ids = 6;
+  // Write-only Telegram application credentials for this local bot instance.
+  string api_id = 7;
+  string api_hash = 8;
+}
+
+message UpdateTelegramRequest {
+  string id = 1;
+  // Replace access lists and transport settings. Blank secrets keep the saved values.
+  ConnectTelegramRequest settings = 2;
 }
 
 message DisconnectAppRequest {
