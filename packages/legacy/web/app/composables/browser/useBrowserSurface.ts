@@ -55,7 +55,9 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
             c.width = bitmap.width
             c.height = bitmap.height
           }
-          c.getContext('2d')?.drawImage(bitmap, 0, 0)
+          const renderer = c.getContext('bitmaprenderer')
+          if (renderer) renderer.transferFromImageBitmap(bitmap)
+          else c.getContext('2d')?.drawImage(bitmap, 0, 0)
         }
         if (frame.value?.width !== f.width || frame.value.height !== f.height) {
           frame.value = { width: f.width, height: f.height }

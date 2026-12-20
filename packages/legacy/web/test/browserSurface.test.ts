@@ -11,7 +11,7 @@ const frame: BrowserFrame = {
   seq: 1, timestamp: 0, mime: 'image/jpeg', data: new Uint8Array()
 }
 
-function surface() {
+function surface(transfer?: (bitmap: ImageBitmap) => void) {
   const connection = new MockBrowserApi().open('one')
   const draw = vi.fn()
   const decode = vi.fn()
@@ -35,7 +35,12 @@ function surface() {
     }
   }))
   const canvas = screen.view.canvas.value!
-  Object.defineProperty(canvas, 'getContext', { value: () => ({ drawImage: draw }) })
+  Object.defineProperty(canvas, 'getContext', {
+    value: (type: string) => {
+      if (type === '2d') return { drawImage: draw }
+      if (type === 'bitmaprenderer' && transfer) return { transferFromImageBitmap: transfer }
+    }
+  })
   vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 320, 240))
   return { connection, draw, decode, resize, ratio, screen, wrapper }
 }
@@ -54,6 +59,19 @@ describe('browser surface', () => {
     expect(canvas.style.cursor).toBe('pointer')
     screen.clear()
     expect(canvas.style.cursor).toBe('')
+    wrapper.unmount()
+  })
+
+  it('transfers the decoded frame directly when the canvas supports bitmap rendering', async () => {
+    const transfer = vi.fn()
+    const { draw, decode, screen, wrapper } = surface(transfer)
+    const bitmap = { width: 640, height: 480, close: vi.fn() }
+    decode.mockResolvedValue(bitmap)
+    screen.render(frame)
+    await flushPromises()
+    expect(transfer).toHaveBeenCalledWith(bitmap)
+    expect(draw).not.toHaveBeenCalled()
+    expect(screen.view.frame.value?.height).toBe(480)
     wrapper.unmount()
   })
 

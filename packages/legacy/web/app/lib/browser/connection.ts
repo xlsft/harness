@@ -65,7 +65,7 @@ export function parseFrame(data: ArrayBuffer | Uint8Array): BrowserFrame | undef
     scrollY: h.scrollY ?? 0,
     timestamp: h.ts ?? 0,
     mime: h.mime ?? 'image/jpeg',
-    data: bytes.slice(4 + n)
+    data: bytes.buffer instanceof ArrayBuffer ? new Uint8Array(bytes.buffer, bytes.byteOffset + 4 + n, bytes.length - 4 - n) : bytes.slice(4 + n)
   }
 }
 
