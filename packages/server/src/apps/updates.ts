@@ -29,13 +29,32 @@ const feedbackBySession = new Map<string, string[]>();
 const CHAT_MAX_PENDING = 8;
 
 const methods = {
-  async message(app: Connection, bot: Bot, m: Telegram.Message, sender: string, key: string, signal: AbortSignal, callback?: string, batch = [m], wakeSession?: string) {
-    const direct = m.chat.type === "private" && !m.guest_query_id;
+  async message(app: Connection, bot: Bot, m: Telegram.Message, sender: string, key: string, signal: AbortSignal, query?: Telegram.Update["callback_query"], batch = [m], wakeSession?: string) {
+    const callback = query?.data;
+     const [action, value, sessionId] = callback?.split(":") ?? [];
+     let acknowledged = false;
+     const acknowledge = async (text?: string) => {
+       if (!query || acknowledged) return;
+       acknowledged = true;
+       try {
+         await bot.call("answerCallbackQuery", { callback_query_id: query.id, text: text?.slice(0, 200) });
+       } catch {
+         // Expired callback acknowledgements must not cancel a valid edit.
+         console.warn("[chat apps] Telegram callback expired");
+       }
+     };
+     const direct = m.chat.type === "private" && !m.guest_query_id;
     const target = { chat_id: m.chat.id, message_thread_id: m.message_thread_id };
     let text = m.text ?? m.caption ?? "";
     let t = translate(m.from?.language_code);
     const say = async (body: string, reply_markup?: unknown) => {
-      if (m.guest_query_id) {
+      if (query) {
+         if (!["model", "effort", "forget"].includes(action ?? "")) return acknowledge(body);
+         return void await bot.call("editMessageText", {
+           chat_id: m.chat.id, message_id: m.message_id, text: body.slice(0, 4096), reply_markup,
+         });
+       }
+       if (m.guest_query_id) {
         await bot.call("answerGuestQuery", {
           guest_query_id: m.guest_query_id,
           result: {
@@ -75,7 +94,8 @@ const methods = {
         text = m.text ?? m.caption ?? "";
       }
       const auth = await identity.resolve(app, sender);
-      if (!auth && wakeSession) return;
+      if (!auth && query) return await acknowledge(t("denied"));
+       if (!auth && wakeSession) return;
       if (!auth) {
         if (!direct) return await goPrivate();
         const url = identity.start(app, sender, m);
@@ -178,7 +198,6 @@ const methods = {
         await session.settings({ chatSchedule: encryptSecret(args, session.id), chatNext: new Date(Date.now() + minutes * 60000) });
         return await say("✓ " + args);
       }
-      const [action, value, sessionId] = callback?.split(":") ?? [];
       const seq = Number(value);
       if (action === "copy") return await say(t("copy"));
       if (
@@ -187,6 +206,7 @@ const methods = {
       )
         return await say(t("denied"));
       let history = await session.read(action && ["retry", "fork", "voice"].includes(action) ? seq : undefined);
+      if (action === "voice" || action === "retry") await acknowledge();
       if (action === "voice") return await media.speak(p, bot, app.id, target, session.id + ":" + seq, String(history.at(-1)?.content), signal, track(session.id));
       if (cmd === "/new" || cmd === "/fork" || action === "fork") {
         const fork = action === "fork" || cmd === "/fork";
@@ -218,7 +238,7 @@ const methods = {
           const chosen = models[Number(value)];
           if (!chosen) return await say(t("unavailable"));
           await session.settings({ chatModel: String(chosen.id), chatEffort: null });
-          return await say("✓ " + chosen.display_name);
+          model = String(chosen.id);
         }
         return await say(t("model"), {
           inline_keyboard: models
@@ -231,9 +251,12 @@ const methods = {
         if (!levels.length) return await say(t("unavailable"));
         if (value && levels.some((level) => level === value)) {
           await session.settings({ chatEffort: value });
-          return await say("✓ " + value);
+
         }
-        return await say(t("effort"), { inline_keyboard: [levels.map((level) => ({ text: level, callback_data: "effort:" + level }))] });
+        const selected = value || session.row?.chatEffort;
+         return await say(t("effort"), { inline_keyboard: [levels.map((level) => ({
+           text: (selected === level ? "✓ " : "") + level, callback_data: "effort:" + level,
+         }))] });
       }
       const controller = new AbortController();
       const draft = randomInt(1, 2147483647);
@@ -336,10 +359,12 @@ const methods = {
       if (voice && link.voice) await media.speak(p, bot, app.id, target, active.id + ":" + lastSeq, body, cancel, track(active.id));
     } catch (error) {
       if (signal.aborted) return;
+      if (query) return await acknowledge(t("failed"));
       if (generating.get(key)?.controller.signal.aborted) return await say(t("stopped"));
       return await say(t(error instanceof ApiError && error.type === "permission" ? "denied" : "failed"));
     } finally {
       generating.delete(key);
+      await acknowledge();
     }
   },
 };
@@ -373,7 +398,7 @@ export async function receive(app: Connection, bot: Bot, update: Telegram.Update
     }
   }
   const cb = update.callback_query;
-  if (cb) await bot.call("answerCallbackQuery", { callback_query_id: cb.id });
+  if (cb && (!cb.message || !cb.data)) return void await bot.call("answerCallbackQuery", { callback_query_id: cb.id });
   const reaction = update.message_reaction;
   const from = cb?.from ?? reaction?.user ?? update.guest_message?.from ?? update.message?.from;
   let wakeSession: string | undefined;
@@ -457,7 +482,7 @@ export async function receive(app: Connection, bot: Bot, update: Telegram.Update
   async function process() {
     try {
       await queue.mutex.run(async () => {
-        if (!signal.aborted) await methods.message(app, bot, batch.find((item) => item.caption) ?? batch[0]!, sender, key, signal, cb?.data, batch, wakeSession);
+        if (!signal.aborted) await methods.message(app, bot, batch.find((item) => item.caption) ?? batch[0]!, sender, key, signal, cb, batch, wakeSession);
       });
     } catch {
       console.warn("[chat apps] Telegram delivery failed");
