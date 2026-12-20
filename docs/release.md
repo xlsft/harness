@@ -234,7 +234,14 @@ This happens once per install. Updates from inside the app don't bring it back, 
 macOS keeps Screen Recording and Accessibility grants against an app's code signature. An ad-hoc signature has no stable
 identity: its designated requirement is the hash of that exact build (`cdhash H"..."`, see `codesign -d -r- <app>`), so each
 version is a different app to macOS. After an update the old grant doesn't apply, and System Settings may still show the
-switch as on. To restore it, select the app in the list, remove it with **−**, and add it again (or switch it off and on), then
+switch as on.
+
+The in-app updater checks which permissions work before replacing the app. On the first launch of the target version,
+Harness checks again. For each lost permission it runs an app-specific `tccutil reset` and immediately asks macOS to
+prompt again. Approve the requests and restart Harness if macOS asks. This requires both versions to support the check.
+Manual replacements and package installs skip it.
+
+If a switch still looks on without working, select the app in the list, remove it with **−**, and add it again, then
 restart the app. Settings → Computer use shows what the app actually has. Everything else in the app is unaffected.
 
 A Developer ID's requirement names the team and the bundle id, not the build, so grants carry over. That is the concrete

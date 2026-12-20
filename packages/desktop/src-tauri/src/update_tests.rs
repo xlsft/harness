@@ -155,10 +155,11 @@ fn update(key: &Key, base: &str, exe: &Path) -> Result<Option<String>, String> {
         let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
             return Ok(None);
         };
-        update
-            .download_and_install(|_, _| {}, || {})
+        let bytes = update
+            .download(|_, _| {}, || {})
             .await
             .map_err(|e| e.to_string())?;
+        update.install(bytes).map_err(|e| e.to_string())?;
         Ok(Some(update.version))
     })
 }

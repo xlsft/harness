@@ -20,6 +20,8 @@ use tauri_plugin_opener::OpenerExt;
 
 mod deeplink;
 mod folder;
+#[cfg(target_os = "macos")]
+mod permissions;
 mod update;
 
 /// Origins the webview loads the UI from (macOS/Linux, Windows, dev server); the sidecar allows them.
@@ -429,6 +431,15 @@ pub fn run() {
         .manage(Shell::default())
         .manage(deeplink::Links::default())
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            if !cfg!(debug_assertions) {
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    if let Err(e) = permissions::on_launch(&handle) {
+                        eprintln!("Could not restore Computer Use permissions: {e}");
+                    }
+                });
+            }
             // harness:// links (deeplink.rs): the one the app was started with, and those that come while it runs.
             use tauri_plugin_deep_link::DeepLinkExt;
             let handle = app.handle().clone();
