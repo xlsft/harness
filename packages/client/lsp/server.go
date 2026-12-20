@@ -458,13 +458,10 @@ func (s *server) stop() {
 
 // failure describes how a server that is gone ended, with the end of its stderr.
 func (s *server) failure() string {
+	<-s.done
 	msg := "it stopped"
-	select {
-	case <-s.done:
-		if s.exitErr != nil {
-			msg = s.exitErr.Error()
-		}
-	default:
+	if s.exitErr != nil {
+		msg = s.exitErr.Error()
 	}
 	select {
 	case <-s.ready:
