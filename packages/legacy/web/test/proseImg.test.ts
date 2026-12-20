@@ -3,8 +3,10 @@ import { createPinia, type Pinia } from 'pinia'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { computed, inject, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { tt } from '~~/modules/locales/runtime'
 import ProseImg from '~/components/prose/ProseImg.vue'
 
+const openImage = vi.fn()
 let pinia: Pinia
 let wrapper: VueWrapper | undefined
 let readSentFile: ReturnType<typeof vi.fn>
@@ -18,6 +20,9 @@ vi.mock('~/stores/session.store', () => ({
 }))
 
 beforeEach(() => {
+  openImage.mockClear()
+  vi.stubGlobal('useImageViewer', () => ({ open: openImage }))
+  vi.stubGlobal('tt', tt)
   pinia = createPinia()
   readSentFile = vi.fn(async () => ({ bytes: new Uint8Array([1, 2, 3]), mime: 'image/png', sha256: 'x' }))
   vi.stubGlobal('computed', computed)
@@ -42,6 +47,7 @@ function show(props: { src: string, alt?: string }, sessionId: string | null = '
     props,
     global: {
       plugins: [pinia],
+      mocks: { tt },
       provide: { 'md-session-id': ref(sessionId) },
       stubs: { UiIcon: true }
     }
@@ -53,10 +59,28 @@ function show(props: { src: string, alt?: string }, sessionId: string | null = '
 const settle = () => new Promise(r => setTimeout(r, 0))
 
 describe('markdown images (ProseImg)', () => {
+  it('opens the rendered local image in the session viewer without another read', async () => {
+    const box = show({ src: '/work/image.png' })
+    await settle()
+    expect(box.get('button').attributes('aria-label')).toBe('Open image')
+    await box.get('img').trigger('click')
+    expect(openImage).toHaveBeenCalledWith('blob:mock')
+    expect(readSentFile).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps images outside a transcript passive', async () => {
+    const box = show({ src: 'https://example.com/image.png' }, null)
+    expect(box.find('button').exists()).toBe(false)
+    await box.get('img').trigger('click')
+    expect(openImage).not.toHaveBeenCalled()
+  })
+
   it('renders a remote URL as it is, without reading anything', async () => {
     const box = show({ src: 'https://example.com/a.png', alt: 'a chart' })
     await settle()
     expect(box.get('img').attributes('src')).toBe('https://example.com/a.png')
+    await box.get('button').trigger('click')
+    expect(openImage).toHaveBeenCalledWith('https://example.com/a.png')
     expect(readSentFile).not.toHaveBeenCalled()
   })
 
