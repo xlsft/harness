@@ -64,6 +64,7 @@ const { messages, turns, speaking, speechLoading } = useTranscriptActions(() => 
 const { current } = useReaction()
 
 function react(event: MouseEvent, id: string) {
+  if (event.type === 'mousedown' && event.detail !== 2) return
   if (readOnly.value || !turns || event.defaultPrevented || event.button !== 0) return
   if (!(event.target instanceof Element) || event.target.closest('a, button, input, textarea, select, pre, code, summary, [contenteditable], [role="button"]')) return
   const items = props.session.items
@@ -73,8 +74,10 @@ function react(event: MouseEvent, id: string) {
     const item = items[i]!
     if (item.kind === 'user') return
     if (item.kind !== 'turn') continue
-    if (item.result !== 'interrupted') return turns.react(item.id, current.value)
-    return
+    if (item.result === 'interrupted' || item.reaction) return
+    // Word selection starts on the second press, before dblclick fires.
+    if (event.type === 'mousedown') return event.preventDefault()
+    return turns.react(item.id, current.value)
   }
 }
 
@@ -175,6 +178,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
             chat
             :text="b.text"
             :streaming="b.streaming"
+            @mousedown="react($event, b.messageId)"
             @dblclick="react($event, b.messageId)"
           />
           <template v-else>
@@ -218,6 +222,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
                   chat
                   :text="blk.text"
                   :streaming="b.item.streaming && i === b.item.blocks.length - 1"
+                  @mousedown="react($event, b.item.id)"
                   @dblclick="react($event, b.item.id)"
                 />
               </template>
