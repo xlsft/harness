@@ -289,6 +289,10 @@ func libraryEnv(t *testing.T) (*Env, *fakeLibrary) {
 
 func TestArtifactPublish(t *testing.T) {
 	env, f := libraryEnv(t)
+	hosted := &ArtifactPublish{ContentOnly: true}
+	if result := call(t, env, hosted, map[string]any{"title": "Report", "file_path": "report.html", "content": "inline"}); !result.IsError || len(f.publish) > 0 {
+		t.Fatal("hosted publication must reject file paths")
+	}
 	tool := &ArtifactPublish{}
 	r := call(t, env, tool, map[string]any{"title": "Report", "content": "<h1>x</h1>", "name": "sub/report.html"})
 	if r.IsError {

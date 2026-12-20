@@ -635,3 +635,29 @@ describe("sessions", () => {
     expect(again.session!.lastSeq).toBe(0n);
   });
 });
+
+it("limits browser session edits to the owner's folderless chats", async () => {
+  const options = { headers: { cookie: alice.cookie, origin: ts.url } };
+  const id = crypto.randomUUID();
+  const folder = crypto.randomUUID();
+  await A.upsertSession({ session: { info: { id: folder, title: "Device" } } });
+  await ts.sync.upsertSession({ session: { info: { id, title: "Chat", noFolder: true } } }, options);
+  const rename = (id: string, path = "info.title") => ts.sync.upsertSession({
+    session: { info: { id, title: "Updated", cwd: "/tmp" } }, updatePaths: [path],
+  }, options);
+  await expectError(rename(folder), Code.PermissionDenied);
+  await expectError(rename(id, "info.cwd"), Code.PermissionDenied);
+  for (const key of ["pinned", "unread", "archived"] as const) {
+    const update = (sessionId: string, value: boolean) => ts.sync.upsertSession({
+      session: { info: { id: sessionId, [key]: value, title: "Ignored" } }, updatePaths: ["info." + key],
+    }, options);
+    await expectError(update(folder, true), Code.PermissionDenied);
+    expect((await update(id, true)).session?.info).toMatchObject({ [key]: true, title: "Chat" });
+    expect((await update(id, false)).session?.info?.[key]).toBe(false);
+  }
+  expect((await rename(id)).session?.info).toMatchObject({ title: "Updated", noFolder: true, cwd: "" });
+  await expectError(ts.sync.deleteSession({ sessionId: folder }, options), Code.NotFound);
+  await expectError(ts.sync.deleteSession({ sessionId: id }, { headers: { cookie: bob.cookie, origin: ts.url } }), Code.NotFound);
+  await ts.sync.deleteSession({ sessionId: id }, options);
+  await expectError(A.getSession({ sessionId: id }), Code.NotFound);
+});

@@ -13,6 +13,7 @@
  *   targeted at roles the caller does not have appear as tombstones, so a cached copy is dropped when a
  *   document is re-targeted away from the caller's role (only kind + key are revealed).
  */
+import { isDeepStrictEqual } from "node:util";
 import { createHash } from "node:crypto";
 import { and, asc, eq, gt, inArray, isNotNull, lt, lte, max, or, sql } from "drizzle-orm";
 import { record } from "../audit/log.ts";
@@ -494,6 +495,35 @@ export async function putDocument(p: Principal, input: PutInput, orgPermission: 
       if (input.baseVersion === 0 && live) return { conflict: live };
       if (input.baseVersion !== undefined && input.baseVersion > 0 && (!live || live.version !== input.baseVersion)) {
         return { conflict: cur ?? null };
+      }
+      if (p.via === "session" && ref.kind === DocumentKind.SETTINGS) {
+        const previous = JSON.parse(live?.content ?? "{}");
+        const next = JSON.parse(input.content);
+        for (const key of ["outputStyle", "transcriptView"]) {
+          if (key in next && typeof next[key] !== "string") throw new ApiError("invalid_request", "Expected a style name");
+          delete previous[key];
+          delete next[key];
+        }
+        if (ref.scope === Scope.USER) {
+          const fields: Record<string, (value: unknown) => boolean> = {
+            speedTier: (v) => v === "" || v === "fast" || v === "flex",
+            cacheTtl: (v) => v === "" || v === "1h" || v === "24h",
+            imageModel: (v) => typeof v === "string" && v.length <= 512 && !v.startsWith("local:"),
+            autoCompactPct: (v) => typeof v === "number" && [25, 50, 75, 95].includes(v),
+            autoMemoryEnabled: (v) => typeof v === "boolean",
+            compactIdleSessions: (v) => typeof v === "boolean",
+            deferBuiltinTools: (v) => typeof v === "boolean",
+          };
+          for (const [key, valid] of Object.entries(fields)) {
+            if (previous[key] === next[key]) continue;
+            if (!valid(next[key])) throw new ApiError("invalid_request", "Invalid account preference");
+            delete previous[key];
+            delete next[key];
+          }
+        }
+        if (!isDeepStrictEqual(previous, next) || files.length || !sameRoles(live?.targetRoles ?? [], targetRoles)) {
+          throw new ApiError("permission", "Unsupported browser settings change");
+        }
       }
       // Writing identical content is a no-op: no new version, no feed churn.
       if (live && live.contentHash === hash && sameRoles(live.targetRoles, targetRoles)) return { document: live };

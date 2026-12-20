@@ -29,11 +29,14 @@ COPY packages/cloudhost/ ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/harness-cloudhost ./cmd/cloudhost
 FROM --platform=$BUILDPLATFORM golang:1.26.3-trixie AS cloud-client-build
+ARG TARGETARCH
 WORKDIR /src
 COPY packages/client/go.mod packages/client/go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY packages/client/ ./
-RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/cloud-client ./cmd/harness-client
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/harness-client ./cmd/harness-client \
+    && if [ "$TARGETARCH" = amd64 ]; then cp /out/harness-client /out/cloud-client; \
+       else CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/cloud-client ./cmd/harness-client; fi
 
 FROM golang:1.26-trixie AS chat-build
 WORKDIR /src
@@ -81,6 +84,8 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY packages/shared/ /shared/
 COPY packages/legacy/web/ ./
+COPY packages/client/extensions/catalog.json /client/extensions/catalog.json
+COPY packages/client/extensions/builtin/.claude-plugin/marketplace.json /client/extensions/builtin/.claude-plugin/marketplace.json
 RUN NUXT_PUBLIC_TRANSPORT=web pnpm generate
 
 # ---------------------------------------------------------------------------------------------
@@ -172,6 +177,7 @@ RUN set -eux; \
     useradd --system --uid 1000 --gid harness --home-dir /nonexistent --no-create-home \
       --shell /usr/sbin/nologin harness
 
+COPY --from=cloud-client-build /out/harness-client /usr/local/bin/harness-client
 COPY --from=cloud-client-build /out/cloud-client /opt/harness/cloudhost/harness-client
 COPY --from=cloudhost-build /out/harness-cloudhost /opt/harness/cloudhost/harness-cloudhost
 COPY packages/cloudhost/deploy/harness-cloudhost.service /opt/harness/cloudhost/harness-cloudhost.service
@@ -195,6 +201,7 @@ ENV PATH="/usr/lib/postgresql/${PG_MAJOR}/bin:${PATH}" \
     PORT=3000 \
     HARNESS_DATA_DIR=/data/core \
     HARNESS_PROMPTS_DIR=/app/prompts \
+    HARNESS_HOSTED_CLIENT=/usr/local/bin/harness-client \
     HARNESS_WEB_DIR=/app/web \
     HARNESS_PUBLIC_URL=http://localhost:3000 \
     HARNESS_SEARXNG_URL=http://127.0.0.1:8888 \

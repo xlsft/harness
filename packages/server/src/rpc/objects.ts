@@ -46,6 +46,12 @@ function useFromProto(u: ObjectUseProto | undefined): ObjectUse {
   return { session_id: u.sessionId, kind, name: u.name, content_type: u.contentType };
 }
 
+function checkUpload(p: Awaited<ReturnType<typeof requirePrincipal>>, use?: ObjectUseProto) {
+  if (p.hosted && use?.kind !== ObjectKind.ARTIFACT) {
+    throw new ApiError("permission", "Hosted uploads are limited to artifacts");
+  }
+}
+
 function refToProto(r: ObjectRow) {
   return { sha256: r.sha256, size: BigInt(r.size), mediaType: r.contentType, name: r.name };
 }
@@ -58,6 +64,7 @@ export function registerObjectsService(router: ConnectRouter): void {
   router.service(ObjectsService, {
     startUpload: guard(async (req, ctx: HandlerContext) => {
       const p = await requirePrincipal(ctx);
+      checkUpload(p, req.use);
       const r = await startUpload(p, { sha256: req.sha256, size: Number(req.size), use: useFromProto(req.use) });
       if (r.already_stored) return { alreadyStored: true, record: recordToProto(r.record), chunkSize: BigInt(r.chunk_size) };
       return { uploadId: r.upload_id, chunkSize: BigInt(r.chunk_size), receivedChunks: r.received_chunks };
@@ -71,6 +78,7 @@ export function registerObjectsService(router: ConnectRouter): void {
 
     finishUpload: guard(async (req, ctx: HandlerContext) => {
       const p = await requirePrincipal(ctx);
+      checkUpload(p, req.use);
       return { record: recordToProto(await finishUpload(p, { upload_id: req.uploadId, use: useFromProto(req.use) })) };
     }),
 

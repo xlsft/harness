@@ -3,14 +3,17 @@ import type { DescMessage, MessageInitShape } from "@bufbuild/protobuf";
 import type { ConnectRouter, HandlerContext } from "@connectrpc/connect";
 import {
   McpService,
+  Transport,
   type AuthStatusSchema,
   type CallToolResponseSchema,
   type DeviceServerStatusSchema,
   ListChanged_Kind,
   type ServerSchema,
+  type Server,
   type Tool as PbTool,
   type ToolSchema,
 } from "../gen/harness/mcp/v1/mcp_pb.ts";
+import { Scope } from "../gen/harness/common/v1/scope_pb.ts";
 import { AsyncQueue } from "../lib/async.ts";
 import { can } from "../auth/roles.ts";
 import { ApiError } from "../lib/errors.ts";
@@ -151,8 +154,21 @@ function statusToProto(s: DeviceStatusRow): Init<typeof DeviceServerStatusSchema
 /** A server about to be used, not administered: the managed policy has a say. */
 async function usableServer(p: Parameters<typeof getServer>[0], id: string): Promise<ServerView> {
   const view = await getServer(p, id);
+  if (p.hosted && (p.hosted.mode !== "chat" || !p.hosted.connector || p.hosted.connector !== id ||
+      !view.row.enabled || view.row.transport !== Transport.STREAMABLE_HTTP || view.row.allowPrivateNetwork ||
+      ![Scope.USER, Scope.ORG].includes(view.row.scope) || !view.config.remote?.url.startsWith("https://") ||
+      view.config.remote.requiresUserInteraction)) {
+    throw new ApiError("permission", "This connector is unavailable in the current chat");
+  }
   await assertMcpAllowed(p.user, view.row.name);
   return view;
+}
+
+function checkWebServer(server?: Server) {
+  if (server?.scope !== Scope.USER || server.transport !== Transport.STREAMABLE_HTTP ||
+    server.allowPrivateNetwork || server.stdio || server.overrides.length || !server.remote?.url.startsWith("https://")) {
+    throw new ApiError("permission", "Web connections require a personal HTTPS server");
+  }
 }
 
 export function registerMcpService(router: ConnectRouter): void {
@@ -166,18 +182,27 @@ export function registerMcpService(router: ConnectRouter): void {
 
     getServer: guard(async (req, ctx: HandlerContext) => {
       const p = await requirePrincipal(ctx);
-      const [server] = await serversToProto(p.user, [await getServer(p, req.serverId)]);
+      const [server] = await serversToProto(p.user, [p.hosted ? await usableServer(p, req.serverId) : await getServer(p, req.serverId)]);
       return { server };
     }),
 
     createServer: guard(async (req, ctx: HandlerContext) => {
       const p = await requirePrincipal(ctx);
+      if (p.via === "session") checkWebServer(req.server);
       const [server] = await serversToProto(p.user, [await createServer(p, req.server, req.secrets)]);
       return { server };
     }),
 
     updateServer: guard(async (req, ctx: HandlerContext) => {
       const p = await requirePrincipal(ctx);
+      if (p.via === "session") {
+        checkWebServer(req.server);
+        const current = await getServer(p, req.server!.id);
+        if (current.row.scope !== Scope.USER || current.row.ownerId !== p.user.id || current.row.allowPrivateNetwork ||
+          current.row.transport !== Transport.STREAMABLE_HTTP || !req.baseVersion) {
+          throw new ApiError("permission", "Only personal HTTPS connections can be edited here");
+        }
+      }
       const r = await updateServer(p, req.server, req.secrets, Number(req.baseVersion));
       if ("conflict" in r) {
         const [current] = await serversToProto(p.user, [r.conflict]);

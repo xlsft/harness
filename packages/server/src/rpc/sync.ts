@@ -2,6 +2,7 @@
 import type { DescMessage, MessageInitShape } from "@bufbuild/protobuf";
 import type { ConnectRouter, HandlerContext } from "@connectrpc/connect";
 import {
+  DocumentKind,
   SyncService,
   type BatchPutResultSchema,
   type ChangeSchema,
@@ -14,6 +15,7 @@ import {
   type TranscriptEntrySchema,
   type WatchChangesResponseSchema,
 } from "../gen/harness/sync/v1/sync_pb.ts";
+import { Scope } from "../gen/harness/common/v1/scope_pb.ts";
 import { AsyncQueue } from "../lib/async.ts";
 import { ApiError, asApiError } from "../lib/errors.ts";
 import {
@@ -182,6 +184,9 @@ export function registerSyncService(router: ConnectRouter): void {
   router.service(SyncService, {
     listChanges: guard(async (req, ctx: HandlerContext) => {
       const p = await requirePrincipal(ctx);
+      if (p.via === "session" && (!req.kinds.length || req.kinds.some(kind => ![DocumentKind.SKILL, DocumentKind.SETTINGS, DocumentKind.OUTPUT_STYLE].includes(kind)))) {
+        throw new ApiError("permission", "Unsupported browser document kind");
+      }
       const page = await listChanges(p, Number(req.sinceVersion), req.kinds, req.pageSize, req.pageToken || undefined);
       return {
         changes: page.changes.map(changeToProto),
@@ -211,6 +216,19 @@ export function registerSyncService(router: ConnectRouter): void {
 
     putDocument: guard(async (req, ctx: HandlerContext) => {
       const p = await requirePrincipal(ctx);
+      if (p.via === "session" && req.ref?.kind === DocumentKind.SKILL) {
+        if (req.ref.scope !== Scope.USER || req.files.length || req.baseVersion === undefined ||
+          !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(req.ref.key) || !req.content.trim()) {
+          throw new ApiError("invalid_request", "Expected a personal text skill and its version");
+        }
+        if (req.baseVersion > 0n && rowFiles(await getDocument(p, { ref: refFromProto(req.ref)! })).length) {
+          throw new ApiError("permission", "Edit bundled skills on a device");
+        }
+        return putResultToProto(await putDocument(p, putInput(req)));
+      }
+      if (p.via === "session" && (!req.ref || ![DocumentKind.OUTPUT_STYLE, DocumentKind.SETTINGS].includes(req.ref.kind))) {
+        throw new ApiError("permission", "Only style settings can be saved here");
+      }
       return putResultToProto(await putDocument(p, putInput(req)));
     }),
 
@@ -232,6 +250,9 @@ export function registerSyncService(router: ConnectRouter): void {
     deleteDocument: guard(async (req, ctx: HandlerContext) => {
       const p = await requirePrincipal(ctx);
       if (req.baseVersion !== undefined && req.baseVersion === 0n) throw new ApiError("invalid_request", "base_version 0 is not meaningful for deletes");
+      if (p.via === "session" && (await getDocument(p, { id: req.id })).kind !== DocumentKind.OUTPUT_STYLE) {
+        throw new ApiError("permission", "Only output styles can be removed here");
+      }
       const r = await deleteDocument(p, req.id, req.baseVersion === undefined ? undefined : Number(req.baseVersion));
       return "tombstone" in r
         ? { result: { case: "tombstone" as const, value: tombstoneToProto(r.tombstone) } }

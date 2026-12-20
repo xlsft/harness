@@ -22,6 +22,8 @@ export const routes: RouteDef[] = [
   // Connect services (proto/harness/**): DeviceAuthService, AdminService, GatewayService, ProviderService, UsageService,
   // PromptService, SyncService, SearchService, SpeechService, DecisionService, McpService, VcsService,
   // RelayService, InboxService, ProviderLimitsService, ObjectsService
+  { route: "/harness.agent.v1.AgentService/**", handler: "./src/http/routes/rpc.ts" },
+  { route: "/harness.agent.v1.LibraryService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.auth.v1.DeviceAuthService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.auth.v1.AdminService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.llm.v1.GatewayService/**", handler: "./src/http/routes/rpc.ts" },

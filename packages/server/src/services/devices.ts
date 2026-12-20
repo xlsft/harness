@@ -26,6 +26,8 @@ export interface Principal {
   /** Set when authenticated with an access token. */
   deviceId?: string;
   via: "access_token" | "session";
+  /** Bound by core to a short-lived child credential. */
+  hosted?: { mode: "chat" | "scheduled"; connector?: string };
 }
 
 export function toPublicUser(u: { id: string; email: string; name: string; role: string | null }): PublicUser {

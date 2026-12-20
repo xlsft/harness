@@ -102,6 +102,11 @@ func run(args []string) int {
 			return cmdLogout(ctx)
 		case "whoami":
 			return cmdWhoami(ctx, args[1:])
+		case "hosted":
+			if err := hostedTurn(ctx, os.Stdin, os.Stdout); err != nil {
+				return fail(err)
+			}
+			return 0
 		case "cloud-stdio":
 			if err := runCloudAgent(ctx); err != nil {
 				return fail(err)

@@ -176,12 +176,12 @@ func containsString(list []string, s string) bool {
 // ---- ArtifactPublish ----
 
 // ArtifactPublish stores a page or a file on the server, apart from the session, and lists it on the Artifacts screen.
-type ArtifactPublish struct{}
+type ArtifactPublish struct{ ContentOnly bool }
 
 func (*ArtifactPublish) Name() string                  { return "ArtifactPublish" }
 func (*ArtifactPublish) ReadOnly(json.RawMessage) bool { return true }
 
-func (*ArtifactPublish) Run(ctx context.Context, env *Env, call Call) Result {
+func (tool *ArtifactPublish) Run(ctx context.Context, env *Env, call Call) Result {
 	var in struct {
 		Title      string `json:"title"`
 		FilePath   string `json:"file_path"`
@@ -194,6 +194,9 @@ func (*ArtifactPublish) Run(ctx context.Context, env *Env, call Call) Result {
 	}
 	if env.Library == nil {
 		return ErrorResult("Artifacts live on the server, and this session has none.")
+	}
+	if tool.ContentOnly && in.FilePath != "" {
+		return ErrorResult("Hosted artifacts require inline content and name. File paths are unavailable.")
 	}
 	if (in.FilePath == "") == (in.Content == "") {
 		return ErrorResult("InputValidationError: pass either file_path or content")

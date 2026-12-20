@@ -236,6 +236,31 @@ func newManager(ctx context.Context, o Options) *Manager {
 	return m
 }
 
+// OpenHosted binds only the remote connector selected for this turn. It never discovers
+// workspaces or launches local processes. Interactive tools need a device approval UI.
+func OpenHosted(ctx context.Context, client *Client, id string) (*Manager, error) {
+	cfg, err := client.GetServer(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.GetId() != id || !cfg.GetEnabled() || cfg.GetTransport() != mcpv1.Transport_TRANSPORT_STREAMABLE_HTTP || cfg.GetAllowPrivateNetwork() || cfg.GetRemote().GetRequiresUserInteraction() {
+		return nil, fmt.Errorf("connector is unavailable in hosted chat")
+	}
+	list, err := client.AllTools(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	m := newManager(ctx, Options{Client: client, ToolSearch: ToolSearchNever, RefreshEvery: -1})
+	s := &server{cfg: cfg, remote: true}
+	m.servers = []*server{s}
+	for _, tool := range list {
+		if !annotationRequiresInteraction(tool.GetAnnotationsJson()) {
+			m.addTool(s, tool)
+		}
+	}
+	return m, nil
+}
+
 // openRegistered adds the servers of the user's registry and starts everything.
 func (m *Manager) openRegistered(ctx context.Context, o Options) (*Manager, error) {
 	all, err := o.Client.ListServers(ctx, o.ProjectKey)

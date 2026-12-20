@@ -89,11 +89,23 @@ export async function upsertSession(
     const cur = await db.query.syncSession.findFirst({ where: eq(s.id, incoming.id) });
     if (cur && (cur.userId !== p.user.id || cur.chatLinkId !== (chat?.linkId ?? null))) throw new ApiError("permission", "The session belongs to another user");
 
+    if (p.via === "session") {
+      if (cur) {
+        if (!sessionView(cur).info.noFolder || updatePaths.length !== 1 || !["info.title", "info.pinned", "info.unread", "info.archived"].includes(updatePaths[0]!)) {
+          throw new ApiError("permission", "Only personal metadata of folderless chats can be changed here");
+        }
+        if (updatePaths[0] === "info.title" && (!incoming.title.trim() || incoming.title.length > 200)) throw new ApiError("invalid_request", "Invalid chat title");
+      } else if (!incoming.noFolder || updatePaths.length) {
+        throw new ApiError("permission", "A new folderless chat is required");
+      }
+    }
     let info: SessionInfo;
     let bundle = cur?.promptBundleVersion ?? "";
     if (!cur || resolved.length === 0) {
-      info = clone(SessionInfoSchema, incoming);
-      bundle = input.promptBundleVersion;
+      info = p.via === "session"
+        ? create(SessionInfoSchema, { id: incoming.id, title: incoming.title, model: incoming.model, noFolder: true })
+        : clone(SessionInfoSchema, incoming);
+      bundle = p.via === "session" ? "" : input.promptBundleVersion;
     } else {
       info = sessionView(cur).info;
       for (const r of resolved) {
@@ -174,6 +186,22 @@ function stripNul<T>(v: T): T {
   return v;
 }
 
+function resolveChatContent(role: string, content: unknown) {
+  if (typeof content === "string") return content;
+  if (role !== "user" || !Array.isArray(content) || !content.length) throw new ApiError("invalid_request", "Invalid chat content");
+  return content.map((item) => {
+    if (item?.type === "text" && typeof item.text === "string") return { type: "text", text: item.text };
+    const media = item?.source?.media_type;
+    const data = item?.source?.data;
+    const supported = item?.type === "image" ? ["image/png", "image/jpeg", "image/gif", "image/webp"].includes(media)
+      : item?.type === "document" && media === "application/pdf";
+    if (!supported || item.source.type !== "base64" || typeof data !== "string" || !data || Buffer.from(data, "base64").toString("base64") !== data) {
+      throw new ApiError("invalid_request", "Unsupported chat attachment");
+    }
+    return { type: item.type, title: typeof item.title === "string" ? item.title : undefined, source: { type: "base64", media_type: media, data } };
+  });
+}
+
 export async function appendSessionEvents(p: Principal, sessionId: string, entries: EntryInput[], chatLinkId?: string) {
   if (!sessionId) throw new ApiError("invalid_request", "session_id is required");
   if (entries.length > MAX_ENTRIES) throw new ApiError("invalid_request", `At most ${MAX_ENTRIES} entries per call`);
@@ -189,7 +217,24 @@ export async function appendSessionEvents(p: Principal, sessionId: string, entri
   await ensureDb();
 
   return sessionMutex.run(async () => {
-    await ownedSession(p, sessionId, chatLinkId);
+    const row = await ownedSession(p, sessionId, chatLinkId);
+    if (!chatLinkId && p.via === "session") {
+      if (!sessionView(row).info.noFolder) throw new ApiError("permission", "A folderless chat is required");
+      for (const entry of entries) {
+        if (entry.agentId || (entry.type !== "user" && entry.type !== "assistant")) throw new ApiError("permission", "Only chat messages can be appended");
+        let content: unknown;
+        try {
+          content = JSON.parse(entry.entryJson)?.message?.content;
+        } catch {
+          throw new ApiError("invalid_request", "Invalid chat entry");
+        }
+        content = resolveChatContent(entry.type, content);
+        entry.entryJson = JSON.stringify({
+          uuid: entry.uuid, parentUuid: entry.parentUuid || null, type: entry.type, timestamp: entry.timestamp,
+          sessionId, message: { role: entry.type, content },
+        });
+      }
+    }
     return getDb().transaction(async (tx) => {
       const s = schema.syncSession;
       const e = schema.syncSessionEntry;
@@ -298,7 +343,7 @@ export async function deleteSession(p: Principal, sessionId: string, chatLinkId?
     const s = schema.syncSession;
     const rows = await getDb()
       .delete(s)
-      .where(and(eq(s.id, sessionId), eq(s.userId, p.user.id), chatLinkId ? eq(s.chatLinkId, chatLinkId) : isNull(s.chatLinkId)))
+      .where(and(eq(s.id, sessionId), eq(s.userId, p.user.id), chatLinkId ? eq(s.chatLinkId, chatLinkId) : isNull(s.chatLinkId), p.via === "session" ? sql`${s.info}->>'noFolder' = 'true'` : undefined))
       .returning({ id: s.id });
     if (!rows.length) throw new ApiError("not_found", `Session ${sessionId} not found`);
   });
@@ -337,6 +382,7 @@ export async function listSessions(p: Principal, f: ListSessionsInput): Promise<
   const e = schema.syncSessionEntry;
   const size = Math.min(Math.max(f.pageSize || 50, 1), 200);
   const conds: (SQL | undefined)[] = [isNull(s.chatLinkId), eq(s.userId, p.user.id)];
+  if (p.via === "session") conds.push(sql`${s.info}->>'noFolder' = 'true'`);
   if (f.repo) conds.push(eq(s.repo, f.repo));
   if (f.cwd) conds.push(eq(s.cwd, f.cwd));
   if (f.deviceId) conds.push(eq(s.deviceId, f.deviceId));
@@ -410,7 +456,8 @@ async function firstPrompts(ids: string[]): Promise<Map<string, string>> {
 export async function getSessionTranscript(p: Principal, sessionId: string, afterSeq: number, pageSize?: number, agentId = "", chatLinkId?: string) {
   if (!sessionId) throw new ApiError("invalid_request", "session_id is required");
   await ensureDb();
-  await ownedSession(p, sessionId, chatLinkId);
+  const row = await ownedSession(p, sessionId, chatLinkId);
+  if (p.via === "session" && (agentId || !sessionView(row).info.noFolder)) throw new ApiError("permission", "A folderless chat is required");
   const e = schema.syncSessionEntry;
   const size = Math.min(Math.max(pageSize || 500, 1), 2000);
   const rows = await getDb()
