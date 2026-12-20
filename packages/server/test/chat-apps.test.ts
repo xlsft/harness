@@ -82,6 +82,32 @@ test("HTML uses a private artifact by default and on explicit widget rejection",
   }
 });
 
+test("group mentions and guest requests use their own reply paths without inline mode", async () => {
+  const server = await startTestServer();
+  try {
+    const [app] = await getDb().insert(schema.chatApp)
+      .values({ id: "123", username: "HarnessBot", token: "test", cloud: true, userIds: [] })
+      .returning();
+    const bot = new Bot("123:" + "a".repeat(36), true);
+    const call = vi.spyOn(bot, "call").mockResolvedValue(true);
+    const signal = AbortSignal.timeout(5000);
+    const message = { message_id: 42, chat: { type: "group", id: -7 }, from: { id: 8 }, text: "@HarnessBot hello" };
+    await receive(app!, bot, { update_id: 1, message }, signal);
+    await vi.waitFor(() => expect(call).toHaveBeenCalledWith(
+      "sendMessage",
+      expect.objectContaining({ chat_id: -7, reply_parameters: { message_id: 42 } }),
+    ));
+    await receive(app!, bot, { update_id: 2, guest_message: { ...message, guest_query_id: "guest" } }, signal);
+    await vi.waitFor(() => expect(call).toHaveBeenCalledWith(
+      "answerGuestQuery",
+      expect.objectContaining({ guest_query_id: "guest" }),
+    ));
+    expect(call).toHaveBeenCalledTimes(2);
+  } finally {
+    await server.close();
+  }
+});
+
 test("webhook takeover needs confirmation, binding needs the original sender and tokens stay private", async () => {
   const ts = await startTestServer();
   try {
