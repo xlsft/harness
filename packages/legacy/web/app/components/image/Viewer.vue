@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 // Every image of the session, from its tools and its messages, one at a time over the whole window: a caption saying what produced it,
 // the arrows and arrow keys walk through them, Esc or a click outside the image closes.
 import { imageSrc } from '~/lib/session/objects'
@@ -6,6 +7,7 @@ import type { SessionState } from '~/lib/session/types'
 
 const props = defineProps<{ session: SessionState }>()
 const { url, close } = useImageViewer()
+const preview = useTemplateRef<HTMLElement>('preview')
 
 const images = computed(() => props.session.items.flatMap((i) => {
   if (i.kind === 'tool') return (i.images ?? []).map(img => ({ url: imageSrc(img), caption: toolLabel(i) || i.name }))
@@ -33,7 +35,13 @@ onBeforeUnmount(close)
     @keydown.right.prevent.stop="go(1)"
   >
     <template v-if="current">
+      <TranscriptMenu
+        :key="current.url"
+        :root="preview"
+        inline
+      />
       <div
+        ref="preview"
         class="flex min-h-0 flex-1 items-center justify-center p-10"
         @click.self="close"
       >

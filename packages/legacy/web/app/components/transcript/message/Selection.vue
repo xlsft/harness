@@ -57,6 +57,7 @@ const methods = {
     methods.close()
   },
   select(event: Event) {
+    if (event instanceof PointerEvent && (event.button !== 0 || event.ctrlKey)) return
     if (event.target instanceof Node && menu.value?.contains(event.target)) return
     if (event instanceof KeyboardEvent && (!event.shiftKey || event.key === 'Shift')) return
     const selection = window.getSelection()
@@ -76,6 +77,10 @@ const methods = {
   },
   dismiss(event: PointerEvent) {
     if (!state.value.active || menu.value?.contains(event.target as Node)) return
+    if (state.value.active.at && (event.button === 2 || event.ctrlKey)) {
+      state.value.active = undefined
+      return
+    }
     methods.close()
   },
   open(index: number, trigger: HTMLElement) {

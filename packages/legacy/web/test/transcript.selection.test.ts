@@ -66,6 +66,13 @@ it.each([true, false])('adds, edits and removes a highlighted reply with side ch
   }
   try {
     await select()
+    root.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 2 }))
+    root.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 2 }))
+    await measure()
+    expect(selection.toString()).toBe('Selected text')
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+    selection.removeAllRanges()
+    await select()
     const menu = wrapper.get('[role="menu"]')
     expect(menu.classes()).toEqual(expect.arrayContaining(['fixed', 'overflow-hidden', '-translate-x-1/2', '-translate-y-[calc(100%+8px)]', 'text-[12.5px]']))
     expect(menu.attributes('style')).toContain('left: 120px')

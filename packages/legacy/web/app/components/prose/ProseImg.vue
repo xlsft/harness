@@ -58,6 +58,7 @@ watch([() => props.src, sessionId, () => connection.version], async ([src, id, v
   <img
     v-else-if="state.shown"
     :src="state.shown"
+    :data-filename="path?.startsWith('data:') || path?.startsWith('blob:') ? undefined : path?.split(/[?#]/)[0]?.split('/').pop()"
     :alt="alt"
     :title="alt"
     loading="lazy"
