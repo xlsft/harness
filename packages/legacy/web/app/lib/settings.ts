@@ -147,7 +147,7 @@ export function createSettings() {
     allowed(options: { serverOnly?: boolean, managed?: boolean, can: (capability: string) => boolean }) {
       return sections.filter((section: Entry) => {
         if (options.serverOnly && !section.web) return false
-        if (section.key === 'chat-apps' && !options.can('users.read')) return false
+        if (section.key === 'chat-apps' && (!options.can('users.read') || !options.can('directory.read'))) return false
         if (!section.capability) return true
         if (section.key === 'policy' && options.managed) return true
         if (section.key === 'roles' && options.can('quotas.read')) return true

@@ -2844,5 +2844,17 @@
   "Separate IDs with commas. Leave blank to allow all chats. Restricting groups disables inline answers.": "用逗号分隔 ID。留空允许所有聊天。限制群组将禁用内联回复。",
   "This bot already sends updates elsewhere. Replacing its webhook will stop that integration.": "此机器人已将更新发送到其他服务，替换 Webhook 将停止该集成。",
   "React": "添加回应",
-  "Could not send reaction": "无法发送回应"
+  "Could not send reaction": "无法发送回应",
+  "Access": "访问权限",
+  "API Hash": "API Hash",
+  "API ID": "API ID",
+  "Find an app": "查找应用",
+  "Get credentials for this instance from": "获取此实例的凭据，请访问",
+  "Leave blank to keep the saved token": "留空以保留已保存的令牌",
+  "Leave both fields empty to allow all signed-in users.": "两个字段均留空时，所有已登录用户均可使用。",
+  "Leave both fields empty to keep the saved credentials.": "两个字段均留空可保留现有凭据。",
+  "my.telegram.org": "my.telegram.org",
+  "Save changes": "保存更改",
+  "Use Telegram’s hosted Bot API. When off, Harness uses its built-in Bot API server.": "使用 Telegram 托管的 Bot API。关闭后，Harness 将使用内置的 Bot API 服务器。",
+  "Users ({0}) · Groups ({1})": "用户 ({0}) · 群组 ({1})"
 }

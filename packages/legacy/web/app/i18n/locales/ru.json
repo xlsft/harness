@@ -2844,5 +2844,17 @@
   "Separate IDs with commas. Leave blank to allow all chats. Restricting groups disables inline answers.": "Укажите ID через запятую. Пустой список разрешает все чаты. При ограничении групп встроенные ответы отключаются.",
   "This bot already sends updates elsewhere. Replacing its webhook will stop that integration.": "Этот бот уже отправляет обновления другому сервису. Замена вебхука отключит ту интеграцию.",
   "React": "Добавить реакцию",
-  "Could not send reaction": "Не удалось отправить реакцию"
+  "Could not send reaction": "Не удалось отправить реакцию",
+  "Access": "Доступ",
+  "API Hash": "API Hash",
+  "API ID": "API ID",
+  "Find an app": "Найти приложение",
+  "Get credentials for this instance from": "Получить ключи для этого экземпляра можно на",
+  "Leave blank to keep the saved token": "Оставьте поле пустым, чтобы не менять токен.",
+  "Leave both fields empty to allow all signed-in users.": "Если оба поля пусты, доступ есть у всех вошедших пользователей.",
+  "Leave both fields empty to keep the saved credentials.": "Оставьте оба поля пустыми, чтобы сохранить текущие ключи.",
+  "my.telegram.org": "my.telegram.org",
+  "Save changes": "Сохранить изменения",
+  "Use Telegram’s hosted Bot API. When off, Harness uses its built-in Bot API server.": "Использовать облачный Bot API Telegram. Если выключено, Harness использует встроенный сервер Bot API.",
+  "Users ({0}) · Groups ({1})": "Пользователи ({0}) · Группы ({1})"
 }
