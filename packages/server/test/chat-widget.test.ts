@@ -12,6 +12,9 @@ test("widget diagnostics only expose Telegram error codes", async () => {
     const bot = new Bot("123:" + "a".repeat(36), true);
     for (const [description, reason] of [
       ["Bad Request: WIDGET_INVALID", "WIDGET_INVALID"],
+      ["Bad Request: INPUT_MEDIA_WIDGET_NOT_ALLOWED", "INPUT_MEDIA_WIDGET_NOT_ALLOWED"],
+      ["Bad Request: INPUT_MEDIA_WIDGET_HTML_INVALID", "INPUT_MEDIA_WIDGET_HTML_INVALID"],
+      ["Bad Request: INPUT_MEDIA_WIDGET_INVALID https://example.org/device?return=secret", "unknown"],
       ["Bad Request: BUTTON_URL_INVALID https://example.org/device?return=secret", "unknown"],
     ]) {
       request.mockResolvedValueOnce(Response.json({ ok: false, description }, { status: 400 }));

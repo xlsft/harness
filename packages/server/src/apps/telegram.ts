@@ -78,7 +78,7 @@ export class Bot {
       if (data.ok) return data.result;
       if (method === "sendWidget") {
         // Never log arbitrary upstream descriptions, which can include the sign-in URL.
-        const reason = data.description?.match(/^(?:Bad Request: )?((?:WIDGET|BUTTON|MEDIA|CHAT|MESSAGE)_[A-Z_]{2,64})$/)?.[1];
+        const reason = data.description?.match(/^(?:Bad Request: )?((?:INPUT_MEDIA_WIDGET|WIDGET|BUTTON|MEDIA|CHAT|MESSAGE)_[A-Z_]{2,64})$/)?.[1];
         console.warn("[chat apps] Telegram rejected widget", response.status, reason ?? "unknown");
       }
       throw new ApiError("upstream", "Telegram rejected " + method, {
