@@ -68,7 +68,14 @@ describe("device flow", () => {
     });
     expect(csrf.status).toBe(403);
 
-    expect((await decideOnDevicePage(ts.url, cookie, start.userCode, "approve")).status).toBe(200);
+    const approved = await decideOnDevicePage(ts.url, cookie, start.userCode, "approve");
+    expect(approved.status).toBe(200);
+    const connected = await approved.text();
+    expect(connected).toContain('id="open" href="harness://focus"');
+    expect(connected).toContain("document.getElementById('open').click()");
+    const replay = await decideOnDevicePage(ts.url, cookie, start.userCode, "approve");
+    expect(replay.status).toBe(400);
+    expect(await replay.text()).not.toContain("harness://");
     const p3 = await ts.auth.pollDeviceAuth({ deviceCode: start.deviceCode });
     expect(p3.status).toBe(PollDeviceAuthResponse_Status.APPROVED);
     const c = p3.credentials!;
@@ -95,7 +102,9 @@ describe("device flow", () => {
   it("reports denied", async () => {
     const cookie = await signIn(ts.url, ADMIN.email, ADMIN.password);
     const start = await ts.auth.startDeviceAuth({ deviceName: "intruder" });
-    await decideOnDevicePage(ts.url, cookie, start.userCode, "deny");
+    const denied = await decideOnDevicePage(ts.url, cookie, start.userCode, "deny");
+    expect(denied.status).toBe(200);
+    expect(await denied.text()).not.toContain("harness://");
     const p = await ts.auth.pollDeviceAuth({ deviceCode: start.deviceCode });
     expect(p.status).toBe(PollDeviceAuthResponse_Status.DENIED);
     expect(p.credentials).toBeUndefined();

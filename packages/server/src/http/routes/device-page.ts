@@ -245,7 +245,12 @@ export default defineHandler(async (event) => {
     return page(
       approve ? "Approved" : "Denied",
       approve
-        ? { heading: "Device connected", text: "You can close this tab and go back to the app." }
+        ? {
+            heading: "Device connected",
+            text: "You can close this tab once the app opens.",
+            body: `<a class="btn" id="open" href="harness://focus">Open Harness</a>
+<script>document.getElementById('open').click()</script>`,
+          }
         : { heading: "Request denied", text: "The device was not connected." },
     );
   }
