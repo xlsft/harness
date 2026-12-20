@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import UiSlider from '../slider/Slider.vue'
 import type { UiLevel } from '../../../types'
 import { resolveLevelLabel } from '../../../utils/levels'
 
 const props = defineProps<{ label: string, levels: UiLevel[], recommended?: string }>()
 const model = defineModel<string>({ required: true })
 
-function select(event: Event) {
-  const level = props.levels[(event.target as HTMLInputElement).valueAsNumber]
+function select(value: number) {
+  const level = props.levels[value]
   if (level) model.value = level.id
 }
 
@@ -29,12 +30,14 @@ const share = (i: number) => last.value > 0 ? i / last.value : 0
         class="text-muted"
       > {{ tt('· Recommended') }}</span></span>
     </div>
-    <div class="relative h-3.5 touch-none overflow-hidden rounded-control bg-line has-focus-visible:outline has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
-      <!-- Fill up to the thumb's right edge. -->
-      <div
-        class="absolute inset-y-0 left-0 rounded-control bg-accent transition-[width] duration-150"
-        :style="{ width: `calc((100% - 14px) * ${share(index)} + 14px)` }"
-      />
+    <UiSlider
+      :model-value="index"
+      :min="0"
+      :max="last"
+      :label="label"
+      :value-text="shown.recommended ? shown.label + ' ' + tt('· Recommended') : shown.label"
+      @update:model-value="select"
+    >
       <!-- A tick at each level, where the thumb's middle stops. -->
       <span
         v-for="(l, i) in levels"
@@ -47,20 +50,6 @@ const share = (i: number) => last.value > 0 ? i / last.value : 0
         ]"
         :style="{ left: `calc((100% - 14px) * ${share(i)} + 7px)` }"
       />
-      <span
-        class="absolute inset-y-0 w-3.5 rounded-control bg-strong transition-[left] duration-150"
-        :style="{ left: `calc((100% - 14px) * ${share(index)})` }"
-      />
-      <input
-        type="range"
-        min="0"
-        :max="last"
-        :value="index"
-        :aria-label="label"
-        :aria-valuetext="shown.recommended ? shown.label + ' ' + tt('· Recommended') : shown.label"
-        class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-        @input="select"
-      >
-    </div>
+    </UiSlider>
   </div>
 </template>

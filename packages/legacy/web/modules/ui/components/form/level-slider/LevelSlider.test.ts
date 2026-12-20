@@ -29,5 +29,6 @@ it('avoids invalid range bounds while levels load', async () => {
   expect(wrapper.find('input').exists()).toBe(false)
   await wrapper.setProps({ levels: levels.slice(0, 1) })
   expect(wrapper.get('input').attributes('max')).toBe('0')
+  expect(wrapper.get('input').attributes('disabled')).toBeDefined()
   expect(wrapper.emitted('update:modelValue')).toBeUndefined()
 })
