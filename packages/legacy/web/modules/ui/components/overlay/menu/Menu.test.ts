@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import UiMenu from './Menu.vue'
 
 const global = {
@@ -76,4 +76,44 @@ it('defers focus for selection menus until the user navigates by keyboard', asyn
   popover.props('content').onOpenAutoFocus(regular)
   expect(regular.defaultPrevented).toBe(false)
   wrapper.unmount()
+})
+
+it('keeps the parent visible while crossing the gap and handles keyboard return', async () => {
+  vi.useFakeTimers()
+  const wrapper = mount(UiMenu, {
+    attachTo: document.body,
+    props: { label: 'More', submenu: { icon: 'more' } },
+    global: {
+      stubs: {
+        UiMenuItem: { template: '<button role="menuitem"><slot /></button>' },
+        UPopover: { name: 'UPopover', props: ['open', 'reference', 'content'], template: '<div v-if="open"><slot name="content" /></div>' }
+      }
+    },
+    slots: { default: '<button role="menuitem">Child</button>' }
+  })
+  try {
+    const trigger = wrapper.get('button')
+    await trigger.trigger('pointerenter')
+    const popover = wrapper.getComponent({ name: 'UPopover' })
+    expect(popover.props('reference')).toBe(trigger.element)
+    expect(popover.props('content')).toMatchObject({ side: 'right', align: 'start', prioritizePosition: true })
+    expect(wrapper.findAll('button')).toHaveLength(2)
+    await trigger.trigger('pointerleave')
+    await wrapper.get('[role=menu]').trigger('pointerenter')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(wrapper.findAll('button')).toHaveLength(2)
+    await trigger.trigger('keydown', { key: 'ArrowRight' })
+    const child = wrapper.get('[role=menu] button')
+    expect(document.activeElement).toBe(child.element)
+    await child.trigger('keydown', { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(trigger.element)
+    expect(wrapper.findAll('button')).toHaveLength(1)
+    await trigger.trigger('pointerenter')
+    await trigger.trigger('pointerleave')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(wrapper.findAll('button')).toHaveLength(1)
+  } finally {
+    wrapper.unmount()
+    vi.useRealTimers()
+  }
 })

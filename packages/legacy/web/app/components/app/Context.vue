@@ -25,7 +25,7 @@ const state = ref<{
   items: Context.Item[]
   field?: boolean
   range?: Range
-  parent?: Context.Item[]
+  expanded?: Context.Item
   busy?: string
 }>({ items: [] })
 
@@ -101,23 +101,17 @@ const methods = {
     if (state.value.busy) return
     state.value = { items, range, field: field || undefined, point: { x: event.clientX, y: event.clientY } }
   },
-  back() {
-    if (!state.value.parent) return
-    state.value.items = state.value.parent
-    state.value.parent = undefined
+  expand(item: Context.Item, visible: boolean) {
+    if (visible) state.value.expanded = item
+    else if (state.value.expanded === item) state.value.expanded = undefined
+  },
+  scroll(event: Event) {
+    if (event.target instanceof Element && event.target.closest('[role="menu"]')) return
+    methods.close()
   },
   async run(item: typeof state.value.items[number]) {
     if (state.value.busy) return
     const menu = state.value
-    if (item.children) {
-      menu.parent = menu.items
-      menu.items = [
-        { label: tt('Back'), icon: 'arrow-left', run: methods.back },
-        ...item.children
-      ]
-      return
-    }
-    if (item.run === methods.back) return methods.back()
     menu.busy = item.label
     try {
       await item.run?.()
@@ -132,10 +126,10 @@ const methods = {
 watch(() => props.root === undefined ? document.documentElement : props.root, (root, _, cleanup) => {
   if (!root) return
   root.addEventListener('contextmenu', methods.open)
-  root.addEventListener('scroll', methods.close, true)
+  root.addEventListener('scroll', methods.scroll, true)
   cleanup(() => {
     root.removeEventListener('contextmenu', methods.open)
-    root.removeEventListener('scroll', methods.close, true)
+    root.removeEventListener('scroll', methods.scroll, true)
     methods.close()
   })
 }, { immediate: true })
@@ -144,6 +138,7 @@ watch(() => props.root === undefined ? document.documentElement : props.root, (r
 <template>
   <UiMenu
     v-if="state.point"
+    :key="state.point.x + '/' + state.point.y"
     :open="true"
     :point="state.point"
     :preserve-focus="!!state.range || !!state.field"
@@ -160,9 +155,31 @@ watch(() => props.root === undefined ? document.documentElement : props.root, (r
         v-if="item.divider"
         class="my-1 h-px bg-line-strong"
       />
+      <UiMenu
+        v-if="item.children"
+        :open="state.expanded === item"
+        :label="item.label"
+        :submenu="{ icon: item.icon, title: item.disabled, disabled: !!state.busy || !!item.disabled, danger: item.danger }"
+        @update:open="methods.expand(item, $event)"
+      >
+        <UiMenuItem
+          v-for="child in item.children"
+          :key="child.label"
+          :icon="state.busy === child.label ? 'loading' : child.icon"
+          :kbd="child.kbd"
+          :danger="child.danger"
+          :title="child.disabled"
+          :disabled="!!state.busy || !!child.disabled"
+          @focus="methods.restore"
+          @mousedown.prevent
+          @click="methods.run(child)"
+        >
+          {{ child.label }}
+        </UiMenuItem>
+      </UiMenu>
       <UiMenuItem
+        v-else
         :icon="state.busy === item.label ? 'loading' : item.icon"
-        :sub="!!item.children"
         :kbd="item.kbd"
         :danger="item.danger"
         :title="item.disabled"
