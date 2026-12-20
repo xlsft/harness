@@ -145,6 +145,7 @@ const COOKIE_METHODS = new Set([
   "harness.sync.v1.SyncService/AppendSessionEvents",
   "harness.llm.v1.GatewayService/ListModels",
   "harness.llm.v1.GatewayService/StreamMessage",
+  "harness.relay.v1.RelayService/ListHosts",
   "harness.relay.v1.RelayService/SubscribeSession",
   "harness.relay.v1.RelayService/SendUserMessage",
   "harness.relay.v1.RelayService/Interrupt",

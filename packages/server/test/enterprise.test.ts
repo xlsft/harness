@@ -558,7 +558,7 @@ describe("managed policy", () => {
 });
 
 describe("web console and the served UI", () => {
-  it("takes the session cookie from its own origin only, and only for administration", async () => {
+  it("takes the session cookie from its own origin only, and only for browser operations", async () => {
     const cookie = await signIn(ts.url, ADMIN.email, ADMIN.password);
     const call = (path: string, origin?: string) =>
       fetch(`${ts.url}${path}`, {
@@ -569,7 +569,24 @@ describe("web console and the served UI", () => {
     expect((await call("/harness.auth.v1.AdminService/ListUsers", ts.url)).status).toBe(200);
     expect((await call("/harness.auth.v1.AdminService/ListUsers", "https://evil.example")).status).toBe(401);
     expect((await call("/harness.auth.v1.AdminService/ListUsers")).status).toBe(401);
-    expect((await call("/harness.llm.v1.GatewayService/ListModels", ts.url)).status).toBe(401);
+    for (const path of ["/harness.llm.v1.GatewayService/ListModels", "/harness.relay.v1.RelayService/ListHosts", "/harness.sync.v1.SyncService/ListSessions", "/harness.library.v1.ArtifactService/ListArtifacts"]) {
+      expect((await call(path, ts.url)).status).toBe(200);
+      expect((await call(path, "https://evil.example")).status).toBe(401);
+      expect((await call(path)).status).toBe(401);
+    }
+    expect((await call("/harness.llm.v1.GatewayService/GenerateImages", ts.url)).status).toBe(401);
+    expect((await call("/harness.relay.v1.RelayService/RegisterHost", ts.url)).status).toBe(401);
+    expect((await call("/harness.relay.v1.RelayService/SetModel", ts.url)).status).toBe(401);
+    expect((await call("/harness.sync.v1.SyncService/ListChanges", ts.url)).status).toBe(403);
+    for (const method of ["DeleteSession", "UpsertSession"]) {
+      expect((await call("/harness.sync.v1.SyncService/" + method, "https://evil.example")).status).toBe(401);
+      expect((await call("/harness.sync.v1.SyncService/" + method)).status).toBe(401);
+    }
+    for (const path of ["/harness.library.v1.ArtifactService/UpdateArtifact", "/harness.library.v1.KnowledgeService/GetKnowledgeDocument", "/harness.relay.v1.RelayService/AnswerQuestion"]) {
+      expect((await call(path, "https://evil.example")).status).toBe(401);
+      expect((await call(path)).status).toBe(401);
+      expect((await call(path, ts.url)).status).not.toBe(401);
+    }
     expect((await call("/harness.sync.v1.SyncService/GetDocument", ts.url)).status).toBe(401);
   });
 
