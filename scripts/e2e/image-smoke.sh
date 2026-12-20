@@ -26,6 +26,7 @@ page="$(curl -fsS "$url/")"
 grep -q 'xlsft`s harness' <<<"$page" || { echo "the image does not serve the web UI" >&2; exit 1; }
 [[ "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/nothing")" == 404 ]] || { echo "/api/nothing is not a 404" >&2; exit 1; }
 
+docker exec "$name" telegram-bot-api --version
 docker exec "$name" garage --version
 docker exec "$name" /command/s6-rc -a list
 docker exec "$name" node --version
