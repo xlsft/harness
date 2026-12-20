@@ -49,6 +49,7 @@ it('closes creation, opens both graphs from the row and returns to the dashboard
   expect(internet.attributes('aria-checked')).toBe('true')
   await internet.trigger('click')
   expect(page.text()).toContain('only during initial software installation')
+  expect(page.get('input[type=text]').attributes('placeholder')).toBe('runner')
   await page.get('input[type=text]').setValue('new-web')
   await click('Software')
   expect(page.findAll('[role=dialog]')).toHaveLength(2)

@@ -154,7 +154,7 @@ function softwareName(id: string) {
             <UiInput
               v-model="draft.name"
               size="regular"
-              :placeholder="tt('e.g. dev-api')"
+              placeholder="runner"
             />
           </label>
           <div class="flex min-w-0 flex-col gap-1.5">
