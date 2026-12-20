@@ -1,3 +1,7 @@
+import { create } from "@bufbuild/protobuf";
+import sharp from "sharp";
+import { createSignInCard } from "../src/apps/signin.ts";
+import { ServerBrandingSchema } from "../src/gen/harness/auth/v1/directory_pb.ts";
 import { expect, test, vi } from "vitest";
 import { Bot } from "../src/apps/telegram.ts";
 
@@ -18,4 +22,26 @@ test("widget diagnostics only expose Telegram error codes", async () => {
     request.mockRestore();
     warn.mockRestore();
   }
+});
+
+test("sign-in artwork uses the saved theme and matching short logo in both delivery modes", async () => {
+  const logo = await sharp({ create: { width: 40, height: 40, channels: 3, background: "#ff0000" } }).webp({ lossless: true }).toBuffer();
+  const brand = create(ServerBrandingSchema, {
+    darkTheme: "server-blue-dark",
+    lightTheme: "macos-light",
+    customThemes: [JSON.stringify({ id: "server-blue-dark", kind: "dark", tokens: { ground: "#123456" } })],
+    darkShortLogo: "data:image/webp;base64," + logo.toString("base64"),
+  });
+  const card = await createSignInCard(brand);
+  expect(card.html).toContain('fill="#123456"');
+  expect(card.html).toContain('rx="12"');
+  expect(card.html.match(/<image /g)).toHaveLength(1);
+  const { data, info } = await sharp(await card.photo()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const pixel = (x: number, y: number) => data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3).toString("hex");
+  expect(pixel(180, 108)).toBe("ff0000");
+  expect(pixel(12, 12)).toBe("123456");
+  expect(pixel(40, 45)).toBe("123456");
+  brand.logoDataUrl = brand.darkShortLogo;
+  brand.darkShortLogo = "";
+  expect((await createSignInCard(brand)).html.match(/<image /g)).toHaveLength(2);
 });

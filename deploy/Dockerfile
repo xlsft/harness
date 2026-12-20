@@ -48,6 +48,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --reporter=append-only \
       --network-concurrency 8 --fetch-retries 6
 COPY packages/shared/ /shared/
+COPY packages/legacy/web/app/themes/ /legacy/web/app/themes/
 COPY packages/server/ ./
 RUN pnpm build
 

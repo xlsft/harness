@@ -7,14 +7,14 @@ import { config } from "../env.ts";
 import { Mutex } from "../lib/async.ts";
 import { decryptSecret, encryptSecret } from "../lib/crypto.ts";
 import { ApiError } from "../lib/errors.ts";
+import { getBranding } from "../services/branding.ts";
 import { listModelsForUser, resolveModelForUser } from "../services/models.ts";
 import { usageReport } from "../services/usage.ts";
 import { identity, type Connection } from "./identity.ts";
 import { commands, translate } from "./locale.ts";
 import { media } from "./media.ts";
-import { protect, render, rich } from "./render.ts";
-import { SIGN_IN_BANNER } from "./signin.banner.ts";
-import { signInWidget } from "./signin.ts";
+import { fitsWidget, protect, render, rich } from "./render.ts";
+import { createSignInCard } from "./signin.ts";
 import { runTurn, listSkills } from "./runtime.ts";
 import { openThread } from "./session.ts";
 import type { Bot, Telegram } from "./telegram.ts";
@@ -110,24 +110,28 @@ const methods = {
         if (!direct) return await goPrivate();
         const url = identity.start(app, sender, m);
         const keyboard = { inline_keyboard: [[{ text: t("signIn"), url }]] };
-        try {
-          await bot.call("sendWidget", {
-            ...target,
-            width: 320,
-            protect_content: true,
-            html: signInWidget(m.from?.language_code),
-            reply_markup: keyboard,
-          });
-          return;
-        } catch (error) {
-          // Older Bot API servers may reject the widget. Never resend on uncertain delivery.
-          if (!(error instanceof ApiError) || (error.upstreamStatus !== 400 && error.upstreamStatus !== 404)) throw error;
+        const card = await createSignInCard(await getBranding(), m.from?.language_code);
+        if (fitsWidget(card.html)) {
+          try {
+            await bot.call("sendWidget", {
+              ...target,
+              width: 320,
+              protect_content: true,
+              html: card.html,
+              caption: card.caption,
+              reply_markup: keyboard,
+            });
+            return;
+          } catch (error) {
+            // Older Bot API servers may reject the widget. Never resend on uncertain delivery.
+            if (!(error instanceof ApiError) || (error.upstreamStatus !== 400 && error.upstreamStatus !== 404)) throw error;
+          }
         }
         try {
           await bot.upload(
-            { ...target, caption: t("signInHint"), reply_markup: keyboard, protect_content: true },
+            { ...target, caption: card.caption, reply_markup: keyboard, protect_content: true },
             "photo",
-            SIGN_IN_BANNER,
+            await card.photo(),
             "harness.png",
             "image/png",
           );

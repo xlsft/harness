@@ -4,7 +4,9 @@ import { ApiError } from "../src/lib/errors.ts";
 import { connections } from "../src/apps/connections.ts";
 import { identity } from "../src/apps/identity.ts";
 import { actions, fitsWidget, rich, splitAnswer } from "../src/apps/render.ts";
-import { signInWidget } from "../src/apps/signin.ts";
+import { getBranding } from "../src/services/branding.ts";
+import { ServerBrandingSchema } from "../src/gen/harness/auth/v1/directory_pb.ts";
+import { createSignInCard } from "../src/apps/signin.ts";
 import { Bot } from "../src/apps/telegram.ts";
 import { receive } from "../src/apps/updates.ts";
 import { openThread } from "../src/apps/session.ts";
@@ -16,8 +18,8 @@ import { anthropicThinkingText } from "./fixtures/upstream.ts";
 import { MockUpstream } from "./helpers/mock-upstream.ts";
 import { adminApi, deviceLogin, startTestServer } from "./helpers/server.ts";
 
-test.each(["en", "ru", "zh"])("sign-in widget fits Telegram limits in %s", (locale) => {
-  expect(fitsWidget(signInWidget(locale))).toBe(true);
+test.each(["en", "ru", "zh"])("sign-in widget fits Telegram limits in %s", async (locale) => {
+  expect(fitsWidget((await createSignInCard(create(ServerBrandingSchema), locale)).html)).toBe(true);
 });
 
 afterEach(async () => {
@@ -73,7 +75,7 @@ test("webhook takeover needs confirmation, binding needs the original sender and
     expect(card).toMatchObject({
       chat_id: 7,
       message_thread_id: 33,
-      html: signInWidget("ru"),
+      html: (await createSignInCard(await getBranding(), "ru")).html,
       reply_markup: { inline_keyboard: [[{ text: "Войти в Harness", url: expect.any(String) }]] },
     });
     if (!card || card instanceof FormData) throw new Error("Expected widget fields");
