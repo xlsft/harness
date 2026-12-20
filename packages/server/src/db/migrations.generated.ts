@@ -488,5 +488,19 @@ export const migrations: { id: string; statements: string[] }[] = [
       "ALTER TABLE \"sync_session\" ADD CONSTRAINT \"sync_session_chat_link_id_chat_link_id_fk\" FOREIGN KEY (\"chat_link_id\") REFERENCES \"public\".\"chat_link\"(\"id\") ON DELETE cascade ON UPDATE no action;",
       "CREATE UNIQUE INDEX \"sync_session_chat_topic\" ON \"sync_session\" USING btree (\"chat_link_id\",\"chat_topic\");"
     ]
+  },
+  {
+    "id": "0033_chat_preferences",
+    "statements": [
+      "CREATE TABLE \"chat_receipt\" (\n\t\"key\" text PRIMARY KEY NOT NULL,\n\t\"app_id\" text NOT NULL,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL\n);",
+      "ALTER TABLE \"chat_app\" ADD COLUMN \"group_ids\" text[] DEFAULT '{}'::text[] NOT NULL;",
+      "ALTER TABLE \"chat_link\" ADD COLUMN \"voice\" boolean DEFAULT false NOT NULL;",
+      "ALTER TABLE \"sync_session\" ADD COLUMN \"chat_model\" text;",
+      "ALTER TABLE \"sync_session\" ADD COLUMN \"chat_effort\" text;",
+      "ALTER TABLE \"sync_session\" ADD COLUMN \"chat_schedule\" text;",
+      "ALTER TABLE \"sync_session\" ADD COLUMN \"chat_next\" timestamp with time zone;",
+      "ALTER TABLE \"user\" ADD COLUMN \"locale\" text DEFAULT 'en' NOT NULL;",
+      "ALTER TABLE \"chat_receipt\" ADD CONSTRAINT \"chat_receipt_app_id_chat_app_id_fk\" FOREIGN KEY (\"app_id\") REFERENCES \"public\".\"chat_app\"(\"id\") ON DELETE cascade ON UPDATE no action;"
+    ]
   }
 ];

@@ -13,6 +13,7 @@ export const user = pgTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
+  locale: text("locale").notNull().default("en"),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   createdAt: ts("created_at").notNull(),
@@ -360,6 +361,7 @@ export const chatApp = pgTable("chat_app", {
   token: text("token").notNull(),
   cloud: boolean("cloud").notNull(),
   userIds: text("user_ids").array().notNull(),
+  groupIds: text("group_ids").array().notNull().default(sql`'{}'::text[]`),
   parentId: text("parent_id"),
   owner: text("owner"),
   offset: int8("offset").notNull().default(0),
@@ -370,6 +372,7 @@ export const chatLink = pgTable("chat_link", {
   id: text("id").primaryKey(),
   appId: text("app_id").notNull().references(() => chatApp.id, { onDelete: "cascade" }),
   sender: text("sender").notNull(),
+  voice: boolean("voice").notNull().default(false),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
 }, t => [uniqueIndex("chat_link_sender").on(t.appId, t.sender)]);
 
@@ -379,6 +382,10 @@ export const syncSession = pgTable(
   {
     chatLinkId: text("chat_link_id").references(() => chatLink.id, { onDelete: "cascade" }),
     chatTopic: text("chat_topic"),
+    chatModel: text("chat_model"),
+    chatEffort: text("chat_effort"),
+    chatSchedule: text("chat_schedule"),
+    chatNext: ts("chat_next"),
     id: text("id").primaryKey(),
     userId: text("user_id")
       .notNull()
@@ -1931,3 +1938,10 @@ export const scimIdentity = pgTable(
   },
   (t) => [index("scim_identity_external_idx").on(t.externalId)],
 );
+
+/** Delivery receipts for idempotent Telegram actions. */
+export const chatReceipt = pgTable("chat_receipt", {
+  key: text("key").primaryKey(),
+  appId: text("app_id").notNull().references(() => chatApp.id, { onDelete: "cascade" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
