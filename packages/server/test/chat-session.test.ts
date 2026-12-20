@@ -14,14 +14,23 @@ test("chat sessions resume only through their own link and topic, never through 
     const thread = await openThread(p, "link", "2:42");
     await thread.append("confidential", "answer");
     expect(await (await openThread(p, "link", "2:42")).read()).toEqual([
-      { role: "user", content: "confidential" }, { role: "assistant", content: "answer" },
+      { role: "user", content: "confidential" },
+      { role: "assistant", content: "answer" },
     ]);
     expect(await (await openThread(p, "link", "2:43")).read()).toEqual([]);
     expect((await listSessions(p, { includeArchived: true })).sessions).toEqual([]);
     expect(await searchTranscripts(p, "confidential")).toEqual([]);
     await expect(getSessionTranscript(p, thread.id, 0)).rejects.toMatchObject({ type: "not_found" });
     await expect(deleteSession(p, thread.id)).rejects.toMatchObject({ type: "not_found" });
+    for (let turn = 0; turn < 14; turn++) await thread.append("question " + turn, "reply " + turn);
+    const resumed = await openThread(p, "link", "2:42");
+    await resumed.fork("2:44", 28);
+    const branch = await openThread(p, "link", "2:44");
+    expect(branch.row?.lastSeq).toBe(28);
+    expect((await branch.read(2))[0]?.content).toBe("confidential");
+    expect((await branch.read()).at(-1)?.content).toBe("reply 12");
     await thread.reset();
+    expect((await branch.read()).at(-1)?.content).toBe("reply 12");
     expect(await (await openThread(p, "link", "2:42")).read()).toEqual([]);
   } finally {
     await server.close();

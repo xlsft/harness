@@ -27,20 +27,54 @@ export async function openThread(p: Principal, linkId: string, topic: string) {
   }
   return {
     id,
-    async read(): Promise<Message[]> {
-      const { entries } = await getSessionTranscript(p, id, (row?.lastSeq ?? 0) - CHAT_CONTEXT_ENTRIES, CHAT_CONTEXT_ENTRIES, "", linkId);
-      return entries.map(entry => JSON.parse(decryptSecret(entry.entryJson, id + entry.uuid)).message);
+    row,
+    async read(end = row?.lastSeq ?? 0): Promise<Message[]> {
+      if (!end) return [];
+      const { entries } = await getSessionTranscript(p, id, end - CHAT_CONTEXT_ENTRIES, Math.min(end, CHAT_CONTEXT_ENTRIES), "", linkId);
+      return entries.map((entry) => JSON.parse(decryptSecret(entry.entryJson, id + entry.uuid)).message);
+    },
+    async fork(destination: string, through = row?.lastSeq ?? 0) {
+      const branch = await openThread(p, linkId, destination);
+      if (branch.row) throw new Error("Topic already exists");
+      try {
+        let offset = 0;
+        while (offset < through) {
+          const { entries } = await getSessionTranscript(p, id, offset, Math.min(100, through - offset), "", linkId);
+          if (!entries.length) throw new Error("Missing transcript entries");
+          const copies = entries.map((entry) => {
+            const data = decryptSecret(entry.entryJson, id + entry.uuid);
+            return { ...entry, entryJson: encryptSecret(data, branch.id + entry.uuid) };
+          });
+          await appendSessionEvents(p, branch.id, copies, linkId);
+          offset = entries.at(-1)!.seq;
+        }
+        await branch.settings({ chatModel: row?.chatModel, chatEffort: row?.chatEffort });
+      } catch (error) {
+        await branch.reset();
+        throw error;
+      }
     },
     async append(question: string, answer: string) {
       const parent = randomUUID();
-      await appendSessionEvents(p, id, [question, answer].map((content, index) => {
-        const uuid = index ? randomUUID() : parent;
-        const type = index ? "assistant" : "user";
-        const timestamp = new Date().toISOString();
-        const entry = { type, uuid, parentUuid: index ? parent : "", timestamp, agentId: "" };
-        const json = JSON.stringify({ ...entry, message: { role: type, content } });
-        return { ...entry, entryJson: encryptSecret(json, id + uuid) };
-      }), linkId);
+      return appendSessionEvents(
+        p,
+        id,
+        [question, answer].map((content, index) => {
+          const uuid = index ? randomUUID() : parent;
+          const type = index ? "assistant" : "user";
+          const timestamp = new Date().toISOString();
+          const entry = { type, uuid, parentUuid: index ? parent : "", timestamp, agentId: "" };
+          const json = JSON.stringify({ ...entry, message: { role: type, content } });
+          return { ...entry, entryJson: encryptSecret(json, id + uuid) };
+        }),
+        linkId,
+      );
+    },
+    async settings(values: { chatModel?: string | null; chatEffort?: string | null; chatSchedule?: string | null; chatNext?: Date | null }) {
+      await getDb()
+        .update(s)
+        .set(values)
+        .where(and(eq(s.id, id), eq(s.chatLinkId, linkId)));
     },
     async reset() {
       await deleteSession(p, id, linkId);
