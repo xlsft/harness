@@ -283,10 +283,17 @@ const methods = {
       const { lastSeq } = await active.append(text, result.answer);
       if (m.guest_query_id || cmd === "/ask") return await say(result.answer);
       const voice = direct && !!(await media.voice(p));
+      const served = models.find((entry) => entry.id === result.stats?.model);
+      const label = String(served?.display_name || result.stats?.model || model);
+      const provider = String(served?.provider_name || "");
       const body = await render(bot, p, {
         target: direct ? target : { ...target, reply_parameters: { message_id: m.message_id } },
         locale,
         ...result,
+        stats: result.stats && {
+          ...result.stats,
+          model: provider && !label.startsWith(provider + ":") ? provider + ": " + label : label,
+        },
         seq: lastSeq,
         sessionId: active.id,
         private: direct,

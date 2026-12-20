@@ -129,7 +129,12 @@ func run(ctx context.Context, input io.Reader, output io.Writer) error {
 	if result.IsError || result.Interrupted {
 		return errors.New("turn failed")
 	}
-	return b.out.Encode(map[string]string{"answer": result.Result})
+	return b.out.Encode(map[string]any{
+		"answer":     result.Result,
+		"usage":      result.Usage,
+		"costUsd":    result.CostUSD,
+		"durationMs": result.Duration.Milliseconds(),
+	})
 }
 func main() {
 	if run(context.Background(), os.Stdin, os.Stdout) != nil {

@@ -1,3 +1,4 @@
+import { formatCost, formatDuration, formatTokens } from "../../../legacy/web/app/utils/format.ts";
 import { deflateSync } from "node:zlib";
 import { ApiError } from "../lib/errors.ts";
 import { config } from "../env.ts";
@@ -120,6 +121,7 @@ export async function render(
     locale: string;
     answer: string;
     operations: Operation[];
+    stats?: { model: string; input: number; output: number; cost: number; duration: number };
     seq: number;
     sessionId: string;
     voice: boolean;
@@ -150,14 +152,26 @@ export async function render(
   for (const [index, part] of parts.entries()) {
     const fields = { ...target, protect_content: sensitive };
     const message = rich(part, index === 0 ? operations : []);
+    let footer = "";
     if (index === parts.length - 1 && options.private) {
+      const stats = options.stats;
+      if (stats) {
+        footer = [
+          stats.model,
+          formatTokens(stats.input) + " in",
+          formatTokens(stats.output) + " out",
+          formatCost(stats.cost),
+          formatDuration(stats.duration),
+        ].join(" · ");
+        message.markdown += "\n\n<code>" + escapeRich(footer) + "</code>";
+      }
       message.markdown += "\n\n" + actions(body, seq, options.voice, sensitive, options.sessionId);
     }
     try {
       await bot.call("sendRichMessage", { ...fields, rich_message: message });
     } catch (error) {
       if ((error as { upstreamStatus?: number }).upstreamStatus !== 400) throw error;
-      await bot.call("sendMessage", { ...fields, text: part });
+      await bot.call("sendMessage", { ...fields, text: footer ? part + "\n\n" + footer : part });
     }
   }
   if (choices?.[1] && options.private) {

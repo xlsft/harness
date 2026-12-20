@@ -137,6 +137,7 @@ export async function runTurn(
     if (!child.stdin.write(JSON.stringify(value) + "\n")) await once(child.stdin, "drain", { signal });
   }
   const operations: Operation[] = [];
+  let servedModel = turn.model;
   try {
     await write({
       allowWebSearch: !policies.some((policy) => policy.managed_rules_only),
@@ -157,12 +158,29 @@ export async function runTurn(
     });
     for await (const line of lines) {
       const item = JSON.parse(line);
-      if (typeof item.answer === "string") return { answer: String(item.answer), operations };
+      if (typeof item.answer === "string") {
+        const usage = item.usage;
+        return {
+          answer: String(item.answer),
+          operations,
+          stats: usage ? {
+            model: servedModel,
+            input: Number(usage.input_tokens) + Number(usage.cache_read_input_tokens),
+            output: Number(usage.output_tokens),
+            cost: Number(item.costUsd),
+            duration: Number(item.durationMs),
+          } : undefined,
+        };
+      }
       if (item.request) {
         const prepared = await prepareMessages(p, item.request);
         let text = "";
         for await (const event of runMessages(prepared, p, signal)) {
           if (event.event === "error") throw new Error("Model request failed");
+          if (event.event === "message_stop") {
+            const meta = event.data.harness as { served_model?: string } | undefined;
+            servedModel = meta?.served_model || prepared.model.id;
+          }
           await write(event);
           const delta = event.data.delta as { type: string; text?: string } | undefined;
           if (delta?.type === "text_delta") {

@@ -49,6 +49,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
       --network-concurrency 8 --fetch-retries 6
 COPY packages/shared/ /shared/
 COPY packages/legacy/web/app/themes/ /legacy/web/app/themes/
+COPY packages/legacy/web/app/utils/format.ts /legacy/web/app/utils/format.ts
 COPY packages/server/ ./
 RUN pnpm build
 

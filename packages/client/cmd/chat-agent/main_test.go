@@ -8,24 +8,24 @@ import (
 )
 
 const readTurn = `{"model":"test","system":"Answer","quote":"external","input":[{"type":"text","text":"hi"}],"bundle":{"tools":{"KnowledgeSearch":{"description":"read","input_schema":{"type":"object"}}}}}
-{"event":"message_start","data":{"type":"message_start","message":{"role":"assistant","id":"one","model":"test"}}}
+{"event":"message_start","data":{"type":"message_start","message":{"role":"assistant","id":"one","model":"test","usage":{"input_tokens":35}}}}
 {"event":"content_block_start","data":{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"t1","name":"KnowledgeSearch","input":{}}}}
 {"event":"content_block_stop","data":{"type":"content_block_stop","index":0}}
 {"event":"message_delta","data":{"type":"message_delta","delta":{"stop_reason":"tool_use"}}}
-{"event":"message_stop","data":{"type":"message_stop"}}
+{"event":"message_stop","data":{"type":"message_stop","harness":{"cost_usd":0.25}}}
 {"text":"found"}
-{"event":"message_start","data":{"type":"message_start","message":{"role":"assistant","id":"two","model":"test"}}}
+{"event":"message_start","data":{"type":"message_start","message":{"role":"assistant","id":"two","model":"test","usage":{"input_tokens":7}}}}
 {"event":"content_block_start","data":{"type":"content_block_start","index":0,"content_block":{"type":"text","text":"hello"}}}
 {"event":"content_block_stop","data":{"type":"content_block_stop","index":0}}
 {"event":"message_delta","data":{"type":"message_delta","delta":{"stop_reason":"end_turn"}}}
-{"event":"message_stop","data":{"type":"message_stop"}}`
+{"event":"message_stop","data":{"type":"message_stop","harness":{"cost_usd":0.25}}}`
 
 func TestReadOnlyBridge(t *testing.T) {
 	var output bytes.Buffer
 	if err := run(context.Background(), strings.NewReader(readTurn), &output); err != nil {
 		t.Fatal(err, output.String())
 	}
-	for _, part := range []string{`"tool":"KnowledgeSearch"`, "document-content", "found", `"answer":"hello"`} {
+	for _, part := range []string{`"tool":"KnowledgeSearch"`, "document-content", "found", `"answer":"hello"`, `"input_tokens":42`, `"costUsd":0.5`, `"durationMs":`} {
 		if !strings.Contains(output.String(), part) {
 			t.Fatal(part, output.String())
 		}
