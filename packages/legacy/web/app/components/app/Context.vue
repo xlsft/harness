@@ -192,12 +192,4 @@ watch(() => props.root === undefined ? document.documentElement : props.root, (r
       </UiMenuItem>
     </template>
   </UiMenu>
-  <ComposerAttachmentPreview
-    v-if="gallery?.state.value"
-    :file="gallery.state.value.file"
-    :url="gallery.state.value.url"
-    annotate
-    @save="gallery.save"
-    @close="gallery.close"
-  />
 </template>

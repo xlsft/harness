@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { useAttachmentEditor } from '~/composables/composer/useAttachmentEditor'
-import type { Tool } from '~/lib/session/annotate'
 import type { AnnotationMenu } from './AnnotationToolbar.vue'
 
-const props = defineProps<{ file: File, url: string, annotate?: boolean, initial?: { tool: Tool, color: string, stroke: number } }>()
+const props = defineProps<{ file: File, url: string }>()
 const emit = defineEmits<{ close: [], save: [file: File] }>()
 const toast = useToast()
 const {
@@ -62,11 +61,7 @@ const textRows = computed<string[]>(() => (textBox.value?.value ?? '').split('\n
 
 watch([() => props.file, () => props.url], () => {
   state.value = {}
-  tool.value = props.initial?.tool ?? (props.annotate ? 'pen' : null)
-  if (props.initial) {
-    color.value = props.initial.color
-    stroke.value = props.initial.stroke
-  }
+  tool.value = null
 }, { immediate: true })
 </script>
 
