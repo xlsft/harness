@@ -17,6 +17,7 @@
 
 ARG NODE_VERSION=24.22.2
 ARG DEBIAN_TAG=trixie-slim
+ARG TELEGRAM_SOURCE=telegram-export
 
 # ---------------------------------------------------------------------------------------------
 # core: pnpm install + nitro build -> .output (self-contained: traced node_modules included)
@@ -55,7 +56,15 @@ WORKDIR /telegram
 RUN git init && git fetch --depth=1 https://github.com/tdlib/telegram-bot-api.git "$TELEGRAM_REVISION" \
     && git checkout FETCH_HEAD && git submodule update --init --recursive --depth=1 \
     && cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/out \
-    && cmake --build build --target install --parallel 2 && strip /out/bin/telegram-bot-api
+    && cmake --build build --target install --parallel 2 && strip /out/bin/telegram-bot-api \
+    && /out/bin/telegram-bot-api --version
+
+# CI supplies both native builds as a named context. Standalone builds compile from source.
+FROM scratch AS telegram-export
+ARG TARGETARCH
+COPY --from=telegram-build /out/bin/telegram-bot-api /telegram-${TARGETARCH}/telegram-bot-api
+
+FROM ${TELEGRAM_SOURCE} AS telegram
 
 FROM node:${NODE_VERSION}-trixie-slim AS core-build
 ARG PNPM_VERSION=11.8.0
@@ -183,7 +192,8 @@ COPY --from=cloud-client-build /out/cloud-client /opt/harness/cloudhost/harness-
 COPY --from=cloudhost-build /out/harness-cloudhost /opt/harness/cloudhost/harness-cloudhost
 COPY packages/cloudhost/deploy/harness-cloudhost.service /opt/harness/cloudhost/harness-cloudhost.service
 COPY --from=chat-build /harness-chat-agent /usr/local/bin/harness-chat-agent
-COPY --from=telegram-build /out/bin/telegram-bot-api /usr/local/bin/telegram-bot-api
+ARG TARGETARCH
+COPY --chmod=755 --from=telegram /telegram-${TARGETARCH}/telegram-bot-api /usr/local/bin/telegram-bot-api
 COPY --from=s6 /s6root/ /
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=searxng-build /opt/searxng /opt/searxng
