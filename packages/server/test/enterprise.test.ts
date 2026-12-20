@@ -652,6 +652,7 @@ describe("web console and the served UI", () => {
 
   it("signing in from the web UI returns to it", async () => {
     const page = await fetch(`${ts.url}/device?return=/`).then((r) => r.text());
+    expect(page).toContain('<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">');
     expect(page).toContain('location.href = "/"');
     const cookie = await signIn(ts.url, ADMIN.email, ADMIN.password);
     const signedIn = await fetch(`${ts.url}/device?return=/`, { headers: { cookie }, redirect: "manual" });
