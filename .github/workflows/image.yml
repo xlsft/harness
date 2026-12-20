@@ -96,7 +96,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: HARNESS_VERSION=${{ inputs.version || '0.0.0-dev' }}
           cache-from: type=gha,scope=harness-server-${{ matrix.arch }}
-          cache-to: type=gha,scope=harness-server-${{ matrix.arch }},mode=max
+          # PR caches cannot warm main. Only main exports reusable layers, and a cache outage must not block smoke tests.
+          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,scope=harness-server-{0},mode=min,timeout=2m,ignore-error=true', matrix.arch) || '' }}
 
       - name: Smoke test
         run: scripts/e2e/image-smoke.sh harness-smoke:ci "${VERSION:-0.0.0-dev}"
