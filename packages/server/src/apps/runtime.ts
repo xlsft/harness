@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
+import { resolveInputTokens } from "../../../legacy/web/app/utils/format.ts";
 import type { ContentBlock, Message } from "../gateway/types.ts";
 import { Scope } from "../gen/harness/common/v1/scope_pb.ts";
 import { DocumentKind } from "../gen/harness/sync/v1/sync_pb.ts";
@@ -172,7 +173,7 @@ export async function runTurn(
           operations,
           stats: usage ? {
             model: servedModel,
-            input: Number(usage.input_tokens) + Number(usage.cache_read_input_tokens),
+            input: resolveInputTokens(Number(usage.input_tokens), Number(usage.cache_read_input_tokens), Number(usage.cache_creation_input_tokens ?? 0)),
             output: Number(usage.output_tokens),
             cost: Number(item.costUsd),
             duration: Number(item.durationMs),

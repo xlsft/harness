@@ -324,7 +324,7 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
     const delivered = calls.mock.calls.find(([method]) => method === "sendRichMessage")?.[1];
     expect(delivered).not.toHaveProperty("reply_markup");
     expect(delivered).toMatchObject({
-      rich_message: { markdown: expect.stringMatching(/Hello\n\n<code>[^<]*chat · 1\.1k in · 62 out · \$0\.00 · [^<]+<\/code>\n\n<tg-button-row/) },
+      rich_message: { markdown: expect.stringMatching(/Hello\n\n<code>[^<]*chat · 1\.2k in · 62 out · \$0\.00 · [^<]+<\/code>\n\n<tg-button-row/) },
     });
     expect(JSON.stringify(calls.mock.calls)).not.toContain("Let me think");
     const auth = await identity.resolve(app!, "7");

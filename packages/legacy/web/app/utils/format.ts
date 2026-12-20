@@ -22,6 +22,17 @@ export function formatSeconds(ms: number): string {
   return formatDuration(ms)
 }
 
+/**
+ * Resolve the full prompt size from disjoint usage counters.
+ * @param input Uncached input tokens.
+ * @param read Tokens read from the prompt cache.
+ * @param written Tokens written to the prompt cache.
+ * @returns Total input tokens across all requests in the turn.
+ */
+export function resolveInputTokens(input: number, read: number, written: number): number {
+  return input + read + written
+}
+
 // 8.4k · 62k · 1.2M
 export function formatTokens(n: number): string {
   if (n < 1000) return String(n)

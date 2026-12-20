@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Chat events and notices (Event.dc.html): hook output, provider error with retry, context compaction,
 // interruption, turn usage footer, and plain info / warning notices.
+import { resolveInputTokens } from '~/utils/format'
 import type { CompactItem, HookItem, NoticeItem, TurnItem } from '~/lib/session/types'
 
 const props = defineProps<{
@@ -55,8 +56,9 @@ const store = useSessionStore()
 const usageLine = computed(() => {
   const t = props.turn
   if (!t) return ''
+  const input = resolveInputTokens(t.usage.inputTokens, t.usage.cacheReadTokens, t.usage.cacheCreationTokens)
   const model = store.models.find(m => m.id === t.model)?.displayName || t.model
-  return [model, `${formatTokens(t.usage.inputTokens + t.usage.cacheReadTokens)} in`, `${formatTokens(t.usage.outputTokens)} out`, formatCost(t.costUsd), formatDuration(t.durationMs)].filter(Boolean).join(' · ')
+  return [model, `${formatTokens(input)} in`, `${formatTokens(t.usage.outputTokens)} out`, formatCost(t.costUsd), formatDuration(t.durationMs)].filter(Boolean).join(' · ')
 })
 </script>
 
