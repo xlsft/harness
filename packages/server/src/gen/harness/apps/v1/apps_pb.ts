@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/apps/v1/apps.proto.
  */
 export const file_harness_apps_v1_apps: GenFile = /*@__PURE__*/
-  fileDesc("ChpoYXJuZXNzL2FwcHMvdjEvYXBwcy5wcm90bxIPaGFybmVzcy5hcHBzLnYxIqEBCgdDaGF0QXBwEgoKAmlkGAEgASgJEhAKCHVzZXJuYW1lGAIgASgJEhAKCHVzZXJfaWRzGAMgAygJEicKBG1vZGUYBCABKA4yGS5oYXJuZXNzLmFwcHMudjEuQ2hhdE1vZGUSDQoFY2xvdWQYBSABKAgSEQoJZ3JvdXBfaWRzGAYgAygJEhsKE2RpcmVjdG9yeV9ncm91cF9pZHMYByADKAkiEQoPTGlzdEFwcHNSZXF1ZXN0Im0KEExpc3RBcHBzUmVzcG9uc2USJgoEYXBwcxgBIAMoCzIYLmhhcm5lc3MuYXBwcy52MS5DaGF0QXBwEhcKD2xvY2FsX2F2YWlsYWJsZRgCIAEoCBIYChB3ZWJob29rX2NvbmZsaWN0GAMgASgIIrMBChZDb25uZWN0VGVsZWdyYW1SZXF1ZXN0Eg0KBXRva2VuGAEgASgJEhAKCHVzZXJfaWRzGAIgAygJEg0KBWNsb3VkGAMgASgIEhcKD3JlcGxhY2Vfd2ViaG9vaxgEIAEoCBIRCglncm91cF9pZHMYBSADKAkSGwoTZGlyZWN0b3J5X2dyb3VwX2lkcxgGIAMoCRIOCgZhcGlfaWQYByABKAkSEAoIYXBpX2hhc2gYCCABKAkiXgoVVXBkYXRlVGVsZWdyYW1SZXF1ZXN0EgoKAmlkGAEgASgJEjkKCHNldHRpbmdzGAIgASgLMicuaGFybmVzcy5hcHBzLnYxLkNvbm5lY3RUZWxlZ3JhbVJlcXVlc3QiIgoURGlzY29ubmVjdEFwcFJlcXVlc3QSCgoCaWQYASABKAkiJAoSU2V0TGFuZ3VhZ2VSZXF1ZXN0Eg4KBmxvY2FsZRgBIAEoCSIVChNTZXRMYW5ndWFnZVJlc3BvbnNlKlgKCENoYXRNb2RlEhkKFUNIQVRfTU9ERV9VTlNQRUNJRklFRBAAEhcKE0NIQVRfTU9ERV9SRUFEX09OTFkQARIYChRDSEFUX01PREVfUkVBRF9XUklURRACMtIDCg5DaGF0QXBwU2VydmljZRJYCgtTZXRMYW5ndWFnZRIjLmhhcm5lc3MuYXBwcy52MS5TZXRMYW5ndWFnZVJlcXVlc3QaJC5oYXJuZXNzLmFwcHMudjEuU2V0TGFuZ3VhZ2VSZXNwb25zZRJPCghMaXN0QXBwcxIgLmhhcm5lc3MuYXBwcy52MS5MaXN0QXBwc1JlcXVlc3QaIS5oYXJuZXNzLmFwcHMudjEuTGlzdEFwcHNSZXNwb25zZRJdCg9Db25uZWN0VGVsZWdyYW0SJy5oYXJuZXNzLmFwcHMudjEuQ29ubmVjdFRlbGVncmFtUmVxdWVzdBohLmhhcm5lc3MuYXBwcy52MS5MaXN0QXBwc1Jlc3BvbnNlElsKDlVwZGF0ZVRlbGVncmFtEiYuaGFybmVzcy5hcHBzLnYxLlVwZGF0ZVRlbGVncmFtUmVxdWVzdBohLmhhcm5lc3MuYXBwcy52MS5MaXN0QXBwc1Jlc3BvbnNlElkKDURpc2Nvbm5lY3RBcHASJS5oYXJuZXNzLmFwcHMudjEuRGlzY29ubmVjdEFwcFJlcXVlc3QaIS5oYXJuZXNzLmFwcHMudjEuTGlzdEFwcHNSZXNwb25zZULDAQoTY29tLmhhcm5lc3MuYXBwcy52MUIJQXBwc1Byb3RvUAFaQ2dpdGh1Yi5jb20veGxzZnQvaGFybmVzcy9wYWNrYWdlcy9jbGllbnQvZ2VuL2hhcm5lc3MvYXBwcy92MTthcHBzdjGiAgNIQViqAg9IYXJuZXNzLkFwcHMuVjHKAg9IYXJuZXNzXEFwcHNcVjHiAhtIYXJuZXNzXEFwcHNcVjFcR1BCTWV0YWRhdGHqAhFIYXJuZXNzOjpBcHBzOjpWMWIGcHJvdG8z");
+  fileDesc("ChpoYXJuZXNzL2FwcHMvdjEvYXBwcy5wcm90bxIPaGFybmVzcy5hcHBzLnYxIqEBCgdDaGF0QXBwEgoKAmlkGAEgASgJEhAKCHVzZXJuYW1lGAIgASgJEhAKCHVzZXJfaWRzGAMgAygJEicKBG1vZGUYBCABKA4yGS5oYXJuZXNzLmFwcHMudjEuQ2hhdE1vZGUSDQoFY2xvdWQYBSABKAgSEQoJZ3JvdXBfaWRzGAYgAygJEhsKE2RpcmVjdG9yeV9ncm91cF9pZHMYByADKAkiEQoPTGlzdEFwcHNSZXF1ZXN0Im0KEExpc3RBcHBzUmVzcG9uc2USJgoEYXBwcxgBIAMoCzIYLmhhcm5lc3MuYXBwcy52MS5DaGF0QXBwEhcKD2xvY2FsX2F2YWlsYWJsZRgCIAEoCBIYChB3ZWJob29rX2NvbmZsaWN0GAMgASgIInQKF0Nvbm5lY3RUZWxlZ3JhbVJlc3BvbnNlEiYKBGFwcHMYASADKAsyGC5oYXJuZXNzLmFwcHMudjEuQ2hhdEFwcBIXCg9sb2NhbF9hdmFpbGFibGUYAiABKAgSGAoQd2ViaG9va19jb25mbGljdBgDIAEoCCKzAQoWQ29ubmVjdFRlbGVncmFtUmVxdWVzdBINCgV0b2tlbhgBIAEoCRIQCgh1c2VyX2lkcxgCIAMoCRINCgVjbG91ZBgDIAEoCBIXCg9yZXBsYWNlX3dlYmhvb2sYBCABKAgSEQoJZ3JvdXBfaWRzGAUgAygJEhsKE2RpcmVjdG9yeV9ncm91cF9pZHMYBiADKAkSDgoGYXBpX2lkGAcgASgJEhAKCGFwaV9oYXNoGAggASgJInMKFlVwZGF0ZVRlbGVncmFtUmVzcG9uc2USJgoEYXBwcxgBIAMoCzIYLmhhcm5lc3MuYXBwcy52MS5DaGF0QXBwEhcKD2xvY2FsX2F2YWlsYWJsZRgCIAEoCBIYChB3ZWJob29rX2NvbmZsaWN0GAMgASgIIl4KFVVwZGF0ZVRlbGVncmFtUmVxdWVzdBIKCgJpZBgBIAEoCRI5CghzZXR0aW5ncxgCIAEoCzInLmhhcm5lc3MuYXBwcy52MS5Db25uZWN0VGVsZWdyYW1SZXF1ZXN0InIKFURpc2Nvbm5lY3RBcHBSZXNwb25zZRImCgRhcHBzGAEgAygLMhguaGFybmVzcy5hcHBzLnYxLkNoYXRBcHASFwoPbG9jYWxfYXZhaWxhYmxlGAIgASgIEhgKEHdlYmhvb2tfY29uZmxpY3QYAyABKAgiIgoURGlzY29ubmVjdEFwcFJlcXVlc3QSCgoCaWQYASABKAkiJAoSU2V0TGFuZ3VhZ2VSZXF1ZXN0Eg4KBmxvY2FsZRgBIAEoCSIVChNTZXRMYW5ndWFnZVJlc3BvbnNlKlgKCENoYXRNb2RlEhkKFUNIQVRfTU9ERV9VTlNQRUNJRklFRBAAEhcKE0NIQVRfTU9ERV9SRUFEX09OTFkQARIYChRDSEFUX01PREVfUkVBRF9XUklURRACMuQDCg5DaGF0QXBwU2VydmljZRJYCgtTZXRMYW5ndWFnZRIjLmhhcm5lc3MuYXBwcy52MS5TZXRMYW5ndWFnZVJlcXVlc3QaJC5oYXJuZXNzLmFwcHMudjEuU2V0TGFuZ3VhZ2VSZXNwb25zZRJPCghMaXN0QXBwcxIgLmhhcm5lc3MuYXBwcy52MS5MaXN0QXBwc1JlcXVlc3QaIS5oYXJuZXNzLmFwcHMudjEuTGlzdEFwcHNSZXNwb25zZRJkCg9Db25uZWN0VGVsZWdyYW0SJy5oYXJuZXNzLmFwcHMudjEuQ29ubmVjdFRlbGVncmFtUmVxdWVzdBooLmhhcm5lc3MuYXBwcy52MS5Db25uZWN0VGVsZWdyYW1SZXNwb25zZRJhCg5VcGRhdGVUZWxlZ3JhbRImLmhhcm5lc3MuYXBwcy52MS5VcGRhdGVUZWxlZ3JhbVJlcXVlc3QaJy5oYXJuZXNzLmFwcHMudjEuVXBkYXRlVGVsZWdyYW1SZXNwb25zZRJeCg1EaXNjb25uZWN0QXBwEiUuaGFybmVzcy5hcHBzLnYxLkRpc2Nvbm5lY3RBcHBSZXF1ZXN0GiYuaGFybmVzcy5hcHBzLnYxLkRpc2Nvbm5lY3RBcHBSZXNwb25zZULDAQoTY29tLmhhcm5lc3MuYXBwcy52MUIJQXBwc1Byb3RvUAFaQ2dpdGh1Yi5jb20veGxzZnQvaGFybmVzcy9wYWNrYWdlcy9jbGllbnQvZ2VuL2hhcm5lc3MvYXBwcy92MTthcHBzdjGiAgNIQViqAg9IYXJuZXNzLkFwcHMuVjHKAg9IYXJuZXNzXEFwcHNcVjHiAhtIYXJuZXNzXEFwcHNcVjFcR1BCTWV0YWRhdGHqAhFIYXJuZXNzOjpBcHBzOjpWMWIGcHJvdG8z");
 
 /**
  * @generated from message harness.apps.v1.ChatApp
@@ -104,6 +104,33 @@ export const ListAppsResponseSchema: GenMessage<ListAppsResponse> = /*@__PURE__*
   messageDesc(file_harness_apps_v1_apps, 2);
 
 /**
+ * @generated from message harness.apps.v1.ConnectTelegramResponse
+ */
+export type ConnectTelegramResponse = Message<"harness.apps.v1.ConnectTelegramResponse"> & {
+  /**
+   * @generated from field: repeated harness.apps.v1.ChatApp apps = 1;
+   */
+  apps: ChatApp[];
+
+  /**
+   * @generated from field: bool local_available = 2;
+   */
+  localAvailable: boolean;
+
+  /**
+   * @generated from field: bool webhook_conflict = 3;
+   */
+  webhookConflict: boolean;
+};
+
+/**
+ * Describes the message harness.apps.v1.ConnectTelegramResponse.
+ * Use `create(ConnectTelegramResponseSchema)` to create a new message.
+ */
+export const ConnectTelegramResponseSchema: GenMessage<ConnectTelegramResponse> = /*@__PURE__*/
+  messageDesc(file_harness_apps_v1_apps, 3);
+
+/**
  * @generated from message harness.apps.v1.ConnectTelegramRequest
  */
 export type ConnectTelegramRequest = Message<"harness.apps.v1.ConnectTelegramRequest"> & {
@@ -159,7 +186,34 @@ export type ConnectTelegramRequest = Message<"harness.apps.v1.ConnectTelegramReq
  * Use `create(ConnectTelegramRequestSchema)` to create a new message.
  */
 export const ConnectTelegramRequestSchema: GenMessage<ConnectTelegramRequest> = /*@__PURE__*/
-  messageDesc(file_harness_apps_v1_apps, 3);
+  messageDesc(file_harness_apps_v1_apps, 4);
+
+/**
+ * @generated from message harness.apps.v1.UpdateTelegramResponse
+ */
+export type UpdateTelegramResponse = Message<"harness.apps.v1.UpdateTelegramResponse"> & {
+  /**
+   * @generated from field: repeated harness.apps.v1.ChatApp apps = 1;
+   */
+  apps: ChatApp[];
+
+  /**
+   * @generated from field: bool local_available = 2;
+   */
+  localAvailable: boolean;
+
+  /**
+   * @generated from field: bool webhook_conflict = 3;
+   */
+  webhookConflict: boolean;
+};
+
+/**
+ * Describes the message harness.apps.v1.UpdateTelegramResponse.
+ * Use `create(UpdateTelegramResponseSchema)` to create a new message.
+ */
+export const UpdateTelegramResponseSchema: GenMessage<UpdateTelegramResponse> = /*@__PURE__*/
+  messageDesc(file_harness_apps_v1_apps, 5);
 
 /**
  * @generated from message harness.apps.v1.UpdateTelegramRequest
@@ -183,7 +237,34 @@ export type UpdateTelegramRequest = Message<"harness.apps.v1.UpdateTelegramReque
  * Use `create(UpdateTelegramRequestSchema)` to create a new message.
  */
 export const UpdateTelegramRequestSchema: GenMessage<UpdateTelegramRequest> = /*@__PURE__*/
-  messageDesc(file_harness_apps_v1_apps, 4);
+  messageDesc(file_harness_apps_v1_apps, 6);
+
+/**
+ * @generated from message harness.apps.v1.DisconnectAppResponse
+ */
+export type DisconnectAppResponse = Message<"harness.apps.v1.DisconnectAppResponse"> & {
+  /**
+   * @generated from field: repeated harness.apps.v1.ChatApp apps = 1;
+   */
+  apps: ChatApp[];
+
+  /**
+   * @generated from field: bool local_available = 2;
+   */
+  localAvailable: boolean;
+
+  /**
+   * @generated from field: bool webhook_conflict = 3;
+   */
+  webhookConflict: boolean;
+};
+
+/**
+ * Describes the message harness.apps.v1.DisconnectAppResponse.
+ * Use `create(DisconnectAppResponseSchema)` to create a new message.
+ */
+export const DisconnectAppResponseSchema: GenMessage<DisconnectAppResponse> = /*@__PURE__*/
+  messageDesc(file_harness_apps_v1_apps, 7);
 
 /**
  * @generated from message harness.apps.v1.DisconnectAppRequest
@@ -200,7 +281,7 @@ export type DisconnectAppRequest = Message<"harness.apps.v1.DisconnectAppRequest
  * Use `create(DisconnectAppRequestSchema)` to create a new message.
  */
 export const DisconnectAppRequestSchema: GenMessage<DisconnectAppRequest> = /*@__PURE__*/
-  messageDesc(file_harness_apps_v1_apps, 5);
+  messageDesc(file_harness_apps_v1_apps, 8);
 
 /**
  * @generated from message harness.apps.v1.SetLanguageRequest
@@ -217,7 +298,7 @@ export type SetLanguageRequest = Message<"harness.apps.v1.SetLanguageRequest"> &
  * Use `create(SetLanguageRequestSchema)` to create a new message.
  */
 export const SetLanguageRequestSchema: GenMessage<SetLanguageRequest> = /*@__PURE__*/
-  messageDesc(file_harness_apps_v1_apps, 6);
+  messageDesc(file_harness_apps_v1_apps, 9);
 
 /**
  * @generated from message harness.apps.v1.SetLanguageResponse
@@ -230,7 +311,7 @@ export type SetLanguageResponse = Message<"harness.apps.v1.SetLanguageResponse">
  * Use `create(SetLanguageResponseSchema)` to create a new message.
  */
 export const SetLanguageResponseSchema: GenMessage<SetLanguageResponse> = /*@__PURE__*/
-  messageDesc(file_harness_apps_v1_apps, 7);
+  messageDesc(file_harness_apps_v1_apps, 10);
 
 /**
  * @generated from enum harness.apps.v1.ChatMode
@@ -288,7 +369,7 @@ export const ChatAppService: GenService<{
   connectTelegram: {
     methodKind: "unary";
     input: typeof ConnectTelegramRequestSchema;
-    output: typeof ListAppsResponseSchema;
+    output: typeof ConnectTelegramResponseSchema;
   },
   /**
    * @generated from rpc harness.apps.v1.ChatAppService.UpdateTelegram
@@ -296,7 +377,7 @@ export const ChatAppService: GenService<{
   updateTelegram: {
     methodKind: "unary";
     input: typeof UpdateTelegramRequestSchema;
-    output: typeof ListAppsResponseSchema;
+    output: typeof UpdateTelegramResponseSchema;
   },
   /**
    * @generated from rpc harness.apps.v1.ChatAppService.DisconnectApp
@@ -304,7 +385,7 @@ export const ChatAppService: GenService<{
   disconnectApp: {
     methodKind: "unary";
     input: typeof DisconnectAppRequestSchema;
-    output: typeof ListAppsResponseSchema;
+    output: typeof DisconnectAppResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_harness_apps_v1_apps, 0);

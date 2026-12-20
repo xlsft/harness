@@ -6,9 +6,9 @@ package harness.apps.v1;
 service ChatAppService {
   rpc SetLanguage(SetLanguageRequest) returns (SetLanguageResponse);
   rpc ListApps(ListAppsRequest) returns (ListAppsResponse);
-  rpc ConnectTelegram(ConnectTelegramRequest) returns (ListAppsResponse);
-  rpc UpdateTelegram(UpdateTelegramRequest) returns (ListAppsResponse);
-  rpc DisconnectApp(DisconnectAppRequest) returns (ListAppsResponse);
+  rpc ConnectTelegram(ConnectTelegramRequest) returns (ConnectTelegramResponse);
+  rpc UpdateTelegram(UpdateTelegramRequest) returns (UpdateTelegramResponse);
+  rpc DisconnectApp(DisconnectAppRequest) returns (DisconnectAppResponse);
 }
 
 enum ChatMode {
@@ -38,6 +38,12 @@ message ListAppsResponse {
   bool webhook_conflict = 3;
 }
 
+message ConnectTelegramResponse {
+  repeated ChatApp apps = 1;
+  bool local_available = 2;
+  bool webhook_conflict = 3;
+}
+
 message ConnectTelegramRequest {
   string token = 1;
   // Empty user and directory group lists allow every authenticated account.
@@ -52,10 +58,22 @@ message ConnectTelegramRequest {
   string api_hash = 8;
 }
 
+message UpdateTelegramResponse {
+  repeated ChatApp apps = 1;
+  bool local_available = 2;
+  bool webhook_conflict = 3;
+}
+
 message UpdateTelegramRequest {
   string id = 1;
   // Replace access lists and transport settings. Blank secrets keep the saved values.
   ConnectTelegramRequest settings = 2;
+}
+
+message DisconnectAppResponse {
+  repeated ChatApp apps = 1;
+  bool local_available = 2;
+  bool webhook_conflict = 3;
 }
 
 message DisconnectAppRequest {

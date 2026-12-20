@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef, watch } from 'vue'
-import { ChatAppService, type ConnectTelegramRequest, type ListAppsResponse } from '~/gen/harness/apps/v1/apps_pb'
+import { ChatAppService, type ConnectTelegramRequest, type ListAppsResponse, type ConnectTelegramResponse, type UpdateTelegramResponse, type DisconnectAppResponse } from '~/gen/harness/apps/v1/apps_pb'
 import { useSessionClient } from '~/lib/session/client'
 import type { UserView } from '~/lib/users/types'
 import type { GroupView } from '~/lib/enterprise/types'
@@ -11,7 +11,7 @@ export const useChatAppsStore = defineStore('chatApps', () => {
   const { session, client } = useSessionClient()
   const accounts = useUsersStore()
   let revision = 0
-  const catalog = shallowRef<ListAppsResponse>()
+  const catalog = shallowRef<ListAppsResponse | ConnectTelegramResponse | UpdateTelegramResponse | DisconnectAppResponse>()
   const users = shallowRef<UserView[]>([])
   const groups = shallowRef<GroupView[]>([])
   const loading = ref<boolean>()
