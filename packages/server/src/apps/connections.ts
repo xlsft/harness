@@ -15,6 +15,18 @@ import { receive, runSchedules } from "./updates.ts";
 const apps = schema.chatApp;
 const workers = new Map<string, AbortController>();
 const changes = new Mutex();
+const TELEGRAM_WEBHOOK_CHECK_MS = 60_000;
+
+type WebhookInfo = { url: string; pending_update_count: number; last_error_date?: number };
+
+/** Only fall back for a missing endpoint or delivery errors from this registration with a backlog. */
+export function resolveDelivery(info: WebhookInfo, url: string | undefined, registeredAt: number) {
+  if (!info.url) return "poll";
+  if (info.url !== url) return "foreign";
+  if (info.pending_update_count && info.last_error_date && info.last_error_date >= registeredAt) return "poll";
+  return "webhook";
+}
+
 const updates = [
   "message",
   "managed_bot",
@@ -64,6 +76,28 @@ const methods = {
     await bot.call("deleteWebhook", {}, signal);
     return false;
   },
+  async monitor(app: Connection, bot: Bot, signal: AbortSignal) {
+    const url = webhookUrl(app.cloud, app.id);
+    const registeredAt = Math.floor(Date.now() / 1000);
+    while (!signal.aborted) {
+      await delay(TELEGRAM_WEBHOOK_CHECK_MS, undefined, { signal });
+      try {
+        const info = await bot.call<WebhookInfo>("getWebhookInfo", {}, signal);
+        signal.throwIfAborted();
+        const delivery = resolveDelivery(info, url, registeredAt);
+        if (delivery === "foreign") {
+          methods.cancel(app.id);
+          return;
+        }
+        if (delivery === "webhook") continue;
+        if (info.url) await bot.call("deleteWebhook", {}, signal);
+      } catch {
+        // A failed health check alone does not establish that Telegram cannot deliver.
+        continue;
+      }
+      return methods.poll(app, bot, signal);
+    }
+  },
   async poll(app: Connection, bot: Bot, signal: AbortSignal) {
     let offset = app.offset;
     let pause = 1000;
@@ -96,11 +130,10 @@ const methods = {
       methods.cancel(app.id);
       throw error;
     }
-    if (!registered) {
-      void methods.poll(app, bot, signal).catch(() => {
-        if (!signal.aborted) workers.delete(app.id);
-      });
-    }
+    const delivery = registered ? methods.monitor : methods.poll;
+    void delivery(app, bot, signal).catch(() => {
+      if (!signal.aborted) workers.delete(app.id);
+    });
   },
   cancel(id: string) {
     workers.get(id)?.abort();
@@ -280,7 +313,7 @@ const methods = {
   async restore(app: Connection) {
     await methods.prepare(app);
     const bot = methods.client(app);
-    const info = await bot.call<{ url: string; last_error_date?: number; pending_update_count: number }>("getWebhookInfo");
+    const info = await bot.call<WebhookInfo>("getWebhookInfo");
     if (info.url && info.url !== webhookUrl(app.cloud, app.id)) return;
     await methods.start(app, bot);
   },
