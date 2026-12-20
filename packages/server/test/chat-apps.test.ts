@@ -35,7 +35,11 @@ test("rich responses split on sentences, preserve Unicode and protect private co
   expect(fitsWidget("<b>OK</b>")).toBe(true);
   expect(fitsWidget("甲".repeat(12000))).toBe(false);
   expect(JSON.stringify(actions("secret", 2, false, true, "thread"))).not.toMatch(/secret|copy|voice/);
-  expect(JSON.stringify(actions("hello", 2, true, false, "thread"))).toContain("voice:2:thread");
+  const row = actions('a"><tg-button>\nb', 2, true, false, "thread");
+  expect(row).toContain("voice:2:thread");
+  expect(row).toContain("a&quot;&gt;&lt;tg-button&gt;&#10;b");
+  expect(row.match(/<tg-button /g)).toHaveLength(4);
+  expect(row).toMatch(/📋.*🔄.*🔊.*🔀/s);
 });
 
 test("HTML uses a private artifact by default and on explicit widget rejection", async () => {
@@ -243,11 +247,12 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
             chat_id: 7,
             message_thread_id: 33,
             protect_content: true,
-            rich_message: expect.objectContaining({ markdown: "Hello" }),
+            rich_message: expect.objectContaining({ markdown: expect.stringMatching(/^Hello[\s\S]*<tg-button-row[\s\S]*<\/tg-button-row>$/) }),
           }),
         ),
       { timeout: 15000 },
     );
+    expect(calls.mock.calls.find(([method]) => method === "sendRichMessage")?.[1]).not.toHaveProperty("reply_markup");
     expect(JSON.stringify(calls.mock.calls)).not.toContain("Let me think");
     const auth = await identity.resolve(app!, "7");
     const thread = await openThread(p, auth!.link.id, "7:33");

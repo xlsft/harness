@@ -81,15 +81,24 @@ export async function protect(p: Principal, text: string, model: string | undefi
   }
 }
 
-/** Create the consistent icon row for the final part of a turn. */
+function escapeRich(value: string) {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+/** Render native rich buttons for the final part of a private answer. */
 export function actions(answer: string, seq: number, voice: boolean, sensitive: boolean, sessionId: string) {
-  const ref = seq + ":" + sessionId;
+  const ref = seq + ":" + escapeRich(sessionId);
+  const callback = (action: string, icon: string) => `<tg-button type="callback_data" data="${action}:${ref}">${icon}</tg-button>`;
   const buttons = [];
-  if (!sensitive) buttons.push(answer.length <= 256 ? { text: "⧉", copy_text: { text: answer } } : { text: "⧉", callback_data: "copy:" + ref });
-  buttons.push({ text: "↻", callback_data: "retry:" + ref });
-  if (voice) buttons.push({ text: "🔊", callback_data: "voice:" + ref });
-  buttons.push({ text: "⑂", callback_data: "fork:" + ref });
-  return { inline_keyboard: [buttons] };
+  if (!sensitive) {
+    buttons.push(answer.length <= 256
+      ? `<tg-button type="copy_text" text="${escapeRich(answer).replaceAll("\n", "&#10;")}">📋</tg-button>`
+      : callback("copy", "📋"));
+  }
+  buttons.push(callback("retry", "🔄"));
+  if (voice) buttons.push(callback("voice", "🔊"));
+  buttons.push(callback("fork", "🔀"));
+  return `<tg-button-row align="left">\n${buttons.join("\n")}\n</tg-button-row>`;
 }
 
 /** Format server-controlled operation names as a native collapsible rich block. */
@@ -137,13 +146,13 @@ export async function render(
   const body = answer.trim() || t("open");
   const parts = splitAnswer(body);
   for (const [index, part] of parts.entries()) {
-    const fields = {
-      ...target,
-      protect_content: sensitive,
-      reply_markup: index === parts.length - 1 && options.private ? actions(body, seq, options.voice, sensitive, options.sessionId) : undefined,
-    };
+    const fields = { ...target, protect_content: sensitive };
+    const message = rich(part, index === 0 ? operations : [], locale);
+    if (index === parts.length - 1 && options.private) {
+      message.markdown += "\n\n" + actions(body, seq, options.voice, sensitive, options.sessionId);
+    }
     try {
-      await bot.call("sendRichMessage", { ...fields, rich_message: rich(part, index === 0 ? operations : [], locale) });
+      await bot.call("sendRichMessage", { ...fields, rich_message: message });
     } catch (error) {
       if ((error as { upstreamStatus?: number }).upstreamStatus !== 400) throw error;
       await bot.call("sendMessage", { ...fields, text: part });
