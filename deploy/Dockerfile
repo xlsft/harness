@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
-# harness server: one container, five processes under s6-overlay (docs/PLAN.md §1.7):
-#   telegram  Local Bot API, loopback only when Telegram credentials are supplied
+# harness server: one container, four services under s6-overlay (docs/PLAN.md §1.7):
+#   telegram  one loopback Local Bot API process per local connection, supervised by core
 #   core      Nitro server (packages/server), Node 24, public :3000; also serves the web UI (packages/legacy/web)
 #   postgres  Postgres 17, unix socket /run/postgresql only, data in /data/postgres
 #   searxng   SearXNG under granian, 127.0.0.1:8888 only

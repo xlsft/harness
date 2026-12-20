@@ -617,11 +617,14 @@ tested:
 
 ### Telegram Local Bot API
 
-The server image includes Telegram Bot API 10.5. Set both `TELEGRAM_API_ID` and
-`TELEGRAM_API_HASH` at container initialization using credentials from
-[Telegram](https://my.telegram.org). Keep these in the deployment secret store.
-s6 supervises the local service on loopback port 8081. Its private data and
-cached files live in `/data/telegram`. Budget disk space for downloads.
+The server image includes Telegram Bot API 10.5. In Settings → Chat apps, add
+Telegram and enter the bot token. For Local mode, enter the API ID and API hash
+from [Telegram](https://my.telegram.org/apps) for this connection. Core encrypts
+these values at rest and starts a separate process on a private loopback port
+for each local bot. Child processes receive only their own credentials. Data
+and downloads live under `$HARNESS_DATA_DIR/telegram/<bot-id>`. Budget disk
+space for downloads. Cloud mode needs only a bot token. For native deployments,
+set `HARNESS_TELEGRAM_BINARY` and `HARNESS_CHAT_AGENT` to the executable paths.
 Keep `HARNESS_PUBLIC_URL` reachable from users' browsers for sign-in and Mini Apps.
 Cloud webhooks require a public HTTPS URL. A local webhook stays inside the container.
 After migrating a bot from cloud to local, Telegram prevents signing back in
