@@ -1,3 +1,4 @@
+import { themeById, type ThemeKind } from "../../../legacy/web/app/themes/index.ts";
 import { create } from "@bufbuild/protobuf";
 import { eq } from "drizzle-orm";
 import { ensureDb, getDb, schema } from "../db/index.ts";
@@ -10,6 +11,26 @@ const THEME_BYTES = 16 * 1024;
 const BRANDING_KEY = "server.branding";
 const BRANDING_NAME_LIMIT = 64;
 const DEFAULT_LOGO_HEIGHT = 16;
+
+/** Resolve published theme colors and control radius in CSS pixels for server-rendered surfaces. */
+export function resolveServerPalette(brand: ServerBranding, kind: ThemeKind) {
+  const id = brand[`${kind}Theme`];
+  const base = themeById(id, kind);
+  const tokens = { ...base.tokens };
+  let radius = base.radius?.control;
+  for (const source of brand.customThemes) {
+    const theme = JSON.parse(source);
+    if (theme.kind !== kind || theme.id !== id) continue;
+    // Branding validates the published colors. Only consume tokens used by this surface.
+    for (const key of ["ground", "line", "raised", "strong", "muted", "accent", "text", "on-accent"] as const) {
+      tokens[key] = theme.tokens[key] ?? tokens[key];
+    }
+    radius = theme.radius?.control;
+    break;
+  }
+  const pixels = typeof radius === "string" && /^\d+(?:\.\d+)?px$/.test(radius) ? Number.parseFloat(radius) : 0;
+  return { ...tokens, radius: pixels };
+}
 
 /** @returns The shared server identity or the built-in defaults. */
 export async function getBranding() {
