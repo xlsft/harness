@@ -15,13 +15,13 @@ function surface(transfer?: (bitmap: ImageBitmap) => void, inspector = false) {
   const connection = new MockBrowserApi().open('one')
   const draw = vi.fn()
   const decode = vi.fn()
-  let resize!: () => void
+  let resize!: (width?: number) => void
   vi.stubGlobal('createImageBitmap', decode)
   const ratio = new EventTarget()
   vi.stubGlobal('matchMedia', () => ratio)
   vi.stubGlobal('ResizeObserver', class {
     constructor(callback: (entries: { contentRect: { width: number, height: number } }[]) => void) {
-      resize = () => callback([{ contentRect: { width: 400, height: 300 } }])
+      resize = (width = 400) => callback([{ contentRect: { width, height: 300 } }])
     }
 
     observe() {}
@@ -156,6 +156,26 @@ describe('browser surface', () => {
       screen.view.onWheel(new WheelEvent('wheel', { clientX: 170, clientY: 140, deltaMode, deltaX: 0.25, deltaY: -2 }))
       expect(mouse).toHaveBeenLastCalledWith(expect.objectContaining({ event: 'wheel', deltaX: x, deltaY: y }))
     }
+    wrapper.unmount()
+  })
+
+  it('follows rapid splitter movement and only sends the final viewport to Chrome', async () => {
+    vi.useFakeTimers()
+    const { connection, decode, resize, screen, wrapper } = surface()
+    const viewport = vi.spyOn(connection, 'setViewport')
+    decode.mockResolvedValue({ width: 640, height: 480, close: vi.fn() })
+    screen.render(frame)
+    await Promise.resolve()
+    for (const width of [420, 900, 560, 810]) {
+      resize(width)
+      expect(screen.view.drawn.value).toEqual({ width, height: 300 })
+      vi.advanceTimersByTime(40)
+      expect(viewport).not.toHaveBeenCalled()
+    }
+    vi.advanceTimersByTime(100)
+    expect(viewport).toHaveBeenCalledExactlyOnceWith('custom', 810, 300, window.devicePixelRatio || 1)
+    screen.view.pickViewport('mobile')
+    expect(screen.view.drawn.value).toEqual({ width: 400, height: 300 })
     wrapper.unmount()
   })
 

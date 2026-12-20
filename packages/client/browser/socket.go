@@ -231,6 +231,11 @@ func dispatchCommands(ctx context.Context, input <-chan command, dispatch func(c
 				return
 			}
 			next := <-input
+			// Only the last pane size matters. Keep input and preset changes ordered.
+			if cmd.Type == "viewport" && cmd.Preset == "custom" && next.Type == cmd.Type && next.Preset == cmd.Preset {
+				cmd = next
+				continue
+			}
 			if cmd.Type == "mouse" && cmd.Event == "wheel" && next.Type == cmd.Type && next.Event == cmd.Event &&
 				cmd.Tab == next.Tab && cmd.Modifiers == next.Modifiers && cmd.X == next.X && cmd.Y == next.Y {
 				cmd.DeltaX += next.DeltaX

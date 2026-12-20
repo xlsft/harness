@@ -6,7 +6,7 @@ import type { OpenBrowserOptions } from '~/lib/browser/types'
 const VIEWPORT_MIN_WIDTH = 320
 const VIEWPORT_MIN_HEIGHT = 240
 const VIEWPORT_MAX_SCALE = 3
-const VIEWPORT_RESIZE_DELAY = 200
+const VIEWPORT_RESIZE_DELAY = 90
 
 /**
  * Size the browser stream and project coordinates between page and panel CSS pixels.
@@ -33,6 +33,10 @@ export function useBrowserViewport(
     const image = dock?.value ? { width: dock.value.outerWidth, height: dock.value.outerHeight } : frame.value
     const { width, height } = stageSize.value
     if (!image?.width || !image.height || !width || !height) return { width: 0, height: 0 }
+    // Follow the splitter immediately while Chrome renders the final layout.
+    if (preset.value === 'custom' && !connection()?.browser?.realChrome && width >= VIEWPORT_MIN_WIDTH && height >= VIEWPORT_MIN_HEIGHT) {
+      return { width, height }
+    }
     const scale = Math.min(1, width / image.width, height / image.height)
     return { width: image.width * scale, height: image.height * scale }
   })
@@ -124,6 +128,7 @@ export function useBrowserViewport(
     observer = new ResizeObserver(([entry]) => {
       if (!entry) return
       const { width, height } = entry.contentRect
+      if (stageSize.value.width === width && stageSize.value.height === height) return
       stageSize.value = { width, height }
       if (preset.value !== 'custom') return
       cancelResize()

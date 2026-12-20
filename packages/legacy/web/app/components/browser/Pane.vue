@@ -315,6 +315,7 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
       <div
         v-show="state && (!blank || dock) && frame"
         class="relative shrink-0"
+        :class="{ 'motion-safe:transition-[width,height] motion-safe:duration-75 motion-safe:ease-out': preset === 'custom' && !realChrome }"
         :style="{ width: `${drawn.width}px`, height: `${drawn.height}px` }"
       >
         <canvas

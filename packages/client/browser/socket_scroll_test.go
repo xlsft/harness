@@ -9,6 +9,29 @@ import (
 	"time"
 )
 
+func TestViewportBacklogKeepsLastSizeBeforeInput(t *testing.T) {
+	first := command{Type: "viewport", Preset: "custom", Width: 800, Height: 640}
+	last := first
+	last.Width = 1200
+	click := command{Type: "mouse", Event: "down"}
+	input := make(chan command, 5)
+	for _, cmd := range []command{first, last, click, last, first} {
+		input <- cmd
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var got []command
+	dispatchCommands(ctx, input, func(cmd command) {
+		got = append(got, cmd)
+		if len(input) == 0 && cmd == first {
+			cancel()
+		}
+	})
+	if !slices.Equal(got, []command{last, click, first}) {
+		t.Fatalf("dispatched %+v", got)
+	}
+}
+
 func TestWheelBacklogPreservesInputOrder(t *testing.T) {
 	wheel := command{Type: "mouse", Event: "wheel", X: 50, Y: 60, DeltaX: 0.5, DeltaY: 10}
 	ctrl := wheel
