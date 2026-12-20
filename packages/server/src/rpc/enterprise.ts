@@ -81,7 +81,7 @@ async function quotaStatus(user: PublicUser) {
   });
 }
 
-const groupToProto = (g: GroupView) => ({ id: g.id, name: g.name, source: g.source, memberIds: g.member_ids, usage: g.usage ? { hasQuota: g.usage.has_quota, projects: g.usage.projects, hosts: g.usage.hosts } : undefined });
+const groupToProto = (g: GroupView) => ({ id: g.id, name: g.name, source: g.source, memberIds: g.member_ids, usage: g.usage ? { hasQuota: g.usage.has_quota, projects: g.usage.projects } : undefined });
 
 const policyToProto = (p: ManagedPolicy) => ({
   allowRules: p.allow_rules,
@@ -93,18 +93,12 @@ const policyToProto = (p: ManagedPolicy) => ({
   restrictProviders: p.restrict_providers,
   allowedProviders: p.allowed_providers,
   personalProvidersDisabled: p.personal_providers_disabled,
-  personalHostsDisabled: p.personal_hosts_disabled,
   deferBuiltinTools: p.defer_builtin_tools ?? undefined,
   pluginUiDisabled: p.plugin_ui_disabled,
   pluginUiNetworkDisabled: p.plugin_ui_network_disabled,
   maxAttempts: p.max_attempts,
   maxParallelAttempts: p.max_parallel_attempts,
   attemptBudgetUsd: p.attempt_budget_usd,
-  cloudDisabled: p.cloud_disabled,
-  cloudBypassPermissionsAllowed: p.cloud_bypass_permissions_allowed,
-  cloudEgressAllow: p.cloud_egress_allow,
-  cloudMaxSessionsPerUser: p.cloud_max_sessions_per_user,
-  cloudMaxSessionsPerGroup: p.cloud_max_sessions_per_group,
   restrictMcpServers: p.restrict_mcp_servers,
   allowedMcpServers: p.allowed_mcp_servers,
   restrictPluginSources: p.restrict_plugin_sources,
@@ -134,18 +128,12 @@ function policyFromProto(p: ManagedPolicyPb | undefined): ManagedPolicy {
     restrict_providers: p.restrictProviders,
     allowed_providers: p.allowedProviders,
     personal_providers_disabled: p.personalProvidersDisabled,
-    personal_hosts_disabled: p.personalHostsDisabled,
     defer_builtin_tools: p.deferBuiltinTools ?? null,
     plugin_ui_disabled: p.pluginUiDisabled,
     plugin_ui_network_disabled: p.pluginUiNetworkDisabled,
     max_attempts: p.maxAttempts,
     max_parallel_attempts: p.maxParallelAttempts,
     attempt_budget_usd: p.attemptBudgetUsd,
-    cloud_disabled: p.cloudDisabled,
-    cloud_bypass_permissions_allowed: p.cloudBypassPermissionsAllowed,
-    cloud_egress_allow: p.cloudEgressAllow,
-    cloud_max_sessions_per_user: p.cloudMaxSessionsPerUser,
-    cloud_max_sessions_per_group: p.cloudMaxSessionsPerGroup,
     restrict_mcp_servers: p.restrictMcpServers,
     allowed_mcp_servers: p.allowedMcpServers,
     restrict_plugin_sources: p.restrictPluginSources,

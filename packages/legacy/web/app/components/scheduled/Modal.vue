@@ -4,7 +4,7 @@ import { FREQUENCY_OPTIONS, TRIGGER_OPTIONS, WEEKDAY_OPTIONS, type ScheduleDraft
 
 const props = defineProps<{ draft: ScheduleDraft }>()
 const emit = defineEmits<{ close: [], saved: [] }>()
-const { draft: form, shown, timing, modes, hosts, folders, valid, submit, pending, error } = useScheduleForm(props.draft, () => emit('saved'))
+const { draft: form, shown, timing, modes, folders, valid, submit, pending, error } = useScheduleForm(props.draft, () => emit('saved'))
 const advanced = ref<boolean>(false)
 const title = computed<string>(() => form.value.id ? tt('Edit scheduled task') : tt('New scheduled task'))
 
@@ -189,21 +189,6 @@ function dismiss() {
           v-model="form.worktree"
           :label="tt('Each run on its own copy of the repository')"
         />
-        <template v-if="hosts.length > 1">
-          <UiSettingsSelect
-            v-model="form.awayHostId"
-            :label="tt('While its machine is away')"
-            :options="hosts"
-            wide
-          />
-          <UiInput
-            v-if="form.awayHostId"
-            v-model="form.repositoryKey"
-            size="md"
-            :aria-label="tt('Repository')"
-            :placeholder="tt('host/owner/repository (default: the folder\'s remote)')"
-          />
-        </template>
       </UiDisclosureRow>
     </div>
 

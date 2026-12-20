@@ -11,6 +11,7 @@ import (
 	"github.com/xlsft/harness/packages/client/config"
 	"github.com/xlsft/harness/packages/client/gen/harness/apps/v1/appsv1connect"
 	"github.com/xlsft/harness/packages/client/gen/harness/auth/v1/authv1connect"
+	"github.com/xlsft/harness/packages/client/gen/harness/cloud/v1/cloudv1connect"
 	"github.com/xlsft/harness/packages/client/gen/harness/library/v1/libraryv1connect"
 	"github.com/xlsft/harness/packages/client/gen/harness/llm/v1/llmv1connect"
 	"github.com/xlsft/harness/packages/client/gen/harness/mcp/v1/mcpv1connect"
@@ -20,7 +21,7 @@ import (
 	"github.com/xlsft/harness/packages/client/rpc"
 )
 
-// CoreProxy forwards unary Connect calls of selected harness server services
+// CoreProxy forwards unary Connect calls and CloudService watches of selected harness server services
 // (harness.llm.v1.ProviderService: the settings screens' providers and
 // classifier; harness.llm.v1.ImageService: Settings > Images; harness.llm.v1.UsageService: the Usage tab's reports;
 // harness.auth.v1.AdminService: user administration and LDAP, admins only;
@@ -34,8 +35,8 @@ import (
 // to the client only and never hold server credentials; the server decides
 // what the signed-in user may do, exactly as for its own calls.
 //
-// Only the listed services and procedures are forwarded, only unary Connect requests
-// (POST, application/proto or application/json), with a bounded body. The
+// Only the listed services and procedures are forwarded. Requests have a
+// bounded body. Only explicitly listed cloud watches may stream responses. The
 // frontend's Authorization header (the local agent token) and cookies are
 // never forwarded: the request to the server is built from scratch.
 type CoreProxy struct {
@@ -53,8 +54,7 @@ var coreProxyServices = []string{
 	authv1connect.PolicyServiceName, authv1connect.RoleServiceName, authv1connect.SsoServiceName,
 	libraryv1connect.ArtifactServiceName, libraryv1connect.KnowledgeServiceName, libraryv1connect.BoardServiceName, libraryv1connect.ProjectServiceName, libraryv1connect.TrackerConnectionServiceName,
 	libraryv1connect.KnowledgeConnectionServiceName,
-	// Always-on hosts, what people do with them. Never HostAgentService: that one hands out credentials.
-	relayv1connect.HostsServiceName,
+	cloudv1connect.CloudServiceName,
 }
 
 // coreProxyProcedures are single methods of other server services frontends may
@@ -104,14 +104,40 @@ func (p *CoreProxy) register(mux *http.ServeMux) {
 	}
 }
 
+func cloudWatch(path string) bool {
+	switch path {
+	case cloudv1connect.CloudServiceWatchInstancesProcedure,
+		cloudv1connect.CloudServiceWatchHostsProcedure,
+		cloudv1connect.CloudServiceWatchOperationProcedure,
+		cloudv1connect.CloudServiceWatchInstanceMetricsProcedure:
+		return true
+	}
+	return false
+}
+
+type watchWriter struct {
+	writer     http.ResponseWriter
+	controller *http.ResponseController
+}
+
+func (w watchWriter) Write(data []byte) (int, error) {
+	n, err := w.writer.Write(data)
+	if err == nil {
+		err = w.controller.Flush()
+	}
+	return n, err
+}
+
 func (p *CoreProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 	ct := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]))
-	if ct != "application/proto" && ct != "application/json" {
-		http.Error(w, "only unary Connect requests are forwarded", http.StatusUnsupportedMediaType)
+	stream := cloudWatch(r.URL.Path)
+	if stream && ct != "application/connect+proto" && ct != "application/connect+json" ||
+		!stream && ct != "application/proto" && ct != "application/json" {
+		http.Error(w, "unsupported Connect content type for this method", http.StatusUnsupportedMediaType)
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, coreProxyMaxBody+1))
@@ -123,8 +149,12 @@ func (p *CoreProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "request too large", http.StatusRequestEntityTooLarge)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
-	defer cancel()
+	ctx := r.Context()
+	if !stream {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 60*time.Second)
+		defer cancel()
+	}
 
 	send := func(token string) (*http.Response, error) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(p.URL, "/")+r.URL.Path, bytes.NewReader(body))
@@ -166,6 +196,11 @@ func (p *CoreProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.WriteHeader(res.StatusCode)
+	if stream && res.StatusCode == http.StatusOK {
+		// Keep backpressure and flush each read so a quiet watch delivers its snapshot immediately.
+		_, _ = io.Copy(watchWriter{w, http.NewResponseController(w)}, res.Body)
+		return
+	}
 	_, _ = io.Copy(w, io.LimitReader(res.Body, 16<<20))
 }
 

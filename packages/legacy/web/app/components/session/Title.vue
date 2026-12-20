@@ -90,8 +90,8 @@ const methods = {
 }
 
 const writable = computed<boolean>(() => {
-  const { id, moved, remote, remoteControllable } = props.session.meta
-  return !moved && (!remote || (!!store.remoteControl[id] && remoteControllable))
+  const { id, remote, remoteControllable } = props.session.meta
+  return !remote || (!!store.remoteControl[id] && remoteControllable)
 })
 const supportsStyles = computed<boolean>(() => writable.value && !props.session.meta.unsupported.includes('output_styles'))
 const { data: catalog, failure } = useSettingsRead<ListOutputStylesResponse>(

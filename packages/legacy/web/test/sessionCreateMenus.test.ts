@@ -3,6 +3,7 @@ import { create } from '@bufbuild/protobuf'
 import { mount } from '@vue/test-utils'
 import { computed, onMounted, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { InstanceSchema, InstanceState } from '~/gen/harness/cloud/v1/cloud_pb'
 import { SshHostSchema } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import EnvMenu from '~/components/session/create/EnvMenu.vue'
 import FolderMenu from '~/components/environment/FolderMenu.vue'
@@ -11,6 +12,9 @@ import { tt } from '~~/modules/locales/runtime'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import UiMenu from '~~/modules/ui/components/overlay/menu/Menu.vue'
 import UiMenuItem from '~~/modules/ui/components/overlay/menu-item/MenuItem.vue'
+
+const inventory = vi.hoisted(() => vi.fn())
+vi.mock('~/stores/cloud.store', () => ({ useCloudStore: inventory }))
 
 const global = {
   mocks: { tt },
@@ -22,6 +26,7 @@ const global = {
 }
 
 beforeEach(() => {
+  inventory.mockReturnValue({ connected: true, instances: [], start: () => vi.fn() })
   for (const [key, fn] of Object.entries({ tt, ref, computed, onMounted })) vi.stubGlobal(key, fn)
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -99,4 +104,24 @@ describe('session creation menus', () => {
     expect(wrapper.emitted('branch')).toEqual([['main']])
     wrapper.unmount()
   })
+})
+
+it('filters assigned cloud instances and selects a running agent browser environment', async () => {
+  vi.stubGlobal('useSshStore', () => ({ hosts: [], list: async () => [] }))
+  const stop = vi.fn()
+  const dev = create(InstanceSchema, { id: 'dev', name: 'Dev-API', canUse: true, state: InstanceState.RUNNING })
+  const offline = create(InstanceSchema, { id: 'bugs', name: 'offline', canUse: true, state: InstanceState.FAILED })
+  const privateInstance = create(InstanceSchema, { id: 'other', name: 'private', canUse: false, state: InstanceState.RUNNING })
+  inventory.mockReturnValue({ connected: true, instances: [dev, offline, privateInstance], start: () => stop })
+  const wrapper = mount(EnvMenu, { global })
+  expect(wrapper.text()).toContain('Cloud machines')
+  expect(wrapper.text()).not.toContain('private')
+  expect(wrapper.findAll('button').find(b => b.text().includes('offline'))!.attributes('disabled')).toBeDefined()
+  await wrapper.get('input').setValue('api.harness')
+  expect(wrapper.text()).not.toContain('offline')
+  await wrapper.findAll('button').find(b => b.text().includes('dev-api.harness.host:port'))!.trigger('click')
+  expect(wrapper.emitted('cloud')).toEqual([[dev]])
+  expect(wrapper.emitted('close')).toHaveLength(1)
+  wrapper.unmount()
+  expect(stop).toHaveBeenCalledOnce()
 })

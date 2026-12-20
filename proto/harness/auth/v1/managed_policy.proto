@@ -53,8 +53,8 @@ message ManagedPolicy {
   repeated string blocked_skills = 20;
   // disableExternalSkillSearch: no search of public skill directories, on the server and on clients.
   bool external_skill_search_disabled = 21;
-  // Only always-on hosts registered by an admin may be used: nobody registers or runs a host of their own.
-  bool personal_hosts_disabled = 230;
+  reserved 230, 450 to 454;
+  reserved "personal_hosts_disabled", "cloud_disabled", "cloud_bypass_permissions_allowed", "cloud_egress_allow", "cloud_max_sessions_per_user", "cloud_max_sessions_per_group";
   // deferBuiltinTools: forces the deferral of rarely used built-in tool definitions behind ToolSearch on or off for
   // everyone. Unset: each user chooses (UserPreferences.defer_builtin_tools). Enforced by clients when a session opens.
   optional bool defer_builtin_tools = 420;
@@ -66,22 +66,12 @@ message ManagedPolicy {
   reserved "chat_apps_disabled", "remote_starts_disabled";
   reserved 380;
   reserved "personal_chat_bots_disabled";
-  // Best-of-N (docs/design/hosts.md, decision 29). maxAttempts: attempts in a group, 2 to 5; 0, the default of 5.
+  // Local Best-of-N. maxAttempts: attempts in a group, 2 to 5; 0, the default of 5.
   int32 max_attempts = 360;
   // maxParallelAttempts: attempts of a group that work at once; 0, no cap.
   int32 max_parallel_attempts = 361;
   // attemptBudgetUsd: what one attempt may spend; 0, no cap.
   double attempt_budget_usd = 362;
-  // Cloud sessions (docs/design/cloud-sessions.md), key "cloud" of the document. disabled: none for whom this targets.
-  bool cloud_disabled = 450;
-  // allowBypassPermissions: a cloud session may run in bypassPermissions. Off by default.
-  bool cloud_bypass_permissions_allowed = 451;
-  // egressAllow: the hosts a cloud session's container may reach, like the sandbox's allowed hosts ("*.example.com",
-  // "host:port"). Empty: the package registries and the code hosts of the server's connections.
-  repeated string cloud_egress_allow = 452;
-  // maxSessionsPerUser / maxSessionsPerGroup: containers that exist at once, per user and per directory group. 0: no limit.
-  int32 cloud_max_sessions_per_user = 453;
-  int32 cloud_max_sessions_per_group = 454;
   // minimumClientVersion, maximumClientVersion: the harness-client and app versions allowed (X.Y.Z), empty for no bound.
   // Clients warn outside them, and their updates go no further than the maximum. Not the server's
   // HARNESS_MIN_CLIENT_VERSION, which refuses older clients outright and which a release never sets.

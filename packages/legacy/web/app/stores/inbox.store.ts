@@ -96,7 +96,7 @@ export const useInboxStore = defineStore('inbox', () => {
       return client().answerQuestion(id, request, reply)
     },
     approvePlan: (id: string, request: string) => client().respondToPlan(id, request, requestReplies.plan.manual),
-    resume: (id: string, run: string) => client().projectRuns().control(run, ControlProjectRunRequest_Action.RESUME, undefined, id),
+    resume: (run: string) => client().projectRuns().control(run, ControlProjectRunRequest_Action.RESUME),
     interrupt: (id: string) => client().interrupt(id)
   }
 

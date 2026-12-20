@@ -21,6 +21,24 @@ import (
 
 type coreOnly struct{}
 
+func TestCloudRefreshLocalModel(t *testing.T) {
+	s := &Server{CloudGuest: true}
+	ctx := t.Context()
+	if _, _, err := s.localCatalogModel(ctx, "local:private/text"); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("missing desktop gateway: %v", err)
+	}
+	s.Base.Gateway = &brokerGateway{}
+	model, ok, err := s.localCatalogModel(ctx, "local:private/text")
+	if err != nil || !ok || model.ID != "local:private/text" {
+		t.Fatalf("missing desktop model: %v %v", model, err)
+	}
+	for _, id := range []string{"server", "local:unknown/text"} {
+		if _, ok, err := s.localCatalogModel(ctx, id); err != nil || ok {
+			t.Fatalf("unexpected model %s: %v %v", id, ok, err)
+		}
+	}
+}
+
 func (coreOnly) Stream(context.Context, *llm.Request) (gateway.EventStream, error) {
 	return nil, errors.New("no core in this test")
 }

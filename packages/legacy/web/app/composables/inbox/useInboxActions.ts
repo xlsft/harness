@@ -42,13 +42,13 @@ export function useInboxActions() {
     }
   }
 
-  function choices({ sessionId, open, requests, projectRun }: InboxItem): Choice[] {
+  function choices({ sessionId, open, requests, projectRun, remote }: InboxItem): Choice[] {
     const request = requests[0]
-    if (!request) return []
+    if (!request || (remote && projectRun)) return []
     const { requestId, kind, questions, suggestedRules, oneTimeOnly } = request
     if (kind === InboxRequest_Kind.PROJECT_RUN) {
       return [{ label: tt('Resume the helpers'), variant: 'primary', run: async () => {
-        if (projectRun) await inbox.resume(sessionId, projectRun.id)
+        if (projectRun) await inbox.resume(projectRun.id)
       } }]
     }
     if (!open) return []

@@ -287,8 +287,8 @@ export class EventBuilder {
     })
   }
 
-  slashResult(uuid: string, name: string, o: { text?: string, action?: number, newSessionId?: string, isError?: boolean } = {}) {
-    return this.emit({ case: 'slashCommandResult', value: { uuid, name, text: o.text ?? '', isError: !!o.isError, action: o.action ?? 0, newSessionId: o.newSessionId ?? '' } as never })
+  slashResult(uuid: string, name: string, o: { text?: string, action?: number, newSessionId?: string, attemptGroupId?: string, isError?: boolean } = {}) {
+    return this.emit({ case: 'slashCommandResult', value: { uuid, name, text: o.text ?? '', isError: !!o.isError, action: o.action ?? 0, newSessionId: o.newSessionId ?? '', attemptGroupId: o.attemptGroupId ?? '' } as never })
   }
 
   skillInvoked(name: string, o: { toolUseId?: string, source?: string, model?: string, agentId?: string } = {}) {

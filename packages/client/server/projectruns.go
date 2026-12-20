@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -21,11 +22,9 @@ import (
 	"github.com/xlsft/harness/packages/client/config"
 	agentv1 "github.com/xlsft/harness/packages/client/gen/harness/agent/v1"
 	relayv1 "github.com/xlsft/harness/packages/client/gen/harness/relay/v1"
-	"github.com/xlsft/harness/packages/client/gen/harness/relay/v1/relayv1connect"
 	"github.com/xlsft/harness/packages/client/llm"
 	"github.com/xlsft/harness/packages/client/pbconv"
 	"github.com/xlsft/harness/packages/client/permissions"
-	"github.com/xlsft/harness/packages/client/session"
 	"github.com/xlsft/harness/packages/client/settings"
 	"github.com/xlsft/harness/packages/client/tools"
 )
@@ -98,15 +97,17 @@ func (r *projectRuns) loadLocked() {
 			continue
 		}
 		run := &agentv1.ProjectRun{}
-		if protojson.Unmarshal(data, run) != nil || !validRunID(run.GetId()) {
+		if (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(data, run) != nil || !validRunID(run.GetId()) {
 			continue
 		}
-		changed := false
+		previous := len(run.Targets)
+		run.Targets = slices.DeleteFunc(run.Targets, func(t *agentv1.ProjectTarget) bool { return t.Id != targetHere && t.Id != targetWorktree })
+		changed := previous != len(run.Targets)
 		if st := run.GetState(); !runEnded(st) && st != agentv1.ProjectRunState_PROJECT_RUN_STATE_PAUSED {
 			run.State, run.Reason, changed = agentv1.ProjectRunState_PROJECT_RUN_STATE_PAUSED, restartReason, true
 		}
 		for _, w := range run.GetWorkers() {
-			if !w.GetRemote() && workerActive(w.GetState()) {
+			if workerActive(w.GetState()) {
 				w.State, changed = agentv1.ProjectWorkerState_PROJECT_WORKER_STATE_INTERRUPTED, true
 			}
 		}
@@ -174,18 +175,6 @@ func (s *Server) runOfSession(id string) (runID string, coordinator bool) {
 				return run.GetId(), false
 			}
 		}
-	}
-	return "", false
-}
-
-// runOfSessionOrID returns id when it is a run of this machine.
-func (s *Server) runOfSessionOrID(id string) (string, bool) {
-	r := &s.runs
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.loadLocked()
-	if r.byID[id] != nil {
-		return id, true
 	}
 	return "", false
 }
@@ -297,6 +286,9 @@ func (s *Server) beginRun(ctx context.Context, ls *liveSession, goal, title stri
 
 // CreateProjectRun implements AgentService: opens the coordinator session, records the run and gives it the goal.
 func (s *Server) CreateProjectRun(ctx context.Context, req *connect.Request[agentv1.CreateProjectRunRequest]) (*connect.Response[agentv1.CreateProjectRunResponse], error) {
+	if remote, _ := ctx.Value(remoteOriginKey{}).(bool); remote || !localPeer(req.Peer().Addr) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("local client only"))
+	}
 	m := req.Msg
 	goal := strings.TrimSpace(m.GetGoal())
 	if goal == "" {
@@ -315,9 +307,6 @@ func (s *Server) CreateProjectRun(ctx context.Context, req *connect.Request[agen
 			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown permission mode %q", pm))
 		}
 		create.PermissionMode = modeProtoOf(mode)
-	}
-	if remote, _ := ctx.Value(remoteOriginKey{}).(bool); remote && create.PermissionMode == agentv1.PermissionMode_PERMISSION_MODE_BYPASS_PERMISSIONS {
-		create.PermissionMode = agentv1.PermissionMode_PERMISSION_MODE_DEFAULT
 	}
 	res, err := s.CreateSession(ctx, connect.NewRequest(create))
 	if err != nil {
@@ -406,7 +395,6 @@ func (ls *liveSession) ProjectStatus(ctx context.Context) (string, error) {
 		return "", err
 	}
 	s := ls.srv
-	s.refreshRemoteWorkers(ctx, id)
 	targets := s.projectTargets(ctx, s.runSnapshot(id))
 	run, err := s.withRun(id, func(run *agentv1.ProjectRun) (bool, error) {
 		run.Targets = targets
@@ -589,7 +577,7 @@ func (ls *liveSession) ProjectWorkerStart(ctx context.Context, r tools.ProjectWo
 	_, _ = s.withRun(id, func(run *agentv1.ProjectRun) (bool, error) {
 		for _, w := range run.GetWorkers() {
 			if w.GetName() == name {
-				w.SessionId, w.State, w.Remote = started.GetSessionId(), agentv1.ProjectWorkerState_PROJECT_WORKER_STATE_RUNNING, started.GetRemote()
+				w.SessionId, w.State = started.GetSessionId(), agentv1.ProjectWorkerState_PROJECT_WORKER_STATE_RUNNING
 				w.DeviceId, w.DeviceName, w.Branch, w.WorktreePath = started.GetDeviceId(), started.GetDeviceName(), started.GetBranch(), started.GetWorktreePath()
 				w.UpdatedAt = nowRFC()
 			}
@@ -632,8 +620,8 @@ func (ls *liveSession) ProjectWorkerMerge(ctx context.Context, who string) (stri
 	switch {
 	case w == nil:
 		return "", fmt.Errorf("no worker %q", who)
-	case w.GetRemote():
-		return "", fmt.Errorf("worker %s runs on %s: its branch %q is there; ask it to push and merge from the remote", w.GetName(), w.GetDeviceName(), w.GetBranch())
+	case w.GetTarget() != targetWorktree && w.GetTarget() != targetHere:
+		return "", fmt.Errorf("worker %s has no local checkout", w.GetName())
 	case w.GetBranch() == "":
 		return "", fmt.Errorf("worker %s worked in the coordinator's folder: there is nothing to merge", w.GetName())
 	case workerActive(w.GetState()):
@@ -891,80 +879,6 @@ func (s *Server) closeWorkerTask(runID string, w *agentv1.ProjectWorker) {
 	if _, err := ls.sess.ToolEnv.TaskGraph.Update("", tools.GraphUpdate{ID: w.GetTaskId(), Status: &status, Note: &note}); err != nil {
 		s.log().Debug("project run: task not closed", "task", w.GetTaskId(), "err", err)
 	}
-	if w.GetRemote() {
-		// A remote worker is not linked to the coordinator: its report comes as a note from here.
-		n := session.SessionNote{ID: newUUID("note_"), Kind: noteReport, FromID: w.GetSessionId(), FromName: w.GetName(), FromTitle: w.GetTitle(),
-			Status: strings.ToLower(strings.TrimPrefix(w.GetState().String(), "PROJECT_WORKER_STATE_")), Text: w.GetReport()}
-		ls.deliverNote(n)
-	}
-}
-
-// refreshRemoteWorkers reads the remote workers' items from the server's inbox and folds them in.
-func (s *Server) refreshRemoteWorkers(ctx context.Context, runID string) (active int) {
-	if s.Relay == nil {
-		return 0
-	}
-	run := s.runSnapshot(runID)
-	want := map[string]bool{}
-	for _, w := range run.GetWorkers() {
-		if w.GetRemote() && w.GetSessionId() != "" {
-			want[w.GetSessionId()] = true
-		}
-	}
-	if len(want) == 0 {
-		return 0
-	}
-	found := map[string]*agentv1.InboxItem{}
-	for _, g := range inboxGroups {
-		cctx, cancel := context.WithTimeout(ctx, inboxCallTimeout)
-		res, err := inboxCall(cctx, s.Relay, s.Relay.inbox.ListInbox, &relayv1.ListInboxRequest{Request: &agentv1.ListInboxRequest{Group: g, PageSize: inboxPageMax}})
-		cancel()
-		if err != nil {
-			return 1
-		}
-		for _, it := range res.GetResponse().GetItems() {
-			if want[it.GetSessionId()] {
-				found[it.GetSessionId()] = it
-			}
-		}
-	}
-	var done []*agentv1.ProjectWorker
-	_, _ = s.withRun(runID, func(run *agentv1.ProjectRun) (bool, error) {
-		changed := false
-		for _, w := range run.GetWorkers() {
-			if !w.GetRemote() {
-				continue
-			}
-			it := found[w.GetSessionId()]
-			before := w.GetState()
-			if it == nil {
-				// Not in any group: idle with nothing to report, or closed and read.
-				if workerActive(before) && before != agentv1.ProjectWorkerState_PROJECT_WORKER_STATE_STARTING {
-					w.State = agentv1.ProjectWorkerState_PROJECT_WORKER_STATE_FINISHED
-				}
-			} else {
-				applyWorker(w, it, it.GetGroup(), &agentv1.SessionEvent{})
-			}
-			if before != w.GetState() {
-				changed = true
-				if !workerActive(w.GetState()) {
-					done = append(done, proto.Clone(w).(*agentv1.ProjectWorker))
-				}
-			}
-			if workerActive(w.GetState()) {
-				active++
-			}
-		}
-		if changed {
-			sumUsage(run)
-			s.checkBudget(run)
-		}
-		return changed, nil
-	})
-	for _, w := range done {
-		s.closeWorkerTask(runID, w)
-	}
-	return active
 }
 
 // ---- RPCs ----
@@ -1019,8 +933,11 @@ func (s *Server) GetProjectRun(ctx context.Context, req *connect.Request[agentv1
 	return connect.NewResponse(&agentv1.GetProjectRunResponse{Run: s.runWithGraph(req.Msg.GetId())}), nil
 }
 
-// ControlProjectRun implements AgentService for a run of this machine (routed forwards the others).
+// ControlProjectRun implements AgentService for a run of this machine.
 func (s *Server) ControlProjectRun(ctx context.Context, req *connect.Request[agentv1.ControlProjectRunRequest]) (*connect.Response[agentv1.ControlProjectRunResponse], error) {
+	if remote, _ := ctx.Value(remoteOriginKey{}).(bool); remote || !localPeer(req.Peer().Addr) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("local client only"))
+	}
 	m := req.Msg
 	id := m.GetId()
 	var coordinator string
@@ -1093,7 +1010,6 @@ func (s *Server) resumeCoordinator(ctx context.Context, run *agentv1.ProjectRun)
 			return connect.NewError(connect.CodeInternal, errors.New("the coordinator session closed right after it opened"))
 		}
 	}
-	s.refreshRemoteWorkers(ctx, run.GetId())
 	ls.sess.Coordinator.Store(true)
 	ls.sess.Agent.Remind(agent.ReminderProjectResumed, map[string]string{"status": runStatusText(s.runSnapshot(run.GetId()))})
 	if !ls.driver.Busy() {
@@ -1114,15 +1030,6 @@ func (s *Server) stopRun(ctx context.Context, run *agentv1.ProjectRun) {
 		}
 		if ls := s.liveSession(w.GetSessionId()); ls != nil {
 			ls.driver.Interrupt()
-			continue
-		}
-		if w.GetRemote() && s.Relay != nil {
-			cctx, cancel := context.WithTimeout(ctx, relayCommandTimeout)
-			_, err := relayCall(cctx, s.Relay, relayv1connect.RelayServiceClient.Interrupt, &relayv1.InterruptRequest{Request: &agentv1.InterruptRequest{SessionId: w.GetSessionId()}, Options: commandOptions("stop-" + w.GetSessionId())})
-			cancel()
-			if err != nil {
-				s.log().Debug("project run: remote worker not stopped", "session", w.GetSessionId(), "err", err)
-			}
 		}
 	}
 	_, _ = s.withRun(run.GetId(), func(r *agentv1.ProjectRun) (bool, error) {
@@ -1137,6 +1044,9 @@ func (s *Server) stopRun(ctx context.Context, run *agentv1.ProjectRun) {
 
 // DeleteProjectRun implements AgentService: forgets an ended run (its sessions stay).
 func (s *Server) DeleteProjectRun(ctx context.Context, req *connect.Request[agentv1.DeleteProjectRunRequest]) (*connect.Response[agentv1.DeleteProjectRunResponse], error) {
+	if remote, _ := ctx.Value(remoteOriginKey{}).(bool); remote || !localPeer(req.Peer().Addr) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("local client only"))
+	}
 	id := req.Msg.GetId()
 	r := &s.runs
 	r.mu.Lock()

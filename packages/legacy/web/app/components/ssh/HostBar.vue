@@ -1,9 +1,16 @@
 <script setup lang="ts">
+import { cloudInstanceId } from '~/lib/ssh'
 // This window runs on an SSH host: says so, and offers the way back. Also says when the connection dropped: then nothing here
 // answers, and the choice is to connect again or go back to this computer.
 const connecting = ref<boolean>(false)
 const ssh = useSshStore()
 const host = computed(() => ssh.host)
+const cloud = computed(() => cloudInstanceId(host.value?.hostId))
+const title = computed<string>(() => {
+  if (!host.value) return ''
+  if (ssh.lost) return tt('The connection to {0} was lost.', [host.value.name])
+  return cloud.value ? tt('Running on {0}', [host.value.name]) : tt('Running on {0} over SSH', [host.value.name])
+})
 </script>
 
 <template>
@@ -14,10 +21,10 @@ const host = computed(() => ssh.host)
     :role="ssh.lost ? 'alert' : 'status'"
   >
     <UiIcon
-      name="terminal"
+      :name="cloud ? 'server' : 'terminal'"
       :size="13"
     />
-    <span class="min-w-0 flex-1 truncate">{{ ssh.lost ? tt('The connection to {0} was lost.', [host.name]) : tt('Running on {0} over SSH', [host.name]) }}</span>
+    <span class="min-w-0 flex-1 truncate">{{ title }}</span>
     <UiButton
       v-if="ssh.lost"
       @click="connecting = true"

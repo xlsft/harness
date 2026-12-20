@@ -152,6 +152,9 @@ export interface CsvExport {
 // --- managed policy ------------------------------------------------------------------------------------------
 
 export interface ManagedPolicy {
+  maxAttempts: number
+  maxParallelAttempts: number
+  attemptBudgetUsd: number
   allowRules: string[]
   askRules: string[]
   denyRules: string[]
@@ -161,13 +164,6 @@ export interface ManagedPolicy {
   restrictProviders: boolean
   allowedProviders: string[]
   personalProvidersDisabled: boolean
-  personalHostsDisabled: boolean
-  // Cloud sessions (docs/design/cloud-sessions.md).
-  cloudDisabled: boolean
-  cloudBypassPermissionsAllowed: boolean
-  cloudEgressAllow: string[]
-  cloudMaxSessionsPerUser: number
-  cloudMaxSessionsPerGroup: number
   restrictMcpServers: boolean
   allowedMcpServers: string[]
   restrictPluginSources: boolean
@@ -202,7 +198,7 @@ export interface ManagedPolicyState {
 }
 
 export function emptyManagedPolicy(): ManagedPolicy {
-  return { allowRules: [], askRules: [], denyRules: [], managedRulesOnly: false, sandboxRequired: false, sandboxOutsideRefused: false, restrictProviders: false, allowedProviders: [], personalProvidersDisabled: false, personalHostsDisabled: false, cloudDisabled: false, cloudBypassPermissionsAllowed: false, cloudEgressAllow: [], cloudMaxSessionsPerUser: 0, cloudMaxSessionsPerGroup: 0, restrictMcpServers: false, allowedMcpServers: [], restrictPluginSources: false, allowedPluginSources: [], blockedPluginSources: [], distributedMarketplaces: [], distributedPlugins: [], blockedPlugins: [], restrictSkills: false, allowedSkills: [], blockedSkills: [], externalSkillSearchDisabled: false, minClientVersion: '', maxClientVersion: '', releaseChannel: 'stable', deferBuiltinTools: null, pluginUiDisabled: false, pluginUiNetworkDisabled: false }
+  return { maxAttempts: 0, maxParallelAttempts: 0, attemptBudgetUsd: 0, allowRules: [], askRules: [], denyRules: [], managedRulesOnly: false, sandboxRequired: false, sandboxOutsideRefused: false, restrictProviders: false, allowedProviders: [], personalProvidersDisabled: false, restrictMcpServers: false, allowedMcpServers: [], restrictPluginSources: false, allowedPluginSources: [], blockedPluginSources: [], distributedMarketplaces: [], distributedPlugins: [], blockedPlugins: [], restrictSkills: false, allowedSkills: [], blockedSkills: [], externalSkillSearchDisabled: false, minClientVersion: '', maxClientVersion: '', releaseChannel: 'stable', deferBuiltinTools: null, pluginUiDisabled: false, pluginUiNetworkDisabled: false }
 }
 
 // --- roles (roles.proto, docs/design/roles.md) -------------------------------------------------------------

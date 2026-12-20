@@ -1,0 +1,465 @@
+<script setup lang="ts">
+import { clone, create } from '@bufbuild/protobuf'
+import { computed, ref, watch } from 'vue'
+import {
+  AddHostRequestSchema, InspectHostKeyRequestSchema, PrepareHostRequestSchema, ResourcesSchema, UpdateHostRequestSchema,
+  type AddHostRequest, type Host, type InspectHostKeyResponse, type PlanDisableHostResponse, type PreparedHost, type UpdateHostRequest
+} from '~/gen/harness/cloud/v1/cloud_pb'
+import { useCloudStore } from '~/stores/cloud.store'
+
+const cloud = useCloudStore()
+const state = ref<{
+  error?: string
+  pending?: boolean
+  port?: string
+  inspection?: InspectHostKeyResponse
+  prepared?: PreparedHost
+  review?: PlanDisableHostResponse
+}>({})
+const endpoint = ref(create(InspectHostKeyRequestSchema))
+const credentials = ref(create(PrepareHostRequestSchema))
+const registration = ref<AddHostRequest>()
+const draft = ref<UpdateHostRequest>()
+
+const methods = {
+  add() {
+    state.value = {}
+    registration.value = create(AddHostRequestSchema, { requestId: crypto.randomUUID() })
+    endpoint.value = create(InspectHostKeyRequestSchema)
+    credentials.value = create(PrepareHostRequestSchema, { username: 'root', engineId: engines.value[0]?.value })
+  },
+  back() {
+    if (busy.value) return
+    if (state.value.review) {
+      state.value = {}
+      return
+    }
+    state.value.error = undefined
+    if (credentials.value.confirmedFingerprintSha256) {
+      credentials.value.password = ''
+      credentials.value.confirmedFingerprintSha256 = ''
+    } else {
+      state.value.inspection = undefined
+    }
+  },
+  async connect() {
+    const registrationRequest = registration.value
+    if (busy.value || !registrationRequest) return
+    state.value.pending = true
+    state.value.error = undefined
+    try {
+      if (state.value.prepared) {
+        await cloud.addHost(clone(AddHostRequestSchema, registrationRequest))
+        registration.value = undefined
+        state.value = {}
+        return
+      }
+      if (!state.value.inspection) {
+        const address = endpoint.value.address.trim()
+        const port = state.value.port ? Number(state.value.port) : undefined
+        if (!address || !registrationRequest.name.trim() || !engines.value.some(engine => engine.value === credentials.value.engineId)
+          || (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535))) {
+          state.value.error = tt('Fill in all connection fields.')
+          return
+        }
+        registrationRequest.name = registrationRequest.name.trim()
+        endpoint.value = create(InspectHostKeyRequestSchema, { address, port })
+        const inspection = await cloud.inspectHostKey({ address, port })
+        if (!inspection.inspectionId || !inspection.fingerprintSha256) {
+          state.value.error = tt('Unavailable')
+          return
+        }
+        state.value.inspection = inspection
+        return
+      }
+      if (!credentials.value.confirmedFingerprintSha256) {
+        credentials.value.inspectionId = state.value.inspection.inspectionId
+        credentials.value.confirmedFingerprintSha256 = state.value.inspection.fingerprintSha256
+        return
+      }
+      if (!credentials.value.username.trim() || !credentials.value.password) {
+        state.value.error = tt('Fill in all connection fields.')
+        return
+      }
+      const request = clone(PrepareHostRequestSchema, credentials.value)
+      credentials.value.password = ''
+      request.username = request.username.trim()
+      request.requestId = crypto.randomUUID()
+      const { preparedHost } = await cloud.prepareHost(request).finally(() => {
+        request.password = ''
+      })
+      if (!preparedHost?.hardware || !preparedHost.defaultLimits || !preparedHost.registrationId || preparedHost.engineId !== request.engineId) {
+        state.value.error = tt('Unavailable')
+        return
+      }
+      registrationRequest.registrationId = preparedHost.registrationId
+      registrationRequest.limits = clone(ResourcesSchema, preparedHost.defaultLimits)
+      state.value.prepared = preparedHost
+    } catch (cause) {
+      if (credentials.value.confirmedFingerprintSha256 && !state.value.prepared) {
+        state.value.inspection = undefined
+        credentials.value.confirmedFingerprintSha256 = ''
+        credentials.value.inspectionId = ''
+      }
+      state.value.error = cloud.message(cause)
+    } finally {
+      state.value.pending = undefined
+    }
+  },
+  edit(host: Host) {
+    if (!host.limits) return
+    state.value = {}
+    draft.value = create(UpdateHostRequestSchema, {
+      requestId: crypto.randomUUID(),
+      hostId: host.id,
+      enable: host.enabled,
+      revision: host.revision,
+      limits: clone(ResourcesSchema, host.limits)
+    })
+  },
+  close() {
+    if (busy.value) return
+    credentials.value.password = ''
+    registration.value = undefined
+    draft.value = undefined
+    state.value = {}
+  },
+  async save() {
+    const request = draft.value
+    if (busy.value || !request?.limits || !selected.value?.online || selected.value.revision !== request.revision) return
+    state.value.error = undefined
+    state.value.pending = true
+    try {
+      if (selected.value.enabled && !request.enable) {
+        if (!state.value.review) {
+          state.value.review = await cloud.planDisableHost({
+            hostId: request.hostId,
+            revision: request.revision,
+            limits: clone(ResourcesSchema, request.limits)
+          })
+          request.requestId = crypto.randomUUID()
+          return
+        }
+        if (!state.value.review.plan?.id) return
+        await cloud.confirmPlan({
+          requestId: request.requestId,
+          confirmation: { case: 'moveAndDisablePlanId', value: state.value.review.plan.id }
+        })
+        state.value.review = undefined
+      } else {
+        await cloud.updateHost(clone(UpdateHostRequestSchema, request))
+      }
+      draft.value = undefined
+    } catch (cause) {
+      state.value.error = cloud.message(cause)
+    } finally {
+      state.value.pending = undefined
+    }
+  }
+}
+
+const busy = computed<boolean>(() => !!(state.value.pending || cloud.busy))
+const engines = computed(() => cloud.catalog?.engines.filter(engine => engine.available)
+  .map(engine => ({ value: engine.id, label: engine.name })) ?? [])
+const action = computed<string>(() => {
+  if (busy.value) return tt('Connecting…')
+  if (state.value.prepared) return tt('Add host')
+  if (credentials.value.confirmedFingerprintSha256) return tt('Prepare host')
+  if (state.value.inspection) return tt('I verified the fingerprint')
+  return tt('Check host')
+})
+const selected = computed<Host | undefined>(() => cloud.hosts.find(host => host.id === draft.value?.hostId))
+const editError = computed<string | undefined>(() => {
+  if (selected.value?.revision !== draft.value?.revision) return tt('Settings changed. Reload and try again.')
+  return state.value.error
+})
+
+watch(() => registration.value?.limits, () => {
+  if (registration.value) registration.value.requestId = crypto.randomUUID()
+}, { deep: true })
+
+watch(() => [draft.value?.enable, draft.value?.limits], () => {
+  if (draft.value) draft.value.requestId = crypto.randomUUID()
+}, { deep: true })
+</script>
+
+<template>
+  <UiSettingsSection
+    :title="tt('Cloud machine hosts')"
+    :description="tt('Choose where instances can run and set resource limits for each host.')"
+  >
+    <template #actions>
+      <UiButton
+        size="md"
+        :disabled="busy || !engines.length"
+        @click="methods.add"
+      >
+        <UiIcon
+          name="plus"
+          :size="14"
+        />
+        {{ tt('Add host') }}
+      </UiButton>
+    </template>
+    <div class="flex flex-col gap-2">
+      <button
+        v-for="host in cloud.hosts"
+        :key="host.id"
+        type="button"
+        class="set-tile flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-hover"
+        aria-haspopup="dialog"
+        :disabled="!host.limits"
+        @click="methods.edit(host)"
+      >
+        <UiMonogram
+          icon="server"
+          :dim="!host.enabled || !host.online"
+        />
+        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span class="truncate text-sm font-medium text-strong">{{ host.name }}</span>
+          <span class="set-desc truncate">
+            {{ host.thisServer ? tt('This server') : host.address }} · {{ cloud.engineName(host.engineId) }}
+            <span v-if="!host.online"> · {{ tt('Offline') }}</span>
+            <span v-if="!host.enabled"> · {{ tt('Disabled') }}</span>
+          </span>
+          <span
+            v-if="host.overCapacity"
+            role="alert"
+            class="text-xs text-bad"
+          >
+            {{ tt('Over capacity. New placements are blocked. Existing limits are unchanged.') }}
+          </span>
+        </span>
+        <span
+          v-if="host.online && host.limits && host.allocated"
+          class="hidden text-right text-xs text-muted tabular-nums sm:block"
+        >
+          <span class="block">{{ tt('{0}/{1} vCPU · {2}/{3} GiB RAM', [Math.max(0, host.limits.vcpu - host.allocated.vcpu), host.limits.vcpu, Math.max(0, host.limits.ramGib - host.allocated.ramGib), host.limits.ramGib]) }}</span>
+          <span>{{ tt('{0}/{1} GiB disk', [Math.max(0, host.limits.diskGib - host.allocated.diskGib), host.limits.diskGib]) }}</span>
+        </span>
+        <UiIcon
+          name="right"
+          :size="14"
+          class="text-muted"
+        />
+      </button>
+    </div>
+  </UiSettingsSection>
+  <SettingsAddDialog
+    v-if="registration"
+    :title="tt('Add host')"
+    :back="!!state.inspection && !state.prepared"
+    :busy="busy"
+    :error="state.error"
+    @close="methods.close"
+    @back="methods.back"
+  >
+    <div
+      v-if="state.prepared?.hardware && registration.limits"
+      class="flex flex-col gap-3 text-xs"
+    >
+      <div class="set-tile flex items-center justify-between gap-3 p-4">
+        <span class="truncate">{{ registration.name }} · {{ state.prepared.address }}</span>
+        {{ cloud.engineName(state.prepared.engineId) }}
+      </div>
+      <SettingsCloudLimits
+        v-model:cpu="registration.limits.vcpu"
+        v-model:ram="registration.limits.ramGib"
+        v-model:disk="registration.limits.diskGib"
+        host
+        :available="{ cpu: state.prepared.hardware.vcpu, ram: state.prepared.hardware.ramGib, disk: state.prepared.hardware.diskGib }"
+      />
+    </div>
+    <div
+      v-else-if="state.inspection"
+      class="flex flex-col gap-3 text-xs"
+    >
+      <div class="set-tile flex flex-col gap-2 p-4">
+        <span class="break-all font-medium">{{ endpoint.address }}<template v-if="endpoint.port"> · {{ endpoint.port }}</template> · {{ state.inspection.algorithm }}</span>
+        <code class="break-all">{{ state.inspection.fingerprintSha256 }}</code>
+        <p
+          v-if="!credentials.confirmedFingerprintSha256"
+          class="set-desc"
+        >
+          {{ tt('First connection to this host. Check the fingerprint with its owner before connecting. A mismatch could mean someone is intercepting the connection.') }}
+        </p>
+      </div>
+      <div
+        v-if="credentials.confirmedFingerprintSha256"
+        class="set-tile grid gap-3 p-4 sm:grid-cols-2"
+      >
+        <label class="dialog-field">
+          {{ tt('SSH username') }}
+          <UiInput
+            v-model="credentials.username"
+            disabled
+            size="regular"
+            autocomplete="off"
+          />
+        </label>
+        <label class="dialog-field">
+          {{ tt('SSH password') }}
+          <UiInput
+            v-model="credentials.password"
+            :disabled="busy"
+            type="password"
+            size="regular"
+            autocomplete="new-password"
+          />
+        </label>
+      </div>
+    </div>
+    <div
+      v-else
+      class="set-tile grid gap-3 p-4 text-xs sm:grid-cols-2"
+    >
+      <label class="dialog-field">
+        {{ tt('Host name') }}
+        <UiInput
+          v-model="registration.name"
+          :disabled="busy"
+          size="regular"
+        />
+      </label>
+      <div class="dialog-field">
+        {{ tt('Engine') }}
+        <UiSelect
+          v-model="credentials.engineId"
+          :disabled="busy"
+          :options="engines"
+          :aria-label="tt('Engine')"
+        />
+      </div>
+      <label class="dialog-field">
+        {{ tt('Host address') }}
+        <UiInput
+          v-model="endpoint.address"
+          :disabled="busy"
+          size="regular"
+          placeholder="host.example.com"
+        />
+      </label>
+      <label class="dialog-field">
+        {{ tt('SSH port') }}
+        <UiInput
+          v-model="state.port"
+          :disabled="busy"
+          type="number"
+          size="regular"
+          placeholder="22"
+          min="1"
+          max="65535"
+        />
+      </label>
+    </div>
+    <template #footer>
+      <UiButton
+        size="md"
+        :disabled="busy"
+        @click="methods.close"
+      >
+        {{ tt('Cancel') }}
+      </UiButton>
+      <UiButton
+        size="md"
+        :disabled="busy"
+        variant="primary"
+        @click="methods.connect"
+      >
+        {{ action }}
+      </UiButton>
+    </template>
+  </SettingsAddDialog>
+  <SettingsAddDialog
+    v-if="draft?.limits && selected"
+    :title="selected.name"
+    :busy="busy"
+    :error="state.review ? undefined : editError"
+    @close="methods.close"
+  >
+    <div class="flex flex-col gap-3">
+      <div class="set-tile flex items-center justify-between p-4 text-xs">
+        <span class="text-muted">{{ tt('Engine') }}</span>
+        {{ cloud.engineName(selected.engineId) }}
+      </div>
+      <p
+        v-if="!selected.online"
+        class="set-desc"
+      >
+        {{ tt('Offline') }}
+      </p>
+      <UiSettingsToggle
+        v-if="selected.online"
+        v-model="draft.enable"
+        :label="tt('Allow cloud machines')"
+        :description="tt('Instances can only move to enabled hosts with the same engine. If any instance cannot move, this host stays enabled.')"
+        :disabled="busy"
+      />
+      <SettingsCloudLimits
+        v-if="selected.online && selected.hardware"
+        v-model:cpu="draft.limits.vcpu"
+        v-model:ram="draft.limits.ramGib"
+        v-model:disk="draft.limits.diskGib"
+        host
+        :available="{ cpu: selected.hardware.vcpu, ram: selected.hardware.ramGib, disk: selected.hardware.diskGib }"
+      />
+    </div>
+    <template #footer>
+      <UiButton
+        size="md"
+        :disabled="busy"
+        @click="methods.close"
+      >
+        {{ tt('Cancel') }}
+      </UiButton>
+      <UiButton
+        v-if="selected.online && selected.hardware"
+        size="md"
+        :disabled="busy || selected.revision !== draft.revision"
+        variant="primary"
+        @click="methods.save"
+      >
+        {{ busy ? tt('Saving…') : tt('Save changes') }}
+      </UiButton>
+    </template>
+  </SettingsAddDialog>
+  <SettingsAddDialog
+    v-if="state.review && selected && draft"
+    :title="tt('Disable host')"
+    :busy="busy"
+    :error="state.review.plan ? editError : tt('No compatible host has enough capacity. All machines will stay on this host.')"
+    @close="methods.back"
+  >
+    <p class="set-desc">
+      {{ state.review.moves.length ? tt('Review the proposed moves before disabling this host.') : tt('This host will stop accepting new machines.') }}
+    </p>
+    <div
+      v-for="move in state.review.moves"
+      :key="move.instanceId"
+      class="set-row"
+    >
+      <span class="set-label">{{ move.instanceName }}</span>
+      <span
+        class="text-sm"
+        :class="move.destinationHostId ? 'text-strong' : 'text-bad'"
+      >{{ move.destinationHostId ? move.destinationHostName : tt('No available host') }}</span>
+    </div>
+    <template #footer>
+      <UiButton
+        size="md"
+        :disabled="busy"
+        @click="methods.back"
+      >
+        {{ tt('Cancel') }}
+      </UiButton>
+      <UiButton
+        size="md"
+        :disabled="busy || !state.review.plan?.id || selected.revision !== draft.revision"
+        variant="primary"
+        @click="methods.save"
+      >
+        {{ state.review.moves.length ? tt('Move and disable') : tt('Disable host') }}
+      </UiButton>
+    </template>
+  </SettingsAddDialog>
+</template>

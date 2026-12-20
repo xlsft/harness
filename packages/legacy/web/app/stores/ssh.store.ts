@@ -3,7 +3,8 @@ import type { Client } from '@connectrpc/connect'
 import type { ConnectSshHostResponse, SshHost, SshHostSchema, SshHostService } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
-import { readActiveHost, writeActiveHost, type ActiveSshHost } from '~/lib/ssh'
+import { tt } from '~~/modules/locales/runtime'
+import { cloudHostId, cloudInstanceId, readActiveHost, writeActiveHost, type ActiveSshHost } from '~/lib/ssh'
 
 const SSH_CHECK_INTERVAL_MS = 5000
 
@@ -40,7 +41,7 @@ export const useSshStore = defineStore('ssh', () => {
         const { connections } = await source.listSshConnections({}, { timeoutMs: SSH_CHECK_INTERVAL_MS })
         if (source !== local) return
         const active = connections.find(item => item.hostId === saved.hostId)
-        if (active) {
+        if (active && (!cloudInstanceId(saved.hostId) || (active.url && active.token))) {
           host.value = saved
           return active
         }
@@ -82,6 +83,18 @@ export const useSshStore = defineStore('ssh', () => {
       if (forget) await source.forgetSshHostKey({ id }, { signal })
       return source.checkSshHostKey({ id }, { signal })
     },
+    async connectCloud(instanceId: string, signal?: AbortSignal) {
+      const source = client()
+      let ready = false
+      for await (const stage of source.connectCloudInstance({ instanceId, origin: window.location.origin }, { signal })) {
+        if (stage.connection) {
+          const { hostId, url, token } = stage.connection
+          if (hostId !== cloudHostId(instanceId) || !url || !token) throw new Error(tt('Not connected'))
+          ready = true
+        }
+      }
+      if (!ready || source !== local || signal?.aborted) throw new Error(tt('Not connected'))
+    },
     async connect(id: string, onStage?: (stage: ConnectSshHostResponse) => void, signal?: AbortSignal, fingerprint?: string) {
       const source = client()
       if (fingerprint !== undefined) await source.trustSshHostKey({ id, fingerprint }, { signal })
@@ -96,6 +109,13 @@ export const useSshStore = defineStore('ssh', () => {
     },
     enter(active: ActiveSshHost) {
       writeActiveHost(active)
+      if (cloudInstanceId(active.hostId)) {
+        const next = new URL(window.location.href)
+        for (const key of ['cwd', 'fork', 'issue', 'session']) next.searchParams.delete(key)
+        next.searchParams.set('new', '1')
+        window.location.replace(next.href)
+        return
+      }
       window.location.reload()
     },
     async leave() {
@@ -126,7 +146,9 @@ export const useSshStore = defineStore('ssh', () => {
     },
     async reconnect() {
       if (!host.value || !local) return
-      await methods.connect(host.value.hostId)
+      const instance = cloudInstanceId(host.value.hostId)
+      if (instance) await methods.connectCloud(instance)
+      else await methods.connect(host.value.hostId)
       window.location.reload()
     }
   }

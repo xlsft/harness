@@ -128,6 +128,11 @@ func TestProjectRunCoordinatesWorkers(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := res.Msg.GetRun()
+	for _, target := range run.GetTargets() {
+		if target.GetId() != "here" && target.GetId() != "worktree" {
+			t.Fatalf("unexpected worker target: %v", target)
+		}
+	}
 	if run.GetLimits().GetMaxWorkers() != 1 || run.GetPermissionMode() != "acceptEdits" || run.GetCoordinatorSessionId() == "" {
 		t.Fatalf("created %+v", run)
 	}
@@ -199,6 +204,11 @@ func TestProjectRunControlAndLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := res.Msg.GetRun()
+	for _, target := range run.GetTargets() {
+		if target.GetId() != "here" && target.GetId() != "worktree" {
+			t.Fatalf("unexpected worker target: %v", target)
+		}
+	}
 	if run.GetLimits().GetMaxWorkers() != 32 {
 		t.Fatalf("limit not capped: %d", run.GetLimits().GetMaxWorkers())
 	}
@@ -243,7 +253,7 @@ func TestProjectRunSurvivesRestart(t *testing.T) {
 		Limits: &agentv1.ProjectRunLimits{MaxWorkers: 2}, CreatedAt: "2026-11-07T10:00:00Z",
 		Workers: []*agentv1.ProjectWorker{
 			{SessionId: "w1", Name: "w-1", State: agentv1.ProjectWorkerState_PROJECT_WORKER_STATE_RUNNING},
-			{SessionId: "w2", Name: "w-2", Remote: true, State: agentv1.ProjectWorkerState_PROJECT_WORKER_STATE_RUNNING},
+			{SessionId: "w2", Name: "w-2", State: agentv1.ProjectWorkerState_PROJECT_WORKER_STATE_RUNNING},
 		}}
 	dir := filepath.Join(config.Home(), "project-runs")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -272,7 +282,7 @@ func TestProjectRunSurvivesRestart(t *testing.T) {
 		t.Fatalf("state %v %q", got.GetState(), got.GetReason())
 	}
 	if got.GetWorkers()[0].GetState() != agentv1.ProjectWorkerState_PROJECT_WORKER_STATE_INTERRUPTED ||
-		got.GetWorkers()[1].GetState() != agentv1.ProjectWorkerState_PROJECT_WORKER_STATE_RUNNING {
+		got.GetWorkers()[1].GetState() != agentv1.ProjectWorkerState_PROJECT_WORKER_STATE_INTERRUPTED {
 		t.Fatalf("workers %+v", got.GetWorkers())
 	}
 }

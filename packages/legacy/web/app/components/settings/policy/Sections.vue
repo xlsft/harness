@@ -41,30 +41,6 @@ const POLICY_SECTIONS = {
       }
     ]
   },
-  machines: {
-    title: tt('Always-on machines'),
-    description: tt('Choose who can connect machines for background work.'),
-    switches: [
-      {
-        key: 'personalHostsDisabled', label: tt('Only machines an admin added'),
-        description: tt('Nobody adds an always-on machine of their own. When the sandbox is required, these machines need one too.')
-      }
-    ]
-  },
-  cloud: {
-    title: tt('Cloud sessions'),
-    description: tt('Decide whether sessions can run in the cloud and when to ask for approval.'),
-    switches: [
-      {
-        key: 'cloudDisabled', label: tt('No cloud sessions'),
-        description: tt('Nobody these rules apply to can start a session in the cloud.')
-      },
-      {
-        key: 'cloudBypassPermissionsAllowed', label: tt('Allow skipping permission checks in the cloud'),
-        description: tt('Off: a cloud session never runs without asking, whatever is chosen when it starts.')
-      }
-    ]
-  },
   extensions: {
     title: tt('MCP servers'),
     description: tt('Control which external tools are available through MCP.'),
@@ -116,10 +92,6 @@ const POLICY_SECTIONS = {
       :description="field.description"
       :toggle-label="'toggleLabel' in field ? field.toggleLabel : undefined"
       :disabled="!writable"
-    />
-    <slot
-      v-if="key === 'cloud'"
-      name="limits"
     />
   </template>
 </template>

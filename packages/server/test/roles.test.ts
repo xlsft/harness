@@ -7,9 +7,9 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BUILTIN_ROLES, CAPABILITIES, capabilitiesOf, PERMISSION_CATALOG, type Capability } from "../src/auth/roles.ts";
 import { User_Role } from "../src/gen/harness/auth/v1/auth_pb.ts";
+import { AccessTargetKind } from "../src/gen/harness/cloud/v1/cloud_pb.ts";
 import { Scope } from "../src/gen/harness/common/v1/scope_pb.ts";
 import { ProjectScope } from "../src/gen/harness/library/v1/projects_pb.ts";
-import { AgentHostScope } from "../src/gen/harness/relay/v1/hosts_pb.ts";
 import { DocumentKind } from "../src/gen/harness/sync/v1/sync_pb.ts";
 import { adminApi, deviceLogin, startTestServer, type TestServer } from "./helpers/server.ts";
 
@@ -17,16 +17,21 @@ import { adminApi, deviceLogin, startTestServer, type TestServer } from "./helpe
 const BEFORE: Record<string, string[]> = {
   admin: [
     "users.read", "users.write", "audit.read", "usage.read", "quotas.read", "quotas.write", "policy.read", "policy.write",
-    "sign_in.read", "sign_in.write", "directory.read", "directory.write", "limits.read", "limits.write", "hosts.read", "hosts.write",
+    "sign_in.read", "sign_in.write", "directory.read", "directory.write", "limits.read", "limits.write",
   ],
-  auditor: ["users.read", "audit.read", "usage.read", "quotas.read", "policy.read", "sign_in.read", "directory.read", "limits.read", "hosts.read"],
+  auditor: ["users.read", "audit.read", "usage.read", "quotas.read", "policy.read", "sign_in.read", "directory.read", "limits.read"],
   billing: ["usage.read", "quotas.read", "quotas.write", "users.read", "directory.read", "limits.read"],
   user: [],
 };
 /** Checks that were `role === "admin"` before; each is a permission now that only admin holds among the built-ins. */
 const WAS_ADMIN_ONLY = ["policy.documents", "providers.write", "mcp.write", "mcp.audit", "projects.write", "connections.write"];
 /** New with custom roles: who may manage roles. auditor reads them (it reads users, who have them). */
-const NEW = { "roles.read": ["admin", "auditor"], "roles.write": ["admin"], "branding.write": ["admin"] } as Record<string, string[]>;
+const NEW = { "roles.read": ["admin", "auditor"], "roles.write": ["admin"], "branding.write": ["admin"],
+  "cloud.instances.create": ["admin"],
+  "cloud.instances.edit": ["admin"],
+  "cloud.instances.delete": ["admin"],
+  "cloud.hosts.manage": ["admin"],
+} as Record<string, string[]>;
 
 describe("built-in roles keep their access", () => {
   it("the permissions that existed before are granted exactly as before", () => {
@@ -116,9 +121,11 @@ const PROBES: Record<Capability, (c: C, token: string) => Promise<unknown>> = {
     if (!(await c.mcp.listServers({})).canManageOrg) throw new ConnectError("denied", Code.PermissionDenied);
   },
   "mcp.audit": (c) => c.mcp.listAudit({}),
-  "hosts.read": (c) => c.hosts.listAgentHosts({ all: true }),
-  "hosts.write": (c) => c.hosts.createAgentHost({ name: `team-${Math.random()}`.slice(0, 20), scope: AgentHostScope.TEAM }),
   "projects.write": (c) => c.projects.createProject({ scope: ProjectScope.GLOBAL, metadata: { ticker: `G${n}${Math.floor(Math.random() * 1000)}`.slice(0, 6), name: "Global" } }),
+  "cloud.instances.create": (c) => c.cloud.createInstance({}),
+  "cloud.instances.edit": (c) => c.cloud.updateInstance({}),
+  "cloud.instances.delete": (c) => c.cloud.deleteInstance({}),
+  "cloud.hosts.manage": (c) => c.cloud.prepareHost({}),
   "connections.write": (c) => c.vcs.putConnection({}),
 };
 
@@ -253,5 +260,31 @@ describe("custom roles", () => {
     for (const a of ["role.create", "role.update", "role.delete", "user.set_role"]) expect(actions).toContain(a);
     const created = (await admin.audit.listAuditEvents({ filter: { action: "role.create", target: "Audited" } })).events[0]!;
     expect(JSON.parse(created.detailsJson)).toMatchObject({ permissions: ["audit.read"] });
+  });
+});
+
+describe("cloud directory", () => {
+  it("requires authentication for the engine catalog", async () => {
+    expect(await code(ts.cloud.getCatalog({}))).toBe(Code.Unauthenticated);
+    expect((await admin.cloud.getCatalog({})).engines).toMatchObject([{ id: "gvisor", name: "gVisor" }]);
+  });
+
+  it("limits access to creators and editors and exposes only directory identities", async () => {
+    const reader = await withRole(["cloud.hosts.manage", "cloud.instances.delete"]);
+    const creator = await withRole(["cloud.instances.create"]);
+    const editor = await withRole(["cloud.instances.edit"]);
+    const request = { kind: AccessTargetKind.USER, query: "Probe", pageSize: 1 };
+    expect(await code(reader.c.cloud.listAccessTargets(request))).toBe(Code.PermissionDenied);
+    expect(await code(editor.c.cloud.listAccessTargets({}))).toBe(Code.InvalidArgument);
+    const page = await creator.c.cloud.listAccessTargets(request);
+    expect(page.targets).toHaveLength(1);
+    expect(page.nextPageToken).toBeTruthy();
+    const next = await creator.c.cloud.listAccessTargets({ ...request, pageToken: page.nextPageToken });
+    expect(next.targets[0]!.id).not.toBe(page.targets[0]!.id);
+    const group = (await admin.directory.createGroup({ name: "Cloud_Test" })).group!;
+    await admin.directory.createGroup({ name: "CloudXTest" });
+    const groups = await editor.c.cloud.listAccessTargets({ kind: AccessTargetKind.GROUP, query: "cloud_" });
+    expect(groups.targets).toMatchObject([{ id: group.id, name: group.name, username: "" }]);
+    expect(groups.nextPageToken).toBe("");
   });
 });

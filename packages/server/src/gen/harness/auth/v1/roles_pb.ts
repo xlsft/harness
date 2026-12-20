@@ -332,7 +332,7 @@ export const DeleteRoleResponseSchema: GenMessage<DeleteRoleResponse> = /*@__PUR
  * granted, and an unknown permission is refused. Every user has exactly one role. The built-in roles have fixed ids:
  *   - "admin": every permission; it cannot be edited or deleted, and the last active admin cannot lose it;
  *   - "auditor": reads what the server is administered with (users, audit log, usage, quotas, policy, sign-in, groups,
- *     provider limits, hosts, roles) and changes nothing;
+ *     provider limits, roles) and changes nothing;
  *   - "billing": reads usage and sets spend quotas;
  *   - "user": no administration.
  * Custom roles have ids "role_…" given by the server. Built-ins other than admin cannot be edited either: create a custom

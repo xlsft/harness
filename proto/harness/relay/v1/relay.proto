@@ -5,20 +5,18 @@ package harness.relay.v1;
 import "harness/agent/v1/agent.proto";
 import "harness/agent/v1/auto_fix.proto";
 import "harness/agent/v1/device_settings.proto";
-import "harness/agent/v1/project_runs.proto";
 import "harness/agent/v1/session_diff.proto";
 import "harness/agent/v1/session_links.proto";
 import "harness/agent/v1/slash_commands.proto";
 import "harness/agent/v1/subagents.proto";
 import "harness/agent/v1/workflows.proto";
 import "harness/common/v1/errors.proto";
-import "harness/relay/v1/inbox.proto";
 import "harness/relay/v1/workflows.proto";
 
 // RelayService is served by core and implements remote control without bidirectional streaming
 // (docs/PLAN.md §1.6, decision A6). Two kinds of callers:
 //
-//   host   - the client on a machine (a running session, `harness-client serve`, or `harness daemon`).
+//   host   - the client on a machine (a running session or `harness-client serve`).
 //            It connects outbound: one server stream (OpenHostStream) for downstream commands and unary
 //            RPCs (PublishEvents, AckCommands, Heartbeat) for upstream data. Works behind NAT.
 //   viewer - web / mobile / another desktop. It reads a session with SubscribeSession and sends unary
@@ -71,7 +69,7 @@ import "harness/relay/v1/workflows.proto";
 service RelayService {
   // --- Host side --------------------------------------------------------------------------------------
   // Registers the calling device process as a host. Returns a host id used by the other host RPCs.
-  // One host per client process; `harness daemon` registers with daemon = true and its allowed roots.
+  // One host per client process.
   rpc RegisterHost(RegisterHostRequest) returns (RegisterHostResponse);
   // Downstream channel for a host: commands for its registered sessions, tunnel requests and
   // heartbeats. One stream per host id: opening a new one closes the previous (ABORTED). On open, the server
@@ -129,7 +127,7 @@ service RelayService {
   rpc ListTasks(ListTasksRequest) returns (ListTasksResponse);
   rpc ListOutputStyles(ListOutputStylesRequest) returns (ListOutputStylesResponse);
   rpc ListSlashCommands(ListSlashCommandsRequest) returns (ListSlashCommandsResponse);
-  // The Changes pane of a session of another machine: what is on its disk (docs/design/hosts.md, decision 31).
+  // The Changes pane of a session of another machine: what is on its disk.
   rpc GetSessionDiff(GetSessionDiffRequest) returns (GetSessionDiffResponse);
   rpc GetSessionFileDiff(GetSessionFileDiffRequest) returns (GetSessionFileDiffResponse);
 
@@ -159,10 +157,6 @@ service RelayService {
 
   // Stops a run of the Workflow tool on the machine running the session: a query command like StopSubagent.
   rpc StopWorkflow(StopWorkflowRequest) returns (StopWorkflowResponse);
-
-  // Pauses, resumes, stops or limits a project run on the machine of its coordinator session (inbox.proto): a query
-  // command like StopWorkflow, routed by the request's session_id.
-  rpc ControlProjectRun(ControlProjectRunRequest) returns (ControlProjectRunResponse);
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -174,10 +168,8 @@ message RegisterHostRequest {
   // (used after a brief network drop).
   string instance_id = 1;
   string client_version = 2;
-  // `harness daemon`.
-  bool daemon = 3;
-  // Absolute directories available to the daemon (daemon only).
-  repeated string allowed_roots = 4;
+  reserved 3, 4;
+  reserved "daemon", "allowed_roots";
   // The host can open preview tunnels / PTYs.
   bool tunnels = 5;
   bool pty = 6;
@@ -206,6 +198,8 @@ message OpenHostStreamResponse {
 
 // A unit of work for a host. Delivered at least once; deduplicate by command_id.
 message Command {
+  reserved 310;
+  reserved "project_run_control";
   reserved 18, 280;
   reserved "spawn_session", "list_recent_folders";
   // cmd_...; server-assigned, unique.
@@ -253,8 +247,6 @@ message Command {
     // Queries of the Changes pane.
     harness.agent.v1.GetSessionDiffRequest get_session_diff = 360;
     harness.agent.v1.GetSessionFileDiffRequest get_session_file_diff = 361;
-    // Project runs (project_runs.proto); numbered apart like the others.
-    harness.agent.v1.ControlProjectRunRequest project_run_control = 310;
   }
   // RFC 3339, UTC. The host ignores (acks OUTCOME_REJECTED) a command received after this time.
   string expires_at = 7;
@@ -327,6 +319,8 @@ message PublishEventsResponse {
 }
 
 message CommandAck {
+  reserved 310;
+  reserved "project_run_control";
   reserved 11, 280;
   reserved "spawn_session", "list_recent_folders";
   enum Outcome {
@@ -355,7 +349,6 @@ message CommandAck {
     harness.agent.v1.StopSubagentResponse stop_subagent = 30;
     harness.agent.v1.GetSubagentTranscriptResponse get_subagent_transcript = 31;
     harness.agent.v1.StopWorkflowResponse stop_workflow = 40;
-    harness.agent.v1.ControlProjectRunResponse project_run_control = 310;
     harness.agent.v1.ListSlashCommandsResponse list_slash_commands = 110;
     harness.agent.v1.GetSessionDiffResponse get_session_diff = 360;
     harness.agent.v1.GetSessionFileDiffResponse get_session_file_diff = 361;
@@ -459,8 +452,8 @@ message Host {
   string device_id = 2;
   string device_name = 3;
   bool online = 4;
-  bool daemon = 5;
-  repeated string allowed_roots = 6;
+  reserved 5, 6;
+  reserved "daemon", "allowed_roots";
   bool tunnels = 7;
   bool pty = 8;
   reserved 280;
@@ -468,8 +461,8 @@ message Host {
   repeated harness.agent.v1.SessionInfo sessions = 9;
   // RFC 3339, UTC.
   string last_seen_at = 10;
-  // The device of a cloud session: the state of its container (docs/design/cloud-sessions.md). Unspecified otherwise.
-  harness.agent.v1.CloudEnvironmentState cloud_environment = 450;
+  reserved 450;
+  reserved "cloud_environment";
 }
 
 message SubscribeSessionRequest {

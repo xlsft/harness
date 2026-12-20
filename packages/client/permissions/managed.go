@@ -8,20 +8,22 @@ import (
 // ManagedPolicy is what the organization's managed policy imposes (settings.PolicyManaged), kept with the live mode policy.
 // The zero value imposes nothing.
 type ManagedPolicy struct {
-	AllowRules, AskRules, DenyRules []string
-	ManagedRulesOnly                bool
-	SandboxRequired                 bool
-	SandboxOutsideRefused           bool
-	DisabledModes                   []string
-	RestrictProviders               bool
-	AllowedProviders                []string
-	PersonalProvidersDisabled       bool
-	RestrictMcpServers              bool
-	AllowedMcpServers               []string
-	LocalModelsDisabled             bool
-	RestrictSkills                  bool
-	AllowedSkills, BlockedSkills    []string
-	ExternalSkillSearchDisabled     bool
+	MaxAttempts, MaxParallelAttempts int32
+	AttemptBudgetUSD                 float64
+	AllowRules, AskRules, DenyRules  []string
+	ManagedRulesOnly                 bool
+	SandboxRequired                  bool
+	SandboxOutsideRefused            bool
+	DisabledModes                    []string
+	RestrictProviders                bool
+	AllowedProviders                 []string
+	PersonalProvidersDisabled        bool
+	RestrictMcpServers               bool
+	AllowedMcpServers                []string
+	LocalModelsDisabled              bool
+	RestrictSkills                   bool
+	AllowedSkills, BlockedSkills     []string
+	ExternalSkillSearchDisabled      bool
 	// DeferBuiltinTools forces the deferral of built-in tool definitions on or off (nil: the user chooses).
 	DeferBuiltinTools *bool
 	// MinClientVersion and MaxClientVersion bound the client versions allowed (X.Y.Z); "" is no bound (selfupdate.Bounds).
@@ -34,6 +36,7 @@ type ManagedPolicy struct {
 func (m ManagedPolicy) Active() bool {
 	return len(m.AllowRules)+len(m.AskRules)+len(m.DenyRules)+len(m.DisabledModes) > 0 || m.ManagedRulesOnly || m.SandboxRequired ||
 		m.SandboxOutsideRefused || m.RestrictProviders || m.PersonalProvidersDisabled || m.RestrictMcpServers || m.LocalModelsDisabled || m.RestrictSkills || len(m.BlockedSkills) > 0 || m.ExternalSkillSearchDisabled || m.DeferBuiltinTools != nil ||
+		m.MaxAttempts > 0 || m.MaxParallelAttempts > 0 || m.AttemptBudgetUSD > 0 ||
 		m.MinClientVersion != "" || m.MaxClientVersion != "" || m.ReleaseChannel != ""
 }
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { usePolicyForm } from '~/composables/settings/usePolicyForm'
 import PolicySections from './Sections.vue'
-import { POLICY_CLOUD_LIMITS, POLICY_PLUGIN_LISTS, POLICY_RELEASE_CHANNELS, POLICY_RULES } from '~/lib/enterprise/policy'
+import { POLICY_PLUGIN_LISTS, POLICY_RELEASE_CHANNELS, POLICY_RULES } from '~/lib/enterprise/policy'
 import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
 defineProps<{ managed?: ManagedPolicyView }>()
@@ -83,45 +83,6 @@ const DEFER_CHOICES = [
           >
             {{ tt('Provider or preset ids, one per line. On clients,') }} <code>local</code> {{ tt('allows local models and') }} <code>acp</code> {{ tt('or') }} <code>acp:&lt;id&gt;</code> {{ tt('external agents. An empty list allows none.') }}
           </SettingsPolicyEntries>
-        </template>
-
-        <template #limits>
-          <UiSettingsRow
-            :label="tt('Cloud sessions at once')"
-            :description="tt('Set how many sessions can run at the same time. Use 0 for unlimited sessions.')"
-          >
-            <div class="flex gap-2">
-              <label
-                v-for="limit in POLICY_CLOUD_LIMITS"
-                :key="limit.key"
-                class="flex flex-col gap-1 text-xs text-muted"
-              >
-                {{ limit.label }}
-                <UiInput
-                  v-model="policy[limit.key]"
-                  type="number"
-                  min="0"
-                  :disabled="!writable"
-                  :aria-label="limit.label"
-                  size="regular"
-                  class="w-28 shrink-0 tabular-nums"
-                />
-              </label>
-            </div>
-          </UiSettingsRow>
-          <div class="set-tile p-4">
-            <label class="flex flex-col gap-2">
-              <span class="text-[13px] font-medium text-strong">{{ tt('Allowed hosts') }}</span>
-              <span class="set-desc">{{ tt('Enter one host per line. Leave blank to allow package registries and your code hosts. This server is always reachable.') }}</span>
-              <UiTextarea
-                v-model="policy.cloudEgressAllow"
-                :aria-label="tt('Allowed hosts')"
-                placeholder="example.com&#10;*.example.com&#10;example.com:8443"
-                :disabled="!writable"
-                spellcheck="false"
-              />
-            </label>
-          </div>
         </template>
 
         <template #extensions>

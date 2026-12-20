@@ -31,13 +31,13 @@ import { checkClientVersion, rateLimitByIp, requirePrincipal } from "./context.t
 import { bundleToProto, eventToProto, messagesFromProto, modelsToProto, streamRequestToCanonical, toolsFromProto } from "./convert.ts";
 import { guard, toConnectError } from "./errors.ts";
 import { registerAdminService } from "./admin.ts";
+import { registerCloudService } from "./cloud.ts";
 import { registerRoleService, roleFields } from "./roles.ts";
 import { registerEnterpriseServices } from "./enterprise.ts";
 import { registerDecisionService } from "./decision.ts";
 import { registerMcpService } from "./mcp.ts";
 import { registerChatApps } from "./apps.ts";
 import { registerProviderService } from "./providers.ts";
-import { registerHostServices } from "./hosts.ts";
 import { registerInboxService } from "./inbox.ts";
 import { registerRelayService } from "./relay.ts";
 import { registerSearchService } from "./search.ts";
@@ -261,6 +261,7 @@ export function registerServices(router: ConnectRouter): ConnectRouter {
   registerUsageService(router);
   registerAdminService(router);
   registerRoleService(router);
+  registerCloudService(router);
   registerEnterpriseServices(router);
   registerSyncService(router);
   registerSearchService(router);
@@ -270,7 +271,6 @@ export function registerServices(router: ConnectRouter): ConnectRouter {
   registerDecisionService(router);
   registerMcpService(router);
   registerRelayService(router);
-  registerHostServices(router);
   registerInboxService(router);
   registerVcsService(router);
   registerProviderLimitsService(router);

@@ -220,7 +220,7 @@ watch(() => {
             </UiButton>
           </div>
           <UiButton
-            v-if="row.item.open && (row.item.working || row.item.requests.length)"
+            v-if="!(row.item.remote && row.item.projectRun) && row.item.open && (row.item.working || row.item.requests.length)"
             size="sm"
             variant="ghost"
             tone="danger"

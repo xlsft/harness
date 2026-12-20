@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm";
+import { getDb, schema } from "../src/db/index.ts";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PollDeviceAuthResponse_Status, User_Role } from "../src/gen/harness/auth/v1/auth_pb.ts";
@@ -28,6 +30,13 @@ async function expectConnectError(p: Promise<unknown>, code: Code, type: ErrorTy
 }
 
 describe("device flow", () => {
+  it.each(["host", "host_worker", "host_supervisor", "host_runner", "host_cloud"])("refuses both grants for a retired %s device", async (kind) => {
+    const device = await deviceLogin(ts);
+    await getDb().update(schema.device).set({ kind }).where(eq(schema.device.id, device.deviceId));
+    await expectConnectError(ts.as(device.accessToken).auth.getMe({}), Code.Unauthenticated, ErrorType.UNAUTHENTICATED);
+    await expectConnectError(ts.auth.refreshAccessToken({ deviceToken: device.deviceToken }), Code.Unauthenticated, ErrorType.UNAUTHENTICATED);
+  });
+
   it("runs pending -> slow_down -> approved -> expired (one-time) end to end", async () => {
     const start = await ts.auth.startDeviceAuth({ clientName: "harness-client", deviceName: "laptop", os: "darwin", arch: "arm64" });
     expect(start.userCode).toMatch(/^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$/);
@@ -267,7 +276,7 @@ describe("devices", () => {
     expect((await ts.as(again.accessToken).auth.getMe({})).device?.id).toBe(first.deviceId);
     // another machine, another client on the same machine, or a malformed fingerprint: a device of its own
     expect((await login("b".repeat(64))).deviceId).not.toBe(first.deviceId);
-    expect((await login(fp, "harness-client daemon")).deviceId).not.toBe(first.deviceId);
+    expect((await login(fp, "another client")).deviceId).not.toBe(first.deviceId);
     expect((await login("not hex")).deviceId).not.toBe(first.deviceId);
   });
 

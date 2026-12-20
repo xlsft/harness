@@ -27,10 +27,13 @@ type sshHostService struct {
 	store   *sshhost.Store
 	client  *sshhost.Client
 	manager *sshhost.Manager
+	cloudMu sync.Mutex
+	cloud   map[string]*cloudConnection
 }
 
 func (r *sshHostService) init() {
 	r.once.Do(func() {
+		r.cloud = make(map[string]*cloudConnection)
 		dir := filepath.Join(config.Home(), "ssh")
 		r.store = sshhost.NewStore(filepath.Join(dir, "hosts.json"))
 		r.client = r.s.SSHClient
@@ -176,12 +179,25 @@ func (r *sshHostService) ConnectSshHost(ctx context.Context, req *connect.Reques
 func (r *sshHostService) DisconnectSshHost(_ context.Context, req *connect.Request[agentv1.DisconnectSshHostRequest]) (*connect.Response[agentv1.DisconnectSshHostResponse], error) {
 	r.init()
 	r.manager.Disconnect(req.Msg.GetId())
+	r.cloudMu.Lock()
+	if c := r.cloud[req.Msg.GetId()]; c != nil {
+		c.cancel()
+		delete(r.cloud, req.Msg.GetId())
+	}
+	r.cloudMu.Unlock()
 	return connect.NewResponse(&agentv1.DisconnectSshHostResponse{}), nil
 }
 
 func (r *sshHostService) ListSshConnections(context.Context, *connect.Request[agentv1.ListSshConnectionsRequest]) (*connect.Response[agentv1.ListSshConnectionsResponse], error) {
 	r.init()
 	out := &agentv1.ListSshConnectionsResponse{}
+	r.cloudMu.Lock()
+	for _, c := range r.cloud {
+		if c.ready != nil {
+			out.Connections = append(out.Connections, c.ready)
+		}
+	}
+	r.cloudMu.Unlock()
 	for _, c := range r.manager.Connections() {
 		out.Connections = append(out.Connections, connProto(c))
 	}

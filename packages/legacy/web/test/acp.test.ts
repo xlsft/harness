@@ -152,6 +152,14 @@ describe('the model list', () => {
     expect(sections.map(s => s.title)).toEqual(['Anthropic', 'OpenAI', 'Local'])
   })
 
+  it('keeps desktop broker models and subscriptions selectable in a cloud instance without ACP', async () => {
+    const models = ['local:ollama/qwen', 'local:chatgpt/gpt', 'server'].map(id => ({ id, contextWindow: 32000, price: '', provider: 'Models' }))
+    const { sections } = await choices({ kind: 'server', cloud: true }, { models })
+    const rows = sections.flatMap(group => group.rows)
+    expect(rows.map(row => row.id)).toEqual(models.map(model => model.id))
+    expect(rows.every(canPickModel)).toBe(true)
+  })
+
   it('keeps equal model ids apart: keys, favorites, search', async () => {
     const key = modelKey('gpt-5.2', 'acp:codex-acp')
     const { sections } = await choices({ kind: 'new' }, { favorites: [key] })

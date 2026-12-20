@@ -74,8 +74,8 @@ export function createSettings() {
       keywords: 'knowledge sources wiki confluence yandex wiki youtrack knowledge base articles documents linear github gitlab kaiten docs connection sign-in borrow'
     },
     {
-      key: 'hosts', label: tt('Always-on machines'), icon: 'box', group: 'app', web: true,
-      keywords: 'always-on machine host daemon server container cloud remote capacity load workers team isolation'
+      key: 'cloud', label: tt('Cloud machines'), icon: 'box', group: 'app', web: true,
+      keywords: 'cloud machines instances hosts capacity'
     },
     {
       key: 'import', label: tt('Import'), icon: 'download', group: 'app',

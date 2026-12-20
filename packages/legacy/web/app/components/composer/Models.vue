@@ -58,6 +58,12 @@ function pickFirst() {
     />
     <div class="max-h-[min(340px,55dvh)] overflow-y-auto border-t border-line pt-1">
       <slot v-if="!query.trim()" />
+      <p
+        v-if="scope.kind === 'server' && scope.cloud && !query.trim()"
+        class="px-3 py-2 text-xs text-muted"
+      >
+        {{ tt('These ACP agents can access local files and terminals. Choose a Harness model for this cloud instance.') }}
+      </p>
       <template
         v-for="sec in sections"
         :key="sec.key"

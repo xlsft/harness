@@ -6,9 +6,10 @@ import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
  * @param directory Initial directory for a native dialog. A change retires an outstanding choice.
  * @param select Apply a current native choice to the owning draft.
  * @param manual Open a custom browser fallback instead of the in-app directory picker.
+ * @param remote Browse through the connected agent even on desktop.
  * @returns Browser visibility, explicit cancellation and a picker reporting whether a path was applied.
  */
-export function useFolderPicker(directory: () => string | undefined, select: (path: string) => void, manual?: () => void) {
+export function useFolderPicker(directory: () => string | undefined, select: (path: string) => void, manual?: () => void, remote = false) {
   const browsing = ref<boolean>(false)
   let active: symbol | undefined
 
@@ -19,7 +20,7 @@ export function useFolderPicker(directory: () => string | undefined, select: (pa
 
   async function pick(): Promise<boolean> {
     if (active || browsing.value) return false
-    if (!isDesktop()) {
+    if (remote || !isDesktop()) {
       if (manual) manual()
       else browsing.value = true
       return false

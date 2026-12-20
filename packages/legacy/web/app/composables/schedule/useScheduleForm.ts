@@ -33,10 +33,6 @@ export function useScheduleForm(initial: ScheduleDraft, saved: () => void) {
     { value: 'bypassPermissions', label: tt('Skip permission checks') }
   ]
 
-  const hosts = computed<UiSelectOption[]>(() => [
-    { value: '', label: tt('Wait for it') },
-    ...schedules.hosts.map(h => ({ value: h.id, label: tt('Run on {0}', [h.name]) }))
-  ])
   const folders = computed<UiSelectOption[]>(() => {
     const paths = new Set(schedules.folders.map(f => f.path))
     if (initial.cwd) paths.add(initial.cwd)
@@ -59,5 +55,5 @@ export function useScheduleForm(initial: ScheduleDraft, saved: () => void) {
     saved()
   })
 
-  return { draft, shown, timing, modes, hosts, folders, valid, submit, pending, error }
+  return { draft, shown, timing, modes, folders, valid, submit, pending, error }
 }

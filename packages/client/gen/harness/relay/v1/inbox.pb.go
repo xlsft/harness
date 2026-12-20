@@ -270,100 +270,11 @@ func (*MarkInboxReadResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_inbox_proto_rawDescGZIP(), []int{5}
 }
 
-// RelayService.ControlProjectRun: a query command to the machine of a coordinator session (Command.project_run_control).
-type ControlProjectRunRequest struct {
-	state         protoimpl.MessageState       `protogen:"open.v1"`
-	Request       *v1.ControlProjectRunRequest `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ControlProjectRunRequest) Reset() {
-	*x = ControlProjectRunRequest{}
-	mi := &file_harness_relay_v1_inbox_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ControlProjectRunRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ControlProjectRunRequest) ProtoMessage() {}
-
-func (x *ControlProjectRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_relay_v1_inbox_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ControlProjectRunRequest.ProtoReflect.Descriptor instead.
-func (*ControlProjectRunRequest) Descriptor() ([]byte, []int) {
-	return file_harness_relay_v1_inbox_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *ControlProjectRunRequest) GetRequest() *v1.ControlProjectRunRequest {
-	if x != nil {
-		return x.Request
-	}
-	return nil
-}
-
-type ControlProjectRunResponse struct {
-	state         protoimpl.MessageState        `protogen:"open.v1"`
-	Response      *v1.ControlProjectRunResponse `protobuf:"bytes,1,opt,name=response,proto3" json:"response,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ControlProjectRunResponse) Reset() {
-	*x = ControlProjectRunResponse{}
-	mi := &file_harness_relay_v1_inbox_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ControlProjectRunResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ControlProjectRunResponse) ProtoMessage() {}
-
-func (x *ControlProjectRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_relay_v1_inbox_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ControlProjectRunResponse.ProtoReflect.Descriptor instead.
-func (*ControlProjectRunResponse) Descriptor() ([]byte, []int) {
-	return file_harness_relay_v1_inbox_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *ControlProjectRunResponse) GetResponse() *v1.ControlProjectRunResponse {
-	if x != nil {
-		return x.Response
-	}
-	return nil
-}
-
 var File_harness_relay_v1_inbox_proto protoreflect.FileDescriptor
 
 const file_harness_relay_v1_inbox_proto_rawDesc = "" +
 	"\n" +
-	"\x1charness/relay/v1/inbox.proto\x12\x10harness.relay.v1\x1a\x1charness/agent/v1/inbox.proto\x1a#harness/agent/v1/project_runs.proto\"P\n" +
+	"\x1charness/relay/v1/inbox.proto\x12\x10harness.relay.v1\x1a\x1charness/agent/v1/inbox.proto\"P\n" +
 	"\x10ListInboxRequest\x12<\n" +
 	"\arequest\x18\x01 \x01(\v2\".harness.agent.v1.ListInboxRequestR\arequest\"T\n" +
 	"\x11ListInboxResponse\x12?\n" +
@@ -373,11 +284,7 @@ const file_harness_relay_v1_inbox_proto_rawDesc = "" +
 	"\bresponse\x18\x01 \x01(\v2$.harness.agent.v1.WatchInboxResponseR\bresponse\"X\n" +
 	"\x14MarkInboxReadRequest\x12@\n" +
 	"\arequest\x18\x01 \x01(\v2&.harness.agent.v1.MarkInboxReadRequestR\arequest\"\x17\n" +
-	"\x15MarkInboxReadResponse\"`\n" +
-	"\x18ControlProjectRunRequest\x12D\n" +
-	"\arequest\x18\x01 \x01(\v2*.harness.agent.v1.ControlProjectRunRequestR\arequest\"d\n" +
-	"\x19ControlProjectRunResponse\x12G\n" +
-	"\bresponse\x18\x01 \x01(\v2+.harness.agent.v1.ControlProjectRunResponseR\bresponse2\xa1\x02\n" +
+	"\x15MarkInboxReadResponse2\xa1\x02\n" +
 	"\fInboxService\x12T\n" +
 	"\tListInbox\x12\".harness.relay.v1.ListInboxRequest\x1a#.harness.relay.v1.ListInboxResponse\x12Y\n" +
 	"\n" +
@@ -398,41 +305,35 @@ func file_harness_relay_v1_inbox_proto_rawDescGZIP() []byte {
 	return file_harness_relay_v1_inbox_proto_rawDescData
 }
 
-var file_harness_relay_v1_inbox_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_harness_relay_v1_inbox_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_harness_relay_v1_inbox_proto_goTypes = []any{
-	(*ListInboxRequest)(nil),             // 0: harness.relay.v1.ListInboxRequest
-	(*ListInboxResponse)(nil),            // 1: harness.relay.v1.ListInboxResponse
-	(*WatchInboxRequest)(nil),            // 2: harness.relay.v1.WatchInboxRequest
-	(*WatchInboxResponse)(nil),           // 3: harness.relay.v1.WatchInboxResponse
-	(*MarkInboxReadRequest)(nil),         // 4: harness.relay.v1.MarkInboxReadRequest
-	(*MarkInboxReadResponse)(nil),        // 5: harness.relay.v1.MarkInboxReadResponse
-	(*ControlProjectRunRequest)(nil),     // 6: harness.relay.v1.ControlProjectRunRequest
-	(*ControlProjectRunResponse)(nil),    // 7: harness.relay.v1.ControlProjectRunResponse
-	(*v1.ListInboxRequest)(nil),          // 8: harness.agent.v1.ListInboxRequest
-	(*v1.ListInboxResponse)(nil),         // 9: harness.agent.v1.ListInboxResponse
-	(*v1.WatchInboxResponse)(nil),        // 10: harness.agent.v1.WatchInboxResponse
-	(*v1.MarkInboxReadRequest)(nil),      // 11: harness.agent.v1.MarkInboxReadRequest
-	(*v1.ControlProjectRunRequest)(nil),  // 12: harness.agent.v1.ControlProjectRunRequest
-	(*v1.ControlProjectRunResponse)(nil), // 13: harness.agent.v1.ControlProjectRunResponse
+	(*ListInboxRequest)(nil),        // 0: harness.relay.v1.ListInboxRequest
+	(*ListInboxResponse)(nil),       // 1: harness.relay.v1.ListInboxResponse
+	(*WatchInboxRequest)(nil),       // 2: harness.relay.v1.WatchInboxRequest
+	(*WatchInboxResponse)(nil),      // 3: harness.relay.v1.WatchInboxResponse
+	(*MarkInboxReadRequest)(nil),    // 4: harness.relay.v1.MarkInboxReadRequest
+	(*MarkInboxReadResponse)(nil),   // 5: harness.relay.v1.MarkInboxReadResponse
+	(*v1.ListInboxRequest)(nil),     // 6: harness.agent.v1.ListInboxRequest
+	(*v1.ListInboxResponse)(nil),    // 7: harness.agent.v1.ListInboxResponse
+	(*v1.WatchInboxResponse)(nil),   // 8: harness.agent.v1.WatchInboxResponse
+	(*v1.MarkInboxReadRequest)(nil), // 9: harness.agent.v1.MarkInboxReadRequest
 }
 var file_harness_relay_v1_inbox_proto_depIdxs = []int32{
-	8,  // 0: harness.relay.v1.ListInboxRequest.request:type_name -> harness.agent.v1.ListInboxRequest
-	9,  // 1: harness.relay.v1.ListInboxResponse.response:type_name -> harness.agent.v1.ListInboxResponse
-	10, // 2: harness.relay.v1.WatchInboxResponse.response:type_name -> harness.agent.v1.WatchInboxResponse
-	11, // 3: harness.relay.v1.MarkInboxReadRequest.request:type_name -> harness.agent.v1.MarkInboxReadRequest
-	12, // 4: harness.relay.v1.ControlProjectRunRequest.request:type_name -> harness.agent.v1.ControlProjectRunRequest
-	13, // 5: harness.relay.v1.ControlProjectRunResponse.response:type_name -> harness.agent.v1.ControlProjectRunResponse
-	0,  // 6: harness.relay.v1.InboxService.ListInbox:input_type -> harness.relay.v1.ListInboxRequest
-	2,  // 7: harness.relay.v1.InboxService.WatchInbox:input_type -> harness.relay.v1.WatchInboxRequest
-	4,  // 8: harness.relay.v1.InboxService.MarkInboxRead:input_type -> harness.relay.v1.MarkInboxReadRequest
-	1,  // 9: harness.relay.v1.InboxService.ListInbox:output_type -> harness.relay.v1.ListInboxResponse
-	3,  // 10: harness.relay.v1.InboxService.WatchInbox:output_type -> harness.relay.v1.WatchInboxResponse
-	5,  // 11: harness.relay.v1.InboxService.MarkInboxRead:output_type -> harness.relay.v1.MarkInboxReadResponse
-	9,  // [9:12] is the sub-list for method output_type
-	6,  // [6:9] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	6, // 0: harness.relay.v1.ListInboxRequest.request:type_name -> harness.agent.v1.ListInboxRequest
+	7, // 1: harness.relay.v1.ListInboxResponse.response:type_name -> harness.agent.v1.ListInboxResponse
+	8, // 2: harness.relay.v1.WatchInboxResponse.response:type_name -> harness.agent.v1.WatchInboxResponse
+	9, // 3: harness.relay.v1.MarkInboxReadRequest.request:type_name -> harness.agent.v1.MarkInboxReadRequest
+	0, // 4: harness.relay.v1.InboxService.ListInbox:input_type -> harness.relay.v1.ListInboxRequest
+	2, // 5: harness.relay.v1.InboxService.WatchInbox:input_type -> harness.relay.v1.WatchInboxRequest
+	4, // 6: harness.relay.v1.InboxService.MarkInboxRead:input_type -> harness.relay.v1.MarkInboxReadRequest
+	1, // 7: harness.relay.v1.InboxService.ListInbox:output_type -> harness.relay.v1.ListInboxResponse
+	3, // 8: harness.relay.v1.InboxService.WatchInbox:output_type -> harness.relay.v1.WatchInboxResponse
+	5, // 9: harness.relay.v1.InboxService.MarkInboxRead:output_type -> harness.relay.v1.MarkInboxReadResponse
+	7, // [7:10] is the sub-list for method output_type
+	4, // [4:7] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_harness_relay_v1_inbox_proto_init() }
@@ -446,7 +347,7 @@ func file_harness_relay_v1_inbox_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_relay_v1_inbox_proto_rawDesc), len(file_harness_relay_v1_inbox_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

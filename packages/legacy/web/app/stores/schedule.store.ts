@@ -1,13 +1,11 @@
 import { defineStore } from 'pinia'
 import { usePreferencesStore } from '~/stores/preferences.store'
-import { useHostsStore } from '~/stores/hosts.store'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { createSharedRead } from '~/lib/sharedRead'
 import { computed, shallowRef, watch } from 'vue'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useSessionClient } from '~/lib/session/client'
 import { AgentService, type RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
-import type { HostView } from '~/lib/hosts/types'
 import { scheduleOfDraft, type Schedule, type ScheduleDraft, type ScheduleList, type ScheduleRun } from '~/lib/schedule/types'
 
 /** Refresh interval for runs started independently on the client. */
@@ -19,12 +17,10 @@ export const useScheduleStore = defineStore('schedule', () => {
   const connection = useConnectionStore()
   const preferences = usePreferencesStore()
   const environment = useEnvironmentStore()
-  const machines = useHostsStore()
   const agent = () => client().rpc(AgentService)
   const state = { list: 0, runs: 0, choices: 0 }
   const data = shallowRef<ScheduleList>()
   const folders = shallowRef<RecentFolder[]>([])
-  const hosts = shallowRef<HostView[]>([])
   const runs = shallowRef<ScheduleRun[]>([])
   const openRuns = shallowRef<string>()
 
@@ -58,12 +54,10 @@ export const useScheduleStore = defineStore('schedule', () => {
     async loadChoices() {
       if (!connected.value) return
       const id = ++state.choices
-      const [available, recent] = await Promise.allSettled([
-        machines.list(),
+      const [recent] = await Promise.allSettled([
         environment.listRecentFolders()
       ])
       if (id !== state.choices) return
-      hosts.value = available.status === 'fulfilled' ? available.value : []
       folders.value = recent.status === 'fulfilled' ? recent.value : []
     },
     async save(draft: ScheduleDraft) {
@@ -101,7 +95,6 @@ export const useScheduleStore = defineStore('schedule', () => {
     state.choices++
     data.value = undefined
     folders.value = []
-    hosts.value = []
     runs.value = []
     openRuns.value = undefined
   }, { flush: 'sync' })
@@ -110,7 +103,6 @@ export const useScheduleStore = defineStore('schedule', () => {
     connection: computed(() => connection.version),
     data: data as Readonly<typeof data>,
     folders: folders as Readonly<typeof folders>,
-    hosts: hosts as Readonly<typeof hosts>,
     runs: runs as Readonly<typeof runs>,
     openRuns: openRuns as Readonly<typeof openRuns>,
     ...methods

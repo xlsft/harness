@@ -10,7 +10,6 @@ import { create, fromBinary, fromJson, toBinary, toJson, type JsonValue, type Me
 import { and, asc, eq, gt, inArray, lt, max, or } from "drizzle-orm";
 import { getDb, schema } from "../db/index.ts";
 import {
-  CloudEnvironmentState,
   PermissionMode,
   SessionEventSchema,
   SessionInfoSchema,
@@ -196,8 +195,6 @@ function sessionInfoOf(row: SessionRow): SessionInfo {
 export interface RegisterHostInput {
   instanceId: string;
   clientVersion: string;
-  daemon: boolean;
-  allowedRoots: string[];
   tunnels: boolean;
   pty: boolean;
 }
@@ -205,13 +202,9 @@ export interface RegisterHostInput {
 export async function registerHost(p: Principal, input: RegisterHostInput): Promise<{ hostId: string; heartbeatIntervalSeconds: number }> {
   const deviceId = requireDevice(p);
   if (!input.instanceId) throw new ApiError("invalid_request", "instance_id is required");
-  const roots = input.daemon ? input.allowedRoots.filter(Boolean) : [];
-  for (const r of roots) if (!isAbsolutePath(r)) throw new ApiError("invalid_request", `allowed root ${r} is not absolute`);
   const now = new Date();
   const fields = {
     clientVersion: input.clientVersion,
-    daemon: input.daemon,
-    allowedRoots: roots,
     tunnels: input.tunnels,
     pty: input.pty,
     lastSeenAt: now,
@@ -648,14 +641,6 @@ export async function listHosts(p: Principal): Promise<Init<typeof HostSchema>[]
         .where(inArray(schema.device.id, [...new Set(hosts.map((h) => h.deviceId))]))
     : [];
   const names = new Map(devices.map((d) => [d.id, d.name]));
-  // Cloud sessions' devices: their containers come and go, and the state of the container is what viewers show.
-  const clouds = hosts.length
-    ? await db
-        .select({ deviceId: schema.cloudSession.deviceId, state: schema.cloudSession.state })
-        .from(schema.cloudSession)
-        .where(and(eq(schema.cloudSession.userId, p.user.id), inArray(schema.cloudSession.deviceId, [...new Set(hosts.map((h) => h.deviceId))])))
-    : [];
-  const cloudState = new Map(clouds.map((c) => [c.deviceId, c.state as CloudEnvironmentState]));
   const now = Date.now();
   // Every process start registers a host of its own (instance_id), so one device gathers rows over time. An offline row
   // with no live sessions is left out when its device has a row that is online or seen later: one machine, one row.
@@ -670,29 +655,23 @@ export async function listHosts(p: Principal): Promise<Init<typeof HostSchema>[]
   for (const h of hosts) {
     const online = isOnline(h, now);
     const own = sessions.filter((s) => s.hostId === h.id);
-    const cloud = cloudState.get(h.deviceId);
-    const keep = cloud !== undefined && cloud !== CloudEnvironmentState.ENDED;
-    if (!own.length && !online && !keep && now - h.lastSeenAt.getTime() > LIST_HOSTS_WINDOW_MS) continue;
+    if (!own.length && !online && now - h.lastSeenAt.getTime() > LIST_HOSTS_WINDOW_MS) continue;
     const best = newest.get(h.deviceId)!;
-    if (!own.length && !online && !keep && (best.online || best.seen > h.lastSeenAt.getTime())) continue;
+    if (!own.length && !online && (best.online || best.seen > h.lastSeenAt.getTime())) continue;
     out.push({
       hostId: h.id,
       deviceId: h.deviceId,
       deviceName: names.get(h.deviceId) ?? "",
       online,
-      daemon: h.daemon,
-      allowedRoots: Array.isArray(h.allowedRoots) ? (h.allowedRoots as string[]) : [],
       tunnels: h.tunnels,
       pty: h.pty,
       sessions: own.map((s) => {
         const info = sessionInfoOf(s);
         info.status = online ? (s.status as SessionStatus) || info.status : SessionStatus.WAITING_FOR_CONNECTION;
         info.deviceName = info.deviceName || (names.get(h.deviceId) ?? "");
-        if (cloud !== undefined) info.cloudEnvironment = cloud;
         return info;
       }),
       lastSeenAt: h.lastSeenAt.toISOString(),
-      cloudEnvironment: cloud,
     });
   }
   out.sort((a, b) => String(b.lastSeenAt).localeCompare(String(a.lastSeenAt)));
@@ -969,9 +948,7 @@ export async function sendSessionCommand(
 ): Promise<CommandOutcome> {
   checkPayload(payload);
   const session = await requireUserSession(p, payloadSessionId(payload));
-  // A cloud session's container may be gone: the command wakes it, and waits for it (docs/design/cloud-sessions.md, decision 7).
-  const cloud = hold !== "query" && cloudWake ? await cloudWake(session.deviceId) : false;
-  if (!session.active && !cloud) throw new ApiError("failed_precondition", `Session ${session.id} is no longer remote-controllable`);
+  if (!session.active) throw new ApiError("failed_precondition", `Session ${session.id} is no longer remote-controllable`);
   // Query results are only useful to the waiting caller: they expire with the wait.
   const ttlMs = hold === "query" ? ackWaitMs() : (payload.case === "deliverSessionNote" ? SESSION_NOTE_TTL_S : ttlSeconds(opts)) * 1000;
   const { row } = await enqueue(p, session, payload, opts, ttlMs, frontend);
@@ -1017,14 +994,6 @@ export async function withdrawServerCommand(userId: string, key: string): Promis
     .update(schema.relayCommand)
     .set({ state: "withdrawn" })
     .where(and(eq(schema.relayCommand.userId, userId), eq(schema.relayCommand.idempotencyKey, key), eq(schema.relayCommand.state, "queued")));
-}
-
-type CloudWake = (deviceId: string) => Promise<boolean>;
-let cloudWake: CloudWake | undefined;
-
-/** Lets cloud sessions (relay/cloud.ts) start a container for a command; it returns false for any other device. */
-export function setCloudWake(fn: CloudWake): void {
-  cloudWake = fn;
 }
 
 /** Test hook: drops in-process relay state between test files sharing a module instance. */

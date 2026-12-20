@@ -1,15 +1,17 @@
 <script setup lang="ts">
+import type { Instance } from '~/gen/harness/cloud/v1/cloud_pb'
+import { cloudHostId, cloudInstanceId, type ActiveSshHost } from '~/lib/ssh'
 import type { SshHost } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { useSessionDraft } from '~/composables/session/useSessionDraft'
-import { workStateText } from '~/lib/hosts/types'
 
+const ssh = useSshStore()
+const instance = computed(() => cloudInstanceId(ssh.host?.hostId) ? ssh.host : undefined)
 const menu = ref<'' | 'env' | 'env-centre' | 'folder'>('')
-const { folder, options, prompt, launch, destination, forkOf, canUseWorktree, choose, browse, pickHost, start, startInPlace } = useSessionDraft(closeMenu)
+const { folder, options, prompt, launch, forkOf, canUseWorktree, choose, browse, start, startInPlace } = useSessionDraft(closeMenu)
 const { cwd, folders, branches, current, baseRef, fromPr, suggest, browsing } = folder
 const { engine, mode, worktree, acpMode, controls } = options
 const { box, text, files, fromLink } = prompt
-const { busy, error, resume, worktreeFailed, waitingWork, cancelWaiting } = launch
-const { hosts, host, draft: checkout, cloud, hostName, landingOptions } = destination
+const { busy, error, resume, worktreeFailed } = launch
 
 function closeMenu() {
   menu.value = ''
@@ -24,19 +26,21 @@ const worktreeDetail = computed<string>(() => {
   return tt('on a new branch from {0}', [baseRef.value || current.value || 'HEAD'])
 })
 const environmentMenu = computed(() => ({
-  agentHosts: hosts.value,
-  current: host.value,
-  onPick: pickHost,
   onSsh: openSsh,
+  onCloud: openCloud,
   onClose: closeMenu
 }))
 
 // What the client finds for the chosen folder. An agent's own commands are known once its session runs.
 const commands = useSlashMenu(() => engine.value ? null : { cwd: cwd.value }, () => text.value)
 
-const connecting = ref<SshHost>()
+const connecting = ref<SshHost | ActiveSshHost>()
 
-async function openSsh(selected: SshHost) {
+function openCloud(selected: Instance) {
+  return openSsh({ hostId: cloudHostId(selected.id), name: selected.name })
+}
+
+async function openSsh(selected: SshHost | ActiveSshHost) {
   closeMenu()
   await nextTick()
   connecting.value = selected
@@ -61,10 +65,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
 
     <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-5">
       <div class="relative w-full max-w-[440px] shrink-0 border border-accented bg-surface text-[12.5px]">
-        <AppMascot
-          v-if="!host"
-          class="absolute right-5 bottom-full"
-        />
+        <AppMascot class="absolute right-5 bottom-full" />
         <div
           v-if="forkOf"
           class="flex items-center gap-2.5 border-b border-accented px-3 py-2"
@@ -84,65 +85,6 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
           >{{ forkOf.meta.deviceName ? tt('from {0}', [forkOf.meta.deviceName]) : tt('from another machine') }}</span>
         </div>
         <div
-          v-if="host"
-          class="flex flex-col gap-2 p-3"
-        >
-          <UiField
-            v-model="checkout.repositoryKey"
-            :label="tt('Repository on {0}', [hostName])"
-            placeholder="github.com/owner/repository"
-          />
-          <UiField
-            v-model="checkout.baseRef"
-            :label="tt('Starting from')"
-            placeholder="the default branch"
-          />
-          <label class="flex flex-col gap-1 text-muted">
-            {{ tt('The work lands as') }}
-            <UiSelect
-              v-model="checkout.landing"
-              :options="landingOptions"
-              :aria-label="tt('The work lands as')"
-            />
-          </label>
-          <span
-            v-if="!cloud"
-            class="flex items-center gap-2 text-muted"
-          >
-            <UiToggle
-              v-model="checkout.freshClone"
-              :label="tt('A full copy of the repository (slower, fully separate)')"
-            />
-            {{ tt('A full copy of the repository (slower, fully separate)') }}
-          </span>
-          <div
-            v-if="waitingWork"
-            class="flex items-center gap-2 text-toned"
-          >
-            <span class="flex-1">{{ cloud ? workStateText(waitingWork) : tt('Waiting for {0} to start it…', [hostName]) }}</span>
-            <UiButton
-              size="sm"
-              @click="cancelWaiting"
-            >
-              {{ tt('Cancel') }}
-            </UiButton>
-          </div>
-          <p
-            v-if="waitingWork && files.length"
-            class="text-xs text-muted"
-          >
-            {{ tt('Keep this page open until your files have been sent.') }}
-          </p>
-          <button
-            type="button"
-            class="self-start text-toned hover:text-strong"
-            @click="pickHost('')"
-          >
-            {{ tt('Back to this computer') }}
-          </button>
-        </div>
-        <div
-          v-else
           role="radiogroup"
           :aria-label="tt('Folder')"
           class="overflow-hidden"
@@ -199,16 +141,19 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
               <button
                 type="button"
                 aria-haspopup="menu"
+                :disabled="busy || !!resume"
                 :aria-expanded="open"
                 class="flex w-full items-center gap-1.5 border-t border-default px-3 py-2 text-left text-toned hover:text-strong"
               >
-                {{ tt('Choose environment') }}<UiIcon
+                {{ instance?.name ?? tt('Choose environment') }}<UiIcon
                   name="down"
                   :size="11"
                 />
               </button>
             </template>
-            <SessionCreateEnvMenu v-bind="environmentMenu" />
+            <SessionCreateEnvMenu
+              v-bind="environmentMenu"
+            />
           </UiMenu>
         </div>
         <SessionCreateWorktree
@@ -218,7 +163,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
           class="flex w-full items-center gap-2.5 border-t px-3 py-2 text-left"
         />
         <SessionCreateProjectImport
-          v-if="!host && cwd"
+          v-if="cwd"
           :key="cwd"
           :cwd="cwd"
         />
@@ -310,20 +255,22 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
                   <button
                     type="button"
                     aria-haspopup="menu"
+                    :disabled="busy || !!resume"
                     :aria-expanded="open"
                     :class="[CHIP, open && 'bg-hover']"
                   >
                     <UiIcon
-                      :name="cloud ? 'globe' : host ? 'box' : 'monitor'"
+                      :name="instance ? 'server' : 'monitor'"
                       :size="12"
-                    />{{ host ? hostName : tt('This computer') }}
+                    />{{ instance?.name ?? tt('This computer') }}
                   </button>
                 </template>
-                <SessionCreateEnvMenu v-bind="environmentMenu" />
+                <SessionCreateEnvMenu
+                  v-bind="environmentMenu"
+                />
               </UiMenu>
 
               <EnvironmentFolderMenu
-                v-if="!host"
                 v-slot="{ open }"
                 :open="menu === 'folder'"
                 side="top"
@@ -379,6 +326,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
       :host="connecting"
       @close="connecting = undefined"
     />
+
     <EnvironmentDirectoryPicker
       v-model:open="browsing"
       :start="cwd"

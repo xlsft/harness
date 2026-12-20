@@ -96,8 +96,6 @@ const (
 	// Open the Plugins tab of Extensions.
 	SlashCommandResult_ACTION_OPEN_PLUGINS   SlashCommandResult_Action = 160
 	SlashCommandResult_ACTION_OPEN_SCHEDULED SlashCommandResult_Action = 140
-	// Open the confirmation to move the session to an always-on host (/move). Nothing moves before the user confirms.
-	SlashCommandResult_ACTION_OPEN_MOVE SlashCommandResult_Action = 360
 )
 
 // Enum value maps for SlashCommandResult_Action.
@@ -111,7 +109,6 @@ var (
 		5:   "ACTION_OPEN_ATTEMPTS",
 		160: "ACTION_OPEN_PLUGINS",
 		140: "ACTION_OPEN_SCHEDULED",
-		360: "ACTION_OPEN_MOVE",
 	}
 	SlashCommandResult_Action_value = map[string]int32{
 		"ACTION_UNSPECIFIED":    0,
@@ -122,7 +119,6 @@ var (
 		"ACTION_OPEN_ATTEMPTS":  5,
 		"ACTION_OPEN_PLUGINS":   160,
 		"ACTION_OPEN_SCHEDULED": 140,
-		"ACTION_OPEN_MOVE":      360,
 	}
 )
 
@@ -745,7 +741,7 @@ const file_harness_agent_v1_slash_commands_proto_rawDesc = "" +
 	"\bcommands\x18\x01 \x03(\v2\x1e.harness.agent.v1.SlashCommandR\bcommands\x12:\n" +
 	"\x19project_skipped_untrusted\x18\x02 \x01(\bR\x17projectSkippedUntrusted\x120\n" +
 	"\x14listing_budget_chars\x18\x03 \x01(\x05R\x12listingBudgetChars\x12,\n" +
-	"\x12listing_used_chars\x18\x04 \x01(\x05R\x10listingUsedChars\"\xed\x03\n" +
+	"\x12listing_used_chars\x18\x04 \x01(\x05R\x10listingUsedChars\"\xf0\x03\n" +
 	"\x12SlashCommandResult\x12\x12\n" +
 	"\x04uuid\x18\x01 \x01(\tR\x04uuid\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -753,7 +749,7 @@ const file_harness_agent_v1_slash_commands_proto_rawDesc = "" +
 	"\bis_error\x18\x04 \x01(\bR\aisError\x12C\n" +
 	"\x06action\x18\x05 \x01(\x0e2+.harness.agent.v1.SlashCommandResult.ActionR\x06action\x12$\n" +
 	"\x0enew_session_id\x18\x06 \x01(\tR\fnewSessionId\x12(\n" +
-	"\x10attempt_group_id\x18\a \x01(\tR\x0eattemptGroupId\"\xea\x01\n" +
+	"\x10attempt_group_id\x18\a \x01(\tR\x0eattemptGroupId\"\xed\x01\n" +
 	"\x06Action\x12\x16\n" +
 	"\x12ACTION_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ACTION_PICK_MODEL\x10\x01\x12\x16\n" +
@@ -762,8 +758,7 @@ const file_harness_agent_v1_slash_commands_proto_rawDesc = "" +
 	"\x15ACTION_OPEN_CUSTOMIZE\x10\x04\x12\x18\n" +
 	"\x14ACTION_OPEN_ATTEMPTS\x10\x05\x12\x18\n" +
 	"\x13ACTION_OPEN_PLUGINS\x10\xa0\x01\x12\x1a\n" +
-	"\x15ACTION_OPEN_SCHEDULED\x10\x8c\x01\x12\x15\n" +
-	"\x10ACTION_OPEN_MOVE\x10\xe8\x02\"\x9e\x02\n" +
+	"\x15ACTION_OPEN_SCHEDULED\x10\x8c\x01\"\x06\b\xe8\x02\x10\xe8\x02*\x10ACTION_OPEN_MOVE\"\x9e\x02\n" +
 	"\fSkillInvoked\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x126\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\".harness.agent.v1.SlashCommandKindR\x04kind\x12\x16\n" +

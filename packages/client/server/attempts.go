@@ -7,21 +7,15 @@ import (
 	"time"
 
 	agentv1 "github.com/xlsft/harness/packages/client/gen/harness/agent/v1"
-	relayv1 "github.com/xlsft/harness/packages/client/gen/harness/relay/v1"
 	"github.com/xlsft/harness/packages/client/session"
 	"github.com/xlsft/harness/packages/client/tools"
 	"github.com/xlsft/harness/packages/client/workspace"
 )
 
-// Best-of-N (docs/design/hosts.md, decisions 28 to 30): a session that is one attempt of a group runs the group's test
-// command in its own checkout when a turn ends, and reports the result to the group and to its viewers. The same code runs on
-// a laptop and on a host.
-
 const (
 	// attemptCheckTimeout bounds one run of a test command; attemptOutputCap is what of its output is kept (the end).
 	attemptCheckTimeout = 10 * time.Minute
 	attemptOutputCap    = 8 * 1024
-	attemptReportWait   = 30 * time.Second
 )
 
 // AttemptSpec makes the session that CreateSession opens one attempt of a group.
@@ -36,7 +30,7 @@ type AttemptSpec struct {
 
 type attemptKey struct{}
 
-// WithAttempt carries an attempt to CreateSession: the daemon and the local attempts use it, never a frontend.
+// WithAttempt carries an attempt to CreateSession: only local attempts use it, never a frontend.
 func WithAttempt(ctx context.Context, spec AttemptSpec) context.Context {
 	return context.WithValue(ctx, attemptKey{}, &spec)
 }
@@ -114,7 +108,7 @@ func (ls *liveSession) afterAttemptTurn() {
 			check = attemptCheckProto(a, c)
 			ls.publish(&agentv1.SessionEvent{Event: &agentv1.SessionEvent_AttemptChecked{AttemptChecked: check}})
 		}
-		ls.srv.reportAttempt(ls.ctx, &relayv1.ReportAttemptRequest{GroupId: a.GroupID, Index: a.Index, State: relayv1.AttemptState_ATTEMPT_STATE_IDLE,
+		ls.srv.reportAttempt(a.GroupID, a.Index, &agentv1.Attempt{State: agentv1.AttemptState_ATTEMPT_STATE_IDLE,
 			SessionId: ls.sess.ID, Branch: workspace.GitBranch(ls.ctx, ls.sess.Dir()), Check: check})
 	}()
 }
@@ -124,7 +118,7 @@ func (ls *liveSession) afterAttemptTurn() {
 func (ls *liveSession) runAttemptCheck(ctx context.Context, a *session.Attempt) *session.AttemptCheck {
 	c := &session.AttemptCheck{Command: a.TestCommand}
 	dir := ls.sess.Dir()
-	if head, err := moveGit(ctx, dir, nil, "rev-parse", "HEAD"); err == nil {
+	if head, err := attemptGit(ctx, dir, "rev-parse", "HEAD"); err == nil {
 		c.Head = strings.TrimSpace(head)
 	}
 	defer func() { c.CheckedAt = time.Now().UTC().Format(time.RFC3339) }()
@@ -142,7 +136,7 @@ func (ls *liveSession) runAttemptCheck(ctx context.Context, a *session.Attempt) 
 	res, err := sh.Run(ctx, command, tools.ExecOptions{Timeout: attemptCheckTimeout, Confine: true})
 	out := tools.UserShellResult{Stdout: res.Stdout, Stderr: res.Stderr}.CombinedOutput()
 	if len(out) > attemptOutputCap {
-		out = out[len(out)-attemptOutputCap:]
+		out = strings.ToValidUTF8(out[len(out)-attemptOutputCap:], "�")
 	}
 	c.Output, c.ExitCode, c.TimedOut = out, int32(res.ExitCode), res.TimedOut
 	if err != nil {
@@ -156,17 +150,3 @@ func (ls *liveSession) runAttemptCheck(ctx context.Context, a *session.Attempt) 
 
 // shellQuote quotes a path for sh.
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
-
-// reportAttempt tells the group what became of an attempt. Without a server, or when it fails, the group shows the attempt as
-// it was; the session has its result either way.
-func (s *Server) reportAttempt(ctx context.Context, req *relayv1.ReportAttemptRequest) {
-	hosts, _, tokens, err := s.hostsAPI()
-	if err != nil {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), attemptReportWait)
-	defer cancel()
-	if _, err := coreCall(ctx, tokens, hosts.ReportAttempt, req); err != nil {
-		s.log().Warn("reporting an attempt failed", "group", req.GetGroupId(), "index", req.GetIndex(), "err", err)
-	}
-}

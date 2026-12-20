@@ -64,9 +64,7 @@ type Options struct {
 	Logger    *slog.Logger
 
 	// InstanceID identifies this process across reconnects (random by default).
-	InstanceID   string
-	Daemon       bool
-	AllowedRoots []string
+	InstanceID string
 
 	// FlushInterval and MaxBatch bound event batching (default 100 ms / 64 events).
 	FlushInterval time.Duration
@@ -253,7 +251,7 @@ func (h *Host) Run(ctx context.Context) error {
 
 func (h *Host) registration() *relayv1.RegisterHostRequest {
 	return &relayv1.RegisterHostRequest{
-		InstanceId: h.o.InstanceID, ClientVersion: config.Version, Daemon: h.o.Daemon, AllowedRoots: h.o.AllowedRoots,
+		InstanceId: h.o.InstanceID, ClientVersion: config.Version,
 	}
 }
 

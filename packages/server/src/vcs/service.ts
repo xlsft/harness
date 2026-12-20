@@ -17,12 +17,11 @@ import { can } from "../auth/roles.ts";
 import { ApiError } from "../lib/errors.ts";
 import type { Principal, PublicUser } from "../services/devices.ts";
 import { sessionView } from "../services/sessions.ts";
-import { getUserAuthStatus, getUserToken, invalidateUserToken, onUserAuthChanged } from "./auth.ts";
-import { systemClient, userClient, userClientWithToken } from "./clients.ts";
+import { getUserAuthStatus, invalidateUserToken, onUserAuthChanged } from "./auth.ts";
+import { systemClient, userClient } from "./clients.ts";
 import {
   allConnections,
   connectionForHost,
-  connSecrets,
   getConnectionRow,
   installUrl,
   onConnectionChanged,
@@ -33,7 +32,7 @@ import {
   type ConnectionRow,
 } from "./connections.ts";
 import { getStoredPr, linkedSessions, mergePr, prOf, savePr, sessionsOf, storedPrs, type EventRow } from "./events.ts";
-import { appJwt, GH_HEADERS, githubApiBase, hasAppCredentials, scopedInstallationToken } from "./github-app.ts";
+import { appJwt, GH_HEADERS, githubApiBase, hasAppCredentials } from "./github-app.ts";
 import { updateBadges } from "./pipeline.ts";
 import type { CreatePrInput, PrData, RepoRef, VcsProviderClient } from "./types.ts";
 import { hostOfBaseUrl, httpJson, httpRequest, isOpen, parseRepoKey } from "./util.ts";
@@ -184,36 +183,6 @@ async function bind(p: Principal, repositoryKey: string, mode: "read" | "write")
     throw new ApiError("needs_auth", `Connect your ${name} account (StartUserAuth) to access ${repo.key}`);
   }
   return { repo, conn, client: sys, asUser: false };
-}
-
-/**
- * The identity an always-on host works with on a repository (docs/design/hosts.md, decision 11): the user's own account on
- * the connection, or the connection's identity if the host's admin allowed it for this repository. Laptops have their gh.
- */
-export async function hostIdentity(userId: string, repositoryKey: string, connectionIdentityAllowed: boolean): Promise<{ repo: RepoRef; conn: ConnectionRow; client: VcsProviderClient; token: string; asUser: boolean }> {
-  const repo = parseRepoKey(repositoryKey);
-  const conn = await connectionForHost(repo.host);
-  if (!conn) throw new ApiError("failed_precondition", `No code host connection covers ${repo.host}; an admin adds one under Settings > VCS`);
-  const own = await getUserToken(userId, conn);
-  if (own) return { repo, conn, client: userClientWithToken(conn, own), token: own, asUser: true };
-  const client = systemClient(conn);
-  if (!connectionIdentityAllowed || !client) throw new ApiError("needs_auth", `Connect your ${providerName(conn.type)} account under Settings > VCS to work on ${repo.key} from a host`);
-  const token = conn.type === ProviderType.GITHUB ? await scopedInstallationToken(conn, repo.owner, repo.name) : connSecrets(conn).accessToken!;
-  return { repo, conn, client, token, asUser: false };
-}
-
-/** Opens a pull request of a host, or returns the one the branch already has. */
-export async function openPullRequestAs(userId: string, repositoryKey: string, connectionIdentityAllowed: boolean, input: CreatePrInput & { sessionId: string }): Promise<PrData> {
-  const { repo, conn, client } = await hostIdentity(userId, repositoryKey, connectionIdentityAllowed);
-  const open = (await client.listPullRequests(repo, { headBranch: input.headBranch, includeClosed: false })).find(isOpen);
-  const pr = open ?? (await client.createPullRequest(repo, input));
-  await cache({ repo, conn, client, asUser: true }, pr);
-  if (input.sessionId) {
-    // The transcript may not have reached the server yet; synced metadata links the session by its branch anyway.
-    await upsertLink(userId, input.sessionId, { repositoryKey: repo.key, branch: input.headBranch, prNumber: pr.number }).catch(() => {});
-  }
-  await updateBadges(await linkedSessions(repo.key, pr.headBranch, pr.number), pr);
-  return pr;
 }
 
 /** Runs an operation; a rejected user token is dropped so the status shows NOT_CONNECTED / ERROR. */

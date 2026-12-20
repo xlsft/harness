@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ActiveSshHost } from '~/lib/ssh'
+import { cloudInstanceId, type ActiveSshHost } from '~/lib/ssh'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import { SshHostKeyStatus, type SshHost, type CheckSshHostKeyResponse, type ConnectSshHostResponse } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 
@@ -18,6 +18,12 @@ const methods = {
     state.value.confirmForget = undefined
     stages.value = []
     code.value = undefined
+    const instance = cloudInstanceId(id.value)
+    if (instance) {
+      await ssh.connectCloud(instance, lifetime.signal)
+      if (!lifetime.signal.aborted) ssh.enter({ hostId: id.value, name: title.value })
+      return
+    }
     const result = await ssh.checkKey(id.value, lifetime.signal, forget)
     if (lifetime.signal.aborted) return
     check.value = result

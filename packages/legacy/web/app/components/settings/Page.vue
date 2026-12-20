@@ -91,7 +91,10 @@ const { query, groups, options, section, select, managed, version } = useSetting
         v-else-if="section === 'chat-apps'"
         :key="version"
       />
-      <SettingsHostsFrame v-else-if="section === 'hosts'" />
+      <SettingsCloudFrame
+        v-else-if="section === 'cloud'"
+        :key="version"
+      />
 
       <SettingsConnectionsCatalog
         v-else-if="section === 'trackers' || section === 'knowledge'"

@@ -59,10 +59,10 @@ it('keeps the remote session summary inside the folder card above the choices', 
     global: {
       mocks: { tt },
       stubs: [
-        'PageHeader', 'SessionGreeting', 'AppMascot', 'UiIcon', 'UiOption', 'UiMenu',
+        'PageHeader', 'AppMascot', 'UiIcon', 'UiOption', 'UiMenu',
         'SessionCreateEnvMenu', 'SessionCreateWorktree', 'SessionCreateProjectImport',
         'ComposerBox', 'ComposerSessionControls', 'EnvironmentFolderMenu', 'SshConnectModal',
-        'UiModal', 'SessionCreateRemoteStart', 'EnvironmentDirectoryPicker', 'UiField', 'UiSelect', 'UiToggle', 'UiButton'
+        'UiModal', 'EnvironmentDirectoryPicker', 'UiField', 'UiSelect', 'UiToggle', 'UiButton'
       ]
     }
   })
@@ -114,22 +114,6 @@ it('reads attachment-only drafts before creation and gives pull requests precede
   expect(create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ worktree: { baseRef: '', fromPr: '42' } }))
   expect(send).toHaveBeenCalledExactlyOnceWith('new', '', [expect.objectContaining({ name: 'readme.txt' })])
   expect(draft.prompt.files.value).toEqual([])
-})
-
-it('passes the chosen checkout and model to the host without creating a local session', async () => {
-  const { open, create, send } = setup({ draft: ' Review changes ' })
-  const draft = open()
-  await flushPromises()
-  const hosted = vi.spyOn(draft.launch, 'startHosted').mockResolvedValue(undefined)
-  draft.options.pickModel('chosen', '')
-  draft.destination.draft.value.repositoryKey = 'example.org/org/project'
-  draft.pickHost('machine')
-  await draft.start()
-  expect(hosted).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-    hostId: 'machine', model: 'chosen', repositoryKey: 'example.org/org/project', prompt: 'Review changes'
-  }), [], expect.any(Function))
-  expect(create).not.toHaveBeenCalled()
-  expect(send).not.toHaveBeenCalled()
 })
 
 it('abandons local creation when the connection changes while reading a file', async () => {
@@ -197,19 +181,6 @@ it('does not attach an accepted issue to a replacement server with the same issu
   expect(link).not.toHaveBeenCalled()
 })
 
-it('links a hosted draft to the issue it used without claiming a local branch', async () => {
-  const { open, issues, link } = setup({ issue: 'crd_1' })
-  vi.spyOn(issues, 'prepareIssueSession').mockResolvedValue(createMessage(PrepareIssueSessionResponseSchema, { branch: 'issue/1', prompt: 'Work' }))
-  const draft = open()
-  await flushPromises()
-  draft.destination.host.value = 'machine'
-  vi.spyOn(draft.launch, 'startHosted').mockImplementation(async (_, __, accept) => {
-    accept?.('hosted')
-  })
-  await draft.start()
-  expect(link).toHaveBeenCalledExactlyOnceWith('crd_1', 'hosted', '')
-})
-
 it('links the issue submitted with the session even when creation clears the route', async () => {
   const { open, issues, route, link, create } = setup({ issue: 'crd_1' })
   vi.spyOn(issues, 'prepareIssueSession').mockResolvedValue(createMessage(PrepareIssueSessionResponseSchema, { folder: '/repo', branch: 'issue/1', prompt: 'Work' }))
@@ -272,15 +243,13 @@ it('does not send to another connection when creation resolves after reconnect',
   expect(draft.prompt.text.value).toBe('First message')
 })
 
-it('switches from a hosted project draft to a local folderless chat', async () => {
+it('switches from a project draft to a local folderless chat', async () => {
   const { open, route, create } = setup({ new: '1', cwd: '/repo' })
   const draft = open()
-  draft.destination.host.value = 'remote'
   draft.prompt.text.value = 'Hello'
   route.query.cwd = ''
   await flushPromises()
   expect(draft.folder.cwd.value).toBe('')
-  expect(draft.destination.host.value).toBe('')
   await draft.start()
   expect(create).toHaveBeenCalledWith(expect.objectContaining({ cwd: '', worktree: undefined }))
 })

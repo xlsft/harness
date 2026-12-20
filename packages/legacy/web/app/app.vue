@@ -85,7 +85,6 @@ if (web) {
       <SettingsModal />
       <AppRecovery />
       <SearchModal />
-      <SessionMove />
     </template>
   </UApp>
 </template>

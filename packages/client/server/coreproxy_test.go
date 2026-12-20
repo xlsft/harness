@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/xlsft/harness/packages/client/bootstrap"
 	commonv1 "github.com/xlsft/harness/packages/client/gen/harness/common/v1"
@@ -106,6 +107,9 @@ func TestCoreProxyRefusesOtherServicesAndStreams(t *testing.T) {
 		{"/harness.auth.v1.DeviceAuthService/PollDeviceAuth", "application/json"},
 		{"/harness.auth.v1.DeviceAuthService/Logout", "application/json"},
 		{"/harness.llm.v1.ProviderService/ListProviders", "application/connect+json"},
+		{"/harness.cloud.v1.CloudService/WatchInstances", "application/json"},
+		{"/harness.cloud.v1.CloudService/GetCatalog", "application/connect+proto"},
+		{"/harness.cloud.v1.CloudService/WatchOther", "application/connect+json"},
 	} {
 		req := httptest.NewRequest(http.MethodPost, c.path, strings.NewReader(`{}`))
 		req.Header.Set("Content-Type", c.ct)
@@ -140,6 +144,7 @@ func TestCoreProxyForwardsAdminAndUsageServices(t *testing.T) {
 		"/harness.auth.v1.AuditService/ListAuditEvents",
 		"/harness.auth.v1.BillingService/GetQuotas",
 		"/harness.auth.v1.DirectoryService/GetMyAccess",
+		"/harness.cloud.v1.CloudService/GetCatalog",
 		"/harness.auth.v1.RoleService/ListRoles",
 		"/harness.auth.v1.RoleService/ListPermissions",
 		"/harness.auth.v1.MfaService/GetMfaStatus",
@@ -249,5 +254,65 @@ func TestStyleProxyRoundTrip(t *testing.T) {
 		if err != nil || deleted.GetTombstone().GetId() != doc.Id {
 			t.Fatalf("delete: %v %v", deleted, err)
 		}
+	}
+}
+
+func TestCoreProxyCloudWatches(t *testing.T) {
+	for _, method := range []string{"WatchInstances", "WatchHosts", "WatchOperation", "WatchInstanceMetrics"} {
+		t.Run(method, func(t *testing.T) {
+			path := "/harness.cloud.v1.CloudService/" + method
+			ct := "application/connect+proto"
+			if method == "WatchHosts" {
+				ct = "application/connect+json"
+			}
+			canceled := make(chan struct{})
+			core := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != path || r.Header.Get("Content-Type") != ct || r.Header.Get("Authorization") != "Bearer hat_x" || r.Header.Get("Cookie") != "" {
+					t.Errorf("incorrect watch request: %s %v", r.URL.Path, r.Header)
+					http.Error(w, "request", 400)
+					return
+				}
+				_, _ = io.Copy(io.Discard, r.Body)
+				w.Header().Set("Content-Type", ct)
+				_, _ = w.Write([]byte("snapshot"))
+				w.(http.Flusher).Flush()
+				select {
+				case <-r.Context().Done():
+					close(canceled)
+				case <-time.After(5 * time.Second):
+					t.Error("upstream context did not cancel")
+				}
+			}))
+			defer core.Close()
+			mux := http.NewServeMux()
+			p := &CoreProxy{URL: core.URL, HTTP: core.Client(), Tokens: &proxyTokens{token: "hat_x"}}
+			p.register(mux)
+			proxy := httptest.NewServer(mux)
+			defer proxy.Close()
+			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+			defer cancel()
+			req, err := http.NewRequestWithContext(ctx, http.MethodPost, proxy.URL+path, strings.NewReader("request"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("Content-Type", ct)
+			req.Header.Set("Authorization", "Bearer local")
+			req.Header.Set("Cookie", "session=test")
+			res, err := proxy.Client().Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer res.Body.Close()
+			b := make([]byte, len("snapshot"))
+			if _, err = io.ReadFull(res.Body, b); err != nil || string(b) != "snapshot" || res.Header.Get("Content-Type") != ct {
+				t.Fatalf("watch: %s %v", b, err)
+			}
+			cancel()
+			select {
+			case <-canceled:
+			case <-time.After(2 * time.Second):
+				t.Error("closing watch did not cancel upstream")
+			}
+		})
 	}
 }

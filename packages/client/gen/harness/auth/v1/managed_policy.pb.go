@@ -62,8 +62,6 @@ type ManagedPolicy struct {
 	BlockedSkills []string `protobuf:"bytes,20,rep,name=blocked_skills,json=blockedSkills,proto3" json:"blocked_skills,omitempty"`
 	// disableExternalSkillSearch: no search of public skill directories, on the server and on clients.
 	ExternalSkillSearchDisabled bool `protobuf:"varint,21,opt,name=external_skill_search_disabled,json=externalSkillSearchDisabled,proto3" json:"external_skill_search_disabled,omitempty"`
-	// Only always-on hosts registered by an admin may be used: nobody registers or runs a host of their own.
-	PersonalHostsDisabled bool `protobuf:"varint,230,opt,name=personal_hosts_disabled,json=personalHostsDisabled,proto3" json:"personal_hosts_disabled,omitempty"`
 	// deferBuiltinTools: forces the deferral of rarely used built-in tool definitions behind ToolSearch on or off for
 	// everyone. Unset: each user chooses (UserPreferences.defer_builtin_tools). Enforced by clients when a session opens.
 	DeferBuiltinTools *bool `protobuf:"varint,420,opt,name=defer_builtin_tools,json=deferBuiltinTools,proto3,oneof" json:"defer_builtin_tools,omitempty"`
@@ -71,22 +69,12 @@ type ManagedPolicy struct {
 	PluginUiDisabled bool `protobuf:"varint,400,opt,name=plugin_ui_disabled,json=pluginUiDisabled,proto3" json:"plugin_ui_disabled,omitempty"`
 	// disablePluginUiNetwork: plugin panes reach no network, whatever their manifest declares and devices approved.
 	PluginUiNetworkDisabled bool `protobuf:"varint,401,opt,name=plugin_ui_network_disabled,json=pluginUiNetworkDisabled,proto3" json:"plugin_ui_network_disabled,omitempty"`
-	// Best-of-N (docs/design/hosts.md, decision 29). maxAttempts: attempts in a group, 2 to 5; 0, the default of 5.
+	// Local Best-of-N. maxAttempts: attempts in a group, 2 to 5; 0, the default of 5.
 	MaxAttempts int32 `protobuf:"varint,360,opt,name=max_attempts,json=maxAttempts,proto3" json:"max_attempts,omitempty"`
 	// maxParallelAttempts: attempts of a group that work at once; 0, no cap.
 	MaxParallelAttempts int32 `protobuf:"varint,361,opt,name=max_parallel_attempts,json=maxParallelAttempts,proto3" json:"max_parallel_attempts,omitempty"`
 	// attemptBudgetUsd: what one attempt may spend; 0, no cap.
 	AttemptBudgetUsd float64 `protobuf:"fixed64,362,opt,name=attempt_budget_usd,json=attemptBudgetUsd,proto3" json:"attempt_budget_usd,omitempty"`
-	// Cloud sessions (docs/design/cloud-sessions.md), key "cloud" of the document. disabled: none for whom this targets.
-	CloudDisabled bool `protobuf:"varint,450,opt,name=cloud_disabled,json=cloudDisabled,proto3" json:"cloud_disabled,omitempty"`
-	// allowBypassPermissions: a cloud session may run in bypassPermissions. Off by default.
-	CloudBypassPermissionsAllowed bool `protobuf:"varint,451,opt,name=cloud_bypass_permissions_allowed,json=cloudBypassPermissionsAllowed,proto3" json:"cloud_bypass_permissions_allowed,omitempty"`
-	// egressAllow: the hosts a cloud session's container may reach, like the sandbox's allowed hosts ("*.example.com",
-	// "host:port"). Empty: the package registries and the code hosts of the server's connections.
-	CloudEgressAllow []string `protobuf:"bytes,452,rep,name=cloud_egress_allow,json=cloudEgressAllow,proto3" json:"cloud_egress_allow,omitempty"`
-	// maxSessionsPerUser / maxSessionsPerGroup: containers that exist at once, per user and per directory group. 0: no limit.
-	CloudMaxSessionsPerUser  int32 `protobuf:"varint,453,opt,name=cloud_max_sessions_per_user,json=cloudMaxSessionsPerUser,proto3" json:"cloud_max_sessions_per_user,omitempty"`
-	CloudMaxSessionsPerGroup int32 `protobuf:"varint,454,opt,name=cloud_max_sessions_per_group,json=cloudMaxSessionsPerGroup,proto3" json:"cloud_max_sessions_per_group,omitempty"`
 	// minimumClientVersion, maximumClientVersion: the harness-client and app versions allowed (X.Y.Z), empty for no bound.
 	// Clients warn outside them, and their updates go no further than the maximum. Not the server's
 	// HARNESS_MIN_CLIENT_VERSION, which refuses older clients outright and which a release never sets.
@@ -276,13 +264,6 @@ func (x *ManagedPolicy) GetExternalSkillSearchDisabled() bool {
 	return false
 }
 
-func (x *ManagedPolicy) GetPersonalHostsDisabled() bool {
-	if x != nil {
-		return x.PersonalHostsDisabled
-	}
-	return false
-}
-
 func (x *ManagedPolicy) GetDeferBuiltinTools() bool {
 	if x != nil && x.DeferBuiltinTools != nil {
 		return *x.DeferBuiltinTools
@@ -321,41 +302,6 @@ func (x *ManagedPolicy) GetMaxParallelAttempts() int32 {
 func (x *ManagedPolicy) GetAttemptBudgetUsd() float64 {
 	if x != nil {
 		return x.AttemptBudgetUsd
-	}
-	return 0
-}
-
-func (x *ManagedPolicy) GetCloudDisabled() bool {
-	if x != nil {
-		return x.CloudDisabled
-	}
-	return false
-}
-
-func (x *ManagedPolicy) GetCloudBypassPermissionsAllowed() bool {
-	if x != nil {
-		return x.CloudBypassPermissionsAllowed
-	}
-	return false
-}
-
-func (x *ManagedPolicy) GetCloudEgressAllow() []string {
-	if x != nil {
-		return x.CloudEgressAllow
-	}
-	return nil
-}
-
-func (x *ManagedPolicy) GetCloudMaxSessionsPerUser() int32 {
-	if x != nil {
-		return x.CloudMaxSessionsPerUser
-	}
-	return 0
-}
-
-func (x *ManagedPolicy) GetCloudMaxSessionsPerGroup() int32 {
-	if x != nil {
-		return x.CloudMaxSessionsPerGroup
 	}
 	return 0
 }
@@ -639,7 +585,7 @@ var File_harness_auth_v1_managed_policy_proto protoreflect.FileDescriptor
 
 const file_harness_auth_v1_managed_policy_proto_rawDesc = "" +
 	"\n" +
-	"$harness/auth/v1/managed_policy.proto\x12\x0fharness.auth.v1\"\xf6\x0e\n" +
+	"$harness/auth/v1/managed_policy.proto\x12\x0fharness.auth.v1\"\xc6\r\n" +
 	"\rManagedPolicy\x12\x1f\n" +
 	"\vallow_rules\x18\x01 \x03(\tR\n" +
 	"allowRules\x12\x1b\n" +
@@ -664,23 +610,17 @@ const file_harness_auth_v1_managed_policy_proto_rawDesc = "" +
 	"\x0frestrict_skills\x18\x12 \x01(\bR\x0erestrictSkills\x12%\n" +
 	"\x0eallowed_skills\x18\x13 \x03(\tR\rallowedSkills\x12%\n" +
 	"\x0eblocked_skills\x18\x14 \x03(\tR\rblockedSkills\x12C\n" +
-	"\x1eexternal_skill_search_disabled\x18\x15 \x01(\bR\x1bexternalSkillSearchDisabled\x127\n" +
-	"\x17personal_hosts_disabled\x18\xe6\x01 \x01(\bR\x15personalHostsDisabled\x124\n" +
+	"\x1eexternal_skill_search_disabled\x18\x15 \x01(\bR\x1bexternalSkillSearchDisabled\x124\n" +
 	"\x13defer_builtin_tools\x18\xa4\x03 \x01(\bH\x00R\x11deferBuiltinTools\x88\x01\x01\x12-\n" +
 	"\x12plugin_ui_disabled\x18\x90\x03 \x01(\bR\x10pluginUiDisabled\x12<\n" +
 	"\x1aplugin_ui_network_disabled\x18\x91\x03 \x01(\bR\x17pluginUiNetworkDisabled\x12\"\n" +
 	"\fmax_attempts\x18\xe8\x02 \x01(\x05R\vmaxAttempts\x123\n" +
 	"\x15max_parallel_attempts\x18\xe9\x02 \x01(\x05R\x13maxParallelAttempts\x12-\n" +
-	"\x12attempt_budget_usd\x18\xea\x02 \x01(\x01R\x10attemptBudgetUsd\x12&\n" +
-	"\x0ecloud_disabled\x18\xc2\x03 \x01(\bR\rcloudDisabled\x12H\n" +
-	" cloud_bypass_permissions_allowed\x18\xc3\x03 \x01(\bR\x1dcloudBypassPermissionsAllowed\x12-\n" +
-	"\x12cloud_egress_allow\x18\xc4\x03 \x03(\tR\x10cloudEgressAllow\x12=\n" +
-	"\x1bcloud_max_sessions_per_user\x18\xc5\x03 \x01(\x05R\x17cloudMaxSessionsPerUser\x12?\n" +
-	"\x1ccloud_max_sessions_per_group\x18\xc6\x03 \x01(\x05R\x18cloudMaxSessionsPerGroup\x12-\n" +
+	"\x12attempt_budget_usd\x18\xea\x02 \x01(\x01R\x10attemptBudgetUsd\x12-\n" +
 	"\x12min_client_version\x18\x8e\x02 \x01(\tR\x10minClientVersion\x12-\n" +
 	"\x12max_client_version\x18\x8f\x02 \x01(\tR\x10maxClientVersion\x12(\n" +
 	"\x0frelease_channel\x18\x90\x02 \x01(\tR\x0ereleaseChannelB\x16\n" +
-	"\x14_defer_builtin_toolsJ\x06\b\x98\x02\x10\x99\x02J\x06\b\x99\x02\x10\x9a\x02J\x06\b\xfc\x02\x10\xfd\x02R\x12chat_apps_disabledR\x16remote_starts_disabledR\x1bpersonal_chat_bots_disabled\"\x19\n" +
+	"\x14_defer_builtin_toolsJ\x06\b\xe6\x01\x10\xe7\x01J\x06\b\xc2\x03\x10\xc7\x03J\x06\b\x98\x02\x10\x99\x02J\x06\b\x99\x02\x10\x9a\x02J\x06\b\xfc\x02\x10\xfd\x02R\x17personal_hosts_disabledR\x0ecloud_disabledR cloud_bypass_permissions_allowedR\x12cloud_egress_allowR\x1bcloud_max_sessions_per_userR\x1ccloud_max_sessions_per_groupR\x12chat_apps_disabledR\x16remote_starts_disabledR\x1bpersonal_chat_bots_disabled\"\x19\n" +
 	"\x17GetManagedPolicyRequest\"\xee\x01\n" +
 	"\x18GetManagedPolicyResponse\x126\n" +
 	"\x06policy\x18\x01 \x01(\v2\x1e.harness.auth.v1.ManagedPolicyR\x06policy\x12\x1d\n" +

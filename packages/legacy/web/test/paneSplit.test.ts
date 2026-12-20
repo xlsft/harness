@@ -61,7 +61,7 @@ it.each([0, 1000])('restores the split after mounting at %i pixels without repla
         UiIcon: true, AppSidebar: true, SessionFrame: true, SessionCreate: true,
         SessionTitle: true, ComposerTools: true,
         UiMenu: { template: '<div><slot name="trigger" /></div>' }, TranscriptFrame: true, RemoteNotice: true, ComposerFrame: true,
-        AccountCloud: true, PaneLayout: true, PaneHost: true
+        PaneLayout: true, PaneHost: true
       }
     }
   })

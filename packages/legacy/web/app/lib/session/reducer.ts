@@ -13,7 +13,7 @@ import { tt } from '~~/modules/locales/runtime'
 import { goalVM, taskNodeVM } from './teamwork'
 import { SessionProposal_State } from '~/gen/harness/agent/v1/session_links_pb'
 import { EditorReview_State } from '~/gen/harness/agent/v1/ide_pb'
-import { cloudEnvironmentName, statusName } from './protocol/status'
+import { statusName } from './protocol/status'
 import { usageLimitVM } from './protocol/usageLimit'
 import { backgroundReasonName } from './protocol/backgroundReason'
 import { permissionModeName } from './protocol/permissionMode'
@@ -25,7 +25,7 @@ import { demoRecordingVM, demoReviewItem } from './demo'
 import type { ContentBlock, Usage as PbUsage } from '~/gen/harness/llm/v1/content_pb'
 import { SubagentState, SubagentStepStatus, type SubagentInfo } from '~/gen/harness/agent/v1/subagents_pb'
 import { WorkflowState, type WorkflowInfo } from '~/gen/harness/agent/v1/workflows_pb'
-import type { AttemptCheck, SessionEvent, SessionInfo, SessionMoved, ShowRequested, UserMessage } from '~/gen/harness/agent/v1/agent_pb'
+import type { SessionEvent, SessionInfo, ShowRequested, UserMessage } from '~/gen/harness/agent/v1/agent_pb'
 import {
   Compacted_Trigger,
   Notice_Level,
@@ -39,8 +39,6 @@ import {
   TurnFinished_Result
 } from '~/gen/harness/agent/v1/agent_pb'
 import type {
-  AttemptCheckVM,
-  SessionMovedVM,
   SubagentStateName,
   SubagentStep,
   SubagentVM,
@@ -99,7 +97,6 @@ export function createSessionState(id: string, meta?: Partial<SessionMeta>): Ses
       remote: false,
       deviceOnline: null,
       remoteControllable: false,
-      cloudEnvironment: '',
       additions: 0,
       deletions: 0,
       filesChanged: 0,
@@ -118,8 +115,6 @@ export function createSessionState(id: string, meta?: Partial<SessionMeta>): Ses
       engine: 'harness',
       unsupported: [],
       acp: null,
-      moved: null,
-      attempt: null,
       ...meta
     },
     logId: '',
@@ -135,8 +130,6 @@ export function createSessionState(id: string, meta?: Partial<SessionMeta>): Ses
     todos: [],
     goal: null,
     delegation: null,
-    hostWork: null,
-    attemptCheck: null,
     taskGraph: [],
     editorReview: null,
     proposals: {},
@@ -170,7 +163,7 @@ export { permissionModeName, permissionModePb } from './protocol/permissionMode'
 
 export { backgroundReasonName, backgroundReasonPb } from './protocol/backgroundReason'
 
-export { cloudEnvironmentName, statusName } from './protocol/status'
+export { statusName } from './protocol/status'
 
 export function sessionMeta(info: SessionInfo): SessionMeta {
   const pr = info.pullRequest
@@ -191,10 +184,10 @@ export function sessionMeta(info: SessionInfo): SessionMeta {
     repo: info.repo,
     worktree: info.worktree ? { path: info.worktree.path, branch: info.worktree.branch, baseRef: info.worktree.baseRef, repositoryPath: info.worktree.repositoryPath } : null,
     deviceName: info.deviceName,
+    attempt: info.remote ? undefined : info.attempt,
     remote: info.remote,
     deviceOnline: info.deviceOnline ?? null,
     remoteControllable: info.remoteControllable,
-    cloudEnvironment: cloudEnvironmentName(info.cloudEnvironment),
     additions: info.diffStats?.additions ?? 0,
     deletions: info.diffStats?.deletions ?? 0,
     filesChanged: info.diffStats?.filesChanged ?? 0,
@@ -230,18 +223,8 @@ export function sessionMeta(info: SessionInfo): SessionMeta {
     relayReason: info.relayUnavailableReason,
     engine: info.engine || 'harness',
     unsupported: info.unsupportedFeatures.map(f => SessionFeature[f]?.toLowerCase() ?? '').filter(Boolean),
-    acp: info.acp ?? null,
-    moved: info.moved ? movedVM(info.moved) : null,
-    attempt: info.attempt ? { groupId: info.attempt.groupId, index: info.attempt.index, count: info.attempt.count } : null
+    acp: info.acp ?? null
   }
-}
-
-function movedVM(m: SessionMoved): SessionMovedVM {
-  return { hostId: m.hostId, hostName: m.hostName, workId: m.workId, branch: m.branch, movedAt: m.movedAt }
-}
-
-function attemptCheckVM(c: AttemptCheck): AttemptCheckVM {
-  return { command: c.command, exitCode: c.exitCode, output: c.output, refused: c.refused, timedOut: c.timedOut, head: c.head, checkedAt: c.checkedAt }
 }
 
 export { usageLimitVM } from './protocol/usageLimit'
@@ -777,22 +760,9 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       break
     }
 
-    case 'sessionMoved': {
-      s.meta = { ...s.meta, moved: movedVM(e.value) }
+    case 'attemptChecked':
+      s.attemptCheck = e.value
       break
-    }
-
-    case 'attemptChecked': {
-      s.attemptCheck = attemptCheckVM(e.value)
-      break
-    }
-
-    case 'hostWorkUpdated': {
-      const w = e.value
-      s.hostWork = { branch: w.branch, pullRequestUrl: w.pullRequestUrl, error: w.error }
-      break
-    }
-
     case 'editorReview': {
       s.editorReview = e.value.state === EditorReview_State.OPEN ? { path: e.value.path, editor: e.value.editor } : null
       break

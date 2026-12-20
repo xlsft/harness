@@ -302,12 +302,15 @@ const (
 	// AgentServiceGetSessionDiffProcedure is the fully-qualified name of the AgentService's
 	// GetSessionDiff RPC.
 	AgentServiceGetSessionDiffProcedure = "/harness.agent.v1.AgentService/GetSessionDiff"
-	// AgentServiceCheckSessionMoveProcedure is the fully-qualified name of the AgentService's
-	// CheckSessionMove RPC.
-	AgentServiceCheckSessionMoveProcedure = "/harness.agent.v1.AgentService/CheckSessionMove"
-	// AgentServiceMoveSessionProcedure is the fully-qualified name of the AgentService's MoveSession
+	// AgentServiceWatchAttemptGroupProcedure is the fully-qualified name of the AgentService's
+	// WatchAttemptGroup RPC.
+	AgentServiceWatchAttemptGroupProcedure = "/harness.agent.v1.AgentService/WatchAttemptGroup"
+	// AgentServiceKeepAttemptProcedure is the fully-qualified name of the AgentService's KeepAttempt
 	// RPC.
-	AgentServiceMoveSessionProcedure = "/harness.agent.v1.AgentService/MoveSession"
+	AgentServiceKeepAttemptProcedure = "/harness.agent.v1.AgentService/KeepAttempt"
+	// AgentServiceDiscardAttemptsProcedure is the fully-qualified name of the AgentService's
+	// DiscardAttempts RPC.
+	AgentServiceDiscardAttemptsProcedure = "/harness.agent.v1.AgentService/DiscardAttempts"
 	// AgentServiceStopSubagentProcedure is the fully-qualified name of the AgentService's StopSubagent
 	// RPC.
 	AgentServiceStopSubagentProcedure = "/harness.agent.v1.AgentService/StopSubagent"
@@ -791,11 +794,10 @@ type AgentServiceClient interface {
 	// What the session changed, measured on disk (session_diff.proto). NOT_FOUND for a closed session,
 	// FAILED_PRECONDITION for a session of another machine.
 	GetSessionDiff(context.Context, *connect.Request[v1.GetSessionDiffRequest]) (*connect.Response[v1.GetSessionDiffResponse], error)
-	// Whether the session can move to the host, and what would go: for the confirmation. Changes nothing.
-	CheckSessionMove(context.Context, *connect.Request[v1.CheckSessionMoveRequest]) (*connect.Response[v1.CheckSessionMoveResponse], error)
-	// After the user confirmed: pushes the session's work to harness/<session id>, queues it for the host, and makes the session
-	// read-only here. FAILED_PRECONDITION with the reasons when it can't move.
-	MoveSession(context.Context, *connect.Request[v1.MoveSessionRequest]) (*connect.Response[v1.MoveSessionResponse], error)
+	// Compare worktrees created by /bestof on this client.
+	WatchAttemptGroup(context.Context, *connect.Request[v1.GetAttemptGroupRequest]) (*connect.ServerStreamForClient[v1.AttemptGroup], error)
+	KeepAttempt(context.Context, *connect.Request[v1.KeepAttemptRequest]) (*connect.Response[v1.KeepAttemptResponse], error)
+	DiscardAttempts(context.Context, *connect.Request[v1.DiscardAttemptsRequest]) (*connect.Response[v1.DiscardAttemptsResponse], error)
 	// Stops a running or queued subagent of the session, with the agents it started. NOT_FOUND for an unknown agent.
 	// Nothing else from a frontend stops an agent but closing or deleting the session: Interrupt leaves them running.
 	StopSubagent(context.Context, *connect.Request[v1.StopSubagentRequest]) (*connect.Response[v1.StopSubagentResponse], error)
@@ -1526,16 +1528,22 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("GetSessionDiff")),
 			connect.WithClientOptions(opts...),
 		),
-		checkSessionMove: connect.NewClient[v1.CheckSessionMoveRequest, v1.CheckSessionMoveResponse](
+		watchAttemptGroup: connect.NewClient[v1.GetAttemptGroupRequest, v1.AttemptGroup](
 			httpClient,
-			baseURL+AgentServiceCheckSessionMoveProcedure,
-			connect.WithSchema(agentServiceMethods.ByName("CheckSessionMove")),
+			baseURL+AgentServiceWatchAttemptGroupProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("WatchAttemptGroup")),
 			connect.WithClientOptions(opts...),
 		),
-		moveSession: connect.NewClient[v1.MoveSessionRequest, v1.MoveSessionResponse](
+		keepAttempt: connect.NewClient[v1.KeepAttemptRequest, v1.KeepAttemptResponse](
 			httpClient,
-			baseURL+AgentServiceMoveSessionProcedure,
-			connect.WithSchema(agentServiceMethods.ByName("MoveSession")),
+			baseURL+AgentServiceKeepAttemptProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("KeepAttempt")),
+			connect.WithClientOptions(opts...),
+		),
+		discardAttempts: connect.NewClient[v1.DiscardAttemptsRequest, v1.DiscardAttemptsResponse](
+			httpClient,
+			baseURL+AgentServiceDiscardAttemptsProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("DiscardAttempts")),
 			connect.WithClientOptions(opts...),
 		),
 		stopSubagent: connect.NewClient[v1.StopSubagentRequest, v1.StopSubagentResponse](
@@ -2117,8 +2125,9 @@ type agentServiceClient struct {
 	captureScreenshot            *connect.Client[v1.CaptureScreenshotRequest, v1.CaptureScreenshotResponse]
 	setAutoContinue              *connect.Client[v1.SetAutoContinueRequest, v1.SetAutoContinueResponse]
 	getSessionDiff               *connect.Client[v1.GetSessionDiffRequest, v1.GetSessionDiffResponse]
-	checkSessionMove             *connect.Client[v1.CheckSessionMoveRequest, v1.CheckSessionMoveResponse]
-	moveSession                  *connect.Client[v1.MoveSessionRequest, v1.MoveSessionResponse]
+	watchAttemptGroup            *connect.Client[v1.GetAttemptGroupRequest, v1.AttemptGroup]
+	keepAttempt                  *connect.Client[v1.KeepAttemptRequest, v1.KeepAttemptResponse]
+	discardAttempts              *connect.Client[v1.DiscardAttemptsRequest, v1.DiscardAttemptsResponse]
 	stopSubagent                 *connect.Client[v1.StopSubagentRequest, v1.StopSubagentResponse]
 	getSubagentTranscript        *connect.Client[v1.GetSubagentTranscriptRequest, v1.GetSubagentTranscriptResponse]
 	resolveSessionProposal       *connect.Client[v1.ResolveSessionProposalRequest, v1.ResolveSessionProposalResponse]
@@ -2671,14 +2680,19 @@ func (c *agentServiceClient) GetSessionDiff(ctx context.Context, req *connect.Re
 	return c.getSessionDiff.CallUnary(ctx, req)
 }
 
-// CheckSessionMove calls harness.agent.v1.AgentService.CheckSessionMove.
-func (c *agentServiceClient) CheckSessionMove(ctx context.Context, req *connect.Request[v1.CheckSessionMoveRequest]) (*connect.Response[v1.CheckSessionMoveResponse], error) {
-	return c.checkSessionMove.CallUnary(ctx, req)
+// WatchAttemptGroup calls harness.agent.v1.AgentService.WatchAttemptGroup.
+func (c *agentServiceClient) WatchAttemptGroup(ctx context.Context, req *connect.Request[v1.GetAttemptGroupRequest]) (*connect.ServerStreamForClient[v1.AttemptGroup], error) {
+	return c.watchAttemptGroup.CallServerStream(ctx, req)
 }
 
-// MoveSession calls harness.agent.v1.AgentService.MoveSession.
-func (c *agentServiceClient) MoveSession(ctx context.Context, req *connect.Request[v1.MoveSessionRequest]) (*connect.Response[v1.MoveSessionResponse], error) {
-	return c.moveSession.CallUnary(ctx, req)
+// KeepAttempt calls harness.agent.v1.AgentService.KeepAttempt.
+func (c *agentServiceClient) KeepAttempt(ctx context.Context, req *connect.Request[v1.KeepAttemptRequest]) (*connect.Response[v1.KeepAttemptResponse], error) {
+	return c.keepAttempt.CallUnary(ctx, req)
+}
+
+// DiscardAttempts calls harness.agent.v1.AgentService.DiscardAttempts.
+func (c *agentServiceClient) DiscardAttempts(ctx context.Context, req *connect.Request[v1.DiscardAttemptsRequest]) (*connect.Response[v1.DiscardAttemptsResponse], error) {
+	return c.discardAttempts.CallUnary(ctx, req)
 }
 
 // StopSubagent calls harness.agent.v1.AgentService.StopSubagent.
@@ -3325,11 +3339,10 @@ type AgentServiceHandler interface {
 	// What the session changed, measured on disk (session_diff.proto). NOT_FOUND for a closed session,
 	// FAILED_PRECONDITION for a session of another machine.
 	GetSessionDiff(context.Context, *connect.Request[v1.GetSessionDiffRequest]) (*connect.Response[v1.GetSessionDiffResponse], error)
-	// Whether the session can move to the host, and what would go: for the confirmation. Changes nothing.
-	CheckSessionMove(context.Context, *connect.Request[v1.CheckSessionMoveRequest]) (*connect.Response[v1.CheckSessionMoveResponse], error)
-	// After the user confirmed: pushes the session's work to harness/<session id>, queues it for the host, and makes the session
-	// read-only here. FAILED_PRECONDITION with the reasons when it can't move.
-	MoveSession(context.Context, *connect.Request[v1.MoveSessionRequest]) (*connect.Response[v1.MoveSessionResponse], error)
+	// Compare worktrees created by /bestof on this client.
+	WatchAttemptGroup(context.Context, *connect.Request[v1.GetAttemptGroupRequest], *connect.ServerStream[v1.AttemptGroup]) error
+	KeepAttempt(context.Context, *connect.Request[v1.KeepAttemptRequest]) (*connect.Response[v1.KeepAttemptResponse], error)
+	DiscardAttempts(context.Context, *connect.Request[v1.DiscardAttemptsRequest]) (*connect.Response[v1.DiscardAttemptsResponse], error)
 	// Stops a running or queued subagent of the session, with the agents it started. NOT_FOUND for an unknown agent.
 	// Nothing else from a frontend stops an agent but closing or deleting the session: Interrupt leaves them running.
 	StopSubagent(context.Context, *connect.Request[v1.StopSubagentRequest]) (*connect.Response[v1.StopSubagentResponse], error)
@@ -4056,16 +4069,22 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("GetSessionDiff")),
 		connect.WithHandlerOptions(opts...),
 	)
-	agentServiceCheckSessionMoveHandler := connect.NewUnaryHandler(
-		AgentServiceCheckSessionMoveProcedure,
-		svc.CheckSessionMove,
-		connect.WithSchema(agentServiceMethods.ByName("CheckSessionMove")),
+	agentServiceWatchAttemptGroupHandler := connect.NewServerStreamHandler(
+		AgentServiceWatchAttemptGroupProcedure,
+		svc.WatchAttemptGroup,
+		connect.WithSchema(agentServiceMethods.ByName("WatchAttemptGroup")),
 		connect.WithHandlerOptions(opts...),
 	)
-	agentServiceMoveSessionHandler := connect.NewUnaryHandler(
-		AgentServiceMoveSessionProcedure,
-		svc.MoveSession,
-		connect.WithSchema(agentServiceMethods.ByName("MoveSession")),
+	agentServiceKeepAttemptHandler := connect.NewUnaryHandler(
+		AgentServiceKeepAttemptProcedure,
+		svc.KeepAttempt,
+		connect.WithSchema(agentServiceMethods.ByName("KeepAttempt")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceDiscardAttemptsHandler := connect.NewUnaryHandler(
+		AgentServiceDiscardAttemptsProcedure,
+		svc.DiscardAttempts,
+		connect.WithSchema(agentServiceMethods.ByName("DiscardAttempts")),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentServiceStopSubagentHandler := connect.NewUnaryHandler(
@@ -4738,10 +4757,12 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceSetAutoContinueHandler.ServeHTTP(w, r)
 		case AgentServiceGetSessionDiffProcedure:
 			agentServiceGetSessionDiffHandler.ServeHTTP(w, r)
-		case AgentServiceCheckSessionMoveProcedure:
-			agentServiceCheckSessionMoveHandler.ServeHTTP(w, r)
-		case AgentServiceMoveSessionProcedure:
-			agentServiceMoveSessionHandler.ServeHTTP(w, r)
+		case AgentServiceWatchAttemptGroupProcedure:
+			agentServiceWatchAttemptGroupHandler.ServeHTTP(w, r)
+		case AgentServiceKeepAttemptProcedure:
+			agentServiceKeepAttemptHandler.ServeHTTP(w, r)
+		case AgentServiceDiscardAttemptsProcedure:
+			agentServiceDiscardAttemptsHandler.ServeHTTP(w, r)
 		case AgentServiceStopSubagentProcedure:
 			agentServiceStopSubagentHandler.ServeHTTP(w, r)
 		case AgentServiceGetSubagentTranscriptProcedure:
@@ -5287,12 +5308,16 @@ func (UnimplementedAgentServiceHandler) GetSessionDiff(context.Context, *connect
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.GetSessionDiff is not implemented"))
 }
 
-func (UnimplementedAgentServiceHandler) CheckSessionMove(context.Context, *connect.Request[v1.CheckSessionMoveRequest]) (*connect.Response[v1.CheckSessionMoveResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.CheckSessionMove is not implemented"))
+func (UnimplementedAgentServiceHandler) WatchAttemptGroup(context.Context, *connect.Request[v1.GetAttemptGroupRequest], *connect.ServerStream[v1.AttemptGroup]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.WatchAttemptGroup is not implemented"))
 }
 
-func (UnimplementedAgentServiceHandler) MoveSession(context.Context, *connect.Request[v1.MoveSessionRequest]) (*connect.Response[v1.MoveSessionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.MoveSession is not implemented"))
+func (UnimplementedAgentServiceHandler) KeepAttempt(context.Context, *connect.Request[v1.KeepAttemptRequest]) (*connect.Response[v1.KeepAttemptResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.KeepAttempt is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) DiscardAttempts(context.Context, *connect.Request[v1.DiscardAttemptsRequest]) (*connect.Response[v1.DiscardAttemptsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.DiscardAttempts is not implemented"))
 }
 
 func (UnimplementedAgentServiceHandler) StopSubagent(context.Context, *connect.Request[v1.StopSubagentRequest]) (*connect.Response[v1.StopSubagentResponse], error) {

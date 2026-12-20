@@ -18,7 +18,6 @@ import type { CreatePullRequestResponse, DraftPullRequestResponse } from '~/gen/
 import type { GetSandboxStatusResponse, SandboxPreferences as SandboxPreferencesMessage } from '~/gen/harness/agent/v1/sandbox_pb'
 import type { createServiceResolver } from './client'
 import type { AgentCommands } from '~/gen/harness/agent/v1/agent_commands'
-import type { HostsApi } from '~/lib/hosts/types'
 import type { DoctorReport } from '~/lib/doctor'
 import type { OutgoingAttachment } from '~/lib/session/attachments'
 import type { ObjectTicket } from '~/lib/session/objects'
@@ -347,7 +346,6 @@ export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>,
   // User administration and LDAP for admins (harness.auth.v1.AdminService, forwarded to the server by the client).
   users(): UsersApi
   enterprise(): EnterpriseApi
-  hosts(): HostsApi
 
   // LLM usage reports for the Usage tab (harness.llm.v1.UsageService, forwarded to the server by the client).
   usage(): UsageApi

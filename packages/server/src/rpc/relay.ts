@@ -42,7 +42,7 @@ function command<C extends NonNullable<CommandPayload["case"]>>(kind: C, hold: H
 }
 
 /** A query wrapper: { request } -> { response } taken from the ack result of the same name. */
-function query<C extends "suggestFiles" | "listCheckpoints" | "listTasks" | "listOutputStyles" | "listSlashCommands" | "stopSubagent" | "getSubagentTranscript" | "stopWorkflow" | "projectRunControl" | "getSessionDiff" | "getSessionFileDiff">(kind: C) {
+function query<C extends "suggestFiles" | "listCheckpoints" | "listTasks" | "listOutputStyles" | "listSlashCommands" | "stopSubagent" | "getSubagentTranscript" | "stopWorkflow" | "getSessionDiff" | "getSessionFileDiff">(kind: C) {
   return guard(async (req: { request?: Extract<CommandPayload, { case: C }>["value"] }, ctx: HandlerContext) => {
     const p = await requirePrincipal(ctx);
     if (!req.request) throw new ApiError("invalid_request", "request is required");
@@ -60,8 +60,6 @@ export function registerRelayService(router: ConnectRouter): void {
       return registerHost(p, {
         instanceId: req.instanceId,
         clientVersion: req.clientVersion,
-        daemon: req.daemon,
-        allowedRoots: req.allowedRoots,
         tunnels: req.tunnels,
         pty: req.pty,
       });
@@ -156,7 +154,6 @@ export function registerRelayService(router: ConnectRouter): void {
     stopWorkflow: query("stopWorkflow"),
     getSessionDiff: query("getSessionDiff"),
     getSessionFileDiff: query("getSessionFileDiff"),
-    controlProjectRun: query("projectRunControl"),
 
     requestTunnel: tunnelsUnimplemented,
     listTunnels: tunnelsUnimplemented,

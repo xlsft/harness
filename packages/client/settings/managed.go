@@ -22,7 +22,10 @@ func PolicyManaged(docs []*syncv1.Document) permissions.ManagedPolicy {
 			continue
 		}
 		var raw struct {
-			Permissions struct {
+			MaxAttempts         json.RawMessage `json:"maxAttempts"`
+			MaxParallelAttempts json.RawMessage `json:"maxParallelAttempts"`
+			AttemptBudgetUSD    json.RawMessage `json:"attemptBudgetUsd"`
+			Permissions         struct {
 				Allow []string `json:"allow"`
 				Ask   []string `json:"ask"`
 				Deny  []string `json:"deny"`
@@ -47,6 +50,9 @@ func PolicyManaged(docs []*syncv1.Document) permissions.ManagedPolicy {
 		if json.Unmarshal([]byte(d.GetContent()), &raw) != nil {
 			continue
 		}
+		m.MaxAttempts = policyLimit(m.MaxAttempts, raw.MaxAttempts)
+		m.MaxParallelAttempts = policyLimit(m.MaxParallelAttempts, raw.MaxParallelAttempts)
+		m.AttemptBudgetUSD = policyLimit(m.AttemptBudgetUSD, raw.AttemptBudgetUSD)
 		m.AllowRules = appendNew(m.AllowRules, raw.Permissions.Allow)
 		m.AskRules = appendNew(m.AskRules, raw.Permissions.Ask)
 		m.DenyRules = appendNew(m.DenyRules, raw.Permissions.Deny)
@@ -118,4 +124,15 @@ func intersect(restricted bool, have, other []string) []string {
 		}
 	}
 	return out
+}
+
+func policyLimit[T int32 | float64](a T, raw json.RawMessage) T {
+	var b T
+	if json.Unmarshal(raw, &b) != nil {
+		return a
+	}
+	if b > 0 && (a == 0 || b < a) {
+		return b
+	}
+	return a
 }

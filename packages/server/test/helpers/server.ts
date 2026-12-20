@@ -14,6 +14,7 @@ import { AuditService } from "../../src/gen/harness/auth/v1/audit_pb.ts";
 import { DecisionLogService } from "../../src/gen/harness/auth/v1/decision_log_pb.ts";
 import { BillingService } from "../../src/gen/harness/auth/v1/billing_pb.ts";
 import { DirectoryService } from "../../src/gen/harness/auth/v1/directory_pb.ts";
+import { CloudService } from "../../src/gen/harness/cloud/v1/cloud_pb.ts";
 import { RoleService } from "../../src/gen/harness/auth/v1/roles_pb.ts";
 import { MfaService } from "../../src/gen/harness/auth/v1/mfa_pb.ts";
 import { PolicyService } from "../../src/gen/harness/auth/v1/managed_policy_pb.ts";
@@ -24,7 +25,6 @@ import { GatewayService } from "../../src/gen/harness/llm/v1/gateway_pb.ts";
 import { ProviderService } from "../../src/gen/harness/llm/v1/providers_pb.ts";
 import { McpService } from "../../src/gen/harness/mcp/v1/mcp_pb.ts";
 import { PromptService } from "../../src/gen/harness/prompts/v1/prompts_pb.ts";
-import { HostAgentService, HostsService } from "../../src/gen/harness/relay/v1/hosts_pb.ts";
 import { RelayService } from "../../src/gen/harness/relay/v1/relay_pb.ts";
 import { InboxService } from "../../src/gen/harness/relay/v1/inbox_pb.ts";
 import { SyncService } from "../../src/gen/harness/sync/v1/sync_pb.ts";
@@ -56,8 +56,6 @@ export interface TestServer {
   sync: Client<typeof SyncService>;
   mcp: Client<typeof McpService>;
   relay: Client<typeof RelayService>;
-  hosts: Client<typeof HostsService>;
-  hostAgent: Client<typeof HostAgentService>;
   inbox: Client<typeof InboxService>;
   vcs: Client<typeof VcsService>;
   artifacts: Client<typeof ArtifactService>;
@@ -75,6 +73,7 @@ export interface TestServer {
   mfa: Client<typeof MfaService>;
   policy: Client<typeof PolicyService>;
   sso: Client<typeof SsoService>;
+  cloud: Client<typeof CloudService>;
   roles: Client<typeof RoleService>;
   /** Connect clients authenticated with the given access token. */
   as(token: string): {
@@ -89,8 +88,6 @@ export interface TestServer {
     mcp: Client<typeof McpService>;
     skills: Client<typeof SkillSearchService>;
     relay: Client<typeof RelayService>;
-    hosts: Client<typeof HostsService>;
-    hostAgent: Client<typeof HostAgentService>;
     inbox: Client<typeof InboxService>;
     vcs: Client<typeof VcsService>;
     artifacts: Client<typeof ArtifactService>;
@@ -108,6 +105,7 @@ export interface TestServer {
     mfa: Client<typeof MfaService>;
     policy: Client<typeof PolicyService>;
     sso: Client<typeof SsoService>;
+    cloud: Client<typeof CloudService>;
     roles: Client<typeof RoleService>;
   };
   close(): Promise<void>;
@@ -173,8 +171,6 @@ export async function startTestServer(env: Record<string, string> = {}): Promise
       mcp: createClient(McpService, transport),
       skills: createClient(SkillSearchService, transport),
       relay: createClient(RelayService, transport),
-      hosts: createClient(HostsService, transport),
-      hostAgent: createClient(HostAgentService, transport),
       inbox: createClient(InboxService, transport),
       vcs: createClient(VcsService, transport),
       artifacts: createClient(ArtifactService, transport),
@@ -192,6 +188,7 @@ export async function startTestServer(env: Record<string, string> = {}): Promise
       mfa: createClient(MfaService, transport),
       policy: createClient(PolicyService, transport),
       sso: createClient(SsoService, transport),
+      cloud: createClient(CloudService, transport),
       roles: createClient(RoleService, transport),
     };
   };

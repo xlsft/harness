@@ -1,3 +1,15 @@
+const CLOUD_PREFIX = 'cloud:'
+
+/** @returns The connection key issued by SshHostService for this instance. */
+export function cloudHostId(instanceId: string) {
+  return CLOUD_PREFIX + instanceId
+}
+
+/** @returns The bound cloud instance ID or undefined for a user-managed SSH host. */
+export function cloudInstanceId(hostId?: string) {
+  if (hostId?.startsWith(CLOUD_PREFIX)) return hostId.slice(CLOUD_PREFIX.length)
+}
+
 const SSH_STORAGE_KEY = 'harness.sshHost'
 
 /** The session storage record kept across a window reload. */

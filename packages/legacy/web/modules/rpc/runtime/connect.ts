@@ -1,3 +1,4 @@
+import { CloudService } from '~/gen/harness/cloud/v1/cloud_pb'
 // ConnectTransport: AgentService over connect-web (server streaming for Subscribe, unary for commands).
 // The base URL comes from runtime config (NUXT_PUBLIC_AGENT_URL): `harness-client serve --listen 127.0.0.1:<port>`
 // serves it. Every call carries `Authorization: Bearer <token>` when a token is given (see token.ts).
@@ -32,7 +33,6 @@ import { backgroundReasonPb } from '~/lib/session/protocol/backgroundReason'
 import { ConnectProvidersApi } from '~/lib/providers/connect'
 import { ConnectUsersApi } from '~/lib/users/connect'
 import { ConnectEnterpriseApi } from '~/lib/enterprise/connect'
-import { ConnectHostsApi } from '~/lib/hosts/connect'
 import { ConnectUsageApi } from '~/lib/usage/connect'
 import { ConnectTerminalsApi } from '~/lib/terminal/connect'
 import { ConnectSideChatsApi } from '~/lib/sidechat/connect'
@@ -83,7 +83,7 @@ function computerStatusVM(s: ComputerUseStatus | undefined): ComputerUseStatusVM
 
 export class ConnectTransport extends AgentCommands implements SessionTransport {
   readonly kind = 'connect' as const
-  readonly rpc
+  readonly rpc: SessionTransport['rpc']
   private readonly monitor: ReturnType<typeof createServerMonitor>
 
   monitorServer(report: (offline: boolean) => void) {
@@ -95,11 +95,10 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
   private providersApi: ConnectProvidersApi
   private usersApi: ConnectUsersApi
   private enterpriseApi: ConnectEnterpriseApi
-  private hostsApi: ConnectHostsApi
   private usageApi: ConnectUsageApi
   private terminalsApi: ConnectTerminalsApi
 
-  constructor(private readonly baseUrl: string, token = '') {
+  constructor(private readonly baseUrl: string, token = '', private readonly cloud?: { instanceId: string, local: SessionTransport }) {
     const interceptors: Interceptor[] = token ? [bearer(token)] : []
     const monitor = createServerMonitor()
     interceptors.push(monitor.intercept)
@@ -107,12 +106,11 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     const rpc = createServiceResolver(transport)
     super(rpc(AgentService))
     this.monitor = monitor
-    this.rpc = rpc
+    this.rpc = service => (cloud && service.typeName === CloudService.typeName ? cloud.local.rpc : rpc)(service)
     this.transport = transport
     this.providersApi = new ConnectProvidersApi(transport)
     this.usersApi = new ConnectUsersApi(transport)
     this.enterpriseApi = new ConnectEnterpriseApi(transport)
-    this.hostsApi = new ConnectHostsApi(transport)
     this.usageApi = new ConnectUsageApi(transport)
     this.terminalsApi = new ConnectTerminalsApi(transport, baseUrl)
     this.sideChatsApi = new ConnectSideChatsApi(transport)
@@ -122,10 +120,10 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     this.pluginsApi = new ConnectPluginsApi(transport)
     this.libraryApi = new ConnectLibraryApi(transport, baseUrl)
     this.issuesApi = new ConnectIssuesApi(transport)
-    this.browserApi = new ConnectBrowserApi(transport, baseUrl)
+    this.browserApi = cloud ? cloud.local.browser() : new ConnectBrowserApi(transport, baseUrl)
   }
 
-  private browserApi: ConnectBrowserApi
+  private browserApi: ReturnType<SessionTransport['browser']>
   browser() {
     return this.browserApi
   }
@@ -161,7 +159,7 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
       list: async includeRemote => (await c.listProjectRuns({ includeRemote })).runs,
       get: async id => (await c.getProjectRun({ id })).run!,
       create: async req => (await c.createProjectRun(req)).run!,
-      control: async (id, action, limits, sessionId = '') => (await c.controlProjectRun({ id, action, limits, sessionId })).run!,
+      control: async (id, action, limits) => (await c.controlProjectRun({ id, action, limits })).run!,
       remove: async (id) => {
         await c.deleteProjectRun({ id })
       }
@@ -174,10 +172,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
 
   enterprise() {
     return this.enterpriseApi
-  }
-
-  hosts() {
-    return this.hostsApi
   }
 
   users() {
@@ -220,6 +214,11 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
       acpEffortId: opts.acpEffortId ?? ''
     })
     if (!res.session) throw new Error('the client returned no session')
+    if (this.cloud) {
+      const { instanceId } = this.cloud
+      const binding = await this.rpc(CloudService).bindSession({ sessionId: res.session.id, instanceId })
+      if (binding.instanceId !== instanceId) throw new Error('Unexpected cloud session binding')
+    }
     return res.session
   }
 

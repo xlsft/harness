@@ -14,10 +14,10 @@ import { ChatAppService } from '~/gen/harness/apps/v1/apps_pb'
 // - sessions on ACP agents (engine 'acp:<id>', ./settings/acp.ts) stream a reply with an Edit tool call behind a
 //   permission request; a claude-acp session waits for a sign-in first, codex reports subscription limits.
 
+import { AttemptFixtures } from './session/attempts'
 import { createRouterTransport } from '@connectrpc/connect'
 import { createServiceResolver } from '~~/modules/rpc/runtime/client'
 import { diffVersion } from '~~/test/fixtures/workspace/diff'
-import { MockHostsApi, registerHosts } from '~~/test/fixtures/settings/hosts'
 import type { DoctorCheckVM, DoctorReport } from '~/lib/doctor'
 import { registerSsh } from '~~/test/fixtures/settings/ssh'
 import { registerVcs } from '~~/test/fixtures/settings/vcs'
@@ -189,8 +189,12 @@ export class MockTransport implements SessionTransport {
   private subscriptionOAuth?: boolean
   private subscription?: boolean
   private plan?: string
+  readonly attempts = new AttemptFixtures()
   accountLocale = 'en'
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
+    router.rpc(AgentService.method.watchAttemptGroup, (req, ctx) => this.attempts.watch(req.id, ctx.signal))
+    router.rpc(AgentService.method.keepAttempt, req => this.attempts.update(req.groupId, req.index))
+    router.rpc(AgentService.method.discardAttempts, req => this.attempts.update(req.groupId))
     router.rpc(ChatAppService.method.setLanguage, ({ locale }) => {
       this.accountLocale = locale
       return {}
@@ -206,7 +210,6 @@ export class MockTransport implements SessionTransport {
     registerSpeech(router, () => this.speech())
     registerPlugins(router, () => this.plugins())
     registerProviders(router, () => this.providers())
-    registerHosts(router, () => this.hosts())
     registerEnterprise(router, () => this.enterprise())
     registerIssues(router, () => this.issues())
     registerUsers(router, () => this.users())
@@ -504,10 +507,6 @@ export class MockTransport implements SessionTransport {
   }
 
   private enterpriseApi = new MockEnterpriseApi()
-  private hostsApi = new MockHostsApi()
-  hosts() {
-    return this.hostsApi
-  }
 
   enterprise() {
     return this.enterpriseApi
@@ -1471,6 +1470,14 @@ export class MockTransport implements SessionTransport {
       this.emit(s, b => b.slashResult(uuid, m[1]!, o))
     const arg = m[2]?.trim() ?? ''
     switch (m[1]) {
+      case 'bestof': {
+        if (!arg) result({ text: 'usage: /bestof <task>', isError: true })
+        else {
+          const group = this.attempts.start(uuid, arg)
+          result({ text: 'Started 2 attempts.', action: SlashCommandResult_Action.OPEN_ATTEMPTS, attemptGroupId: group.id })
+        }
+        return true
+      }
       case 'compact':
         if (s.working) result({ text: '/compact runs when the session is idle; wait for the current turn to finish', isError: true })
         else {
@@ -1481,15 +1488,6 @@ export class MockTransport implements SessionTransport {
       case 'clear': {
         const next = await this.createSession({ cwd: s.info.cwd, model: s.info.model })
         result({ text: 'Started a new session; this one stays in the list.', action: SlashCommandResult_Action.OPEN_SESSION, newSessionId: next.id })
-        return true
-      }
-      case 'bestof': {
-        if (!arg) {
-          result({ text: 'usage: /bestof <task>', isError: true })
-          return true
-        }
-        const group = await this.hostsApi.startAttempts({ hostId: '', count: 2, prompt: arg, title: '', repositoryKey: '', baseRef: '', model: s.info.model, testCommand: '', parallel: 0, budgetUsd: 0, cwd: s.info.cwd, idempotencyKey: uuid })
-        result({ text: 'Started 2 attempts.', action: SlashCommandResult_Action.OPEN_ATTEMPTS, attemptGroupId: group.id })
         return true
       }
       case 'model':

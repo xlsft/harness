@@ -3,7 +3,6 @@ syntax = "proto3";
 package harness.relay.v1;
 
 import "harness/agent/v1/inbox.proto";
-import "harness/agent/v1/project_runs.proto";
 
 // InboxService is served by core: the inbox of the caller, folded from the relay events of the sessions their machines
 // mirror (docs/design/coordinator.md). Device and user tokens both work; items are the caller's own and nobody else's,
@@ -34,12 +33,3 @@ message MarkInboxReadRequest {
 }
 
 message MarkInboxReadResponse {}
-
-// RelayService.ControlProjectRun: a query command to the machine of a coordinator session (Command.project_run_control).
-message ControlProjectRunRequest {
-  harness.agent.v1.ControlProjectRunRequest request = 1;
-}
-
-message ControlProjectRunResponse {
-  harness.agent.v1.ControlProjectRunResponse response = 1;
-}

@@ -21,9 +21,9 @@ import (
 	"github.com/xlsft/harness/packages/client/auth"
 	"github.com/xlsft/harness/packages/client/bootstrap"
 	"github.com/xlsft/harness/packages/client/clientlog"
+	"github.com/xlsft/harness/packages/client/cloudssh"
 	"github.com/xlsft/harness/packages/client/completion"
 	"github.com/xlsft/harness/packages/client/config"
-	"github.com/xlsft/harness/packages/client/daemon"
 	"github.com/xlsft/harness/packages/client/decision"
 	"github.com/xlsft/harness/packages/client/doctor"
 	"github.com/xlsft/harness/packages/client/extensions"
@@ -60,8 +60,6 @@ Usage:
                                         bearer token, CORS allowlist); combinable with --socket
   harness-client -p "<prompt>" [flags]  Run one headless turn
   harness-client ci <review|mention>    The PR review bot and the @mention trigger, for CI runners (docs/ci.md)
-  harness-client daemon [help|...]      An always-on host: takes sessions, schedules and auto-fix jobs (docs/design/hosts.md)
-  harness-client runner [help|...]      A runner of cloud sessions: one container per session (docs/design/cloud-sessions.md)
   harness-client update [--check]       Replace this binary with the newest release (verified)
   harness-client doctor [--json]        Check sign-in, the server, versions, keychain, sandbox, MCP, disk, git, proxy
   harness-client completion bash|zsh|fish
@@ -104,6 +102,16 @@ func run(args []string) int {
 			return cmdLogout(ctx)
 		case "whoami":
 			return cmdWhoami(ctx, args[1:])
+		case "cloud-stdio":
+			if err := runCloudAgent(ctx); err != nil {
+				return fail(err)
+			}
+			return 0
+		case "cloud-ssh-server":
+			if err := cloudssh.Serve(ctx); err != nil {
+				return fail(err)
+			}
+			return 0
 		case "serve":
 			return cmdServe(ctx, args[1:])
 		case "import":
@@ -126,10 +134,6 @@ func run(args []string) int {
 			return runPermissions(ctx, args[1:])
 		case "insights":
 			return runInsights(args[1:])
-		case "daemon":
-			return runDaemon(ctx, args[1:])
-		case "runner":
-			return runRunner(ctx, args[1:])
 		case "agents":
 			return runAgents(args[1:])
 		case "version", "--version":
@@ -423,11 +427,6 @@ func wireServer(ctx context.Context, srv *server.Server, serverURL string, remot
 		// The session list also shows the sessions of the user's other machines; the relay viewer adds their
 		// presence and drives the ones open there (HARNESS_REMOTE_CONTROL=0 turns it off with the host side).
 		srv.DeviceID = deviceID
-		if srv.HostMode == nil {
-			srv.ScheduleClaim = func(ctx context.Context, scheduleID, dueAt string) (bool, error) {
-				return daemon.ClaimSchedule(ctx, tokens, rpc.HTTPClient(url), url, scheduleID, dueAt)
-			}
-		}
 		if relay.Enabled(true, url, true) {
 			srv.Relay = server.NewRelayViewer(url, rpc.HTTPClient(url), tokens)
 		}

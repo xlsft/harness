@@ -41,6 +41,7 @@
     "nitro": "3.0.261029-rc",
     "pg": "^8.23.1",
     "sharp": "0.34.5",
+    "ssh2": "^2.0.0",
     "undici": "^8.12.3",
     "uqr": "0.1.3",
     "zod": "^4.6.7"
@@ -49,6 +50,7 @@
     "@bufbuild/protoc-gen-es": "^2.16.0",
     "@types/node": "^24.19.2",
     "@types/pg": "^8.23.1",
+    "@types/ssh2": "^1.15.6",
     "drizzle-kit": "0.31.11",
     "typescript": "6.0.3",
     "vitest": "^4.1.12",

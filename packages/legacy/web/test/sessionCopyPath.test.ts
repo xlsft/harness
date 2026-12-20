@@ -38,7 +38,6 @@ it.each(['group', 'session'])('closes the %s menu and only reports a clipboard e
     navigator: { clipboard: { writeText } },
     useSessionStore: () => ({ sessions: {} }),
     useLibraryStore: () => ({}),
-    useMoveSession: () => ref(''),
     useRoute: () => ({}),
     useToast: () => ({ add })
   }
@@ -124,7 +123,6 @@ it('requires a distinct second activation to delete a session from the visible m
     tt, computed, onBeforeUnmount, ref, watch,
     useSessionStore,
     useLibraryStore: () => ({}),
-    useMoveSession: () => ref(''),
     useRoute: () => ({}),
     useToast: () => ({ add: vi.fn() })
   })) vi.stubGlobal(name, value)

@@ -78,14 +78,15 @@ message Group {
   // "local", "scim", "sso" or "ldap".
   string source = 3;
   repeated string member_ids = 4;
-  // Where the group is used: whether it has a spend limit, the projects shared with it and the team hosts it owns.
+  // Where the group is used: whether it has a spend limit, the projects shared with it.
   GroupUsage usage = 5;
 }
 
 message GroupUsage {
   bool has_quota = 1;
   repeated GroupUsageItem projects = 2;
-  repeated GroupUsageItem hosts = 3;
+  reserved 3;
+  reserved "hosts";
 }
 
 message GroupUsageItem {

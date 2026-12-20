@@ -14,7 +14,7 @@ export type ModelScope
   // A new session: every server model and every connected agent's.
   = { kind: 'new' }
   // Only server models: nothing else can run there (a side chat, continuing another machine's session).
-    | { kind: 'server' }
+    | { kind: 'server', cloud?: boolean }
   // A running session: its engine ("harness" or "acp:<agent id>") and its agent's state.
     | { kind: 'session', engine: string, acp: AcpSessionState | null }
 

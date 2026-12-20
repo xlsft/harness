@@ -2,7 +2,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { create } from '@bufbuild/protobuf'
-import { ConnectSshHostResponseSchema, ListSshHostsResponseSchema, type ListSshHostsResponse, SshHostKeyStatus, SshConnectionSchema, ListSshConnectionsResponseSchema, SshHostService, type ListSshConnectionsResponse } from '~/gen/harness/agent/v1/ssh_hosts_pb'
+import { ConnectCloudInstanceResponseSchema, ConnectSshHostResponseSchema, ListSshHostsResponseSchema, type ListSshHostsResponse, SshHostKeyStatus, SshConnectionSchema, ListSshConnectionsResponseSchema, SshHostService, type ListSshConnectionsResponse } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { readActiveHost, writeActiveHost } from '~/lib/ssh'
 import { useSshStore } from '~/stores/ssh.store'
 import { useSessionStore } from '~/stores/session.store'
@@ -172,4 +172,27 @@ it('marks failed polls lost even if an earlier poll succeeds later', async () =>
   delayed.resolve(online)
   await previous
   expect(ssh.lost).toBe(true)
+})
+
+it('requires the selected cloud tunnel identity and never restores a local fallback', async () => {
+  const local = new MockTransport().rpc(SshHostService)
+  const ssh = useSshStore()
+  ssh.attach(local)
+  const selected = { hostId: 'cloud:alpha', name: 'Alpha' }
+  writeActiveHost(selected)
+  const tunnel = create(SshConnectionSchema, { hostId: selected.hostId, url: 'http://localhost', token: 'ephemeral' })
+  vi.spyOn(local, 'connectCloudInstance').mockImplementationOnce(async function* () {
+    yield create(ConnectCloudInstanceResponseSchema, { connection: tunnel })
+  }).mockImplementationOnce(async function* () {
+    yield create(ConnectCloudInstanceResponseSchema, { connection })
+  })
+  await ssh.connectCloud('alpha')
+  await expect(ssh.connectCloud('alpha')).rejects.toThrow()
+  vi.spyOn(local, 'listSshConnections').mockResolvedValueOnce(create(ListSshConnectionsResponseSchema, { connections: [tunnel] }))
+    .mockResolvedValueOnce(offline)
+  expect(await ssh.restore()).toEqual(tunnel)
+  ssh.attach(local)
+  expect(await ssh.restore()).toBeUndefined()
+  expect(ssh.unavailable).toBe(true)
+  expect(ssh.host).toEqual(selected)
 })

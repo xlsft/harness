@@ -88,13 +88,12 @@ export interface SidebarCommand extends RowMenuItem {
 export function useSessionCommands(props: { session: SessionState, sub: boolean, children: number }, rename: () => void) {
   const store = useSessionStore()
   const route = useRoute()
-  const moving = useMoveSession()
   const { openSession } = useSessionNavigation()
   const id = computed<string>(() => props.session.meta.id)
   const targets = useSessionTargets(id, () => openSession(id.value))
 
   const commands = computed<SidebarCommand[]>(() => {
-    const { id, remote, pinned, unread, moved, noFolder, engine } = props.session.meta
+    const { id, remote, pinned, unread } = props.session.meta
     const rows: SidebarCommand[] = [
       { key: 'pin', icon: 'pin', shortcut: 'P', label: pinned ? tt('Unpin') : tt('Pin'), run: () => store.setPinned(id, !pinned) },
       { key: 'unread', icon: 'dot', shortcut: 'U', label: unread ? tt('Mark as read') : tt('Mark as unread'), run: () => store.setUnread(id, !unread) },
@@ -107,14 +106,6 @@ export function useSessionCommands(props: { session: SessionState, sub: boolean,
           if (remote) return navigateTo({ path: '/', query: { new: '1', fork: id } })
           await store.fork(id)
           if (route.path !== '/') await navigateTo('/')
-        }
-      })
-    }
-    if (!remote && !moved && !noFolder && engine === 'harness') {
-      rows.push({
-        key: 'move', icon: 'arrow-up-right', label: tt('Move to an always-on machine…'),
-        run() {
-          moving.value = id
         }
       })
     }

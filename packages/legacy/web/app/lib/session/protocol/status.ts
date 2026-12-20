@@ -1,5 +1,5 @@
-import { CloudEnvironmentState, SessionStatus } from '~/gen/harness/agent/v1/agent_pb'
-import type { CloudEnvironmentName, Status } from '../types'
+import { SessionStatus } from '~/gen/harness/agent/v1/agent_pb'
+import type { Status } from '../types'
 
 /**
  * @param status Session status received in a snapshot or event.
@@ -13,21 +13,4 @@ export function statusName(status: SessionStatus): Status {
     case SessionStatus.ERROR: return 'error'
     default: return 'idle'
   }
-}
-
-const CLOUD_STATES: Partial<Record<CloudEnvironmentState, CloudEnvironmentName>> = {
-  [CloudEnvironmentState.STARTING]: 'starting',
-  [CloudEnvironmentState.RUNNING]: 'running',
-  [CloudEnvironmentState.IDLE]: 'idle',
-  [CloudEnvironmentState.REMOVED]: 'removed',
-  [CloudEnvironmentState.FAILED]: 'failed',
-  [CloudEnvironmentState.ENDED]: 'ended'
-}
-
-/**
- * @param state Environment state reported by the session or host service.
- * @returns The shared cloud label, empty for local or unknown states.
- */
-export function cloudEnvironmentName(state: CloudEnvironmentState): CloudEnvironmentName {
-  return CLOUD_STATES[state] ?? ''
 }

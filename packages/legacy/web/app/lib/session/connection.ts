@@ -1,6 +1,7 @@
 import { SshHostService } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { markRaw, shallowRef, watch } from 'vue'
 import type { InitializeResponse } from '~/gen/harness/agent/v1/agent_pb'
+import { cloudInstanceId } from '~/lib/ssh'
 import { useSshStore } from '~/stores/ssh.store'
 import { browserAgentToken, ConnectTransport, type SessionTransport } from '~~/modules/rpc/runtime'
 import { getLifecycle, type SessionOwner } from './lifecycle'
@@ -66,7 +67,7 @@ export const connectionActions = {
       String(config.public.agentUrl),
       browserAgentToken(String(config.public.agentToken ?? ''))
     )
-    this.transport = markRaw(local)
+    let selected = local
     const ssh = useSshStore()
     ssh.attach(local.rpc(SshHostService))
     if (import.meta.client) {
@@ -77,8 +78,13 @@ export const connectionActions = {
         this.transport = null
         return
       }
-      if (live) this.transport = markRaw(new ConnectTransport(live.url, live.token))
+      if (live) {
+        const instanceId = cloudInstanceId(live.hostId)
+        const cloud = instanceId ? { instanceId, local } : undefined
+        selected = new ConnectTransport(live.url, live.token, cloud)
+      }
     }
+    this.transport = markRaw(selected)
     const client = this.transport
     const active = lifecycle.observeConnection()
     const release = setObjectTicketSource(() => client.createObjectTicket(), shallowRef(null))

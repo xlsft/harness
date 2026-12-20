@@ -102,8 +102,6 @@ type liveSession struct {
 	usage        usageWatch
 	autoContinue bool
 	heldOnRecord bool
-	// moved is where the session went when it moved to an always-on host; it is read-only here then (hostmove.go; ls.mu).
-	moved *agentv1.SessionMoved
 	// attempt makes the session one attempt of a best-of-N group (attempts.go; ls.mu).
 	attempt *transcript.Attempt
 	// links are the sessions linked to this one and the notes waiting for it (sessionlinks.go).
@@ -156,7 +154,7 @@ func (ls *liveSession) info() *agentv1.SessionInfo {
 		OutputStyle: ls.sess.ActiveOutputStyle(), Worktree: worktreeToProto(ls.sess.CurrentWorktree()), DiffStats: ls.diff,
 		NoFolder:   isNoFolder(ls.sess.ID, ls.sess.Dir()),
 		UsageLimit: ls.usageLimit, AutoContinue: ls.autoContinue, PullRequest: ls.sess.PR.Info(),
-		Effort: ls.sess.Agent.Effort(), KeepAwake: ls.srv.keepAwake().Wanted(ls.sess.ID), Moved: ls.moved, Attempt: attemptProto(ls.attempt),
+		Effort: ls.sess.Agent.Effort(), KeepAwake: ls.srv.keepAwake().Wanted(ls.sess.ID), Attempt: attemptProto(ls.attempt),
 	}
 	ls.relayStateLocked(info)
 	ls.srv.applyState(info)

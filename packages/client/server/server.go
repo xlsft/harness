@@ -34,8 +34,6 @@ import (
 	agentv1 "github.com/xlsft/harness/packages/client/gen/harness/agent/v1"
 	"github.com/xlsft/harness/packages/client/gen/harness/agent/v1/agentv1connect"
 	llmv1 "github.com/xlsft/harness/packages/client/gen/harness/llm/v1"
-	"github.com/xlsft/harness/packages/client/gen/harness/relay/v1/relayv1connect"
-	"github.com/xlsft/harness/packages/client/hostgit"
 	"github.com/xlsft/harness/packages/client/keepawake"
 	"github.com/xlsft/harness/packages/client/llm"
 	"github.com/xlsft/harness/packages/client/localmodels"
@@ -60,6 +58,7 @@ import (
 
 // Server implements agentv1connect.AgentServiceHandler.
 type Server struct {
+	attempts attemptStore
 	agentv1connect.UnimplementedAgentServiceHandler
 
 	// Base holds defaults applied to every session (gateway and prompt
@@ -118,14 +117,6 @@ type Server struct {
 
 	// importing holds the one running import (import.go).
 	importing atomic.Bool
-
-	// HostGit pushes a moved session's branch (hostmove.go); AllowFile lets tests use file:// remotes.
-	HostGit hostgit.Git
-
-	// HostMode is set on an always-on host: it runs schedules from checkouts of its own (schedules_host.go).
-	HostMode *HostMode
-	// ScheduleClaim asks the server who runs a schedule's due time; nil without a server (schedules_host.go).
-	ScheduleClaim ScheduleClaim
 
 	// DeviceID is this machine's device id (dev_...): sessions the server lists for another device are remote
 	// (remote.go). Empty when unknown; then only the local transcripts decide.
@@ -205,6 +196,8 @@ type Server struct {
 	speech      speechState
 	// LocalModels holds this machine's local LLM providers (localmodels.go); nil: localmodels.Default().
 	LocalModels *localmodels.Registry
+	// CloudGuest selects the restricted instance routes before serving requests.
+	CloudGuest bool
 	// acp holds the ACP agents and the sessions running on them (acp.go).
 	acp acpState
 	// prResume reopens sessions watching their PR once (prs.go).
@@ -250,7 +243,7 @@ func (s *Server) log() *slog.Logger {
 
 // Handler returns the HTTP handler (path prefix and handler).
 func (s *Server) Handler() (string, http.Handler) {
-	return agentv1connect.NewAgentServiceHandler(acpRouted{routed{s}})
+	return agentv1connect.NewAgentServiceHandler(s.sessionRoutes())
 }
 
 // Close interrupts all sessions and releases them.
@@ -309,7 +302,6 @@ func (s *Server) mux() *http.ServeMux {
 	s.sshOnce.Do(func() { s.ssh = &sshHostService{s: s} })
 	mux.Handle(agentv1connect.NewSshHostServiceHandler(s.ssh))
 	mux.Handle(agentv1connect.NewLocalTrackerServiceHandler(&localTrackerService{s: s}))
-	mux.Handle(relayv1connect.NewLocalAttemptsServiceHandler(&localAttemptsService{s: s}))
 	pluginsPath, pluginsHandler := agentv1connect.NewPluginServiceHandler(s)
 	mux.Handle(pluginsPath, pluginsHandler)
 	extensionsPath, extensionsHandler := agentv1connect.NewExtensionsServiceHandler(s)
@@ -600,7 +592,6 @@ func (s *Server) CreateSession(ctx context.Context, req *connect.Request[agentv1
 		}
 	}
 	if sess.Resumed && !m.GetFork() {
-		ls.restoreMoved(entries)
 		ls.restoreAttempt(entries)
 		ls.loadGoal()
 		if list := sess.ToolEnv.TaskGraph.List(); len(list) > 0 {
@@ -904,9 +895,7 @@ func (s *Server) SendUserMessage(ctx context.Context, req *connect.Request[agent
 	if err != nil {
 		return nil, err
 	}
-	if err := ls.readOnly(); err != nil {
-		return nil, err
-	}
+
 	if req.Msg.GetReactionTurn() != 0 || req.Msg.GetReactionEmoji() != "" || req.Msg.GetReactionName() != "" {
 		if err := ls.react(req.Msg); err != nil {
 			return nil, err
@@ -1301,9 +1290,7 @@ func (s *Server) Rewind(ctx context.Context, req *connect.Request[agentv1.Rewind
 	if err != nil {
 		return nil, err
 	}
-	if err := ls.readOnly(); err != nil {
-		return nil, err
-	}
+
 	var mode agent.RewindMode
 	switch req.Msg.GetMode() {
 	case agentv1.RewindRequest_MODE_CODE_AND_CONVERSATION:
@@ -1337,9 +1324,7 @@ func (s *Server) Compact(ctx context.Context, req *connect.Request[agentv1.Compa
 	if err != nil {
 		return nil, err
 	}
-	if err := ls.readOnly(); err != nil {
-		return nil, err
-	}
+
 	info, err := ls.runCompaction(func() (agent.CompactInfo, error) { return ls.sess.Agent.Compact(ctx, req.Msg.GetInstructions()) })
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)

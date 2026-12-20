@@ -14,7 +14,7 @@ import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 
 const save = vi.fn<(draft: ScheduleDraft) => Promise<void>>().mockResolvedValue(undefined)
-const schedules = { save, connection: 1, folders: [{ path: '/repo' }], hosts: [{ id: 'h', name: 'Home' }] }
+const schedules = { save, connection: 1, folders: [{ path: '/repo' }] }
 vi.mock('~/stores/schedule.store', () => ({ useScheduleStore: () => schedules }))
 
 afterEach(() => vi.unstubAllGlobals())
@@ -90,7 +90,7 @@ it('retains the original folder and advanced settings across disclosure changes'
   const disclosure = wrapper.get('button[aria-expanded]')
   await disclosure.trigger('click')
   const rows = wrapper.findAllComponents({ name: 'UiSettingsSelect' })
-  expect(rows.map(row => row.attributes('label'))).toEqual(['Folder', 'Permissions', 'While its machine is away'])
+  expect(rows.map(row => row.attributes('label'))).toEqual(['Folder', 'Permissions'])
   const worktree = '[role="switch"][aria-label="Each run on its own copy of the repository"]'
   await wrapper.get(worktree).trigger('click')
   await disclosure.trigger('click')
