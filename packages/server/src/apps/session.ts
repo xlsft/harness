@@ -8,6 +8,8 @@ import { decryptSecret, encryptSecret } from "../lib/crypto.ts";
 import type { Principal } from "../services/devices.ts";
 import { appendSessionEvents, deleteSession, getSessionTranscript, sessionView, upsertSession } from "../services/sessions.ts";
 
+import type { AnswerVersion } from "./render.ts";
+
 const CHAT_CONTEXT_ENTRIES = 24;
 
 /** Persist only delivery identifiers so reactions can find the original private session after restart. */
@@ -35,11 +37,11 @@ export async function resolveReply(appId: string, sender: string, chatId: number
 }
 
 /** Open a private channel on the existing sync transcript, scoped to one verified link and topic.
- * @param p Signed-in account.
- * @param linkId Verified chat account binding.
- * @param topic Transport-specific chat and topic key.
- * @returns Operations on this thread only.
- */
+* @param p Signed-in account.
+* @param linkId Verified chat account binding.
+* @param topic Transport-specific chat and topic key.
+* @returns Operations on this thread only.
+*/
 export async function openThread(p: Principal, linkId: string, topic: string) {
   const s = schema.syncSession;
   const row = await getDb().query.syncSession.findFirst({
@@ -70,7 +72,9 @@ export async function openThread(p: Principal, linkId: string, topic: string) {
           const { entries } = await getSessionTranscript(p, id, offset, Math.min(100, through - offset), "", linkId);
           if (!entries.length) throw new Error("Missing transcript entries");
           const copies = entries.map((entry) => {
-            const data = decryptSecret(entry.entryJson, id + entry.uuid);
+            const original = JSON.parse(decryptSecret(entry.entryJson, id + entry.uuid));
+            // Delivery IDs belong to the source topic only.
+            const data = JSON.stringify({ ...original, deliveryIds: undefined });
             return { ...entry, entryJson: encryptSecret(data, branch.id + entry.uuid) };
           });
           await appendSessionEvents(p, branch.id, copies, linkId);
@@ -82,6 +86,27 @@ export async function openThread(p: Principal, linkId: string, topic: string) {
         await branch.reset();
         throw error;
       }
+    },
+    async versions(seq: number) {
+      const { entries: [entry] } = await getSessionTranscript(p, id, seq - 1, 1, "", linkId);
+      if (!entry || entry.seq !== seq || entry.type !== "assistant") throw new Error("Unknown answer");
+      const data = JSON.parse(decryptSecret(entry.entryJson, id + entry.uuid));
+      const versions: AnswerVersion[] = data.versions ?? [{ answer: data.message.content, operations: [], sensitive: true }];
+      const selected: number = data.selected ?? 0;
+      const ids: number[] = data.deliveryIds ?? [];
+      return {
+        versions, selected, ids,
+        async save(index: number, deliveryIds: number[]) {
+          const active = versions[index];
+          if (!active) throw new Error("Invalid version");
+          const json = JSON.stringify({ ...data, versions, selected: index, deliveryIds, message: { ...data.message, content: active.answer } });
+          const table = schema.syncSessionEntry;
+          const changed = await getDb().update(table).set({ entryJson: encryptSecret(json, id + entry.uuid) })
+            .where(and(eq(table.sessionId, id), eq(table.seq, seq), eq(table.entryJson, entry.entryJson)))
+            .returning({ seq: table.seq });
+          if (!changed.length) throw new Error("Answer changed");
+        },
+      };
     },
     async append(question: string, answer: string) {
       const parent = randomUUID();

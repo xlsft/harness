@@ -112,21 +112,26 @@ export function rich(text: string, tools: Operation[]) {
   return { markdown: details + text.replace(/</g, "&lt;"), skip_entity_detection: true };
 }
 
+/** Presentation saved with the encrypted assistant entry for replay without inference. */
+export interface AnswerVersion {
+  answer: string;
+  operations: Operation[];
+  stats?: { model: string; input: number; output: number; cost: number; duration: number };
+  sensitive: boolean;
+}
+
 /** Deliver a multipart rich response, with an optional interactive widget or existing private artifact viewer link. */
 export async function render(
   bot: Bot,
   p: Principal,
-  options: {
+  options: AnswerVersion & {
     target: Record<string, unknown>;
     locale: string;
-    answer: string;
-    operations: Operation[];
-    stats?: { model: string; input: number; output: number; cost: number; duration: number };
+    edit?: { messageId: number; index: number; count: number; page?: number; error?: string };
     seq: number;
     sessionId: string;
     onDelivered?: (messageId: number) => Promise<void>;
     voice: boolean;
-    sensitive: boolean;
     private: boolean;
   },
 ) {
@@ -138,7 +143,7 @@ export async function render(
   let answer = options.answer;
   if (html?.[1] && options.private) {
     const source = html[1].trim();
-    if (await trySendWidget(bot, source, { ...target, protect_content: sensitive })) {
+    if (!options.edit && await trySendWidget(bot, source, { ...target, protect_content: sensitive })) {
       answer = answer.replace(html[0], "");
     } else {
       const use = { session_id: "", name: "visualization.html", content_type: "text/html" };
@@ -153,8 +158,10 @@ export async function render(
     : [];
   const body = answer.trim() || t("open");
   const parts = splitAnswer(body);
+  const edit = options.edit;
   for (const [index, part] of parts.entries()) {
-    const last = index === parts.length - 1;
+    if (edit && index !== (edit.page ?? 0)) continue;
+    const last = !!edit || index === parts.length - 1;
     const fields = {
       ...target,
       protect_content: sensitive,
@@ -181,7 +188,25 @@ export async function render(
         ].join(" · ");
         message.markdown += "\n\n<code>" + escapeRich(footer) + "</code>";
       }
-      message.markdown += "\n\n" + actions(body, seq, options.voice, sensitive, options.sessionId);
+      const buttons = actions(body, seq, options.voice, sensitive, options.sessionId);
+      const controls: string[] = [];
+      if (edit) {
+        const button = (version: number, page: number, icon: string) =>
+          `<tg-button type="callback_data" data="v:${seq}:${options.sessionId}:${version}:${page}">${icon}</tg-button>`;
+        const page = edit.page ?? 0;
+        if (edit.count > 1) {
+          controls.push(button((edit.index + edit.count - 1) % edit.count, 0, "◀️"),
+            button(edit.index, page, (edit.index + 1) + "/" + edit.count),
+            button((edit.index + 1) % edit.count, 0, "▶️"));
+        }
+        if (parts.length > 1) controls.push(button(edit.index, (page + 1) % parts.length, "📄 " + (page + 1) + "/" + parts.length));
+      }
+      message.markdown += "\n\n" + buttons.replace("</tg-button-row>", controls.join("\n") + "</tg-button-row>");
+    }
+    if (edit) {
+      if (edit.error) message.markdown = escapeRich(edit.error) + "\n\n" + message.markdown;
+      await bot.call("editMessageText", { chat_id: target.chat_id, message_id: edit.messageId, rich_message: message });
+      return body;
     }
     let delivered: Telegram.Message;
     try {
@@ -192,5 +217,6 @@ export async function render(
     }
     await options.onDelivered?.(delivered.message_id);
   }
+  if (edit) throw new Error("Invalid answer page");
   return body;
 }

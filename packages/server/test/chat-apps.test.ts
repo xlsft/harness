@@ -368,17 +368,36 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
     expect(JSON.stringify(upstream.requests[3]?.body.system)).toContain("User reacted with 👍 (thumbs up)");
     expect(JSON.stringify(upstream.requests[3]?.body.messages)).not.toContain("thumbs up");
     calls.mockClear();
-     await receive(app!, bot, {
-       update_id: 3,
-       callback_query: { id: "pick", from: { id: 7 }, data: "model:0",
-         message: { message_id: 84, chat: { type: "private", id: 7 }, message_thread_id: 33 } },
-     }, AbortSignal.timeout(15000));
-     await vi.waitFor(() => expect(calls).toHaveBeenCalledWith("editMessageText", expect.objectContaining({
-       chat_id: 7, message_id: 84, reply_markup: { inline_keyboard: [[expect.objectContaining({ text: expect.stringMatching(/^✓ /) })]] },
-     })));
-     expect(calls.mock.calls.some(([method]) => method.startsWith("send"))).toBe(false);
-     calls.mockClear();
-     const target = { chat_id: 7, message_thread_id: 44 };
+    await receive(app!, bot, {
+      update_id: 3,
+      callback_query: { id: "pick", from: { id: 7 }, data: "model:0",
+        message: { message_id: 84, chat: { type: "private", id: 7 }, message_thread_id: 33 } },
+    }, AbortSignal.timeout(15000));
+    await vi.waitFor(() => expect(calls).toHaveBeenCalledWith("editMessageText", expect.objectContaining({
+      chat_id: 7, message_id: 84, reply_markup: { inline_keyboard: [[expect.objectContaining({ text: expect.stringMatching(/^✓ /) })]] },
+    })));
+    expect(calls.mock.calls.some(([method]) => method.startsWith("send"))).toBe(false);
+    calls.mockClear();
+    upstream.enqueue({ sse: anthropicThinkingText.replaceAll("Hello", "Goodbye") });
+    upstream.enqueue({ sse: anthropicThinkingText });
+    const callback = async (data: string, id: number) => receive(app!, bot, {
+      update_id: id, callback_query: { id: String(id), from: { id: 7 }, data,
+        message: { message_id: 81, chat: { type: "private", id: 7 }, message_thread_id: 33 } },
+    }, AbortSignal.timeout(15000));
+    await callback("retry:2:" + thread.id, 20);
+    await vi.waitFor(() => expect(calls).toHaveBeenCalledWith("editMessageText", expect.objectContaining({
+      chat_id: 7, message_id: 81, rich_message: expect.objectContaining({ markdown: expect.stringContaining("2/2") }),
+    })), { timeout: 15000 });
+    expect(calls.mock.calls.some(([method]) => method.startsWith("send"))).toBe(false);
+    expect(calls).toHaveBeenCalledWith("editMessageText", expect.objectContaining({ message_id: 81, text: expect.any(String) }));
+    await vi.waitFor(async () => expect((await thread.versions(2)).selected).toBe(1));
+    const requests = upstream.requests.length;
+    await callback("v:2:" + thread.id + ":0:0", 21);
+    await vi.waitFor(async () => expect((await thread.versions(2)).selected).toBe(0));
+    expect((await thread.read(2)).at(-1)?.content).toBe("Hello");
+    expect(upstream.requests).toHaveLength(requests);
+    calls.mockClear();
+    const target = { chat_id: 7, message_thread_id: 44 };
     const service = { message_id: 44, message_thread_id: 44, chat: { id: 7, type: "private" }, from: { id: 7 } };
     const signal = AbortSignal.timeout(15000);
     calls.mockClear();

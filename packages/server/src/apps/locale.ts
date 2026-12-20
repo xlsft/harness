@@ -17,6 +17,11 @@ const messages = {
   ready: ["Connected. Send a message to begin.", "Готово. Напишите сообщение.", "已连接，请发送消息。"],
   denied: ["You do not have access to this bot.", "Нет доступа к этому боту.", "你无权使用此机器人。"],
   failed: ["Could not complete this request. Try again.", "Не удалось выполнить запрос. Попробуйте ещё раз.", "请求失败，请重试。"],
+  protectedRetry: [
+    "The new answer requires forwarding protection. Please send the question again.",
+    "Новый ответ требует защиты от пересылки. Отправьте вопрос ещё раз.",
+    "新回答需要禁止转发。请重新发送问题。",
+  ],
   stopped: ["Stopped", "Остановлено", "已停止"],
   reset: ["Context cleared", "Контекст очищен", "上下文已清除"],
   logout: ["Signed out", "Вы вышли из аккаунта", "已退出登录"],

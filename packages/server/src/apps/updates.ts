@@ -31,30 +31,31 @@ const CHAT_MAX_PENDING = 8;
 const methods = {
   async message(app: Connection, bot: Bot, m: Telegram.Message, sender: string, key: string, signal: AbortSignal, query?: Telegram.Update["callback_query"], batch = [m], wakeSession?: string) {
     const callback = query?.data;
-     const [action, value, sessionId] = callback?.split(":") ?? [];
-     let acknowledged = false;
-     const acknowledge = async (text?: string) => {
-       if (!query || acknowledged) return;
-       acknowledged = true;
-       try {
-         await bot.call("answerCallbackQuery", { callback_query_id: query.id, text: text?.slice(0, 200) });
-       } catch {
-         // Expired callback acknowledgements must not cancel a valid edit.
-         console.warn("[chat apps] Telegram callback expired");
-       }
-     };
-     const direct = m.chat.type === "private" && !m.guest_query_id;
+    const [action, value, sessionId, version, page] = callback?.split(":") ?? [];
+    let restore: ((error: string) => Promise<string>) | undefined;
+    let acknowledged = false;
+    const acknowledge = async (text?: string) => {
+      if (!query || acknowledged) return;
+      acknowledged = true;
+      try {
+        await bot.call("answerCallbackQuery", { callback_query_id: query.id, text: text?.slice(0, 200) });
+      } catch {
+        // Expired callback acknowledgements must not cancel a valid edit.
+        console.warn("[chat apps] Telegram callback expired");
+      }
+    };
+    const direct = m.chat.type === "private" && !m.guest_query_id;
     const target = { chat_id: m.chat.id, message_thread_id: m.message_thread_id };
     let text = m.text ?? m.caption ?? "";
     let t = translate(m.from?.language_code);
     const say = async (body: string, reply_markup?: unknown) => {
       if (query) {
-         if (!["model", "effort", "forget"].includes(action ?? "")) return acknowledge(body);
-         return void await bot.call("editMessageText", {
-           chat_id: m.chat.id, message_id: m.message_id, text: body.slice(0, 4096), reply_markup,
-         });
-       }
-       if (m.guest_query_id) {
+        if (!["model", "effort", "forget"].includes(action ?? "")) return acknowledge(body);
+        return void await bot.call("editMessageText", {
+          chat_id: m.chat.id, message_id: m.message_id, text: body.slice(0, 4096), reply_markup,
+        });
+      }
+      if (m.guest_query_id) {
         await bot.call("answerGuestQuery", {
           guest_query_id: m.guest_query_id,
           result: {
@@ -95,7 +96,7 @@ const methods = {
       }
       const auth = await identity.resolve(app, sender);
       if (!auth && query) return await acknowledge(t("denied"));
-       if (!auth && wakeSession) return;
+      if (!auth && wakeSession) return;
       if (!auth) {
         if (!direct) return await goPrivate();
         const url = identity.start(app, sender, m);
@@ -198,15 +199,32 @@ const methods = {
         await session.settings({ chatSchedule: encryptSecret(args, session.id), chatNext: new Date(Date.now() + minutes * 60000) });
         return await say("✓ " + args);
       }
-      const seq = Number(value);
+      const retry = direct && (action === "retry" || cmd === "/retry");
+      const seq = retry && !query ? (session.row?.lastSeq ?? 0) : Number(value);
+      if (query && !["retry", "fork", "voice", "v", "copy", "model", "effort"].includes(action ?? "")) return await acknowledge(t("denied"));
       if (action === "copy") return await say(t("copy"));
       if (
-        ["retry", "fork", "voice"].includes(action ?? "") &&
+        ["retry", "fork", "voice", "v"].includes(action ?? "") &&
         (sessionId !== session.id || !Number.isSafeInteger(seq) || seq % 2 !== 0 || seq < 2 || seq > (session.row?.lastSeq ?? 0))
       )
         return await say(t("denied"));
-      let history = await session.read(action && ["retry", "fork", "voice"].includes(action) ? seq : undefined);
-      if (action === "voice" || action === "retry") await acknowledge();
+      let history = await session.read(action && ["retry", "fork", "voice", "v"].includes(action) ? seq : undefined);
+      if (retry && !seq) return await say(t("empty"));
+      const record = retry || action === "v" ? await session.versions(seq) : undefined;
+      const messageId = query ? m.message_id : record?.ids.at(-1);
+      if (record && (!messageId || (record.ids.length && messageId !== record.ids.at(-1)))) return await say(t("unavailable"));
+      if (action === "v" && record && messageId) {
+        const index = Number(version);
+        const selected = record.versions[index];
+        if (!selected || !Number.isSafeInteger(index) || !Number.isSafeInteger(Number(page))) return await acknowledge(t("denied"));
+        await render(bot, p, {
+          ...selected, target, locale, sessionId: session.id, seq, private: true, voice: !!(await media.voice(p)),
+          edit: { messageId, index, count: record.versions.length, page: Number(page) },
+        });
+        await record.save(index, [messageId]);
+        return;
+      }
+      if (action === "voice" || retry) await acknowledge(retry ? t("progress") : undefined);
       if (action === "voice") return await media.speak(p, bot, app.id, target, session.id + ":" + seq, String(history.at(-1)?.content), signal, track(session.id));
       if (cmd === "/new" || cmd === "/fork" || action === "fork") {
         const fork = action === "fork" || cmd === "/fork";
@@ -254,9 +272,18 @@ const methods = {
 
         }
         const selected = value || session.row?.chatEffort;
-         return await say(t("effort"), { inline_keyboard: [levels.map((level) => ({
-           text: (selected === level ? "✓ " : "") + level, callback_data: "effort:" + level,
-         }))] });
+        return await say(t("effort"), { inline_keyboard: [levels.map((level) => ({
+          text: (selected === level ? "✓ " : "") + level, callback_data: "effort:" + level,
+        }))] });
+      }
+      if (retry && record && messageId) {
+        const previous = record.versions[record.selected]!;
+        const voice = !!(await media.voice(p));
+        await bot.call("editMessageText", { chat_id: m.chat.id, message_id: messageId, text: t("progress") });
+        restore = (error) => render(bot, p, {
+          ...previous, target, locale, sessionId: session.id, seq, private: true, voice,
+          edit: { messageId, index: record.selected, count: record.versions.length, error },
+        });
       }
       const controller = new AbortController();
       const draft = randomInt(1, 2147483647);
@@ -293,7 +320,7 @@ const methods = {
       ]
         .filter(Boolean)
         .join("\n");
-      const preview = direct ? createDraft(bot, target, draft, t("progress"), cancel) : undefined;
+      const preview = direct && !retry ? createDraft(bot, target, draft, t("progress"), cancel) : undefined;
       let result;
       let sensitive;
       try {
@@ -327,38 +354,66 @@ const methods = {
       }
       cancel.throwIfAborted();
       if (!direct && sensitive) return await goPrivate();
+      // Telegram cannot enable forwarding protection on an existing public message.
+      if (record && sensitive && !record.versions[0]!.sensitive) {
+        await restore?.(t("protectedRetry"));
+        return;
+      }
       if (cmd === "/compact") await session.reset();
       const active = cmd === "/compact" ? await openThread(p, link.id, topic) : session;
 
-      const { lastSeq } = await active.append(reactionNote || text, result.answer);
+      const lastSeq = retry ? seq : (await active.append(reactionNote || text, result.answer)).lastSeq;
       if (m.guest_query_id || cmd === "/ask") return await say(result.answer);
       const voice = direct && !!(await media.voice(p));
       const served = models.find((entry) => entry.id === result.stats?.model);
       const label = String(served?.display_name || result.stats?.model || model);
       const provider = String(served?.provider_name || "");
-      const body = await render(bot, p, {
-        target: direct ? target : { ...target, reply_parameters: { message_id: m.message_id } },
-        locale,
-        ...result,
+      const variant = {
+        answer: result.answer,
+        operations: result.operations,
+        sensitive,
         stats: result.stats && {
           ...result.stats,
           model: provider && !label.startsWith(provider + ":") ? provider + ": " + label : label,
         },
+      };
+      const ids: number[] = [];
+      const body = await render(bot, p, {
+        ...variant,
+        target: direct ? target : { ...target, reply_parameters: { message_id: m.message_id } },
+        locale,
         seq: lastSeq,
         sessionId: active.id,
-        onDelivered: track(active.id),
+        edit: record && messageId ? { messageId, index: record.versions.length, count: record.versions.length + 1 } : undefined,
+        onDelivered: direct ? async (id) => {
+          ids.push(id);
+          await recordReply(app.id, m.chat.id, id, active.id);
+        } : undefined,
         private: direct,
-        sensitive,
         voice,
       });
+      if (direct) {
+        const saved = record ?? await active.versions(lastSeq);
+        const index = record ? saved.versions.length : 0;
+        saved.versions[index] = { ...variant, answer: body };
+        await saved.save(index, record && messageId ? [messageId] : ids);
+        restore = undefined;
+        if (record && record.ids.length > 1) {
+          await bot.call("deleteMessages", { chat_id: m.chat.id, message_ids: record.ids.slice(0, -1) });
+        }
+      }
       if (destination && naming) {
         void topics.finish(bot, app.id, destination, p, slots.title || slots.small || model, [
           { role: "user", content: text }, { role: "assistant", content: result.answer },
         ], signal, session.rename);
       }
-      if (voice && link.voice) await media.speak(p, bot, app.id, target, active.id + ":" + lastSeq, body, cancel, track(active.id));
+      if (!retry && voice && link.voice) await media.speak(p, bot, app.id, target, active.id + ":" + lastSeq, body, cancel, track(active.id));
     } catch (error) {
       if (signal.aborted) return;
+      if (restore) {
+        await restore(t(generating.get(key)?.controller.signal.aborted ? "stopped" : "failed"));
+        return;
+      }
       if (query) return await acknowledge(t("failed"));
       if (generating.get(key)?.controller.signal.aborted) return await say(t("stopped"));
       return await say(t(error instanceof ApiError && error.type === "permission" ? "denied" : "failed"));
