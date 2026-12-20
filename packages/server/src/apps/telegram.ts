@@ -34,7 +34,6 @@ export namespace Telegram {
     guest_message?: Message;
     callback_query?: { id: string; message?: Message; from: User; data?: string };
     managed_bot?: { user: User; bot: User };
-    inline_query?: { id: string; from: User; query: string };
     stopped_message_generation?: { chat: { id: number }; draft_id: number; user?: User };
     message_reaction?: { chat: { id: number; type: string }; user?: User; message_id: number; new_reaction: { emoji?: string }[] };
     widget_query?: { id: string; from: User };

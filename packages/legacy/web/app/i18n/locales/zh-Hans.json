@@ -2854,7 +2854,7 @@
   "Invite users": "邀请用户",
   "Language saved locally. Chat apps could not sync.": "语言已保存在本机，无法同步到聊天应用。",
   "Replace webhook and connect": "替换 Webhook 并连接",
-  "Separate IDs with commas. Leave blank to allow all chats. Restricting groups disables inline answers.": "用逗号分隔 ID。留空允许所有聊天。限制群组将禁用内联回复。",
+  "Separate IDs with commas. Leave blank to allow all chats.": "用逗号分隔 ID。留空允许所有聊天。",
   "Replace the Telegram webhook?": "替换 Telegram Webhook？",
   "Another service receives messages from this bot. Replacing the webhook will send new messages to Harness instead. The other service will stop receiving them.": "其他服务正在接收此机器人的消息。替换 Webhook 后，新消息将发送给 Harness，原服务将不再收到消息。",
   "React": "添加回应",

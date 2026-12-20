@@ -101,7 +101,7 @@ test("webhook takeover needs confirmation, binding needs the original sender and
     expect(JSON.stringify(await connections.connect(req))).not.toContain(token);
     expect(stub).toHaveBeenCalledWith(
       "setMySettings",
-      expect.objectContaining({ has_topics_enabled: true, can_manage_bots: true, supports_guest_queries: true, can_communicate_with_bots: true }),
+      expect.objectContaining({ has_topics_enabled: true, can_manage_bots: true, supports_inline_queries: false, supports_guest_queries: true, can_communicate_with_bots: true }),
     );
     const app = (await getDb().query.chatApp.findFirst())!;
     expect(app.token).not.toContain(token);

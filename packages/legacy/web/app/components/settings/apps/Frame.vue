@@ -322,7 +322,7 @@ await store.load()
               />
             </label>
             <p class="set-desc">
-              {{ tt('Separate IDs with commas. Leave blank to allow all chats. Restricting groups disables inline answers.') }}
+              {{ tt('Separate IDs with commas. Leave blank to allow all chats.') }}
             </p>
           </div>
           <SettingsAppsInvite

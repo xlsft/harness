@@ -21,46 +21,11 @@ import type { Bot, Telegram } from "./telegram.ts";
 
 const queues = new Map<string, { mutex: Mutex; count: number }>();
 const generating = new Map<string, { controller: AbortController; draft: number }>();
-const inline = new Map<string, AbortController>();
 const albums = new Map<string, Telegram.Message[]>();
 const groups = new Map<string, { text: string[]; expires: number }>();
 const CHAT_MAX_PENDING = 8;
 
 const methods = {
-  async inline(app: Connection, bot: Bot, query: NonNullable<Telegram.Update["inline_query"]>, signal: AbortSignal) {
-    const sender = String(query.from.id);
-    const key = app.id + ":" + sender;
-    inline.get(key)?.abort();
-    const current = new AbortController();
-    inline.set(key, current);
-    const cancel = AbortSignal.any([signal, current.signal, AbortSignal.timeout(8000)]);
-    const respond = (results: unknown[]) => bot.call("answerInlineQuery", { inline_query_id: query.id, results, is_personal: true, cache_time: 0 });
-    try {
-      if (app.groupIds.length || !query.query.trim()) return await respond([]);
-      await delay(650, undefined, { signal: cancel });
-      const auth = await identity.resolve(app, sender);
-      if (!auth) return await respond([]);
-      const { slots } = await listModelsForUser(auth.principal.user);
-      const answer = await runTurn(auth.principal, {
-        model: slots.small || slots.main!,
-        locale: auth.locale,
-        private: false,
-        history: [],
-        input: [{ type: "text", text: query.query }],
-        signal: cancel,
-        progress: async () => undefined,
-      });
-      if (await protect(auth.principal, answer.answer, slots.classifier || slots.small || slots.main, cancel)) return await respond([]);
-      return await respond([
-        { type: "article", id: "answer", title: answer.answer.slice(0, 100), input_message_content: { message_text: answer.answer.slice(0, 4000) } },
-      ]);
-    } catch {
-      if (!current.signal.aborted) await respond([]);
-      return false;
-    } finally {
-      if (inline.get(key) === current) inline.delete(key);
-    }
-  },
   async message(app: Connection, bot: Bot, m: Telegram.Message, sender: string, key: string, signal: AbortSignal, callback?: string, batch = [m]) {
     const direct = m.chat.type === "private" && !m.guest_query_id;
     const target = { chat_id: m.chat.id, message_thread_id: m.message_thread_id };
@@ -339,10 +304,6 @@ const methods = {
 
 /** Dispatch Telegram updates without blocking the receiver while the agent streams. */
 export async function receive(app: Connection, bot: Bot, update: Telegram.Update, signal: AbortSignal) {
-  if (update.inline_query) {
-    void methods.inline(app, bot, update.inline_query, signal).catch(() => console.warn("[chat apps] inline query expired"));
-    return;
-  }
   if (update.widget_query) {
     await bot.call("answerWidgetQuery", { widget_query_id: update.widget_query.id, data: "{}" });
     return;

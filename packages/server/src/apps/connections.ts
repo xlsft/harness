@@ -32,7 +32,6 @@ const updates = [
   "managed_bot",
   "guest_message",
   "message_reaction",
-  "inline_query",
   "callback_query",
   "stopped_message_generation",
   "widget_query",
@@ -42,18 +41,7 @@ const methods = {
   client(app: Connection) {
     return new Bot(decryptSecret(app.token, "telegram:" + app.id), app.cloud);
   },
-  async configure(bot: Bot, child: boolean) {
-    const settings = {
-      can_join_groups: true,
-      supports_inline_queries: true,
-      supports_guest_queries: true,
-      has_topics_enabled: true,
-      allows_users_to_create_topics: true,
-      has_topic_sidebar: true,
-      can_communicate_with_bots: true,
-      ...(!child && { can_manage_bots: true }),
-      callback_query_mode: "default",
-    };
+  async applySettings(bot: Bot, settings: Record<string, boolean | string>) {
     try {
       await bot.call("setMySettings", settings);
     } catch (error) {
@@ -69,6 +57,20 @@ const methods = {
         }
       }
     }
+  },
+  async configure(bot: Bot, child: boolean) {
+    const settings = {
+      can_join_groups: true,
+      supports_inline_queries: false,
+      supports_guest_queries: true,
+      has_topics_enabled: true,
+      allows_users_to_create_topics: true,
+      has_topic_sidebar: true,
+      can_communicate_with_bots: true,
+      ...(!child && { can_manage_bots: true }),
+      callback_query_mode: "default",
+    };
+    await methods.applySettings(bot, settings);
     for (const language_code of ["", "ru", "zh"]) {
       await bot.call("setMyCommands", { language_code, commands: commands(language_code, child) });
     }
@@ -330,6 +332,11 @@ const methods = {
     const bot = methods.client(app);
     const info = await bot.call<WebhookInfo>("getWebhookInfo");
     if (info.url && info.url !== webhookUrl(app.cloud, app.id)) return;
+    // Previously connected bots retain Telegram-side settings across restarts.
+    const me = await bot.call<{ supports_inline_queries: boolean; supports_guest_queries: boolean }>("getMe");
+    if (me.supports_inline_queries || me.supports_guest_queries === false) {
+      await methods.applySettings(bot, { supports_inline_queries: false, supports_guest_queries: true });
+    }
     await methods.start(app, bot);
   },
 };

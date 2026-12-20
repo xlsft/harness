@@ -2176,7 +2176,7 @@
   "sent",
   "Sent to the user",
   "sent without asking",
-  "Separate IDs with commas. Leave blank to allow all chats. Restricting groups disables inline answers.",
+  "Separate IDs with commas. Leave blank to allow all chats.",
   "Server",
   "Server {0} · {1} is available",
   "Server {0} requires desktop {1} or later. You have {2}.",

@@ -2854,7 +2854,7 @@
   "Invite users": "Пригласить пользователей",
   "Language saved locally. Chat apps could not sync.": "Язык сохранён локально. Синхронизация с чат-приложениями не удалась.",
   "Replace webhook and connect": "Заменить вебхук и подключить",
-  "Separate IDs with commas. Leave blank to allow all chats. Restricting groups disables inline answers.": "Укажите ID через запятую. Пустой список разрешает все чаты. При ограничении групп встроенные ответы отключаются.",
+  "Separate IDs with commas. Leave blank to allow all chats.": "Укажите ID через запятую. Пустой список разрешает все чаты.",
   "Replace the Telegram webhook?": "Заменить вебхук Telegram?",
   "Another service receives messages from this bot. Replacing the webhook will send new messages to Harness instead. The other service will stop receiving them.": "Сейчас сообщения бота получает другой сервис. После замены вебхука новые сообщения будут приходить в Harness. Прежний сервис перестанет их получать.",
   "React": "Добавить реакцию",
