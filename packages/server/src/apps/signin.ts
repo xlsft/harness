@@ -1,5 +1,4 @@
-import { PAGE_THEME } from "../http/page-theme.ts";
-import { SYMBOL_SVG } from "../http/wordmark.ts";
+import { PAGE_THEME, SYMBOL_SVG } from "../lib/branding.ts";
 import { translate } from "./locale.ts";
 
 /** Render the public sign-in prompt. Only the native button receives the one-time URL. */
