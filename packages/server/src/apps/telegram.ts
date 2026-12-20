@@ -74,8 +74,13 @@ export class Bot {
         headers: multipart ? undefined : { "content-type": "application/json" },
         body: multipart ? fields : JSON.stringify(fields),
       });
-      const data = (await response.json()) as { ok: boolean; result: T; parameters?: { retry_after?: number } };
+      const data = (await response.json()) as { ok: boolean; result: T; description?: string; parameters?: { retry_after?: number } };
       if (data.ok) return data.result;
+      if (method === "sendWidget") {
+        // Never log arbitrary upstream descriptions, which can include the sign-in URL.
+        const reason = data.description?.match(/^(?:Bad Request: )?((?:WIDGET|BUTTON|MEDIA|CHAT|MESSAGE)_[A-Z_]{2,64})$/)?.[1];
+        console.warn("[chat apps] Telegram rejected widget", response.status, reason ?? "unknown");
+      }
       throw new ApiError("upstream", "Telegram rejected " + method, {
         upstreamStatus: response.status,
         retryAfterMs: (data.parameters?.retry_after ?? 0) * 1000,
