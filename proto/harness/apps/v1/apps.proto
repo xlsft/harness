@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package harness.apps.v1;
+
+// Server-managed clients. Tokens are accepted only on connection.
+service ChatAppService {
+  rpc ListApps(ListAppsRequest) returns (ListAppsResponse);
+  rpc ConnectTelegram(ConnectTelegramRequest) returns (ListAppsResponse);
+  rpc DisconnectApp(DisconnectAppRequest) returns (ListAppsResponse);
+}
+
+enum ChatMode {
+  CHAT_MODE_UNSPECIFIED = 0;
+  CHAT_MODE_READ_ONLY = 1;
+  // Reserved until a write policy and approval flow exist.
+  CHAT_MODE_READ_WRITE = 2;
+}
+
+message ChatApp {
+  string id = 1;
+  string username = 2;
+  repeated string user_ids = 3;
+  ChatMode mode = 4;
+  bool cloud = 5;
+}
+
+message ListAppsRequest {}
+
+message ListAppsResponse {
+  repeated ChatApp apps = 1;
+  bool local_available = 2;
+}
+
+message ConnectTelegramRequest {
+  string token = 1;
+  // Empty allows every authenticated account on this server.
+  repeated string user_ids = 2;
+  bool cloud = 3;
+}
+
+message DisconnectAppRequest {
+  string id = 1;
+}
