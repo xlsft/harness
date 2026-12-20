@@ -95,11 +95,11 @@ export async function openThread(p: Principal, linkId: string, topic: string) {
       const selected: number = data.selected ?? 0;
       const ids: number[] = data.deliveryIds ?? [];
       return {
-        versions, selected, ids,
-        async save(index: number, deliveryIds: number[]) {
+        versions, selected, ids, page: Number(data.page ?? 0),
+        async save(index: number, deliveryIds: number[], page = 0) {
           const active = versions[index];
           if (!active) throw new Error("Invalid version");
-          const json = JSON.stringify({ ...data, versions, selected: index, deliveryIds, message: { ...data.message, content: active.answer } });
+          const json = JSON.stringify({ ...data, versions, selected: index, deliveryIds, page, message: { ...data.message, content: active.answer } });
           const table = schema.syncSessionEntry;
           const changed = await getDb().update(table).set({ entryJson: encryptSecret(json, id + entry.uuid) })
             .where(and(eq(table.sessionId, id), eq(table.seq, seq), eq(table.entryJson, entry.entryJson)))

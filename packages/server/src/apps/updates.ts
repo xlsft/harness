@@ -215,13 +215,15 @@ const methods = {
       if (record && (!messageId || (record.ids.length && messageId !== record.ids.at(-1)))) return await say(t("unavailable"));
       if (action === "v" && record && messageId) {
         const index = Number(version);
+        // Counters on previously sent answers still target the current version and page.
+        if (index === record.selected && Number(page) === record.page) return await acknowledge();
         const selected = record.versions[index];
         if (!selected || !Number.isSafeInteger(index) || !Number.isSafeInteger(Number(page))) return await acknowledge(t("denied"));
         await render(bot, p, {
           ...selected, target, locale, sessionId: session.id, seq, private: true, voice: !!(await media.voice(p)),
           edit: { messageId, index, count: record.versions.length, page: Number(page) },
         });
-        await record.save(index, [messageId]);
+        await record.save(index, [messageId], Number(page));
         return;
       }
       if (action === "voice" || retry) await acknowledge(retry ? t("progress") : undefined);
@@ -453,7 +455,7 @@ export async function receive(app: Connection, bot: Bot, update: Telegram.Update
     }
   }
   const cb = update.callback_query;
-  if (cb && (!cb.message || !cb.data)) return void await bot.call("answerCallbackQuery", { callback_query_id: cb.id });
+  if (cb && (!cb.message || !cb.data || cb.data === "noop")) return void await bot.call("answerCallbackQuery", { callback_query_id: cb.id });
   const reaction = update.message_reaction;
   const from = cb?.from ?? reaction?.user ?? update.guest_message?.from ?? update.message?.from;
   let wakeSession: string | undefined;

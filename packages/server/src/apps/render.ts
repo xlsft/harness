@@ -196,7 +196,7 @@ export async function render(
         const page = edit.page ?? 0;
         if (edit.count > 1) {
           controls.push(button((edit.index + edit.count - 1) % edit.count, 0, "◀️"),
-            button(edit.index, page, (edit.index + 1) + "/" + edit.count),
+            `<tg-button type="callback_data" data="noop">${edit.index + 1}/${edit.count}</tg-button>`,
             button((edit.index + 1) % edit.count, 0, "▶️"));
         }
         if (parts.length > 1) controls.push(button(edit.index, (page + 1) % parts.length, "📄 " + (page + 1) + "/" + parts.length));

@@ -386,12 +386,18 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
     }, AbortSignal.timeout(15000));
     await callback("retry:2:" + thread.id, 20);
     await vi.waitFor(() => expect(calls).toHaveBeenCalledWith("editMessageText", expect.objectContaining({
-      chat_id: 7, message_id: 81, rich_message: expect.objectContaining({ markdown: expect.stringContaining("2/2") }),
+      chat_id: 7, message_id: 81, rich_message: expect.objectContaining({ markdown: expect.stringContaining('data="noop">2/2</tg-button>') }),
     })), { timeout: 15000 });
     expect(calls.mock.calls.some(([method]) => method.startsWith("send"))).toBe(false);
     expect(calls).toHaveBeenCalledWith("editMessageText", expect.objectContaining({ message_id: 81, text: expect.any(String) }));
     await vi.waitFor(async () => expect((await thread.versions(2)).selected).toBe(1));
     const requests = upstream.requests.length;
+    for (const [index, data] of ["noop", "v:2:" + thread.id + ":1:0"].entries()) {
+      calls.mockClear();
+      await callback(data, 30 + index);
+      await vi.waitFor(() => expect(calls).toHaveBeenCalledWith("answerCallbackQuery", { callback_query_id: String(30 + index) }));
+      expect(calls).toHaveBeenCalledTimes(1);
+    }
     await callback("v:2:" + thread.id + ":0:0", 21);
     await vi.waitFor(async () => expect((await thread.versions(2)).selected).toBe(0));
     expect((await thread.read(2)).at(-1)?.content).toBe("Hello");
