@@ -2,10 +2,15 @@
 import { CHAT_REACTIONS } from '../../../../../shared/reactions'
 import { useReaction } from '~/composables/account/useReaction'
 
-defineProps<{ variant: 'settings' | 'message', selected?: string }>()
+const props = defineProps<{ variant: 'settings' | 'message', selected?: string }>()
 const emit = defineEmits<{ react: [emoji: string] }>()
 const { current, select } = useReaction()
-const state = ref<{ open?: boolean }>({})
+const state = ref<{ open?: boolean, burst?: boolean }>({})
+const PARTICLE_COUNT = 8
+
+watch(() => props.selected, (emoji, previous) => {
+  state.value.burst = !!emoji && !previous && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+})
 </script>
 
 <template>
@@ -13,8 +18,24 @@ const state = ref<{ open?: boolean }>({})
     v-if="selected"
     role="img"
     :aria-label="selected"
-    class="flex size-7 shrink-0 items-center justify-center bg-raised text-sm"
-  >{{ selected === '❤' ? '❤️' : selected }}</span>
+    class="relative flex size-7 shrink-0 items-center justify-center bg-raised text-sm"
+  >
+    {{ selected === '❤' ? '❤️' : selected }}
+    <span
+      v-if="state.burst"
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0 z-10"
+      @animationend="state.burst = undefined"
+    >
+      <span
+        v-for="index in PARTICLE_COUNT"
+        :key="index"
+        data-reaction-particle
+        class="absolute inset-0 grid place-items-center"
+        :style="{ '--angle': (index * 360 / PARTICLE_COUNT) + 'deg' }"
+      >{{ selected === '❤' ? '❤️' : selected }}</span>
+    </span>
+  </span>
   <UPopover
     v-else
     v-model:open="state.open"
@@ -57,3 +78,18 @@ const state = ref<{ open?: boolean }>({})
     </template>
   </UPopover>
 </template>
+
+<style scoped>
+[data-reaction-particle] {
+  animation: reaction-burst 520ms ease-out both;
+}
+
+@keyframes reaction-burst {
+  from { transform: rotate(var(--angle)) translateY(0) rotate(calc(-1 * var(--angle))) scale(.8); }
+  55% { opacity: 1; }
+  to {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(-3rem) rotate(calc(-1 * var(--angle))) scale(.35);
+  }
+}
+</style>
