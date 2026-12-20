@@ -50,6 +50,10 @@ export function useImageActions() {
         toast.add({ title: tt('Could not copy the image'), color: 'error' })
       }
     },
+    async file(source: string, name: string) {
+      const blob = await methods.read(source)
+      return new File([blob], methods.resolveName(name, blob.type), { type: blob.type })
+    },
     async save(source: string, name: string) {
       try {
         const blob = await methods.read(source)
@@ -59,5 +63,5 @@ export function useImageActions() {
       }
     }
   }
-  return { copy: methods.copyImage, save: methods.save }
+  return { copy: methods.copyImage, save: methods.save, file: methods.file }
 }

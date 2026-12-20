@@ -7,6 +7,8 @@ import Dictation from '~/components/Dictation.vue'
 import { composeArtifactDraft, resolveArtifactContext } from '~/lib/library/artifactContext'
 import { useSlots } from 'vue'
 import { composeAnnotations, resolveAnnotations } from '~/lib/session/annotations'
+import { useDraftImagesStore } from '~/stores/draftImages.store'
+import { composerFile } from '~/utils/composer'
 import { useAnnotationsStore } from '~/stores/annotations.store'
 import { useComposerDictation } from '~/composables/composer/useComposerDictation'
 import { useComposerField } from '~/composables/composer/useComposerField'
@@ -37,6 +39,7 @@ const draft = defineModel<string>('text', { required: true })
 const mode = defineModel<ComposerMode>('mode', { default: 'normal' })
 const files = defineModel<ComposerFile[]>('files', { required: true })
 const suggestion = defineModel<string>('suggestion', { default: '' })
+const images = props.sessionId ? useDraftImagesStore() : undefined
 const annotations = props.sessionId ? useAnnotationsStore() : undefined
 const selection = computed<ReturnType<typeof resolveAnnotations>>(() => annotations && mode.value === 'normal'
   ? resolveAnnotations(draft.value)
@@ -65,6 +68,13 @@ watch([() => props.sessionId, mode, input], ([session, current, field], _, clean
     read: () => selection.value.notes,
     write: (notes) => { draft.value = composeAnnotations(notes, selection.value.body) },
     focus: focusEnd
+  }))
+}, { flush: 'post' })
+watch([() => props.sessionId, mode, input, () => props.sending], ([session, current, field, sending], _, cleanup) => {
+  if (!session || !images || !field || current !== 'normal' || sending) return
+  cleanup(images.bind(session, (file) => {
+    files.value = [...files.value, composerFile(file)]
+    focusEnd()
   }))
 }, { flush: 'post' })
 const drop = {

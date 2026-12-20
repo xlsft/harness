@@ -2,13 +2,13 @@
 import { useAttachmentEditor } from '~/composables/composer/useAttachmentEditor'
 import type { AnnotationMenu } from './AnnotationToolbar.vue'
 
-const props = defineProps<{ file: File, url: string }>()
+const props = defineProps<{ file: File, url: string, annotate?: boolean }>()
 const emit = defineEmits<{ close: [], save: [file: File] }>()
 const toast = useToast()
 const {
   stage, canvas, textInput, tool, color, stroke, size, fit, scale, textSize, textBox, dirty, saving, ...editor
 } = useAttachmentEditor(props)
-const state = ref<{ closing?: boolean, editing?: boolean, asking?: boolean, menu?: AnnotationMenu }>({})
+const state = ref<{ closing?: boolean, editing?: boolean, asking?: boolean, menu?: AnnotationMenu }>({ editing: props.annotate || undefined })
 
 const methods = {
   onDown(event: PointerEvent) {
@@ -59,7 +59,7 @@ const cursor = computed<string>(() => {
 const textRows = computed<string[]>(() => (textBox.value?.value ?? '').split('\n'))
 
 watch([() => props.file, () => props.url], () => {
-  state.value = {}
+  state.value = { editing: props.annotate || undefined }
 })
 </script>
 

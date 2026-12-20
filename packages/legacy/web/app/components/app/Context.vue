@@ -4,6 +4,7 @@ import { useConversationMenu } from '~/composables/transcript/useConversationMen
 import { useCodeActions } from '~/composables/transcript/useCodeActions'
 import { useLinkActions } from '~/composables/platform/useLinkActions'
 import { useCopyText } from '~/composables/platform/useCopyText'
+import { useImageMenu } from '~/composables/transcript/useImageMenu'
 import { useImageActions } from '~/composables/transcript/useImageActions'
 import * as Context from '~/lib/context'
 import { useWorkMenu } from '~/composables/files/useWorkMenu'
@@ -18,6 +19,7 @@ const linkActions = useLinkActions()
 const conversation = props.session && props.bottom ? useConversationMenu(() => props.session!, props.bottom) : undefined
 const codeActions = props.session ? useCodeActions() : undefined
 const images = useImageActions()
+const gallery = props.session ? useImageMenu(images) : undefined
 const state = ref<{
   point?: { x: number, y: number }
   items: Context.Item[]
@@ -66,6 +68,7 @@ const methods = {
         { label: tt('Copy image'), icon: 'image', run: () => images.copy(source) },
         { label: tt('Save image'), icon: 'download', run: () => images.save(source, name) }
       )
+      if (gallery && props.session) items.push(...gallery.items(props.session.id, source, name, props.inline))
     }
     const link = target.closest<HTMLAnchorElement>('a[href]')
     if (link) items.push(...linkActions(link))
@@ -172,4 +175,12 @@ watch(() => props.root === undefined ? document.documentElement : props.root, (r
       </UiMenuItem>
     </template>
   </UiMenu>
+  <ComposerAttachmentPreview
+    v-if="gallery?.state.value"
+    :file="gallery.state.value.file"
+    :url="gallery.state.value.url"
+    annotate
+    @save="gallery.save"
+    @close="gallery.close"
+  />
 </template>

@@ -9,11 +9,15 @@ const props = defineProps<{ session: SessionState }>()
 const { url, close } = useImageViewer()
 const preview = useTemplateRef<HTMLElement>('preview')
 
-const images = computed(() => props.session.items.flatMap((i) => {
+const listed = computed(() => props.session.items.flatMap((i) => {
   if (i.kind === 'tool') return (i.images ?? []).map(img => ({ url: imageSrc(img), caption: toolLabel(i) || i.name }))
   if (i.kind !== 'user') return []
   return i.attachments.filter(a => a.kind === 'image').map(a => ({ url: imageSrc({ url: a.url ?? '', object: a.object }), caption: a.name }))
 }))
+const images = computed<typeof listed.value>(() => {
+  if (!url.value || listed.value.some(item => item.url === url.value)) return listed.value
+  return [{ url: url.value, caption: tt('Image') }]
+})
 const at = computed(() => images.value.findIndex(i => i.url === url.value))
 const current = computed(() => images.value[at.value])
 
@@ -38,6 +42,7 @@ onBeforeUnmount(close)
       <AppContext
         :key="current.url"
         :root="preview"
+        :session="session.meta"
         inline
       />
       <div
