@@ -84,7 +84,7 @@ watch(() => state.value.open, (open) => {
           :placeholder="tt('Filter')"
           :aria-label="tt('Filter options')"
         />
-        <div class="max-h-[280px] overflow-y-auto py-1">
+        <div class="max-h-[280px] overflow-y-auto p-1">
           <template
             v-for="g in groups"
             :key="g.title"
