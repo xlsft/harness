@@ -76,6 +76,7 @@ type Browser struct {
 }
 
 type screencast struct {
+	motion     motionWindow
 	tab        string
 	session    string
 	quality    int
@@ -532,6 +533,7 @@ func (b *Browser) stopWith(c *conn, reason string, graceful bool) {
 	b.rec = nil
 	b.conn, b.cmd, b.running = nil, nil, false
 	b.tabs, b.order, b.bySession, b.byTarget, b.active = map[string]*tab{}, nil, map[string]*tab{}, map[string]*tab{}, ""
+	b.sc.motion.reset()
 	b.sc.tab, b.sc.session, b.lastFrame = "", "", nil
 	b.takenOver = false
 	viewers := b.viewers
@@ -1166,7 +1168,14 @@ func (b *Browser) syncScreencast() {
 	cur, curSess := b.sc.tab, b.sc.session
 	restart := b.sc.needsStart
 	b.sc.needsStart = false
+	if cur != want || want == "" {
+		b.sc.motion.reset()
+	}
 	quality, vp := b.sc.quality, b.viewport
+	if b.sc.motion.timer != nil {
+		vp.Scale = min(vp.Scale, 1)
+		quality = min(quality, 75)
+	}
 	b.mu.Unlock()
 	if c == nil || (cur == want && !restart) {
 		return
@@ -1253,6 +1262,58 @@ func (b *Browser) onFrameLocked(c *conn, t *tab, params json.RawMessage) {
 		}
 	}
 	b.adaptQualityLocked(dropped > 0)
+	if b.observeMotionLocked(time.Now()) {
+		go b.restartScreencast()
+	}
+}
+
+const motionIdle = time.Second
+
+// A sustained stream benefits from smaller JPEGs. Leave page layout and devicePixelRatio intact.
+type motionWindow struct {
+	start, last time.Time
+	frames      int
+	timer       *time.Timer
+}
+
+func (m *motionWindow) reset() {
+	if m.timer != nil {
+		m.timer.Stop()
+	}
+	*m = motionWindow{}
+}
+
+func (b *Browser) observeMotionLocked(now time.Time) bool {
+	m := &b.sc.motion
+	m.last = now
+	if m.timer != nil {
+		return false
+	}
+	if now.Sub(m.start) > time.Second {
+		m.start, m.frames = now, 0
+	}
+	m.frames++
+	if m.frames < 8 {
+		return false
+	}
+	var timer *time.Timer
+	timer = time.AfterFunc(motionIdle, func() {
+		b.mu.Lock()
+		if m.timer != timer {
+			b.mu.Unlock()
+			return
+		}
+		if remaining := motionIdle - time.Since(m.last); remaining > 0 {
+			timer.Reset(remaining)
+			b.mu.Unlock()
+			return
+		}
+		m.reset()
+		b.mu.Unlock()
+		b.restartScreencast()
+	})
+	m.timer = timer
+	return true
 }
 
 // adaptQualityLocked lowers the JPEG quality when viewers fall behind and raises it again after a calm while.

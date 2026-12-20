@@ -634,3 +634,30 @@ func TestLaunchAllowsAudio(t *testing.T) {
 		}
 	}
 }
+
+func TestMotionRestoresSharpness(t *testing.T) {
+	b := new(Browser)
+	start := time.Now()
+	b.mu.Lock()
+	for i := range 7 {
+		if b.observeMotionLocked(start.Add(time.Duration(i) * 40 * time.Millisecond)) {
+			t.Fatal("short burst changed the screencast")
+		}
+	}
+	if !b.observeMotionLocked(start.Add(280*time.Millisecond)) || b.observeMotionLocked(start.Add(320*time.Millisecond)) {
+		t.Fatal("expected one restart for continuous movement")
+	}
+	b.mu.Unlock()
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+		b.mu.Lock()
+		idle := b.sc.motion.timer == nil && b.sc.motion.frames == 0
+		b.mu.Unlock()
+		if idle {
+			return
+		}
+	}
+	t.Fatal("screencast stayed in motion mode after idle")
+}
