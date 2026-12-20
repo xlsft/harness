@@ -152,14 +152,15 @@ it.each(['textarea', 'input'])('copies only the selection from a focused %s outs
   expect([field.selectionStart, field.selectionEnd]).toEqual([4, 7])
 })
 
-it('leaves passwords and empty selections alone', async () => {
-  const { root, open } = createMenu('<input type="password" value="secret"><textarea></textarea>', 'app')
+it('leaves passwords alone and offers paste without a selection', async () => {
+  const { root, open, wrapper } = createMenu('<input type="password" value="secret"><textarea></textarea>', 'app')
   const password = root.querySelector('input')!
   password.focus()
   password.select()
   expect(await open('input')).toBe(false)
   root.querySelector('textarea')!.focus()
-  expect(await open('textarea')).toBe(false)
+  expect(await open('textarea')).toBe(true)
+  expect(wrapper.text()).toBe('Paste')
 })
 
 it('copies selected text outside the transcript without overriding ordinary clicks', async () => {
@@ -171,4 +172,23 @@ it('copies selected text outside the transcript without overriding ordinary clic
   expect(await open('section')).toBe(true)
   await wrapper.get('button').trigger('click')
   expect(clipboard.writeText).toHaveBeenCalledWith('Settings')
+})
+
+it('pastes only into the original unchanged draft', async () => {
+  const { root, wrapper, open, clipboard } = createMenu('<textarea>draft</textarea>', 'app')
+  const input = root.querySelector('textarea')!
+  input.focus()
+  input.setSelectionRange(0, 5)
+  const command = vi.fn(() => true)
+  Object.defineProperty(document, 'execCommand', { configurable: true, value: command })
+  const pending = Promise.withResolvers<string>()
+  Object.assign(clipboard, { readText: () => pending.promise })
+  await open('textarea')
+  expect(wrapper.findAll('button').map(item => item.text())).toEqual(['Copy selection', 'Cut', 'Paste', 'Select all'])
+  await wrapper.findAll('button')[2]!.trigger('click')
+  input.value = 'changed'
+  pending.resolve('paste')
+  await flushPromises()
+  expect(command).not.toHaveBeenCalled()
+  Reflect.deleteProperty(document, 'execCommand')
 })

@@ -2,15 +2,18 @@
 import { useLinkActions } from '~/composables/platform/useLinkActions'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { useImageActions } from '~/composables/transcript/useImageActions'
-import type { IconName } from '~~/modules/ui/utils/icons'
+import type * as Context from '~/lib/context'
+import { useEditActions } from '~/composables/platform/useEditActions'
 
 const props = defineProps<{ root?: HTMLElement | null, inline?: boolean }>()
+const toast = useToast()
+const edit = useEditActions()
 const copy = useCopyText()
 const linkActions = useLinkActions()
 const images = useImageActions()
 const state = ref<{
   point?: { x: number, y: number }
-  items: { label: string, icon: IconName, run: () => Promise<unknown> }[]
+  items: Context.Item[]
   field?: boolean
   range?: Range
   busy?: string
@@ -40,7 +43,9 @@ const methods = {
       range = selection.getRangeAt(0).cloneRange()
     }
     const text = field ? target.value.slice(target.selectionStart ?? 0, target.selectionEnd ?? 0) : range && selection?.toString()
-    if (text) items.push({ label: tt('Copy selection'), icon: 'clipboard', run: () => copy(text, tt('Copied')) })
+    if (text) items.push({ label: tt('Copy selection'), icon: 'copy', kbd: 'meta+c', run: () => copy(text, tt('Copied')) })
+    if (field) items.push(...edit.field(target, text))
+    if (text && !field) items.push(edit.search(text))
     const image = props.root && target.closest<HTMLImageElement>('img:not([data-favicon])')
     const source = image?.currentSrc || image?.src
     if (image && source) {
@@ -76,6 +81,8 @@ const methods = {
     menu.busy = item.label
     try {
       await item.run()
+    } catch {
+      toast.add({ title: tt('Could not complete this action'), color: 'error' })
     } finally {
       if (state.value === menu) methods.close()
     }
@@ -105,16 +112,26 @@ watch(() => props.root === undefined ? document.documentElement : props.root, (r
     align="start"
     @update:open="!$event && methods.close()"
   >
-    <UiMenuItem
+    <template
       v-for="item in state.items"
       :key="item.label"
-      :icon="state.busy === item.label ? 'loading' : item.icon"
-      :disabled="!!state.busy"
-      @focus="methods.restore"
-      @mousedown.prevent
-      @click="methods.run(item)"
     >
-      {{ item.label }}
-    </UiMenuItem>
+      <div
+        v-if="item.divider"
+        class="my-1 h-px bg-line-strong"
+      />
+      <UiMenuItem
+        :icon="state.busy === item.label ? 'loading' : item.icon"
+        :kbd="item.kbd"
+        :danger="item.danger"
+        :title="item.disabled"
+        :disabled="!!state.busy || !!item.disabled"
+        @focus="methods.restore"
+        @mousedown.prevent
+        @click="methods.run(item)"
+      >
+        {{ item.label }}
+      </UiMenuItem>
+    </template>
   </UiMenu>
 </template>
