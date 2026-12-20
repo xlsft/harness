@@ -626,3 +626,11 @@ func TestLiveViewportAndClear(t *testing.T) {
 		t.Fatalf("after clear: %s", v.Value)
 	}
 }
+
+func TestLaunchAllowsAudio(t *testing.T) {
+	for _, arg := range new(Browser).launchArgs("profile") {
+		if arg == "--mute-audio" {
+			t.Fatal("embedded browser must allow audio playback")
+		}
+	}
+}

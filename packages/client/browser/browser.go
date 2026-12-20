@@ -264,7 +264,6 @@ func (b *Browser) launchArgs(profile string) []string {
 		"--disable-features=Translate,MediaRouter,OptimizationHints,DialMediaRouteProvider",
 		"--password-store=basic",
 		"--use-mock-keychain",
-		"--mute-audio",
 		"--force-color-profile=srgb",
 		"--force-device-scale-factor=" + strconv.Itoa(maxSurfaceScale),
 		"--window-size=" + strconv.Itoa(b.viewport.Width) + "," + strconv.Itoa(b.viewport.Height),
