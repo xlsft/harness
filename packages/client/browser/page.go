@@ -288,13 +288,30 @@ func (b *Browser) Navigate(ctx context.Context, u string, wait bool) (NavResult,
 			return NavResult{}, err
 		}
 	}
-	s := b.seqsOf(t)
+	// During startup Chromium can retire a new HTTP/2 connection when its certificate
+	// verifier initializes. Only retry an explicit HTTPS navigation from a blank tab.
+	retry := !b.Attached() && strings.HasPrefix(u, "https://") && b.TabURL(t.id) == "about:blank"
+	var s seqs
 	var res struct {
 		LoaderID  string `json:"loaderId"`
 		ErrorText string `json:"errorText"`
 	}
-	if err := c.Call(ctx, t.session, "Page.navigate", map[string]any{"url": u}, &res); err != nil {
-		return NavResult{}, err
+	for {
+		s = b.seqsOf(t)
+		if err := c.Call(ctx, t.session, "Page.navigate", map[string]any{"url": u}, &res); err != nil {
+			return NavResult{}, err
+		}
+		if !retry || res.ErrorText != "net::ERR_CONNECTION_CLOSED" || ctx.Err() != nil {
+			break
+		}
+		b.mu.Lock()
+		current := b.conn == c && b.active == t.id && b.tabs[t.id] == t && t.navSeq == s.nav
+		b.mu.Unlock()
+		if !current {
+			break
+		}
+		retry = false
+		res.LoaderID, res.ErrorText = "", ""
 	}
 	if res.ErrorText != "" {
 		return b.result(t, false), fmt.Errorf("navigation to %s failed: %s", u, res.ErrorText)
