@@ -2870,5 +2870,8 @@
   "my.telegram.org": "my.telegram.org",
   "Save changes": "保存更改",
   "Use Telegram’s hosted Bot API. When off, Harness uses its built-in Bot API server.": "使用 Telegram 托管的 Bot API。关闭后，Harness 将使用内置的 Bot API 服务器。",
-  "Users ({0}) · Groups ({1})": "用户 ({0}) · 群组 ({1})"
+  "Users ({0}) · Groups ({1})": "用户 ({0}) · 群组 ({1})",
+  "Default reaction": "默认回应",
+  "Double-click an answer to send this reaction.": "双击回复即可发送此回应。",
+  "Could not save the default reaction.": "无法保存默认回应。"
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Transcript (Main.dc.html): bottom-anchored column (column-reverse keeps it pinned to the newest item),
 // 790px max, 15px between items. Parallel tool calls of one message collapse into a ToolGroup.
+import { useReaction } from '~/composables/account/useReaction'
 import type { TranscriptView } from '~/stores/styles.store'
 import { resolveSlashCommand } from '~/lib/session/slashCommands'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
@@ -60,6 +61,23 @@ const lastUser = computed(() => {
 })
 
 const { messages, turns, speaking, speechLoading } = useTranscriptActions(() => props.session)
+const { current } = useReaction()
+
+function react(event: MouseEvent, id: string) {
+  if (readOnly.value || !turns || event.defaultPrevented || event.button !== 0) return
+  if (!(event.target instanceof Element) || event.target.closest('a, button, input, textarea, select, pre, code, summary, [contenteditable], [role="button"]')) return
+  const items = props.session.items
+  const start = items.findIndex(item => item.kind === 'assistant' && item.id === id)
+  if (start < 0) return
+  for (let i = start + 1; i < items.length; i++) {
+    const item = items[i]!
+    if (item.kind === 'user') return
+    if (item.kind !== 'turn') continue
+    if (item.result !== 'interrupted') return turns.react(item.id, current.value)
+    return
+  }
+}
+
 const picker = usePickerRequest()
 const { pending: retrying, run: submitRetry } = useSubmissionLock()
 const canTryAgain = computed(() => {
@@ -157,6 +175,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
             chat
             :text="b.text"
             :streaming="b.streaming"
+            @dblclick="react($event, b.messageId)"
           />
           <template v-else>
             <div
@@ -199,6 +218,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
                   chat
                   :text="blk.text"
                   :streaming="b.item.streaming && i === b.item.blocks.length - 1"
+                  @dblclick="react($event, b.item.id)"
                 />
               </template>
             </template>

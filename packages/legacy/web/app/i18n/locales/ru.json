@@ -2870,5 +2870,8 @@
   "my.telegram.org": "my.telegram.org",
   "Save changes": "Сохранить изменения",
   "Use Telegram’s hosted Bot API. When off, Harness uses its built-in Bot API server.": "Использовать облачный Bot API Telegram. Если выключено, Harness использует встроенный сервер Bot API.",
-  "Users ({0}) · Groups ({1})": "Пользователи ({0}) · Группы ({1})"
+  "Users ({0}) · Groups ({1})": "Пользователи ({0}) · Группы ({1})",
+  "Default reaction": "Реакция по умолчанию",
+  "Double-click an answer to send this reaction.": "Дважды нажмите на ответ, чтобы отправить эту реакцию.",
+  "Could not save the default reaction.": "Не удалось сохранить реакцию по умолчанию."
 }

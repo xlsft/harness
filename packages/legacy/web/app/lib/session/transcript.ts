@@ -20,7 +20,7 @@ export type Block
     | { kind: 'files', key: string, tool: ToolItem }
     | { kind: 'findings', key: string, tool: ToolItem }
     // Answer text between tool calls: always a full block, never a cluster note.
-    | { kind: 'text', key: string, text: string, streaming: boolean }
+    | { kind: 'text', key: string, messageId: string, text: string, streaming: boolean }
 
 // Visual calls by id: one card per id, at its latest call, with the earlier calls as versions.
 const isVisual = (i: TranscriptItem) => i.kind === 'tool' && i.name === 'Visual' && i.status !== 'error'
@@ -71,7 +71,7 @@ function splitAssistant(b: Block & { kind: 'item' }): Block[] {
       return
     }
     flushThoughts(i)
-    parts.push({ kind: 'text', key: `${b.key}:tx${i}`, text: blk.text, streaming: !!item.streaming && i === last })
+    parts.push({ kind: 'text', key: `${b.key}:tx${i}`, messageId: item.id, text: blk.text, streaming: !!item.streaming && i === last })
   })
   flushThoughts(item.blocks.length)
   return parts

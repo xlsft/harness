@@ -207,6 +207,12 @@ const signIn = computed<typeof SIGN_IN[UserSource.LOCAL]>(() => SIGN_IN[profile.
     @update:model-value="methods.pickLocale"
   />
   <UiSettingsRow
+    :label="tt('Default reaction')"
+    :description="tt('Double-click an answer to send this reaction.')"
+  >
+    <AccountReaction variant="settings" />
+  </UiSettingsRow>
+  <UiSettingsRow
     :label="tt('Signs in with')"
     :description="signIn.description"
   >

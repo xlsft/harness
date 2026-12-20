@@ -10,6 +10,7 @@ import TranscriptMessageThinking from '~/components/transcript/message/Thinking.
 import TranscriptFrame from '~/components/transcript/Frame.vue'
 import { createSessionState } from '~/lib/session/reducer'
 import type { AssistantItem, SessionState, ToolItem, TurnItem } from '~/lib/session/types'
+import { useReaction } from '~/composables/account/useReaction'
 import { tt } from '~~/modules/locales/runtime'
 
 const ToolClusterStub = defineComponent({
@@ -224,6 +225,40 @@ describe('turn commands', () => {
       }
     ]))
     expect(page.getComponent({ name: 'TranscriptSessionEvent' }).attributes('read-hint')).toBe('No text to read aloud')
+  })
+
+  it('reacts to the clicked answer with the account default and ignores nested controls', async () => {
+    const store = useSessionStore()
+    vi.stubGlobal('useSessionStore', () => store)
+    const saved = ref<Record<string, string>>({})
+    vi.stubGlobal('useState', (key: string, init: () => unknown) => key === 'account-reactions' ? saved : ref(init()))
+    const preference = useReaction()
+    expect(preference.current.value).toBe('👍')
+    preference.select('🎉')
+    const turn: TurnItem = {
+      kind: 'turn', id: 't1', model: 'm', result: 'success', durationMs: 1, costUsd: 0, errorMessage: '',
+      usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
+    }
+    const session = sessionWith([
+      assistant('a1', [{ type: 'text', text: 'First' }]), turn,
+      assistant('a2', [{ type: 'text', text: 'Second' }]), { ...turn, id: 't2' }
+    ])
+    const page = mountTranscript(session)
+    const first = page.findAllComponents(MarkdownBlockStub)[0]!
+    const button = document.createElement('button')
+    first.element.appendChild(button)
+    button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    expect(store.send).not.toHaveBeenCalled()
+    await first.trigger('dblclick', { button: 0 })
+    expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', 'User reacted to answer t1 with 🎉 (party popper).')
+    page.findAllComponents({ name: 'TranscriptSessionEvent' })[1]!.vm.$emit('react', '🔥')
+    expect(store.send).toHaveBeenLastCalledWith('s1', 'User reacted to answer t2 with 🔥 (fire).')
+    session.meta.remote = true
+    await page.setProps({ session: { ...session } })
+    await first.trigger('dblclick', { button: 0 })
+    expect(store.send).toHaveBeenCalledTimes(2)
+    expect(preference.current.value).toBe('🎉')
+    preference.select('👍')
   })
 
   it('uses the preceding prompt for retry and the following prompt as the fork boundary', async () => {

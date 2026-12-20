@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // Chat events and notices (Event.dc.html): hook output, provider error with retry, context compaction,
 // interruption, turn usage footer, and plain info / warning notices.
-import { CHAT_REACTIONS } from '../../../../../../shared/reactions'
 import type { CompactItem, HookItem, NoticeItem, TurnItem } from '~/lib/session/types'
 
 const props = defineProps<{
@@ -19,7 +18,6 @@ const props = defineProps<{
   // The session's engine cannot fork.
   noFork?: boolean
 }>()
-const state = ref<{ reactions?: boolean }>({})
 const summaryOpen = ref(false)
 const emit = defineEmits<{ retry: [], switchModel: [], copy: [], fork: [], readAloud: [], react: [emoji: string] }>()
 
@@ -208,37 +206,6 @@ const usageLine = computed(() => {
       :icon-size="14"
       @click="emit('fork')"
     />
-    <div
-      v-if="!readOnly"
-      class="relative"
-    >
-      <button
-        type="button"
-        :aria-expanded="!!state.reactions"
-        :aria-label="tt('React')"
-        class="rounded p-1 text-sm hover:bg-hover focus-visible:outline active:bg-hover"
-        @click="state.reactions = state.reactions ? undefined : true"
-        @keydown.esc="state.reactions = undefined"
-      >
-        ☺
-      </button>
-      <div
-        v-if="state.reactions"
-        class="absolute bottom-full left-0 z-10 grid grid-cols-5 rounded border border-line bg-default p-1 shadow-lg"
-        @keydown.esc="state.reactions = undefined"
-      >
-        <button
-          v-for="(name, emoji) in CHAT_REACTIONS"
-          :key="emoji"
-          type="button"
-          class="rounded p-1 text-base hover:bg-hover focus-visible:outline active:bg-hover"
-          :title="name"
-          @click="state.reactions = undefined; emit('react', emoji)"
-        >
-          {{ emoji }}
-        </button>
-      </div>
-    </div>
     <span :title="readHint">
       <UiIconButton
         :icon="speechLoading ? 'loading' : speaking ? 'stop' : 'speaker'"
@@ -252,6 +219,11 @@ const usageLine = computed(() => {
         @click="emit('readAloud')"
       />
     </span>
+    <AccountReaction
+      v-if="!readOnly"
+      variant="message"
+      @react="emit('react', $event)"
+    />
     <span class="flex-1" />
     <span
       v-if="turn.result === 'error' || turn.result === 'max_turns'"
