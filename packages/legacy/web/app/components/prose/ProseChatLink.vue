@@ -29,7 +29,9 @@ const url = computed<URL | undefined>(() => {
 const hint = computed<LinkHint | undefined>(() => url.value && resolveLink(url.value))
 const view = computed<(typeof ARTIFACT_VIEW)[keyof typeof ARTIFACT_VIEW] | undefined>(() => state.value.artifact && ARTIFACT_VIEW[state.value.artifact.kind])
 const icon = computed<string | undefined>(() => hint.value?.favicon?.[kind.value] || state.value.page?.iconDataUrl)
-const title = computed<string | undefined>(() => state.value.artifact?.title || state.value.page?.title)
+const title = computed<string | undefined>(() => state.value.artifact?.title.trim() || state.value.page?.title.trim())
+const description = computed<string | undefined>(() => state.value.page?.description.trim())
+const preview = computed<boolean>(() => !!(title.value || description.value || state.value.image))
 const badge = computed<string | undefined>(() => view.value?.label || hint.value?.badge)
 
 watch([url, () => connection.version, () => props.incomplete], async ([destination, version, incomplete], _, cleanup) => {
@@ -89,7 +91,10 @@ watch([() => state.value.open, () => state.value.page, () => state.value.artifac
   <UTooltip
     v-else
     :delay-duration="250"
-    :ui="{ content: 'h-auto w-72 max-w-screen flex-col items-stretch gap-1.5 overflow-hidden p-2.5 leading-normal' }"
+    :disabled="!preview && !state.page?.imageUrl && !state.artifact?.thumbnailVersion"
+    :open="!!state.open && preview"
+    :disable-hoverable-content="!preview"
+    :ui="{ content: 'h-auto w-72 max-w-screen flex-col items-stretch gap-1.5 overflow-hidden rounded-box! p-2.5 leading-normal whitespace-normal' }"
     @update:open="state.open = $event || undefined"
   >
     <a
@@ -144,7 +149,7 @@ watch([() => state.value.open, () => state.value.page, () => state.value.artifac
         v-if="state.image"
         :src="state.image"
         alt=""
-        class="max-h-40 w-full rounded object-contain"
+        class="max-h-40 w-full rounded-control object-contain"
         @error="state.image = undefined"
       >
       <span
@@ -152,10 +157,9 @@ watch([() => state.value.open, () => state.value.page, () => state.value.artifac
         class="wrap-anywhere font-medium text-strong"
       >{{ title }}</span>
       <span
-        v-if="state.page?.description"
+        v-if="description"
         class="line-clamp-4 wrap-anywhere text-toned"
-      >{{ state.page.description }}</span>
-      <span class="line-clamp-2 wrap-anywhere text-muted">{{ url.pathname }}</span>
+      >{{ description }}</span>
     </template>
   </UTooltip>
 </template>

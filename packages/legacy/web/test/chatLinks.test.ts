@@ -42,7 +42,7 @@ function mountLink(href: string, incomplete = false) {
     slots: { default: 'Original' },
     global: {
       stubs: {
-        UTooltip: { name: 'UTooltip', template: '<div><slot /><slot name="content" /></div>' },
+        UTooltip: { name: 'UTooltip', props: ['disabled', 'open', 'ui'], template: '<div><slot /><slot v-if="open" name="content" /></div>' },
         UiIcon: { props: ['name'], template: '<i :data-icon="name"/>' },
         ProseA: { template: '<a><slot /></a>' }
       }
@@ -70,13 +70,13 @@ it('loads the image only on open and falls back when the favicon fails', async (
   const { wrapper } = mountLink('https://example.org')
   await flushPromises()
   expect(wrapper.get('a').text()).toBe('Title')
-  expect(wrapper.text()).toContain('Summary')
   await wrapper.get('img').trigger('error')
   expect(wrapper.get('i').attributes('data-icon')).toBe('link')
   expect(wrapper.find('a > [aria-hidden] > span').exists()).toBe(false)
   expect(links.image).not.toHaveBeenCalled()
   wrapper.getComponent({ name: 'UTooltip' }).vm.$emit('update:open', true)
   await flushPromises()
+  expect(wrapper.text()).toContain('Summary')
   expect(wrapper.get('img').attributes('src')).toBe('card')
   wrapper.unmount()
 })
@@ -145,6 +145,54 @@ it('truncates long inline titles but keeps the complete title in the tooltip', a
   await flushPromises()
   const label = wrapper.get('a > span:last-child')
   expect(label.classes()).toEqual(expect.arrayContaining(['max-w-56', 'truncate']))
+  wrapper.getComponent({ name: 'UTooltip' }).vm.$emit('update:open', true)
+  await flushPromises()
   expect(wrapper.get('span.wrap-anywhere.font-medium').text()).toBe(title)
+  wrapper.unmount()
+})
+
+it('keeps address-only links clickable without opening a preview', async () => {
+  links.page.mockResolvedValue(create(PreviewLinkResponseSchema, { title: ' ', description: ' ', iconDataUrl: 'icon' }))
+  const href = 'https://unsplash.com'
+  const { wrapper, openLink } = mountLink(href)
+  const tooltip = wrapper.getComponent({ name: 'UTooltip' })
+  expect(tooltip.props('disabled')).toBe(true)
+  await flushPromises()
+  expect(tooltip.props('disabled')).toBe(true)
+  await wrapper.get('a').trigger('click')
+  expect(openLink).toHaveBeenCalledWith(expect.anything(), href)
+  wrapper.unmount()
+})
+
+it('waits for image-only previews and hides them if the image fails', async () => {
+  links.page.mockResolvedValue(create(PreviewLinkResponseSchema, { imageUrl: 'https://example.org/card' }))
+  const image = Promise.withResolvers<PreviewLinkResponse>()
+  links.image.mockReturnValue(image.promise)
+  const { wrapper } = mountLink('https://example.org/ru')
+  await flushPromises()
+  const tooltip = wrapper.getComponent({ name: 'UTooltip' })
+  expect(tooltip.props('disabled')).toBe(false)
+  tooltip.vm.$emit('update:open', true)
+  await flushPromises()
+  expect(tooltip.props('open')).toBe(false)
+  image.resolve(create(PreviewLinkResponseSchema, { imageDataUrl: 'card' }))
+  await flushPromises()
+  expect(tooltip.props('open')).toBe(true)
+  expect(tooltip.props('ui').content).toContain('rounded-box!')
+  expect(wrapper.text()).not.toContain('/')
+  await wrapper.get('img').trigger('error')
+  expect(tooltip.props('open')).toBe(false)
+  wrapper.unmount()
+})
+
+it('shows a description without a title or URL path', async () => {
+  links.page.mockResolvedValue(create(PreviewLinkResponseSchema, { description: 'Page summary' }))
+  const { wrapper } = mountLink('https://example.org/docs/article')
+  await flushPromises()
+  const tooltip = wrapper.getComponent({ name: 'UTooltip' })
+  tooltip.vm.$emit('update:open', true)
+  await flushPromises()
+  expect(wrapper.text()).toContain('Page summary')
+  expect(wrapper.text()).not.toContain('/docs/article')
   wrapper.unmount()
 })
