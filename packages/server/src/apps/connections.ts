@@ -43,17 +43,32 @@ const methods = {
     return new Bot(decryptSecret(app.token, "telegram:" + app.id), app.cloud);
   },
   async configure(bot: Bot, child: boolean) {
-    await bot.call("setMySettings", {
-      can_manage_bots: !child,
-      supports_guest_queries: true,
-      can_communicate_with_bots: true,
+    const settings = {
       can_join_groups: true,
+      supports_inline_queries: true,
+      supports_guest_queries: true,
       has_topics_enabled: true,
       allows_users_to_create_topics: true,
       has_topic_sidebar: true,
-      supports_inline_queries: true,
+      can_communicate_with_bots: true,
+      ...(!child && { can_manage_bots: true }),
       callback_query_mode: "default",
-    });
+    };
+    try {
+      await bot.call("setMySettings", settings);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.upstreamStatus !== 400) throw error;
+      // Telegram rejects the whole batch when one optional setting is unavailable.
+      // Enable group and topic support before applying their dependent flags.
+      for (const [name, value] of Object.entries(settings)) {
+        try {
+          await bot.call("setMySettings", { [name]: value });
+        } catch (cause) {
+          if (!(cause instanceof ApiError) || cause.upstreamStatus !== 400) throw cause;
+          console.warn("[chat apps] Telegram declined setting", name);
+        }
+      }
+    }
     for (const language_code of ["", "ru", "zh"]) {
       await bot.call("setMyCommands", { language_code, commands: commands(language_code, child) });
     }

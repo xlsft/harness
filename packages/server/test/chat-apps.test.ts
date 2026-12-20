@@ -1,5 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { afterEach, expect, test, vi } from "vitest";
+import { ApiError } from "../src/lib/errors.ts";
 import { connections } from "../src/apps/connections.ts";
 import { identity } from "../src/apps/identity.ts";
 import { actions, fitsWidget, rich, splitAnswer } from "../src/apps/render.ts";
@@ -165,5 +166,34 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
   } finally {
     await ts.close();
     await upstream.stop();
+  }
+});
+
+test("an unsupported Telegram flag does not block the remaining settings or delivery", async () => {
+  const server = await startTestServer();
+  try {
+    const flags: string[] = [];
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const call = vi.spyOn(Bot.prototype, "call").mockImplementation(async (method, fields) => {
+      if (method === "getWebhookInfo") return { url: "" };
+      if (method === "getMe") return { id: 123, username: "HarnessBot", is_bot: true };
+      if (method === "getUpdates") return new Promise(() => {});
+      if (method === "setMySettings") {
+        const keys = Object.keys(fields ?? {});
+        if (keys.length === 1) flags.push(keys[0]!);
+        if (keys.includes("can_manage_bots")) throw new ApiError("upstream", "Telegram rejected setMySettings", { upstreamStatus: 400 });
+      }
+      return true;
+    });
+    const result = await connections.connect(create(ConnectTelegramRequestSchema, { token: "123:" + "a".repeat(36), cloud: true }));
+    expect(result).toMatchObject({ apps: [{ id: "123" }] });
+    expect(flags).toContain("has_topics_enabled");
+    expect(flags).toContain("callback_query_mode");
+    expect(warning).toHaveBeenCalledWith("[chat apps] Telegram declined setting", "can_manage_bots");
+    expect(call.mock.calls.some(([method]) => method === "setMyCommands")).toBe(true);
+    await connections.disconnect("123");
+  } finally {
+    await connections.stop();
+    await server.close();
   }
 });
