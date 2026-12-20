@@ -51,8 +51,8 @@ const methods = {
       state.value.error = undefined
     }
   },
-  async submit() {
-    if (state.value.busy) return
+  async submit(replaceWebhook = false) {
+    if (state.value.busy || replaceWebhook !== !!state.value.replace) return
     const app = selected.value
     const removing = state.value.removing
     if (state.value.selected && !app) return
@@ -65,6 +65,7 @@ const methods = {
         const settings = create(ConnectTelegramRequestSchema, {
           ...request.value,
           token: request.value.token.trim(),
+          replaceWebhook,
           cloud: !local.value,
           apiId: local.value ? request.value.apiId.trim() : '',
           apiHash: local.value ? request.value.apiHash.trim() : '',
@@ -77,12 +78,12 @@ const methods = {
         }
         const result = app ? await store.update(app.id, settings) : await store.connect(settings)
         if (result.webhookConflict) {
-          request.value.replaceWebhook = true
           state.value = { ...state.value, busy: undefined, replace: true }
           return
         }
       }
     } catch (cause) {
+      state.value.replace = undefined
       state.value.error = resolveTelegramError(cause) ?? (removing
         ? tt('Could not disconnect the bot. Try again.')
         : app ? tt('Could not save changes') : tt('Could not connect the bot. Try again.'))
@@ -188,6 +189,34 @@ await store.load()
       </div>
     </UiModal>
     <SettingsAddDialog
+      v-else-if="state.replace"
+      key="replace-webhook"
+      :title="tt('Replace the Telegram webhook?')"
+      :busy="state.busy"
+      @close="state.replace = undefined"
+    >
+      <p class="m-0 text-xs text-strong">
+        {{ tt('Another service receives messages from this bot. Replacing the webhook will send new messages to Harness instead. The other service will stop receiving them.') }}
+      </p>
+      <template #footer>
+        <UiButton
+          size="md"
+          :disabled="state.busy"
+          @click="state.replace = undefined"
+        >
+          {{ tt('Cancel') }}
+        </UiButton>
+        <UiButton
+          size="md"
+          tone="danger"
+          :disabled="state.busy"
+          @click="methods.submit(true)"
+        >
+          {{ state.busy ? tt('Connecting…') : tt('Replace webhook and connect') }}
+        </UiButton>
+      </template>
+    </SettingsAddDialog>
+    <SettingsAddDialog
       v-else-if="state.telegram || selected"
       :title="state.removing ? tt('Disconnect') : selected ? '@' + selected.username : tt('Telegram')"
       :back="state.telegram || state.removing"
@@ -222,7 +251,6 @@ await store.load()
                 size="regular"
                 autocomplete="off"
                 :disabled="state.busy"
-                @update:model-value="state.replace = undefined; request.replaceWebhook = false"
               />
             </label>
             <p class="set-desc">
@@ -301,13 +329,6 @@ await store.load()
             v-if="selected"
             :username="selected.username"
           />
-          <p
-            v-if="state.replace"
-            class="text-bad"
-            role="alert"
-          >
-            {{ tt('This bot already sends updates elsewhere. Replacing its webhook will stop that integration.') }}
-          </p>
         </template>
       </div>
       <template #footer>
@@ -341,7 +362,7 @@ await store.load()
           size="md"
           tone="danger"
           :disabled="state.busy || state.confirmation !== selected.username"
-          @click="methods.submit"
+          @click="methods.submit()"
         >
           {{ state.busy ? tt('Disconnecting…') : tt('Disconnect') }}
         </UiButton>
@@ -350,13 +371,10 @@ await store.load()
           size="md"
           variant="primary"
           :disabled="state.busy || !canConnect"
-          @click="methods.submit"
+          @click="methods.submit()"
         >
           <template v-if="state.busy">
             {{ selected ? tt('Saving…') : tt('Connecting…') }}
-          </template>
-          <template v-else-if="state.replace">
-            {{ tt('Replace webhook and connect') }}
           </template>
           <template v-else>
             {{ selected ? tt('Save changes') : tt('Connect') }}
