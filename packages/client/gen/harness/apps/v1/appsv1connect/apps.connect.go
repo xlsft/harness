@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// ChatAppServiceSetLanguageProcedure is the fully-qualified name of the ChatAppService's
+	// SetLanguage RPC.
+	ChatAppServiceSetLanguageProcedure = "/harness.apps.v1.ChatAppService/SetLanguage"
 	// ChatAppServiceListAppsProcedure is the fully-qualified name of the ChatAppService's ListApps RPC.
 	ChatAppServiceListAppsProcedure = "/harness.apps.v1.ChatAppService/ListApps"
 	// ChatAppServiceConnectTelegramProcedure is the fully-qualified name of the ChatAppService's
@@ -45,6 +48,7 @@ const (
 
 // ChatAppServiceClient is a client for the harness.apps.v1.ChatAppService service.
 type ChatAppServiceClient interface {
+	SetLanguage(context.Context, *connect.Request[v1.SetLanguageRequest]) (*connect.Response[v1.SetLanguageResponse], error)
 	ListApps(context.Context, *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error)
 	ConnectTelegram(context.Context, *connect.Request[v1.ConnectTelegramRequest]) (*connect.Response[v1.ListAppsResponse], error)
 	DisconnectApp(context.Context, *connect.Request[v1.DisconnectAppRequest]) (*connect.Response[v1.ListAppsResponse], error)
@@ -61,6 +65,12 @@ func NewChatAppServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 	baseURL = strings.TrimRight(baseURL, "/")
 	chatAppServiceMethods := v1.File_harness_apps_v1_apps_proto.Services().ByName("ChatAppService").Methods()
 	return &chatAppServiceClient{
+		setLanguage: connect.NewClient[v1.SetLanguageRequest, v1.SetLanguageResponse](
+			httpClient,
+			baseURL+ChatAppServiceSetLanguageProcedure,
+			connect.WithSchema(chatAppServiceMethods.ByName("SetLanguage")),
+			connect.WithClientOptions(opts...),
+		),
 		listApps: connect.NewClient[v1.ListAppsRequest, v1.ListAppsResponse](
 			httpClient,
 			baseURL+ChatAppServiceListAppsProcedure,
@@ -84,9 +94,15 @@ func NewChatAppServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // chatAppServiceClient implements ChatAppServiceClient.
 type chatAppServiceClient struct {
+	setLanguage     *connect.Client[v1.SetLanguageRequest, v1.SetLanguageResponse]
 	listApps        *connect.Client[v1.ListAppsRequest, v1.ListAppsResponse]
 	connectTelegram *connect.Client[v1.ConnectTelegramRequest, v1.ListAppsResponse]
 	disconnectApp   *connect.Client[v1.DisconnectAppRequest, v1.ListAppsResponse]
+}
+
+// SetLanguage calls harness.apps.v1.ChatAppService.SetLanguage.
+func (c *chatAppServiceClient) SetLanguage(ctx context.Context, req *connect.Request[v1.SetLanguageRequest]) (*connect.Response[v1.SetLanguageResponse], error) {
+	return c.setLanguage.CallUnary(ctx, req)
 }
 
 // ListApps calls harness.apps.v1.ChatAppService.ListApps.
@@ -106,6 +122,7 @@ func (c *chatAppServiceClient) DisconnectApp(ctx context.Context, req *connect.R
 
 // ChatAppServiceHandler is an implementation of the harness.apps.v1.ChatAppService service.
 type ChatAppServiceHandler interface {
+	SetLanguage(context.Context, *connect.Request[v1.SetLanguageRequest]) (*connect.Response[v1.SetLanguageResponse], error)
 	ListApps(context.Context, *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error)
 	ConnectTelegram(context.Context, *connect.Request[v1.ConnectTelegramRequest]) (*connect.Response[v1.ListAppsResponse], error)
 	DisconnectApp(context.Context, *connect.Request[v1.DisconnectAppRequest]) (*connect.Response[v1.ListAppsResponse], error)
@@ -118,6 +135,12 @@ type ChatAppServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewChatAppServiceHandler(svc ChatAppServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	chatAppServiceMethods := v1.File_harness_apps_v1_apps_proto.Services().ByName("ChatAppService").Methods()
+	chatAppServiceSetLanguageHandler := connect.NewUnaryHandler(
+		ChatAppServiceSetLanguageProcedure,
+		svc.SetLanguage,
+		connect.WithSchema(chatAppServiceMethods.ByName("SetLanguage")),
+		connect.WithHandlerOptions(opts...),
+	)
 	chatAppServiceListAppsHandler := connect.NewUnaryHandler(
 		ChatAppServiceListAppsProcedure,
 		svc.ListApps,
@@ -138,6 +161,8 @@ func NewChatAppServiceHandler(svc ChatAppServiceHandler, opts ...connect.Handler
 	)
 	return "/harness.apps.v1.ChatAppService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case ChatAppServiceSetLanguageProcedure:
+			chatAppServiceSetLanguageHandler.ServeHTTP(w, r)
 		case ChatAppServiceListAppsProcedure:
 			chatAppServiceListAppsHandler.ServeHTTP(w, r)
 		case ChatAppServiceConnectTelegramProcedure:
@@ -152,6 +177,10 @@ func NewChatAppServiceHandler(svc ChatAppServiceHandler, opts ...connect.Handler
 
 // UnimplementedChatAppServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedChatAppServiceHandler struct{}
+
+func (UnimplementedChatAppServiceHandler) SetLanguage(context.Context, *connect.Request[v1.SetLanguageRequest]) (*connect.Response[v1.SetLanguageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.apps.v1.ChatAppService.SetLanguage is not implemented"))
+}
 
 func (UnimplementedChatAppServiceHandler) ListApps(context.Context, *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.apps.v1.ChatAppService.ListApps is not implemented"))

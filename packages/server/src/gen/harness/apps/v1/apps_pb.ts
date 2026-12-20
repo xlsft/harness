@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/apps/v1/apps.proto.
  */
 export const file_harness_apps_v1_apps: GenFile = /*@__PURE__*/
-  fileDesc("ChpoYXJuZXNzL2FwcHMvdjEvYXBwcy5wcm90bxIPaGFybmVzcy5hcHBzLnYxInEKB0NoYXRBcHASCgoCaWQYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSEAoIdXNlcl9pZHMYAyADKAkSJwoEbW9kZRgEIAEoDjIZLmhhcm5lc3MuYXBwcy52MS5DaGF0TW9kZRINCgVjbG91ZBgFIAEoCCIRCg9MaXN0QXBwc1JlcXVlc3QiUwoQTGlzdEFwcHNSZXNwb25zZRImCgRhcHBzGAEgAygLMhguaGFybmVzcy5hcHBzLnYxLkNoYXRBcHASFwoPbG9jYWxfYXZhaWxhYmxlGAIgASgIIkgKFkNvbm5lY3RUZWxlZ3JhbVJlcXVlc3QSDQoFdG9rZW4YASABKAkSEAoIdXNlcl9pZHMYAiADKAkSDQoFY2xvdWQYAyABKAgiIgoURGlzY29ubmVjdEFwcFJlcXVlc3QSCgoCaWQYASABKAkqWAoIQ2hhdE1vZGUSGQoVQ0hBVF9NT0RFX1VOU1BFQ0lGSUVEEAASFwoTQ0hBVF9NT0RFX1JFQURfT05MWRABEhgKFENIQVRfTU9ERV9SRUFEX1dSSVRFEAIymwIKDkNoYXRBcHBTZXJ2aWNlEk8KCExpc3RBcHBzEiAuaGFybmVzcy5hcHBzLnYxLkxpc3RBcHBzUmVxdWVzdBohLmhhcm5lc3MuYXBwcy52MS5MaXN0QXBwc1Jlc3BvbnNlEl0KD0Nvbm5lY3RUZWxlZ3JhbRInLmhhcm5lc3MuYXBwcy52MS5Db25uZWN0VGVsZWdyYW1SZXF1ZXN0GiEuaGFybmVzcy5hcHBzLnYxLkxpc3RBcHBzUmVzcG9uc2USWQoNRGlzY29ubmVjdEFwcBIlLmhhcm5lc3MuYXBwcy52MS5EaXNjb25uZWN0QXBwUmVxdWVzdBohLmhhcm5lc3MuYXBwcy52MS5MaXN0QXBwc1Jlc3BvbnNlQsMBChNjb20uaGFybmVzcy5hcHBzLnYxQglBcHBzUHJvdG9QAVpDZ2l0aHViLmNvbS94bHNmdC9oYXJuZXNzL3BhY2thZ2VzL2NsaWVudC9nZW4vaGFybmVzcy9hcHBzL3YxO2FwcHN2MaICA0hBWKoCD0hhcm5lc3MuQXBwcy5WMcoCD0hhcm5lc3NcQXBwc1xWMeICG0hhcm5lc3NcQXBwc1xWMVxHUEJNZXRhZGF0YeoCEUhhcm5lc3M6OkFwcHM6OlYxYgZwcm90bzM");
+  fileDesc("ChpoYXJuZXNzL2FwcHMvdjEvYXBwcy5wcm90bxIPaGFybmVzcy5hcHBzLnYxIoQBCgdDaGF0QXBwEgoKAmlkGAEgASgJEhAKCHVzZXJuYW1lGAIgASgJEhAKCHVzZXJfaWRzGAMgAygJEicKBG1vZGUYBCABKA4yGS5oYXJuZXNzLmFwcHMudjEuQ2hhdE1vZGUSDQoFY2xvdWQYBSABKAgSEQoJZ3JvdXBfaWRzGAYgAygJIhEKD0xpc3RBcHBzUmVxdWVzdCJtChBMaXN0QXBwc1Jlc3BvbnNlEiYKBGFwcHMYASADKAsyGC5oYXJuZXNzLmFwcHMudjEuQ2hhdEFwcBIXCg9sb2NhbF9hdmFpbGFibGUYAiABKAgSGAoQd2ViaG9va19jb25mbGljdBgDIAEoCCJ0ChZDb25uZWN0VGVsZWdyYW1SZXF1ZXN0Eg0KBXRva2VuGAEgASgJEhAKCHVzZXJfaWRzGAIgAygJEg0KBWNsb3VkGAMgASgIEhcKD3JlcGxhY2Vfd2ViaG9vaxgEIAEoCBIRCglncm91cF9pZHMYBSADKAkiIgoURGlzY29ubmVjdEFwcFJlcXVlc3QSCgoCaWQYASABKAkiJAoSU2V0TGFuZ3VhZ2VSZXF1ZXN0Eg4KBmxvY2FsZRgBIAEoCSIVChNTZXRMYW5ndWFnZVJlc3BvbnNlKlgKCENoYXRNb2RlEhkKFUNIQVRfTU9ERV9VTlNQRUNJRklFRBAAEhcKE0NIQVRfTU9ERV9SRUFEX09OTFkQARIYChRDSEFUX01PREVfUkVBRF9XUklURRACMvUCCg5DaGF0QXBwU2VydmljZRJYCgtTZXRMYW5ndWFnZRIjLmhhcm5lc3MuYXBwcy52MS5TZXRMYW5ndWFnZVJlcXVlc3QaJC5oYXJuZXNzLmFwcHMudjEuU2V0TGFuZ3VhZ2VSZXNwb25zZRJPCghMaXN0QXBwcxIgLmhhcm5lc3MuYXBwcy52MS5MaXN0QXBwc1JlcXVlc3QaIS5oYXJuZXNzLmFwcHMudjEuTGlzdEFwcHNSZXNwb25zZRJdCg9Db25uZWN0VGVsZWdyYW0SJy5oYXJuZXNzLmFwcHMudjEuQ29ubmVjdFRlbGVncmFtUmVxdWVzdBohLmhhcm5lc3MuYXBwcy52MS5MaXN0QXBwc1Jlc3BvbnNlElkKDURpc2Nvbm5lY3RBcHASJS5oYXJuZXNzLmFwcHMudjEuRGlzY29ubmVjdEFwcFJlcXVlc3QaIS5oYXJuZXNzLmFwcHMudjEuTGlzdEFwcHNSZXNwb25zZULDAQoTY29tLmhhcm5lc3MuYXBwcy52MUIJQXBwc1Byb3RvUAFaQ2dpdGh1Yi5jb20veGxzZnQvaGFybmVzcy9wYWNrYWdlcy9jbGllbnQvZ2VuL2hhcm5lc3MvYXBwcy92MTthcHBzdjGiAgNIQViqAg9IYXJuZXNzLkFwcHMuVjHKAg9IYXJuZXNzXEFwcHNcVjHiAhtIYXJuZXNzXEFwcHNcVjFcR1BCTWV0YWRhdGHqAhFIYXJuZXNzOjpBcHBzOjpWMWIGcHJvdG8z");
 
 /**
  * @generated from message harness.apps.v1.ChatApp
@@ -40,6 +40,11 @@ export type ChatApp = Message<"harness.apps.v1.ChatApp"> & {
    * @generated from field: bool cloud = 5;
    */
   cloud: boolean;
+
+  /**
+   * @generated from field: repeated string group_ids = 6;
+   */
+  groupIds: string[];
 };
 
 /**
@@ -75,6 +80,11 @@ export type ListAppsResponse = Message<"harness.apps.v1.ListAppsResponse"> & {
    * @generated from field: bool local_available = 2;
    */
   localAvailable: boolean;
+
+  /**
+   * @generated from field: bool webhook_conflict = 3;
+   */
+  webhookConflict: boolean;
 };
 
 /**
@@ -104,6 +114,16 @@ export type ConnectTelegramRequest = Message<"harness.apps.v1.ConnectTelegramReq
    * @generated from field: bool cloud = 3;
    */
   cloud: boolean;
+
+  /**
+   * @generated from field: bool replace_webhook = 4;
+   */
+  replaceWebhook: boolean;
+
+  /**
+   * @generated from field: repeated string group_ids = 5;
+   */
+  groupIds: string[];
 };
 
 /**
@@ -129,6 +149,36 @@ export type DisconnectAppRequest = Message<"harness.apps.v1.DisconnectAppRequest
  */
 export const DisconnectAppRequestSchema: GenMessage<DisconnectAppRequest> = /*@__PURE__*/
   messageDesc(file_harness_apps_v1_apps, 4);
+
+/**
+ * @generated from message harness.apps.v1.SetLanguageRequest
+ */
+export type SetLanguageRequest = Message<"harness.apps.v1.SetLanguageRequest"> & {
+  /**
+   * @generated from field: string locale = 1;
+   */
+  locale: string;
+};
+
+/**
+ * Describes the message harness.apps.v1.SetLanguageRequest.
+ * Use `create(SetLanguageRequestSchema)` to create a new message.
+ */
+export const SetLanguageRequestSchema: GenMessage<SetLanguageRequest> = /*@__PURE__*/
+  messageDesc(file_harness_apps_v1_apps, 5);
+
+/**
+ * @generated from message harness.apps.v1.SetLanguageResponse
+ */
+export type SetLanguageResponse = Message<"harness.apps.v1.SetLanguageResponse"> & {
+};
+
+/**
+ * Describes the message harness.apps.v1.SetLanguageResponse.
+ * Use `create(SetLanguageResponseSchema)` to create a new message.
+ */
+export const SetLanguageResponseSchema: GenMessage<SetLanguageResponse> = /*@__PURE__*/
+  messageDesc(file_harness_apps_v1_apps, 6);
 
 /**
  * @generated from enum harness.apps.v1.ChatMode
@@ -164,6 +214,14 @@ export const ChatModeSchema: GenEnum<ChatMode> = /*@__PURE__*/
  * @generated from service harness.apps.v1.ChatAppService
  */
 export const ChatAppService: GenService<{
+  /**
+   * @generated from rpc harness.apps.v1.ChatAppService.SetLanguage
+   */
+  setLanguage: {
+    methodKind: "unary";
+    input: typeof SetLanguageRequestSchema;
+    output: typeof SetLanguageResponseSchema;
+  },
   /**
    * @generated from rpc harness.apps.v1.ChatAppService.ListApps
    */

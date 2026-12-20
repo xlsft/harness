@@ -4,6 +4,7 @@ package harness.apps.v1;
 
 // Server-managed clients. Tokens are accepted only on connection.
 service ChatAppService {
+  rpc SetLanguage(SetLanguageRequest) returns (SetLanguageResponse);
   rpc ListApps(ListAppsRequest) returns (ListAppsResponse);
   rpc ConnectTelegram(ConnectTelegramRequest) returns (ListAppsResponse);
   rpc DisconnectApp(DisconnectAppRequest) returns (ListAppsResponse);
@@ -22,6 +23,7 @@ message ChatApp {
   repeated string user_ids = 3;
   ChatMode mode = 4;
   bool cloud = 5;
+  repeated string group_ids = 6;
 }
 
 message ListAppsRequest {}
@@ -29,6 +31,7 @@ message ListAppsRequest {}
 message ListAppsResponse {
   repeated ChatApp apps = 1;
   bool local_available = 2;
+  bool webhook_conflict = 3;
 }
 
 message ConnectTelegramRequest {
@@ -36,8 +39,16 @@ message ConnectTelegramRequest {
   // Empty allows every authenticated account on this server.
   repeated string user_ids = 2;
   bool cloud = 3;
+  bool replace_webhook = 4;
+  repeated string group_ids = 5;
 }
 
 message DisconnectAppRequest {
   string id = 1;
 }
+
+message SetLanguageRequest {
+  string locale = 1;
+}
+
+message SetLanguageResponse {}
