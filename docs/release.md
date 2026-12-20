@@ -238,8 +238,11 @@ switch as on.
 
 The in-app updater checks which permissions work before replacing the app. On the first launch of the target version,
 Harness checks again. For each lost permission it runs an app-specific `tccutil reset` and immediately asks macOS to
-prompt again. Approve the requests and restart Harness if macOS asks. This requires both versions to support the check.
-Manual replacements and package installs skip it.
+prompt again. Approve the requests and restart Harness if macOS asks.
+
+On the first launch after upgrading from an older build without a snapshot, Harness checks for saved desktop window
+settings and an enabled Computer Use switch. If both are present, it requests any missing permissions once. This can
+include a permission you previously declined. Later manual replacements and package installs skip this recovery.
 
 If a switch still looks on without working, select the app in the list, remove it with **−**, and add it again, then
 restart the app. Settings → Computer use shows what the app actually has. Everything else in the app is unaffected.

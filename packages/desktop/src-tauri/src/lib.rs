@@ -273,8 +273,8 @@ fn agent_endpoint(shell: State<'_, Shell>) -> Result<Endpoint, String> {
     Ok(endpoint)
 }
 
-/// The client's log folder: $HARNESS_HOME/logs, by default ~/.harness/logs (config.Home in packages/client).
-fn logs_dir() -> Option<PathBuf> {
+/// Match config.Home in packages/client.
+fn client_home() -> Option<PathBuf> {
     let home = match std::env::var_os("HARNESS_HOME") {
         Some(h) if !h.is_empty() => PathBuf::from(h),
         _ => {
@@ -282,7 +282,7 @@ fn logs_dir() -> Option<PathBuf> {
             PathBuf::from(user).join(".harness")
         }
     };
-    Some(home.join("logs"))
+    Some(home)
 }
 
 /// Size at which sidecar.log moves to sidecar.log.1 when the sidecar starts; SIDECAR_LOG_KEEP older files stay.
@@ -292,7 +292,8 @@ const SIDECAR_LOG_KEEP: u32 = 3;
 /// The sidecar's stdout and stderr (startup errors, panics; its log lines go to client.log beside it): appended to
 /// sidecar.log, which rotates when the sidecar starts once it has grown past SIDECAR_LOG_MAX.
 fn sidecar_output() -> std::io::Result<std::fs::File> {
-    let dir = logs_dir().ok_or_else(|| std::io::Error::other("no home folder"))?;
+    let home = client_home().ok_or_else(|| std::io::Error::other("no home folder"))?;
+    let dir = home.join("logs");
     std::fs::create_dir_all(&dir)?;
     let path = dir.join("sidecar.log");
     rotate_log(&path, SIDECAR_LOG_MAX, SIDECAR_LOG_KEEP);
@@ -431,11 +432,13 @@ pub fn run() {
         .manage(Shell::default())
         .manage(deeplink::Links::default())
         .setup(|app| {
+            let saved = ground_file(app.handle()).and_then(|f| std::fs::read_to_string(f).ok()).and_then(|s| parse_hex(&s));
             #[cfg(target_os = "macos")]
             if !cfg!(debug_assertions) {
                 let handle = app.handle().clone();
+                let previous_install = saved.is_some();
                 tauri::async_runtime::spawn_blocking(move || {
-                    if let Err(e) = permissions::on_launch(&handle) {
+                    if let Err(e) = permissions::on_launch(&handle, previous_install) {
                         eprintln!("Could not restore Computer Use permissions: {e}");
                     }
                 });
@@ -449,7 +452,6 @@ pub fn run() {
             if let Ok(Some(urls)) = app.deep_link().get_current() {
                 deeplink::receive(app.handle(), urls.into_iter().map(|u| u.to_string()));
             }
-            let saved = ground_file(app.handle()).and_then(|f| std::fs::read_to_string(f).ok()).and_then(|s| parse_hex(&s));
             for w in app.webview_windows().values() {
                 if let Some(c) = saved {
                     let _ = w.set_background_color(Some(c));

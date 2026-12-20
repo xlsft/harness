@@ -73,23 +73,53 @@ pub(crate) fn save(app: &AppHandle, version: String, grants: Grants) -> io::Resu
     )
 }
 
+// Older desktop builds persisted the window background and the device switch,
+// but never recorded individual macOS grants. Claim this fallback once, even
+// on a clean install, so enabling Computer Use later cannot trigger it.
+fn migrate(dir: &Path, previous_install: bool, home: Option<&Path>) -> io::Result<bool> {
+    fs::create_dir_all(dir)?;
+    match fs::File::create_new(dir.join("computer-permissions-migrated")) {
+        Ok(_) => {}
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Ok(false),
+        Err(e) => return Err(e),
+    }
+    if !previous_install || dir.join(FILE).try_exists()? {
+        return Ok(false);
+    }
+    let Some(home) = home else { return Ok(false) };
+    let data = match fs::read(home.join("computer-use/settings.json")) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
+        result => result?,
+    };
+    let settings: Value = serde_json::from_slice(&data)?;
+    Ok(settings["enabled"] == true)
+}
+
 fn restore(
     path: &Path,
     version: &str,
+    legacy_enabled: bool,
     check: impl FnOnce() -> io::Result<Grants>,
     mut request: impl FnMut(&'static str, &'static str) -> io::Result<()>,
 ) -> io::Result<()> {
-    let data = match fs::read(path) {
+    let grants = match fs::read(path) {
+        Ok(data) => {
+            // Consume the snapshot before prompting, even if the user declines.
+            fs::remove_file(path)?;
+            let pending: Pending = serde_json::from_slice(&data)?;
+            if pending.version != version {
+                return Ok(());
+            }
+            pending.grants
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound && legacy_enabled => Grants {
+            accessibility: true,
+            screen_recording: true,
+        },
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
-        result => result?,
+        Err(e) => return Err(e),
     };
-    // Only one launch may prompt, even if another instance starts or the user declines.
-    fs::remove_file(path)?;
-    let Pending {
-        version: target,
-        grants,
-    } = serde_json::from_slice(&data)?;
-    if target != version || !(grants.accessibility || grants.screen_recording) {
+    if !grants.accessibility && !grants.screen_recording {
         return Ok(());
     }
     let current = check()?;
@@ -115,15 +145,13 @@ fn restore(
     Ok(())
 }
 
-pub(crate) fn on_launch(app: &AppHandle) -> io::Result<()> {
-    let path = app
-        .path()
-        .app_config_dir()
-        .map_err(io::Error::other)?
-        .join(FILE);
+pub(crate) fn on_launch(app: &AppHandle, previous_install: bool) -> io::Result<()> {
+    let dir = app.path().app_config_dir().map_err(io::Error::other)?;
+    let legacy_enabled = migrate(&dir, previous_install, crate::client_home().as_deref())?;
     restore(
-        &path,
+        &dir.join(FILE),
         &app.package_info().version.to_string(),
+        legacy_enabled,
         snapshot,
         |service, permission| {
             let status = Command::new("/usr/bin/tccutil")
@@ -179,6 +207,7 @@ mod tests {
             restore(
                 &path,
                 "1.2.3-rc.1",
+                false,
                 || {
                     Ok(Grants {
                         accessibility: now.0,
@@ -192,7 +221,7 @@ mod tests {
             )
             .unwrap();
             assert_eq!(calls, expected);
-            restore(&path, "1.2.3-rc.1", || panic!(), |_, _| panic!()).unwrap();
+            restore(&path, "1.2.3-rc.1", false, || panic!(), |_, _| panic!()).unwrap();
         }
     }
 
@@ -201,6 +230,7 @@ mod tests {
         restore(
             &pending("stale", true, true),
             "1.2.3",
+            false,
             || panic!(),
             |_, _| panic!(),
         )
@@ -208,6 +238,7 @@ mod tests {
         restore(
             &pending("none", false, false),
             "1.2.3-rc.1",
+            false,
             || panic!(),
             |_, _| panic!(),
         )
@@ -220,6 +251,7 @@ mod tests {
         assert!(restore(
             &path,
             "1.2.3-rc.1",
+            false,
             || Err(io::Error::other("helper unavailable")),
             |_, _| panic!()
         )
@@ -233,6 +265,7 @@ mod tests {
         restore(
             &path,
             "1.2.3-rc.1",
+            false,
             || {
                 Ok(Grants {
                     accessibility: false,
@@ -246,5 +279,56 @@ mod tests {
         )
         .unwrap();
         assert_eq!(calls, ["Accessibility", "ScreenCapture"]);
+    }
+
+    #[test]
+    fn legacy_install_requests_only_missing_access_once() {
+        let home = std::env::temp_dir().join(format!("harness-legacy-{}", std::process::id()));
+        fs::create_dir_all(home.join("computer-use")).unwrap();
+        let settings = home.join("computer-use/settings.json");
+        fs::write(&settings, br#"{"enabled":true}"#).unwrap();
+        let dir = home.join("desktop");
+        let legacy = migrate(&dir, true, Some(&home)).unwrap();
+        let mut calls = Vec::new();
+        restore(
+            &dir.join(FILE),
+            "1.0.2",
+            legacy,
+            || {
+                Ok(Grants {
+                    accessibility: true,
+                    screen_recording: false,
+                })
+            },
+            |service, permission| {
+                calls.push((service, permission));
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(calls, [("ScreenCapture", "screen_recording")]);
+        assert!(!migrate(&dir, true, Some(&home)).unwrap());
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn legacy_fallback_skips_new_installs_snapshots_and_disabled_devices() {
+        let home = std::env::temp_dir().join(format!("harness-migration-{}", std::process::id()));
+        fs::create_dir_all(home.join("computer-use")).unwrap();
+        let settings = home.join("computer-use/settings.json");
+        fs::write(&settings, br#"{"enabled":true}"#).unwrap();
+        let fresh = home.join("fresh");
+        assert!(!migrate(&fresh, false, Some(&home)).unwrap());
+        assert!(!migrate(&fresh, true, Some(&home)).unwrap());
+        let updated = home.join("updated");
+        fs::create_dir_all(&updated).unwrap();
+        fs::write(updated.join(FILE), b"{}").unwrap();
+        assert!(!migrate(&updated, true, Some(&home)).unwrap());
+        assert!(updated.join(FILE).exists());
+        fs::write(&settings, br#"{"enabled":false}"#).unwrap();
+        assert!(!migrate(&home.join("disabled"), true, Some(&home)).unwrap());
+        fs::remove_file(settings).unwrap();
+        assert!(!migrate(&home.join("unset"), true, Some(&home)).unwrap());
+        fs::remove_dir_all(home).unwrap();
     }
 }
