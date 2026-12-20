@@ -24,10 +24,11 @@ const queues = new Map<string, { mutex: Mutex; count: number }>();
 const generating = new Map<string, { controller: AbortController; draft: number }>();
 const albums = new Map<string, Telegram.Message[]>();
 const groups = new Map<string, { text: string[]; expires: number }>();
+const feedbackBySession = new Map<string, string[]>();
 const CHAT_MAX_PENDING = 8;
 
 const methods = {
-  async message(app: Connection, bot: Bot, m: Telegram.Message, sender: string, key: string, signal: AbortSignal, callback?: string, batch = [m], replySession?: string) {
+  async message(app: Connection, bot: Bot, m: Telegram.Message, sender: string, key: string, signal: AbortSignal, callback?: string, batch = [m]) {
     const direct = m.chat.type === "private" && !m.guest_query_id;
     const target = { chat_id: m.chat.id, message_thread_id: m.message_thread_id };
     let text = m.text ?? m.caption ?? "";
@@ -154,7 +155,6 @@ const methods = {
       }
       const topic = (m.guest_query_id ? "guest:" : !direct && cmd === "/ask" ? "private:" : "") + m.chat.id + ":" + (m.message_thread_id ?? 0);
       const session = await openThread(p, link.id, topic);
-      if (replySession && replySession !== session.id) return;
       const track = (id: string) => direct ? (messageId: number) => recordReply(app.id, m.chat.id, messageId, id) : undefined;
       if (cmd === "/reset") {
         await session.reset();
@@ -233,6 +233,7 @@ const methods = {
       if (cmd === "/compact") text = "Summarize this conversation for future turns in " + locale;
       input.unshift({ type: "text", text });
       const shared = groups.get(app.id + ":" + m.chat.id + ":" + (m.message_thread_id ?? 0));
+      const feedback = feedbackBySession.get(session.id);
       const quote = [
         m.quote?.text,
         m.reply_to_message?.text,
@@ -255,9 +256,15 @@ const methods = {
           files,
           history,
           quote,
+          feedback,
           signal: cancel,
           progress: preview?.update,
         });
+        if (feedback) {
+          const remaining = feedbackBySession.get(session.id)?.slice(feedback.length);
+          if (remaining?.length) feedbackBySession.set(session.id, remaining);
+          else feedbackBySession.delete(session.id);
+        }
         sensitive = await protect(p, result.answer, slots.classifier || slots.small || slots.main, cancel);
       } finally {
         await preview?.finish(!!result);
@@ -314,22 +321,22 @@ export async function receive(app: Connection, bot: Bot, update: Telegram.Update
   if (cb) await bot.call("answerCallbackQuery", { callback_query_id: cb.id });
   const reaction = update.message_reaction;
   const from = cb?.from ?? reaction?.user ?? update.guest_message?.from ?? update.message?.from;
-  // MessageReactionUpdated omits message_thread_id. Resolve it before choosing a queue or session.
-  const reply = reaction && reaction.chat.type === "private" && from && !from.is_bot && reaction.new_reaction.length
-    ? await resolveReply(app.id, String(from.id), reaction.chat.id, reaction.message_id)
-    : undefined;
-  if (reaction && !reply) return;
-  const m = cb?.message
-    ? { ...cb.message, text: "", caption: "", from }
-    : reaction
-      ? ({
-          chat: reaction.chat,
-          message_id: reaction.message_id,
-          message_thread_id: reply?.threadId,
-          from,
-          text: describeReaction(reaction.new_reaction[0]?.emoji ?? "", String(reaction.message_id)),
-        } as Telegram.Message)
-      : (update.guest_message ?? update.message);
+  if (reaction) {
+    if (!from || from.is_bot || reaction.chat.type !== "private") return;
+    const feedback = describeReaction(reaction.new_reaction[0]?.emoji ?? "");
+    if (!feedback) return;
+    const reply = await resolveReply(app.id, String(from.id), reaction.chat.id, reaction.message_id);
+    if (reply) {
+      const key = [app.id, "reaction", reply.sessionId, reaction.message_id].join(":");
+      const receipt = await getDb().insert(schema.chatReceipt).values({ appId: app.id, key }).onConflictDoNothing().returning();
+      if (receipt.length) {
+        if (feedbackBySession.size >= 1024) feedbackBySession.delete(feedbackBySession.keys().next().value!);
+        feedbackBySession.set(reply.sessionId, [...(feedbackBySession.get(reply.sessionId) ?? []).slice(-9), feedback]);
+      }
+    }
+    return;
+  }
+  const m = cb?.message ? { ...cb.message, text: "", caption: "", from } : (update.guest_message ?? update.message);
   if (!m || !from || signal.aborted) return;
   const sender = String(from.id);
   const address = app.id + ":" + m.chat.id + ":" + (m.message_thread_id ?? 0);
@@ -390,7 +397,7 @@ export async function receive(app: Connection, bot: Bot, update: Telegram.Update
   async function process() {
     try {
       await queue.mutex.run(async () => {
-        if (!signal.aborted) await methods.message(app, bot, batch.find((item) => item.caption) ?? batch[0]!, sender, key, signal, cb?.data, batch, reply?.sessionId);
+        if (!signal.aborted) await methods.message(app, bot, batch.find((item) => item.caption) ?? batch[0]!, sender, key, signal, cb?.data, batch);
       });
     } catch {
       console.warn("[chat apps] Telegram delivery failed");

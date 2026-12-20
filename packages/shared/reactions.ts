@@ -4,13 +4,12 @@ export const CHAT_REACTIONS = {
   '🤔': 'thinking face', '😁': 'grinning face', '😢': 'crying face', '🎉': 'party popper', '🤯': 'exploding head'
 }
 
-/** Format a reaction on a particular answer as feedback to the agent.
+/** Format a reaction on an answer as feedback to the agent.
  * @param emoji Unicode reaction supplied by the client.
- * @param message Reference to the original response.
  * @returns Feedback including both a glyph and its name.
  */
-export function describeReaction(emoji: string, message: string) {
+export function describeReaction(emoji: string) {
   const key = emoji.replace(/\uFE0F/g, '')
   if (!Object.hasOwn(CHAT_REACTIONS, key)) return
-  return 'User reacted to answer ' + message + ' with ' + key + ' (' + CHAT_REACTIONS[key as keyof typeof CHAT_REACTIONS] + ').'
+  return 'User reacted with ' + key + ' (' + CHAT_REACTIONS[key as keyof typeof CHAT_REACTIONS] + ').'
 }

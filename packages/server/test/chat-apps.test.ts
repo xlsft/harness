@@ -354,10 +354,17 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
       update_id: 2,
       message_reaction: { chat: { id: 7, type: "private" }, message_id: 81, user: { id: 7 }, new_reaction: [{ emoji: "👍" }] },
     }, AbortSignal.timeout(15000));
+    expect(calls).not.toHaveBeenCalled();
+    expect(upstream.requests).toHaveLength(3);
+    await receive(app!, bot, {
+      update_id: 3,
+      message: { message_id: 82, chat: { type: "private", id: 7 }, from: { id: 7 }, message_thread_id: 33, text: "Continue" },
+    }, AbortSignal.timeout(15000));
     await vi.waitFor(() => expect(calls).toHaveBeenCalledWith("sendRichMessage", expect.objectContaining({
       chat_id: 7, message_thread_id: 33,
     })), { timeout: 15000 });
-    expect(JSON.stringify(upstream.requests[3]?.body.messages)).toContain("thumbs up");
+    expect(JSON.stringify(upstream.requests[3]?.body.system)).toContain("User reacted with 👍 (thumbs up)");
+    expect(JSON.stringify(upstream.requests[3]?.body.messages)).not.toContain("thumbs up");
     await thread.reset();
     expect(await resolveReply(app!.id, "7", 7, 81)).toBeUndefined();
   } finally {
