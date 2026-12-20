@@ -9,7 +9,7 @@ import { ServerBrandingSchema } from "../src/gen/harness/auth/v1/directory_pb.ts
 import { createSignInCard } from "../src/apps/signin.ts";
 import { Bot } from "../src/apps/telegram.ts";
 import { receive } from "../src/apps/updates.ts";
-import { openThread } from "../src/apps/session.ts";
+import { openThread, resolveReply } from "../src/apps/session.ts";
 import { config, resetConfig } from "../src/env.ts";
 import { getDb, schema } from "../src/db/index.ts";
 import { ConnectTelegramRequestSchema } from "../src/gen/harness/apps/v1/apps_pb.ts";
@@ -277,7 +277,9 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
     ).toBe(201);
     expect((await adminApi(ts.url, accessToken, "PUT", "/api/admin/slots", { main: "chat", classifier: "chat" })).status).toBe(200);
     const bot = new Bot("123:" + "a".repeat(36), true);
-    const calls = vi.spyOn(bot, "call").mockResolvedValue(true);
+    const calls = vi.spyOn(bot, "call").mockImplementation(async (method) =>
+      method === "sendRichMessage" ? { message_id: 81 } : true,
+    );
     const [app] = await getDb()
       .insert(schema.chatApp)
       .values({ id: "123", username: "HarnessBot", token: "test", cloud: true, userIds: [] })
@@ -341,6 +343,22 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
       expect(search.input_schema.properties.description.description).toContain("language of the user's latest request");
     }
     expect(upstream.requests[0]?.body.tools.map((tool: { name: string }) => tool.name)).toContain("KnowledgeSearch");
+    await vi.waitFor(async () => expect(await resolveReply(app!.id, "7", 7, 81)).toEqual({ sessionId: thread.id, threadId: 33 }));
+    expect(await resolveReply(app!.id, "7", 7, 82)).toBeUndefined();
+    expect(await resolveReply(app!.id, "8", 7, 81)).toBeUndefined();
+    upstream.enqueue({ sse: anthropicThinkingText });
+    upstream.enqueue({ sse: anthropicThinkingText });
+    calls.mockClear();
+    await receive(app!, bot, {
+      update_id: 2,
+      message_reaction: { chat: { id: 7, type: "private" }, message_id: 81, user: { id: 7 }, new_reaction: [{ emoji: "👍" }] },
+    }, AbortSignal.timeout(15000));
+    await vi.waitFor(() => expect(calls).toHaveBeenCalledWith("sendRichMessage", expect.objectContaining({
+      chat_id: 7, message_thread_id: 33,
+    })), { timeout: 15000 });
+    expect(JSON.stringify(upstream.requests[3]?.body.messages)).toContain("thumbs up");
+    await thread.reset();
+    expect(await resolveReply(app!.id, "7", 7, 81)).toBeUndefined();
   } finally {
     await ts.close();
     await upstream.stop();

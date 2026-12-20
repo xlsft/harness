@@ -8,7 +8,7 @@ import { putObject } from "../services/objects.ts";
 import { prepareMessages, runMessages } from "../services/gateway.ts";
 import { translate } from "./locale.ts";
 import type { Operation } from "./runtime.ts";
-import type { Bot } from "./telegram.ts";
+import type { Bot, Telegram } from "./telegram.ts";
 
 const CHAT_BODY_LIMIT = 3600;
 const CHAT_WIDGET_BYTES = 32768;
@@ -124,6 +124,7 @@ export async function render(
     stats?: { model: string; input: number; output: number; cost: number; duration: number };
     seq: number;
     sessionId: string;
+    onDelivered?: (messageId: number) => Promise<void>;
     voice: boolean;
     sensitive: boolean;
     private: boolean;
@@ -182,12 +183,14 @@ export async function render(
       }
       message.markdown += "\n\n" + actions(body, seq, options.voice, sensitive, options.sessionId);
     }
+    let delivered: Telegram.Message;
     try {
-      await bot.call("sendRichMessage", { ...fields, rich_message: message });
+      delivered = await bot.call<Telegram.Message>("sendRichMessage", { ...fields, rich_message: message });
     } catch (error) {
       if ((error as { upstreamStatus?: number }).upstreamStatus !== 400) throw error;
-      await bot.call("sendMessage", { ...fields, text: footer ? part + "\n\n" + footer : part });
+      delivered = await bot.call<Telegram.Message>("sendMessage", { ...fields, text: footer ? part + "\n\n" + footer : part });
     }
+    await options.onDelivered?.(delivered.message_id);
   }
   return body;
 }

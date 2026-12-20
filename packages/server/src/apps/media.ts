@@ -34,16 +34,17 @@ export const media = {
     }
     return { input, files, transcript };
   },
-  async image(p: Principal, bot: Bot, target: Record<string, unknown>, model: string, prompt: string, signal: AbortSignal) {
+  async image(p: Principal, bot: Bot, target: Record<string, unknown>, model: string, prompt: string, signal: AbortSignal, onDelivered?: (id: number) => Promise<void>) {
     const result = await generateForUser(p, { model, prompt, signal });
     for (const image of result.images) {
-      await bot.upload({ ...target, protect_content: true }, "photo", image.data, "image.png", image.mediaType);
+      const sent = await bot.upload({ ...target, protect_content: true }, "photo", image.data, "image.png", image.mediaType);
+      await onDelivered?.(sent.message_id);
     }
   },
   async voice(p: Principal) {
     return (await listSpeechProviders(p.user, "tts")).providers.find((v) => v.configured)?.id;
   },
-  async speak(p: Principal, bot: Bot, appId: string, target: Record<string, unknown>, id: string, text: string, signal: AbortSignal) {
+  async speak(p: Principal, bot: Bot, appId: string, target: Record<string, unknown>, id: string, text: string, signal: AbortSignal, onDelivered?: (id: number) => Promise<void>) {
     const providerId = await media.voice(p);
     if (!providerId) return;
     const key = appId + ":voice:" + id;
@@ -62,6 +63,7 @@ export const media = {
       throw error;
     }
     const extension = mime.includes("ogg") ? "ogg" : mime.includes("wav") ? "wav" : "mp3";
-    await bot.upload({ ...target, protect_content: true }, "voice", Buffer.concat(parts), "answer." + extension, mime);
+    const sent = await bot.upload({ ...target, protect_content: true }, "voice", Buffer.concat(parts), "answer." + extension, mime);
+    await onDelivered?.(sent.message_id);
   },
 };

@@ -118,7 +118,7 @@ export class Bot {
     for (const [key, value] of Object.entries(target))
       if (value !== undefined) form.set(key, typeof value === "object" ? JSON.stringify(value) : String(value));
     form.set(kind, new Blob([new Uint8Array(bytes)], { type: mime }), name);
-    await this.call({ photo: "sendPhoto", voice: "sendVoice", document: "sendDocument" }[kind], form);
+    return this.call<Telegram.Message>({ photo: "sendPhoto", voice: "sendVoice", document: "sendDocument" }[kind], form);
   }
 }
 

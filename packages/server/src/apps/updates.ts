@@ -17,7 +17,7 @@ import { createDraft } from "./draft.ts";
 import { protect, render, trySendWidget } from "./render.ts";
 import { createSignInCard } from "./signin.ts";
 import { runTurn, listSkills } from "./runtime.ts";
-import { openThread } from "./session.ts";
+import { openThread, recordReply, resolveReply } from "./session.ts";
 import type { Bot, Telegram } from "./telegram.ts";
 
 const queues = new Map<string, { mutex: Mutex; count: number }>();
@@ -27,7 +27,7 @@ const groups = new Map<string, { text: string[]; expires: number }>();
 const CHAT_MAX_PENDING = 8;
 
 const methods = {
-  async message(app: Connection, bot: Bot, m: Telegram.Message, sender: string, key: string, signal: AbortSignal, callback?: string, batch = [m]) {
+  async message(app: Connection, bot: Bot, m: Telegram.Message, sender: string, key: string, signal: AbortSignal, callback?: string, batch = [m], replySession?: string) {
     const direct = m.chat.type === "private" && !m.guest_query_id;
     const target = { chat_id: m.chat.id, message_thread_id: m.message_thread_id };
     let text = m.text ?? m.caption ?? "";
@@ -154,6 +154,8 @@ const methods = {
       }
       const topic = (m.guest_query_id ? "guest:" : !direct && cmd === "/ask" ? "private:" : "") + m.chat.id + ":" + (m.message_thread_id ?? 0);
       const session = await openThread(p, link.id, topic);
+      if (replySession && replySession !== session.id) return;
+      const track = (id: string) => direct ? (messageId: number) => recordReply(app.id, m.chat.id, messageId, id) : undefined;
       if (cmd === "/reset") {
         await session.reset();
         return await say(t("reset"));
@@ -177,7 +179,7 @@ const methods = {
       )
         return await say(t("denied"));
       let history = await session.read(action && ["retry", "fork", "voice"].includes(action) ? seq : undefined);
-      if (action === "voice") return await media.speak(p, bot, app.id, target, session.id + ":" + seq, String(history.at(-1)?.content), signal);
+      if (action === "voice") return await media.speak(p, bot, app.id, target, session.id + ":" + seq, String(history.at(-1)?.content), signal, track(session.id));
       if (cmd === "/new" || cmd === "/fork" || action === "fork") {
         const name = (args || t(action === "fork" || cmd === "/fork" ? "fork" : "new")).slice(0, 128);
         const created = await bot.call<{ message_thread_id: number }>("createForumTopic", { chat_id: m.chat.id, name });
@@ -221,7 +223,7 @@ const methods = {
       const draft = randomInt(1, 2147483647);
       generating.set(key, { controller, draft });
       const cancel = AbortSignal.any([signal, controller.signal]);
-      if (cmd === "/image" && slots.image && args) return await media.image(p, bot, target, slots.image, args, cancel);
+      if (cmd === "/image" && slots.image && args) return await media.image(p, bot, target, slots.image, args, cancel, track(session.id));
       const { input, files, transcript } = await media.input(p, bot, batch, cancel);
       text = [text, transcript].filter(Boolean).join("\n") || t("help");
       if (input.some((b) => b.type === "image") && !(await resolveModelForUser(model, p.user)).capabilities.images) {
@@ -280,11 +282,12 @@ const methods = {
         },
         seq: lastSeq,
         sessionId: active.id,
+        onDelivered: track(active.id),
         private: direct,
         sensitive,
         voice,
       });
-      if (voice && link.voice) await media.speak(p, bot, app.id, target, active.id + ":" + lastSeq, body, cancel);
+      if (voice && link.voice) await media.speak(p, bot, app.id, target, active.id + ":" + lastSeq, body, cancel, track(active.id));
     } catch (error) {
       if (signal.aborted) return;
       if (generating.get(key)?.controller.signal.aborted) return await say(t("stopped"));
@@ -311,12 +314,18 @@ export async function receive(app: Connection, bot: Bot, update: Telegram.Update
   if (cb) await bot.call("answerCallbackQuery", { callback_query_id: cb.id });
   const reaction = update.message_reaction;
   const from = cb?.from ?? reaction?.user ?? update.guest_message?.from ?? update.message?.from;
+  // MessageReactionUpdated omits message_thread_id. Resolve it before choosing a queue or session.
+  const reply = reaction && reaction.chat.type === "private" && from && !from.is_bot && reaction.new_reaction.length
+    ? await resolveReply(app.id, String(from.id), reaction.chat.id, reaction.message_id)
+    : undefined;
+  if (reaction && !reply) return;
   const m = cb?.message
     ? { ...cb.message, text: "", caption: "", from }
     : reaction
       ? ({
           chat: reaction.chat,
           message_id: reaction.message_id,
+          message_thread_id: reply?.threadId,
           from,
           text: describeReaction(reaction.new_reaction[0]?.emoji ?? "", String(reaction.message_id)),
         } as Telegram.Message)
@@ -381,7 +390,7 @@ export async function receive(app: Connection, bot: Bot, update: Telegram.Update
   async function process() {
     try {
       await queue.mutex.run(async () => {
-        if (!signal.aborted) await methods.message(app, bot, batch.find((item) => item.caption) ?? batch[0]!, sender, key, signal, cb?.data, batch);
+        if (!signal.aborted) await methods.message(app, bot, batch.find((item) => item.caption) ?? batch[0]!, sender, key, signal, cb?.data, batch, reply?.sessionId);
       });
     } catch {
       console.warn("[chat apps] Telegram delivery failed");

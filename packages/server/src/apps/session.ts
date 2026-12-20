@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { create } from "@bufbuild/protobuf";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "../db/index.ts";
 import type { Message } from "../gateway/types.ts";
 import { SessionInfoSchema } from "../gen/harness/agent/v1/agent_pb.ts";
@@ -9,6 +9,30 @@ import type { Principal } from "../services/devices.ts";
 import { appendSessionEvents, deleteSession, getSessionTranscript, upsertSession } from "../services/sessions.ts";
 
 const CHAT_CONTEXT_ENTRIES = 24;
+
+/** Persist only delivery identifiers so reactions can find the original private session after restart. */
+export async function recordReply(appId: string, chatId: number, messageId: number, sessionId: string) {
+  if (!messageId) return;
+  const key = [appId, "reply", chatId, messageId, sessionId].join(":");
+  await getDb().insert(schema.chatReceipt).values({ appId, key }).onConflictDoNothing();
+}
+
+/** Resolve a Telegram reaction without guessing the topic for untracked or reset conversations. */
+export async function resolveReply(appId: string, sender: string, chatId: number, messageId: number) {
+  const { syncSession: session, chatLink: link, chatReceipt: receipt } = schema;
+  const prefix = [appId, "reply", chatId, messageId, ""].join(":");
+  const [row] = await getDb()
+    .select({ id: session.id, topic: session.chatTopic })
+    .from(link)
+    .innerJoin(session, eq(session.chatLinkId, link.id))
+    .innerJoin(receipt, eq(receipt.key, sql`${prefix}::text || ${session.id}`))
+    .where(and(eq(link.appId, appId), eq(link.sender, sender), eq(link.active, true), eq(receipt.appId, appId)))
+    .limit(1);
+  if (!row?.topic?.startsWith(chatId + ":")) return;
+  const thread = Number(row.topic.split(":")[1]);
+  if (!Number.isSafeInteger(thread) || thread < 0) return;
+  return { sessionId: row.id, threadId: thread || undefined };
+}
 
 /** Open a private channel on the existing sync transcript, scoped to one verified link and topic.
  * @param p Signed-in account.
