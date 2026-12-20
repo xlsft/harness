@@ -3,9 +3,11 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { nextTick, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Menu from '~/components/transcript/Menu.vue'
+import { openExternal } from '~~/modules/platform/desktop'
 import { saveFile } from '~/lib/download'
 import { tt } from '~~/modules/locales/runtime'
 
+vi.mock('~~/modules/platform/desktop', () => ({ openExternal: vi.fn() }))
 vi.mock('~/lib/download', () => ({ saveFile: vi.fn() }))
 enableAutoUnmount(afterEach)
 afterEach(() => {
@@ -79,8 +81,8 @@ it('copies the selected range before focus changes, ignores editors and strips c
 it('copies a link from its favicon and dismisses on scroll', async () => {
   const { root, wrapper, open, clipboard } = createMenu('<a href="https://example.org/"><img data-favicon></a>')
   await open('img')
-  expect(wrapper.text()).toBe('Copy link')
-  await wrapper.get('button').trigger('click')
+  expect(wrapper.findAll('button').map(item => item.text())).toEqual(['Copy link', 'Open in external browser'])
+  await wrapper.findAll('button')[0]!.trigger('click')
   expect(clipboard.writeText).toHaveBeenCalledWith('https://example.org/')
   await flushPromises()
   await open('a')
@@ -119,4 +121,18 @@ it('reports unavailable image access without exposing the source', async () => {
   await flushPromises()
   expect(add).toHaveBeenCalledWith({ title: 'Could not save the image', color: 'error' })
   expect(saveFile).not.toHaveBeenCalled()
+})
+
+it('copies the displayed link text and only opens web destinations externally', async () => {
+  const { wrapper, open, clipboard } = createMenu('<a href="https://example.org/page"><span>Article</span></a><a href="#local">Jump</a>')
+  await open('span')
+  await wrapper.findAll('button')[1]!.trigger('click')
+  expect(clipboard.writeText).toHaveBeenCalledWith('Article')
+  await flushPromises()
+  await open('span')
+  await wrapper.findAll('button')[2]!.trigger('click')
+  expect(openExternal).toHaveBeenCalledWith('https://example.org/page')
+  await flushPromises()
+  await open('a:last-child')
+  expect(wrapper.text()).not.toContain('Open in external browser')
 })

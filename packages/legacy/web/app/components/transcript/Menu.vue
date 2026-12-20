@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { useLinkActions } from '~/composables/platform/useLinkActions'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { useImageActions } from '~/composables/transcript/useImageActions'
 import type { IconName } from '~~/modules/ui/utils/icons'
 
 const props = defineProps<{ root: HTMLElement | null, inline?: boolean }>()
 const copy = useCopyText()
+const linkActions = useLinkActions()
 const images = useImageActions()
 const state = ref<{
   point?: { x: number, y: number }
@@ -48,8 +50,8 @@ const methods = {
         { label: tt('Save image'), icon: 'download', run: () => images.save(source, name) }
       )
     }
-    const link = target.closest<HTMLAnchorElement>('a[href]')?.href
-    if (link) items.push({ label: tt('Copy link'), icon: 'link', run: () => copy(link, tt('Copied')) })
+    const link = target.closest<HTMLAnchorElement>('a[href]')
+    if (link) items.push(...linkActions(link))
     if (!image && !link && !target.closest('button')) {
       const code = target.closest('pre, code')
       if (code) {
