@@ -41,6 +41,31 @@ function createMenu(html: string) {
   return { root, wrapper, open, add, clipboard }
 }
 
+it('keeps the selection visible during menu focus and releases the highlight on dismissal', async () => {
+  const highlights = new Map<string, Set<Range>>()
+  vi.stubGlobal('CSS', { highlights })
+  vi.stubGlobal('Highlight', class extends Set<Range> {
+    constructor(range: Range) {
+      super([range])
+    }
+  })
+  const { root, wrapper, open } = createMenu('<p>one two</p>')
+  const range = document.createRange()
+  range.setStart(root.firstChild!.firstChild!, 4)
+  range.setEnd(root.firstChild!.firstChild!, 7)
+  const selection = window.getSelection()!
+  selection.addRange(range)
+  await open('p')
+  selection.removeAllRanges()
+  expect(Array.from(highlights.get('transcript-selection')!, String)).toEqual(['two'])
+  await wrapper.get('button').trigger('focus')
+  expect(selection.toString()).toBe('two')
+  root.dispatchEvent(new Event('scroll'))
+  await nextTick()
+  expect(highlights.size).toBe(0)
+  expect(selection.toString()).toBe('two')
+})
+
 it('copies the selected range before focus changes, ignores editors and strips code gutters', async () => {
   const { root, wrapper, open, clipboard } = createMenu('<p>one two</p><textarea></textarea><pre><span class="select-none">1</span>  run()</pre>')
   expect(await open('textarea')).toBe(false)

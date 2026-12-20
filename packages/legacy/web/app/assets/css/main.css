@@ -187,7 +187,8 @@
     @apply select-none;
   }
 
-  ::selection {
+  ::selection,
+  ::highlight(transcript-selection) {
     color: var(--color-on-accent);
     background: var(--color-accent);
   }

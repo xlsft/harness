@@ -9,22 +9,35 @@ const images = useImageActions()
 const state = ref<{
   point?: { x: number, y: number }
   items: { label: string, icon: IconName, run: () => Promise<unknown> }[]
+  range?: Range
   busy?: string
 }>({ items: [] })
 
 const methods = {
   close() {
     state.value.point = undefined
+    state.value.range = undefined
+  },
+  restore() {
+    const range = state.value.range
+    const selection = window.getSelection()
+    if (!range || !selection?.isCollapsed || !props.root?.contains(range.commonAncestorContainer)) return
+    selection.removeAllRanges()
+    selection.addRange(range.cloneRange())
   },
   open(event: MouseEvent) {
     const target = event.target
     if (!(target instanceof Element) || target.closest('input, textarea, [contenteditable]')) return
     const items: typeof state.value.items = []
     const selection = window.getSelection()
+    let range: Range | undefined
     if (selection?.rangeCount && !selection.isCollapsed && selection.getRangeAt(0).intersectsNode(target)
       && props.root?.contains(selection.getRangeAt(0).commonAncestorContainer)) {
       const text = selection.toString()
-      if (text) items.push({ label: tt('Copy selection'), icon: 'clipboard', run: () => copy(text, tt('Copied')) })
+      if (text) {
+        range = selection.getRangeAt(0).cloneRange()
+        items.push({ label: tt('Copy selection'), icon: 'clipboard', run: () => copy(text, tt('Copied')) })
+      }
     }
     const image = target.closest<HTMLImageElement>('img:not([data-favicon])')
     const source = image?.currentSrc || image?.src
@@ -52,7 +65,7 @@ const methods = {
     if (!items.length) return
     event.preventDefault()
     if (state.value.busy) return
-    state.value = { items, point: { x: event.clientX, y: event.clientY } }
+    state.value = { items, range, point: { x: event.clientX, y: event.clientY } }
   },
   async run(item: typeof state.value.items[number]) {
     if (state.value.busy) return
@@ -65,6 +78,16 @@ const methods = {
     }
   }
 }
+
+// WebKit can hide the native selection while the menu has keyboard focus.
+watch(() => state.value.range, (range, _, cleanup) => {
+  if (!range || !globalThis.CSS?.highlights || !globalThis.Highlight) return
+  const highlight = new Highlight(range)
+  CSS.highlights.set('transcript-selection', highlight)
+  cleanup(() => {
+    if (CSS.highlights.get('transcript-selection') === highlight) CSS.highlights.delete('transcript-selection')
+  })
+})
 
 watch(() => props.root, (root, _, cleanup) => {
   if (!root) return
@@ -93,6 +116,8 @@ watch(() => props.root, (root, _, cleanup) => {
       :key="item.label"
       :icon="state.busy === item.label ? 'loading' : item.icon"
       :disabled="!!state.busy"
+      @focus="methods.restore"
+      @mousedown.prevent
       @click="methods.run(item)"
     >
       {{ item.label }}
