@@ -515,5 +515,28 @@ export const migrations: { id: string; statements: string[] }[] = [
     "statements": [
       "ALTER TABLE \"chat_link\" ADD COLUMN \"active\" boolean DEFAULT true NOT NULL;"
     ]
+  },
+  {
+    "id": "0036_cloud_machines",
+    "statements": [
+      "UPDATE \"device\" SET \"revoked_at\" = CURRENT_TIMESTAMP\nWHERE \"kind\" IN ('host', 'host_worker', 'host_supervisor', 'host_runner', 'host_cloud')\n  AND \"revoked_at\" IS NULL;",
+      "DELETE FROM \"access_token\" WHERE \"device_id\" IN (\n  SELECT \"id\" FROM \"device\" WHERE \"kind\" IN ('host', 'host_worker', 'host_supervisor', 'host_runner', 'host_cloud')\n);",
+      "CREATE SEQUENCE \"public\".\"user_linux_name_seq\" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1;",
+      "CREATE TABLE \"cloud_binding\" (\n\t\"user_id\" text NOT NULL,\n\t\"session_id\" text NOT NULL,\n\t\"instance_id\" text NOT NULL,\n\tCONSTRAINT \"cloud_binding_user_id_session_id_pk\" PRIMARY KEY(\"user_id\",\"session_id\")\n);",
+      "CREATE TABLE \"cloud_host\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"name\" text NOT NULL,\n\t\"engine_id\" text NOT NULL,\n\t\"revision\" text NOT NULL,\n\t\"enabled\" boolean NOT NULL,\n\t\"vcpu\" integer NOT NULL,\n\t\"ram_gib\" integer NOT NULL,\n\t\"disk_gib\" integer NOT NULL,\n\t\"hardware_vcpu\" integer NOT NULL,\n\t\"hardware_ram_gib\" integer NOT NULL,\n\t\"hardware_disk_gib\" integer NOT NULL,\n\t\"online\" boolean NOT NULL\n);",
+      "CREATE TABLE \"cloud_instance\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"host_id\" text NOT NULL,\n\t\"name\" text NOT NULL,\n\t\"revision\" text NOT NULL,\n\t\"image_id\" text NOT NULL,\n\t\"operation_id\" text NOT NULL,\n\t\"state\" text NOT NULL,\n\t\"vcpu\" integer NOT NULL,\n\t\"ram_gib\" integer NOT NULL,\n\t\"disk_gib\" integer NOT NULL,\n\t\"user_ids\" jsonb NOT NULL,\n\t\"group_ids\" jsonb NOT NULL,\n\t\"software_ids\" jsonb NOT NULL,\n\t\"allow_internet\" boolean DEFAULT true NOT NULL\n);",
+      "CREATE TABLE \"cloud_operation\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"actor_id\" text NOT NULL,\n\t\"request_id\" text NOT NULL,\n\t\"fingerprint\" text NOT NULL,\n\t\"kind\" text NOT NULL,\n\t\"instance_id\" text NOT NULL,\n\t\"host_id\" text NOT NULL,\n\t\"state\" text NOT NULL,\n\t\"failure\" text NOT NULL,\n\t\"transfer\" jsonb,\n\t\"pending_edit\" jsonb,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL\n);",
+      "CREATE TABLE \"cloud_plan\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"actor_id\" text NOT NULL,\n\t\"kind\" text NOT NULL,\n\t\"request\" text NOT NULL,\n\t\"fingerprint\" text NOT NULL,\n\t\"expires_at\" timestamp with time zone NOT NULL\n);",
+      "CREATE TABLE \"cloud_registration\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"actor_id\" text NOT NULL,\n\t\"operation_id\" text NOT NULL,\n\t\"address\" text NOT NULL,\n\t\"credentials\" text NOT NULL,\n\t\"expires_at\" timestamp with time zone NOT NULL,\n\t\"host_id\" text,\n\tCONSTRAINT \"cloud_registration_operation_id_unique\" UNIQUE(\"operation_id\"),\n\tCONSTRAINT \"cloud_registration_address_unique\" UNIQUE(\"address\"),\n\tCONSTRAINT \"cloud_registration_host_id_unique\" UNIQUE(\"host_id\")\n);",
+      "ALTER TABLE \"user\" ADD COLUMN \"safe_linux_name\" text DEFAULT '' NOT NULL;",
+      "ALTER TABLE \"cloud_binding\" ADD CONSTRAINT \"cloud_binding_user_id_user_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"user\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+      "ALTER TABLE \"cloud_binding\" ADD CONSTRAINT \"cloud_binding_instance_id_cloud_instance_id_fk\" FOREIGN KEY (\"instance_id\") REFERENCES \"public\".\"cloud_instance\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+      "CREATE INDEX \"cloud_binding_instance_idx\" ON \"cloud_binding\" USING btree (\"instance_id\");",
+      "CREATE UNIQUE INDEX \"cloud_operation_actor_request_idx\" ON \"cloud_operation\" USING btree (\"actor_id\",\"request_id\");",
+      "-- All sign-in methods, including directory sync and direct SQL updates, share\n-- this mapping. Do not recycle the suffix when a Harness account is deleted:\n-- older guests can still contain files owned by that account.\nCREATE FUNCTION harness_set_linux_name() RETURNS trigger AS $$\nDECLARE\n  stem text;\n  suffix text;\nBEGIN\n  IF TG_OP = 'UPDATE' THEN\n    suffix := substring(OLD.safe_linux_name FROM '_h[0-9]+$');\n  END IF;\n  IF suffix IS NULL THEN\n    suffix := '_h' || nextval('public.user_linux_name_seq')::text;\n  END IF;\n  stem := btrim(NEW.username);\n  IF stem IS NULL OR stem COLLATE \"C\" !~ '[A-Za-z0-9_]' THEN\n    stem := split_part(NEW.email, '@', 1);\n  END IF;\n  IF stem COLLATE \"C\" !~ '[A-Za-z0-9_]' THEN\n    stem := 'user';\n  END IF;\n  stem := regexp_replace(lower(stem COLLATE \"C\"), '[^a-z0-9_-]+', '_', 'g');\n  IF stem COLLATE \"C\" !~ '^[a-z_]' THEN\n    stem := 'u_' || stem;\n  END IF;\n  NEW.safe_linux_name := left(stem, 32 - length(suffix)) || suffix;\n  RETURN NEW;\nEND;\n$$ LANGUAGE plpgsql;",
+      "CREATE TRIGGER user_linux_name BEFORE INSERT OR UPDATE OF username, email, safe_linux_name\n  ON \"user\" FOR EACH ROW EXECUTE FUNCTION harness_set_linux_name();",
+      "UPDATE \"user\" SET safe_linux_name = '';",
+      "ALTER TABLE \"user\" ADD CONSTRAINT \"user_safe_linux_name_unique\" UNIQUE(\"safe_linux_name\");"
+    ]
   }
 ];

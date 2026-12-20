@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, bigserial, boolean, customType, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, customType, doublePrecision, index, integer, jsonb, pgSequence, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 /** int8 read back as a JS number: safe up to 2^53, far beyond any version or seq we will reach. */
@@ -8,6 +8,9 @@ const int8 = (name: string) => bigint(name, { mode: "number" });
 // ---------------------------------------------------------------------------
 // Better Auth tables (core + admin plugin). JS keys must match Better Auth field names.
 // ---------------------------------------------------------------------------
+
+/** Stable numeric discriminator for Linux logins, never recycled when an account is deleted. */
+export const linuxNameSequence = pgSequence("user_linux_name_seq");
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -23,6 +26,8 @@ export const user = pgTable("user", {
   banReason: text("ban_reason"),
   banExpires: ts("ban_expires"),
   username: text("username").unique(),
+  /** The database trigger derives this from username or email for every identity provider. */
+  safeLinuxName: text("safe_linux_name").notNull().default("").unique(),
   displayUsername: text("display_username"),
 });
 
@@ -116,7 +121,7 @@ export const device = pgTable(
      * client, reuses this device instead of adding one (services/devices.ts). Null: not sent (CI, older clients). */
     fingerprint: text("fingerprint"),
     tokenHash: text("token_hash").notNull().unique(),
-    /** "" a person's machine; host | host_worker | host_supervisor | host_runner | host_cloud: always-on hosts and cloud sessions, with narrower rights (docs/design/hosts.md, decision 8). */
+    /** Only an empty kind can authenticate. Retired device rows remain for historical records. */
     kind: text("kind").notNull().default(""),
     createdAt: ts("created_at").notNull(),
     lastSeenAt: ts("last_seen_at"),
@@ -1059,7 +1064,7 @@ export const relayInbox = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// Always-on hosts (proto/harness/relay/v1/hosts.proto, docs/design/hosts.md)
+// Archived host records retained for inspection after retirement.
 // ---------------------------------------------------------------------------
 
 /** A host: what a user or an admin registered, and what its daemon last said about itself. */
@@ -1093,7 +1098,7 @@ export const agentHost = pgTable(
     diskFreeBytes: int8("disk_free_bytes").notNull().default(0),
     lastSeenAt: ts("last_seen_at"),
     createdAt: ts("created_at").notNull(),
-    /** Runners (scope cloud): the CloudRunnerConfig as JSON (docs/design/cloud-sessions.md). */
+    /** Runners (scope cloud): the CloudRunnerConfig as JSON. */
     cloudConfig: jsonb("cloud_config").notNull().default({}),
   },
   (t) => [index("agent_host_owner_idx").on(t.ownerUserId), index("agent_host_group_idx").on(t.groupId)],
@@ -1160,7 +1165,7 @@ export const hostWork = pgTable(
     expiresAt: ts("expires_at").notNull(),
     createdAt: ts("created_at").notNull(),
     updatedAt: ts("updated_at").notNull(),
-    /** Best-of-N (docs/design/hosts.md, decisions 28 to 33): the attempt this work is. */
+    /** Best-of-N: the attempt this work is. */
     attemptGroupId: text("attempt_group_id").notNull().default(""),
     attemptIndex: integer("attempt_index").notNull().default(0),
     testCommand: text("test_command").notNull().default(""),
@@ -1230,7 +1235,7 @@ export const attempt = pgTable(
 );
 
 /**
- * A cloud session: the container of one session on a runner (docs/design/cloud-sessions.md). The row outlives its
+ * A cloud session: the container of one session on a runner. The row outlives its
  * containers; host_id is the runner of the current or last one and may change when the session comes back.
  */
 export const cloudSession = pgTable(
@@ -1941,6 +1946,97 @@ export const scimIdentity = pgTable(
   },
   (t) => [index("scim_identity_external_idx").on(t.externalId)],
 );
+
+
+/** Host identity, placement ceilings and most recently reported hardware. */
+export const cloudHost = pgTable("cloud_host", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  engineId: text("engine_id").notNull(),
+  revision: text("revision").notNull(),
+  enabled: boolean("enabled").notNull(),
+  vcpu: integer("vcpu").notNull(),
+  ramGib: integer("ram_gib").notNull(),
+  diskGib: integer("disk_gib").notNull(),
+  hardwareVcpu: integer("hardware_vcpu").notNull(),
+  hardwareRamGib: integer("hardware_ram_gib").notNull(),
+  hardwareDiskGib: integer("hardware_disk_gib").notNull(),
+  online: boolean("online").notNull(),
+});
+
+/** Desired configuration and access assignments for a persistent instance. */
+export const cloudInstance = pgTable("cloud_instance", {
+  id: text("id").primaryKey(),
+  hostId: text("host_id").notNull(),
+  name: text("name").notNull(),
+  revision: text("revision").notNull(),
+  imageId: text("image_id").notNull(),
+  operationId: text("operation_id").notNull(),
+  state: text("state").notNull(),
+  vcpu: integer("vcpu").notNull(),
+  ramGib: integer("ram_gib").notNull(),
+  diskGib: integer("disk_gib").notNull(),
+  userIds: jsonb("user_ids").$type<string[]>().notNull(),
+  groupIds: jsonb("group_ids").$type<string[]>().notNull(),
+  softwareIds: jsonb("software_ids").$type<string[]>().notNull(),
+  allowInternet: boolean("allow_internet").notNull().default(true),
+});
+
+/** Local sessions may be bound before their first transcript sync. */
+export const cloudBinding = pgTable("cloud_binding", {
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  sessionId: text("session_id").notNull(),
+  instanceId: text("instance_id").notNull().references(() => cloudInstance.id, { onDelete: "cascade" }),
+}, t => [primaryKey({ columns: [t.userId, t.sessionId] }), index("cloud_binding_instance_idx").on(t.instanceId)]);
+
+/** Retain idempotency records after deleting their associated instances and hosts. */
+export const cloudOperation = pgTable(
+  "cloud_operation",
+  {
+    id: text("id").primaryKey(),
+    actorId: text("actor_id").notNull(),
+    requestId: text("request_id").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    kind: text("kind").notNull(),
+    instanceId: text("instance_id").notNull(),
+    hostId: text("host_id").notNull(),
+    state: text("state").notNull(),
+    failure: text("failure").notNull(),
+    transfer: jsonb("transfer").$type<{
+      limits: { vcpu: number; ramGib: number; diskGib: number };
+      moves: { instanceId: string; destinationHostId: string }[];
+      phase: "copy" | "rollback" | "cleanup";
+    }>(),
+    // Pending edits survive restarts while the instance reserves the larger of each resource.
+    pendingEdit: jsonb("pending_edit").$type<{
+      previous: Pick<typeof cloudInstance.$inferSelect, "vcpu" | "ramGib" | "diskGib" | "state">;
+      target: Pick<typeof cloudInstance.$inferSelect, "name" | "vcpu" | "ramGib" | "diskGib" | "userIds" | "groupIds" | "allowInternet"> & { imageId?: string; softwareIds?: string[] };
+    }>(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("cloud_operation_actor_request_idx").on(t.actorId, t.requestId)],
+);
+
+/** Expiring confirmations bound to an operator and an immutable review. */
+export const cloudPlan = pgTable("cloud_plan", {
+  id: text("id").primaryKey(),
+  actorId: text("actor_id").notNull(),
+  kind: text("kind").notNull(),
+  request: text("request").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+});
+
+/** Encrypted per-host client identity, bound at most once after the setup probe. */
+export const cloudRegistration = pgTable("cloud_registration", {
+  id: text("id").primaryKey(),
+  actorId: text("actor_id").notNull(),
+  operationId: text("operation_id").notNull().unique(),
+  address: text("address").notNull().unique(),
+  credentials: text("credentials").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  hostId: text("host_id").unique(),
+});
 
 /** Delivery receipts for idempotent Telegram actions. */
 export const chatReceipt = pgTable("chat_receipt", {
