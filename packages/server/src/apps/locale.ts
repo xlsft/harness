@@ -1,4 +1,13 @@
 const messages = {
+  returnTitle: ["Continue in Telegram", "Продолжите в Telegram", "在 Telegram 中继续"],
+  returnHint: [
+    "Confirm the connection in the bot chat. If Telegram didn’t open, use the button below.",
+    "Подтвердите подключение в чате с ботом. Если Telegram не открылся, нажмите кнопку ниже.",
+    "请在与机器人的聊天中确认连接。如果 Telegram 未打开，请点击下方按钮。",
+  ],
+  openTelegram: ["Open Telegram", "Открыть Telegram", "打开 Telegram"],
+  returnDenied: ["Access denied or link expired", "Нет доступа или ссылка устарела", "无权访问或链接已过期"],
+  returnRetry: ["Send /start to the bot to try again.", "Отправьте боту /start, чтобы попробовать снова.", "请向机器人发送 /start 重试。"],
   signInHint: [
     "Link your account to chat here.",
     "Подключите аккаунт, чтобы общаться здесь.",

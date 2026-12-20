@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { createSignInCard } from "../src/apps/signin.ts";
 import { ServerBrandingSchema } from "../src/gen/harness/auth/v1/directory_pb.ts";
 import { expect, test, vi } from "vitest";
+import { telegramReturnPage } from "../src/http/telegram-return.ts";
 import { Bot } from "../src/apps/telegram.ts";
 
 test("widget diagnostics only expose Telegram error codes", async () => {
@@ -47,4 +48,27 @@ test("sign-in artwork uses the saved theme and matching short logo in both deliv
   brand.logoDataUrl = brand.darkShortLogo;
   brand.darkShortLogo = "";
   expect((await createSignInCard(brand)).html.match(/<image /g)).toHaveLength(2);
+});
+
+test("Telegram handoff shows server logos and colors with a localized manual link", async () => {
+  const brand = create(ServerBrandingSchema, {
+    name: "A & B",
+    logoHeight: 20,
+    lightShortLogo: "data:image/png;base64,AAAA",
+    darkLongLogo: "data:image/png;base64,BBBB",
+    darkTheme: "server-test",
+    customThemes: [JSON.stringify({ id: "server-test", kind: "dark", tokens: { ground: "#123456", accent: "#00ff00" } })],
+  });
+  const response = telegramReturnPage(brand, "ru", "https://t.me/HarnessBot?start=1234");
+  const page = await response.text();
+  expect(page).toContain('lang="ru"');
+  expect(page).toContain("Открыть Telegram");
+  expect(page).toContain("A &amp; B");
+  expect(page).toContain(brand.darkLongLogo);
+  expect(page).toContain(brand.lightShortLogo);
+  expect(page).toContain("--color-ground:#123456");
+  expect(page).toContain("--color-accent:#00ff00");
+  const nonce = response.headers.get("content-security-policy")?.match(/script-src 'nonce-([^']+)'/)?.[1];
+  expect(nonce).toBeTruthy();
+  expect(page).toContain(`<script nonce="${nonce}">`);
 });

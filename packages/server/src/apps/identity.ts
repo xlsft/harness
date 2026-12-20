@@ -55,7 +55,8 @@ export const identity = {
     const app = await getDb().query.chatApp.findFirst({ where: eq(schema.chatApp.id, item.app) });
     if (!app || !(await methods.permitted(app, item.sender, p.user.id)) || !challenges.delete(id)) return;
     const code = methods.issue(app.id, item.sender, item.message, p.user.id);
-    return "https://t.me/" + app.username + "?start=" + code;
+    const account = await getDb().query.user.findFirst({ where: eq(schema.user.id, p.user.id), columns: { locale: true } });
+    return { url: "https://t.me/" + app.username + "?start=" + code, locale: account?.locale || "en" };
   },
   async finish(app: Connection, sender: string, id: string) {
     const item = challenges.get(id);

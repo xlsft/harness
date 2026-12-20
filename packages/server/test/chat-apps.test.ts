@@ -131,7 +131,14 @@ test("webhook takeover needs confirmation, binding needs the original sender and
     expect(path).toBe(button.searchParams.get("return"));
     config().publicUrl = origin;
     const response = await fetch(ts.url + path, { headers: { cookie: login.cookie } });
-    const key = (await response.text()).match(/start=([a-f0-9]+)/)?.[1]!;
+    const page = await response.text();
+    expect(page).toContain("tg://resolve?");
+    expect(page).toContain('href="https://t.me/HarnessBot?start=');
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    const expired = await fetch(ts.url + path, { headers: { cookie: login.cookie } });
+    expect(expired.status).toBe(403);
+    expect(await expired.text()).not.toContain("tg://");
+    const key = page.match(/start=([a-f0-9]+)/)?.[1]!;
     expect(key).toBeTruthy();
     expect(await identity.finish(app, "8", key)).toBeUndefined();
     expect(await identity.finish(app, "7", key)).toEqual(message);
@@ -281,7 +288,6 @@ test("an unsupported Telegram flag does not block the remaining settings or deli
     await connections.disconnect("123");
   } finally {
     await connections.stop();
-  resetConfig();
     await server.close();
   }
 });
