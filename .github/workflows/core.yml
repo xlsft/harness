@@ -5,9 +5,9 @@ on:
   workflow_call:
   push:
     branches: [main]
-    paths: ['packages/server/**', '.github/workflows/core.yml']
+    paths: ['packages/server/**', 'packages/cloudhost/**', '.github/workflows/core.yml']
   pull_request:
-    paths: ['packages/server/**', '.github/workflows/core.yml']
+    paths: ['packages/server/**', 'packages/cloudhost/**', '.github/workflows/core.yml']
 
 permissions:
   contents: read
@@ -17,6 +17,27 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+  cloudhost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/cloudhost
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: packages/cloudhost/go.mod
+          cache-dependency-path: packages/cloudhost/go.sum
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test -race ./...
+      - name: Build
+        run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/harness-cloudhost" ./cmd/cloudhost
+
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 30

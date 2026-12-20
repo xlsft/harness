@@ -1,0 +1,138 @@
+syntax = "proto3";
+
+package harness.cloudhost.v1;
+
+// Private to the Harness control plane. No user credentials, raw commands,
+// filesystem paths or arbitrary images are accepted.
+service HostService {
+  rpc SSH(stream SSHRequest) returns (stream SSHResponse);
+  rpc EnsureUser(EnsureUserRequest) returns (EnsureUserResponse);
+  // First frame identifies the guest loopback endpoint. An empty response
+  // acknowledges connection. Subsequent frames carry only TCP payload.
+  rpc Preview(stream PreviewRequest) returns (stream PreviewResponse);
+  rpc Inspect(InspectRequest) returns (InspectResponse);
+  // Idempotent. Starts or recovers an existing instance, grows its disk
+  // in place, or creates it on first use. The base image is immutable.
+  rpc Ensure(EnsureRequest) returns (EnsureResponse);
+  // A reviewed destructive operation. The same operation ID cannot erase the replacement twice.
+  rpc Reinstall(ReinstallRequest) returns (ReinstallResponse);
+  // Receivers expose a one-time pinned destination, never client-selected.
+  rpc Receive(ReceiveRequest) returns (ReceiveResponse);
+  rpc Send(SendRequest) returns (SendResponse);
+  rpc Status(StatusRequest) returns (StatusResponse);
+  // Retains the persistent volume.
+  rpc Stop(StopRequest) returns (StopResponse);
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+}
+
+message InspectRequest {}
+message InspectResponse {
+  string engine_id = 1;
+  uint32 vcpu = 2;
+  uint32 ram_gib = 3;
+  uint32 disk_free_gib = 4;
+  repeated string unavailable_reasons = 5;
+  repeated string image_ids = 6;
+  // Space available to all instances including blocks held by their disks.
+  uint32 disk_capacity_gib = 7;
+  bool supports_internet_policy = 8;
+  bool supports_podman = 9;
+  bool supports_preview = 10;
+  bool supports_ssh = 11;
+}
+
+message EnsureRequest {
+  string instance_id = 1;
+  string image_id = 2;
+  uint32 vcpu = 3;
+  uint32 ram_gib = 4;
+  uint32 disk_gib = 5;
+  // Additive recipe IDs on Ensure, the full selection on Reinstall.
+  repeated string software_ids = 6;
+  // Defaults to true on creation. Omission preserves an existing policy.
+  optional bool allow_internet = 7;
+}
+message EnsureResponse {}
+message StatusRequest {
+  string instance_id = 1;
+}
+message StatusResponse {
+  bool running = 1;
+  uint64 disk_used_bytes = 2;
+  uint32 vcpu = 3;
+  uint32 ram_gib = 4;
+  uint32 disk_gib = 5;
+  optional uint64 cpu_usage_usec = 6;
+  optional uint64 ram_bytes = 7;
+  optional bool allow_internet = 8;
+}
+message StopRequest {
+  string instance_id = 1;
+}
+message StopResponse {}
+message DeleteRequest {
+  string instance_id = 1;
+  // Rollback must only discard the destination owned by this transfer.
+  optional string transfer_id = 2;
+}
+message DeleteResponse {}
+
+message ReinstallRequest {
+  string operation_id = 1;
+  EnsureRequest target = 2;
+}
+message ReinstallResponse {}
+message ReceiveRequest {
+  string operation_id = 1;
+  EnsureRequest target = 2;
+  // Exercise SSH and the forced command without touching the guest or disk.
+  bool probe_only = 3;
+}
+message ReceiveResponse {
+  string fingerprint = 1;
+  // Single-use SSH credential. Never persist, expose to the UI or log.
+  string token = 2;
+  uint32 port = 3;
+  // A matching durable receipt replaces the credential on retries.
+  bool complete = 4;
+  repeated string addresses = 5;
+}
+message SendRequest {
+  string instance_id = 1;
+  string address = 2;
+  uint32 port = 3;
+  string fingerprint = 4;
+  // Relayed in memory from ReceiveResponse over the private HostService.
+  string token = 5;
+  bool probe_only = 6;
+}
+message SendResponse {}
+
+
+message EnsureUserRequest {
+  string instance_id = 1;
+  string user_id = 2;
+  string login = 3;
+}
+message EnsureUserResponse {}
+message PreviewRequest {
+  string instance_id = 1;
+  string user_id = 2;
+  string login = 3;
+  uint32 port = 4;
+  bytes data = 5;
+}
+message PreviewResponse {
+  bytes data = 1;
+}
+
+message SSHRequest {
+  string instance_id = 1;
+  string user_id = 2;
+  string login = 3;
+  bytes data = 4;
+}
+message SSHResponse {
+  bytes data = 1;
+  bytes host_key = 2;
+}
