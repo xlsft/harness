@@ -20,6 +20,21 @@ ARG DEBIAN_TAG=trixie-slim
 
 # ---------------------------------------------------------------------------------------------
 # core: pnpm install + nitro build -> .output (self-contained: traced node_modules included)
+# External CloudHost nodes are Linux amd64 regardless of the control plane architecture.
+FROM --platform=$BUILDPLATFORM golang:1.26.3-trixie AS cloudhost-build
+WORKDIR /src
+COPY packages/cloudhost/go.mod packages/cloudhost/go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY packages/cloudhost/ ./
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/harness-cloudhost ./cmd/cloudhost
+FROM --platform=$BUILDPLATFORM golang:1.26.3-trixie AS cloud-client-build
+WORKDIR /src
+COPY packages/client/go.mod packages/client/go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY packages/client/ ./
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/cloud-client ./cmd/harness-client
+
 FROM golang:1.26-trixie AS chat-build
 WORKDIR /src
 COPY packages/client/go.mod packages/client/go.sum ./
@@ -157,6 +172,9 @@ RUN set -eux; \
     useradd --system --uid 1000 --gid harness --home-dir /nonexistent --no-create-home \
       --shell /usr/sbin/nologin harness
 
+COPY --from=cloud-client-build /out/cloud-client /opt/harness/cloudhost/harness-client
+COPY --from=cloudhost-build /out/harness-cloudhost /opt/harness/cloudhost/harness-cloudhost
+COPY packages/cloudhost/deploy/harness-cloudhost.service /opt/harness/cloudhost/harness-cloudhost.service
 COPY --from=chat-build /harness-chat-agent /usr/local/bin/harness-chat-agent
 COPY --from=telegram-build /out/bin/telegram-bot-api /usr/local/bin/telegram-bot-api
 COPY --from=s6 /s6root/ /

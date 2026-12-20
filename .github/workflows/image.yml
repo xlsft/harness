@@ -17,6 +17,7 @@ on:
     paths:
       - 'deploy/**'
       - 'packages/server/**'
+      - 'packages/cloudhost/**'
       - 'packages/legacy/web/**'
       - '.dockerignore'
       - 'scripts/e2e/image-smoke.sh'
@@ -25,6 +26,7 @@ on:
     paths:
       - 'deploy/**'
       - 'packages/server/**'
+      - 'packages/cloudhost/**'
       - 'packages/legacy/web/**'
       - '.dockerignore'
       - 'scripts/e2e/image-smoke.sh'
