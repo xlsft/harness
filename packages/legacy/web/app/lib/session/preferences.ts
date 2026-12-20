@@ -5,7 +5,7 @@ import type { DeviceSettings, SessionTransport } from '~~/modules/rpc/runtime/ty
 
 /** @returns Local device preferences until the first client read completes in this window. */
 export function createDevicePreferenceState() {
-  const deviceSettings: DeviceSettings = { theme: '', notifications: true, imageModel: '' }
+  const deviceSettings: DeviceSettings = { allowRemoteStarts: false, theme: '', notifications: true, imageModel: '' }
   return { deviceSettings, deviceSettingsLoaded: false }
 }
 
@@ -61,6 +61,7 @@ export const devicePreferenceActions = {
       if (keys.every(key => confirmed[key] === patch[key])) return
       const snapshot = this.deviceSettings
       const fields = {
+        allowRemoteStarts: tt('Settings'),
         theme: tt('Theme'),
         notifications: tt('Notifications'),
         imageModel: tt('Image model')

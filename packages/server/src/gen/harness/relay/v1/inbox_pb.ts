@@ -6,13 +6,15 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { ListInboxRequest as ListInboxRequest$1, ListInboxResponse as ListInboxResponse$1, MarkInboxReadRequest as MarkInboxReadRequest$1, WatchInboxResponse as WatchInboxResponse$1 } from "../../agent/v1/inbox_pb";
 import { file_harness_agent_v1_inbox } from "../../agent/v1/inbox_pb";
+import type { ControlProjectRunRequest as ControlProjectRunRequest$1, ControlProjectRunResponse as ControlProjectRunResponse$1 } from "../../agent/v1/project_runs_pb";
+import { file_harness_agent_v1_project_runs } from "../../agent/v1/project_runs_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file harness/relay/v1/inbox.proto.
  */
 export const file_harness_relay_v1_inbox: GenFile = /*@__PURE__*/
-  fileDesc("ChxoYXJuZXNzL3JlbGF5L3YxL2luYm94LnByb3RvEhBoYXJuZXNzLnJlbGF5LnYxIkcKEExpc3RJbmJveFJlcXVlc3QSMwoHcmVxdWVzdBgBIAEoCzIiLmhhcm5lc3MuYWdlbnQudjEuTGlzdEluYm94UmVxdWVzdCJKChFMaXN0SW5ib3hSZXNwb25zZRI1CghyZXNwb25zZRgBIAEoCzIjLmhhcm5lc3MuYWdlbnQudjEuTGlzdEluYm94UmVzcG9uc2UiEwoRV2F0Y2hJbmJveFJlcXVlc3QiTAoSV2F0Y2hJbmJveFJlc3BvbnNlEjYKCHJlc3BvbnNlGAEgASgLMiQuaGFybmVzcy5hZ2VudC52MS5XYXRjaEluYm94UmVzcG9uc2UiTwoUTWFya0luYm94UmVhZFJlcXVlc3QSNwoHcmVxdWVzdBgBIAEoCzImLmhhcm5lc3MuYWdlbnQudjEuTWFya0luYm94UmVhZFJlcXVlc3QiFwoVTWFya0luYm94UmVhZFJlc3BvbnNlMqECCgxJbmJveFNlcnZpY2USVAoJTGlzdEluYm94EiIuaGFybmVzcy5yZWxheS52MS5MaXN0SW5ib3hSZXF1ZXN0GiMuaGFybmVzcy5yZWxheS52MS5MaXN0SW5ib3hSZXNwb25zZRJZCgpXYXRjaEluYm94EiMuaGFybmVzcy5yZWxheS52MS5XYXRjaEluYm94UmVxdWVzdBokLmhhcm5lc3MucmVsYXkudjEuV2F0Y2hJbmJveFJlc3BvbnNlMAESYAoNTWFya0luYm94UmVhZBImLmhhcm5lc3MucmVsYXkudjEuTWFya0luYm94UmVhZFJlcXVlc3QaJy5oYXJuZXNzLnJlbGF5LnYxLk1hcmtJbmJveFJlYWRSZXNwb25zZULLAQoUY29tLmhhcm5lc3MucmVsYXkudjFCCkluYm94UHJvdG9QAVpFZ2l0aHViLmNvbS94bHNmdC9oYXJuZXNzL3BhY2thZ2VzL2NsaWVudC9nZW4vaGFybmVzcy9yZWxheS92MTtyZWxheXYxogIDSFJYqgIQSGFybmVzcy5SZWxheS5WMcoCEEhhcm5lc3NcUmVsYXlcVjHiAhxIYXJuZXNzXFJlbGF5XFYxXEdQQk1ldGFkYXRh6gISSGFybmVzczo6UmVsYXk6OlYxYgZwcm90bzM", [file_harness_agent_v1_inbox]);
+  fileDesc("ChxoYXJuZXNzL3JlbGF5L3YxL2luYm94LnByb3RvEhBoYXJuZXNzLnJlbGF5LnYxIkcKEExpc3RJbmJveFJlcXVlc3QSMwoHcmVxdWVzdBgBIAEoCzIiLmhhcm5lc3MuYWdlbnQudjEuTGlzdEluYm94UmVxdWVzdCJKChFMaXN0SW5ib3hSZXNwb25zZRI1CghyZXNwb25zZRgBIAEoCzIjLmhhcm5lc3MuYWdlbnQudjEuTGlzdEluYm94UmVzcG9uc2UiEwoRV2F0Y2hJbmJveFJlcXVlc3QiTAoSV2F0Y2hJbmJveFJlc3BvbnNlEjYKCHJlc3BvbnNlGAEgASgLMiQuaGFybmVzcy5hZ2VudC52MS5XYXRjaEluYm94UmVzcG9uc2UiTwoUTWFya0luYm94UmVhZFJlcXVlc3QSNwoHcmVxdWVzdBgBIAEoCzImLmhhcm5lc3MuYWdlbnQudjEuTWFya0luYm94UmVhZFJlcXVlc3QiFwoVTWFya0luYm94UmVhZFJlc3BvbnNlIlcKGENvbnRyb2xQcm9qZWN0UnVuUmVxdWVzdBI7CgdyZXF1ZXN0GAEgASgLMiouaGFybmVzcy5hZ2VudC52MS5Db250cm9sUHJvamVjdFJ1blJlcXVlc3QiWgoZQ29udHJvbFByb2plY3RSdW5SZXNwb25zZRI9CghyZXNwb25zZRgBIAEoCzIrLmhhcm5lc3MuYWdlbnQudjEuQ29udHJvbFByb2plY3RSdW5SZXNwb25zZTKhAgoMSW5ib3hTZXJ2aWNlElQKCUxpc3RJbmJveBIiLmhhcm5lc3MucmVsYXkudjEuTGlzdEluYm94UmVxdWVzdBojLmhhcm5lc3MucmVsYXkudjEuTGlzdEluYm94UmVzcG9uc2USWQoKV2F0Y2hJbmJveBIjLmhhcm5lc3MucmVsYXkudjEuV2F0Y2hJbmJveFJlcXVlc3QaJC5oYXJuZXNzLnJlbGF5LnYxLldhdGNoSW5ib3hSZXNwb25zZTABEmAKDU1hcmtJbmJveFJlYWQSJi5oYXJuZXNzLnJlbGF5LnYxLk1hcmtJbmJveFJlYWRSZXF1ZXN0GicuaGFybmVzcy5yZWxheS52MS5NYXJrSW5ib3hSZWFkUmVzcG9uc2VCywEKFGNvbS5oYXJuZXNzLnJlbGF5LnYxQgpJbmJveFByb3RvUAFaRWdpdGh1Yi5jb20veGxzZnQvaGFybmVzcy9wYWNrYWdlcy9jbGllbnQvZ2VuL2hhcm5lc3MvcmVsYXkvdjE7cmVsYXl2MaICA0hSWKoCEEhhcm5lc3MuUmVsYXkuVjHKAhBIYXJuZXNzXFJlbGF5XFYx4gIcSGFybmVzc1xSZWxheVxWMVxHUEJNZXRhZGF0YeoCEkhhcm5lc3M6OlJlbGF5OjpWMWIGcHJvdG8z", [file_harness_agent_v1_inbox, file_harness_agent_v1_project_runs]);
 
 /**
  * @generated from message harness.relay.v1.ListInboxRequest
@@ -107,6 +109,42 @@ export type MarkInboxReadResponse = Message<"harness.relay.v1.MarkInboxReadRespo
  */
 export const MarkInboxReadResponseSchema: GenMessage<MarkInboxReadResponse> = /*@__PURE__*/
   messageDesc(file_harness_relay_v1_inbox, 5);
+
+/**
+ * RelayService.ControlProjectRun: a query command to the machine of a coordinator session (Command.project_run_control).
+ *
+ * @generated from message harness.relay.v1.ControlProjectRunRequest
+ */
+export type ControlProjectRunRequest = Message<"harness.relay.v1.ControlProjectRunRequest"> & {
+  /**
+   * @generated from field: harness.agent.v1.ControlProjectRunRequest request = 1;
+   */
+  request?: ControlProjectRunRequest$1 | undefined;
+};
+
+/**
+ * Describes the message harness.relay.v1.ControlProjectRunRequest.
+ * Use `create(ControlProjectRunRequestSchema)` to create a new message.
+ */
+export const ControlProjectRunRequestSchema: GenMessage<ControlProjectRunRequest> = /*@__PURE__*/
+  messageDesc(file_harness_relay_v1_inbox, 6);
+
+/**
+ * @generated from message harness.relay.v1.ControlProjectRunResponse
+ */
+export type ControlProjectRunResponse = Message<"harness.relay.v1.ControlProjectRunResponse"> & {
+  /**
+   * @generated from field: harness.agent.v1.ControlProjectRunResponse response = 1;
+   */
+  response?: ControlProjectRunResponse$1 | undefined;
+};
+
+/**
+ * Describes the message harness.relay.v1.ControlProjectRunResponse.
+ * Use `create(ControlProjectRunResponseSchema)` to create a new message.
+ */
+export const ControlProjectRunResponseSchema: GenMessage<ControlProjectRunResponse> = /*@__PURE__*/
+  messageDesc(file_harness_relay_v1_inbox, 7);
 
 /**
  * InboxService is served by core: the inbox of the caller, folded from the relay events of the sessions their machines

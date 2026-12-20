@@ -1,0 +1,820 @@
+syntax = "proto3";
+
+package harness.relay.v1;
+
+import "harness/agent/v1/agent.proto";
+import "harness/agent/v1/auto_fix.proto";
+import "harness/llm/v1/content.proto";
+
+// Retained for v1 compatibility. The legacy service is no longer registered.
+option deprecated = true;
+
+// Always-on hosts: `harness-client daemon` on a server or in a container, taking work while nobody's machine is awake.
+// docs/design/hosts.md has the design and the isolation model.
+//
+// HostsService is for people and is what frontends reach, through their client or the web console's cookie.
+// HostAgentService is for daemons, signed in with a host's device token, and is not proxied: it hands out credentials.
+
+service HostsService {
+  // The hosts the caller may use: their own and those of their teams. With all (roles that read users): every host, with
+  // workers and load.
+  rpc ListAgentHosts(ListAgentHostsRequest) returns (ListAgentHostsResponse);
+  // Registers a host and returns its device token, once. USER: for the caller. TEAM: admins only, needs group_id.
+  rpc CreateAgentHost(CreateAgentHostRequest) returns (CreateAgentHostResponse);
+  // Owner or admin; the capacity limits, the group and the allowed repositories of a team host are for admins.
+  rpc UpdateAgentHost(UpdateAgentHostRequest) returns (UpdateAgentHostResponse);
+  // Owner or admin. Revokes the host's devices and ends the work still queued.
+  rpc DeleteAgentHost(DeleteAgentHostRequest) returns (DeleteAgentHostResponse);
+  // Queues a new session in a repository on a host. Returns at once; the work names its session when one exists.
+  rpc StartHostWork(StartHostWorkRequest) returns (StartHostWorkResponse);
+  rpc GetHostWork(GetHostWorkRequest) returns (GetHostWorkResponse);
+  // The caller's work, newest first. With a host_id and a role that reads users: everyone's on that host, without prompts.
+  rpc ListHostWork(ListHostWorkRequest) returns (ListHostWorkResponse);
+  rpc CancelHostWork(CancelHostWorkRequest) returns (CancelHostWorkResponse);
+  // Which host takes the caller's auto-fix jobs and @mentions while their machines are away. Empty: none.
+  rpc SetAwayHost(SetAwayHostRequest) returns (SetAwayHostResponse);
+  // First caller for a schedule and due time wins (docs/design/hosts.md, decision 19).
+  rpc ClaimScheduleRun(ClaimScheduleRunRequest) returns (ClaimScheduleRunResponse);
+  // Best-of-N (decisions 28 to 33). Makes a group of attempts of one prompt: on a host, as queued work; locally, as rows the
+  // calling client fills in (LocalAttemptsService). The managed policy's limits apply here.
+  rpc StartAttempts(StartAttemptsRequest) returns (StartAttemptsResponse);
+  // The caller's own groups only; anyone else's are NOT_FOUND.
+  rpc GetAttemptGroup(GetAttemptGroupRequest) returns (GetAttemptGroupResponse);
+  rpc ListAttemptGroups(ListAttemptGroupsRequest) returns (ListAttemptGroupsResponse);
+  // What became of one attempt: its session and branch, its state, its test result. From the client or the host that runs it.
+  rpc ReportAttempt(ReportAttemptRequest) returns (ReportAttemptResponse);
+  // Marks the attempt the user keeps. Deletes nothing.
+  rpc KeepAttempt(KeepAttemptRequest) returns (KeepAttemptResponse);
+  // After the user confirmed: the attempts other than the kept one go, with their checkouts and branches. A host's attempts
+  // are cancelled or handed to their daemon (ReportAgentHostResponse.discard_work_ids). A local group's are removed by its
+  // own client (LocalAttemptsService.DiscardAttempts), which reports them: here FAILED_PRECONDITION.
+  rpc DiscardAttempts(DiscardAttemptsRequest) returns (DiscardAttemptsResponse);
+  // Cloud sessions (docs/design/cloud-sessions.md). With a host_id and a role that reads users: everyone's on that runner;
+  // otherwise the caller's own.
+  rpc ListCloudSessions(ListCloudSessionsRequest) returns (ListCloudSessionsResponse);
+  // Removes a cloud session's container now (its owner, or `hosts.write`). The next message starts it again, unless end.
+  rpc StopCloudSession(StopCloudSessionRequest) returns (StopCloudSessionResponse);
+}
+
+// Served by the client (harness-client) to its frontends, for what needs this machine: attempts in local worktrees, and the
+// removal of their worktrees and branches. Host groups go through it too, so that a frontend has one way to start one.
+service LocalAttemptsService {
+  rpc StartLocalAttempts(StartLocalAttemptsRequest) returns (StartLocalAttemptsResponse);
+  rpc DiscardLocalAttempts(DiscardLocalAttemptsRequest) returns (DiscardLocalAttemptsResponse);
+}
+
+service HostAgentService {
+  // Says what this daemon is. Creates the host on the first call of a token made by `harness-client daemon login`.
+  rpc RegisterAgentHost(RegisterAgentHostRequest) returns (RegisterAgentHostResponse);
+  // Load, every 30 s or so. Also what hands over away work (decision 16).
+  rpc ReportAgentHost(ReportAgentHostRequest) returns (ReportAgentHostResponse);
+  // Long poll: the next work of this device's user that fits the host's capacity. Empty after wait_seconds.
+  rpc ClaimHostWork(ClaimHostWorkRequest) returns (ClaimHostWorkResponse);
+  // Progress of claimed work. Renews the claim's lease.
+  rpc UpdateHostWork(UpdateHostWorkRequest) returns (UpdateHostWorkResponse);
+  // Short-lived git credentials for a repository, from the code host connection.
+  rpc IssueGitCredentials(IssueGitCredentialsRequest) returns (IssueGitCredentialsResponse);
+  // Opens a draft or ready pull request with the same identity as the credentials.
+  rpc OpenHostPullRequest(OpenHostPullRequestRequest) returns (OpenHostPullRequestResponse);
+  // Supervisor of a team host: long poll for the members that should have a worker running.
+  rpc ListWantedWorkers(ListWantedWorkersRequest) returns (ListWantedWorkersResponse);
+  // Supervisor of a team host: a fresh device token for a member's worker; the previous one stops working.
+  rpc IssueWorkerToken(IssueWorkerTokenRequest) returns (IssueWorkerTokenResponse);
+  // The laptop moving a session (decision 22): push credentials for the repository of the caller's own MOVE work while it is
+  // AWAITING_PUSH, as the target host would get them. Any device of the user; not proxied to frontends.
+  rpc IssueMoveCredentials(IssueMoveCredentialsRequest) returns (IssueMoveCredentialsResponse);
+  // The laptop pushed the branch: the MOVE work goes to the queue.
+  rpc QueueMovedWork(QueueMovedWorkRequest) returns (QueueMovedWorkResponse);
+  // Runner of cloud sessions: long poll with the list of its containers; says what to start and what to remove. Also the
+  // reconciler (docs/design/cloud-sessions.md, decision 4).
+  rpc PollCloudRunner(PollCloudRunnerRequest) returns (PollCloudRunnerResponse);
+  // Runner: a fresh device token for a cloud session's container; the previous one stops working.
+  rpc IssueCloudSessionToken(IssueCloudSessionTokenRequest) returns (IssueCloudSessionTokenResponse);
+  // Runner: what became of a container it was told to start or remove.
+  rpc UpdateCloudSession(UpdateCloudSessionRequest) returns (UpdateCloudSessionResponse);
+}
+
+enum AgentHostScope {
+  AGENT_HOST_SCOPE_UNSPECIFIED = 0;
+  // Runs the work of one user.
+  AGENT_HOST_SCOPE_USER = 1;
+  // Registered by an admin for the members of a group.
+  AGENT_HOST_SCOPE_TEAM = 2;
+  // A runner node of cloud sessions, registered by an admin for a group (or everyone): it runs each session in a container.
+  AGENT_HOST_SCOPE_CLOUD = 450;
+}
+
+enum AgentHostIsolation {
+  AGENT_HOST_ISOLATION_UNSPECIFIED = 0;
+  // All sessions run as one OS user. Fine for one person; a team host like this takes no work.
+  AGENT_HOST_ISOLATION_NONE = 1;
+  // Each member's worker runs under a Unix user of its own.
+  AGENT_HOST_ISOLATION_UID = 2;
+  // A runner: each session in a container of its own.
+  AGENT_HOST_ISOLATION_CONTAINER = 450;
+}
+
+enum HostWorkKind {
+  HOST_WORK_KIND_UNSPECIFIED = 0;
+  HOST_WORK_KIND_NEW_SESSION = 1;
+  // An auto-fix job whose session's machine is away, or an @mention of it.
+  HOST_WORK_KIND_AUTO_FIX = 2;
+  // An @mention on a pull request with no session.
+  HOST_WORK_KIND_MENTION = 3;
+  // A session the user moved here from another machine: its branch and its transcript (decisions 21 to 27).
+  HOST_WORK_KIND_MOVE = 4;
+  // One attempt of a best-of-N group.
+  HOST_WORK_KIND_ATTEMPT = 5;
+}
+
+enum HostWorkState {
+  HOST_WORK_STATE_UNSPECIFIED = 0;
+  // Waiting for the host: offline, full or busy.
+  HOST_WORK_STATE_QUEUED = 1;
+  // A daemon has it and is making the checkout.
+  HOST_WORK_STATE_CLAIMED = 2;
+  // The session exists (session_id).
+  HOST_WORK_STATE_RUNNING = 3;
+  HOST_WORK_STATE_DONE = 4;
+  HOST_WORK_STATE_FAILED = 5;
+  HOST_WORK_STATE_CANCELLED = 6;
+  HOST_WORK_STATE_EXPIRED = 7;
+  // A move whose branch the other machine is still pushing; no daemon claims it yet.
+  HOST_WORK_STATE_AWAITING_PUSH = 8;
+}
+
+// How a session's work leaves the host.
+enum HostWorkLanding {
+  // The default: a pull request.
+  HOST_WORK_LANDING_UNSPECIFIED = 0;
+  HOST_WORK_LANDING_PULL_REQUEST = 1;
+  HOST_WORK_LANDING_BRANCH = 2;
+  // Stays in the host's checkout.
+  HOST_WORK_LANDING_NONE = 3;
+}
+
+message AgentHost {
+  // ahs_...
+  string id = 1;
+  string name = 2;
+  AgentHostScope scope = 3;
+  string owner_user_id = 4;
+  string owner_name = 5;
+  // Team hosts.
+  string group_id = 6;
+  string group_name = 7;
+  bool online = 8;
+  // Takes no new work. What runs goes on.
+  bool draining = 9;
+  // Why the host can't take the caller's work right now, for the menu. Empty: it can.
+  string unavailable_reason = 10;
+  int32 max_sessions = 11;
+  // 0: no limit per user.
+  int32 max_sessions_per_user = 12;
+  int32 working_sessions = 13;
+  int32 queued_work = 14;
+  AgentHostIsolation isolation = 15;
+  // The platform of the OS sandbox on this host, "macos" or "linux", "" when it has no driver.
+  string sandbox_driver = 16;
+  string os = 17;
+  string arch = 18;
+  string client_version = 19;
+  int32 cpu_count = 20;
+  double load_average = 21;
+  int64 disk_free_bytes = 22;
+  // Team hosts: repositories the connection's own identity may be used on for members, as patterns like
+  // "github.com/acme/*". Empty: every member needs their own account connected.
+  repeated string allowed_repositories = 23;
+  // The caller's machines being away, this host takes their jobs.
+  bool away_host = 24;
+  // RFC 3339, UTC.
+  string last_seen_at = 25;
+  string created_at = 26;
+  // With ListAgentHostsRequest.all.
+  repeated AgentHostWorker workers = 27;
+  // Runners (scope CLOUD).
+  CloudRunnerConfig cloud = 450;
+  CloudRunnerStats cloud_stats = 451;
+}
+
+message AgentHostWorker {
+  string user_id = 1;
+  string user_name = 2;
+  string device_id = 3;
+  bool online = 4;
+  int32 working_sessions = 5;
+}
+
+message ListAgentHostsRequest {
+  bool all = 1;
+}
+
+message ListAgentHostsResponse {
+  repeated AgentHost hosts = 1;
+}
+
+message CreateAgentHostRequest {
+  string name = 1;
+  AgentHostScope scope = 2;
+  string group_id = 3;
+  int32 max_sessions = 4;
+  int32 max_sessions_per_user = 5;
+  repeated string allowed_repositories = 6;
+  // A runner (scope CLOUD): its configuration. Admins only.
+  CloudRunnerConfig cloud = 450;
+}
+
+message CreateAgentHostResponse {
+  AgentHost host = 1;
+  // Shown once. HARNESS_DEVICE_TOKEN for the daemon.
+  string device_token = 2;
+}
+
+message UpdateAgentHostRequest {
+  string id = 1;
+  optional string name = 2;
+  optional bool draining = 3;
+  optional int32 max_sessions = 4;
+  optional int32 max_sessions_per_user = 5;
+  optional string group_id = 6;
+  // Replaces the list when set_allowed_repositories.
+  bool set_allowed_repositories = 7;
+  repeated string allowed_repositories = 8;
+  // A runner's configuration, replaced as a whole when present. Admins only.
+  CloudRunnerConfig cloud = 450;
+}
+
+message UpdateAgentHostResponse {
+  AgentHost host = 1;
+}
+
+message DeleteAgentHostRequest {
+  string id = 1;
+}
+
+message DeleteAgentHostResponse {}
+
+message HostWork {
+  // hwk_...
+  string id = 1;
+  string host_id = 2;
+  string host_name = 3;
+  string user_id = 4;
+  HostWorkKind kind = 5;
+  HostWorkState state = 6;
+  // host/owner/name.
+  string repository_key = 7;
+  // What the new branch starts from; empty: the repository's default branch.
+  string base_ref = 8;
+  // The branch the work is on. For a job, the pull request's head branch.
+  string branch = 9;
+  HostWorkLanding landing = 10;
+  // A fresh clone rather than a worktree of the host's cache.
+  bool fresh_clone = 11;
+  // The first message. Empty in other people's listings.
+  string prompt = 12;
+  string title = 13;
+  string model = 14;
+  harness.llm.v1.Effort effort = 15;
+  harness.agent.v1.PermissionMode permission_mode = 16;
+  // A job to give the new session. Its text is external data, as in any job.
+  harness.agent.v1.AutoFixJob job = 17;
+  // The session whose transcript this continues, when the server has it.
+  string fork_session_id = 18;
+  // Set when the session exists, and when work landed.
+  string session_id = 19;
+  string pull_request_url = 20;
+  string error = 21;
+  int32 attempts = 22;
+  // RFC 3339, UTC.
+  string created_at = 23;
+  string updated_at = 24;
+  // An attempt's group and its number in it, from 0.
+  string attempt_group_id = 25;
+  int32 attempt_index = 26;
+  // Attempts: what runs in the checkout when a turn ends. Empty in other people's listings.
+  string test_command = 27;
+  // Attempts: what the session may spend; 0, no limit.
+  double budget_usd = 28;
+  // Work of a cloud session: its container's state.
+  bool cloud = 450;
+  harness.agent.v1.CloudEnvironmentState cloud_state = 451;
+  string cloud_session_id = 452;
+}
+
+message StartHostWorkRequest {
+  string host_id = 1;
+  string repository_key = 2;
+  string base_ref = 3;
+  string prompt = 4;
+  string title = 5;
+  string model = 6;
+  harness.llm.v1.Effort effort = 7;
+  // PERMISSION_MODE_BYPASS_PERMISSIONS is refused. Unspecified: the host's default, auto.
+  harness.agent.v1.PermissionMode permission_mode = 8;
+  HostWorkLanding landing = 9;
+  bool fresh_clone = 10;
+  // Retrying with the same key returns the same work.
+  string idempotency_key = 11;
+  // NEW_SESSION (unspecified) or MOVE. A move needs branch (harness/...) and fork_session_id, a session of the caller's, and
+  // starts AWAITING_PUSH.
+  HostWorkKind kind = 12;
+  string branch = 13;
+  string fork_session_id = 14;
+  // A cloud session: host_id may be empty (the server picks a runner the caller may use), or name a runner.
+  bool cloud = 450;
+  // One of the runner's images; empty: its default.
+  string image = 451;
+}
+
+message StartHostWorkResponse {
+  HostWork work = 1;
+}
+
+message GetHostWorkRequest {
+  string id = 1;
+}
+
+message GetHostWorkResponse {
+  HostWork work = 1;
+}
+
+message ListHostWorkRequest {
+  string host_id = 1;
+  int32 limit = 2;
+}
+
+message ListHostWorkResponse {
+  repeated HostWork work = 1;
+}
+
+message CancelHostWorkRequest {
+  string id = 1;
+}
+
+message CancelHostWorkResponse {
+  HostWork work = 1;
+}
+
+message SetAwayHostRequest {
+  string host_id = 1;
+}
+
+message SetAwayHostResponse {}
+
+message ClaimScheduleRunRequest {
+  string schedule_id = 1;
+  // The time it was due, RFC 3339, UTC.
+  string due_at = 2;
+}
+
+message ClaimScheduleRunResponse {
+  bool granted = 1;
+}
+
+message RegisterAgentHostRequest {
+  string name = 1;
+  AgentHostIsolation isolation = 2;
+  string sandbox_driver = 3;
+  string os = 4;
+  string arch = 5;
+  string client_version = 6;
+  int32 cpu_count = 7;
+  // The daemon's --max-sessions. 0 leaves the host's limit as it is.
+  int32 max_sessions = 8;
+}
+
+message RegisterAgentHostResponse {
+  AgentHost host = 1;
+  // This device runs members' workers and takes no work itself.
+  bool supervisor = 2;
+  // A runner's device: `harness-client runner`, which takes no work itself either.
+  bool runner = 450;
+  // A cloud session's device: `harness-client daemon --cloud` in its container, which takes only that session's work.
+  bool cloud = 451;
+  // Cloud: the policy lets this session run in bypassPermissions.
+  bool bypass_permissions_allowed = 452;
+}
+
+message ReportAgentHostRequest {
+  int32 working_sessions = 1;
+  double load_average = 2;
+  int64 disk_free_bytes = 3;
+}
+
+message ReportAgentHostResponse {
+  bool draining = 1;
+  int32 max_sessions = 2;
+  // Attempts the user discarded (decision 32): close the session, remove the checkout, delete the work's harness/ branch, then
+  // UpdateHostWork with discarded.
+  repeated string discard_work_ids = 3;
+}
+
+message ClaimHostWorkRequest {
+  // At most 25.
+  int32 wait_seconds = 1;
+}
+
+message ClaimHostWorkResponse {
+  // Absent: nothing for now.
+  HostWork work = 1;
+  // For commits on the host, the user's name and address.
+  string git_name = 2;
+  string git_email = 3;
+}
+
+message UpdateHostWorkRequest {
+  string work_id = 1;
+  // CLAIMED (a lease renewal), RUNNING, DONE or FAILED.
+  HostWorkState state = 2;
+  string session_id = 3;
+  string branch = 4;
+  string pull_request_url = 5;
+  string error = 6;
+  // The work was discarded as asked: its session, checkout and branch are gone.
+  bool discarded = 7;
+}
+
+message UpdateHostWorkResponse {
+  // Someone cancelled it: drop what's in progress.
+  bool cancelled = 1;
+}
+
+message IssueGitCredentialsRequest {
+  string repository_key = 1;
+}
+
+message IssueGitCredentialsResponse {
+  // No credentials in it.
+  string clone_url = 1;
+  string username = 2;
+  string password = 3;
+  // RFC 3339, UTC. Ask again after this.
+  string expires_at = 4;
+  // The user's own account, rather than the connection's identity.
+  bool as_user = 5;
+}
+
+message OpenHostPullRequestRequest {
+  string repository_key = 1;
+  string head_branch = 2;
+  string base_branch = 3;
+  string title = 4;
+  string body = 5;
+  bool draft = 6;
+  // Linked to the pull request when the server knows the session by then.
+  string session_id = 7;
+}
+
+message OpenHostPullRequestResponse {
+  string url = 1;
+  int64 number = 2;
+}
+
+message ListWantedWorkersRequest {
+  // At most 25.
+  int32 wait_seconds = 1;
+}
+
+message WantedWorker {
+  string user_id = 1;
+  // Stable: names the worker's home on the host.
+  string device_id = 2;
+}
+
+message ListWantedWorkersResponse {
+  repeated WantedWorker workers = 1;
+  // Workers to stop, by user: access was removed.
+  repeated string stop_user_ids = 2;
+}
+
+message IssueWorkerTokenRequest {
+  string user_id = 1;
+}
+
+message IssueWorkerTokenResponse {
+  string device_id = 1;
+  string device_token = 2;
+}
+
+message IssueMoveCredentialsRequest {
+  string work_id = 1;
+}
+
+message IssueMoveCredentialsResponse {
+  // As IssueGitCredentialsResponse.
+  IssueGitCredentialsResponse credentials = 1;
+}
+
+message QueueMovedWorkRequest {
+  string work_id = 1;
+  // The commit the branch is at now.
+  string head = 2;
+}
+
+message QueueMovedWorkResponse {
+  HostWork work = 1;
+}
+
+enum AttemptState {
+  ATTEMPT_STATE_UNSPECIFIED = 0;
+  // Not started: waiting for its place (parallelism) or its host.
+  ATTEMPT_STATE_PENDING = 1;
+  ATTEMPT_STATE_RUNNING = 2;
+  // Its turn ended; it waits for the user, like any session.
+  ATTEMPT_STATE_IDLE = 3;
+  ATTEMPT_STATE_FAILED = 4;
+  // The user discarded it; its checkout and branch are on their way out.
+  ATTEMPT_STATE_DISCARDING = 5;
+  ATTEMPT_STATE_DISCARDED = 6;
+}
+
+message Attempt {
+  // From 0.
+  int32 index = 1;
+  AttemptState state = 2;
+  // A host's attempts.
+  string work_id = 3;
+  string session_id = 4;
+  string branch = 5;
+  string error = 6;
+  // The last test result.
+  harness.agent.v1.AttemptCheck check = 7;
+  bool kept = 8;
+  // RFC 3339, UTC.
+  string updated_at = 9;
+}
+
+message AttemptGroup {
+  // atg_...
+  string id = 1;
+  string prompt = 2;
+  string title = 3;
+  // Empty: local worktrees of device_id.
+  string host_id = 4;
+  string host_name = 5;
+  string device_id = 6;
+  // Local groups: the folder the worktrees come from.
+  string cwd = 7;
+  string repository_key = 8;
+  string base_ref = 9;
+  string model = 10;
+  harness.llm.v1.Effort effort = 11;
+  harness.agent.v1.PermissionMode permission_mode = 12;
+  string test_command = 13;
+  // What applies, after the policy: how many work at once, and what one may spend (0: no limit).
+  int32 parallel = 14;
+  double budget_usd = 15;
+  // -1: none kept yet.
+  int32 kept_index = 16;
+  repeated Attempt attempts = 17;
+  // RFC 3339, UTC.
+  string created_at = 18;
+  string updated_at = 19;
+  // One optimized prompt per attempt index; legacy groups use prompt for every attempt.
+  repeated string prompts = 20;
+}
+
+message StartAttemptsRequest {
+  // Empty: local worktrees of the calling client.
+  string host_id = 1;
+  // 2 to 5, or less where the policy says so.
+  int32 count = 2;
+  string prompt = 3;
+  string title = 4;
+  // Host groups: host/owner/name. Local groups: the client fills it from cwd when it can.
+  string repository_key = 5;
+  string base_ref = 6;
+  string model = 7;
+  harness.llm.v1.Effort effort = 8;
+  // PERMISSION_MODE_BYPASS_PERMISSIONS is refused.
+  harness.agent.v1.PermissionMode permission_mode = 9;
+  string test_command = 10;
+  // The user's choices; the policy caps them. 0: the client's settings, else all at once and no budget.
+  int32 parallel = 11;
+  double budget_usd = 12;
+  // Local groups: the folder.
+  string cwd = 13;
+  string idempotency_key = 14;
+  // Optional optimized variants, exactly count entries. Empty: repeat prompt.
+  repeated string prompts = 15;
+}
+
+message StartAttemptsResponse {
+  AttemptGroup group = 1;
+}
+
+message GetAttemptGroupRequest {
+  string id = 1;
+}
+
+message GetAttemptGroupResponse {
+  AttemptGroup group = 1;
+}
+
+message ListAttemptGroupsRequest {
+  int32 limit = 1;
+}
+
+message ListAttemptGroupsResponse {
+  // Newest first.
+  repeated AttemptGroup groups = 1;
+}
+
+message ReportAttemptRequest {
+  string group_id = 1;
+  int32 index = 2;
+  // UNSPECIFIED leaves it.
+  AttemptState state = 3;
+  string session_id = 4;
+  string branch = 5;
+  string error = 6;
+  harness.agent.v1.AttemptCheck check = 7;
+}
+
+message ReportAttemptResponse {}
+
+message KeepAttemptRequest {
+  string group_id = 1;
+  int32 index = 2;
+}
+
+message KeepAttemptResponse {
+  AttemptGroup group = 1;
+}
+
+message DiscardAttemptsRequest {
+  string group_id = 1;
+}
+
+message DiscardAttemptsResponse {
+  AttemptGroup group = 1;
+}
+
+message StartLocalAttemptsRequest {
+  StartAttemptsRequest request = 1;
+}
+
+message StartLocalAttemptsResponse {
+  AttemptGroup group = 1;
+}
+
+message DiscardLocalAttemptsRequest {
+  string group_id = 1;
+}
+
+message DiscardLocalAttemptsResponse {
+  AttemptGroup group = 1;
+}
+
+// ---- Cloud sessions (docs/design/cloud-sessions.md) ----
+
+// What a runner does with its containers. Zero values take the defaults named.
+message CloudRunnerConfig {
+  // The default image, e.g. "ghcr.io/acme/harness-agent:1". Empty: "harness-agent".
+  string image = 1;
+  // Other images a session may ask for (StartHostWorkRequest.image).
+  repeated string allowed_images = 2;
+  // The engine's runtime: "" (its default, runc) or "runsc" (gVisor).
+  string runtime = 3;
+  // Per container. Defaults: 2 CPUs, 4 GiB, 20 GiB of disk, 1024 processes.
+  int32 cpu_millis = 4;
+  int64 memory_bytes = 5;
+  int64 disk_bytes = 6;
+  int32 pids = 7;
+  // Defaults: an hour idle, a day in all.
+  int32 idle_timeout_seconds = 8;
+  int32 max_lifetime_seconds = 9;
+  // Per cache scope. Default 10 GiB.
+  int64 cache_max_bytes = 10;
+  // "user" (the default): caches shared by one user's sessions. "runner": by everyone's on this runner.
+  string cache_scope = 11;
+  // The engine enforces disk_bytes on the writable layer (overlay2 on xfs with pquota, btrfs, zfs). Otherwise the runner
+  // measures it and removes a container that is over.
+  bool storage_opt_size = 12;
+}
+
+message CloudRunnerStats {
+  int32 starting = 1;
+  int32 running = 2;
+  int32 idle = 3;
+  // Over the last 24 hours.
+  int32 removed = 4;
+  int32 failed = 5;
+}
+
+message CloudSession {
+  // cls_...
+  string id = 1;
+  string host_id = 2;
+  string host_name = 3;
+  string user_id = 4;
+  string user_name = 5;
+  string work_id = 6;
+  string session_id = 7;
+  harness.agent.v1.CloudEnvironmentState state = 8;
+  string container_id = 9;
+  string image = 10;
+  string repository_key = 11;
+  string error = 12;
+  // The writable layer, as the runner last measured it; 0 unknown.
+  int64 disk_bytes = 13;
+  // How many containers it has had.
+  int32 starts = 14;
+  // RFC 3339, UTC.
+  string started_at = 15;
+  string last_active_at = 16;
+  string created_at = 17;
+  string updated_at = 18;
+}
+
+message ListCloudSessionsRequest {
+  string host_id = 1;
+  int32 limit = 2;
+}
+
+message ListCloudSessionsResponse {
+  repeated CloudSession sessions = 1;
+}
+
+message StopCloudSessionRequest {
+  string id = 1;
+  // It never starts again: its work is done.
+  bool end = 2;
+}
+
+message StopCloudSessionResponse {
+  CloudSession session = 1;
+}
+
+// A container of the runner, as the engine lists it by label.
+message CloudContainer {
+  string cloud_session_id = 1;
+  string container_id = 2;
+  bool running = 3;
+  // RFC 3339, UTC.
+  string created_at = 4;
+  // The writable layer when the runner measured it this time; 0 not measured.
+  int64 disk_bytes = 5;
+}
+
+message PollCloudRunnerRequest {
+  // At most 25.
+  int32 wait_seconds = 1;
+  // All of the runner's containers.
+  repeated CloudContainer containers = 2;
+  // Cloud sessions whose containers the runner is creating right now.
+  repeated string creating = 3;
+}
+
+// A container to create.
+message CloudContainerSpec {
+  string cloud_session_id = 1;
+  string image = 2;
+  // Names the cache directories of this session (decision 15): a hash of the user, or "runner".
+  string cache_key = 3;
+}
+
+message CloudContainerRemoval {
+  string cloud_session_id = 1;
+  string container_id = 2;
+  string reason = 3;
+}
+
+// What the egress proxy lets one session's container reach.
+message CloudEgress {
+  string cloud_session_id = 1;
+  repeated string allow = 2;
+}
+
+message PollCloudRunnerResponse {
+  CloudRunnerConfig config = 1;
+  repeated CloudContainerSpec start = 2;
+  repeated CloudContainerRemoval remove = 3;
+  // For every session the runner should have a container of.
+  repeated CloudEgress egress = 4;
+  // Containers at once.
+  int32 max_sessions = 5;
+}
+
+message IssueCloudSessionTokenRequest {
+  string cloud_session_id = 1;
+}
+
+message IssueCloudSessionTokenResponse {
+  string device_id = 1;
+  string device_token = 2;
+}
+
+message UpdateCloudSessionRequest {
+  string cloud_session_id = 1;
+  // STARTING with container_id: created and started. FAILED: could not. REMOVED: gone.
+  harness.agent.v1.CloudEnvironmentState state = 2;
+  string container_id = 3;
+  string error = 4;
+}
+
+message UpdateCloudSessionResponse {
+  // The session is no longer wanted: remove its container.
+  bool remove = 1;
+}

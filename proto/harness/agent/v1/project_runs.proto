@@ -61,8 +61,7 @@ message ProjectTarget {
   // "worktree" (a new git worktree of the coordinator's repository) or "here" (the coordinator's folder).
   string id = 1;
   string label = 2;
-  reserved 3;
-  reserved "remote";
+  bool remote = 3 [deprecated = true];
   bool available = 4;
   // Why it is not available.
   string reason = 5;
@@ -80,8 +79,7 @@ message ProjectWorker {
   string target = 6;
   string device_id = 7;
   string device_name = 8;
-  reserved 9;
-  reserved "remote";
+  bool remote = 9 [deprecated = true];
   // Set for a worker in a worktree.
   string branch = 10;
   string worktree_path = 11;
@@ -175,8 +173,8 @@ message ControlProjectRunRequest {
   Action action = 2;
   // Replaces the limits (with any action).
   optional ProjectRunLimits limits = 3;
-  reserved 4;
-  reserved "session_id";
+  // The coordinator session; set for the relay route.
+  string session_id = 4 [deprecated = true];
 }
 
 message ControlProjectRunResponse {

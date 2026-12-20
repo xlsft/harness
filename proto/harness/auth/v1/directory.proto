@@ -85,8 +85,7 @@ message Group {
 message GroupUsage {
   bool has_quota = 1;
   repeated GroupUsageItem projects = 2;
-  reserved 3;
-  reserved "hosts";
+  repeated GroupUsageItem hosts = 3 [deprecated = true];
 }
 
 message GroupUsageItem {

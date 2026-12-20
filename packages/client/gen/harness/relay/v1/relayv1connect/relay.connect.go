@@ -126,6 +126,12 @@ const (
 	// RelayServiceGetSessionFileDiffProcedure is the fully-qualified name of the RelayService's
 	// GetSessionFileDiff RPC.
 	RelayServiceGetSessionFileDiffProcedure = "/harness.relay.v1.RelayService/GetSessionFileDiff"
+	// RelayServiceSpawnSessionProcedure is the fully-qualified name of the RelayService's SpawnSession
+	// RPC.
+	RelayServiceSpawnSessionProcedure = "/harness.relay.v1.RelayService/SpawnSession"
+	// RelayServiceListHostFoldersProcedure is the fully-qualified name of the RelayService's
+	// ListHostFolders RPC.
+	RelayServiceListHostFoldersProcedure = "/harness.relay.v1.RelayService/ListHostFolders"
 	// RelayServiceRequestTunnelProcedure is the fully-qualified name of the RelayService's
 	// RequestTunnel RPC.
 	RelayServiceRequestTunnelProcedure = "/harness.relay.v1.RelayService/RequestTunnel"
@@ -153,6 +159,9 @@ const (
 	// RelayServiceStopWorkflowProcedure is the fully-qualified name of the RelayService's StopWorkflow
 	// RPC.
 	RelayServiceStopWorkflowProcedure = "/harness.relay.v1.RelayService/StopWorkflow"
+	// RelayServiceControlProjectRunProcedure is the fully-qualified name of the RelayService's
+	// ControlProjectRun RPC.
+	RelayServiceControlProjectRunProcedure = "/harness.relay.v1.RelayService/ControlProjectRun"
 )
 
 // RelayServiceClient is a client for the harness.relay.v1.RelayService service.
@@ -218,6 +227,18 @@ type RelayServiceClient interface {
 	// The Changes pane of a session of another machine: what is on its disk.
 	GetSessionDiff(context.Context, *connect.Request[v1.GetSessionDiffRequest]) (*connect.Response[v1.GetSessionDiffResponse], error)
 	GetSessionFileDiff(context.Context, *connect.Request[v1.GetSessionFileDiffRequest]) (*connect.Response[v1.GetSessionFileDiffResponse], error)
+	// "New session on machine X in folder Y" (a remote start, docs/design/chat.md). To daemon hosts under their allowed
+	// roots, and to hosts that take remote starts in one of their recent folders (checked by the host). The server checks
+	// what it can (roots, the host's switch, the managed policy) and audits every attempt. Held until the host acks with
+	// the created session (max ~30 s).
+	//
+	// Deprecated: do not use.
+	SpawnSession(context.Context, *connect.Request[v1.SpawnSessionRequest]) (*connect.Response[v1.SpawnSessionResponse], error)
+	// The recent folders of a host that takes remote starts, asked live (a query command, max ~10 s): where a remote start
+	// may run. FAILED_PRECONDITION when the host does not take remote starts, UNAVAILABLE when it is offline or slow.
+	//
+	// Deprecated: do not use.
+	ListHostFolders(context.Context, *connect.Request[v1.ListHostFoldersRequest]) (*connect.Response[v1.ListHostFoldersResponse], error)
 	// Tunnels from the viewer's side.
 	// Asks a host to open a tunnel (preview port or PTY); held until the host registered it (max ~10 s).
 	RequestTunnel(context.Context, *connect.Request[v1.RequestTunnelRequest]) (*connect.Response[v1.RequestTunnelResponse], error)
@@ -241,6 +262,11 @@ type RelayServiceClient interface {
 	ResolveSessionProposal(context.Context, *connect.Request[v1.ResolveSessionProposalRequest]) (*connect.Response[v1.ResolveSessionProposalResponse], error)
 	// Stops a run of the Workflow tool on the machine running the session: a query command like StopSubagent.
 	StopWorkflow(context.Context, *connect.Request[v1.StopWorkflowRequest]) (*connect.Response[v1.StopWorkflowResponse], error)
+	// Pauses, resumes, stops or limits a project run on the machine of its coordinator session (inbox.proto): a query
+	// command like StopWorkflow, routed by the request's session_id.
+	//
+	// Deprecated: do not use.
+	ControlProjectRun(context.Context, *connect.Request[v1.ControlProjectRunRequest]) (*connect.Response[v1.ControlProjectRunResponse], error)
 }
 
 // NewRelayServiceClient constructs a client for the harness.relay.v1.RelayService service. By
@@ -458,6 +484,18 @@ func NewRelayServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(relayServiceMethods.ByName("GetSessionFileDiff")),
 			connect.WithClientOptions(opts...),
 		),
+		spawnSession: connect.NewClient[v1.SpawnSessionRequest, v1.SpawnSessionResponse](
+			httpClient,
+			baseURL+RelayServiceSpawnSessionProcedure,
+			connect.WithSchema(relayServiceMethods.ByName("SpawnSession")),
+			connect.WithClientOptions(opts...),
+		),
+		listHostFolders: connect.NewClient[v1.ListHostFoldersRequest, v1.ListHostFoldersResponse](
+			httpClient,
+			baseURL+RelayServiceListHostFoldersProcedure,
+			connect.WithSchema(relayServiceMethods.ByName("ListHostFolders")),
+			connect.WithClientOptions(opts...),
+		),
 		requestTunnel: connect.NewClient[v1.RequestTunnelRequest, v1.RequestTunnelResponse](
 			httpClient,
 			baseURL+RelayServiceRequestTunnelProcedure,
@@ -512,6 +550,12 @@ func NewRelayServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(relayServiceMethods.ByName("StopWorkflow")),
 			connect.WithClientOptions(opts...),
 		),
+		controlProjectRun: connect.NewClient[v1.ControlProjectRunRequest, v1.ControlProjectRunResponse](
+			httpClient,
+			baseURL+RelayServiceControlProjectRunProcedure,
+			connect.WithSchema(relayServiceMethods.ByName("ControlProjectRun")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -551,6 +595,8 @@ type relayServiceClient struct {
 	listSlashCommands      *connect.Client[v1.ListSlashCommandsRequest, v1.ListSlashCommandsResponse]
 	getSessionDiff         *connect.Client[v1.GetSessionDiffRequest, v1.GetSessionDiffResponse]
 	getSessionFileDiff     *connect.Client[v1.GetSessionFileDiffRequest, v1.GetSessionFileDiffResponse]
+	spawnSession           *connect.Client[v1.SpawnSessionRequest, v1.SpawnSessionResponse]
+	listHostFolders        *connect.Client[v1.ListHostFoldersRequest, v1.ListHostFoldersResponse]
 	requestTunnel          *connect.Client[v1.RequestTunnelRequest, v1.RequestTunnelResponse]
 	listTunnels            *connect.Client[v1.ListTunnelsRequest, v1.ListTunnelsResponse]
 	authorizeTunnel        *connect.Client[v1.AuthorizeTunnelRequest, v1.AuthorizeTunnelResponse]
@@ -560,6 +606,7 @@ type relayServiceClient struct {
 	sendSessionNote        *connect.Client[v1.SendSessionNoteRequest, v1.SendSessionNoteResponse]
 	resolveSessionProposal *connect.Client[v1.ResolveSessionProposalRequest, v1.ResolveSessionProposalResponse]
 	stopWorkflow           *connect.Client[v1.StopWorkflowRequest, v1.StopWorkflowResponse]
+	controlProjectRun      *connect.Client[v1.ControlProjectRunRequest, v1.ControlProjectRunResponse]
 }
 
 // RegisterHost calls harness.relay.v1.RelayService.RegisterHost.
@@ -732,6 +779,20 @@ func (c *relayServiceClient) GetSessionFileDiff(ctx context.Context, req *connec
 	return c.getSessionFileDiff.CallUnary(ctx, req)
 }
 
+// SpawnSession calls harness.relay.v1.RelayService.SpawnSession.
+//
+// Deprecated: do not use.
+func (c *relayServiceClient) SpawnSession(ctx context.Context, req *connect.Request[v1.SpawnSessionRequest]) (*connect.Response[v1.SpawnSessionResponse], error) {
+	return c.spawnSession.CallUnary(ctx, req)
+}
+
+// ListHostFolders calls harness.relay.v1.RelayService.ListHostFolders.
+//
+// Deprecated: do not use.
+func (c *relayServiceClient) ListHostFolders(ctx context.Context, req *connect.Request[v1.ListHostFoldersRequest]) (*connect.Response[v1.ListHostFoldersResponse], error) {
+	return c.listHostFolders.CallUnary(ctx, req)
+}
+
 // RequestTunnel calls harness.relay.v1.RelayService.RequestTunnel.
 func (c *relayServiceClient) RequestTunnel(ctx context.Context, req *connect.Request[v1.RequestTunnelRequest]) (*connect.Response[v1.RequestTunnelResponse], error) {
 	return c.requestTunnel.CallUnary(ctx, req)
@@ -775,6 +836,13 @@ func (c *relayServiceClient) ResolveSessionProposal(ctx context.Context, req *co
 // StopWorkflow calls harness.relay.v1.RelayService.StopWorkflow.
 func (c *relayServiceClient) StopWorkflow(ctx context.Context, req *connect.Request[v1.StopWorkflowRequest]) (*connect.Response[v1.StopWorkflowResponse], error) {
 	return c.stopWorkflow.CallUnary(ctx, req)
+}
+
+// ControlProjectRun calls harness.relay.v1.RelayService.ControlProjectRun.
+//
+// Deprecated: do not use.
+func (c *relayServiceClient) ControlProjectRun(ctx context.Context, req *connect.Request[v1.ControlProjectRunRequest]) (*connect.Response[v1.ControlProjectRunResponse], error) {
+	return c.controlProjectRun.CallUnary(ctx, req)
 }
 
 // RelayServiceHandler is an implementation of the harness.relay.v1.RelayService service.
@@ -840,6 +908,18 @@ type RelayServiceHandler interface {
 	// The Changes pane of a session of another machine: what is on its disk.
 	GetSessionDiff(context.Context, *connect.Request[v1.GetSessionDiffRequest]) (*connect.Response[v1.GetSessionDiffResponse], error)
 	GetSessionFileDiff(context.Context, *connect.Request[v1.GetSessionFileDiffRequest]) (*connect.Response[v1.GetSessionFileDiffResponse], error)
+	// "New session on machine X in folder Y" (a remote start, docs/design/chat.md). To daemon hosts under their allowed
+	// roots, and to hosts that take remote starts in one of their recent folders (checked by the host). The server checks
+	// what it can (roots, the host's switch, the managed policy) and audits every attempt. Held until the host acks with
+	// the created session (max ~30 s).
+	//
+	// Deprecated: do not use.
+	SpawnSession(context.Context, *connect.Request[v1.SpawnSessionRequest]) (*connect.Response[v1.SpawnSessionResponse], error)
+	// The recent folders of a host that takes remote starts, asked live (a query command, max ~10 s): where a remote start
+	// may run. FAILED_PRECONDITION when the host does not take remote starts, UNAVAILABLE when it is offline or slow.
+	//
+	// Deprecated: do not use.
+	ListHostFolders(context.Context, *connect.Request[v1.ListHostFoldersRequest]) (*connect.Response[v1.ListHostFoldersResponse], error)
 	// Tunnels from the viewer's side.
 	// Asks a host to open a tunnel (preview port or PTY); held until the host registered it (max ~10 s).
 	RequestTunnel(context.Context, *connect.Request[v1.RequestTunnelRequest]) (*connect.Response[v1.RequestTunnelResponse], error)
@@ -863,6 +943,11 @@ type RelayServiceHandler interface {
 	ResolveSessionProposal(context.Context, *connect.Request[v1.ResolveSessionProposalRequest]) (*connect.Response[v1.ResolveSessionProposalResponse], error)
 	// Stops a run of the Workflow tool on the machine running the session: a query command like StopSubagent.
 	StopWorkflow(context.Context, *connect.Request[v1.StopWorkflowRequest]) (*connect.Response[v1.StopWorkflowResponse], error)
+	// Pauses, resumes, stops or limits a project run on the machine of its coordinator session (inbox.proto): a query
+	// command like StopWorkflow, routed by the request's session_id.
+	//
+	// Deprecated: do not use.
+	ControlProjectRun(context.Context, *connect.Request[v1.ControlProjectRunRequest]) (*connect.Response[v1.ControlProjectRunResponse], error)
 }
 
 // NewRelayServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1076,6 +1161,18 @@ func NewRelayServiceHandler(svc RelayServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(relayServiceMethods.ByName("GetSessionFileDiff")),
 		connect.WithHandlerOptions(opts...),
 	)
+	relayServiceSpawnSessionHandler := connect.NewUnaryHandler(
+		RelayServiceSpawnSessionProcedure,
+		svc.SpawnSession,
+		connect.WithSchema(relayServiceMethods.ByName("SpawnSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	relayServiceListHostFoldersHandler := connect.NewUnaryHandler(
+		RelayServiceListHostFoldersProcedure,
+		svc.ListHostFolders,
+		connect.WithSchema(relayServiceMethods.ByName("ListHostFolders")),
+		connect.WithHandlerOptions(opts...),
+	)
 	relayServiceRequestTunnelHandler := connect.NewUnaryHandler(
 		RelayServiceRequestTunnelProcedure,
 		svc.RequestTunnel,
@@ -1128,6 +1225,12 @@ func NewRelayServiceHandler(svc RelayServiceHandler, opts ...connect.HandlerOpti
 		RelayServiceStopWorkflowProcedure,
 		svc.StopWorkflow,
 		connect.WithSchema(relayServiceMethods.ByName("StopWorkflow")),
+		connect.WithHandlerOptions(opts...),
+	)
+	relayServiceControlProjectRunHandler := connect.NewUnaryHandler(
+		RelayServiceControlProjectRunProcedure,
+		svc.ControlProjectRun,
+		connect.WithSchema(relayServiceMethods.ByName("ControlProjectRun")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/harness.relay.v1.RelayService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1200,6 +1303,10 @@ func NewRelayServiceHandler(svc RelayServiceHandler, opts ...connect.HandlerOpti
 			relayServiceGetSessionDiffHandler.ServeHTTP(w, r)
 		case RelayServiceGetSessionFileDiffProcedure:
 			relayServiceGetSessionFileDiffHandler.ServeHTTP(w, r)
+		case RelayServiceSpawnSessionProcedure:
+			relayServiceSpawnSessionHandler.ServeHTTP(w, r)
+		case RelayServiceListHostFoldersProcedure:
+			relayServiceListHostFoldersHandler.ServeHTTP(w, r)
 		case RelayServiceRequestTunnelProcedure:
 			relayServiceRequestTunnelHandler.ServeHTTP(w, r)
 		case RelayServiceListTunnelsProcedure:
@@ -1218,6 +1325,8 @@ func NewRelayServiceHandler(svc RelayServiceHandler, opts ...connect.HandlerOpti
 			relayServiceResolveSessionProposalHandler.ServeHTTP(w, r)
 		case RelayServiceStopWorkflowProcedure:
 			relayServiceStopWorkflowHandler.ServeHTTP(w, r)
+		case RelayServiceControlProjectRunProcedure:
+			relayServiceControlProjectRunHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1363,6 +1472,14 @@ func (UnimplementedRelayServiceHandler) GetSessionFileDiff(context.Context, *con
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.relay.v1.RelayService.GetSessionFileDiff is not implemented"))
 }
 
+func (UnimplementedRelayServiceHandler) SpawnSession(context.Context, *connect.Request[v1.SpawnSessionRequest]) (*connect.Response[v1.SpawnSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.relay.v1.RelayService.SpawnSession is not implemented"))
+}
+
+func (UnimplementedRelayServiceHandler) ListHostFolders(context.Context, *connect.Request[v1.ListHostFoldersRequest]) (*connect.Response[v1.ListHostFoldersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.relay.v1.RelayService.ListHostFolders is not implemented"))
+}
+
 func (UnimplementedRelayServiceHandler) RequestTunnel(context.Context, *connect.Request[v1.RequestTunnelRequest]) (*connect.Response[v1.RequestTunnelResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.relay.v1.RelayService.RequestTunnel is not implemented"))
 }
@@ -1397,4 +1514,8 @@ func (UnimplementedRelayServiceHandler) ResolveSessionProposal(context.Context, 
 
 func (UnimplementedRelayServiceHandler) StopWorkflow(context.Context, *connect.Request[v1.StopWorkflowRequest]) (*connect.Response[v1.StopWorkflowResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.relay.v1.RelayService.StopWorkflow is not implemented"))
+}
+
+func (UnimplementedRelayServiceHandler) ControlProjectRun(context.Context, *connect.Request[v1.ControlProjectRunRequest]) (*connect.Response[v1.ControlProjectRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.relay.v1.RelayService.ControlProjectRun is not implemented"))
 }

@@ -259,7 +259,7 @@ export class MockTransport implements SessionTransport {
   private messageTokens = new Map<string, number>()
   private preferences: UserPreferences = { autoMemoryEnabled: true, compactIdleSessions: true, contribution: true, autoCompactPct: 95, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox: { enabled: true, allowedWritePaths: [], allowedHosts: [], allowLocalhost: true, autoAllowBash: false, outsideWithoutPrompt: false }, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, imageModel: '' }
   private hookTrusted = false
-  private deviceSettings: DeviceSettings = { theme: '', notifications: true, imageModel: '' }
+  private deviceSettings: DeviceSettings = { allowRemoteStarts: false, theme: '', notifications: true, imageModel: '' }
   private tick: number
   private now: () => number
 

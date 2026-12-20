@@ -317,6 +317,14 @@ service AgentService {
   // FAILED_PRECONDITION for a session of another machine.
   rpc GetSessionDiff(GetSessionDiffRequest) returns (GetSessionDiffResponse);
 
+  // Kept for v1 clients. Session moves are no longer supported.
+  rpc CheckSessionMove(CheckSessionMoveRequest) returns (CheckSessionMoveResponse) {
+    option deprecated = true;
+  }
+  rpc MoveSession(MoveSessionRequest) returns (MoveSessionResponse) {
+    option deprecated = true;
+  }
+
   // Compare worktrees created by /bestof on this client.
   rpc WatchAttemptGroup(GetAttemptGroupRequest) returns (stream AttemptGroup);
   rpc KeepAttempt(KeepAttemptRequest) returns (KeepAttemptResponse);
@@ -527,6 +535,23 @@ enum PermissionMode {
   PERMISSION_MODE_AUTO = 6;
 }
 
+// The container of a cloud session (docs/design/cloud-sessions.md).
+enum CloudEnvironmentState {
+  CLOUD_ENVIRONMENT_STATE_UNSPECIFIED = 0;
+  // Wanted: a runner is creating its container, or will when it has room.
+  CLOUD_ENVIRONMENT_STATE_STARTING = 1;
+  // The container is up and a turn is running.
+  CLOUD_ENVIRONMENT_STATE_RUNNING = 2;
+  // The container is up and nothing runs; it is removed after the idle timeout.
+  CLOUD_ENVIRONMENT_STATE_IDLE = 3;
+  // No container: the next message starts one.
+  CLOUD_ENVIRONMENT_STATE_REMOVED = 4;
+  // Starting failed; the next message tries again.
+  CLOUD_ENVIRONMENT_STATE_FAILED = 5;
+  // The work was cancelled or deleted: it never starts again.
+  CLOUD_ENVIRONMENT_STATE_ENDED = 6;
+}
+
 enum SessionStatus {
   SESSION_STATUS_UNSPECIFIED = 0;
   SESSION_STATUS_IDLE = 1;
@@ -666,10 +691,13 @@ message SessionInfo {
   bool keep_awake = 61;
   // RFC 3339 creation time. Empty when the original timestamp is unknown.
   string created_at = 62;
-  reserved 360, 450;
-  reserved "moved", "cloud_environment";
+  // The session moved to an always-on host and is read-only here.
+  SessionMoved moved = 360 [deprecated = true];
   // The session is an attempt of a best-of-N group.
   SessionAttempt attempt = 361;
+  // A cloud session (docs/design/cloud-sessions.md): the state of its container, as relay presence says. Unspecified for any
+  // other session. A cloud session whose container is gone still takes messages: the next one starts it again.
+  CloudEnvironmentState cloud_environment = 450 [deprecated = true];
 }
 
 // A git worktree a session runs in. `cwd` of the session is inside `path`.
@@ -969,6 +997,8 @@ message SessionEvent {
     // Goal mode and the task graph (teamwork.proto); numbered apart like the shell events.
     GoalUpdated goal_updated = 140;
     TaskGraphUpdated task_graph_updated = 141;
+    // Always-on hosts (docs/design/hosts.md): what became of the session's work; numbered apart like the shell events.
+    HostWorkUpdated host_work_updated = 230 [deprecated = true];
     // The setup of a new worktree (worktree_setup.proto); numbered apart like the shell events.
     WorktreeSetupUpdated worktree_setup_updated = 430;
     // Version control through hooks (hooks.proto, docs/design/vcs-hooks.md); numbered apart like the shell events.
@@ -979,14 +1009,80 @@ message SessionEvent {
     DemoSkillReviewRequested demo_skill_review_requested = 371;
     DemoSkillReviewResolved demo_skill_review_resolved = 372;
     SimulatorActivity simulator_activity = 373;
+    // The session moved to an always-on host and is read-only here (docs/design/hosts.md, decision 24). Stored and replayed.
+    SessionMoved session_moved = 360 [deprecated = true];
     // An attempt of a best-of-N group ran its test command (decision 30). Stored and replayed.
     AttemptCheck attempt_checked = 361;
     // The coordinator session's project run (project_runs.proto).
     ProjectRunUpdated project_run_updated = 310;
     EditorReview editor_review = 240;
   }
-  reserved 230, 360;
-  reserved "host_work_updated", "session_moved";
+}
+
+// Where a moved session went. The host's session is found through the work row (HostsService.GetHostWork).
+message SessionMoved {
+  string host_id = 1;
+  string host_name = 2;
+  // hwk_...
+  string work_id = 3;
+  string branch = 4;
+  // RFC 3339, UTC.
+  string moved_at = 5;
+}
+
+message CheckSessionMoveRequest {
+  string session_id = 1;
+  // ahs_...
+  string host_id = 2;
+}
+
+// Why a session can't move, one reason at a time.
+message SessionMoveProblem {
+  // "not_git", "no_remote", "url_rewrite", "working", "secrets", "submodule", "outside_changes", "no_transcript",
+  // "no_folder", "remote", "moved", "acp", "host", "no_server", "detached", "base_unknown".
+  string code = 1;
+  string message = 2;
+  // The files or folders it is about, relative to the repository where they are in it.
+  repeated string paths = 3;
+}
+
+message SessionMoveCheck {
+  // Nothing in the way (problems is empty).
+  bool ok = 1;
+  repeated SessionMoveProblem problems = 2;
+  string host_name = 3;
+  // host/owner/name.
+  string repository_key = 4;
+  // What goes up: harness/<session id>, from base.
+  string branch = 5;
+  string base = 6;
+  // Commits on top of the base, and files changed and not committed, that go with it.
+  int32 commits = 7;
+  int32 uncommitted_files = 8;
+  // The mode the host session gets, and why it is not the session's when it is not.
+  PermissionMode permission_mode = 9;
+  string permission_note = 10;
+  // The session is in a turn; MoveSessionRequest.stop_turn stops it first.
+  bool working = 11;
+}
+
+message CheckSessionMoveResponse {
+  SessionMoveCheck check = 1;
+}
+
+message MoveSessionRequest {
+  string session_id = 1;
+  string host_id = 2;
+  // Stop the turn the session is in, then move. Without it a working session is refused.
+  bool stop_turn = 3;
+  // A first message for the host's session, in the user's words. Empty: it waits for one.
+  string message = 4;
+  // Open a draft pull request when the host lands the work, rather than only pushing the branch.
+  bool open_pull_request = 5;
+}
+
+message MoveSessionResponse {
+  SessionMoved moved = 1;
 }
 
 // One run of an attempt's test command, in its own checkout.
@@ -1013,6 +1109,16 @@ message SessionAttempt {
   string group_id = 1;
   int32 index = 2;
   int32 count = 3;
+}
+
+// A host pushed the session's work, opened a pull request, or could not. Stored and replayed like other events.
+message HostWorkUpdated {
+  // hwk_...; empty for a session that was reopened on the host and has no work row any more.
+  string work_id = 1;
+  string branch = 2;
+  string pull_request_url = 3;
+  // Why it did not land, for the session's viewers.
+  string error = 4;
 }
 
 message TurnStarted {
@@ -1740,8 +1846,8 @@ message UserPreferences {
   // step. Applies to sessions opened from then on. managed_policy.defer_builtin_tools, when set, overrides it and is
   // what this field reports.
   bool defer_builtin_tools = 60;
-  reserved 44;
-  reserved "chat_defaults";
+  // Where sessions started from a chat app run (docs/design/chat.md). Synced as chatDefaults in the user's settings.
+  ChatDefaults chat_defaults = 44 [deprecated = true];
   // Best-of-N: how many attempts of a group work at once (settings key bestOfNParallel), 1 to 5. 0: all of them. The managed
   // policy may cap it lower. The client applies the cap.
   int32 best_of_n_parallel = 58;
@@ -1784,6 +1890,20 @@ message GetUserPreferencesResponse {
 }
 
 // Unset fields stay as they are.
+// The machine, folder and mode for sessions a chat app starts. Empty fields: the server picks (the most recently seen
+// online machine that takes remote starts, its most recent folder, the default mode).
+message ChatDefaults {
+  // dev_... of the machine.
+  string device_id = 1;
+  string folder = 2;
+  // A permission mode name as in settings ("default", "acceptEdits", "plan", "auto", "dontAsk"); never bypassPermissions.
+  string permission_mode = 3;
+  // An always-on host (harness.relay.v1.AgentHost id) to run on instead of a machine; then repository_key
+  // ("host/owner/name") says what it checks out. Takes precedence over device_id.
+  string agent_host_id = 4;
+  string repository_key = 5;
+}
+
 message UpdateUserPreferencesRequest {
   optional bool compact_idle_sessions = 1;
   // INVALID_ARGUMENT unless 25, 50, 75 or 95.
@@ -1808,8 +1928,7 @@ message UpdateUserPreferencesRequest {
   // Replaces all three choices. INVALID_ARGUMENT for an unknown tier or lifetime.
   optional ModelTuning model_tuning = 26;
   // Set replaces the defaults; an empty message clears them.
-  reserved 44;
-  reserved "chat_defaults";
+  optional ChatDefaults chat_defaults = 44 [deprecated = true];
   optional bool auto_memory_enabled = 24;
   optional bool schedules_enabled = 18;
   optional int32 goal_max_turns = 19;

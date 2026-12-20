@@ -84,6 +84,74 @@ func (PermissionMode) EnumDescriptor() ([]byte, []int) {
 	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{0}
 }
 
+// The container of a cloud session (docs/design/cloud-sessions.md).
+type CloudEnvironmentState int32
+
+const (
+	CloudEnvironmentState_CLOUD_ENVIRONMENT_STATE_UNSPECIFIED CloudEnvironmentState = 0
+	// Wanted: a runner is creating its container, or will when it has room.
+	CloudEnvironmentState_CLOUD_ENVIRONMENT_STATE_STARTING CloudEnvironmentState = 1
+	// The container is up and a turn is running.
+	CloudEnvironmentState_CLOUD_ENVIRONMENT_STATE_RUNNING CloudEnvironmentState = 2
+	// The container is up and nothing runs; it is removed after the idle timeout.
+	CloudEnvironmentState_CLOUD_ENVIRONMENT_STATE_IDLE CloudEnvironmentState = 3
+	// No container: the next message starts one.
+	CloudEnvironmentState_CLOUD_ENVIRONMENT_STATE_REMOVED CloudEnvironmentState = 4
+	// Starting failed; the next message tries again.
+	CloudEnvironmentState_CLOUD_ENVIRONMENT_STATE_FAILED CloudEnvironmentState = 5
+	// The work was cancelled or deleted: it never starts again.
+	CloudEnvironmentState_CLOUD_ENVIRONMENT_STATE_ENDED CloudEnvironmentState = 6
+)
+
+// Enum value maps for CloudEnvironmentState.
+var (
+	CloudEnvironmentState_name = map[int32]string{
+		0: "CLOUD_ENVIRONMENT_STATE_UNSPECIFIED",
+		1: "CLOUD_ENVIRONMENT_STATE_STARTING",
+		2: "CLOUD_ENVIRONMENT_STATE_RUNNING",
+		3: "CLOUD_ENVIRONMENT_STATE_IDLE",
+		4: "CLOUD_ENVIRONMENT_STATE_REMOVED",
+		5: "CLOUD_ENVIRONMENT_STATE_FAILED",
+		6: "CLOUD_ENVIRONMENT_STATE_ENDED",
+	}
+	CloudEnvironmentState_value = map[string]int32{
+		"CLOUD_ENVIRONMENT_STATE_UNSPECIFIED": 0,
+		"CLOUD_ENVIRONMENT_STATE_STARTING":    1,
+		"CLOUD_ENVIRONMENT_STATE_RUNNING":     2,
+		"CLOUD_ENVIRONMENT_STATE_IDLE":        3,
+		"CLOUD_ENVIRONMENT_STATE_REMOVED":     4,
+		"CLOUD_ENVIRONMENT_STATE_FAILED":      5,
+		"CLOUD_ENVIRONMENT_STATE_ENDED":       6,
+	}
+)
+
+func (x CloudEnvironmentState) Enum() *CloudEnvironmentState {
+	p := new(CloudEnvironmentState)
+	*p = x
+	return p
+}
+
+func (x CloudEnvironmentState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CloudEnvironmentState) Descriptor() protoreflect.EnumDescriptor {
+	return file_harness_agent_v1_agent_proto_enumTypes[1].Descriptor()
+}
+
+func (CloudEnvironmentState) Type() protoreflect.EnumType {
+	return &file_harness_agent_v1_agent_proto_enumTypes[1]
+}
+
+func (x CloudEnvironmentState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CloudEnvironmentState.Descriptor instead.
+func (CloudEnvironmentState) EnumDescriptor() ([]byte, []int) {
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{1}
+}
+
 type SessionStatus int32
 
 const (
@@ -127,11 +195,11 @@ func (x SessionStatus) String() string {
 }
 
 func (SessionStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[1].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[2].Descriptor()
 }
 
 func (SessionStatus) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[1]
+	return &file_harness_agent_v1_agent_proto_enumTypes[2]
 }
 
 func (x SessionStatus) Number() protoreflect.EnumNumber {
@@ -140,7 +208,7 @@ func (x SessionStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SessionStatus.Descriptor instead.
 func (SessionStatus) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{1}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{2}
 }
 
 // How a Question ended.
@@ -187,11 +255,11 @@ func (x QuestionOutcome) String() string {
 }
 
 func (QuestionOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[2].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[3].Descriptor()
 }
 
 func (QuestionOutcome) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[2]
+	return &file_harness_agent_v1_agent_proto_enumTypes[3]
 }
 
 func (x QuestionOutcome) Number() protoreflect.EnumNumber {
@@ -200,7 +268,7 @@ func (x QuestionOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use QuestionOutcome.Descriptor instead.
 func (QuestionOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{2}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{3}
 }
 
 // Why a Bash command runs in the background.
@@ -247,11 +315,11 @@ func (x BackgroundReason) String() string {
 }
 
 func (BackgroundReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[3].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[4].Descriptor()
 }
 
 func (BackgroundReason) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[3]
+	return &file_harness_agent_v1_agent_proto_enumTypes[4]
 }
 
 func (x BackgroundReason) Number() protoreflect.EnumNumber {
@@ -260,7 +328,7 @@ func (x BackgroundReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BackgroundReason.Descriptor instead.
 func (BackgroundReason) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{3}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{4}
 }
 
 type AttemptState int32
@@ -311,11 +379,11 @@ func (x AttemptState) String() string {
 }
 
 func (AttemptState) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[4].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[5].Descriptor()
 }
 
 func (AttemptState) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[4]
+	return &file_harness_agent_v1_agent_proto_enumTypes[5]
 }
 
 func (x AttemptState) Number() protoreflect.EnumNumber {
@@ -324,7 +392,7 @@ func (x AttemptState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AttemptState.Descriptor instead.
 func (AttemptState) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{4}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{5}
 }
 
 type PullRequest_State int32
@@ -366,11 +434,11 @@ func (x PullRequest_State) String() string {
 }
 
 func (PullRequest_State) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[5].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[6].Descriptor()
 }
 
 func (PullRequest_State) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[5]
+	return &file_harness_agent_v1_agent_proto_enumTypes[6]
 }
 
 func (x PullRequest_State) Number() protoreflect.EnumNumber {
@@ -418,11 +486,11 @@ func (x Todo_Status) String() string {
 }
 
 func (Todo_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[6].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[7].Descriptor()
 }
 
 func (Todo_Status) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[6]
+	return &file_harness_agent_v1_agent_proto_enumTypes[7]
 }
 
 func (x Todo_Status) Number() protoreflect.EnumNumber {
@@ -431,7 +499,7 @@ func (x Todo_Status) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Todo_Status.Descriptor instead.
 func (Todo_Status) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{34, 0}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{42, 0}
 }
 
 type TaskFinished_Reason int32
@@ -473,11 +541,11 @@ func (x TaskFinished_Reason) String() string {
 }
 
 func (TaskFinished_Reason) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[7].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[8].Descriptor()
 }
 
 func (TaskFinished_Reason) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[7]
+	return &file_harness_agent_v1_agent_proto_enumTypes[8]
 }
 
 func (x TaskFinished_Reason) Number() protoreflect.EnumNumber {
@@ -486,7 +554,7 @@ func (x TaskFinished_Reason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TaskFinished_Reason.Descriptor instead.
 func (TaskFinished_Reason) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{39, 0}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{47, 0}
 }
 
 type Compacted_Trigger int32
@@ -529,11 +597,11 @@ func (x Compacted_Trigger) String() string {
 }
 
 func (Compacted_Trigger) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[8].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[9].Descriptor()
 }
 
 func (Compacted_Trigger) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[8]
+	return &file_harness_agent_v1_agent_proto_enumTypes[9]
 }
 
 func (x Compacted_Trigger) Number() protoreflect.EnumNumber {
@@ -542,7 +610,7 @@ func (x Compacted_Trigger) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Compacted_Trigger.Descriptor instead.
 func (Compacted_Trigger) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{43, 0}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{51, 0}
 }
 
 type ShowRequested_Kind int32
@@ -588,11 +656,11 @@ func (x ShowRequested_Kind) String() string {
 }
 
 func (ShowRequested_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[9].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[10].Descriptor()
 }
 
 func (ShowRequested_Kind) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[9]
+	return &file_harness_agent_v1_agent_proto_enumTypes[10]
 }
 
 func (x ShowRequested_Kind) Number() protoreflect.EnumNumber {
@@ -601,7 +669,7 @@ func (x ShowRequested_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ShowRequested_Kind.Descriptor instead.
 func (ShowRequested_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{45, 0}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{53, 0}
 }
 
 type QuestionItem_Type int32
@@ -647,11 +715,11 @@ func (x QuestionItem_Type) String() string {
 }
 
 func (QuestionItem_Type) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[10].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[11].Descriptor()
 }
 
 func (QuestionItem_Type) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[10]
+	return &file_harness_agent_v1_agent_proto_enumTypes[11]
 }
 
 func (x QuestionItem_Type) Number() protoreflect.EnumNumber {
@@ -660,7 +728,7 @@ func (x QuestionItem_Type) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use QuestionItem_Type.Descriptor instead.
 func (QuestionItem_Type) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{56, 0}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{64, 0}
 }
 
 type TurnFinished_Result int32
@@ -702,11 +770,11 @@ func (x TurnFinished_Result) String() string {
 }
 
 func (TurnFinished_Result) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[11].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[12].Descriptor()
 }
 
 func (TurnFinished_Result) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[11]
+	return &file_harness_agent_v1_agent_proto_enumTypes[12]
 }
 
 func (x TurnFinished_Result) Number() protoreflect.EnumNumber {
@@ -715,7 +783,7 @@ func (x TurnFinished_Result) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TurnFinished_Result.Descriptor instead.
 func (TurnFinished_Result) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{59, 0}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{67, 0}
 }
 
 type UsageLimit_State int32
@@ -762,11 +830,11 @@ func (x UsageLimit_State) String() string {
 }
 
 func (UsageLimit_State) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[12].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[13].Descriptor()
 }
 
 func (UsageLimit_State) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[12]
+	return &file_harness_agent_v1_agent_proto_enumTypes[13]
 }
 
 func (x UsageLimit_State) Number() protoreflect.EnumNumber {
@@ -775,7 +843,7 @@ func (x UsageLimit_State) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UsageLimit_State.Descriptor instead.
 func (UsageLimit_State) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{60, 0}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{68, 0}
 }
 
 type Notice_Level int32
@@ -814,11 +882,11 @@ func (x Notice_Level) String() string {
 }
 
 func (Notice_Level) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[13].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[14].Descriptor()
 }
 
 func (Notice_Level) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[13]
+	return &file_harness_agent_v1_agent_proto_enumTypes[14]
 }
 
 func (x Notice_Level) Number() protoreflect.EnumNumber {
@@ -827,7 +895,7 @@ func (x Notice_Level) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Notice_Level.Descriptor instead.
 func (Notice_Level) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{61, 0}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{69, 0}
 }
 
 type SendUserMessageRequest_Delivery int32
@@ -863,11 +931,11 @@ func (x SendUserMessageRequest_Delivery) String() string {
 }
 
 func (SendUserMessageRequest_Delivery) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[14].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[15].Descriptor()
 }
 
 func (SendUserMessageRequest_Delivery) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[14]
+	return &file_harness_agent_v1_agent_proto_enumTypes[15]
 }
 
 func (x SendUserMessageRequest_Delivery) Number() protoreflect.EnumNumber {
@@ -876,7 +944,7 @@ func (x SendUserMessageRequest_Delivery) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SendUserMessageRequest_Delivery.Descriptor instead.
 func (SendUserMessageRequest_Delivery) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{62, 0}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{70, 0}
 }
 
 type RespondToPermissionRequest_Decision int32
@@ -917,11 +985,11 @@ func (x RespondToPermissionRequest_Decision) String() string {
 }
 
 func (RespondToPermissionRequest_Decision) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[15].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[16].Descriptor()
 }
 
 func (RespondToPermissionRequest_Decision) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[15]
+	return &file_harness_agent_v1_agent_proto_enumTypes[16]
 }
 
 func (x RespondToPermissionRequest_Decision) Number() protoreflect.EnumNumber {
@@ -930,7 +998,7 @@ func (x RespondToPermissionRequest_Decision) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RespondToPermissionRequest_Decision.Descriptor instead.
 func (RespondToPermissionRequest_Decision) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{68, 0}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{76, 0}
 }
 
 type RespondToPlanRequest_Decision int32
@@ -972,11 +1040,11 @@ func (x RespondToPlanRequest_Decision) String() string {
 }
 
 func (RespondToPlanRequest_Decision) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[16].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[17].Descriptor()
 }
 
 func (RespondToPlanRequest_Decision) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[16]
+	return &file_harness_agent_v1_agent_proto_enumTypes[17]
 }
 
 func (x RespondToPlanRequest_Decision) Number() protoreflect.EnumNumber {
@@ -985,7 +1053,7 @@ func (x RespondToPlanRequest_Decision) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RespondToPlanRequest_Decision.Descriptor instead.
 func (RespondToPlanRequest_Decision) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{85, 0}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{93, 0}
 }
 
 type RewindRequest_Mode int32
@@ -1032,11 +1100,11 @@ func (x RewindRequest_Mode) String() string {
 }
 
 func (RewindRequest_Mode) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[17].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[18].Descriptor()
 }
 
 func (RewindRequest_Mode) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[17]
+	return &file_harness_agent_v1_agent_proto_enumTypes[18]
 }
 
 func (x RewindRequest_Mode) Number() protoreflect.EnumNumber {
@@ -1045,7 +1113,7 @@ func (x RewindRequest_Mode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RewindRequest_Mode.Descriptor instead.
 func (RewindRequest_Mode) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{89, 0}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{97, 0}
 }
 
 type ContextUsage_Category int32
@@ -1104,11 +1172,11 @@ func (x ContextUsage_Category) String() string {
 }
 
 func (ContextUsage_Category) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_agent_v1_agent_proto_enumTypes[18].Descriptor()
+	return file_harness_agent_v1_agent_proto_enumTypes[19].Descriptor()
 }
 
 func (ContextUsage_Category) Type() protoreflect.EnumType {
-	return &file_harness_agent_v1_agent_proto_enumTypes[18]
+	return &file_harness_agent_v1_agent_proto_enumTypes[19]
 }
 
 func (x ContextUsage_Category) Number() protoreflect.EnumNumber {
@@ -1117,7 +1185,7 @@ func (x ContextUsage_Category) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ContextUsage_Category.Descriptor instead.
 func (ContextUsage_Category) EnumDescriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{95, 0}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{103, 0}
 }
 
 type CreateObjectTicketRequest struct {
@@ -1628,10 +1696,19 @@ type SessionInfo struct {
 	KeepAwake bool `protobuf:"varint,61,opt,name=keep_awake,json=keepAwake,proto3" json:"keep_awake,omitempty"`
 	// RFC 3339 creation time. Empty when the original timestamp is unknown.
 	CreatedAt string `protobuf:"bytes,62,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// The session moved to an always-on host and is read-only here.
+	//
+	// Deprecated: Marked as deprecated in harness/agent/v1/agent.proto.
+	Moved *SessionMoved `protobuf:"bytes,360,opt,name=moved,proto3" json:"moved,omitempty"`
 	// The session is an attempt of a best-of-N group.
-	Attempt       *SessionAttempt `protobuf:"bytes,361,opt,name=attempt,proto3" json:"attempt,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Attempt *SessionAttempt `protobuf:"bytes,361,opt,name=attempt,proto3" json:"attempt,omitempty"`
+	// A cloud session (docs/design/cloud-sessions.md): the state of its container, as relay presence says. Unspecified for any
+	// other session. A cloud session whose container is gone still takes messages: the next one starts it again.
+	//
+	// Deprecated: Marked as deprecated in harness/agent/v1/agent.proto.
+	CloudEnvironment CloudEnvironmentState `protobuf:"varint,450,opt,name=cloud_environment,json=cloudEnvironment,proto3,enum=harness.agent.v1.CloudEnvironmentState" json:"cloud_environment,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SessionInfo) Reset() {
@@ -1902,11 +1979,27 @@ func (x *SessionInfo) GetCreatedAt() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in harness/agent/v1/agent.proto.
+func (x *SessionInfo) GetMoved() *SessionMoved {
+	if x != nil {
+		return x.Moved
+	}
+	return nil
+}
+
 func (x *SessionInfo) GetAttempt() *SessionAttempt {
 	if x != nil {
 		return x.Attempt
 	}
 	return nil
+}
+
+// Deprecated: Marked as deprecated in harness/agent/v1/agent.proto.
+func (x *SessionInfo) GetCloudEnvironment() CloudEnvironmentState {
+	if x != nil {
+		return x.CloudEnvironment
+	}
+	return CloudEnvironmentState_CLOUD_ENVIRONMENT_STATE_UNSPECIFIED
 }
 
 // A git worktree a session runs in. `cwd` of the session is inside `path`.
@@ -3520,12 +3613,14 @@ type SessionEvent struct {
 	//	*SessionEvent_BrowserSiteResolved
 	//	*SessionEvent_GoalUpdated
 	//	*SessionEvent_TaskGraphUpdated
+	//	*SessionEvent_HostWorkUpdated
 	//	*SessionEvent_WorktreeSetupUpdated
 	//	*SessionEvent_VcsHooksSuggested
 	//	*SessionEvent_DemoRecordingState
 	//	*SessionEvent_DemoSkillReviewRequested
 	//	*SessionEvent_DemoSkillReviewResolved
 	//	*SessionEvent_SimulatorActivity
+	//	*SessionEvent_SessionMoved
 	//	*SessionEvent_AttemptChecked
 	//	*SessionEvent_ProjectRunUpdated
 	//	*SessionEvent_EditorReview
@@ -4033,6 +4128,16 @@ func (x *SessionEvent) GetTaskGraphUpdated() *TaskGraphUpdated {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in harness/agent/v1/agent.proto.
+func (x *SessionEvent) GetHostWorkUpdated() *HostWorkUpdated {
+	if x != nil {
+		if x, ok := x.Event.(*SessionEvent_HostWorkUpdated); ok {
+			return x.HostWorkUpdated
+		}
+	}
+	return nil
+}
+
 func (x *SessionEvent) GetWorktreeSetupUpdated() *WorktreeSetupUpdated {
 	if x != nil {
 		if x, ok := x.Event.(*SessionEvent_WorktreeSetupUpdated); ok {
@@ -4082,6 +4187,16 @@ func (x *SessionEvent) GetSimulatorActivity() *SimulatorActivity {
 	if x != nil {
 		if x, ok := x.Event.(*SessionEvent_SimulatorActivity); ok {
 			return x.SimulatorActivity
+		}
+	}
+	return nil
+}
+
+// Deprecated: Marked as deprecated in harness/agent/v1/agent.proto.
+func (x *SessionEvent) GetSessionMoved() *SessionMoved {
+	if x != nil {
+		if x, ok := x.Event.(*SessionEvent_SessionMoved); ok {
+			return x.SessionMoved
 		}
 	}
 	return nil
@@ -4329,6 +4444,13 @@ type SessionEvent_TaskGraphUpdated struct {
 	TaskGraphUpdated *TaskGraphUpdated `protobuf:"bytes,141,opt,name=task_graph_updated,json=taskGraphUpdated,proto3,oneof"`
 }
 
+type SessionEvent_HostWorkUpdated struct {
+	// Always-on hosts (docs/design/hosts.md): what became of the session's work; numbered apart like the shell events.
+	//
+	// Deprecated: Marked as deprecated in harness/agent/v1/agent.proto.
+	HostWorkUpdated *HostWorkUpdated `protobuf:"bytes,230,opt,name=host_work_updated,json=hostWorkUpdated,proto3,oneof"`
+}
+
 type SessionEvent_WorktreeSetupUpdated struct {
 	// The setup of a new worktree (worktree_setup.proto); numbered apart like the shell events.
 	WorktreeSetupUpdated *WorktreeSetupUpdated `protobuf:"bytes,430,opt,name=worktree_setup_updated,json=worktreeSetupUpdated,proto3,oneof"`
@@ -4355,6 +4477,13 @@ type SessionEvent_DemoSkillReviewResolved struct {
 
 type SessionEvent_SimulatorActivity struct {
 	SimulatorActivity *SimulatorActivity `protobuf:"bytes,373,opt,name=simulator_activity,json=simulatorActivity,proto3,oneof"`
+}
+
+type SessionEvent_SessionMoved struct {
+	// The session moved to an always-on host and is read-only here (docs/design/hosts.md, decision 24). Stored and replayed.
+	//
+	// Deprecated: Marked as deprecated in harness/agent/v1/agent.proto.
+	SessionMoved *SessionMoved `protobuf:"bytes,360,opt,name=session_moved,json=sessionMoved,proto3,oneof"`
 }
 
 type SessionEvent_AttemptChecked struct {
@@ -4469,6 +4598,8 @@ func (*SessionEvent_GoalUpdated) isSessionEvent_Event() {}
 
 func (*SessionEvent_TaskGraphUpdated) isSessionEvent_Event() {}
 
+func (*SessionEvent_HostWorkUpdated) isSessionEvent_Event() {}
+
 func (*SessionEvent_WorktreeSetupUpdated) isSessionEvent_Event() {}
 
 func (*SessionEvent_VcsHooksSuggested) isSessionEvent_Event() {}
@@ -4481,11 +4612,506 @@ func (*SessionEvent_DemoSkillReviewResolved) isSessionEvent_Event() {}
 
 func (*SessionEvent_SimulatorActivity) isSessionEvent_Event() {}
 
+func (*SessionEvent_SessionMoved) isSessionEvent_Event() {}
+
 func (*SessionEvent_AttemptChecked) isSessionEvent_Event() {}
 
 func (*SessionEvent_ProjectRunUpdated) isSessionEvent_Event() {}
 
 func (*SessionEvent_EditorReview) isSessionEvent_Event() {}
+
+// Where a moved session went. The host's session is found through the work row (HostsService.GetHostWork).
+type SessionMoved struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	HostId   string                 `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	HostName string                 `protobuf:"bytes,2,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
+	// hwk_...
+	WorkId string `protobuf:"bytes,3,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
+	Branch string `protobuf:"bytes,4,opt,name=branch,proto3" json:"branch,omitempty"`
+	// RFC 3339, UTC.
+	MovedAt       string `protobuf:"bytes,5,opt,name=moved_at,json=movedAt,proto3" json:"moved_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionMoved) Reset() {
+	*x = SessionMoved{}
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionMoved) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionMoved) ProtoMessage() {}
+
+func (x *SessionMoved) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionMoved.ProtoReflect.Descriptor instead.
+func (*SessionMoved) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *SessionMoved) GetHostId() string {
+	if x != nil {
+		return x.HostId
+	}
+	return ""
+}
+
+func (x *SessionMoved) GetHostName() string {
+	if x != nil {
+		return x.HostName
+	}
+	return ""
+}
+
+func (x *SessionMoved) GetWorkId() string {
+	if x != nil {
+		return x.WorkId
+	}
+	return ""
+}
+
+func (x *SessionMoved) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
+func (x *SessionMoved) GetMovedAt() string {
+	if x != nil {
+		return x.MovedAt
+	}
+	return ""
+}
+
+type CheckSessionMoveRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// ahs_...
+	HostId        string `protobuf:"bytes,2,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckSessionMoveRequest) Reset() {
+	*x = CheckSessionMoveRequest{}
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckSessionMoveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckSessionMoveRequest) ProtoMessage() {}
+
+func (x *CheckSessionMoveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckSessionMoveRequest.ProtoReflect.Descriptor instead.
+func (*CheckSessionMoveRequest) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *CheckSessionMoveRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *CheckSessionMoveRequest) GetHostId() string {
+	if x != nil {
+		return x.HostId
+	}
+	return ""
+}
+
+// Why a session can't move, one reason at a time.
+type SessionMoveProblem struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "not_git", "no_remote", "url_rewrite", "working", "secrets", "submodule", "outside_changes", "no_transcript",
+	// "no_folder", "remote", "moved", "acp", "host", "no_server", "detached", "base_unknown".
+	Code    string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	// The files or folders it is about, relative to the repository where they are in it.
+	Paths         []string `protobuf:"bytes,3,rep,name=paths,proto3" json:"paths,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionMoveProblem) Reset() {
+	*x = SessionMoveProblem{}
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionMoveProblem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionMoveProblem) ProtoMessage() {}
+
+func (x *SessionMoveProblem) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionMoveProblem.ProtoReflect.Descriptor instead.
+func (*SessionMoveProblem) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *SessionMoveProblem) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *SessionMoveProblem) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *SessionMoveProblem) GetPaths() []string {
+	if x != nil {
+		return x.Paths
+	}
+	return nil
+}
+
+type SessionMoveCheck struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Nothing in the way (problems is empty).
+	Ok       bool                  `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
+	Problems []*SessionMoveProblem `protobuf:"bytes,2,rep,name=problems,proto3" json:"problems,omitempty"`
+	HostName string                `protobuf:"bytes,3,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
+	// host/owner/name.
+	RepositoryKey string `protobuf:"bytes,4,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
+	// What goes up: harness/<session id>, from base.
+	Branch string `protobuf:"bytes,5,opt,name=branch,proto3" json:"branch,omitempty"`
+	Base   string `protobuf:"bytes,6,opt,name=base,proto3" json:"base,omitempty"`
+	// Commits on top of the base, and files changed and not committed, that go with it.
+	Commits          int32 `protobuf:"varint,7,opt,name=commits,proto3" json:"commits,omitempty"`
+	UncommittedFiles int32 `protobuf:"varint,8,opt,name=uncommitted_files,json=uncommittedFiles,proto3" json:"uncommitted_files,omitempty"`
+	// The mode the host session gets, and why it is not the session's when it is not.
+	PermissionMode PermissionMode `protobuf:"varint,9,opt,name=permission_mode,json=permissionMode,proto3,enum=harness.agent.v1.PermissionMode" json:"permission_mode,omitempty"`
+	PermissionNote string         `protobuf:"bytes,10,opt,name=permission_note,json=permissionNote,proto3" json:"permission_note,omitempty"`
+	// The session is in a turn; MoveSessionRequest.stop_turn stops it first.
+	Working       bool `protobuf:"varint,11,opt,name=working,proto3" json:"working,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionMoveCheck) Reset() {
+	*x = SessionMoveCheck{}
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionMoveCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionMoveCheck) ProtoMessage() {}
+
+func (x *SessionMoveCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionMoveCheck.ProtoReflect.Descriptor instead.
+func (*SessionMoveCheck) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *SessionMoveCheck) GetOk() bool {
+	if x != nil {
+		return x.Ok
+	}
+	return false
+}
+
+func (x *SessionMoveCheck) GetProblems() []*SessionMoveProblem {
+	if x != nil {
+		return x.Problems
+	}
+	return nil
+}
+
+func (x *SessionMoveCheck) GetHostName() string {
+	if x != nil {
+		return x.HostName
+	}
+	return ""
+}
+
+func (x *SessionMoveCheck) GetRepositoryKey() string {
+	if x != nil {
+		return x.RepositoryKey
+	}
+	return ""
+}
+
+func (x *SessionMoveCheck) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
+func (x *SessionMoveCheck) GetBase() string {
+	if x != nil {
+		return x.Base
+	}
+	return ""
+}
+
+func (x *SessionMoveCheck) GetCommits() int32 {
+	if x != nil {
+		return x.Commits
+	}
+	return 0
+}
+
+func (x *SessionMoveCheck) GetUncommittedFiles() int32 {
+	if x != nil {
+		return x.UncommittedFiles
+	}
+	return 0
+}
+
+func (x *SessionMoveCheck) GetPermissionMode() PermissionMode {
+	if x != nil {
+		return x.PermissionMode
+	}
+	return PermissionMode_PERMISSION_MODE_UNSPECIFIED
+}
+
+func (x *SessionMoveCheck) GetPermissionNote() string {
+	if x != nil {
+		return x.PermissionNote
+	}
+	return ""
+}
+
+func (x *SessionMoveCheck) GetWorking() bool {
+	if x != nil {
+		return x.Working
+	}
+	return false
+}
+
+type CheckSessionMoveResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Check         *SessionMoveCheck      `protobuf:"bytes,1,opt,name=check,proto3" json:"check,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckSessionMoveResponse) Reset() {
+	*x = CheckSessionMoveResponse{}
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckSessionMoveResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckSessionMoveResponse) ProtoMessage() {}
+
+func (x *CheckSessionMoveResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckSessionMoveResponse.ProtoReflect.Descriptor instead.
+func (*CheckSessionMoveResponse) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *CheckSessionMoveResponse) GetCheck() *SessionMoveCheck {
+	if x != nil {
+		return x.Check
+	}
+	return nil
+}
+
+type MoveSessionRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	HostId    string                 `protobuf:"bytes,2,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	// Stop the turn the session is in, then move. Without it a working session is refused.
+	StopTurn bool `protobuf:"varint,3,opt,name=stop_turn,json=stopTurn,proto3" json:"stop_turn,omitempty"`
+	// A first message for the host's session, in the user's words. Empty: it waits for one.
+	Message string `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	// Open a draft pull request when the host lands the work, rather than only pushing the branch.
+	OpenPullRequest bool `protobuf:"varint,5,opt,name=open_pull_request,json=openPullRequest,proto3" json:"open_pull_request,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *MoveSessionRequest) Reset() {
+	*x = MoveSessionRequest{}
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveSessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveSessionRequest) ProtoMessage() {}
+
+func (x *MoveSessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveSessionRequest.ProtoReflect.Descriptor instead.
+func (*MoveSessionRequest) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *MoveSessionRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *MoveSessionRequest) GetHostId() string {
+	if x != nil {
+		return x.HostId
+	}
+	return ""
+}
+
+func (x *MoveSessionRequest) GetStopTurn() bool {
+	if x != nil {
+		return x.StopTurn
+	}
+	return false
+}
+
+func (x *MoveSessionRequest) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *MoveSessionRequest) GetOpenPullRequest() bool {
+	if x != nil {
+		return x.OpenPullRequest
+	}
+	return false
+}
+
+type MoveSessionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Moved         *SessionMoved          `protobuf:"bytes,1,opt,name=moved,proto3" json:"moved,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveSessionResponse) Reset() {
+	*x = MoveSessionResponse{}
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveSessionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveSessionResponse) ProtoMessage() {}
+
+func (x *MoveSessionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveSessionResponse.ProtoReflect.Descriptor instead.
+func (*MoveSessionResponse) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *MoveSessionResponse) GetMoved() *SessionMoved {
+	if x != nil {
+		return x.Moved
+	}
+	return nil
+}
 
 // One run of an attempt's test command, in its own checkout.
 type AttemptCheck struct {
@@ -4511,7 +5137,7 @@ type AttemptCheck struct {
 
 func (x *AttemptCheck) Reset() {
 	*x = AttemptCheck{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[30]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4523,7 +5149,7 @@ func (x *AttemptCheck) String() string {
 func (*AttemptCheck) ProtoMessage() {}
 
 func (x *AttemptCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[30]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4536,7 +5162,7 @@ func (x *AttemptCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttemptCheck.ProtoReflect.Descriptor instead.
 func (*AttemptCheck) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{30}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *AttemptCheck) GetGroupId() string {
@@ -4614,7 +5240,7 @@ type SessionAttempt struct {
 
 func (x *SessionAttempt) Reset() {
 	*x = SessionAttempt{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[31]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4626,7 +5252,7 @@ func (x *SessionAttempt) String() string {
 func (*SessionAttempt) ProtoMessage() {}
 
 func (x *SessionAttempt) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[31]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4639,7 +5265,7 @@ func (x *SessionAttempt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionAttempt.ProtoReflect.Descriptor instead.
 func (*SessionAttempt) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{31}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SessionAttempt) GetGroupId() string {
@@ -4663,6 +5289,77 @@ func (x *SessionAttempt) GetCount() int32 {
 	return 0
 }
 
+// A host pushed the session's work, opened a pull request, or could not. Stored and replayed like other events.
+type HostWorkUpdated struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// hwk_...; empty for a session that was reopened on the host and has no work row any more.
+	WorkId         string `protobuf:"bytes,1,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
+	Branch         string `protobuf:"bytes,2,opt,name=branch,proto3" json:"branch,omitempty"`
+	PullRequestUrl string `protobuf:"bytes,3,opt,name=pull_request_url,json=pullRequestUrl,proto3" json:"pull_request_url,omitempty"`
+	// Why it did not land, for the session's viewers.
+	Error         string `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HostWorkUpdated) Reset() {
+	*x = HostWorkUpdated{}
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HostWorkUpdated) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HostWorkUpdated) ProtoMessage() {}
+
+func (x *HostWorkUpdated) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HostWorkUpdated.ProtoReflect.Descriptor instead.
+func (*HostWorkUpdated) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *HostWorkUpdated) GetWorkId() string {
+	if x != nil {
+		return x.WorkId
+	}
+	return ""
+}
+
+func (x *HostWorkUpdated) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
+func (x *HostWorkUpdated) GetPullRequestUrl() string {
+	if x != nil {
+		return x.PullRequestUrl
+	}
+	return ""
+}
+
+func (x *HostWorkUpdated) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 type TurnStarted struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// UUID of the user message that started the turn.
@@ -4674,7 +5371,7 @@ type TurnStarted struct {
 
 func (x *TurnStarted) Reset() {
 	*x = TurnStarted{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[32]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4686,7 +5383,7 @@ func (x *TurnStarted) String() string {
 func (*TurnStarted) ProtoMessage() {}
 
 func (x *TurnStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[32]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4699,7 +5396,7 @@ func (x *TurnStarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TurnStarted.ProtoReflect.Descriptor instead.
 func (*TurnStarted) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{32}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *TurnStarted) GetUserMessageUuid() string {
@@ -4726,7 +5423,7 @@ type TodosUpdated struct {
 
 func (x *TodosUpdated) Reset() {
 	*x = TodosUpdated{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[33]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4738,7 +5435,7 @@ func (x *TodosUpdated) String() string {
 func (*TodosUpdated) ProtoMessage() {}
 
 func (x *TodosUpdated) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[33]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4751,7 +5448,7 @@ func (x *TodosUpdated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TodosUpdated.ProtoReflect.Descriptor instead.
 func (*TodosUpdated) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{33}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *TodosUpdated) GetTodos() []*Todo {
@@ -4780,7 +5477,7 @@ type Todo struct {
 
 func (x *Todo) Reset() {
 	*x = Todo{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[34]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4792,7 +5489,7 @@ func (x *Todo) String() string {
 func (*Todo) ProtoMessage() {}
 
 func (x *Todo) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[34]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4805,7 +5502,7 @@ func (x *Todo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Todo.ProtoReflect.Descriptor instead.
 func (*Todo) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{34}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *Todo) GetContent() string {
@@ -4858,7 +5555,7 @@ type PlanProposed struct {
 
 func (x *PlanProposed) Reset() {
 	*x = PlanProposed{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[35]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4870,7 +5567,7 @@ func (x *PlanProposed) String() string {
 func (*PlanProposed) ProtoMessage() {}
 
 func (x *PlanProposed) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[35]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4883,7 +5580,7 @@ func (x *PlanProposed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanProposed.ProtoReflect.Descriptor instead.
 func (*PlanProposed) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{35}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *PlanProposed) GetRequestId() string {
@@ -4927,7 +5624,7 @@ type PlanResolved struct {
 
 func (x *PlanResolved) Reset() {
 	*x = PlanResolved{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[36]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4939,7 +5636,7 @@ func (x *PlanResolved) String() string {
 func (*PlanResolved) ProtoMessage() {}
 
 func (x *PlanResolved) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[36]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4952,7 +5649,7 @@ func (x *PlanResolved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanResolved.ProtoReflect.Descriptor instead.
 func (*PlanResolved) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{36}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *PlanResolved) GetRequestId() string {
@@ -5000,7 +5697,7 @@ type TaskStarted struct {
 
 func (x *TaskStarted) Reset() {
 	*x = TaskStarted{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[37]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5012,7 +5709,7 @@ func (x *TaskStarted) String() string {
 func (*TaskStarted) ProtoMessage() {}
 
 func (x *TaskStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[37]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5025,7 +5722,7 @@ func (x *TaskStarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskStarted.ProtoReflect.Descriptor instead.
 func (*TaskStarted) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{37}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *TaskStarted) GetTaskId() string {
@@ -5081,7 +5778,7 @@ type TaskOutput struct {
 
 func (x *TaskOutput) Reset() {
 	*x = TaskOutput{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[38]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5093,7 +5790,7 @@ func (x *TaskOutput) String() string {
 func (*TaskOutput) ProtoMessage() {}
 
 func (x *TaskOutput) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[38]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5106,7 +5803,7 @@ func (x *TaskOutput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskOutput.ProtoReflect.Descriptor instead.
 func (*TaskOutput) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{38}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *TaskOutput) GetTaskId() string {
@@ -5135,7 +5832,7 @@ type TaskFinished struct {
 
 func (x *TaskFinished) Reset() {
 	*x = TaskFinished{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[39]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5147,7 +5844,7 @@ func (x *TaskFinished) String() string {
 func (*TaskFinished) ProtoMessage() {}
 
 func (x *TaskFinished) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[39]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5160,7 +5857,7 @@ func (x *TaskFinished) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskFinished.ProtoReflect.Descriptor instead.
 func (*TaskFinished) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{39}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *TaskFinished) GetTaskId() string {
@@ -5208,7 +5905,7 @@ type Checkpoint struct {
 
 func (x *Checkpoint) Reset() {
 	*x = Checkpoint{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[40]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5220,7 +5917,7 @@ func (x *Checkpoint) String() string {
 func (*Checkpoint) ProtoMessage() {}
 
 func (x *Checkpoint) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[40]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5233,7 +5930,7 @@ func (x *Checkpoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Checkpoint.ProtoReflect.Descriptor instead.
 func (*Checkpoint) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{40}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *Checkpoint) GetId() string {
@@ -5280,7 +5977,7 @@ type CheckpointCreated struct {
 
 func (x *CheckpointCreated) Reset() {
 	*x = CheckpointCreated{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[41]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5292,7 +5989,7 @@ func (x *CheckpointCreated) String() string {
 func (*CheckpointCreated) ProtoMessage() {}
 
 func (x *CheckpointCreated) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[41]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5305,7 +6002,7 @@ func (x *CheckpointCreated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckpointCreated.ProtoReflect.Descriptor instead.
 func (*CheckpointCreated) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{41}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *CheckpointCreated) GetCheckpoint() *Checkpoint {
@@ -5330,7 +6027,7 @@ type Rewound struct {
 
 func (x *Rewound) Reset() {
 	*x = Rewound{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[42]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5342,7 +6039,7 @@ func (x *Rewound) String() string {
 func (*Rewound) ProtoMessage() {}
 
 func (x *Rewound) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[42]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5355,7 +6052,7 @@ func (x *Rewound) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Rewound.ProtoReflect.Descriptor instead.
 func (*Rewound) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{42}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *Rewound) GetCheckpointId() string {
@@ -5406,7 +6103,7 @@ type Compacted struct {
 
 func (x *Compacted) Reset() {
 	*x = Compacted{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[43]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5418,7 +6115,7 @@ func (x *Compacted) String() string {
 func (*Compacted) ProtoMessage() {}
 
 func (x *Compacted) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[43]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5431,7 +6128,7 @@ func (x *Compacted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Compacted.ProtoReflect.Descriptor instead.
 func (*Compacted) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{43}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *Compacted) GetTrigger() Compacted_Trigger {
@@ -5471,7 +6168,7 @@ type PermissionModeChanged struct {
 
 func (x *PermissionModeChanged) Reset() {
 	*x = PermissionModeChanged{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[44]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5483,7 +6180,7 @@ func (x *PermissionModeChanged) String() string {
 func (*PermissionModeChanged) ProtoMessage() {}
 
 func (x *PermissionModeChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[44]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5496,7 +6193,7 @@ func (x *PermissionModeChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PermissionModeChanged.ProtoReflect.Descriptor instead.
 func (*PermissionModeChanged) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{44}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *PermissionModeChanged) GetMode() PermissionMode {
@@ -5527,7 +6224,7 @@ type ShowRequested struct {
 
 func (x *ShowRequested) Reset() {
 	*x = ShowRequested{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[45]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5539,7 +6236,7 @@ func (x *ShowRequested) String() string {
 func (*ShowRequested) ProtoMessage() {}
 
 func (x *ShowRequested) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[45]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5552,7 +6249,7 @@ func (x *ShowRequested) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShowRequested.ProtoReflect.Descriptor instead.
 func (*ShowRequested) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{45}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ShowRequested) GetToolUseId() string {
@@ -5629,7 +6326,7 @@ type UserMessage struct {
 
 func (x *UserMessage) Reset() {
 	*x = UserMessage{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[46]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5641,7 +6338,7 @@ func (x *UserMessage) String() string {
 func (*UserMessage) ProtoMessage() {}
 
 func (x *UserMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[46]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5654,7 +6351,7 @@ func (x *UserMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserMessage.ProtoReflect.Descriptor instead.
 func (*UserMessage) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{46}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *UserMessage) GetUuid() string {
@@ -5713,7 +6410,7 @@ type AssistantDelta struct {
 
 func (x *AssistantDelta) Reset() {
 	*x = AssistantDelta{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[47]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5725,7 +6422,7 @@ func (x *AssistantDelta) String() string {
 func (*AssistantDelta) ProtoMessage() {}
 
 func (x *AssistantDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[47]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5738,7 +6435,7 @@ func (x *AssistantDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssistantDelta.ProtoReflect.Descriptor instead.
 func (*AssistantDelta) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{47}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *AssistantDelta) GetMessageId() string {
@@ -5825,7 +6522,7 @@ type AssistantMessage struct {
 
 func (x *AssistantMessage) Reset() {
 	*x = AssistantMessage{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[48]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5837,7 +6534,7 @@ func (x *AssistantMessage) String() string {
 func (*AssistantMessage) ProtoMessage() {}
 
 func (x *AssistantMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[48]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5850,7 +6547,7 @@ func (x *AssistantMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssistantMessage.ProtoReflect.Descriptor instead.
 func (*AssistantMessage) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{48}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *AssistantMessage) GetMessageId() string {
@@ -5901,7 +6598,7 @@ type ToolCallStarted struct {
 
 func (x *ToolCallStarted) Reset() {
 	*x = ToolCallStarted{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[49]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5913,7 +6610,7 @@ func (x *ToolCallStarted) String() string {
 func (*ToolCallStarted) ProtoMessage() {}
 
 func (x *ToolCallStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[49]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5926,7 +6623,7 @@ func (x *ToolCallStarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolCallStarted.ProtoReflect.Descriptor instead.
 func (*ToolCallStarted) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{49}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ToolCallStarted) GetToolUseId() string {
@@ -5979,7 +6676,7 @@ type ToolCallFinished struct {
 
 func (x *ToolCallFinished) Reset() {
 	*x = ToolCallFinished{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[50]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5991,7 +6688,7 @@ func (x *ToolCallFinished) String() string {
 func (*ToolCallFinished) ProtoMessage() {}
 
 func (x *ToolCallFinished) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[50]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6004,7 +6701,7 @@ func (x *ToolCallFinished) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolCallFinished.ProtoReflect.Descriptor instead.
 func (*ToolCallFinished) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{50}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ToolCallFinished) GetToolUseId() string {
@@ -6087,7 +6784,7 @@ type PermissionRequest struct {
 
 func (x *PermissionRequest) Reset() {
 	*x = PermissionRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[51]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6099,7 +6796,7 @@ func (x *PermissionRequest) String() string {
 func (*PermissionRequest) ProtoMessage() {}
 
 func (x *PermissionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[51]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6112,7 +6809,7 @@ func (x *PermissionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PermissionRequest.ProtoReflect.Descriptor instead.
 func (*PermissionRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{51}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *PermissionRequest) GetRequestId() string {
@@ -6198,7 +6895,7 @@ type PermissionResolved struct {
 
 func (x *PermissionResolved) Reset() {
 	*x = PermissionResolved{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[52]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6210,7 +6907,7 @@ func (x *PermissionResolved) String() string {
 func (*PermissionResolved) ProtoMessage() {}
 
 func (x *PermissionResolved) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[52]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6223,7 +6920,7 @@ func (x *PermissionResolved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PermissionResolved.ProtoReflect.Descriptor instead.
 func (*PermissionResolved) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{52}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *PermissionResolved) GetRequestId() string {
@@ -6264,7 +6961,7 @@ type QuestionResolved struct {
 
 func (x *QuestionResolved) Reset() {
 	*x = QuestionResolved{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[53]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6276,7 +6973,7 @@ func (x *QuestionResolved) String() string {
 func (*QuestionResolved) ProtoMessage() {}
 
 func (x *QuestionResolved) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[53]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6289,7 +6986,7 @@ func (x *QuestionResolved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuestionResolved.ProtoReflect.Descriptor instead.
 func (*QuestionResolved) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{53}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *QuestionResolved) GetRequestId() string {
@@ -6338,7 +7035,7 @@ type SessionEnded struct {
 
 func (x *SessionEnded) Reset() {
 	*x = SessionEnded{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[54]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6350,7 +7047,7 @@ func (x *SessionEnded) String() string {
 func (*SessionEnded) ProtoMessage() {}
 
 func (x *SessionEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[54]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6363,7 +7060,7 @@ func (x *SessionEnded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionEnded.ProtoReflect.Descriptor instead.
 func (*SessionEnded) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{54}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *SessionEnded) GetReason() string {
@@ -6386,7 +7083,7 @@ type Question struct {
 
 func (x *Question) Reset() {
 	*x = Question{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[55]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6398,7 +7095,7 @@ func (x *Question) String() string {
 func (*Question) ProtoMessage() {}
 
 func (x *Question) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[55]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6411,7 +7108,7 @@ func (x *Question) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Question.ProtoReflect.Descriptor instead.
 func (*Question) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{55}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *Question) GetRequestId() string {
@@ -6462,7 +7159,7 @@ type QuestionItem struct {
 
 func (x *QuestionItem) Reset() {
 	*x = QuestionItem{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[56]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6474,7 +7171,7 @@ func (x *QuestionItem) String() string {
 func (*QuestionItem) ProtoMessage() {}
 
 func (x *QuestionItem) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[56]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6487,7 +7184,7 @@ func (x *QuestionItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuestionItem.ProtoReflect.Descriptor instead.
 func (*QuestionItem) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{56}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *QuestionItem) GetQuestion() string {
@@ -6558,7 +7255,7 @@ type QuestionOption struct {
 
 func (x *QuestionOption) Reset() {
 	*x = QuestionOption{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[57]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6570,7 +7267,7 @@ func (x *QuestionOption) String() string {
 func (*QuestionOption) ProtoMessage() {}
 
 func (x *QuestionOption) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[57]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6583,7 +7280,7 @@ func (x *QuestionOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuestionOption.ProtoReflect.Descriptor instead.
 func (*QuestionOption) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{57}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *QuestionOption) GetLabel() string {
@@ -6619,7 +7316,7 @@ type QueueChanged struct {
 
 func (x *QueueChanged) Reset() {
 	*x = QueueChanged{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[58]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6631,7 +7328,7 @@ func (x *QueueChanged) String() string {
 func (*QueueChanged) ProtoMessage() {}
 
 func (x *QueueChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[58]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6644,7 +7341,7 @@ func (x *QueueChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueueChanged.ProtoReflect.Descriptor instead.
 func (*QueueChanged) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{58}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *QueueChanged) GetQueued() []*UserMessage {
@@ -6668,7 +7365,7 @@ type TurnFinished struct {
 
 func (x *TurnFinished) Reset() {
 	*x = TurnFinished{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[59]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6680,7 +7377,7 @@ func (x *TurnFinished) String() string {
 func (*TurnFinished) ProtoMessage() {}
 
 func (x *TurnFinished) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[59]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6693,7 +7390,7 @@ func (x *TurnFinished) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TurnFinished.ProtoReflect.Descriptor instead.
 func (*TurnFinished) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{59}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *TurnFinished) GetResult() TurnFinished_Result {
@@ -6777,7 +7474,7 @@ type UsageLimit struct {
 
 func (x *UsageLimit) Reset() {
 	*x = UsageLimit{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[60]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6789,7 +7486,7 @@ func (x *UsageLimit) String() string {
 func (*UsageLimit) ProtoMessage() {}
 
 func (x *UsageLimit) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[60]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6802,7 +7499,7 @@ func (x *UsageLimit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageLimit.ProtoReflect.Descriptor instead.
 func (*UsageLimit) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{60}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *UsageLimit) GetState() UsageLimit_State {
@@ -6887,7 +7584,7 @@ type Notice struct {
 
 func (x *Notice) Reset() {
 	*x = Notice{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[61]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6899,7 +7596,7 @@ func (x *Notice) String() string {
 func (*Notice) ProtoMessage() {}
 
 func (x *Notice) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[61]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6912,7 +7609,7 @@ func (x *Notice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Notice.ProtoReflect.Descriptor instead.
 func (*Notice) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{61}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *Notice) GetLevel() Notice_Level {
@@ -6953,7 +7650,7 @@ type SendUserMessageRequest struct {
 
 func (x *SendUserMessageRequest) Reset() {
 	*x = SendUserMessageRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[62]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6965,7 +7662,7 @@ func (x *SendUserMessageRequest) String() string {
 func (*SendUserMessageRequest) ProtoMessage() {}
 
 func (x *SendUserMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[62]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6978,7 +7675,7 @@ func (x *SendUserMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendUserMessageRequest.ProtoReflect.Descriptor instead.
 func (*SendUserMessageRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{62}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *SendUserMessageRequest) GetSessionId() string {
@@ -7038,7 +7735,7 @@ type SendUserMessageResponse struct {
 
 func (x *SendUserMessageResponse) Reset() {
 	*x = SendUserMessageResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[63]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7050,7 +7747,7 @@ func (x *SendUserMessageResponse) String() string {
 func (*SendUserMessageResponse) ProtoMessage() {}
 
 func (x *SendUserMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[63]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7063,7 +7760,7 @@ func (x *SendUserMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendUserMessageResponse.ProtoReflect.Descriptor instead.
 func (*SendUserMessageResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{63}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{71}
 }
 
 type RemoveQueuedMessageRequest struct {
@@ -7077,7 +7774,7 @@ type RemoveQueuedMessageRequest struct {
 
 func (x *RemoveQueuedMessageRequest) Reset() {
 	*x = RemoveQueuedMessageRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[64]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7089,7 +7786,7 @@ func (x *RemoveQueuedMessageRequest) String() string {
 func (*RemoveQueuedMessageRequest) ProtoMessage() {}
 
 func (x *RemoveQueuedMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[64]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7102,7 +7799,7 @@ func (x *RemoveQueuedMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveQueuedMessageRequest.ProtoReflect.Descriptor instead.
 func (*RemoveQueuedMessageRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{64}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *RemoveQueuedMessageRequest) GetSessionId() string {
@@ -7128,7 +7825,7 @@ type RemoveQueuedMessageResponse struct {
 
 func (x *RemoveQueuedMessageResponse) Reset() {
 	*x = RemoveQueuedMessageResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[65]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7140,7 +7837,7 @@ func (x *RemoveQueuedMessageResponse) String() string {
 func (*RemoveQueuedMessageResponse) ProtoMessage() {}
 
 func (x *RemoveQueuedMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[65]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7153,7 +7850,7 @@ func (x *RemoveQueuedMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveQueuedMessageResponse.ProtoReflect.Descriptor instead.
 func (*RemoveQueuedMessageResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{65}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *RemoveQueuedMessageResponse) GetRemoved() bool {
@@ -7172,7 +7869,7 @@ type InterruptRequest struct {
 
 func (x *InterruptRequest) Reset() {
 	*x = InterruptRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[66]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7184,7 +7881,7 @@ func (x *InterruptRequest) String() string {
 func (*InterruptRequest) ProtoMessage() {}
 
 func (x *InterruptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[66]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7197,7 +7894,7 @@ func (x *InterruptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InterruptRequest.ProtoReflect.Descriptor instead.
 func (*InterruptRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{66}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *InterruptRequest) GetSessionId() string {
@@ -7217,7 +7914,7 @@ type InterruptResponse struct {
 
 func (x *InterruptResponse) Reset() {
 	*x = InterruptResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[67]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7229,7 +7926,7 @@ func (x *InterruptResponse) String() string {
 func (*InterruptResponse) ProtoMessage() {}
 
 func (x *InterruptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[67]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7242,7 +7939,7 @@ func (x *InterruptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InterruptResponse.ProtoReflect.Descriptor instead.
 func (*InterruptResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{67}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *InterruptResponse) GetIdle() bool {
@@ -7268,7 +7965,7 @@ type RespondToPermissionRequest struct {
 
 func (x *RespondToPermissionRequest) Reset() {
 	*x = RespondToPermissionRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[68]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7280,7 +7977,7 @@ func (x *RespondToPermissionRequest) String() string {
 func (*RespondToPermissionRequest) ProtoMessage() {}
 
 func (x *RespondToPermissionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[68]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7293,7 +7990,7 @@ func (x *RespondToPermissionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondToPermissionRequest.ProtoReflect.Descriptor instead.
 func (*RespondToPermissionRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{68}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *RespondToPermissionRequest) GetSessionId() string {
@@ -7346,7 +8043,7 @@ type RespondToPermissionResponse struct {
 
 func (x *RespondToPermissionResponse) Reset() {
 	*x = RespondToPermissionResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[69]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7358,7 +8055,7 @@ func (x *RespondToPermissionResponse) String() string {
 func (*RespondToPermissionResponse) ProtoMessage() {}
 
 func (x *RespondToPermissionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[69]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7371,7 +8068,7 @@ func (x *RespondToPermissionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondToPermissionResponse.ProtoReflect.Descriptor instead.
 func (*RespondToPermissionResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{69}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{77}
 }
 
 type AnswerQuestionRequest struct {
@@ -7392,7 +8089,7 @@ type AnswerQuestionRequest struct {
 
 func (x *AnswerQuestionRequest) Reset() {
 	*x = AnswerQuestionRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[70]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7404,7 +8101,7 @@ func (x *AnswerQuestionRequest) String() string {
 func (*AnswerQuestionRequest) ProtoMessage() {}
 
 func (x *AnswerQuestionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[70]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7417,7 +8114,7 @@ func (x *AnswerQuestionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerQuestionRequest.ProtoReflect.Descriptor instead.
 func (*AnswerQuestionRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{70}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *AnswerQuestionRequest) GetSessionId() string {
@@ -7469,7 +8166,7 @@ type QuestionAnswer struct {
 
 func (x *QuestionAnswer) Reset() {
 	*x = QuestionAnswer{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[71]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7481,7 +8178,7 @@ func (x *QuestionAnswer) String() string {
 func (*QuestionAnswer) ProtoMessage() {}
 
 func (x *QuestionAnswer) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[71]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7494,7 +8191,7 @@ func (x *QuestionAnswer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuestionAnswer.ProtoReflect.Descriptor instead.
 func (*QuestionAnswer) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{71}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *QuestionAnswer) GetSelected() []string {
@@ -7526,7 +8223,7 @@ type AnswerQuestionResponse struct {
 
 func (x *AnswerQuestionResponse) Reset() {
 	*x = AnswerQuestionResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[72]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7538,7 +8235,7 @@ func (x *AnswerQuestionResponse) String() string {
 func (*AnswerQuestionResponse) ProtoMessage() {}
 
 func (x *AnswerQuestionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[72]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7551,7 +8248,7 @@ func (x *AnswerQuestionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerQuestionResponse.ProtoReflect.Descriptor instead.
 func (*AnswerQuestionResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{72}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{80}
 }
 
 type SetModelRequest struct {
@@ -7567,7 +8264,7 @@ type SetModelRequest struct {
 
 func (x *SetModelRequest) Reset() {
 	*x = SetModelRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[73]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7579,7 +8276,7 @@ func (x *SetModelRequest) String() string {
 func (*SetModelRequest) ProtoMessage() {}
 
 func (x *SetModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[73]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7592,7 +8289,7 @@ func (x *SetModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetModelRequest.ProtoReflect.Descriptor instead.
 func (*SetModelRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{73}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *SetModelRequest) GetSessionId() string {
@@ -7624,7 +8321,7 @@ type SetModelResponse struct {
 
 func (x *SetModelResponse) Reset() {
 	*x = SetModelResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[74]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7636,7 +8333,7 @@ func (x *SetModelResponse) String() string {
 func (*SetModelResponse) ProtoMessage() {}
 
 func (x *SetModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[74]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7649,7 +8346,7 @@ func (x *SetModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetModelResponse.ProtoReflect.Descriptor instead.
 func (*SetModelResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{74}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{82}
 }
 
 type SetAutoContinueRequest struct {
@@ -7662,7 +8359,7 @@ type SetAutoContinueRequest struct {
 
 func (x *SetAutoContinueRequest) Reset() {
 	*x = SetAutoContinueRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[75]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7674,7 +8371,7 @@ func (x *SetAutoContinueRequest) String() string {
 func (*SetAutoContinueRequest) ProtoMessage() {}
 
 func (x *SetAutoContinueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[75]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7687,7 +8384,7 @@ func (x *SetAutoContinueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAutoContinueRequest.ProtoReflect.Descriptor instead.
 func (*SetAutoContinueRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{75}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *SetAutoContinueRequest) GetSessionId() string {
@@ -7712,7 +8409,7 @@ type SetAutoContinueResponse struct {
 
 func (x *SetAutoContinueResponse) Reset() {
 	*x = SetAutoContinueResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[76]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7724,7 +8421,7 @@ func (x *SetAutoContinueResponse) String() string {
 func (*SetAutoContinueResponse) ProtoMessage() {}
 
 func (x *SetAutoContinueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[76]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7737,7 +8434,7 @@ func (x *SetAutoContinueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAutoContinueResponse.ProtoReflect.Descriptor instead.
 func (*SetAutoContinueResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{76}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{84}
 }
 
 type SetEffortRequest struct {
@@ -7752,7 +8449,7 @@ type SetEffortRequest struct {
 
 func (x *SetEffortRequest) Reset() {
 	*x = SetEffortRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[77]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7764,7 +8461,7 @@ func (x *SetEffortRequest) String() string {
 func (*SetEffortRequest) ProtoMessage() {}
 
 func (x *SetEffortRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[77]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7777,7 +8474,7 @@ func (x *SetEffortRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetEffortRequest.ProtoReflect.Descriptor instead.
 func (*SetEffortRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{77}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *SetEffortRequest) GetSessionId() string {
@@ -7809,7 +8506,7 @@ type SetEffortResponse struct {
 
 func (x *SetEffortResponse) Reset() {
 	*x = SetEffortResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[78]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7821,7 +8518,7 @@ func (x *SetEffortResponse) String() string {
 func (*SetEffortResponse) ProtoMessage() {}
 
 func (x *SetEffortResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[78]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7834,7 +8531,7 @@ func (x *SetEffortResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetEffortResponse.ProtoReflect.Descriptor instead.
 func (*SetEffortResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{78}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{86}
 }
 
 type SetPermissionModeRequest struct {
@@ -7847,7 +8544,7 @@ type SetPermissionModeRequest struct {
 
 func (x *SetPermissionModeRequest) Reset() {
 	*x = SetPermissionModeRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[79]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7859,7 +8556,7 @@ func (x *SetPermissionModeRequest) String() string {
 func (*SetPermissionModeRequest) ProtoMessage() {}
 
 func (x *SetPermissionModeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[79]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7872,7 +8569,7 @@ func (x *SetPermissionModeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPermissionModeRequest.ProtoReflect.Descriptor instead.
 func (*SetPermissionModeRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{79}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *SetPermissionModeRequest) GetSessionId() string {
@@ -7897,7 +8594,7 @@ type SetPermissionModeResponse struct {
 
 func (x *SetPermissionModeResponse) Reset() {
 	*x = SetPermissionModeResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[80]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7909,7 +8606,7 @@ func (x *SetPermissionModeResponse) String() string {
 func (*SetPermissionModeResponse) ProtoMessage() {}
 
 func (x *SetPermissionModeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[80]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7922,7 +8619,7 @@ func (x *SetPermissionModeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPermissionModeResponse.ProtoReflect.Descriptor instead.
 func (*SetPermissionModeResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{80}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{88}
 }
 
 type SuggestFilesRequest struct {
@@ -7936,7 +8633,7 @@ type SuggestFilesRequest struct {
 
 func (x *SuggestFilesRequest) Reset() {
 	*x = SuggestFilesRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[81]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7948,7 +8645,7 @@ func (x *SuggestFilesRequest) String() string {
 func (*SuggestFilesRequest) ProtoMessage() {}
 
 func (x *SuggestFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[81]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7961,7 +8658,7 @@ func (x *SuggestFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestFilesRequest.ProtoReflect.Descriptor instead.
 func (*SuggestFilesRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{81}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *SuggestFilesRequest) GetSessionId() string {
@@ -7994,7 +8691,7 @@ type SuggestFilesResponse struct {
 
 func (x *SuggestFilesResponse) Reset() {
 	*x = SuggestFilesResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[82]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8006,7 +8703,7 @@ func (x *SuggestFilesResponse) String() string {
 func (*SuggestFilesResponse) ProtoMessage() {}
 
 func (x *SuggestFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[82]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8019,7 +8716,7 @@ func (x *SuggestFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestFilesResponse.ProtoReflect.Descriptor instead.
 func (*SuggestFilesResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{82}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *SuggestFilesResponse) GetPaths() []string {
@@ -8038,7 +8735,7 @@ type SuggestNextPromptRequest struct {
 
 func (x *SuggestNextPromptRequest) Reset() {
 	*x = SuggestNextPromptRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[83]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8050,7 +8747,7 @@ func (x *SuggestNextPromptRequest) String() string {
 func (*SuggestNextPromptRequest) ProtoMessage() {}
 
 func (x *SuggestNextPromptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[83]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8063,7 +8760,7 @@ func (x *SuggestNextPromptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestNextPromptRequest.ProtoReflect.Descriptor instead.
 func (*SuggestNextPromptRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{83}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *SuggestNextPromptRequest) GetSessionId() string {
@@ -8083,7 +8780,7 @@ type SuggestNextPromptResponse struct {
 
 func (x *SuggestNextPromptResponse) Reset() {
 	*x = SuggestNextPromptResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[84]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8095,7 +8792,7 @@ func (x *SuggestNextPromptResponse) String() string {
 func (*SuggestNextPromptResponse) ProtoMessage() {}
 
 func (x *SuggestNextPromptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[84]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8108,7 +8805,7 @@ func (x *SuggestNextPromptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestNextPromptResponse.ProtoReflect.Descriptor instead.
 func (*SuggestNextPromptResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{84}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *SuggestNextPromptResponse) GetSuggestion() string {
@@ -8130,7 +8827,7 @@ type RespondToPlanRequest struct {
 
 func (x *RespondToPlanRequest) Reset() {
 	*x = RespondToPlanRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[85]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8142,7 +8839,7 @@ func (x *RespondToPlanRequest) String() string {
 func (*RespondToPlanRequest) ProtoMessage() {}
 
 func (x *RespondToPlanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[85]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8155,7 +8852,7 @@ func (x *RespondToPlanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondToPlanRequest.ProtoReflect.Descriptor instead.
 func (*RespondToPlanRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{85}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *RespondToPlanRequest) GetSessionId() string {
@@ -8194,7 +8891,7 @@ type RespondToPlanResponse struct {
 
 func (x *RespondToPlanResponse) Reset() {
 	*x = RespondToPlanResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[86]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8206,7 +8903,7 @@ func (x *RespondToPlanResponse) String() string {
 func (*RespondToPlanResponse) ProtoMessage() {}
 
 func (x *RespondToPlanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[86]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8219,7 +8916,7 @@ func (x *RespondToPlanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondToPlanResponse.ProtoReflect.Descriptor instead.
 func (*RespondToPlanResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{86}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{94}
 }
 
 type ListCheckpointsRequest struct {
@@ -8231,7 +8928,7 @@ type ListCheckpointsRequest struct {
 
 func (x *ListCheckpointsRequest) Reset() {
 	*x = ListCheckpointsRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[87]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8243,7 +8940,7 @@ func (x *ListCheckpointsRequest) String() string {
 func (*ListCheckpointsRequest) ProtoMessage() {}
 
 func (x *ListCheckpointsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[87]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8256,7 +8953,7 @@ func (x *ListCheckpointsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCheckpointsRequest.ProtoReflect.Descriptor instead.
 func (*ListCheckpointsRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{87}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *ListCheckpointsRequest) GetSessionId() string {
@@ -8275,7 +8972,7 @@ type ListCheckpointsResponse struct {
 
 func (x *ListCheckpointsResponse) Reset() {
 	*x = ListCheckpointsResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[88]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8287,7 +8984,7 @@ func (x *ListCheckpointsResponse) String() string {
 func (*ListCheckpointsResponse) ProtoMessage() {}
 
 func (x *ListCheckpointsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[88]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8300,7 +8997,7 @@ func (x *ListCheckpointsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCheckpointsResponse.ProtoReflect.Descriptor instead.
 func (*ListCheckpointsResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{88}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *ListCheckpointsResponse) GetCheckpoints() []*Checkpoint {
@@ -8323,7 +9020,7 @@ type RewindRequest struct {
 
 func (x *RewindRequest) Reset() {
 	*x = RewindRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[89]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8335,7 +9032,7 @@ func (x *RewindRequest) String() string {
 func (*RewindRequest) ProtoMessage() {}
 
 func (x *RewindRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[89]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8348,7 +9045,7 @@ func (x *RewindRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RewindRequest.ProtoReflect.Descriptor instead.
 func (*RewindRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{89}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *RewindRequest) GetSessionId() string {
@@ -8388,7 +9085,7 @@ type RewindResponse struct {
 
 func (x *RewindResponse) Reset() {
 	*x = RewindResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[90]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8400,7 +9097,7 @@ func (x *RewindResponse) String() string {
 func (*RewindResponse) ProtoMessage() {}
 
 func (x *RewindResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[90]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8413,7 +9110,7 @@ func (x *RewindResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RewindResponse.ProtoReflect.Descriptor instead.
 func (*RewindResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{90}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *RewindResponse) GetResult() *Rewound {
@@ -8433,7 +9130,7 @@ type CompactRequest struct {
 
 func (x *CompactRequest) Reset() {
 	*x = CompactRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[91]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8445,7 +9142,7 @@ func (x *CompactRequest) String() string {
 func (*CompactRequest) ProtoMessage() {}
 
 func (x *CompactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[91]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8458,7 +9155,7 @@ func (x *CompactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompactRequest.ProtoReflect.Descriptor instead.
 func (*CompactRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{91}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *CompactRequest) GetSessionId() string {
@@ -8485,7 +9182,7 @@ type CompactResponse struct {
 
 func (x *CompactResponse) Reset() {
 	*x = CompactResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[92]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8497,7 +9194,7 @@ func (x *CompactResponse) String() string {
 func (*CompactResponse) ProtoMessage() {}
 
 func (x *CompactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[92]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8510,7 +9207,7 @@ func (x *CompactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompactResponse.ProtoReflect.Descriptor instead.
 func (*CompactResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{92}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *CompactResponse) GetTokensBefore() int64 {
@@ -8536,7 +9233,7 @@ type GetContextUsageRequest struct {
 
 func (x *GetContextUsageRequest) Reset() {
 	*x = GetContextUsageRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[93]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8548,7 +9245,7 @@ func (x *GetContextUsageRequest) String() string {
 func (*GetContextUsageRequest) ProtoMessage() {}
 
 func (x *GetContextUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[93]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8561,7 +9258,7 @@ func (x *GetContextUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContextUsageRequest.ProtoReflect.Descriptor instead.
 func (*GetContextUsageRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{93}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *GetContextUsageRequest) GetSessionId() string {
@@ -8580,7 +9277,7 @@ type GetContextUsageResponse struct {
 
 func (x *GetContextUsageResponse) Reset() {
 	*x = GetContextUsageResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[94]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8592,7 +9289,7 @@ func (x *GetContextUsageResponse) String() string {
 func (*GetContextUsageResponse) ProtoMessage() {}
 
 func (x *GetContextUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[94]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8605,7 +9302,7 @@ func (x *GetContextUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContextUsageResponse.ProtoReflect.Descriptor instead.
 func (*GetContextUsageResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{94}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *GetContextUsageResponse) GetUsage() *ContextUsage {
@@ -8649,7 +9346,7 @@ type ContextUsage struct {
 
 func (x *ContextUsage) Reset() {
 	*x = ContextUsage{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[95]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8661,7 +9358,7 @@ func (x *ContextUsage) String() string {
 func (*ContextUsage) ProtoMessage() {}
 
 func (x *ContextUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[95]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8674,7 +9371,7 @@ func (x *ContextUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextUsage.ProtoReflect.Descriptor instead.
 func (*ContextUsage) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{95}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *ContextUsage) GetModel() string {
@@ -8814,6 +9511,10 @@ type UserPreferences struct {
 	// step. Applies to sessions opened from then on. managed_policy.defer_builtin_tools, when set, overrides it and is
 	// what this field reports.
 	DeferBuiltinTools bool `protobuf:"varint,60,opt,name=defer_builtin_tools,json=deferBuiltinTools,proto3" json:"defer_builtin_tools,omitempty"`
+	// Where sessions started from a chat app run (docs/design/chat.md). Synced as chatDefaults in the user's settings.
+	//
+	// Deprecated: Marked as deprecated in harness/agent/v1/agent.proto.
+	ChatDefaults *ChatDefaults `protobuf:"bytes,44,opt,name=chat_defaults,json=chatDefaults,proto3" json:"chat_defaults,omitempty"`
 	// Best-of-N: how many attempts of a group work at once (settings key bestOfNParallel), 1 to 5. 0: all of them. The managed
 	// policy may cap it lower. The client applies the cap.
 	BestOfNParallel int32 `protobuf:"varint,58,opt,name=best_of_n_parallel,json=bestOfNParallel,proto3" json:"best_of_n_parallel,omitempty"`
@@ -8835,7 +9536,7 @@ type UserPreferences struct {
 
 func (x *UserPreferences) Reset() {
 	*x = UserPreferences{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[96]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8847,7 +9548,7 @@ func (x *UserPreferences) String() string {
 func (*UserPreferences) ProtoMessage() {}
 
 func (x *UserPreferences) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[96]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8860,7 +9561,7 @@ func (x *UserPreferences) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserPreferences.ProtoReflect.Descriptor instead.
 func (*UserPreferences) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{96}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *UserPreferences) GetCompactIdleSessions() bool {
@@ -9010,6 +9711,14 @@ func (x *UserPreferences) GetDeferBuiltinTools() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in harness/agent/v1/agent.proto.
+func (x *UserPreferences) GetChatDefaults() *ChatDefaults {
+	if x != nil {
+		return x.ChatDefaults
+	}
+	return nil
+}
+
 func (x *UserPreferences) GetBestOfNParallel() int32 {
 	if x != nil {
 		return x.BestOfNParallel
@@ -9062,7 +9771,7 @@ type ModelTuning struct {
 
 func (x *ModelTuning) Reset() {
 	*x = ModelTuning{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[97]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9074,7 +9783,7 @@ func (x *ModelTuning) String() string {
 func (*ModelTuning) ProtoMessage() {}
 
 func (x *ModelTuning) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[97]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9087,7 +9796,7 @@ func (x *ModelTuning) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelTuning.ProtoReflect.Descriptor instead.
 func (*ModelTuning) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{97}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *ModelTuning) GetSpeedTier() string {
@@ -9122,7 +9831,7 @@ type SkillSwitch struct {
 
 func (x *SkillSwitch) Reset() {
 	*x = SkillSwitch{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[98]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9134,7 +9843,7 @@ func (x *SkillSwitch) String() string {
 func (*SkillSwitch) ProtoMessage() {}
 
 func (x *SkillSwitch) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[98]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9147,7 +9856,7 @@ func (x *SkillSwitch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkillSwitch.ProtoReflect.Descriptor instead.
 func (*SkillSwitch) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{98}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *SkillSwitch) GetName() string {
@@ -9172,7 +9881,7 @@ type GetUserPreferencesRequest struct {
 
 func (x *GetUserPreferencesRequest) Reset() {
 	*x = GetUserPreferencesRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[99]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9184,7 +9893,7 @@ func (x *GetUserPreferencesRequest) String() string {
 func (*GetUserPreferencesRequest) ProtoMessage() {}
 
 func (x *GetUserPreferencesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[99]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9197,7 +9906,7 @@ func (x *GetUserPreferencesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUserPreferencesRequest.ProtoReflect.Descriptor instead.
 func (*GetUserPreferencesRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{99}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{107}
 }
 
 type GetUserPreferencesResponse struct {
@@ -9209,7 +9918,7 @@ type GetUserPreferencesResponse struct {
 
 func (x *GetUserPreferencesResponse) Reset() {
 	*x = GetUserPreferencesResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[100]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9221,7 +9930,7 @@ func (x *GetUserPreferencesResponse) String() string {
 func (*GetUserPreferencesResponse) ProtoMessage() {}
 
 func (x *GetUserPreferencesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[100]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9234,7 +9943,7 @@ func (x *GetUserPreferencesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUserPreferencesResponse.ProtoReflect.Descriptor instead.
 func (*GetUserPreferencesResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{100}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *GetUserPreferencesResponse) GetPreferences() *UserPreferences {
@@ -9245,6 +9954,88 @@ func (x *GetUserPreferencesResponse) GetPreferences() *UserPreferences {
 }
 
 // Unset fields stay as they are.
+// The machine, folder and mode for sessions a chat app starts. Empty fields: the server picks (the most recently seen
+// online machine that takes remote starts, its most recent folder, the default mode).
+type ChatDefaults struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// dev_... of the machine.
+	DeviceId string `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	Folder   string `protobuf:"bytes,2,opt,name=folder,proto3" json:"folder,omitempty"`
+	// A permission mode name as in settings ("default", "acceptEdits", "plan", "auto", "dontAsk"); never bypassPermissions.
+	PermissionMode string `protobuf:"bytes,3,opt,name=permission_mode,json=permissionMode,proto3" json:"permission_mode,omitempty"`
+	// An always-on host (harness.relay.v1.AgentHost id) to run on instead of a machine; then repository_key
+	// ("host/owner/name") says what it checks out. Takes precedence over device_id.
+	AgentHostId   string `protobuf:"bytes,4,opt,name=agent_host_id,json=agentHostId,proto3" json:"agent_host_id,omitempty"`
+	RepositoryKey string `protobuf:"bytes,5,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChatDefaults) Reset() {
+	*x = ChatDefaults{}
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[109]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChatDefaults) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChatDefaults) ProtoMessage() {}
+
+func (x *ChatDefaults) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[109]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChatDefaults.ProtoReflect.Descriptor instead.
+func (*ChatDefaults) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{109}
+}
+
+func (x *ChatDefaults) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *ChatDefaults) GetFolder() string {
+	if x != nil {
+		return x.Folder
+	}
+	return ""
+}
+
+func (x *ChatDefaults) GetPermissionMode() string {
+	if x != nil {
+		return x.PermissionMode
+	}
+	return ""
+}
+
+func (x *ChatDefaults) GetAgentHostId() string {
+	if x != nil {
+		return x.AgentHostId
+	}
+	return ""
+}
+
+func (x *ChatDefaults) GetRepositoryKey() string {
+	if x != nil {
+		return x.RepositoryKey
+	}
+	return ""
+}
+
 type UpdateUserPreferencesRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	CompactIdleSessions *bool                  `protobuf:"varint,1,opt,name=compact_idle_sessions,json=compactIdleSessions,proto3,oneof" json:"compact_idle_sessions,omitempty"`
@@ -9268,10 +10059,14 @@ type UpdateUserPreferencesRequest struct {
 	// Flips one name on UserPreferences.disabled_skills, keeping the others. INVALID_ARGUMENT for an empty name.
 	SkillSwitch *SkillSwitch `protobuf:"bytes,12,opt,name=skill_switch,json=skillSwitch,proto3,oneof" json:"skill_switch,omitempty"`
 	// Replaces all three choices. INVALID_ARGUMENT for an unknown tier or lifetime.
-	ModelTuning       *ModelTuning `protobuf:"bytes,26,opt,name=model_tuning,json=modelTuning,proto3,oneof" json:"model_tuning,omitempty"`
-	AutoMemoryEnabled *bool        `protobuf:"varint,24,opt,name=auto_memory_enabled,json=autoMemoryEnabled,proto3,oneof" json:"auto_memory_enabled,omitempty"`
-	SchedulesEnabled  *bool        `protobuf:"varint,18,opt,name=schedules_enabled,json=schedulesEnabled,proto3,oneof" json:"schedules_enabled,omitempty"`
-	GoalMaxTurns      *int32       `protobuf:"varint,19,opt,name=goal_max_turns,json=goalMaxTurns,proto3,oneof" json:"goal_max_turns,omitempty"`
+	ModelTuning *ModelTuning `protobuf:"bytes,26,opt,name=model_tuning,json=modelTuning,proto3,oneof" json:"model_tuning,omitempty"`
+	// Set replaces the defaults; an empty message clears them.
+	//
+	// Deprecated: Marked as deprecated in harness/agent/v1/agent.proto.
+	ChatDefaults      *ChatDefaults `protobuf:"bytes,44,opt,name=chat_defaults,json=chatDefaults,proto3,oneof" json:"chat_defaults,omitempty"`
+	AutoMemoryEnabled *bool         `protobuf:"varint,24,opt,name=auto_memory_enabled,json=autoMemoryEnabled,proto3,oneof" json:"auto_memory_enabled,omitempty"`
+	SchedulesEnabled  *bool         `protobuf:"varint,18,opt,name=schedules_enabled,json=schedulesEnabled,proto3,oneof" json:"schedules_enabled,omitempty"`
+	GoalMaxTurns      *int32        `protobuf:"varint,19,opt,name=goal_max_turns,json=goalMaxTurns,proto3,oneof" json:"goal_max_turns,omitempty"`
 	// FAILED_PRECONDITION while the managed policy forces the choice.
 	DeferBuiltinTools *bool `protobuf:"varint,60,opt,name=defer_builtin_tools,json=deferBuiltinTools,proto3,oneof" json:"defer_builtin_tools,omitempty"`
 	// INVALID_ARGUMENT outside 1 to 5.
@@ -9292,7 +10087,7 @@ type UpdateUserPreferencesRequest struct {
 
 func (x *UpdateUserPreferencesRequest) Reset() {
 	*x = UpdateUserPreferencesRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[101]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9304,7 +10099,7 @@ func (x *UpdateUserPreferencesRequest) String() string {
 func (*UpdateUserPreferencesRequest) ProtoMessage() {}
 
 func (x *UpdateUserPreferencesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[101]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9317,7 +10112,7 @@ func (x *UpdateUserPreferencesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUserPreferencesRequest.ProtoReflect.Descriptor instead.
 func (*UpdateUserPreferencesRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{101}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *UpdateUserPreferencesRequest) GetCompactIdleSessions() bool {
@@ -9418,6 +10213,14 @@ func (x *UpdateUserPreferencesRequest) GetModelTuning() *ModelTuning {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in harness/agent/v1/agent.proto.
+func (x *UpdateUserPreferencesRequest) GetChatDefaults() *ChatDefaults {
+	if x != nil {
+		return x.ChatDefaults
+	}
+	return nil
+}
+
 func (x *UpdateUserPreferencesRequest) GetAutoMemoryEnabled() bool {
 	if x != nil && x.AutoMemoryEnabled != nil {
 		return *x.AutoMemoryEnabled
@@ -9504,7 +10307,7 @@ type UpdateUserPreferencesResponse struct {
 
 func (x *UpdateUserPreferencesResponse) Reset() {
 	*x = UpdateUserPreferencesResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[102]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9516,7 +10319,7 @@ func (x *UpdateUserPreferencesResponse) String() string {
 func (*UpdateUserPreferencesResponse) ProtoMessage() {}
 
 func (x *UpdateUserPreferencesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[102]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9529,7 +10332,7 @@ func (x *UpdateUserPreferencesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUserPreferencesResponse.ProtoReflect.Descriptor instead.
 func (*UpdateUserPreferencesResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{102}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *UpdateUserPreferencesResponse) GetPreferences() *UserPreferences {
@@ -9560,7 +10363,7 @@ type BackgroundTask struct {
 
 func (x *BackgroundTask) Reset() {
 	*x = BackgroundTask{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[103]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9572,7 +10375,7 @@ func (x *BackgroundTask) String() string {
 func (*BackgroundTask) ProtoMessage() {}
 
 func (x *BackgroundTask) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[103]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9585,7 +10388,7 @@ func (x *BackgroundTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackgroundTask.ProtoReflect.Descriptor instead.
 func (*BackgroundTask) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{103}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *BackgroundTask) GetTaskId() string {
@@ -9667,7 +10470,7 @@ type ListTasksRequest struct {
 
 func (x *ListTasksRequest) Reset() {
 	*x = ListTasksRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[104]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9679,7 +10482,7 @@ func (x *ListTasksRequest) String() string {
 func (*ListTasksRequest) ProtoMessage() {}
 
 func (x *ListTasksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[104]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9692,7 +10495,7 @@ func (x *ListTasksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTasksRequest.ProtoReflect.Descriptor instead.
 func (*ListTasksRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{104}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *ListTasksRequest) GetSessionId() string {
@@ -9711,7 +10514,7 @@ type ListTasksResponse struct {
 
 func (x *ListTasksResponse) Reset() {
 	*x = ListTasksResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[105]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9723,7 +10526,7 @@ func (x *ListTasksResponse) String() string {
 func (*ListTasksResponse) ProtoMessage() {}
 
 func (x *ListTasksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[105]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9736,7 +10539,7 @@ func (x *ListTasksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTasksResponse.ProtoReflect.Descriptor instead.
 func (*ListTasksResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{105}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *ListTasksResponse) GetTasks() []*BackgroundTask {
@@ -9756,7 +10559,7 @@ type StopTaskRequest struct {
 
 func (x *StopTaskRequest) Reset() {
 	*x = StopTaskRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[106]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9768,7 +10571,7 @@ func (x *StopTaskRequest) String() string {
 func (*StopTaskRequest) ProtoMessage() {}
 
 func (x *StopTaskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[106]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9781,7 +10584,7 @@ func (x *StopTaskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopTaskRequest.ProtoReflect.Descriptor instead.
 func (*StopTaskRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{106}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *StopTaskRequest) GetSessionId() string {
@@ -9806,7 +10609,7 @@ type StopTaskResponse struct {
 
 func (x *StopTaskResponse) Reset() {
 	*x = StopTaskResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[107]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9818,7 +10621,7 @@ func (x *StopTaskResponse) String() string {
 func (*StopTaskResponse) ProtoMessage() {}
 
 func (x *StopTaskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[107]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9831,7 +10634,7 @@ func (x *StopTaskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopTaskResponse.ProtoReflect.Descriptor instead.
 func (*StopTaskResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{107}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{116}
 }
 
 type CloseSessionRequest struct {
@@ -9843,7 +10646,7 @@ type CloseSessionRequest struct {
 
 func (x *CloseSessionRequest) Reset() {
 	*x = CloseSessionRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[108]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9855,7 +10658,7 @@ func (x *CloseSessionRequest) String() string {
 func (*CloseSessionRequest) ProtoMessage() {}
 
 func (x *CloseSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[108]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9868,7 +10671,7 @@ func (x *CloseSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseSessionRequest.ProtoReflect.Descriptor instead.
 func (*CloseSessionRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{108}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *CloseSessionRequest) GetSessionId() string {
@@ -9886,7 +10689,7 @@ type CloseSessionResponse struct {
 
 func (x *CloseSessionResponse) Reset() {
 	*x = CloseSessionResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[109]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9898,7 +10701,7 @@ func (x *CloseSessionResponse) String() string {
 func (*CloseSessionResponse) ProtoMessage() {}
 
 func (x *CloseSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[109]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9911,7 +10714,7 @@ func (x *CloseSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseSessionResponse.ProtoReflect.Descriptor instead.
 func (*CloseSessionResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{109}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{118}
 }
 
 type GetWorkspaceTrustRequest struct {
@@ -9923,7 +10726,7 @@ type GetWorkspaceTrustRequest struct {
 
 func (x *GetWorkspaceTrustRequest) Reset() {
 	*x = GetWorkspaceTrustRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[110]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9935,7 +10738,7 @@ func (x *GetWorkspaceTrustRequest) String() string {
 func (*GetWorkspaceTrustRequest) ProtoMessage() {}
 
 func (x *GetWorkspaceTrustRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[110]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9948,7 +10751,7 @@ func (x *GetWorkspaceTrustRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkspaceTrustRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkspaceTrustRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{110}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *GetWorkspaceTrustRequest) GetPath() string {
@@ -9973,7 +10776,7 @@ type GetWorkspaceTrustResponse struct {
 
 func (x *GetWorkspaceTrustResponse) Reset() {
 	*x = GetWorkspaceTrustResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[111]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9985,7 +10788,7 @@ func (x *GetWorkspaceTrustResponse) String() string {
 func (*GetWorkspaceTrustResponse) ProtoMessage() {}
 
 func (x *GetWorkspaceTrustResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[111]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9998,7 +10801,7 @@ func (x *GetWorkspaceTrustResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkspaceTrustResponse.ProtoReflect.Descriptor instead.
 func (*GetWorkspaceTrustResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{111}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *GetWorkspaceTrustResponse) GetTrusted() bool {
@@ -10046,7 +10849,7 @@ type SetWorkspaceTrustRequest struct {
 
 func (x *SetWorkspaceTrustRequest) Reset() {
 	*x = SetWorkspaceTrustRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[112]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10058,7 +10861,7 @@ func (x *SetWorkspaceTrustRequest) String() string {
 func (*SetWorkspaceTrustRequest) ProtoMessage() {}
 
 func (x *SetWorkspaceTrustRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[112]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10071,7 +10874,7 @@ func (x *SetWorkspaceTrustRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetWorkspaceTrustRequest.ProtoReflect.Descriptor instead.
 func (*SetWorkspaceTrustRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{112}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *SetWorkspaceTrustRequest) GetPath() string {
@@ -10096,7 +10899,7 @@ type SetWorkspaceTrustResponse struct {
 
 func (x *SetWorkspaceTrustResponse) Reset() {
 	*x = SetWorkspaceTrustResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[113]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10108,7 +10911,7 @@ func (x *SetWorkspaceTrustResponse) String() string {
 func (*SetWorkspaceTrustResponse) ProtoMessage() {}
 
 func (x *SetWorkspaceTrustResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[113]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10121,7 +10924,7 @@ func (x *SetWorkspaceTrustResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetWorkspaceTrustResponse.ProtoReflect.Descriptor instead.
 func (*SetWorkspaceTrustResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{113}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{122}
 }
 
 type SetOutputStyleRequest struct {
@@ -10134,7 +10937,7 @@ type SetOutputStyleRequest struct {
 
 func (x *SetOutputStyleRequest) Reset() {
 	*x = SetOutputStyleRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[114]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10146,7 +10949,7 @@ func (x *SetOutputStyleRequest) String() string {
 func (*SetOutputStyleRequest) ProtoMessage() {}
 
 func (x *SetOutputStyleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[114]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10159,7 +10962,7 @@ func (x *SetOutputStyleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetOutputStyleRequest.ProtoReflect.Descriptor instead.
 func (*SetOutputStyleRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{114}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *SetOutputStyleRequest) GetSessionId() string {
@@ -10184,7 +10987,7 @@ type SetOutputStyleResponse struct {
 
 func (x *SetOutputStyleResponse) Reset() {
 	*x = SetOutputStyleResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[115]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10196,7 +10999,7 @@ func (x *SetOutputStyleResponse) String() string {
 func (*SetOutputStyleResponse) ProtoMessage() {}
 
 func (x *SetOutputStyleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[115]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10209,7 +11012,7 @@ func (x *SetOutputStyleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetOutputStyleResponse.ProtoReflect.Descriptor instead.
 func (*SetOutputStyleResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{115}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{124}
 }
 
 type ListOutputStylesRequest struct {
@@ -10221,7 +11024,7 @@ type ListOutputStylesRequest struct {
 
 func (x *ListOutputStylesRequest) Reset() {
 	*x = ListOutputStylesRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[116]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10233,7 +11036,7 @@ func (x *ListOutputStylesRequest) String() string {
 func (*ListOutputStylesRequest) ProtoMessage() {}
 
 func (x *ListOutputStylesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[116]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10246,7 +11049,7 @@ func (x *ListOutputStylesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOutputStylesRequest.ProtoReflect.Descriptor instead.
 func (*ListOutputStylesRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{116}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *ListOutputStylesRequest) GetSessionId() string {
@@ -10266,7 +11069,7 @@ type ListOutputStylesResponse struct {
 
 func (x *ListOutputStylesResponse) Reset() {
 	*x = ListOutputStylesResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[117]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10278,7 +11081,7 @@ func (x *ListOutputStylesResponse) String() string {
 func (*ListOutputStylesResponse) ProtoMessage() {}
 
 func (x *ListOutputStylesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[117]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10291,7 +11094,7 @@ func (x *ListOutputStylesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOutputStylesResponse.ProtoReflect.Descriptor instead.
 func (*ListOutputStylesResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{117}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *ListOutputStylesResponse) GetStyles() []*OutputStyleInfo {
@@ -10321,7 +11124,7 @@ type OutputStyleInfo struct {
 
 func (x *OutputStyleInfo) Reset() {
 	*x = OutputStyleInfo{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[118]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10333,7 +11136,7 @@ func (x *OutputStyleInfo) String() string {
 func (*OutputStyleInfo) ProtoMessage() {}
 
 func (x *OutputStyleInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[118]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10346,7 +11149,7 @@ func (x *OutputStyleInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OutputStyleInfo.ProtoReflect.Descriptor instead.
 func (*OutputStyleInfo) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{118}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *OutputStyleInfo) GetId() string {
@@ -10410,7 +11213,7 @@ type Environment struct {
 
 func (x *Environment) Reset() {
 	*x = Environment{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[119]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10422,7 +11225,7 @@ func (x *Environment) String() string {
 func (*Environment) ProtoMessage() {}
 
 func (x *Environment) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[119]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10435,7 +11238,7 @@ func (x *Environment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Environment.ProtoReflect.Descriptor instead.
 func (*Environment) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{119}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *Environment) GetFolder() string {
@@ -10526,7 +11329,7 @@ type EnvironmentFolder struct {
 
 func (x *EnvironmentFolder) Reset() {
 	*x = EnvironmentFolder{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[120]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10538,7 +11341,7 @@ func (x *EnvironmentFolder) String() string {
 func (*EnvironmentFolder) ProtoMessage() {}
 
 func (x *EnvironmentFolder) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[120]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10551,7 +11354,7 @@ func (x *EnvironmentFolder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnvironmentFolder.ProtoReflect.Descriptor instead.
 func (*EnvironmentFolder) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{120}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *EnvironmentFolder) GetPath() string {
@@ -10599,7 +11402,7 @@ type EnvironmentErrors struct {
 
 func (x *EnvironmentErrors) Reset() {
 	*x = EnvironmentErrors{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[121]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10611,7 +11414,7 @@ func (x *EnvironmentErrors) String() string {
 func (*EnvironmentErrors) ProtoMessage() {}
 
 func (x *EnvironmentErrors) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[121]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10624,7 +11427,7 @@ func (x *EnvironmentErrors) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnvironmentErrors.ProtoReflect.Descriptor instead.
 func (*EnvironmentErrors) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{121}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *EnvironmentErrors) GetErrors() []*EnvironmentError {
@@ -10645,7 +11448,7 @@ type EnvironmentError struct {
 
 func (x *EnvironmentError) Reset() {
 	*x = EnvironmentError{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[122]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10657,7 +11460,7 @@ func (x *EnvironmentError) String() string {
 func (*EnvironmentError) ProtoMessage() {}
 
 func (x *EnvironmentError) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[122]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10670,7 +11473,7 @@ func (x *EnvironmentError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnvironmentError.ProtoReflect.Descriptor instead.
 func (*EnvironmentError) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{122}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *EnvironmentError) GetLine() int32 {
@@ -10699,7 +11502,7 @@ type GetEnvironmentRequest struct {
 
 func (x *GetEnvironmentRequest) Reset() {
 	*x = GetEnvironmentRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[123]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10711,7 +11514,7 @@ func (x *GetEnvironmentRequest) String() string {
 func (*GetEnvironmentRequest) ProtoMessage() {}
 
 func (x *GetEnvironmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[123]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10724,7 +11527,7 @@ func (x *GetEnvironmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEnvironmentRequest.ProtoReflect.Descriptor instead.
 func (*GetEnvironmentRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{123}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *GetEnvironmentRequest) GetFolder() string {
@@ -10750,7 +11553,7 @@ type GetEnvironmentResponse struct {
 
 func (x *GetEnvironmentResponse) Reset() {
 	*x = GetEnvironmentResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[124]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10762,7 +11565,7 @@ func (x *GetEnvironmentResponse) String() string {
 func (*GetEnvironmentResponse) ProtoMessage() {}
 
 func (x *GetEnvironmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[124]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10775,7 +11578,7 @@ func (x *GetEnvironmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEnvironmentResponse.ProtoReflect.Descriptor instead.
 func (*GetEnvironmentResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{124}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *GetEnvironmentResponse) GetEnvironment() *Environment {
@@ -10799,7 +11602,7 @@ type UpdateEnvironmentRequest struct {
 
 func (x *UpdateEnvironmentRequest) Reset() {
 	*x = UpdateEnvironmentRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[125]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10811,7 +11614,7 @@ func (x *UpdateEnvironmentRequest) String() string {
 func (*UpdateEnvironmentRequest) ProtoMessage() {}
 
 func (x *UpdateEnvironmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[125]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10824,7 +11627,7 @@ func (x *UpdateEnvironmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEnvironmentRequest.ProtoReflect.Descriptor instead.
 func (*UpdateEnvironmentRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{125}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *UpdateEnvironmentRequest) GetEnvironment() *Environment {
@@ -10859,7 +11662,7 @@ type UpdateEnvironmentResponse struct {
 
 func (x *UpdateEnvironmentResponse) Reset() {
 	*x = UpdateEnvironmentResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[126]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10871,7 +11674,7 @@ func (x *UpdateEnvironmentResponse) String() string {
 func (*UpdateEnvironmentResponse) ProtoMessage() {}
 
 func (x *UpdateEnvironmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[126]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10884,7 +11687,7 @@ func (x *UpdateEnvironmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEnvironmentResponse.ProtoReflect.Descriptor instead.
 func (*UpdateEnvironmentResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{126}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *UpdateEnvironmentResponse) GetEnvironment() *Environment {
@@ -10911,7 +11714,7 @@ type GetFolderInfoRequest struct {
 
 func (x *GetFolderInfoRequest) Reset() {
 	*x = GetFolderInfoRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[127]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10923,7 +11726,7 @@ func (x *GetFolderInfoRequest) String() string {
 func (*GetFolderInfoRequest) ProtoMessage() {}
 
 func (x *GetFolderInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[127]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10936,7 +11739,7 @@ func (x *GetFolderInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFolderInfoRequest.ProtoReflect.Descriptor instead.
 func (*GetFolderInfoRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{127}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *GetFolderInfoRequest) GetPath() string {
@@ -10970,7 +11773,7 @@ type GetFolderInfoResponse struct {
 
 func (x *GetFolderInfoResponse) Reset() {
 	*x = GetFolderInfoResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[128]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10982,7 +11785,7 @@ func (x *GetFolderInfoResponse) String() string {
 func (*GetFolderInfoResponse) ProtoMessage() {}
 
 func (x *GetFolderInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[128]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10995,7 +11798,7 @@ func (x *GetFolderInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFolderInfoResponse.ProtoReflect.Descriptor instead.
 func (*GetFolderInfoResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{128}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{137}
 }
 
 func (x *GetFolderInfoResponse) GetPath() string {
@@ -11065,7 +11868,7 @@ type SetSessionFolderRequest struct {
 
 func (x *SetSessionFolderRequest) Reset() {
 	*x = SetSessionFolderRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[129]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11077,7 +11880,7 @@ func (x *SetSessionFolderRequest) String() string {
 func (*SetSessionFolderRequest) ProtoMessage() {}
 
 func (x *SetSessionFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[129]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11090,7 +11893,7 @@ func (x *SetSessionFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSessionFolderRequest.ProtoReflect.Descriptor instead.
 func (*SetSessionFolderRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{129}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{138}
 }
 
 func (x *SetSessionFolderRequest) GetSessionId() string {
@@ -11117,7 +11920,7 @@ type SetSessionFolderResponse struct {
 
 func (x *SetSessionFolderResponse) Reset() {
 	*x = SetSessionFolderResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[130]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11129,7 +11932,7 @@ func (x *SetSessionFolderResponse) String() string {
 func (*SetSessionFolderResponse) ProtoMessage() {}
 
 func (x *SetSessionFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[130]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11142,7 +11945,7 @@ func (x *SetSessionFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSessionFolderResponse.ProtoReflect.Descriptor instead.
 func (*SetSessionFolderResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{130}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{139}
 }
 
 func (x *SetSessionFolderResponse) GetSession() *SessionInfo {
@@ -11163,7 +11966,7 @@ type AddSessionDirectoryRequest struct {
 
 func (x *AddSessionDirectoryRequest) Reset() {
 	*x = AddSessionDirectoryRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[131]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[140]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11175,7 +11978,7 @@ func (x *AddSessionDirectoryRequest) String() string {
 func (*AddSessionDirectoryRequest) ProtoMessage() {}
 
 func (x *AddSessionDirectoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[131]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[140]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11188,7 +11991,7 @@ func (x *AddSessionDirectoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddSessionDirectoryRequest.ProtoReflect.Descriptor instead.
 func (*AddSessionDirectoryRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{131}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{140}
 }
 
 func (x *AddSessionDirectoryRequest) GetSessionId() string {
@@ -11217,7 +12020,7 @@ type AddSessionDirectoryResponse struct {
 
 func (x *AddSessionDirectoryResponse) Reset() {
 	*x = AddSessionDirectoryResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[132]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11229,7 +12032,7 @@ func (x *AddSessionDirectoryResponse) String() string {
 func (*AddSessionDirectoryResponse) ProtoMessage() {}
 
 func (x *AddSessionDirectoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[132]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11242,7 +12045,7 @@ func (x *AddSessionDirectoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddSessionDirectoryResponse.ProtoReflect.Descriptor instead.
 func (*AddSessionDirectoryResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{132}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{141}
 }
 
 func (x *AddSessionDirectoryResponse) GetEnvironment() *Environment {
@@ -11273,7 +12076,7 @@ type ToolTitle struct {
 
 func (x *ToolTitle) Reset() {
 	*x = ToolTitle{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[133]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[142]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11285,7 +12088,7 @@ func (x *ToolTitle) String() string {
 func (*ToolTitle) ProtoMessage() {}
 
 func (x *ToolTitle) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[133]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[142]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11298,7 +12101,7 @@ func (x *ToolTitle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolTitle.ProtoReflect.Descriptor instead.
 func (*ToolTitle) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{133}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{142}
 }
 
 func (x *ToolTitle) GetToolUseId() string {
@@ -11326,7 +12129,7 @@ type ToolBackground struct {
 
 func (x *ToolBackground) Reset() {
 	*x = ToolBackground{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[134]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[143]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11338,7 +12141,7 @@ func (x *ToolBackground) String() string {
 func (*ToolBackground) ProtoMessage() {}
 
 func (x *ToolBackground) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[134]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[143]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11351,7 +12154,7 @@ func (x *ToolBackground) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolBackground.ProtoReflect.Descriptor instead.
 func (*ToolBackground) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{134}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{143}
 }
 
 func (x *ToolBackground) GetTaskId() string {
@@ -11380,7 +12183,7 @@ type BackgroundToolCallRequest struct {
 
 func (x *BackgroundToolCallRequest) Reset() {
 	*x = BackgroundToolCallRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[135]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11392,7 +12195,7 @@ func (x *BackgroundToolCallRequest) String() string {
 func (*BackgroundToolCallRequest) ProtoMessage() {}
 
 func (x *BackgroundToolCallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[135]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11405,7 +12208,7 @@ func (x *BackgroundToolCallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackgroundToolCallRequest.ProtoReflect.Descriptor instead.
 func (*BackgroundToolCallRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{135}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{144}
 }
 
 func (x *BackgroundToolCallRequest) GetSessionId() string {
@@ -11438,7 +12241,7 @@ type BackgroundToolCallResponse struct {
 
 func (x *BackgroundToolCallResponse) Reset() {
 	*x = BackgroundToolCallResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[136]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[145]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11450,7 +12253,7 @@ func (x *BackgroundToolCallResponse) String() string {
 func (*BackgroundToolCallResponse) ProtoMessage() {}
 
 func (x *BackgroundToolCallResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[136]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[145]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11463,7 +12266,7 @@ func (x *BackgroundToolCallResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackgroundToolCallResponse.ProtoReflect.Descriptor instead.
 func (*BackgroundToolCallResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{136}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{145}
 }
 
 func (x *BackgroundToolCallResponse) GetBackgrounded() bool {
@@ -11483,7 +12286,7 @@ type SetSessionRelayRequest struct {
 
 func (x *SetSessionRelayRequest) Reset() {
 	*x = SetSessionRelayRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[137]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[146]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11495,7 +12298,7 @@ func (x *SetSessionRelayRequest) String() string {
 func (*SetSessionRelayRequest) ProtoMessage() {}
 
 func (x *SetSessionRelayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[137]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[146]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11508,7 +12311,7 @@ func (x *SetSessionRelayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSessionRelayRequest.ProtoReflect.Descriptor instead.
 func (*SetSessionRelayRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{137}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{146}
 }
 
 func (x *SetSessionRelayRequest) GetSessionId() string {
@@ -11535,7 +12338,7 @@ type SetSessionRelayResponse struct {
 
 func (x *SetSessionRelayResponse) Reset() {
 	*x = SetSessionRelayResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[138]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[147]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11547,7 +12350,7 @@ func (x *SetSessionRelayResponse) String() string {
 func (*SetSessionRelayResponse) ProtoMessage() {}
 
 func (x *SetSessionRelayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[138]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[147]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11560,7 +12363,7 @@ func (x *SetSessionRelayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSessionRelayResponse.ProtoReflect.Descriptor instead.
 func (*SetSessionRelayResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{138}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{147}
 }
 
 func (x *SetSessionRelayResponse) GetSession() *SessionInfo {
@@ -11582,7 +12385,7 @@ type PreviewLinkRequest struct {
 
 func (x *PreviewLinkRequest) Reset() {
 	*x = PreviewLinkRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[139]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[148]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11594,7 +12397,7 @@ func (x *PreviewLinkRequest) String() string {
 func (*PreviewLinkRequest) ProtoMessage() {}
 
 func (x *PreviewLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[139]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[148]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11607,7 +12410,7 @@ func (x *PreviewLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewLinkRequest.ProtoReflect.Descriptor instead.
 func (*PreviewLinkRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{139}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{148}
 }
 
 func (x *PreviewLinkRequest) GetUrl() string {
@@ -11644,7 +12447,7 @@ type PreviewLinkResponse struct {
 
 func (x *PreviewLinkResponse) Reset() {
 	*x = PreviewLinkResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[140]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[149]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11656,7 +12459,7 @@ func (x *PreviewLinkResponse) String() string {
 func (*PreviewLinkResponse) ProtoMessage() {}
 
 func (x *PreviewLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[140]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[149]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11669,7 +12472,7 @@ func (x *PreviewLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewLinkResponse.ProtoReflect.Descriptor instead.
 func (*PreviewLinkResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{140}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{149}
 }
 
 func (x *PreviewLinkResponse) GetTitle() string {
@@ -11726,7 +12529,7 @@ type Attempt struct {
 
 func (x *Attempt) Reset() {
 	*x = Attempt{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[141]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[150]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11738,7 +12541,7 @@ func (x *Attempt) String() string {
 func (*Attempt) ProtoMessage() {}
 
 func (x *Attempt) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[141]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[150]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11751,7 +12554,7 @@ func (x *Attempt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Attempt.ProtoReflect.Descriptor instead.
 func (*Attempt) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{141}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{150}
 }
 
 func (x *Attempt) GetIndex() int32 {
@@ -11840,7 +12643,7 @@ type AttemptGroup struct {
 
 func (x *AttemptGroup) Reset() {
 	*x = AttemptGroup{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[142]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[151]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11852,7 +12655,7 @@ func (x *AttemptGroup) String() string {
 func (*AttemptGroup) ProtoMessage() {}
 
 func (x *AttemptGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[142]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[151]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11865,7 +12668,7 @@ func (x *AttemptGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttemptGroup.ProtoReflect.Descriptor instead.
 func (*AttemptGroup) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{142}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{151}
 }
 
 func (x *AttemptGroup) GetId() string {
@@ -11989,7 +12792,7 @@ type GetAttemptGroupRequest struct {
 
 func (x *GetAttemptGroupRequest) Reset() {
 	*x = GetAttemptGroupRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[143]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[152]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12001,7 +12804,7 @@ func (x *GetAttemptGroupRequest) String() string {
 func (*GetAttemptGroupRequest) ProtoMessage() {}
 
 func (x *GetAttemptGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[143]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[152]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12014,7 +12817,7 @@ func (x *GetAttemptGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAttemptGroupRequest.ProtoReflect.Descriptor instead.
 func (*GetAttemptGroupRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{143}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{152}
 }
 
 func (x *GetAttemptGroupRequest) GetId() string {
@@ -12034,7 +12837,7 @@ type KeepAttemptRequest struct {
 
 func (x *KeepAttemptRequest) Reset() {
 	*x = KeepAttemptRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[144]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[153]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12046,7 +12849,7 @@ func (x *KeepAttemptRequest) String() string {
 func (*KeepAttemptRequest) ProtoMessage() {}
 
 func (x *KeepAttemptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[144]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[153]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12059,7 +12862,7 @@ func (x *KeepAttemptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeepAttemptRequest.ProtoReflect.Descriptor instead.
 func (*KeepAttemptRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{144}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{153}
 }
 
 func (x *KeepAttemptRequest) GetGroupId() string {
@@ -12085,7 +12888,7 @@ type KeepAttemptResponse struct {
 
 func (x *KeepAttemptResponse) Reset() {
 	*x = KeepAttemptResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[145]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[154]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12097,7 +12900,7 @@ func (x *KeepAttemptResponse) String() string {
 func (*KeepAttemptResponse) ProtoMessage() {}
 
 func (x *KeepAttemptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[145]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[154]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12110,7 +12913,7 @@ func (x *KeepAttemptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeepAttemptResponse.ProtoReflect.Descriptor instead.
 func (*KeepAttemptResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{145}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{154}
 }
 
 func (x *KeepAttemptResponse) GetGroup() *AttemptGroup {
@@ -12129,7 +12932,7 @@ type DiscardAttemptsRequest struct {
 
 func (x *DiscardAttemptsRequest) Reset() {
 	*x = DiscardAttemptsRequest{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[146]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[155]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12141,7 +12944,7 @@ func (x *DiscardAttemptsRequest) String() string {
 func (*DiscardAttemptsRequest) ProtoMessage() {}
 
 func (x *DiscardAttemptsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[146]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[155]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12154,7 +12957,7 @@ func (x *DiscardAttemptsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscardAttemptsRequest.ProtoReflect.Descriptor instead.
 func (*DiscardAttemptsRequest) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{146}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{155}
 }
 
 func (x *DiscardAttemptsRequest) GetGroupId() string {
@@ -12173,7 +12976,7 @@ type DiscardAttemptsResponse struct {
 
 func (x *DiscardAttemptsResponse) Reset() {
 	*x = DiscardAttemptsResponse{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[147]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[156]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12185,7 +12988,7 @@ func (x *DiscardAttemptsResponse) String() string {
 func (*DiscardAttemptsResponse) ProtoMessage() {}
 
 func (x *DiscardAttemptsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[147]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[156]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12198,7 +13001,7 @@ func (x *DiscardAttemptsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscardAttemptsResponse.ProtoReflect.Descriptor instead.
 func (*DiscardAttemptsResponse) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{147}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{156}
 }
 
 func (x *DiscardAttemptsResponse) GetGroup() *AttemptGroup {
@@ -12218,7 +13021,7 @@ type ContextUsage_Entry struct {
 
 func (x *ContextUsage_Entry) Reset() {
 	*x = ContextUsage_Entry{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[148]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[157]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12230,7 +13033,7 @@ func (x *ContextUsage_Entry) String() string {
 func (*ContextUsage_Entry) ProtoMessage() {}
 
 func (x *ContextUsage_Entry) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[148]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[157]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12243,7 +13046,7 @@ func (x *ContextUsage_Entry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextUsage_Entry.ProtoReflect.Descriptor instead.
 func (*ContextUsage_Entry) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{95, 0}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{103, 0}
 }
 
 func (x *ContextUsage_Entry) GetCategory() ContextUsage_Category {
@@ -12278,7 +13081,7 @@ type ContextUsage_McpTool struct {
 
 func (x *ContextUsage_McpTool) Reset() {
 	*x = ContextUsage_McpTool{}
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[149]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[158]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12290,7 +13093,7 @@ func (x *ContextUsage_McpTool) String() string {
 func (*ContextUsage_McpTool) ProtoMessage() {}
 
 func (x *ContextUsage_McpTool) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_agent_v1_agent_proto_msgTypes[149]
+	mi := &file_harness_agent_v1_agent_proto_msgTypes[158]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12303,7 +13106,7 @@ func (x *ContextUsage_McpTool) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextUsage_McpTool.ProtoReflect.Descriptor instead.
 func (*ContextUsage_McpTool) Descriptor() ([]byte, []int) {
-	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{95, 1}
+	return file_harness_agent_v1_agent_proto_rawDescGZIP(), []int{103, 1}
 }
 
 func (x *ContextUsage_McpTool) GetServer() string {
@@ -12395,7 +13198,7 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"cache_ttls\x18\x0f \x03(\tR\tcacheTtlsB\x0e\n" +
 	"\f_input_priceB\x0f\n" +
-	"\r_output_price\"\xf7\v\n" +
+	"\r_output_price\"\xe3\f\n" +
 	"\vSessionInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x10\n" +
@@ -12438,13 +13241,15 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"keep_awake\x18= \x01(\bR\tkeepAwake\x12\x1d\n" +
 	"\n" +
-	"created_at\x18> \x01(\tR\tcreatedAt\x12;\n" +
-	"\aattempt\x18\xe9\x02 \x01(\v2 .harness.agent.v1.SessionAttemptR\aattemptB\x0f\n" +
+	"created_at\x18> \x01(\tR\tcreatedAt\x129\n" +
+	"\x05moved\x18\xe8\x02 \x01(\v2\x1e.harness.agent.v1.SessionMovedB\x02\x18\x01R\x05moved\x12;\n" +
+	"\aattempt\x18\xe9\x02 \x01(\v2 .harness.agent.v1.SessionAttemptR\aattempt\x12Y\n" +
+	"\x11cloud_environment\x18\xc2\x03 \x01(\x0e2'.harness.agent.v1.CloudEnvironmentStateB\x02\x18\x01R\x10cloudEnvironmentB\x0f\n" +
 	"\r_pull_requestB\v\n" +
 	"\t_worktreeB\x10\n" +
 	"\x0e_device_onlineB\x06\n" +
 	"\x04_acpB\x0e\n" +
-	"\f_usage_limitJ\x06\b\xe8\x02\x10\xe9\x02J\x06\b\xc2\x03\x10\xc3\x03R\x05movedR\x11cloud_environment\"z\n" +
+	"\f_usage_limit\"z\n" +
 	"\bWorktree\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\x12\x19\n" +
@@ -12573,7 +13378,7 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\x11SubscribeResponse\x124\n" +
 	"\x05event\x18\x01 \x01(\v2\x1e.harness.agent.v1.SessionEventR\x05event\x12\x15\n" +
 	"\x06log_id\x18\x02 \x01(\tR\x05logId\x127\n" +
-	"\asession\x18\x03 \x01(\v2\x1d.harness.agent.v1.SessionInfoR\asession\"\x9b%\n" +
+	"\asession\x18\x03 \x01(\v2\x1d.harness.agent.v1.SessionInfoR\asession\"\x8b&\n" +
 	"\fSessionEvent\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12\x1d\n" +
 	"\n" +
@@ -12631,17 +13436,57 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\x16browser_site_requested\x18\xb4\x01 \x01(\v2&.harness.agent.v1.BrowserSiteRequestedH\x00R\x14browserSiteRequested\x12\\\n" +
 	"\x15browser_site_resolved\x18\xb5\x01 \x01(\v2%.harness.agent.v1.BrowserSiteResolvedH\x00R\x13browserSiteResolved\x12C\n" +
 	"\fgoal_updated\x18\x8c\x01 \x01(\v2\x1d.harness.agent.v1.GoalUpdatedH\x00R\vgoalUpdated\x12S\n" +
-	"\x12task_graph_updated\x18\x8d\x01 \x01(\v2\".harness.agent.v1.TaskGraphUpdatedH\x00R\x10taskGraphUpdated\x12_\n" +
+	"\x12task_graph_updated\x18\x8d\x01 \x01(\v2\".harness.agent.v1.TaskGraphUpdatedH\x00R\x10taskGraphUpdated\x12T\n" +
+	"\x11host_work_updated\x18\xe6\x01 \x01(\v2!.harness.agent.v1.HostWorkUpdatedB\x02\x18\x01H\x00R\x0fhostWorkUpdated\x12_\n" +
 	"\x16worktree_setup_updated\x18\xae\x03 \x01(\v2&.harness.agent.v1.WorktreeSetupUpdatedH\x00R\x14worktreeSetupUpdated\x12V\n" +
 	"\x13vcs_hooks_suggested\x18\x9a\x03 \x01(\v2#.harness.agent.v1.VcsHooksSuggestedH\x00R\x11vcsHooksSuggested\x12Y\n" +
 	"\x14demo_recording_state\x18\xf2\x02 \x01(\v2$.harness.agent.v1.DemoRecordingStateH\x00R\x12demoRecordingState\x12l\n" +
 	"\x1bdemo_skill_review_requested\x18\xf3\x02 \x01(\v2*.harness.agent.v1.DemoSkillReviewRequestedH\x00R\x18demoSkillReviewRequested\x12i\n" +
 	"\x1ademo_skill_review_resolved\x18\xf4\x02 \x01(\v2).harness.agent.v1.DemoSkillReviewResolvedH\x00R\x17demoSkillReviewResolved\x12U\n" +
 	"\x12simulator_activity\x18\xf5\x02 \x01(\v2#.harness.agent.v1.SimulatorActivityH\x00R\x11simulatorActivity\x12J\n" +
+	"\rsession_moved\x18\xe8\x02 \x01(\v2\x1e.harness.agent.v1.SessionMovedB\x02\x18\x01H\x00R\fsessionMoved\x12J\n" +
 	"\x0fattempt_checked\x18\xe9\x02 \x01(\v2\x1e.harness.agent.v1.AttemptCheckH\x00R\x0eattemptChecked\x12V\n" +
 	"\x13project_run_updated\x18\xb6\x02 \x01(\v2#.harness.agent.v1.ProjectRunUpdatedH\x00R\x11projectRunUpdated\x12F\n" +
 	"\reditor_review\x18\xf0\x01 \x01(\v2\x1e.harness.agent.v1.EditorReviewH\x00R\feditorReviewB\a\n" +
-	"\x05eventJ\x06\b\xe6\x01\x10\xe7\x01J\x06\b\xe8\x02\x10\xe9\x02R\x11host_work_updatedR\rsession_moved\"\xf8\x01\n" +
+	"\x05event\"\x90\x01\n" +
+	"\fSessionMoved\x12\x17\n" +
+	"\ahost_id\x18\x01 \x01(\tR\x06hostId\x12\x1b\n" +
+	"\thost_name\x18\x02 \x01(\tR\bhostName\x12\x17\n" +
+	"\awork_id\x18\x03 \x01(\tR\x06workId\x12\x16\n" +
+	"\x06branch\x18\x04 \x01(\tR\x06branch\x12\x19\n" +
+	"\bmoved_at\x18\x05 \x01(\tR\amovedAt\"Q\n" +
+	"\x17CheckSessionMoveRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x17\n" +
+	"\ahost_id\x18\x02 \x01(\tR\x06hostId\"X\n" +
+	"\x12SessionMoveProblem\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\x12\x14\n" +
+	"\x05paths\x18\x03 \x03(\tR\x05paths\"\xa9\x03\n" +
+	"\x10SessionMoveCheck\x12\x0e\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\x12@\n" +
+	"\bproblems\x18\x02 \x03(\v2$.harness.agent.v1.SessionMoveProblemR\bproblems\x12\x1b\n" +
+	"\thost_name\x18\x03 \x01(\tR\bhostName\x12%\n" +
+	"\x0erepository_key\x18\x04 \x01(\tR\rrepositoryKey\x12\x16\n" +
+	"\x06branch\x18\x05 \x01(\tR\x06branch\x12\x12\n" +
+	"\x04base\x18\x06 \x01(\tR\x04base\x12\x18\n" +
+	"\acommits\x18\a \x01(\x05R\acommits\x12+\n" +
+	"\x11uncommitted_files\x18\b \x01(\x05R\x10uncommittedFiles\x12I\n" +
+	"\x0fpermission_mode\x18\t \x01(\x0e2 .harness.agent.v1.PermissionModeR\x0epermissionMode\x12'\n" +
+	"\x0fpermission_note\x18\n" +
+	" \x01(\tR\x0epermissionNote\x12\x18\n" +
+	"\aworking\x18\v \x01(\bR\aworking\"T\n" +
+	"\x18CheckSessionMoveResponse\x128\n" +
+	"\x05check\x18\x01 \x01(\v2\".harness.agent.v1.SessionMoveCheckR\x05check\"\xaf\x01\n" +
+	"\x12MoveSessionRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x17\n" +
+	"\ahost_id\x18\x02 \x01(\tR\x06hostId\x12\x1b\n" +
+	"\tstop_turn\x18\x03 \x01(\bR\bstopTurn\x12\x18\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\x12*\n" +
+	"\x11open_pull_request\x18\x05 \x01(\bR\x0fopenPullRequest\"K\n" +
+	"\x13MoveSessionResponse\x124\n" +
+	"\x05moved\x18\x01 \x01(\v2\x1e.harness.agent.v1.SessionMovedR\x05moved\"\xf8\x01\n" +
 	"\fAttemptCheck\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x14\n" +
 	"\x05index\x18\x02 \x01(\x05R\x05index\x12\x18\n" +
@@ -12656,7 +13501,12 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\x0eSessionAttempt\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x14\n" +
 	"\x05index\x18\x02 \x01(\x05R\x05index\x12\x14\n" +
-	"\x05count\x18\x03 \x01(\x05R\x05count\"O\n" +
+	"\x05count\x18\x03 \x01(\x05R\x05count\"\x82\x01\n" +
+	"\x0fHostWorkUpdated\x12\x17\n" +
+	"\awork_id\x18\x01 \x01(\tR\x06workId\x12\x16\n" +
+	"\x06branch\x18\x02 \x01(\tR\x06branch\x12(\n" +
+	"\x10pull_request_url\x18\x03 \x01(\tR\x0epullRequestUrl\x12\x14\n" +
+	"\x05error\x18\x04 \x01(\tR\x05error\"O\n" +
 	"\vTurnStarted\x12*\n" +
 	"\x11user_message_uuid\x18\x01 \x01(\tR\x0fuserMessageUuid\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\"<\n" +
@@ -13076,7 +13926,8 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\x0fCATEGORY_SKILLS\x10\x05\x12$\n" +
 	" CATEGORY_MCP_SERVER_INSTRUCTIONS\x10\x06\x12\x1f\n" +
 	"\x1bCATEGORY_AUTOCOMPACT_BUFFER\x10\a\x12\x17\n" +
-	"\x13CATEGORY_FREE_SPACE\x10\b\"\xf6\t\n" +
+	"\x13CATEGORY_FREE_SPACE\x10\b\"\xaa\n" +
+	"\n" +
 	"\x0fUserPreferences\x122\n" +
 	"\x15compact_idle_sessions\x18\x01 \x01(\bR\x13compactIdleSessions\x12(\n" +
 	"\x10auto_compact_pct\x18= \x01(\x05R\x0eautoCompactPct\x12\"\n" +
@@ -13100,13 +13951,14 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\x14ide_review_all_edits\x18% \x01(\bR\x11ideReviewAllEdits\x12J\n" +
 	"\x0emanaged_policy\x18\x10 \x01(\v2#.harness.agent.v1.ManagedPolicyViewR\rmanagedPolicy\x12@\n" +
 	"\fmodel_tuning\x18\x1a \x01(\v2\x1d.harness.agent.v1.ModelTuningR\vmodelTuning\x12.\n" +
-	"\x13defer_builtin_tools\x18< \x01(\bR\x11deferBuiltinTools\x12+\n" +
+	"\x13defer_builtin_tools\x18< \x01(\bR\x11deferBuiltinTools\x12G\n" +
+	"\rchat_defaults\x18, \x01(\v2\x1e.harness.agent.v1.ChatDefaultsB\x02\x18\x01R\fchatDefaults\x12+\n" +
 	"\x12best_of_n_parallel\x18: \x01(\x05R\x0fbestOfNParallel\x12.\n" +
 	"\x14best_of_n_budget_usd\x18; \x01(\x01R\x10bestOfNBudgetUsd\x12\x1f\n" +
 	"\vimage_model\x184 \x01(\tR\n" +
 	"imageModel\x12.\n" +
 	"\x13project_max_workers\x182 \x01(\x05R\x11projectMaxWorkers\x12,\n" +
-	"\x12project_budget_usd\x183 \x01(\x01R\x10projectBudgetUsdJ\x04\b,\x10-R\rchat_defaults\"n\n" +
+	"\x12project_budget_usd\x183 \x01(\x01R\x10projectBudgetUsd\"n\n" +
 	"\vModelTuning\x12\x1d\n" +
 	"\n" +
 	"speed_tier\x18\x01 \x01(\tR\tspeedTier\x12\x1b\n" +
@@ -13117,7 +13969,13 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\"\x1b\n" +
 	"\x19GetUserPreferencesRequest\"a\n" +
 	"\x1aGetUserPreferencesResponse\x12C\n" +
-	"\vpreferences\x18\x01 \x01(\v2!.harness.agent.v1.UserPreferencesR\vpreferences\"\xe7\x0e\n" +
+	"\vpreferences\x18\x01 \x01(\v2!.harness.agent.v1.UserPreferencesR\vpreferences\"\xb7\x01\n" +
+	"\fChatDefaults\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x16\n" +
+	"\x06folder\x18\x02 \x01(\tR\x06folder\x12'\n" +
+	"\x0fpermission_mode\x18\x03 \x01(\tR\x0epermissionMode\x12\"\n" +
+	"\ragent_host_id\x18\x04 \x01(\tR\vagentHostId\x12%\n" +
+	"\x0erepository_key\x18\x05 \x01(\tR\rrepositoryKey\"\xb2\x0f\n" +
 	"\x1cUpdateUserPreferencesRequest\x127\n" +
 	"\x15compact_idle_sessions\x18\x01 \x01(\bH\x00R\x13compactIdleSessions\x88\x01\x01\x12-\n" +
 	"\x10auto_compact_pct\x18= \x01(\x05H\x01R\x0eautoCompactPct\x88\x01\x01\x12'\n" +
@@ -13135,19 +13993,20 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\rhooks_enabled\x18\n" +
 	" \x01(\bH\vR\fhooksEnabled\x88\x01\x01\x12E\n" +
 	"\fskill_switch\x18\f \x01(\v2\x1d.harness.agent.v1.SkillSwitchH\fR\vskillSwitch\x88\x01\x01\x12E\n" +
-	"\fmodel_tuning\x18\x1a \x01(\v2\x1d.harness.agent.v1.ModelTuningH\rR\vmodelTuning\x88\x01\x01\x123\n" +
-	"\x13auto_memory_enabled\x18\x18 \x01(\bH\x0eR\x11autoMemoryEnabled\x88\x01\x01\x120\n" +
-	"\x11schedules_enabled\x18\x12 \x01(\bH\x0fR\x10schedulesEnabled\x88\x01\x01\x12)\n" +
-	"\x0egoal_max_turns\x18\x13 \x01(\x05H\x10R\fgoalMaxTurns\x88\x01\x01\x123\n" +
-	"\x13defer_builtin_tools\x18< \x01(\bH\x11R\x11deferBuiltinTools\x88\x01\x01\x120\n" +
-	"\x12best_of_n_parallel\x18: \x01(\x05H\x12R\x0fbestOfNParallel\x88\x01\x01\x123\n" +
-	"\x14best_of_n_budget_usd\x18; \x01(\x01H\x13R\x10bestOfNBudgetUsd\x88\x01\x01\x12$\n" +
-	"\vimage_model\x184 \x01(\tH\x14R\n" +
+	"\fmodel_tuning\x18\x1a \x01(\v2\x1d.harness.agent.v1.ModelTuningH\rR\vmodelTuning\x88\x01\x01\x12L\n" +
+	"\rchat_defaults\x18, \x01(\v2\x1e.harness.agent.v1.ChatDefaultsB\x02\x18\x01H\x0eR\fchatDefaults\x88\x01\x01\x123\n" +
+	"\x13auto_memory_enabled\x18\x18 \x01(\bH\x0fR\x11autoMemoryEnabled\x88\x01\x01\x120\n" +
+	"\x11schedules_enabled\x18\x12 \x01(\bH\x10R\x10schedulesEnabled\x88\x01\x01\x12)\n" +
+	"\x0egoal_max_turns\x18\x13 \x01(\x05H\x11R\fgoalMaxTurns\x88\x01\x01\x123\n" +
+	"\x13defer_builtin_tools\x18< \x01(\bH\x12R\x11deferBuiltinTools\x88\x01\x01\x120\n" +
+	"\x12best_of_n_parallel\x18: \x01(\x05H\x13R\x0fbestOfNParallel\x88\x01\x01\x123\n" +
+	"\x14best_of_n_budget_usd\x18; \x01(\x01H\x14R\x10bestOfNBudgetUsd\x88\x01\x01\x12$\n" +
+	"\vimage_model\x184 \x01(\tH\x15R\n" +
 	"imageModel\x88\x01\x01\x123\n" +
-	"\x13project_max_workers\x182 \x01(\x05H\x15R\x11projectMaxWorkers\x88\x01\x01\x121\n" +
-	"\x12project_budget_usd\x183 \x01(\x01H\x16R\x10projectBudgetUsd\x88\x01\x01\x12 \n" +
-	"\tide_diffs\x18$ \x01(\bH\x17R\bideDiffs\x88\x01\x01\x124\n" +
-	"\x14ide_review_all_edits\x18% \x01(\bH\x18R\x11ideReviewAllEdits\x88\x01\x01B\x18\n" +
+	"\x13project_max_workers\x182 \x01(\x05H\x16R\x11projectMaxWorkers\x88\x01\x01\x121\n" +
+	"\x12project_budget_usd\x183 \x01(\x01H\x17R\x10projectBudgetUsd\x88\x01\x01\x12 \n" +
+	"\tide_diffs\x18$ \x01(\bH\x18R\bideDiffs\x88\x01\x01\x124\n" +
+	"\x14ide_review_all_edits\x18% \x01(\bH\x19R\x11ideReviewAllEdits\x88\x01\x01B\x18\n" +
 	"\x16_compact_idle_sessionsB\x13\n" +
 	"\x11_auto_compact_pctB\x0f\n" +
 	"\r_contributionB\x1c\n" +
@@ -13162,7 +14021,8 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\b_sandboxB\x10\n" +
 	"\x0e_hooks_enabledB\x0f\n" +
 	"\r_skill_switchB\x0f\n" +
-	"\r_model_tuningB\x16\n" +
+	"\r_model_tuningB\x10\n" +
+	"\x0e_chat_defaultsB\x16\n" +
 	"\x14_auto_memory_enabledB\x14\n" +
 	"\x12_schedules_enabledB\x11\n" +
 	"\x0f_goal_max_turnsB\x16\n" +
@@ -13174,7 +14034,7 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\x13_project_budget_usdB\f\n" +
 	"\n" +
 	"_ide_diffsB\x17\n" +
-	"\x15_ide_review_all_editsJ\x04\b,\x10-R\rchat_defaults\"d\n" +
+	"\x15_ide_review_all_edits\"d\n" +
 	"\x1dUpdateUserPreferencesResponse\x12C\n" +
 	"\vpreferences\x18\x01 \x01(\v2!.harness.agent.v1.UserPreferencesR\vpreferences\"\xdb\x02\n" +
 	"\x0eBackgroundTask\x12\x17\n" +
@@ -13378,7 +14238,15 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\x14PERMISSION_MODE_PLAN\x10\x03\x12\x1c\n" +
 	"\x18PERMISSION_MODE_DONT_ASK\x10\x04\x12&\n" +
 	"\"PERMISSION_MODE_BYPASS_PERMISSIONS\x10\x05\x12\x18\n" +
-	"\x14PERMISSION_MODE_AUTO\x10\x06*\xc9\x01\n" +
+	"\x14PERMISSION_MODE_AUTO\x10\x06*\x99\x02\n" +
+	"\x15CloudEnvironmentState\x12'\n" +
+	"#CLOUD_ENVIRONMENT_STATE_UNSPECIFIED\x10\x00\x12$\n" +
+	" CLOUD_ENVIRONMENT_STATE_STARTING\x10\x01\x12#\n" +
+	"\x1fCLOUD_ENVIRONMENT_STATE_RUNNING\x10\x02\x12 \n" +
+	"\x1cCLOUD_ENVIRONMENT_STATE_IDLE\x10\x03\x12#\n" +
+	"\x1fCLOUD_ENVIRONMENT_STATE_REMOVED\x10\x04\x12\"\n" +
+	"\x1eCLOUD_ENVIRONMENT_STATE_FAILED\x10\x05\x12!\n" +
+	"\x1dCLOUD_ENVIRONMENT_STATE_ENDED\x10\x06*\xc9\x01\n" +
 	"\rSessionStatus\x12\x1e\n" +
 	"\x1aSESSION_STATUS_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13SESSION_STATUS_IDLE\x10\x01\x12\x1a\n" +
@@ -13405,7 +14273,7 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\x12ATTEMPT_STATE_IDLE\x10\x03\x12\x18\n" +
 	"\x14ATTEMPT_STATE_FAILED\x10\x04\x12\x1c\n" +
 	"\x18ATTEMPT_STATE_DISCARDING\x10\x05\x12\x1b\n" +
-	"\x17ATTEMPT_STATE_DISCARDED\x10\x062\x9a\x91\x01\n" +
+	"\x17ATTEMPT_STATE_DISCARDED\x10\x062\xeb\x92\x01\n" +
 	"\fAgentService\x12W\n" +
 	"\n" +
 	"Initialize\x12#.harness.agent.v1.InitializeRequest\x1a$.harness.agent.v1.InitializeResponse\x12`\n" +
@@ -13502,7 +14370,9 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\x10ClearBrowserData\x12).harness.agent.v1.ClearBrowserDataRequest\x1a*.harness.agent.v1.ClearBrowserDataResponse\x12l\n" +
 	"\x11CaptureScreenshot\x12*.harness.agent.v1.CaptureScreenshotRequest\x1a+.harness.agent.v1.CaptureScreenshotResponse\x12f\n" +
 	"\x0fSetAutoContinue\x12(.harness.agent.v1.SetAutoContinueRequest\x1a).harness.agent.v1.SetAutoContinueResponse\x12c\n" +
-	"\x0eGetSessionDiff\x12'.harness.agent.v1.GetSessionDiffRequest\x1a(.harness.agent.v1.GetSessionDiffResponse\x12_\n" +
+	"\x0eGetSessionDiff\x12'.harness.agent.v1.GetSessionDiffRequest\x1a(.harness.agent.v1.GetSessionDiffResponse\x12n\n" +
+	"\x10CheckSessionMove\x12).harness.agent.v1.CheckSessionMoveRequest\x1a*.harness.agent.v1.CheckSessionMoveResponse\"\x03\x88\x02\x01\x12_\n" +
+	"\vMoveSession\x12$.harness.agent.v1.MoveSessionRequest\x1a%.harness.agent.v1.MoveSessionResponse\"\x03\x88\x02\x01\x12_\n" +
 	"\x11WatchAttemptGroup\x12(.harness.agent.v1.GetAttemptGroupRequest\x1a\x1e.harness.agent.v1.AttemptGroup0\x01\x12Z\n" +
 	"\vKeepAttempt\x12$.harness.agent.v1.KeepAttemptRequest\x1a%.harness.agent.v1.KeepAttemptResponse\x12f\n" +
 	"\x0fDiscardAttempts\x12(.harness.agent.v1.DiscardAttemptsRequest\x1a).harness.agent.v1.DiscardAttemptsResponse\x12]\n" +
@@ -13602,991 +14472,1015 @@ func file_harness_agent_v1_agent_proto_rawDescGZIP() []byte {
 	return file_harness_agent_v1_agent_proto_rawDescData
 }
 
-var file_harness_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 19)
-var file_harness_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 150)
+var file_harness_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 20)
+var file_harness_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 159)
 var file_harness_agent_v1_agent_proto_goTypes = []any{
 	(PermissionMode)(0),                          // 0: harness.agent.v1.PermissionMode
-	(SessionStatus)(0),                           // 1: harness.agent.v1.SessionStatus
-	(QuestionOutcome)(0),                         // 2: harness.agent.v1.QuestionOutcome
-	(BackgroundReason)(0),                        // 3: harness.agent.v1.BackgroundReason
-	(AttemptState)(0),                            // 4: harness.agent.v1.AttemptState
-	(PullRequest_State)(0),                       // 5: harness.agent.v1.PullRequest.State
-	(Todo_Status)(0),                             // 6: harness.agent.v1.Todo.Status
-	(TaskFinished_Reason)(0),                     // 7: harness.agent.v1.TaskFinished.Reason
-	(Compacted_Trigger)(0),                       // 8: harness.agent.v1.Compacted.Trigger
-	(ShowRequested_Kind)(0),                      // 9: harness.agent.v1.ShowRequested.Kind
-	(QuestionItem_Type)(0),                       // 10: harness.agent.v1.QuestionItem.Type
-	(TurnFinished_Result)(0),                     // 11: harness.agent.v1.TurnFinished.Result
-	(UsageLimit_State)(0),                        // 12: harness.agent.v1.UsageLimit.State
-	(Notice_Level)(0),                            // 13: harness.agent.v1.Notice.Level
-	(SendUserMessageRequest_Delivery)(0),         // 14: harness.agent.v1.SendUserMessageRequest.Delivery
-	(RespondToPermissionRequest_Decision)(0),     // 15: harness.agent.v1.RespondToPermissionRequest.Decision
-	(RespondToPlanRequest_Decision)(0),           // 16: harness.agent.v1.RespondToPlanRequest.Decision
-	(RewindRequest_Mode)(0),                      // 17: harness.agent.v1.RewindRequest.Mode
-	(ContextUsage_Category)(0),                   // 18: harness.agent.v1.ContextUsage.Category
-	(*CreateObjectTicketRequest)(nil),            // 19: harness.agent.v1.CreateObjectTicketRequest
-	(*CreateObjectTicketResponse)(nil),           // 20: harness.agent.v1.CreateObjectTicketResponse
-	(*InitializeRequest)(nil),                    // 21: harness.agent.v1.InitializeRequest
-	(*InitializeResponse)(nil),                   // 22: harness.agent.v1.InitializeResponse
-	(*ModelInfo)(nil),                            // 23: harness.agent.v1.ModelInfo
-	(*SessionInfo)(nil),                          // 24: harness.agent.v1.SessionInfo
-	(*Worktree)(nil),                             // 25: harness.agent.v1.Worktree
-	(*DiffStats)(nil),                            // 26: harness.agent.v1.DiffStats
-	(*PullRequest)(nil),                          // 27: harness.agent.v1.PullRequest
-	(*CreateSessionRequest)(nil),                 // 28: harness.agent.v1.CreateSessionRequest
-	(*WorktreeOptions)(nil),                      // 29: harness.agent.v1.WorktreeOptions
-	(*ListRecentFoldersRequest)(nil),             // 30: harness.agent.v1.ListRecentFoldersRequest
-	(*ListRecentFoldersResponse)(nil),            // 31: harness.agent.v1.ListRecentFoldersResponse
-	(*RecentFolder)(nil),                         // 32: harness.agent.v1.RecentFolder
-	(*ListDirectoryRequest)(nil),                 // 33: harness.agent.v1.ListDirectoryRequest
-	(*ListDirectoryResponse)(nil),                // 34: harness.agent.v1.ListDirectoryResponse
-	(*DirectoryEntry)(nil),                       // 35: harness.agent.v1.DirectoryEntry
-	(*ListBranchesRequest)(nil),                  // 36: harness.agent.v1.ListBranchesRequest
-	(*ListBranchesResponse)(nil),                 // 37: harness.agent.v1.ListBranchesResponse
-	(*Branch)(nil),                               // 38: harness.agent.v1.Branch
-	(*CreateSessionResponse)(nil),                // 39: harness.agent.v1.CreateSessionResponse
-	(*ListSessionsRequest)(nil),                  // 40: harness.agent.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),                 // 41: harness.agent.v1.ListSessionsResponse
-	(*UpdateSessionRequest)(nil),                 // 42: harness.agent.v1.UpdateSessionRequest
-	(*UpdateSessionResponse)(nil),                // 43: harness.agent.v1.UpdateSessionResponse
-	(*DeleteSessionRequest)(nil),                 // 44: harness.agent.v1.DeleteSessionRequest
-	(*DeleteSessionResponse)(nil),                // 45: harness.agent.v1.DeleteSessionResponse
-	(*SubscribeRequest)(nil),                     // 46: harness.agent.v1.SubscribeRequest
-	(*SubscribeResponse)(nil),                    // 47: harness.agent.v1.SubscribeResponse
-	(*SessionEvent)(nil),                         // 48: harness.agent.v1.SessionEvent
-	(*AttemptCheck)(nil),                         // 49: harness.agent.v1.AttemptCheck
-	(*SessionAttempt)(nil),                       // 50: harness.agent.v1.SessionAttempt
-	(*TurnStarted)(nil),                          // 51: harness.agent.v1.TurnStarted
-	(*TodosUpdated)(nil),                         // 52: harness.agent.v1.TodosUpdated
-	(*Todo)(nil),                                 // 53: harness.agent.v1.Todo
-	(*PlanProposed)(nil),                         // 54: harness.agent.v1.PlanProposed
-	(*PlanResolved)(nil),                         // 55: harness.agent.v1.PlanResolved
-	(*TaskStarted)(nil),                          // 56: harness.agent.v1.TaskStarted
-	(*TaskOutput)(nil),                           // 57: harness.agent.v1.TaskOutput
-	(*TaskFinished)(nil),                         // 58: harness.agent.v1.TaskFinished
-	(*Checkpoint)(nil),                           // 59: harness.agent.v1.Checkpoint
-	(*CheckpointCreated)(nil),                    // 60: harness.agent.v1.CheckpointCreated
-	(*Rewound)(nil),                              // 61: harness.agent.v1.Rewound
-	(*Compacted)(nil),                            // 62: harness.agent.v1.Compacted
-	(*PermissionModeChanged)(nil),                // 63: harness.agent.v1.PermissionModeChanged
-	(*ShowRequested)(nil),                        // 64: harness.agent.v1.ShowRequested
-	(*UserMessage)(nil),                          // 65: harness.agent.v1.UserMessage
-	(*AssistantDelta)(nil),                       // 66: harness.agent.v1.AssistantDelta
-	(*AssistantMessage)(nil),                     // 67: harness.agent.v1.AssistantMessage
-	(*ToolCallStarted)(nil),                      // 68: harness.agent.v1.ToolCallStarted
-	(*ToolCallFinished)(nil),                     // 69: harness.agent.v1.ToolCallFinished
-	(*PermissionRequest)(nil),                    // 70: harness.agent.v1.PermissionRequest
-	(*PermissionResolved)(nil),                   // 71: harness.agent.v1.PermissionResolved
-	(*QuestionResolved)(nil),                     // 72: harness.agent.v1.QuestionResolved
-	(*SessionEnded)(nil),                         // 73: harness.agent.v1.SessionEnded
-	(*Question)(nil),                             // 74: harness.agent.v1.Question
-	(*QuestionItem)(nil),                         // 75: harness.agent.v1.QuestionItem
-	(*QuestionOption)(nil),                       // 76: harness.agent.v1.QuestionOption
-	(*QueueChanged)(nil),                         // 77: harness.agent.v1.QueueChanged
-	(*TurnFinished)(nil),                         // 78: harness.agent.v1.TurnFinished
-	(*UsageLimit)(nil),                           // 79: harness.agent.v1.UsageLimit
-	(*Notice)(nil),                               // 80: harness.agent.v1.Notice
-	(*SendUserMessageRequest)(nil),               // 81: harness.agent.v1.SendUserMessageRequest
-	(*SendUserMessageResponse)(nil),              // 82: harness.agent.v1.SendUserMessageResponse
-	(*RemoveQueuedMessageRequest)(nil),           // 83: harness.agent.v1.RemoveQueuedMessageRequest
-	(*RemoveQueuedMessageResponse)(nil),          // 84: harness.agent.v1.RemoveQueuedMessageResponse
-	(*InterruptRequest)(nil),                     // 85: harness.agent.v1.InterruptRequest
-	(*InterruptResponse)(nil),                    // 86: harness.agent.v1.InterruptResponse
-	(*RespondToPermissionRequest)(nil),           // 87: harness.agent.v1.RespondToPermissionRequest
-	(*RespondToPermissionResponse)(nil),          // 88: harness.agent.v1.RespondToPermissionResponse
-	(*AnswerQuestionRequest)(nil),                // 89: harness.agent.v1.AnswerQuestionRequest
-	(*QuestionAnswer)(nil),                       // 90: harness.agent.v1.QuestionAnswer
-	(*AnswerQuestionResponse)(nil),               // 91: harness.agent.v1.AnswerQuestionResponse
-	(*SetModelRequest)(nil),                      // 92: harness.agent.v1.SetModelRequest
-	(*SetModelResponse)(nil),                     // 93: harness.agent.v1.SetModelResponse
-	(*SetAutoContinueRequest)(nil),               // 94: harness.agent.v1.SetAutoContinueRequest
-	(*SetAutoContinueResponse)(nil),              // 95: harness.agent.v1.SetAutoContinueResponse
-	(*SetEffortRequest)(nil),                     // 96: harness.agent.v1.SetEffortRequest
-	(*SetEffortResponse)(nil),                    // 97: harness.agent.v1.SetEffortResponse
-	(*SetPermissionModeRequest)(nil),             // 98: harness.agent.v1.SetPermissionModeRequest
-	(*SetPermissionModeResponse)(nil),            // 99: harness.agent.v1.SetPermissionModeResponse
-	(*SuggestFilesRequest)(nil),                  // 100: harness.agent.v1.SuggestFilesRequest
-	(*SuggestFilesResponse)(nil),                 // 101: harness.agent.v1.SuggestFilesResponse
-	(*SuggestNextPromptRequest)(nil),             // 102: harness.agent.v1.SuggestNextPromptRequest
-	(*SuggestNextPromptResponse)(nil),            // 103: harness.agent.v1.SuggestNextPromptResponse
-	(*RespondToPlanRequest)(nil),                 // 104: harness.agent.v1.RespondToPlanRequest
-	(*RespondToPlanResponse)(nil),                // 105: harness.agent.v1.RespondToPlanResponse
-	(*ListCheckpointsRequest)(nil),               // 106: harness.agent.v1.ListCheckpointsRequest
-	(*ListCheckpointsResponse)(nil),              // 107: harness.agent.v1.ListCheckpointsResponse
-	(*RewindRequest)(nil),                        // 108: harness.agent.v1.RewindRequest
-	(*RewindResponse)(nil),                       // 109: harness.agent.v1.RewindResponse
-	(*CompactRequest)(nil),                       // 110: harness.agent.v1.CompactRequest
-	(*CompactResponse)(nil),                      // 111: harness.agent.v1.CompactResponse
-	(*GetContextUsageRequest)(nil),               // 112: harness.agent.v1.GetContextUsageRequest
-	(*GetContextUsageResponse)(nil),              // 113: harness.agent.v1.GetContextUsageResponse
-	(*ContextUsage)(nil),                         // 114: harness.agent.v1.ContextUsage
-	(*UserPreferences)(nil),                      // 115: harness.agent.v1.UserPreferences
-	(*ModelTuning)(nil),                          // 116: harness.agent.v1.ModelTuning
-	(*SkillSwitch)(nil),                          // 117: harness.agent.v1.SkillSwitch
-	(*GetUserPreferencesRequest)(nil),            // 118: harness.agent.v1.GetUserPreferencesRequest
-	(*GetUserPreferencesResponse)(nil),           // 119: harness.agent.v1.GetUserPreferencesResponse
-	(*UpdateUserPreferencesRequest)(nil),         // 120: harness.agent.v1.UpdateUserPreferencesRequest
-	(*UpdateUserPreferencesResponse)(nil),        // 121: harness.agent.v1.UpdateUserPreferencesResponse
-	(*BackgroundTask)(nil),                       // 122: harness.agent.v1.BackgroundTask
-	(*ListTasksRequest)(nil),                     // 123: harness.agent.v1.ListTasksRequest
-	(*ListTasksResponse)(nil),                    // 124: harness.agent.v1.ListTasksResponse
-	(*StopTaskRequest)(nil),                      // 125: harness.agent.v1.StopTaskRequest
-	(*StopTaskResponse)(nil),                     // 126: harness.agent.v1.StopTaskResponse
-	(*CloseSessionRequest)(nil),                  // 127: harness.agent.v1.CloseSessionRequest
-	(*CloseSessionResponse)(nil),                 // 128: harness.agent.v1.CloseSessionResponse
-	(*GetWorkspaceTrustRequest)(nil),             // 129: harness.agent.v1.GetWorkspaceTrustRequest
-	(*GetWorkspaceTrustResponse)(nil),            // 130: harness.agent.v1.GetWorkspaceTrustResponse
-	(*SetWorkspaceTrustRequest)(nil),             // 131: harness.agent.v1.SetWorkspaceTrustRequest
-	(*SetWorkspaceTrustResponse)(nil),            // 132: harness.agent.v1.SetWorkspaceTrustResponse
-	(*SetOutputStyleRequest)(nil),                // 133: harness.agent.v1.SetOutputStyleRequest
-	(*SetOutputStyleResponse)(nil),               // 134: harness.agent.v1.SetOutputStyleResponse
-	(*ListOutputStylesRequest)(nil),              // 135: harness.agent.v1.ListOutputStylesRequest
-	(*ListOutputStylesResponse)(nil),             // 136: harness.agent.v1.ListOutputStylesResponse
-	(*OutputStyleInfo)(nil),                      // 137: harness.agent.v1.OutputStyleInfo
-	(*Environment)(nil),                          // 138: harness.agent.v1.Environment
-	(*EnvironmentFolder)(nil),                    // 139: harness.agent.v1.EnvironmentFolder
-	(*EnvironmentErrors)(nil),                    // 140: harness.agent.v1.EnvironmentErrors
-	(*EnvironmentError)(nil),                     // 141: harness.agent.v1.EnvironmentError
-	(*GetEnvironmentRequest)(nil),                // 142: harness.agent.v1.GetEnvironmentRequest
-	(*GetEnvironmentResponse)(nil),               // 143: harness.agent.v1.GetEnvironmentResponse
-	(*UpdateEnvironmentRequest)(nil),             // 144: harness.agent.v1.UpdateEnvironmentRequest
-	(*UpdateEnvironmentResponse)(nil),            // 145: harness.agent.v1.UpdateEnvironmentResponse
-	(*GetFolderInfoRequest)(nil),                 // 146: harness.agent.v1.GetFolderInfoRequest
-	(*GetFolderInfoResponse)(nil),                // 147: harness.agent.v1.GetFolderInfoResponse
-	(*SetSessionFolderRequest)(nil),              // 148: harness.agent.v1.SetSessionFolderRequest
-	(*SetSessionFolderResponse)(nil),             // 149: harness.agent.v1.SetSessionFolderResponse
-	(*AddSessionDirectoryRequest)(nil),           // 150: harness.agent.v1.AddSessionDirectoryRequest
-	(*AddSessionDirectoryResponse)(nil),          // 151: harness.agent.v1.AddSessionDirectoryResponse
-	(*ToolTitle)(nil),                            // 152: harness.agent.v1.ToolTitle
-	(*ToolBackground)(nil),                       // 153: harness.agent.v1.ToolBackground
-	(*BackgroundToolCallRequest)(nil),            // 154: harness.agent.v1.BackgroundToolCallRequest
-	(*BackgroundToolCallResponse)(nil),           // 155: harness.agent.v1.BackgroundToolCallResponse
-	(*SetSessionRelayRequest)(nil),               // 156: harness.agent.v1.SetSessionRelayRequest
-	(*SetSessionRelayResponse)(nil),              // 157: harness.agent.v1.SetSessionRelayResponse
-	(*PreviewLinkRequest)(nil),                   // 158: harness.agent.v1.PreviewLinkRequest
-	(*PreviewLinkResponse)(nil),                  // 159: harness.agent.v1.PreviewLinkResponse
-	(*Attempt)(nil),                              // 160: harness.agent.v1.Attempt
-	(*AttemptGroup)(nil),                         // 161: harness.agent.v1.AttemptGroup
-	(*GetAttemptGroupRequest)(nil),               // 162: harness.agent.v1.GetAttemptGroupRequest
-	(*KeepAttemptRequest)(nil),                   // 163: harness.agent.v1.KeepAttemptRequest
-	(*KeepAttemptResponse)(nil),                  // 164: harness.agent.v1.KeepAttemptResponse
-	(*DiscardAttemptsRequest)(nil),               // 165: harness.agent.v1.DiscardAttemptsRequest
-	(*DiscardAttemptsResponse)(nil),              // 166: harness.agent.v1.DiscardAttemptsResponse
-	(*ContextUsage_Entry)(nil),                   // 167: harness.agent.v1.ContextUsage.Entry
-	(*ContextUsage_McpTool)(nil),                 // 168: harness.agent.v1.ContextUsage.McpTool
-	(v1.Effort)(0),                               // 169: harness.llm.v1.Effort
-	(SessionFeature)(0),                          // 170: harness.agent.v1.SessionFeature
-	(*AcpSessionState)(nil),                      // 171: harness.agent.v1.AcpSessionState
-	(*UserShellStarted)(nil),                     // 172: harness.agent.v1.UserShellStarted
-	(*UserShellOutput)(nil),                      // 173: harness.agent.v1.UserShellOutput
-	(*UserShellFinished)(nil),                    // 174: harness.agent.v1.UserShellFinished
-	(*BrowserAction)(nil),                        // 175: harness.agent.v1.BrowserAction
-	(*SubagentUpdated)(nil),                      // 176: harness.agent.v1.SubagentUpdated
-	(*SessionProposal)(nil),                      // 177: harness.agent.v1.SessionProposal
-	(*UserNotification)(nil),                     // 178: harness.agent.v1.UserNotification
-	(*ComputerAccessRequested)(nil),              // 179: harness.agent.v1.ComputerAccessRequested
-	(*ComputerAccessResolved)(nil),               // 180: harness.agent.v1.ComputerAccessResolved
-	(*ComputerUseState)(nil),                     // 181: harness.agent.v1.ComputerUseState
-	(*DeviceSettingsChanged)(nil),                // 182: harness.agent.v1.DeviceSettingsChanged
-	(*WorkflowUpdated)(nil),                      // 183: harness.agent.v1.WorkflowUpdated
-	(*HookRun)(nil),                              // 184: harness.agent.v1.HookRun
-	(*McpToolProgress)(nil),                      // 185: harness.agent.v1.McpToolProgress
-	(*McpListChanged)(nil),                       // 186: harness.agent.v1.McpListChanged
-	(*SlashCommandResult)(nil),                   // 187: harness.agent.v1.SlashCommandResult
-	(*SkillInvoked)(nil),                         // 188: harness.agent.v1.SkillInvoked
-	(*BrowserSiteRequested)(nil),                 // 189: harness.agent.v1.BrowserSiteRequested
-	(*BrowserSiteResolved)(nil),                  // 190: harness.agent.v1.BrowserSiteResolved
-	(*GoalUpdated)(nil),                          // 191: harness.agent.v1.GoalUpdated
-	(*TaskGraphUpdated)(nil),                     // 192: harness.agent.v1.TaskGraphUpdated
-	(*WorktreeSetupUpdated)(nil),                 // 193: harness.agent.v1.WorktreeSetupUpdated
-	(*VcsHooksSuggested)(nil),                    // 194: harness.agent.v1.VcsHooksSuggested
-	(*DemoRecordingState)(nil),                   // 195: harness.agent.v1.DemoRecordingState
-	(*DemoSkillReviewRequested)(nil),             // 196: harness.agent.v1.DemoSkillReviewRequested
-	(*DemoSkillReviewResolved)(nil),              // 197: harness.agent.v1.DemoSkillReviewResolved
-	(*SimulatorActivity)(nil),                    // 198: harness.agent.v1.SimulatorActivity
-	(*ProjectRunUpdated)(nil),                    // 199: harness.agent.v1.ProjectRunUpdated
-	(*EditorReview)(nil),                         // 200: harness.agent.v1.EditorReview
-	(*v1.ContentBlock)(nil),                      // 201: harness.llm.v1.ContentBlock
-	(v1.StopReason)(0),                           // 202: harness.llm.v1.StopReason
-	(*v1.Usage)(nil),                             // 203: harness.llm.v1.Usage
-	(*SandboxPreferences)(nil),                   // 204: harness.agent.v1.SandboxPreferences
-	(*ManagedPolicyView)(nil),                    // 205: harness.agent.v1.ManagedPolicyView
-	(*GetSandboxStatusRequest)(nil),              // 206: harness.agent.v1.GetSandboxStatusRequest
-	(*ListHooksRequest)(nil),                     // 207: harness.agent.v1.ListHooksRequest
-	(*SetHooksTrustRequest)(nil),                 // 208: harness.agent.v1.SetHooksTrustRequest
-	(*CreateTerminalRequest)(nil),                // 209: harness.agent.v1.CreateTerminalRequest
-	(*AttachTerminalRequest)(nil),                // 210: harness.agent.v1.AttachTerminalRequest
-	(*ListTerminalsRequest)(nil),                 // 211: harness.agent.v1.ListTerminalsRequest
-	(*KillTerminalRequest)(nil),                  // 212: harness.agent.v1.KillTerminalRequest
-	(*ResizeTerminalRequest)(nil),                // 213: harness.agent.v1.ResizeTerminalRequest
-	(*ListFileRootsRequest)(nil),                 // 214: harness.agent.v1.ListFileRootsRequest
-	(*ListFilesRequest)(nil),                     // 215: harness.agent.v1.ListFilesRequest
-	(*ReadFileRequest)(nil),                      // 216: harness.agent.v1.ReadFileRequest
-	(*GetGitStatusRequest)(nil),                  // 217: harness.agent.v1.GetGitStatusRequest
-	(*RunShellCommandRequest)(nil),               // 218: harness.agent.v1.RunShellCommandRequest
-	(*StopShellCommandRequest)(nil),              // 219: harness.agent.v1.StopShellCommandRequest
-	(*AnswerWorktreeSetupRequest)(nil),           // 220: harness.agent.v1.AnswerWorktreeSetupRequest
-	(*ListSideChatsRequest)(nil),                 // 221: harness.agent.v1.ListSideChatsRequest
-	(*CreateSideChatRequest)(nil),                // 222: harness.agent.v1.CreateSideChatRequest
-	(*GetSideChatRequest)(nil),                   // 223: harness.agent.v1.GetSideChatRequest
-	(*UpdateSideChatRequest)(nil),                // 224: harness.agent.v1.UpdateSideChatRequest
-	(*DeleteSideChatRequest)(nil),                // 225: harness.agent.v1.DeleteSideChatRequest
-	(*AskSideChatRequest)(nil),                   // 226: harness.agent.v1.AskSideChatRequest
-	(*StopSideChatRequest)(nil),                  // 227: harness.agent.v1.StopSideChatRequest
-	(*ListSpeechProvidersRequest)(nil),           // 228: harness.agent.v1.ListSpeechProvidersRequest
-	(*ListSpeechVoicesRequest)(nil),              // 229: harness.agent.v1.ListSpeechVoicesRequest
-	(*GetSpeechSettingsRequest)(nil),             // 230: harness.agent.v1.GetSpeechSettingsRequest
-	(*UpdateSpeechSettingsRequest)(nil),          // 231: harness.agent.v1.UpdateSpeechSettingsRequest
-	(*TranscribeAudioRequest)(nil),               // 232: harness.agent.v1.TranscribeAudioRequest
-	(*SynthesizeSpeechRequest)(nil),              // 233: harness.agent.v1.SynthesizeSpeechRequest
-	(*ListLocalSpeechModelsRequest)(nil),         // 234: harness.agent.v1.ListLocalSpeechModelsRequest
-	(*DownloadSpeechModelRequest)(nil),           // 235: harness.agent.v1.DownloadSpeechModelRequest
-	(*DeleteSpeechModelRequest)(nil),             // 236: harness.agent.v1.DeleteSpeechModelRequest
-	(*ListLocalProvidersRequest)(nil),            // 237: harness.agent.v1.ListLocalProvidersRequest
-	(*AddLocalProviderRequest)(nil),              // 238: harness.agent.v1.AddLocalProviderRequest
-	(*UpdateLocalProviderRequest)(nil),           // 239: harness.agent.v1.UpdateLocalProviderRequest
-	(*RemoveLocalProviderRequest)(nil),           // 240: harness.agent.v1.RemoveLocalProviderRequest
-	(*RefreshLocalProvidersRequest)(nil),         // 241: harness.agent.v1.RefreshLocalProvidersRequest
-	(*PullOllamaModelRequest)(nil),               // 242: harness.agent.v1.PullOllamaModelRequest
-	(*DeleteOllamaModelRequest)(nil),             // 243: harness.agent.v1.DeleteOllamaModelRequest
-	(*GetProviderLimitsRequest)(nil),             // 244: harness.agent.v1.GetProviderLimitsRequest
-	(*ListAcpAgentsRequest)(nil),                 // 245: harness.agent.v1.ListAcpAgentsRequest
-	(*InstallAcpAgentRequest)(nil),               // 246: harness.agent.v1.InstallAcpAgentRequest
-	(*UpdateAcpAgentRequest)(nil),                // 247: harness.agent.v1.UpdateAcpAgentRequest
-	(*UninstallAcpAgentRequest)(nil),             // 248: harness.agent.v1.UninstallAcpAgentRequest
-	(*AuthenticateAcpAgentRequest)(nil),          // 249: harness.agent.v1.AuthenticateAcpAgentRequest
-	(*SetAcpModeRequest)(nil),                    // 250: harness.agent.v1.SetAcpModeRequest
-	(*GetBrowserAvailabilityRequest)(nil),        // 251: harness.agent.v1.GetBrowserAvailabilityRequest
-	(*InstallBrowserRequest)(nil),                // 252: harness.agent.v1.InstallBrowserRequest
-	(*OpenBrowserRequest)(nil),                   // 253: harness.agent.v1.OpenBrowserRequest
-	(*ListBrowserTabsRequest)(nil),               // 254: harness.agent.v1.ListBrowserTabsRequest
-	(*CloseBrowserRequest)(nil),                  // 255: harness.agent.v1.CloseBrowserRequest
-	(*ClearBrowserDataRequest)(nil),              // 256: harness.agent.v1.ClearBrowserDataRequest
-	(*CaptureScreenshotRequest)(nil),             // 257: harness.agent.v1.CaptureScreenshotRequest
-	(*GetSessionDiffRequest)(nil),                // 258: harness.agent.v1.GetSessionDiffRequest
-	(*StopSubagentRequest)(nil),                  // 259: harness.agent.v1.StopSubagentRequest
-	(*GetSubagentTranscriptRequest)(nil),         // 260: harness.agent.v1.GetSubagentTranscriptRequest
-	(*ResolveSessionProposalRequest)(nil),        // 261: harness.agent.v1.ResolveSessionProposalRequest
-	(*UpdateViewerPresenceRequest)(nil),          // 262: harness.agent.v1.UpdateViewerPresenceRequest
-	(*ReadSentFileRequest)(nil),                  // 263: harness.agent.v1.ReadSentFileRequest
-	(*SetPrMonitorRequest)(nil),                  // 264: harness.agent.v1.SetPrMonitorRequest
-	(*DraftPullRequestRequest)(nil),              // 265: harness.agent.v1.DraftPullRequestRequest
-	(*CreatePullRequestRequest)(nil),             // 266: harness.agent.v1.CreatePullRequestRequest
-	(*GetVcsStatusRequest)(nil),                  // 267: harness.agent.v1.GetVcsStatusRequest
-	(*ListPreviewServersRequest)(nil),            // 268: harness.agent.v1.ListPreviewServersRequest
-	(*StopPreviewServerRequest)(nil),             // 269: harness.agent.v1.StopPreviewServerRequest
-	(*GetPreviewLogsRequest)(nil),                // 270: harness.agent.v1.GetPreviewLogsRequest
-	(*GetComputerUseStatusRequest)(nil),          // 271: harness.agent.v1.GetComputerUseStatusRequest
-	(*SetComputerUseEnabledRequest)(nil),         // 272: harness.agent.v1.SetComputerUseEnabledRequest
-	(*RequestComputerUsePermissionRequest)(nil),  // 273: harness.agent.v1.RequestComputerUsePermissionRequest
-	(*RespondToComputerAccessRequest)(nil),       // 274: harness.agent.v1.RespondToComputerAccessRequest
-	(*StopComputerUseRequest)(nil),               // 275: harness.agent.v1.StopComputerUseRequest
-	(*SetComputerUseProfileRequest)(nil),         // 276: harness.agent.v1.SetComputerUseProfileRequest
-	(*ListComputerUseAppsRequest)(nil),           // 277: harness.agent.v1.ListComputerUseAppsRequest
-	(*ListDemoRecordingAppsRequest)(nil),         // 278: harness.agent.v1.ListDemoRecordingAppsRequest
-	(*StartDemoRecordingRequest)(nil),            // 279: harness.agent.v1.StartDemoRecordingRequest
-	(*StopDemoRecordingRequest)(nil),             // 280: harness.agent.v1.StopDemoRecordingRequest
-	(*RespondToDemoSkillReviewRequest)(nil),      // 281: harness.agent.v1.RespondToDemoSkillReviewRequest
-	(*ListSimulatorsRequest)(nil),                // 282: harness.agent.v1.ListSimulatorsRequest
-	(*BootSimulatorRequest)(nil),                 // 283: harness.agent.v1.BootSimulatorRequest
-	(*ShutdownSimulatorRequest)(nil),             // 284: harness.agent.v1.ShutdownSimulatorRequest
-	(*WatchSimulatorRequest)(nil),                // 285: harness.agent.v1.WatchSimulatorRequest
-	(*SimulatorInputRequest)(nil),                // 286: harness.agent.v1.SimulatorInputRequest
-	(*RunDoctorRequest)(nil),                     // 287: harness.agent.v1.RunDoctorRequest
-	(*GetDeviceSettingsRequest)(nil),             // 288: harness.agent.v1.GetDeviceSettingsRequest
-	(*UpdateDeviceSettingsRequest)(nil),          // 289: harness.agent.v1.UpdateDeviceSettingsRequest
-	(*SetKeepAwakeRequest)(nil),                  // 290: harness.agent.v1.SetKeepAwakeRequest
-	(*ListDiffBasesRequest)(nil),                 // 291: harness.agent.v1.ListDiffBasesRequest
-	(*GetSessionFileDiffRequest)(nil),            // 292: harness.agent.v1.GetSessionFileDiffRequest
-	(*StopWorkflowRequest)(nil),                  // 293: harness.agent.v1.StopWorkflowRequest
-	(*ScanClaudeImportRequest)(nil),              // 294: harness.agent.v1.ScanClaudeImportRequest
-	(*RunClaudeImportRequest)(nil),               // 295: harness.agent.v1.RunClaudeImportRequest
-	(*ScanProjectImportRequest)(nil),             // 296: harness.agent.v1.ScanProjectImportRequest
-	(*RunProjectImportRequest)(nil),              // 297: harness.agent.v1.RunProjectImportRequest
-	(*DismissProjectImportRequest)(nil),          // 298: harness.agent.v1.DismissProjectImportRequest
-	(*ListImportSourcesRequest)(nil),             // 299: harness.agent.v1.ListImportSourcesRequest
-	(*ScanImportSourceRequest)(nil),              // 300: harness.agent.v1.ScanImportSourceRequest
-	(*RunImportSourceRequest)(nil),               // 301: harness.agent.v1.RunImportSourceRequest
-	(*ListMcpServersRequest)(nil),                // 302: harness.agent.v1.ListMcpServersRequest
-	(*InspectMcpServerRequest)(nil),              // 303: harness.agent.v1.InspectMcpServerRequest
-	(*CreateMcpServerRequest)(nil),               // 304: harness.agent.v1.CreateMcpServerRequest
-	(*UpdateMcpServerRequest)(nil),               // 305: harness.agent.v1.UpdateMcpServerRequest
-	(*DeleteMcpServerRequest)(nil),               // 306: harness.agent.v1.DeleteMcpServerRequest
-	(*SetMcpServerApprovalRequest)(nil),          // 307: harness.agent.v1.SetMcpServerApprovalRequest
-	(*SetMcpToolRuleRequest)(nil),                // 308: harness.agent.v1.SetMcpToolRuleRequest
-	(*ListMcpCommandsRequest)(nil),               // 309: harness.agent.v1.ListMcpCommandsRequest
-	(*ListMcpResourcesRequest)(nil),              // 310: harness.agent.v1.ListMcpResourcesRequest
-	(*ListSlashCommandsRequest)(nil),             // 311: harness.agent.v1.ListSlashCommandsRequest
-	(*ListSessionToolsRequest)(nil),              // 312: harness.agent.v1.ListSessionToolsRequest
-	(*GetDiagnosticsRequest)(nil),                // 313: harness.agent.v1.GetDiagnosticsRequest
-	(*ListSchedulesRequest)(nil),                 // 314: harness.agent.v1.ListSchedulesRequest
-	(*CreateScheduleRequest)(nil),                // 315: harness.agent.v1.CreateScheduleRequest
-	(*UpdateScheduleRequest)(nil),                // 316: harness.agent.v1.UpdateScheduleRequest
-	(*DeleteScheduleRequest)(nil),                // 317: harness.agent.v1.DeleteScheduleRequest
-	(*SetSchedulePausedRequest)(nil),             // 318: harness.agent.v1.SetSchedulePausedRequest
-	(*RunScheduleNowRequest)(nil),                // 319: harness.agent.v1.RunScheduleNowRequest
-	(*ListScheduleRunsRequest)(nil),              // 320: harness.agent.v1.ListScheduleRunsRequest
-	(*TrustScheduleRequest)(nil),                 // 321: harness.agent.v1.TrustScheduleRequest
-	(*RotateScheduleWebhookRequest)(nil),         // 322: harness.agent.v1.RotateScheduleWebhookRequest
-	(*ListInboxRequest)(nil),                     // 323: harness.agent.v1.ListInboxRequest
-	(*WatchInboxRequest)(nil),                    // 324: harness.agent.v1.WatchInboxRequest
-	(*MarkInboxReadRequest)(nil),                 // 325: harness.agent.v1.MarkInboxReadRequest
-	(*CreateProjectRunRequest)(nil),              // 326: harness.agent.v1.CreateProjectRunRequest
-	(*ListProjectRunsRequest)(nil),               // 327: harness.agent.v1.ListProjectRunsRequest
-	(*GetProjectRunRequest)(nil),                 // 328: harness.agent.v1.GetProjectRunRequest
-	(*ControlProjectRunRequest)(nil),             // 329: harness.agent.v1.ControlProjectRunRequest
-	(*DeleteProjectRunRequest)(nil),              // 330: harness.agent.v1.DeleteProjectRunRequest
-	(*GetChatGptSubscriptionRequest)(nil),        // 331: harness.agent.v1.GetChatGptSubscriptionRequest
-	(*ConnectChatGptRequest)(nil),                // 332: harness.agent.v1.ConnectChatGptRequest
-	(*DisconnectChatGptRequest)(nil),             // 333: harness.agent.v1.DisconnectChatGptRequest
-	(*ListSubscriptionsRequest)(nil),             // 334: harness.agent.v1.ListSubscriptionsRequest
-	(*ConnectSubscriptionRequest)(nil),           // 335: harness.agent.v1.ConnectSubscriptionRequest
-	(*DisconnectSubscriptionRequest)(nil),        // 336: harness.agent.v1.DisconnectSubscriptionRequest
-	(*GetSandboxStatusResponse)(nil),             // 337: harness.agent.v1.GetSandboxStatusResponse
-	(*ListHooksResponse)(nil),                    // 338: harness.agent.v1.ListHooksResponse
-	(*SetHooksTrustResponse)(nil),                // 339: harness.agent.v1.SetHooksTrustResponse
-	(*CreateTerminalResponse)(nil),               // 340: harness.agent.v1.CreateTerminalResponse
-	(*AttachTerminalResponse)(nil),               // 341: harness.agent.v1.AttachTerminalResponse
-	(*ListTerminalsResponse)(nil),                // 342: harness.agent.v1.ListTerminalsResponse
-	(*KillTerminalResponse)(nil),                 // 343: harness.agent.v1.KillTerminalResponse
-	(*ResizeTerminalResponse)(nil),               // 344: harness.agent.v1.ResizeTerminalResponse
-	(*ListFileRootsResponse)(nil),                // 345: harness.agent.v1.ListFileRootsResponse
-	(*ListFilesResponse)(nil),                    // 346: harness.agent.v1.ListFilesResponse
-	(*ReadFileResponse)(nil),                     // 347: harness.agent.v1.ReadFileResponse
-	(*GetGitStatusResponse)(nil),                 // 348: harness.agent.v1.GetGitStatusResponse
-	(*RunShellCommandResponse)(nil),              // 349: harness.agent.v1.RunShellCommandResponse
-	(*StopShellCommandResponse)(nil),             // 350: harness.agent.v1.StopShellCommandResponse
-	(*AnswerWorktreeSetupResponse)(nil),          // 351: harness.agent.v1.AnswerWorktreeSetupResponse
-	(*ListSideChatsResponse)(nil),                // 352: harness.agent.v1.ListSideChatsResponse
-	(*CreateSideChatResponse)(nil),               // 353: harness.agent.v1.CreateSideChatResponse
-	(*GetSideChatResponse)(nil),                  // 354: harness.agent.v1.GetSideChatResponse
-	(*UpdateSideChatResponse)(nil),               // 355: harness.agent.v1.UpdateSideChatResponse
-	(*DeleteSideChatResponse)(nil),               // 356: harness.agent.v1.DeleteSideChatResponse
-	(*AskSideChatResponse)(nil),                  // 357: harness.agent.v1.AskSideChatResponse
-	(*StopSideChatResponse)(nil),                 // 358: harness.agent.v1.StopSideChatResponse
-	(*ListSpeechProvidersResponse)(nil),          // 359: harness.agent.v1.ListSpeechProvidersResponse
-	(*ListSpeechVoicesResponse)(nil),             // 360: harness.agent.v1.ListSpeechVoicesResponse
-	(*GetSpeechSettingsResponse)(nil),            // 361: harness.agent.v1.GetSpeechSettingsResponse
-	(*UpdateSpeechSettingsResponse)(nil),         // 362: harness.agent.v1.UpdateSpeechSettingsResponse
-	(*TranscribeAudioResponse)(nil),              // 363: harness.agent.v1.TranscribeAudioResponse
-	(*SynthesizeSpeechResponse)(nil),             // 364: harness.agent.v1.SynthesizeSpeechResponse
-	(*ListLocalSpeechModelsResponse)(nil),        // 365: harness.agent.v1.ListLocalSpeechModelsResponse
-	(*DownloadSpeechModelResponse)(nil),          // 366: harness.agent.v1.DownloadSpeechModelResponse
-	(*DeleteSpeechModelResponse)(nil),            // 367: harness.agent.v1.DeleteSpeechModelResponse
-	(*ListLocalProvidersResponse)(nil),           // 368: harness.agent.v1.ListLocalProvidersResponse
-	(*AddLocalProviderResponse)(nil),             // 369: harness.agent.v1.AddLocalProviderResponse
-	(*UpdateLocalProviderResponse)(nil),          // 370: harness.agent.v1.UpdateLocalProviderResponse
-	(*RemoveLocalProviderResponse)(nil),          // 371: harness.agent.v1.RemoveLocalProviderResponse
-	(*RefreshLocalProvidersResponse)(nil),        // 372: harness.agent.v1.RefreshLocalProvidersResponse
-	(*PullOllamaModelResponse)(nil),              // 373: harness.agent.v1.PullOllamaModelResponse
-	(*DeleteOllamaModelResponse)(nil),            // 374: harness.agent.v1.DeleteOllamaModelResponse
-	(*GetProviderLimitsResponse)(nil),            // 375: harness.agent.v1.GetProviderLimitsResponse
-	(*ListAcpAgentsResponse)(nil),                // 376: harness.agent.v1.ListAcpAgentsResponse
-	(*InstallAcpAgentResponse)(nil),              // 377: harness.agent.v1.InstallAcpAgentResponse
-	(*UpdateAcpAgentResponse)(nil),               // 378: harness.agent.v1.UpdateAcpAgentResponse
-	(*UninstallAcpAgentResponse)(nil),            // 379: harness.agent.v1.UninstallAcpAgentResponse
-	(*AuthenticateAcpAgentResponse)(nil),         // 380: harness.agent.v1.AuthenticateAcpAgentResponse
-	(*SetAcpModeResponse)(nil),                   // 381: harness.agent.v1.SetAcpModeResponse
-	(*GetBrowserAvailabilityResponse)(nil),       // 382: harness.agent.v1.GetBrowserAvailabilityResponse
-	(*InstallBrowserResponse)(nil),               // 383: harness.agent.v1.InstallBrowserResponse
-	(*OpenBrowserResponse)(nil),                  // 384: harness.agent.v1.OpenBrowserResponse
-	(*ListBrowserTabsResponse)(nil),              // 385: harness.agent.v1.ListBrowserTabsResponse
-	(*CloseBrowserResponse)(nil),                 // 386: harness.agent.v1.CloseBrowserResponse
-	(*ClearBrowserDataResponse)(nil),             // 387: harness.agent.v1.ClearBrowserDataResponse
-	(*CaptureScreenshotResponse)(nil),            // 388: harness.agent.v1.CaptureScreenshotResponse
-	(*GetSessionDiffResponse)(nil),               // 389: harness.agent.v1.GetSessionDiffResponse
-	(*StopSubagentResponse)(nil),                 // 390: harness.agent.v1.StopSubagentResponse
-	(*GetSubagentTranscriptResponse)(nil),        // 391: harness.agent.v1.GetSubagentTranscriptResponse
-	(*ResolveSessionProposalResponse)(nil),       // 392: harness.agent.v1.ResolveSessionProposalResponse
-	(*UpdateViewerPresenceResponse)(nil),         // 393: harness.agent.v1.UpdateViewerPresenceResponse
-	(*ReadSentFileResponse)(nil),                 // 394: harness.agent.v1.ReadSentFileResponse
-	(*SetPrMonitorResponse)(nil),                 // 395: harness.agent.v1.SetPrMonitorResponse
-	(*DraftPullRequestResponse)(nil),             // 396: harness.agent.v1.DraftPullRequestResponse
-	(*CreatePullRequestResponse)(nil),            // 397: harness.agent.v1.CreatePullRequestResponse
-	(*GetVcsStatusResponse)(nil),                 // 398: harness.agent.v1.GetVcsStatusResponse
-	(*ListPreviewServersResponse)(nil),           // 399: harness.agent.v1.ListPreviewServersResponse
-	(*StopPreviewServerResponse)(nil),            // 400: harness.agent.v1.StopPreviewServerResponse
-	(*GetPreviewLogsResponse)(nil),               // 401: harness.agent.v1.GetPreviewLogsResponse
-	(*GetComputerUseStatusResponse)(nil),         // 402: harness.agent.v1.GetComputerUseStatusResponse
-	(*SetComputerUseEnabledResponse)(nil),        // 403: harness.agent.v1.SetComputerUseEnabledResponse
-	(*RequestComputerUsePermissionResponse)(nil), // 404: harness.agent.v1.RequestComputerUsePermissionResponse
-	(*RespondToComputerAccessResponse)(nil),      // 405: harness.agent.v1.RespondToComputerAccessResponse
-	(*StopComputerUseResponse)(nil),              // 406: harness.agent.v1.StopComputerUseResponse
-	(*SetComputerUseProfileResponse)(nil),        // 407: harness.agent.v1.SetComputerUseProfileResponse
-	(*ListComputerUseAppsResponse)(nil),          // 408: harness.agent.v1.ListComputerUseAppsResponse
-	(*ListDemoRecordingAppsResponse)(nil),        // 409: harness.agent.v1.ListDemoRecordingAppsResponse
-	(*StartDemoRecordingResponse)(nil),           // 410: harness.agent.v1.StartDemoRecordingResponse
-	(*StopDemoRecordingResponse)(nil),            // 411: harness.agent.v1.StopDemoRecordingResponse
-	(*RespondToDemoSkillReviewResponse)(nil),     // 412: harness.agent.v1.RespondToDemoSkillReviewResponse
-	(*ListSimulatorsResponse)(nil),               // 413: harness.agent.v1.ListSimulatorsResponse
-	(*BootSimulatorResponse)(nil),                // 414: harness.agent.v1.BootSimulatorResponse
-	(*ShutdownSimulatorResponse)(nil),            // 415: harness.agent.v1.ShutdownSimulatorResponse
-	(*WatchSimulatorResponse)(nil),               // 416: harness.agent.v1.WatchSimulatorResponse
-	(*SimulatorInputResponse)(nil),               // 417: harness.agent.v1.SimulatorInputResponse
-	(*RunDoctorResponse)(nil),                    // 418: harness.agent.v1.RunDoctorResponse
-	(*GetDeviceSettingsResponse)(nil),            // 419: harness.agent.v1.GetDeviceSettingsResponse
-	(*UpdateDeviceSettingsResponse)(nil),         // 420: harness.agent.v1.UpdateDeviceSettingsResponse
-	(*SetKeepAwakeResponse)(nil),                 // 421: harness.agent.v1.SetKeepAwakeResponse
-	(*ListDiffBasesResponse)(nil),                // 422: harness.agent.v1.ListDiffBasesResponse
-	(*GetSessionFileDiffResponse)(nil),           // 423: harness.agent.v1.GetSessionFileDiffResponse
-	(*StopWorkflowResponse)(nil),                 // 424: harness.agent.v1.StopWorkflowResponse
-	(*ScanClaudeImportResponse)(nil),             // 425: harness.agent.v1.ScanClaudeImportResponse
-	(*RunClaudeImportResponse)(nil),              // 426: harness.agent.v1.RunClaudeImportResponse
-	(*ScanProjectImportResponse)(nil),            // 427: harness.agent.v1.ScanProjectImportResponse
-	(*RunProjectImportResponse)(nil),             // 428: harness.agent.v1.RunProjectImportResponse
-	(*DismissProjectImportResponse)(nil),         // 429: harness.agent.v1.DismissProjectImportResponse
-	(*ListImportSourcesResponse)(nil),            // 430: harness.agent.v1.ListImportSourcesResponse
-	(*ScanImportSourceResponse)(nil),             // 431: harness.agent.v1.ScanImportSourceResponse
-	(*RunImportSourceResponse)(nil),              // 432: harness.agent.v1.RunImportSourceResponse
-	(*ListMcpServersResponse)(nil),               // 433: harness.agent.v1.ListMcpServersResponse
-	(*InspectMcpServerResponse)(nil),             // 434: harness.agent.v1.InspectMcpServerResponse
-	(*CreateMcpServerResponse)(nil),              // 435: harness.agent.v1.CreateMcpServerResponse
-	(*UpdateMcpServerResponse)(nil),              // 436: harness.agent.v1.UpdateMcpServerResponse
-	(*DeleteMcpServerResponse)(nil),              // 437: harness.agent.v1.DeleteMcpServerResponse
-	(*SetMcpServerApprovalResponse)(nil),         // 438: harness.agent.v1.SetMcpServerApprovalResponse
-	(*SetMcpToolRuleResponse)(nil),               // 439: harness.agent.v1.SetMcpToolRuleResponse
-	(*ListMcpCommandsResponse)(nil),              // 440: harness.agent.v1.ListMcpCommandsResponse
-	(*ListMcpResourcesResponse)(nil),             // 441: harness.agent.v1.ListMcpResourcesResponse
-	(*ListSlashCommandsResponse)(nil),            // 442: harness.agent.v1.ListSlashCommandsResponse
-	(*ListSessionToolsResponse)(nil),             // 443: harness.agent.v1.ListSessionToolsResponse
-	(*GetDiagnosticsResponse)(nil),               // 444: harness.agent.v1.GetDiagnosticsResponse
-	(*ListSchedulesResponse)(nil),                // 445: harness.agent.v1.ListSchedulesResponse
-	(*CreateScheduleResponse)(nil),               // 446: harness.agent.v1.CreateScheduleResponse
-	(*UpdateScheduleResponse)(nil),               // 447: harness.agent.v1.UpdateScheduleResponse
-	(*DeleteScheduleResponse)(nil),               // 448: harness.agent.v1.DeleteScheduleResponse
-	(*SetSchedulePausedResponse)(nil),            // 449: harness.agent.v1.SetSchedulePausedResponse
-	(*RunScheduleNowResponse)(nil),               // 450: harness.agent.v1.RunScheduleNowResponse
-	(*ListScheduleRunsResponse)(nil),             // 451: harness.agent.v1.ListScheduleRunsResponse
-	(*TrustScheduleResponse)(nil),                // 452: harness.agent.v1.TrustScheduleResponse
-	(*RotateScheduleWebhookResponse)(nil),        // 453: harness.agent.v1.RotateScheduleWebhookResponse
-	(*ListInboxResponse)(nil),                    // 454: harness.agent.v1.ListInboxResponse
-	(*WatchInboxResponse)(nil),                   // 455: harness.agent.v1.WatchInboxResponse
-	(*MarkInboxReadResponse)(nil),                // 456: harness.agent.v1.MarkInboxReadResponse
-	(*CreateProjectRunResponse)(nil),             // 457: harness.agent.v1.CreateProjectRunResponse
-	(*ListProjectRunsResponse)(nil),              // 458: harness.agent.v1.ListProjectRunsResponse
-	(*GetProjectRunResponse)(nil),                // 459: harness.agent.v1.GetProjectRunResponse
-	(*ControlProjectRunResponse)(nil),            // 460: harness.agent.v1.ControlProjectRunResponse
-	(*DeleteProjectRunResponse)(nil),             // 461: harness.agent.v1.DeleteProjectRunResponse
-	(*GetChatGptSubscriptionResponse)(nil),       // 462: harness.agent.v1.GetChatGptSubscriptionResponse
-	(*ConnectChatGptResponse)(nil),               // 463: harness.agent.v1.ConnectChatGptResponse
-	(*DisconnectChatGptResponse)(nil),            // 464: harness.agent.v1.DisconnectChatGptResponse
-	(*ListSubscriptionsResponse)(nil),            // 465: harness.agent.v1.ListSubscriptionsResponse
-	(*ConnectSubscriptionResponse)(nil),          // 466: harness.agent.v1.ConnectSubscriptionResponse
-	(*DisconnectSubscriptionResponse)(nil),       // 467: harness.agent.v1.DisconnectSubscriptionResponse
+	(CloudEnvironmentState)(0),                   // 1: harness.agent.v1.CloudEnvironmentState
+	(SessionStatus)(0),                           // 2: harness.agent.v1.SessionStatus
+	(QuestionOutcome)(0),                         // 3: harness.agent.v1.QuestionOutcome
+	(BackgroundReason)(0),                        // 4: harness.agent.v1.BackgroundReason
+	(AttemptState)(0),                            // 5: harness.agent.v1.AttemptState
+	(PullRequest_State)(0),                       // 6: harness.agent.v1.PullRequest.State
+	(Todo_Status)(0),                             // 7: harness.agent.v1.Todo.Status
+	(TaskFinished_Reason)(0),                     // 8: harness.agent.v1.TaskFinished.Reason
+	(Compacted_Trigger)(0),                       // 9: harness.agent.v1.Compacted.Trigger
+	(ShowRequested_Kind)(0),                      // 10: harness.agent.v1.ShowRequested.Kind
+	(QuestionItem_Type)(0),                       // 11: harness.agent.v1.QuestionItem.Type
+	(TurnFinished_Result)(0),                     // 12: harness.agent.v1.TurnFinished.Result
+	(UsageLimit_State)(0),                        // 13: harness.agent.v1.UsageLimit.State
+	(Notice_Level)(0),                            // 14: harness.agent.v1.Notice.Level
+	(SendUserMessageRequest_Delivery)(0),         // 15: harness.agent.v1.SendUserMessageRequest.Delivery
+	(RespondToPermissionRequest_Decision)(0),     // 16: harness.agent.v1.RespondToPermissionRequest.Decision
+	(RespondToPlanRequest_Decision)(0),           // 17: harness.agent.v1.RespondToPlanRequest.Decision
+	(RewindRequest_Mode)(0),                      // 18: harness.agent.v1.RewindRequest.Mode
+	(ContextUsage_Category)(0),                   // 19: harness.agent.v1.ContextUsage.Category
+	(*CreateObjectTicketRequest)(nil),            // 20: harness.agent.v1.CreateObjectTicketRequest
+	(*CreateObjectTicketResponse)(nil),           // 21: harness.agent.v1.CreateObjectTicketResponse
+	(*InitializeRequest)(nil),                    // 22: harness.agent.v1.InitializeRequest
+	(*InitializeResponse)(nil),                   // 23: harness.agent.v1.InitializeResponse
+	(*ModelInfo)(nil),                            // 24: harness.agent.v1.ModelInfo
+	(*SessionInfo)(nil),                          // 25: harness.agent.v1.SessionInfo
+	(*Worktree)(nil),                             // 26: harness.agent.v1.Worktree
+	(*DiffStats)(nil),                            // 27: harness.agent.v1.DiffStats
+	(*PullRequest)(nil),                          // 28: harness.agent.v1.PullRequest
+	(*CreateSessionRequest)(nil),                 // 29: harness.agent.v1.CreateSessionRequest
+	(*WorktreeOptions)(nil),                      // 30: harness.agent.v1.WorktreeOptions
+	(*ListRecentFoldersRequest)(nil),             // 31: harness.agent.v1.ListRecentFoldersRequest
+	(*ListRecentFoldersResponse)(nil),            // 32: harness.agent.v1.ListRecentFoldersResponse
+	(*RecentFolder)(nil),                         // 33: harness.agent.v1.RecentFolder
+	(*ListDirectoryRequest)(nil),                 // 34: harness.agent.v1.ListDirectoryRequest
+	(*ListDirectoryResponse)(nil),                // 35: harness.agent.v1.ListDirectoryResponse
+	(*DirectoryEntry)(nil),                       // 36: harness.agent.v1.DirectoryEntry
+	(*ListBranchesRequest)(nil),                  // 37: harness.agent.v1.ListBranchesRequest
+	(*ListBranchesResponse)(nil),                 // 38: harness.agent.v1.ListBranchesResponse
+	(*Branch)(nil),                               // 39: harness.agent.v1.Branch
+	(*CreateSessionResponse)(nil),                // 40: harness.agent.v1.CreateSessionResponse
+	(*ListSessionsRequest)(nil),                  // 41: harness.agent.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),                 // 42: harness.agent.v1.ListSessionsResponse
+	(*UpdateSessionRequest)(nil),                 // 43: harness.agent.v1.UpdateSessionRequest
+	(*UpdateSessionResponse)(nil),                // 44: harness.agent.v1.UpdateSessionResponse
+	(*DeleteSessionRequest)(nil),                 // 45: harness.agent.v1.DeleteSessionRequest
+	(*DeleteSessionResponse)(nil),                // 46: harness.agent.v1.DeleteSessionResponse
+	(*SubscribeRequest)(nil),                     // 47: harness.agent.v1.SubscribeRequest
+	(*SubscribeResponse)(nil),                    // 48: harness.agent.v1.SubscribeResponse
+	(*SessionEvent)(nil),                         // 49: harness.agent.v1.SessionEvent
+	(*SessionMoved)(nil),                         // 50: harness.agent.v1.SessionMoved
+	(*CheckSessionMoveRequest)(nil),              // 51: harness.agent.v1.CheckSessionMoveRequest
+	(*SessionMoveProblem)(nil),                   // 52: harness.agent.v1.SessionMoveProblem
+	(*SessionMoveCheck)(nil),                     // 53: harness.agent.v1.SessionMoveCheck
+	(*CheckSessionMoveResponse)(nil),             // 54: harness.agent.v1.CheckSessionMoveResponse
+	(*MoveSessionRequest)(nil),                   // 55: harness.agent.v1.MoveSessionRequest
+	(*MoveSessionResponse)(nil),                  // 56: harness.agent.v1.MoveSessionResponse
+	(*AttemptCheck)(nil),                         // 57: harness.agent.v1.AttemptCheck
+	(*SessionAttempt)(nil),                       // 58: harness.agent.v1.SessionAttempt
+	(*HostWorkUpdated)(nil),                      // 59: harness.agent.v1.HostWorkUpdated
+	(*TurnStarted)(nil),                          // 60: harness.agent.v1.TurnStarted
+	(*TodosUpdated)(nil),                         // 61: harness.agent.v1.TodosUpdated
+	(*Todo)(nil),                                 // 62: harness.agent.v1.Todo
+	(*PlanProposed)(nil),                         // 63: harness.agent.v1.PlanProposed
+	(*PlanResolved)(nil),                         // 64: harness.agent.v1.PlanResolved
+	(*TaskStarted)(nil),                          // 65: harness.agent.v1.TaskStarted
+	(*TaskOutput)(nil),                           // 66: harness.agent.v1.TaskOutput
+	(*TaskFinished)(nil),                         // 67: harness.agent.v1.TaskFinished
+	(*Checkpoint)(nil),                           // 68: harness.agent.v1.Checkpoint
+	(*CheckpointCreated)(nil),                    // 69: harness.agent.v1.CheckpointCreated
+	(*Rewound)(nil),                              // 70: harness.agent.v1.Rewound
+	(*Compacted)(nil),                            // 71: harness.agent.v1.Compacted
+	(*PermissionModeChanged)(nil),                // 72: harness.agent.v1.PermissionModeChanged
+	(*ShowRequested)(nil),                        // 73: harness.agent.v1.ShowRequested
+	(*UserMessage)(nil),                          // 74: harness.agent.v1.UserMessage
+	(*AssistantDelta)(nil),                       // 75: harness.agent.v1.AssistantDelta
+	(*AssistantMessage)(nil),                     // 76: harness.agent.v1.AssistantMessage
+	(*ToolCallStarted)(nil),                      // 77: harness.agent.v1.ToolCallStarted
+	(*ToolCallFinished)(nil),                     // 78: harness.agent.v1.ToolCallFinished
+	(*PermissionRequest)(nil),                    // 79: harness.agent.v1.PermissionRequest
+	(*PermissionResolved)(nil),                   // 80: harness.agent.v1.PermissionResolved
+	(*QuestionResolved)(nil),                     // 81: harness.agent.v1.QuestionResolved
+	(*SessionEnded)(nil),                         // 82: harness.agent.v1.SessionEnded
+	(*Question)(nil),                             // 83: harness.agent.v1.Question
+	(*QuestionItem)(nil),                         // 84: harness.agent.v1.QuestionItem
+	(*QuestionOption)(nil),                       // 85: harness.agent.v1.QuestionOption
+	(*QueueChanged)(nil),                         // 86: harness.agent.v1.QueueChanged
+	(*TurnFinished)(nil),                         // 87: harness.agent.v1.TurnFinished
+	(*UsageLimit)(nil),                           // 88: harness.agent.v1.UsageLimit
+	(*Notice)(nil),                               // 89: harness.agent.v1.Notice
+	(*SendUserMessageRequest)(nil),               // 90: harness.agent.v1.SendUserMessageRequest
+	(*SendUserMessageResponse)(nil),              // 91: harness.agent.v1.SendUserMessageResponse
+	(*RemoveQueuedMessageRequest)(nil),           // 92: harness.agent.v1.RemoveQueuedMessageRequest
+	(*RemoveQueuedMessageResponse)(nil),          // 93: harness.agent.v1.RemoveQueuedMessageResponse
+	(*InterruptRequest)(nil),                     // 94: harness.agent.v1.InterruptRequest
+	(*InterruptResponse)(nil),                    // 95: harness.agent.v1.InterruptResponse
+	(*RespondToPermissionRequest)(nil),           // 96: harness.agent.v1.RespondToPermissionRequest
+	(*RespondToPermissionResponse)(nil),          // 97: harness.agent.v1.RespondToPermissionResponse
+	(*AnswerQuestionRequest)(nil),                // 98: harness.agent.v1.AnswerQuestionRequest
+	(*QuestionAnswer)(nil),                       // 99: harness.agent.v1.QuestionAnswer
+	(*AnswerQuestionResponse)(nil),               // 100: harness.agent.v1.AnswerQuestionResponse
+	(*SetModelRequest)(nil),                      // 101: harness.agent.v1.SetModelRequest
+	(*SetModelResponse)(nil),                     // 102: harness.agent.v1.SetModelResponse
+	(*SetAutoContinueRequest)(nil),               // 103: harness.agent.v1.SetAutoContinueRequest
+	(*SetAutoContinueResponse)(nil),              // 104: harness.agent.v1.SetAutoContinueResponse
+	(*SetEffortRequest)(nil),                     // 105: harness.agent.v1.SetEffortRequest
+	(*SetEffortResponse)(nil),                    // 106: harness.agent.v1.SetEffortResponse
+	(*SetPermissionModeRequest)(nil),             // 107: harness.agent.v1.SetPermissionModeRequest
+	(*SetPermissionModeResponse)(nil),            // 108: harness.agent.v1.SetPermissionModeResponse
+	(*SuggestFilesRequest)(nil),                  // 109: harness.agent.v1.SuggestFilesRequest
+	(*SuggestFilesResponse)(nil),                 // 110: harness.agent.v1.SuggestFilesResponse
+	(*SuggestNextPromptRequest)(nil),             // 111: harness.agent.v1.SuggestNextPromptRequest
+	(*SuggestNextPromptResponse)(nil),            // 112: harness.agent.v1.SuggestNextPromptResponse
+	(*RespondToPlanRequest)(nil),                 // 113: harness.agent.v1.RespondToPlanRequest
+	(*RespondToPlanResponse)(nil),                // 114: harness.agent.v1.RespondToPlanResponse
+	(*ListCheckpointsRequest)(nil),               // 115: harness.agent.v1.ListCheckpointsRequest
+	(*ListCheckpointsResponse)(nil),              // 116: harness.agent.v1.ListCheckpointsResponse
+	(*RewindRequest)(nil),                        // 117: harness.agent.v1.RewindRequest
+	(*RewindResponse)(nil),                       // 118: harness.agent.v1.RewindResponse
+	(*CompactRequest)(nil),                       // 119: harness.agent.v1.CompactRequest
+	(*CompactResponse)(nil),                      // 120: harness.agent.v1.CompactResponse
+	(*GetContextUsageRequest)(nil),               // 121: harness.agent.v1.GetContextUsageRequest
+	(*GetContextUsageResponse)(nil),              // 122: harness.agent.v1.GetContextUsageResponse
+	(*ContextUsage)(nil),                         // 123: harness.agent.v1.ContextUsage
+	(*UserPreferences)(nil),                      // 124: harness.agent.v1.UserPreferences
+	(*ModelTuning)(nil),                          // 125: harness.agent.v1.ModelTuning
+	(*SkillSwitch)(nil),                          // 126: harness.agent.v1.SkillSwitch
+	(*GetUserPreferencesRequest)(nil),            // 127: harness.agent.v1.GetUserPreferencesRequest
+	(*GetUserPreferencesResponse)(nil),           // 128: harness.agent.v1.GetUserPreferencesResponse
+	(*ChatDefaults)(nil),                         // 129: harness.agent.v1.ChatDefaults
+	(*UpdateUserPreferencesRequest)(nil),         // 130: harness.agent.v1.UpdateUserPreferencesRequest
+	(*UpdateUserPreferencesResponse)(nil),        // 131: harness.agent.v1.UpdateUserPreferencesResponse
+	(*BackgroundTask)(nil),                       // 132: harness.agent.v1.BackgroundTask
+	(*ListTasksRequest)(nil),                     // 133: harness.agent.v1.ListTasksRequest
+	(*ListTasksResponse)(nil),                    // 134: harness.agent.v1.ListTasksResponse
+	(*StopTaskRequest)(nil),                      // 135: harness.agent.v1.StopTaskRequest
+	(*StopTaskResponse)(nil),                     // 136: harness.agent.v1.StopTaskResponse
+	(*CloseSessionRequest)(nil),                  // 137: harness.agent.v1.CloseSessionRequest
+	(*CloseSessionResponse)(nil),                 // 138: harness.agent.v1.CloseSessionResponse
+	(*GetWorkspaceTrustRequest)(nil),             // 139: harness.agent.v1.GetWorkspaceTrustRequest
+	(*GetWorkspaceTrustResponse)(nil),            // 140: harness.agent.v1.GetWorkspaceTrustResponse
+	(*SetWorkspaceTrustRequest)(nil),             // 141: harness.agent.v1.SetWorkspaceTrustRequest
+	(*SetWorkspaceTrustResponse)(nil),            // 142: harness.agent.v1.SetWorkspaceTrustResponse
+	(*SetOutputStyleRequest)(nil),                // 143: harness.agent.v1.SetOutputStyleRequest
+	(*SetOutputStyleResponse)(nil),               // 144: harness.agent.v1.SetOutputStyleResponse
+	(*ListOutputStylesRequest)(nil),              // 145: harness.agent.v1.ListOutputStylesRequest
+	(*ListOutputStylesResponse)(nil),             // 146: harness.agent.v1.ListOutputStylesResponse
+	(*OutputStyleInfo)(nil),                      // 147: harness.agent.v1.OutputStyleInfo
+	(*Environment)(nil),                          // 148: harness.agent.v1.Environment
+	(*EnvironmentFolder)(nil),                    // 149: harness.agent.v1.EnvironmentFolder
+	(*EnvironmentErrors)(nil),                    // 150: harness.agent.v1.EnvironmentErrors
+	(*EnvironmentError)(nil),                     // 151: harness.agent.v1.EnvironmentError
+	(*GetEnvironmentRequest)(nil),                // 152: harness.agent.v1.GetEnvironmentRequest
+	(*GetEnvironmentResponse)(nil),               // 153: harness.agent.v1.GetEnvironmentResponse
+	(*UpdateEnvironmentRequest)(nil),             // 154: harness.agent.v1.UpdateEnvironmentRequest
+	(*UpdateEnvironmentResponse)(nil),            // 155: harness.agent.v1.UpdateEnvironmentResponse
+	(*GetFolderInfoRequest)(nil),                 // 156: harness.agent.v1.GetFolderInfoRequest
+	(*GetFolderInfoResponse)(nil),                // 157: harness.agent.v1.GetFolderInfoResponse
+	(*SetSessionFolderRequest)(nil),              // 158: harness.agent.v1.SetSessionFolderRequest
+	(*SetSessionFolderResponse)(nil),             // 159: harness.agent.v1.SetSessionFolderResponse
+	(*AddSessionDirectoryRequest)(nil),           // 160: harness.agent.v1.AddSessionDirectoryRequest
+	(*AddSessionDirectoryResponse)(nil),          // 161: harness.agent.v1.AddSessionDirectoryResponse
+	(*ToolTitle)(nil),                            // 162: harness.agent.v1.ToolTitle
+	(*ToolBackground)(nil),                       // 163: harness.agent.v1.ToolBackground
+	(*BackgroundToolCallRequest)(nil),            // 164: harness.agent.v1.BackgroundToolCallRequest
+	(*BackgroundToolCallResponse)(nil),           // 165: harness.agent.v1.BackgroundToolCallResponse
+	(*SetSessionRelayRequest)(nil),               // 166: harness.agent.v1.SetSessionRelayRequest
+	(*SetSessionRelayResponse)(nil),              // 167: harness.agent.v1.SetSessionRelayResponse
+	(*PreviewLinkRequest)(nil),                   // 168: harness.agent.v1.PreviewLinkRequest
+	(*PreviewLinkResponse)(nil),                  // 169: harness.agent.v1.PreviewLinkResponse
+	(*Attempt)(nil),                              // 170: harness.agent.v1.Attempt
+	(*AttemptGroup)(nil),                         // 171: harness.agent.v1.AttemptGroup
+	(*GetAttemptGroupRequest)(nil),               // 172: harness.agent.v1.GetAttemptGroupRequest
+	(*KeepAttemptRequest)(nil),                   // 173: harness.agent.v1.KeepAttemptRequest
+	(*KeepAttemptResponse)(nil),                  // 174: harness.agent.v1.KeepAttemptResponse
+	(*DiscardAttemptsRequest)(nil),               // 175: harness.agent.v1.DiscardAttemptsRequest
+	(*DiscardAttemptsResponse)(nil),              // 176: harness.agent.v1.DiscardAttemptsResponse
+	(*ContextUsage_Entry)(nil),                   // 177: harness.agent.v1.ContextUsage.Entry
+	(*ContextUsage_McpTool)(nil),                 // 178: harness.agent.v1.ContextUsage.McpTool
+	(v1.Effort)(0),                               // 179: harness.llm.v1.Effort
+	(SessionFeature)(0),                          // 180: harness.agent.v1.SessionFeature
+	(*AcpSessionState)(nil),                      // 181: harness.agent.v1.AcpSessionState
+	(*UserShellStarted)(nil),                     // 182: harness.agent.v1.UserShellStarted
+	(*UserShellOutput)(nil),                      // 183: harness.agent.v1.UserShellOutput
+	(*UserShellFinished)(nil),                    // 184: harness.agent.v1.UserShellFinished
+	(*BrowserAction)(nil),                        // 185: harness.agent.v1.BrowserAction
+	(*SubagentUpdated)(nil),                      // 186: harness.agent.v1.SubagentUpdated
+	(*SessionProposal)(nil),                      // 187: harness.agent.v1.SessionProposal
+	(*UserNotification)(nil),                     // 188: harness.agent.v1.UserNotification
+	(*ComputerAccessRequested)(nil),              // 189: harness.agent.v1.ComputerAccessRequested
+	(*ComputerAccessResolved)(nil),               // 190: harness.agent.v1.ComputerAccessResolved
+	(*ComputerUseState)(nil),                     // 191: harness.agent.v1.ComputerUseState
+	(*DeviceSettingsChanged)(nil),                // 192: harness.agent.v1.DeviceSettingsChanged
+	(*WorkflowUpdated)(nil),                      // 193: harness.agent.v1.WorkflowUpdated
+	(*HookRun)(nil),                              // 194: harness.agent.v1.HookRun
+	(*McpToolProgress)(nil),                      // 195: harness.agent.v1.McpToolProgress
+	(*McpListChanged)(nil),                       // 196: harness.agent.v1.McpListChanged
+	(*SlashCommandResult)(nil),                   // 197: harness.agent.v1.SlashCommandResult
+	(*SkillInvoked)(nil),                         // 198: harness.agent.v1.SkillInvoked
+	(*BrowserSiteRequested)(nil),                 // 199: harness.agent.v1.BrowserSiteRequested
+	(*BrowserSiteResolved)(nil),                  // 200: harness.agent.v1.BrowserSiteResolved
+	(*GoalUpdated)(nil),                          // 201: harness.agent.v1.GoalUpdated
+	(*TaskGraphUpdated)(nil),                     // 202: harness.agent.v1.TaskGraphUpdated
+	(*WorktreeSetupUpdated)(nil),                 // 203: harness.agent.v1.WorktreeSetupUpdated
+	(*VcsHooksSuggested)(nil),                    // 204: harness.agent.v1.VcsHooksSuggested
+	(*DemoRecordingState)(nil),                   // 205: harness.agent.v1.DemoRecordingState
+	(*DemoSkillReviewRequested)(nil),             // 206: harness.agent.v1.DemoSkillReviewRequested
+	(*DemoSkillReviewResolved)(nil),              // 207: harness.agent.v1.DemoSkillReviewResolved
+	(*SimulatorActivity)(nil),                    // 208: harness.agent.v1.SimulatorActivity
+	(*ProjectRunUpdated)(nil),                    // 209: harness.agent.v1.ProjectRunUpdated
+	(*EditorReview)(nil),                         // 210: harness.agent.v1.EditorReview
+	(*v1.ContentBlock)(nil),                      // 211: harness.llm.v1.ContentBlock
+	(v1.StopReason)(0),                           // 212: harness.llm.v1.StopReason
+	(*v1.Usage)(nil),                             // 213: harness.llm.v1.Usage
+	(*SandboxPreferences)(nil),                   // 214: harness.agent.v1.SandboxPreferences
+	(*ManagedPolicyView)(nil),                    // 215: harness.agent.v1.ManagedPolicyView
+	(*GetSandboxStatusRequest)(nil),              // 216: harness.agent.v1.GetSandboxStatusRequest
+	(*ListHooksRequest)(nil),                     // 217: harness.agent.v1.ListHooksRequest
+	(*SetHooksTrustRequest)(nil),                 // 218: harness.agent.v1.SetHooksTrustRequest
+	(*CreateTerminalRequest)(nil),                // 219: harness.agent.v1.CreateTerminalRequest
+	(*AttachTerminalRequest)(nil),                // 220: harness.agent.v1.AttachTerminalRequest
+	(*ListTerminalsRequest)(nil),                 // 221: harness.agent.v1.ListTerminalsRequest
+	(*KillTerminalRequest)(nil),                  // 222: harness.agent.v1.KillTerminalRequest
+	(*ResizeTerminalRequest)(nil),                // 223: harness.agent.v1.ResizeTerminalRequest
+	(*ListFileRootsRequest)(nil),                 // 224: harness.agent.v1.ListFileRootsRequest
+	(*ListFilesRequest)(nil),                     // 225: harness.agent.v1.ListFilesRequest
+	(*ReadFileRequest)(nil),                      // 226: harness.agent.v1.ReadFileRequest
+	(*GetGitStatusRequest)(nil),                  // 227: harness.agent.v1.GetGitStatusRequest
+	(*RunShellCommandRequest)(nil),               // 228: harness.agent.v1.RunShellCommandRequest
+	(*StopShellCommandRequest)(nil),              // 229: harness.agent.v1.StopShellCommandRequest
+	(*AnswerWorktreeSetupRequest)(nil),           // 230: harness.agent.v1.AnswerWorktreeSetupRequest
+	(*ListSideChatsRequest)(nil),                 // 231: harness.agent.v1.ListSideChatsRequest
+	(*CreateSideChatRequest)(nil),                // 232: harness.agent.v1.CreateSideChatRequest
+	(*GetSideChatRequest)(nil),                   // 233: harness.agent.v1.GetSideChatRequest
+	(*UpdateSideChatRequest)(nil),                // 234: harness.agent.v1.UpdateSideChatRequest
+	(*DeleteSideChatRequest)(nil),                // 235: harness.agent.v1.DeleteSideChatRequest
+	(*AskSideChatRequest)(nil),                   // 236: harness.agent.v1.AskSideChatRequest
+	(*StopSideChatRequest)(nil),                  // 237: harness.agent.v1.StopSideChatRequest
+	(*ListSpeechProvidersRequest)(nil),           // 238: harness.agent.v1.ListSpeechProvidersRequest
+	(*ListSpeechVoicesRequest)(nil),              // 239: harness.agent.v1.ListSpeechVoicesRequest
+	(*GetSpeechSettingsRequest)(nil),             // 240: harness.agent.v1.GetSpeechSettingsRequest
+	(*UpdateSpeechSettingsRequest)(nil),          // 241: harness.agent.v1.UpdateSpeechSettingsRequest
+	(*TranscribeAudioRequest)(nil),               // 242: harness.agent.v1.TranscribeAudioRequest
+	(*SynthesizeSpeechRequest)(nil),              // 243: harness.agent.v1.SynthesizeSpeechRequest
+	(*ListLocalSpeechModelsRequest)(nil),         // 244: harness.agent.v1.ListLocalSpeechModelsRequest
+	(*DownloadSpeechModelRequest)(nil),           // 245: harness.agent.v1.DownloadSpeechModelRequest
+	(*DeleteSpeechModelRequest)(nil),             // 246: harness.agent.v1.DeleteSpeechModelRequest
+	(*ListLocalProvidersRequest)(nil),            // 247: harness.agent.v1.ListLocalProvidersRequest
+	(*AddLocalProviderRequest)(nil),              // 248: harness.agent.v1.AddLocalProviderRequest
+	(*UpdateLocalProviderRequest)(nil),           // 249: harness.agent.v1.UpdateLocalProviderRequest
+	(*RemoveLocalProviderRequest)(nil),           // 250: harness.agent.v1.RemoveLocalProviderRequest
+	(*RefreshLocalProvidersRequest)(nil),         // 251: harness.agent.v1.RefreshLocalProvidersRequest
+	(*PullOllamaModelRequest)(nil),               // 252: harness.agent.v1.PullOllamaModelRequest
+	(*DeleteOllamaModelRequest)(nil),             // 253: harness.agent.v1.DeleteOllamaModelRequest
+	(*GetProviderLimitsRequest)(nil),             // 254: harness.agent.v1.GetProviderLimitsRequest
+	(*ListAcpAgentsRequest)(nil),                 // 255: harness.agent.v1.ListAcpAgentsRequest
+	(*InstallAcpAgentRequest)(nil),               // 256: harness.agent.v1.InstallAcpAgentRequest
+	(*UpdateAcpAgentRequest)(nil),                // 257: harness.agent.v1.UpdateAcpAgentRequest
+	(*UninstallAcpAgentRequest)(nil),             // 258: harness.agent.v1.UninstallAcpAgentRequest
+	(*AuthenticateAcpAgentRequest)(nil),          // 259: harness.agent.v1.AuthenticateAcpAgentRequest
+	(*SetAcpModeRequest)(nil),                    // 260: harness.agent.v1.SetAcpModeRequest
+	(*GetBrowserAvailabilityRequest)(nil),        // 261: harness.agent.v1.GetBrowserAvailabilityRequest
+	(*InstallBrowserRequest)(nil),                // 262: harness.agent.v1.InstallBrowserRequest
+	(*OpenBrowserRequest)(nil),                   // 263: harness.agent.v1.OpenBrowserRequest
+	(*ListBrowserTabsRequest)(nil),               // 264: harness.agent.v1.ListBrowserTabsRequest
+	(*CloseBrowserRequest)(nil),                  // 265: harness.agent.v1.CloseBrowserRequest
+	(*ClearBrowserDataRequest)(nil),              // 266: harness.agent.v1.ClearBrowserDataRequest
+	(*CaptureScreenshotRequest)(nil),             // 267: harness.agent.v1.CaptureScreenshotRequest
+	(*GetSessionDiffRequest)(nil),                // 268: harness.agent.v1.GetSessionDiffRequest
+	(*StopSubagentRequest)(nil),                  // 269: harness.agent.v1.StopSubagentRequest
+	(*GetSubagentTranscriptRequest)(nil),         // 270: harness.agent.v1.GetSubagentTranscriptRequest
+	(*ResolveSessionProposalRequest)(nil),        // 271: harness.agent.v1.ResolveSessionProposalRequest
+	(*UpdateViewerPresenceRequest)(nil),          // 272: harness.agent.v1.UpdateViewerPresenceRequest
+	(*ReadSentFileRequest)(nil),                  // 273: harness.agent.v1.ReadSentFileRequest
+	(*SetPrMonitorRequest)(nil),                  // 274: harness.agent.v1.SetPrMonitorRequest
+	(*DraftPullRequestRequest)(nil),              // 275: harness.agent.v1.DraftPullRequestRequest
+	(*CreatePullRequestRequest)(nil),             // 276: harness.agent.v1.CreatePullRequestRequest
+	(*GetVcsStatusRequest)(nil),                  // 277: harness.agent.v1.GetVcsStatusRequest
+	(*ListPreviewServersRequest)(nil),            // 278: harness.agent.v1.ListPreviewServersRequest
+	(*StopPreviewServerRequest)(nil),             // 279: harness.agent.v1.StopPreviewServerRequest
+	(*GetPreviewLogsRequest)(nil),                // 280: harness.agent.v1.GetPreviewLogsRequest
+	(*GetComputerUseStatusRequest)(nil),          // 281: harness.agent.v1.GetComputerUseStatusRequest
+	(*SetComputerUseEnabledRequest)(nil),         // 282: harness.agent.v1.SetComputerUseEnabledRequest
+	(*RequestComputerUsePermissionRequest)(nil),  // 283: harness.agent.v1.RequestComputerUsePermissionRequest
+	(*RespondToComputerAccessRequest)(nil),       // 284: harness.agent.v1.RespondToComputerAccessRequest
+	(*StopComputerUseRequest)(nil),               // 285: harness.agent.v1.StopComputerUseRequest
+	(*SetComputerUseProfileRequest)(nil),         // 286: harness.agent.v1.SetComputerUseProfileRequest
+	(*ListComputerUseAppsRequest)(nil),           // 287: harness.agent.v1.ListComputerUseAppsRequest
+	(*ListDemoRecordingAppsRequest)(nil),         // 288: harness.agent.v1.ListDemoRecordingAppsRequest
+	(*StartDemoRecordingRequest)(nil),            // 289: harness.agent.v1.StartDemoRecordingRequest
+	(*StopDemoRecordingRequest)(nil),             // 290: harness.agent.v1.StopDemoRecordingRequest
+	(*RespondToDemoSkillReviewRequest)(nil),      // 291: harness.agent.v1.RespondToDemoSkillReviewRequest
+	(*ListSimulatorsRequest)(nil),                // 292: harness.agent.v1.ListSimulatorsRequest
+	(*BootSimulatorRequest)(nil),                 // 293: harness.agent.v1.BootSimulatorRequest
+	(*ShutdownSimulatorRequest)(nil),             // 294: harness.agent.v1.ShutdownSimulatorRequest
+	(*WatchSimulatorRequest)(nil),                // 295: harness.agent.v1.WatchSimulatorRequest
+	(*SimulatorInputRequest)(nil),                // 296: harness.agent.v1.SimulatorInputRequest
+	(*RunDoctorRequest)(nil),                     // 297: harness.agent.v1.RunDoctorRequest
+	(*GetDeviceSettingsRequest)(nil),             // 298: harness.agent.v1.GetDeviceSettingsRequest
+	(*UpdateDeviceSettingsRequest)(nil),          // 299: harness.agent.v1.UpdateDeviceSettingsRequest
+	(*SetKeepAwakeRequest)(nil),                  // 300: harness.agent.v1.SetKeepAwakeRequest
+	(*ListDiffBasesRequest)(nil),                 // 301: harness.agent.v1.ListDiffBasesRequest
+	(*GetSessionFileDiffRequest)(nil),            // 302: harness.agent.v1.GetSessionFileDiffRequest
+	(*StopWorkflowRequest)(nil),                  // 303: harness.agent.v1.StopWorkflowRequest
+	(*ScanClaudeImportRequest)(nil),              // 304: harness.agent.v1.ScanClaudeImportRequest
+	(*RunClaudeImportRequest)(nil),               // 305: harness.agent.v1.RunClaudeImportRequest
+	(*ScanProjectImportRequest)(nil),             // 306: harness.agent.v1.ScanProjectImportRequest
+	(*RunProjectImportRequest)(nil),              // 307: harness.agent.v1.RunProjectImportRequest
+	(*DismissProjectImportRequest)(nil),          // 308: harness.agent.v1.DismissProjectImportRequest
+	(*ListImportSourcesRequest)(nil),             // 309: harness.agent.v1.ListImportSourcesRequest
+	(*ScanImportSourceRequest)(nil),              // 310: harness.agent.v1.ScanImportSourceRequest
+	(*RunImportSourceRequest)(nil),               // 311: harness.agent.v1.RunImportSourceRequest
+	(*ListMcpServersRequest)(nil),                // 312: harness.agent.v1.ListMcpServersRequest
+	(*InspectMcpServerRequest)(nil),              // 313: harness.agent.v1.InspectMcpServerRequest
+	(*CreateMcpServerRequest)(nil),               // 314: harness.agent.v1.CreateMcpServerRequest
+	(*UpdateMcpServerRequest)(nil),               // 315: harness.agent.v1.UpdateMcpServerRequest
+	(*DeleteMcpServerRequest)(nil),               // 316: harness.agent.v1.DeleteMcpServerRequest
+	(*SetMcpServerApprovalRequest)(nil),          // 317: harness.agent.v1.SetMcpServerApprovalRequest
+	(*SetMcpToolRuleRequest)(nil),                // 318: harness.agent.v1.SetMcpToolRuleRequest
+	(*ListMcpCommandsRequest)(nil),               // 319: harness.agent.v1.ListMcpCommandsRequest
+	(*ListMcpResourcesRequest)(nil),              // 320: harness.agent.v1.ListMcpResourcesRequest
+	(*ListSlashCommandsRequest)(nil),             // 321: harness.agent.v1.ListSlashCommandsRequest
+	(*ListSessionToolsRequest)(nil),              // 322: harness.agent.v1.ListSessionToolsRequest
+	(*GetDiagnosticsRequest)(nil),                // 323: harness.agent.v1.GetDiagnosticsRequest
+	(*ListSchedulesRequest)(nil),                 // 324: harness.agent.v1.ListSchedulesRequest
+	(*CreateScheduleRequest)(nil),                // 325: harness.agent.v1.CreateScheduleRequest
+	(*UpdateScheduleRequest)(nil),                // 326: harness.agent.v1.UpdateScheduleRequest
+	(*DeleteScheduleRequest)(nil),                // 327: harness.agent.v1.DeleteScheduleRequest
+	(*SetSchedulePausedRequest)(nil),             // 328: harness.agent.v1.SetSchedulePausedRequest
+	(*RunScheduleNowRequest)(nil),                // 329: harness.agent.v1.RunScheduleNowRequest
+	(*ListScheduleRunsRequest)(nil),              // 330: harness.agent.v1.ListScheduleRunsRequest
+	(*TrustScheduleRequest)(nil),                 // 331: harness.agent.v1.TrustScheduleRequest
+	(*RotateScheduleWebhookRequest)(nil),         // 332: harness.agent.v1.RotateScheduleWebhookRequest
+	(*ListInboxRequest)(nil),                     // 333: harness.agent.v1.ListInboxRequest
+	(*WatchInboxRequest)(nil),                    // 334: harness.agent.v1.WatchInboxRequest
+	(*MarkInboxReadRequest)(nil),                 // 335: harness.agent.v1.MarkInboxReadRequest
+	(*CreateProjectRunRequest)(nil),              // 336: harness.agent.v1.CreateProjectRunRequest
+	(*ListProjectRunsRequest)(nil),               // 337: harness.agent.v1.ListProjectRunsRequest
+	(*GetProjectRunRequest)(nil),                 // 338: harness.agent.v1.GetProjectRunRequest
+	(*ControlProjectRunRequest)(nil),             // 339: harness.agent.v1.ControlProjectRunRequest
+	(*DeleteProjectRunRequest)(nil),              // 340: harness.agent.v1.DeleteProjectRunRequest
+	(*GetChatGptSubscriptionRequest)(nil),        // 341: harness.agent.v1.GetChatGptSubscriptionRequest
+	(*ConnectChatGptRequest)(nil),                // 342: harness.agent.v1.ConnectChatGptRequest
+	(*DisconnectChatGptRequest)(nil),             // 343: harness.agent.v1.DisconnectChatGptRequest
+	(*ListSubscriptionsRequest)(nil),             // 344: harness.agent.v1.ListSubscriptionsRequest
+	(*ConnectSubscriptionRequest)(nil),           // 345: harness.agent.v1.ConnectSubscriptionRequest
+	(*DisconnectSubscriptionRequest)(nil),        // 346: harness.agent.v1.DisconnectSubscriptionRequest
+	(*GetSandboxStatusResponse)(nil),             // 347: harness.agent.v1.GetSandboxStatusResponse
+	(*ListHooksResponse)(nil),                    // 348: harness.agent.v1.ListHooksResponse
+	(*SetHooksTrustResponse)(nil),                // 349: harness.agent.v1.SetHooksTrustResponse
+	(*CreateTerminalResponse)(nil),               // 350: harness.agent.v1.CreateTerminalResponse
+	(*AttachTerminalResponse)(nil),               // 351: harness.agent.v1.AttachTerminalResponse
+	(*ListTerminalsResponse)(nil),                // 352: harness.agent.v1.ListTerminalsResponse
+	(*KillTerminalResponse)(nil),                 // 353: harness.agent.v1.KillTerminalResponse
+	(*ResizeTerminalResponse)(nil),               // 354: harness.agent.v1.ResizeTerminalResponse
+	(*ListFileRootsResponse)(nil),                // 355: harness.agent.v1.ListFileRootsResponse
+	(*ListFilesResponse)(nil),                    // 356: harness.agent.v1.ListFilesResponse
+	(*ReadFileResponse)(nil),                     // 357: harness.agent.v1.ReadFileResponse
+	(*GetGitStatusResponse)(nil),                 // 358: harness.agent.v1.GetGitStatusResponse
+	(*RunShellCommandResponse)(nil),              // 359: harness.agent.v1.RunShellCommandResponse
+	(*StopShellCommandResponse)(nil),             // 360: harness.agent.v1.StopShellCommandResponse
+	(*AnswerWorktreeSetupResponse)(nil),          // 361: harness.agent.v1.AnswerWorktreeSetupResponse
+	(*ListSideChatsResponse)(nil),                // 362: harness.agent.v1.ListSideChatsResponse
+	(*CreateSideChatResponse)(nil),               // 363: harness.agent.v1.CreateSideChatResponse
+	(*GetSideChatResponse)(nil),                  // 364: harness.agent.v1.GetSideChatResponse
+	(*UpdateSideChatResponse)(nil),               // 365: harness.agent.v1.UpdateSideChatResponse
+	(*DeleteSideChatResponse)(nil),               // 366: harness.agent.v1.DeleteSideChatResponse
+	(*AskSideChatResponse)(nil),                  // 367: harness.agent.v1.AskSideChatResponse
+	(*StopSideChatResponse)(nil),                 // 368: harness.agent.v1.StopSideChatResponse
+	(*ListSpeechProvidersResponse)(nil),          // 369: harness.agent.v1.ListSpeechProvidersResponse
+	(*ListSpeechVoicesResponse)(nil),             // 370: harness.agent.v1.ListSpeechVoicesResponse
+	(*GetSpeechSettingsResponse)(nil),            // 371: harness.agent.v1.GetSpeechSettingsResponse
+	(*UpdateSpeechSettingsResponse)(nil),         // 372: harness.agent.v1.UpdateSpeechSettingsResponse
+	(*TranscribeAudioResponse)(nil),              // 373: harness.agent.v1.TranscribeAudioResponse
+	(*SynthesizeSpeechResponse)(nil),             // 374: harness.agent.v1.SynthesizeSpeechResponse
+	(*ListLocalSpeechModelsResponse)(nil),        // 375: harness.agent.v1.ListLocalSpeechModelsResponse
+	(*DownloadSpeechModelResponse)(nil),          // 376: harness.agent.v1.DownloadSpeechModelResponse
+	(*DeleteSpeechModelResponse)(nil),            // 377: harness.agent.v1.DeleteSpeechModelResponse
+	(*ListLocalProvidersResponse)(nil),           // 378: harness.agent.v1.ListLocalProvidersResponse
+	(*AddLocalProviderResponse)(nil),             // 379: harness.agent.v1.AddLocalProviderResponse
+	(*UpdateLocalProviderResponse)(nil),          // 380: harness.agent.v1.UpdateLocalProviderResponse
+	(*RemoveLocalProviderResponse)(nil),          // 381: harness.agent.v1.RemoveLocalProviderResponse
+	(*RefreshLocalProvidersResponse)(nil),        // 382: harness.agent.v1.RefreshLocalProvidersResponse
+	(*PullOllamaModelResponse)(nil),              // 383: harness.agent.v1.PullOllamaModelResponse
+	(*DeleteOllamaModelResponse)(nil),            // 384: harness.agent.v1.DeleteOllamaModelResponse
+	(*GetProviderLimitsResponse)(nil),            // 385: harness.agent.v1.GetProviderLimitsResponse
+	(*ListAcpAgentsResponse)(nil),                // 386: harness.agent.v1.ListAcpAgentsResponse
+	(*InstallAcpAgentResponse)(nil),              // 387: harness.agent.v1.InstallAcpAgentResponse
+	(*UpdateAcpAgentResponse)(nil),               // 388: harness.agent.v1.UpdateAcpAgentResponse
+	(*UninstallAcpAgentResponse)(nil),            // 389: harness.agent.v1.UninstallAcpAgentResponse
+	(*AuthenticateAcpAgentResponse)(nil),         // 390: harness.agent.v1.AuthenticateAcpAgentResponse
+	(*SetAcpModeResponse)(nil),                   // 391: harness.agent.v1.SetAcpModeResponse
+	(*GetBrowserAvailabilityResponse)(nil),       // 392: harness.agent.v1.GetBrowserAvailabilityResponse
+	(*InstallBrowserResponse)(nil),               // 393: harness.agent.v1.InstallBrowserResponse
+	(*OpenBrowserResponse)(nil),                  // 394: harness.agent.v1.OpenBrowserResponse
+	(*ListBrowserTabsResponse)(nil),              // 395: harness.agent.v1.ListBrowserTabsResponse
+	(*CloseBrowserResponse)(nil),                 // 396: harness.agent.v1.CloseBrowserResponse
+	(*ClearBrowserDataResponse)(nil),             // 397: harness.agent.v1.ClearBrowserDataResponse
+	(*CaptureScreenshotResponse)(nil),            // 398: harness.agent.v1.CaptureScreenshotResponse
+	(*GetSessionDiffResponse)(nil),               // 399: harness.agent.v1.GetSessionDiffResponse
+	(*StopSubagentResponse)(nil),                 // 400: harness.agent.v1.StopSubagentResponse
+	(*GetSubagentTranscriptResponse)(nil),        // 401: harness.agent.v1.GetSubagentTranscriptResponse
+	(*ResolveSessionProposalResponse)(nil),       // 402: harness.agent.v1.ResolveSessionProposalResponse
+	(*UpdateViewerPresenceResponse)(nil),         // 403: harness.agent.v1.UpdateViewerPresenceResponse
+	(*ReadSentFileResponse)(nil),                 // 404: harness.agent.v1.ReadSentFileResponse
+	(*SetPrMonitorResponse)(nil),                 // 405: harness.agent.v1.SetPrMonitorResponse
+	(*DraftPullRequestResponse)(nil),             // 406: harness.agent.v1.DraftPullRequestResponse
+	(*CreatePullRequestResponse)(nil),            // 407: harness.agent.v1.CreatePullRequestResponse
+	(*GetVcsStatusResponse)(nil),                 // 408: harness.agent.v1.GetVcsStatusResponse
+	(*ListPreviewServersResponse)(nil),           // 409: harness.agent.v1.ListPreviewServersResponse
+	(*StopPreviewServerResponse)(nil),            // 410: harness.agent.v1.StopPreviewServerResponse
+	(*GetPreviewLogsResponse)(nil),               // 411: harness.agent.v1.GetPreviewLogsResponse
+	(*GetComputerUseStatusResponse)(nil),         // 412: harness.agent.v1.GetComputerUseStatusResponse
+	(*SetComputerUseEnabledResponse)(nil),        // 413: harness.agent.v1.SetComputerUseEnabledResponse
+	(*RequestComputerUsePermissionResponse)(nil), // 414: harness.agent.v1.RequestComputerUsePermissionResponse
+	(*RespondToComputerAccessResponse)(nil),      // 415: harness.agent.v1.RespondToComputerAccessResponse
+	(*StopComputerUseResponse)(nil),              // 416: harness.agent.v1.StopComputerUseResponse
+	(*SetComputerUseProfileResponse)(nil),        // 417: harness.agent.v1.SetComputerUseProfileResponse
+	(*ListComputerUseAppsResponse)(nil),          // 418: harness.agent.v1.ListComputerUseAppsResponse
+	(*ListDemoRecordingAppsResponse)(nil),        // 419: harness.agent.v1.ListDemoRecordingAppsResponse
+	(*StartDemoRecordingResponse)(nil),           // 420: harness.agent.v1.StartDemoRecordingResponse
+	(*StopDemoRecordingResponse)(nil),            // 421: harness.agent.v1.StopDemoRecordingResponse
+	(*RespondToDemoSkillReviewResponse)(nil),     // 422: harness.agent.v1.RespondToDemoSkillReviewResponse
+	(*ListSimulatorsResponse)(nil),               // 423: harness.agent.v1.ListSimulatorsResponse
+	(*BootSimulatorResponse)(nil),                // 424: harness.agent.v1.BootSimulatorResponse
+	(*ShutdownSimulatorResponse)(nil),            // 425: harness.agent.v1.ShutdownSimulatorResponse
+	(*WatchSimulatorResponse)(nil),               // 426: harness.agent.v1.WatchSimulatorResponse
+	(*SimulatorInputResponse)(nil),               // 427: harness.agent.v1.SimulatorInputResponse
+	(*RunDoctorResponse)(nil),                    // 428: harness.agent.v1.RunDoctorResponse
+	(*GetDeviceSettingsResponse)(nil),            // 429: harness.agent.v1.GetDeviceSettingsResponse
+	(*UpdateDeviceSettingsResponse)(nil),         // 430: harness.agent.v1.UpdateDeviceSettingsResponse
+	(*SetKeepAwakeResponse)(nil),                 // 431: harness.agent.v1.SetKeepAwakeResponse
+	(*ListDiffBasesResponse)(nil),                // 432: harness.agent.v1.ListDiffBasesResponse
+	(*GetSessionFileDiffResponse)(nil),           // 433: harness.agent.v1.GetSessionFileDiffResponse
+	(*StopWorkflowResponse)(nil),                 // 434: harness.agent.v1.StopWorkflowResponse
+	(*ScanClaudeImportResponse)(nil),             // 435: harness.agent.v1.ScanClaudeImportResponse
+	(*RunClaudeImportResponse)(nil),              // 436: harness.agent.v1.RunClaudeImportResponse
+	(*ScanProjectImportResponse)(nil),            // 437: harness.agent.v1.ScanProjectImportResponse
+	(*RunProjectImportResponse)(nil),             // 438: harness.agent.v1.RunProjectImportResponse
+	(*DismissProjectImportResponse)(nil),         // 439: harness.agent.v1.DismissProjectImportResponse
+	(*ListImportSourcesResponse)(nil),            // 440: harness.agent.v1.ListImportSourcesResponse
+	(*ScanImportSourceResponse)(nil),             // 441: harness.agent.v1.ScanImportSourceResponse
+	(*RunImportSourceResponse)(nil),              // 442: harness.agent.v1.RunImportSourceResponse
+	(*ListMcpServersResponse)(nil),               // 443: harness.agent.v1.ListMcpServersResponse
+	(*InspectMcpServerResponse)(nil),             // 444: harness.agent.v1.InspectMcpServerResponse
+	(*CreateMcpServerResponse)(nil),              // 445: harness.agent.v1.CreateMcpServerResponse
+	(*UpdateMcpServerResponse)(nil),              // 446: harness.agent.v1.UpdateMcpServerResponse
+	(*DeleteMcpServerResponse)(nil),              // 447: harness.agent.v1.DeleteMcpServerResponse
+	(*SetMcpServerApprovalResponse)(nil),         // 448: harness.agent.v1.SetMcpServerApprovalResponse
+	(*SetMcpToolRuleResponse)(nil),               // 449: harness.agent.v1.SetMcpToolRuleResponse
+	(*ListMcpCommandsResponse)(nil),              // 450: harness.agent.v1.ListMcpCommandsResponse
+	(*ListMcpResourcesResponse)(nil),             // 451: harness.agent.v1.ListMcpResourcesResponse
+	(*ListSlashCommandsResponse)(nil),            // 452: harness.agent.v1.ListSlashCommandsResponse
+	(*ListSessionToolsResponse)(nil),             // 453: harness.agent.v1.ListSessionToolsResponse
+	(*GetDiagnosticsResponse)(nil),               // 454: harness.agent.v1.GetDiagnosticsResponse
+	(*ListSchedulesResponse)(nil),                // 455: harness.agent.v1.ListSchedulesResponse
+	(*CreateScheduleResponse)(nil),               // 456: harness.agent.v1.CreateScheduleResponse
+	(*UpdateScheduleResponse)(nil),               // 457: harness.agent.v1.UpdateScheduleResponse
+	(*DeleteScheduleResponse)(nil),               // 458: harness.agent.v1.DeleteScheduleResponse
+	(*SetSchedulePausedResponse)(nil),            // 459: harness.agent.v1.SetSchedulePausedResponse
+	(*RunScheduleNowResponse)(nil),               // 460: harness.agent.v1.RunScheduleNowResponse
+	(*ListScheduleRunsResponse)(nil),             // 461: harness.agent.v1.ListScheduleRunsResponse
+	(*TrustScheduleResponse)(nil),                // 462: harness.agent.v1.TrustScheduleResponse
+	(*RotateScheduleWebhookResponse)(nil),        // 463: harness.agent.v1.RotateScheduleWebhookResponse
+	(*ListInboxResponse)(nil),                    // 464: harness.agent.v1.ListInboxResponse
+	(*WatchInboxResponse)(nil),                   // 465: harness.agent.v1.WatchInboxResponse
+	(*MarkInboxReadResponse)(nil),                // 466: harness.agent.v1.MarkInboxReadResponse
+	(*CreateProjectRunResponse)(nil),             // 467: harness.agent.v1.CreateProjectRunResponse
+	(*ListProjectRunsResponse)(nil),              // 468: harness.agent.v1.ListProjectRunsResponse
+	(*GetProjectRunResponse)(nil),                // 469: harness.agent.v1.GetProjectRunResponse
+	(*ControlProjectRunResponse)(nil),            // 470: harness.agent.v1.ControlProjectRunResponse
+	(*DeleteProjectRunResponse)(nil),             // 471: harness.agent.v1.DeleteProjectRunResponse
+	(*GetChatGptSubscriptionResponse)(nil),       // 472: harness.agent.v1.GetChatGptSubscriptionResponse
+	(*ConnectChatGptResponse)(nil),               // 473: harness.agent.v1.ConnectChatGptResponse
+	(*DisconnectChatGptResponse)(nil),            // 474: harness.agent.v1.DisconnectChatGptResponse
+	(*ListSubscriptionsResponse)(nil),            // 475: harness.agent.v1.ListSubscriptionsResponse
+	(*ConnectSubscriptionResponse)(nil),          // 476: harness.agent.v1.ConnectSubscriptionResponse
+	(*DisconnectSubscriptionResponse)(nil),       // 477: harness.agent.v1.DisconnectSubscriptionResponse
 }
 var file_harness_agent_v1_agent_proto_depIdxs = []int32{
 	0,   // 0: harness.agent.v1.InitializeResponse.permission_modes:type_name -> harness.agent.v1.PermissionMode
-	23,  // 1: harness.agent.v1.InitializeResponse.models:type_name -> harness.agent.v1.ModelInfo
+	24,  // 1: harness.agent.v1.InitializeResponse.models:type_name -> harness.agent.v1.ModelInfo
 	0,   // 2: harness.agent.v1.InitializeResponse.disabled_permission_modes:type_name -> harness.agent.v1.PermissionMode
-	169, // 3: harness.agent.v1.ModelInfo.efforts:type_name -> harness.llm.v1.Effort
-	169, // 4: harness.agent.v1.ModelInfo.default_effort:type_name -> harness.llm.v1.Effort
+	179, // 3: harness.agent.v1.ModelInfo.efforts:type_name -> harness.llm.v1.Effort
+	179, // 4: harness.agent.v1.ModelInfo.default_effort:type_name -> harness.llm.v1.Effort
 	0,   // 5: harness.agent.v1.SessionInfo.permission_mode:type_name -> harness.agent.v1.PermissionMode
-	1,   // 6: harness.agent.v1.SessionInfo.status:type_name -> harness.agent.v1.SessionStatus
-	26,  // 7: harness.agent.v1.SessionInfo.diff_stats:type_name -> harness.agent.v1.DiffStats
-	27,  // 8: harness.agent.v1.SessionInfo.pull_request:type_name -> harness.agent.v1.PullRequest
-	25,  // 9: harness.agent.v1.SessionInfo.worktree:type_name -> harness.agent.v1.Worktree
-	170, // 10: harness.agent.v1.SessionInfo.unsupported_features:type_name -> harness.agent.v1.SessionFeature
-	171, // 11: harness.agent.v1.SessionInfo.acp:type_name -> harness.agent.v1.AcpSessionState
-	79,  // 12: harness.agent.v1.SessionInfo.usage_limit:type_name -> harness.agent.v1.UsageLimit
-	50,  // 13: harness.agent.v1.SessionInfo.attempt:type_name -> harness.agent.v1.SessionAttempt
-	5,   // 14: harness.agent.v1.PullRequest.state:type_name -> harness.agent.v1.PullRequest.State
-	0,   // 15: harness.agent.v1.CreateSessionRequest.permission_mode:type_name -> harness.agent.v1.PermissionMode
-	169, // 16: harness.agent.v1.CreateSessionRequest.effort:type_name -> harness.llm.v1.Effort
-	29,  // 17: harness.agent.v1.CreateSessionRequest.worktree:type_name -> harness.agent.v1.WorktreeOptions
-	32,  // 18: harness.agent.v1.ListRecentFoldersResponse.folders:type_name -> harness.agent.v1.RecentFolder
-	35,  // 19: harness.agent.v1.ListDirectoryResponse.entries:type_name -> harness.agent.v1.DirectoryEntry
-	38,  // 20: harness.agent.v1.ListBranchesResponse.branches:type_name -> harness.agent.v1.Branch
-	24,  // 21: harness.agent.v1.CreateSessionResponse.session:type_name -> harness.agent.v1.SessionInfo
-	24,  // 22: harness.agent.v1.ListSessionsResponse.sessions:type_name -> harness.agent.v1.SessionInfo
-	24,  // 23: harness.agent.v1.UpdateSessionResponse.session:type_name -> harness.agent.v1.SessionInfo
-	48,  // 24: harness.agent.v1.SubscribeResponse.event:type_name -> harness.agent.v1.SessionEvent
-	24,  // 25: harness.agent.v1.SubscribeResponse.session:type_name -> harness.agent.v1.SessionInfo
-	24,  // 26: harness.agent.v1.SessionEvent.session_updated:type_name -> harness.agent.v1.SessionInfo
-	65,  // 27: harness.agent.v1.SessionEvent.user_message:type_name -> harness.agent.v1.UserMessage
-	66,  // 28: harness.agent.v1.SessionEvent.assistant_delta:type_name -> harness.agent.v1.AssistantDelta
-	67,  // 29: harness.agent.v1.SessionEvent.assistant_message:type_name -> harness.agent.v1.AssistantMessage
-	68,  // 30: harness.agent.v1.SessionEvent.tool_call_started:type_name -> harness.agent.v1.ToolCallStarted
-	69,  // 31: harness.agent.v1.SessionEvent.tool_call_finished:type_name -> harness.agent.v1.ToolCallFinished
-	70,  // 32: harness.agent.v1.SessionEvent.permission_request:type_name -> harness.agent.v1.PermissionRequest
-	74,  // 33: harness.agent.v1.SessionEvent.question:type_name -> harness.agent.v1.Question
-	77,  // 34: harness.agent.v1.SessionEvent.queue_changed:type_name -> harness.agent.v1.QueueChanged
-	78,  // 35: harness.agent.v1.SessionEvent.turn_finished:type_name -> harness.agent.v1.TurnFinished
-	80,  // 36: harness.agent.v1.SessionEvent.notice:type_name -> harness.agent.v1.Notice
-	71,  // 37: harness.agent.v1.SessionEvent.permission_resolved:type_name -> harness.agent.v1.PermissionResolved
-	72,  // 38: harness.agent.v1.SessionEvent.question_resolved:type_name -> harness.agent.v1.QuestionResolved
-	73,  // 39: harness.agent.v1.SessionEvent.session_ended:type_name -> harness.agent.v1.SessionEnded
-	51,  // 40: harness.agent.v1.SessionEvent.turn_started:type_name -> harness.agent.v1.TurnStarted
-	52,  // 41: harness.agent.v1.SessionEvent.todos_updated:type_name -> harness.agent.v1.TodosUpdated
-	54,  // 42: harness.agent.v1.SessionEvent.plan_proposed:type_name -> harness.agent.v1.PlanProposed
-	55,  // 43: harness.agent.v1.SessionEvent.plan_resolved:type_name -> harness.agent.v1.PlanResolved
-	56,  // 44: harness.agent.v1.SessionEvent.task_started:type_name -> harness.agent.v1.TaskStarted
-	57,  // 45: harness.agent.v1.SessionEvent.task_output:type_name -> harness.agent.v1.TaskOutput
-	58,  // 46: harness.agent.v1.SessionEvent.task_finished:type_name -> harness.agent.v1.TaskFinished
-	60,  // 47: harness.agent.v1.SessionEvent.checkpoint_created:type_name -> harness.agent.v1.CheckpointCreated
-	61,  // 48: harness.agent.v1.SessionEvent.rewound:type_name -> harness.agent.v1.Rewound
-	62,  // 49: harness.agent.v1.SessionEvent.compacted:type_name -> harness.agent.v1.Compacted
-	63,  // 50: harness.agent.v1.SessionEvent.permission_mode_changed:type_name -> harness.agent.v1.PermissionModeChanged
-	64,  // 51: harness.agent.v1.SessionEvent.show_requested:type_name -> harness.agent.v1.ShowRequested
-	79,  // 52: harness.agent.v1.SessionEvent.usage_limit:type_name -> harness.agent.v1.UsageLimit
-	172, // 53: harness.agent.v1.SessionEvent.user_shell_started:type_name -> harness.agent.v1.UserShellStarted
-	173, // 54: harness.agent.v1.SessionEvent.user_shell_output:type_name -> harness.agent.v1.UserShellOutput
-	174, // 55: harness.agent.v1.SessionEvent.user_shell_finished:type_name -> harness.agent.v1.UserShellFinished
-	152, // 56: harness.agent.v1.SessionEvent.tool_title:type_name -> harness.agent.v1.ToolTitle
-	175, // 57: harness.agent.v1.SessionEvent.browser_action:type_name -> harness.agent.v1.BrowserAction
-	176, // 58: harness.agent.v1.SessionEvent.subagent_updated:type_name -> harness.agent.v1.SubagentUpdated
-	177, // 59: harness.agent.v1.SessionEvent.session_proposal:type_name -> harness.agent.v1.SessionProposal
-	178, // 60: harness.agent.v1.SessionEvent.user_notification:type_name -> harness.agent.v1.UserNotification
-	179, // 61: harness.agent.v1.SessionEvent.computer_access_requested:type_name -> harness.agent.v1.ComputerAccessRequested
-	180, // 62: harness.agent.v1.SessionEvent.computer_access_resolved:type_name -> harness.agent.v1.ComputerAccessResolved
-	181, // 63: harness.agent.v1.SessionEvent.computer_use_state:type_name -> harness.agent.v1.ComputerUseState
-	182, // 64: harness.agent.v1.SessionEvent.device_settings_changed:type_name -> harness.agent.v1.DeviceSettingsChanged
-	183, // 65: harness.agent.v1.SessionEvent.workflow_updated:type_name -> harness.agent.v1.WorkflowUpdated
-	184, // 66: harness.agent.v1.SessionEvent.hook_run:type_name -> harness.agent.v1.HookRun
-	185, // 67: harness.agent.v1.SessionEvent.mcp_tool_progress:type_name -> harness.agent.v1.McpToolProgress
-	186, // 68: harness.agent.v1.SessionEvent.mcp_list_changed:type_name -> harness.agent.v1.McpListChanged
-	187, // 69: harness.agent.v1.SessionEvent.slash_command_result:type_name -> harness.agent.v1.SlashCommandResult
-	188, // 70: harness.agent.v1.SessionEvent.skill_invoked:type_name -> harness.agent.v1.SkillInvoked
-	189, // 71: harness.agent.v1.SessionEvent.browser_site_requested:type_name -> harness.agent.v1.BrowserSiteRequested
-	190, // 72: harness.agent.v1.SessionEvent.browser_site_resolved:type_name -> harness.agent.v1.BrowserSiteResolved
-	191, // 73: harness.agent.v1.SessionEvent.goal_updated:type_name -> harness.agent.v1.GoalUpdated
-	192, // 74: harness.agent.v1.SessionEvent.task_graph_updated:type_name -> harness.agent.v1.TaskGraphUpdated
-	193, // 75: harness.agent.v1.SessionEvent.worktree_setup_updated:type_name -> harness.agent.v1.WorktreeSetupUpdated
-	194, // 76: harness.agent.v1.SessionEvent.vcs_hooks_suggested:type_name -> harness.agent.v1.VcsHooksSuggested
-	195, // 77: harness.agent.v1.SessionEvent.demo_recording_state:type_name -> harness.agent.v1.DemoRecordingState
-	196, // 78: harness.agent.v1.SessionEvent.demo_skill_review_requested:type_name -> harness.agent.v1.DemoSkillReviewRequested
-	197, // 79: harness.agent.v1.SessionEvent.demo_skill_review_resolved:type_name -> harness.agent.v1.DemoSkillReviewResolved
-	198, // 80: harness.agent.v1.SessionEvent.simulator_activity:type_name -> harness.agent.v1.SimulatorActivity
-	49,  // 81: harness.agent.v1.SessionEvent.attempt_checked:type_name -> harness.agent.v1.AttemptCheck
-	199, // 82: harness.agent.v1.SessionEvent.project_run_updated:type_name -> harness.agent.v1.ProjectRunUpdated
-	200, // 83: harness.agent.v1.SessionEvent.editor_review:type_name -> harness.agent.v1.EditorReview
-	53,  // 84: harness.agent.v1.TodosUpdated.todos:type_name -> harness.agent.v1.Todo
-	6,   // 85: harness.agent.v1.Todo.status:type_name -> harness.agent.v1.Todo.Status
-	16,  // 86: harness.agent.v1.PlanResolved.decision:type_name -> harness.agent.v1.RespondToPlanRequest.Decision
-	7,   // 87: harness.agent.v1.TaskFinished.reason:type_name -> harness.agent.v1.TaskFinished.Reason
-	59,  // 88: harness.agent.v1.CheckpointCreated.checkpoint:type_name -> harness.agent.v1.Checkpoint
-	17,  // 89: harness.agent.v1.Rewound.mode:type_name -> harness.agent.v1.RewindRequest.Mode
-	8,   // 90: harness.agent.v1.Compacted.trigger:type_name -> harness.agent.v1.Compacted.Trigger
-	0,   // 91: harness.agent.v1.PermissionModeChanged.mode:type_name -> harness.agent.v1.PermissionMode
-	9,   // 92: harness.agent.v1.ShowRequested.kind:type_name -> harness.agent.v1.ShowRequested.Kind
-	201, // 93: harness.agent.v1.UserMessage.content:type_name -> harness.llm.v1.ContentBlock
-	201, // 94: harness.agent.v1.AssistantMessage.content:type_name -> harness.llm.v1.ContentBlock
-	202, // 95: harness.agent.v1.AssistantMessage.stop_reason:type_name -> harness.llm.v1.StopReason
-	203, // 96: harness.agent.v1.AssistantMessage.usage:type_name -> harness.llm.v1.Usage
-	201, // 97: harness.agent.v1.ToolCallFinished.content:type_name -> harness.llm.v1.ContentBlock
-	153, // 98: harness.agent.v1.ToolCallFinished.background:type_name -> harness.agent.v1.ToolBackground
-	15,  // 99: harness.agent.v1.PermissionResolved.decision:type_name -> harness.agent.v1.RespondToPermissionRequest.Decision
-	2,   // 100: harness.agent.v1.QuestionResolved.outcome:type_name -> harness.agent.v1.QuestionOutcome
-	90,  // 101: harness.agent.v1.QuestionResolved.answers:type_name -> harness.agent.v1.QuestionAnswer
-	75,  // 102: harness.agent.v1.Question.items:type_name -> harness.agent.v1.QuestionItem
-	76,  // 103: harness.agent.v1.QuestionItem.options:type_name -> harness.agent.v1.QuestionOption
-	10,  // 104: harness.agent.v1.QuestionItem.type:type_name -> harness.agent.v1.QuestionItem.Type
-	65,  // 105: harness.agent.v1.QueueChanged.queued:type_name -> harness.agent.v1.UserMessage
-	11,  // 106: harness.agent.v1.TurnFinished.result:type_name -> harness.agent.v1.TurnFinished.Result
-	203, // 107: harness.agent.v1.TurnFinished.usage:type_name -> harness.llm.v1.Usage
-	12,  // 108: harness.agent.v1.UsageLimit.state:type_name -> harness.agent.v1.UsageLimit.State
-	13,  // 109: harness.agent.v1.Notice.level:type_name -> harness.agent.v1.Notice.Level
-	201, // 110: harness.agent.v1.SendUserMessageRequest.content:type_name -> harness.llm.v1.ContentBlock
-	14,  // 111: harness.agent.v1.SendUserMessageRequest.delivery:type_name -> harness.agent.v1.SendUserMessageRequest.Delivery
-	15,  // 112: harness.agent.v1.RespondToPermissionRequest.decision:type_name -> harness.agent.v1.RespondToPermissionRequest.Decision
-	90,  // 113: harness.agent.v1.AnswerQuestionRequest.answers:type_name -> harness.agent.v1.QuestionAnswer
-	2,   // 114: harness.agent.v1.AnswerQuestionRequest.outcome:type_name -> harness.agent.v1.QuestionOutcome
-	169, // 115: harness.agent.v1.SetEffortRequest.effort:type_name -> harness.llm.v1.Effort
-	0,   // 116: harness.agent.v1.SetPermissionModeRequest.mode:type_name -> harness.agent.v1.PermissionMode
-	16,  // 117: harness.agent.v1.RespondToPlanRequest.decision:type_name -> harness.agent.v1.RespondToPlanRequest.Decision
-	59,  // 118: harness.agent.v1.ListCheckpointsResponse.checkpoints:type_name -> harness.agent.v1.Checkpoint
-	17,  // 119: harness.agent.v1.RewindRequest.mode:type_name -> harness.agent.v1.RewindRequest.Mode
-	61,  // 120: harness.agent.v1.RewindResponse.result:type_name -> harness.agent.v1.Rewound
-	114, // 121: harness.agent.v1.GetContextUsageResponse.usage:type_name -> harness.agent.v1.ContextUsage
-	167, // 122: harness.agent.v1.ContextUsage.categories:type_name -> harness.agent.v1.ContextUsage.Entry
-	168, // 123: harness.agent.v1.ContextUsage.mcp_tools:type_name -> harness.agent.v1.ContextUsage.McpTool
-	204, // 124: harness.agent.v1.UserPreferences.sandbox:type_name -> harness.agent.v1.SandboxPreferences
-	205, // 125: harness.agent.v1.UserPreferences.managed_policy:type_name -> harness.agent.v1.ManagedPolicyView
-	116, // 126: harness.agent.v1.UserPreferences.model_tuning:type_name -> harness.agent.v1.ModelTuning
-	115, // 127: harness.agent.v1.GetUserPreferencesResponse.preferences:type_name -> harness.agent.v1.UserPreferences
-	204, // 128: harness.agent.v1.UpdateUserPreferencesRequest.sandbox:type_name -> harness.agent.v1.SandboxPreferences
-	117, // 129: harness.agent.v1.UpdateUserPreferencesRequest.skill_switch:type_name -> harness.agent.v1.SkillSwitch
-	116, // 130: harness.agent.v1.UpdateUserPreferencesRequest.model_tuning:type_name -> harness.agent.v1.ModelTuning
-	115, // 131: harness.agent.v1.UpdateUserPreferencesResponse.preferences:type_name -> harness.agent.v1.UserPreferences
-	7,   // 132: harness.agent.v1.BackgroundTask.finish_reason:type_name -> harness.agent.v1.TaskFinished.Reason
-	122, // 133: harness.agent.v1.ListTasksResponse.tasks:type_name -> harness.agent.v1.BackgroundTask
-	137, // 134: harness.agent.v1.ListOutputStylesResponse.styles:type_name -> harness.agent.v1.OutputStyleInfo
-	139, // 135: harness.agent.v1.Environment.additional_folders:type_name -> harness.agent.v1.EnvironmentFolder
-	141, // 136: harness.agent.v1.EnvironmentErrors.errors:type_name -> harness.agent.v1.EnvironmentError
-	138, // 137: harness.agent.v1.GetEnvironmentResponse.environment:type_name -> harness.agent.v1.Environment
-	138, // 138: harness.agent.v1.UpdateEnvironmentRequest.environment:type_name -> harness.agent.v1.Environment
-	138, // 139: harness.agent.v1.UpdateEnvironmentResponse.environment:type_name -> harness.agent.v1.Environment
-	24,  // 140: harness.agent.v1.SetSessionFolderResponse.session:type_name -> harness.agent.v1.SessionInfo
-	138, // 141: harness.agent.v1.AddSessionDirectoryResponse.environment:type_name -> harness.agent.v1.Environment
-	3,   // 142: harness.agent.v1.ToolBackground.reason:type_name -> harness.agent.v1.BackgroundReason
-	3,   // 143: harness.agent.v1.BackgroundToolCallRequest.reason:type_name -> harness.agent.v1.BackgroundReason
-	24,  // 144: harness.agent.v1.SetSessionRelayResponse.session:type_name -> harness.agent.v1.SessionInfo
-	4,   // 145: harness.agent.v1.Attempt.state:type_name -> harness.agent.v1.AttemptState
-	49,  // 146: harness.agent.v1.Attempt.check:type_name -> harness.agent.v1.AttemptCheck
-	169, // 147: harness.agent.v1.AttemptGroup.effort:type_name -> harness.llm.v1.Effort
-	0,   // 148: harness.agent.v1.AttemptGroup.permission_mode:type_name -> harness.agent.v1.PermissionMode
-	160, // 149: harness.agent.v1.AttemptGroup.attempts:type_name -> harness.agent.v1.Attempt
-	161, // 150: harness.agent.v1.KeepAttemptResponse.group:type_name -> harness.agent.v1.AttemptGroup
-	161, // 151: harness.agent.v1.DiscardAttemptsResponse.group:type_name -> harness.agent.v1.AttemptGroup
-	18,  // 152: harness.agent.v1.ContextUsage.Entry.category:type_name -> harness.agent.v1.ContextUsage.Category
-	21,  // 153: harness.agent.v1.AgentService.Initialize:input_type -> harness.agent.v1.InitializeRequest
-	28,  // 154: harness.agent.v1.AgentService.CreateSession:input_type -> harness.agent.v1.CreateSessionRequest
-	40,  // 155: harness.agent.v1.AgentService.ListSessions:input_type -> harness.agent.v1.ListSessionsRequest
-	42,  // 156: harness.agent.v1.AgentService.UpdateSession:input_type -> harness.agent.v1.UpdateSessionRequest
-	44,  // 157: harness.agent.v1.AgentService.DeleteSession:input_type -> harness.agent.v1.DeleteSessionRequest
-	30,  // 158: harness.agent.v1.AgentService.ListRecentFolders:input_type -> harness.agent.v1.ListRecentFoldersRequest
-	33,  // 159: harness.agent.v1.AgentService.ListDirectory:input_type -> harness.agent.v1.ListDirectoryRequest
-	36,  // 160: harness.agent.v1.AgentService.ListBranches:input_type -> harness.agent.v1.ListBranchesRequest
-	46,  // 161: harness.agent.v1.AgentService.Subscribe:input_type -> harness.agent.v1.SubscribeRequest
-	81,  // 162: harness.agent.v1.AgentService.SendUserMessage:input_type -> harness.agent.v1.SendUserMessageRequest
-	83,  // 163: harness.agent.v1.AgentService.RemoveQueuedMessage:input_type -> harness.agent.v1.RemoveQueuedMessageRequest
-	85,  // 164: harness.agent.v1.AgentService.Interrupt:input_type -> harness.agent.v1.InterruptRequest
-	87,  // 165: harness.agent.v1.AgentService.RespondToPermission:input_type -> harness.agent.v1.RespondToPermissionRequest
-	89,  // 166: harness.agent.v1.AgentService.AnswerQuestion:input_type -> harness.agent.v1.AnswerQuestionRequest
-	92,  // 167: harness.agent.v1.AgentService.SetModel:input_type -> harness.agent.v1.SetModelRequest
-	96,  // 168: harness.agent.v1.AgentService.SetEffort:input_type -> harness.agent.v1.SetEffortRequest
-	98,  // 169: harness.agent.v1.AgentService.SetPermissionMode:input_type -> harness.agent.v1.SetPermissionModeRequest
-	133, // 170: harness.agent.v1.AgentService.SetOutputStyle:input_type -> harness.agent.v1.SetOutputStyleRequest
-	135, // 171: harness.agent.v1.AgentService.ListOutputStyles:input_type -> harness.agent.v1.ListOutputStylesRequest
-	100, // 172: harness.agent.v1.AgentService.SuggestFiles:input_type -> harness.agent.v1.SuggestFilesRequest
-	102, // 173: harness.agent.v1.AgentService.SuggestNextPrompt:input_type -> harness.agent.v1.SuggestNextPromptRequest
-	104, // 174: harness.agent.v1.AgentService.RespondToPlan:input_type -> harness.agent.v1.RespondToPlanRequest
-	106, // 175: harness.agent.v1.AgentService.ListCheckpoints:input_type -> harness.agent.v1.ListCheckpointsRequest
-	108, // 176: harness.agent.v1.AgentService.Rewind:input_type -> harness.agent.v1.RewindRequest
-	110, // 177: harness.agent.v1.AgentService.Compact:input_type -> harness.agent.v1.CompactRequest
-	112, // 178: harness.agent.v1.AgentService.GetContextUsage:input_type -> harness.agent.v1.GetContextUsageRequest
-	118, // 179: harness.agent.v1.AgentService.GetUserPreferences:input_type -> harness.agent.v1.GetUserPreferencesRequest
-	120, // 180: harness.agent.v1.AgentService.UpdateUserPreferences:input_type -> harness.agent.v1.UpdateUserPreferencesRequest
-	206, // 181: harness.agent.v1.AgentService.GetSandboxStatus:input_type -> harness.agent.v1.GetSandboxStatusRequest
-	207, // 182: harness.agent.v1.AgentService.ListHooks:input_type -> harness.agent.v1.ListHooksRequest
-	208, // 183: harness.agent.v1.AgentService.SetHooksTrust:input_type -> harness.agent.v1.SetHooksTrustRequest
-	123, // 184: harness.agent.v1.AgentService.ListTasks:input_type -> harness.agent.v1.ListTasksRequest
-	125, // 185: harness.agent.v1.AgentService.StopTask:input_type -> harness.agent.v1.StopTaskRequest
-	127, // 186: harness.agent.v1.AgentService.CloseSession:input_type -> harness.agent.v1.CloseSessionRequest
-	129, // 187: harness.agent.v1.AgentService.GetWorkspaceTrust:input_type -> harness.agent.v1.GetWorkspaceTrustRequest
-	131, // 188: harness.agent.v1.AgentService.SetWorkspaceTrust:input_type -> harness.agent.v1.SetWorkspaceTrustRequest
-	209, // 189: harness.agent.v1.AgentService.CreateTerminal:input_type -> harness.agent.v1.CreateTerminalRequest
-	210, // 190: harness.agent.v1.AgentService.AttachTerminal:input_type -> harness.agent.v1.AttachTerminalRequest
-	211, // 191: harness.agent.v1.AgentService.ListTerminals:input_type -> harness.agent.v1.ListTerminalsRequest
-	212, // 192: harness.agent.v1.AgentService.KillTerminal:input_type -> harness.agent.v1.KillTerminalRequest
-	213, // 193: harness.agent.v1.AgentService.ResizeTerminal:input_type -> harness.agent.v1.ResizeTerminalRequest
-	142, // 194: harness.agent.v1.AgentService.GetEnvironment:input_type -> harness.agent.v1.GetEnvironmentRequest
-	144, // 195: harness.agent.v1.AgentService.UpdateEnvironment:input_type -> harness.agent.v1.UpdateEnvironmentRequest
-	146, // 196: harness.agent.v1.AgentService.GetFolderInfo:input_type -> harness.agent.v1.GetFolderInfoRequest
-	148, // 197: harness.agent.v1.AgentService.SetSessionFolder:input_type -> harness.agent.v1.SetSessionFolderRequest
-	150, // 198: harness.agent.v1.AgentService.AddSessionDirectory:input_type -> harness.agent.v1.AddSessionDirectoryRequest
-	214, // 199: harness.agent.v1.AgentService.ListFileRoots:input_type -> harness.agent.v1.ListFileRootsRequest
-	215, // 200: harness.agent.v1.AgentService.ListFiles:input_type -> harness.agent.v1.ListFilesRequest
-	216, // 201: harness.agent.v1.AgentService.ReadFile:input_type -> harness.agent.v1.ReadFileRequest
-	217, // 202: harness.agent.v1.AgentService.GetGitStatus:input_type -> harness.agent.v1.GetGitStatusRequest
-	218, // 203: harness.agent.v1.AgentService.RunShellCommand:input_type -> harness.agent.v1.RunShellCommandRequest
-	219, // 204: harness.agent.v1.AgentService.StopShellCommand:input_type -> harness.agent.v1.StopShellCommandRequest
-	220, // 205: harness.agent.v1.AgentService.AnswerWorktreeSetup:input_type -> harness.agent.v1.AnswerWorktreeSetupRequest
-	221, // 206: harness.agent.v1.AgentService.ListSideChats:input_type -> harness.agent.v1.ListSideChatsRequest
-	222, // 207: harness.agent.v1.AgentService.CreateSideChat:input_type -> harness.agent.v1.CreateSideChatRequest
-	223, // 208: harness.agent.v1.AgentService.GetSideChat:input_type -> harness.agent.v1.GetSideChatRequest
-	224, // 209: harness.agent.v1.AgentService.UpdateSideChat:input_type -> harness.agent.v1.UpdateSideChatRequest
-	225, // 210: harness.agent.v1.AgentService.DeleteSideChat:input_type -> harness.agent.v1.DeleteSideChatRequest
-	226, // 211: harness.agent.v1.AgentService.AskSideChat:input_type -> harness.agent.v1.AskSideChatRequest
-	227, // 212: harness.agent.v1.AgentService.StopSideChat:input_type -> harness.agent.v1.StopSideChatRequest
-	228, // 213: harness.agent.v1.AgentService.ListSpeechProviders:input_type -> harness.agent.v1.ListSpeechProvidersRequest
-	229, // 214: harness.agent.v1.AgentService.ListSpeechVoices:input_type -> harness.agent.v1.ListSpeechVoicesRequest
-	230, // 215: harness.agent.v1.AgentService.GetSpeechSettings:input_type -> harness.agent.v1.GetSpeechSettingsRequest
-	231, // 216: harness.agent.v1.AgentService.UpdateSpeechSettings:input_type -> harness.agent.v1.UpdateSpeechSettingsRequest
-	232, // 217: harness.agent.v1.AgentService.TranscribeAudio:input_type -> harness.agent.v1.TranscribeAudioRequest
-	233, // 218: harness.agent.v1.AgentService.SynthesizeSpeech:input_type -> harness.agent.v1.SynthesizeSpeechRequest
-	234, // 219: harness.agent.v1.AgentService.ListLocalSpeechModels:input_type -> harness.agent.v1.ListLocalSpeechModelsRequest
-	235, // 220: harness.agent.v1.AgentService.DownloadSpeechModel:input_type -> harness.agent.v1.DownloadSpeechModelRequest
-	236, // 221: harness.agent.v1.AgentService.DeleteSpeechModel:input_type -> harness.agent.v1.DeleteSpeechModelRequest
-	237, // 222: harness.agent.v1.AgentService.ListLocalProviders:input_type -> harness.agent.v1.ListLocalProvidersRequest
-	238, // 223: harness.agent.v1.AgentService.AddLocalProvider:input_type -> harness.agent.v1.AddLocalProviderRequest
-	239, // 224: harness.agent.v1.AgentService.UpdateLocalProvider:input_type -> harness.agent.v1.UpdateLocalProviderRequest
-	240, // 225: harness.agent.v1.AgentService.RemoveLocalProvider:input_type -> harness.agent.v1.RemoveLocalProviderRequest
-	241, // 226: harness.agent.v1.AgentService.RefreshLocalProviders:input_type -> harness.agent.v1.RefreshLocalProvidersRequest
-	242, // 227: harness.agent.v1.AgentService.PullOllamaModel:input_type -> harness.agent.v1.PullOllamaModelRequest
-	243, // 228: harness.agent.v1.AgentService.DeleteOllamaModel:input_type -> harness.agent.v1.DeleteOllamaModelRequest
-	244, // 229: harness.agent.v1.AgentService.GetProviderLimits:input_type -> harness.agent.v1.GetProviderLimitsRequest
-	154, // 230: harness.agent.v1.AgentService.BackgroundToolCall:input_type -> harness.agent.v1.BackgroundToolCallRequest
-	245, // 231: harness.agent.v1.AgentService.ListAcpAgents:input_type -> harness.agent.v1.ListAcpAgentsRequest
-	246, // 232: harness.agent.v1.AgentService.InstallAcpAgent:input_type -> harness.agent.v1.InstallAcpAgentRequest
-	247, // 233: harness.agent.v1.AgentService.UpdateAcpAgent:input_type -> harness.agent.v1.UpdateAcpAgentRequest
-	248, // 234: harness.agent.v1.AgentService.UninstallAcpAgent:input_type -> harness.agent.v1.UninstallAcpAgentRequest
-	249, // 235: harness.agent.v1.AgentService.AuthenticateAcpAgent:input_type -> harness.agent.v1.AuthenticateAcpAgentRequest
-	250, // 236: harness.agent.v1.AgentService.SetAcpMode:input_type -> harness.agent.v1.SetAcpModeRequest
-	156, // 237: harness.agent.v1.AgentService.SetSessionRelay:input_type -> harness.agent.v1.SetSessionRelayRequest
-	251, // 238: harness.agent.v1.AgentService.GetBrowserAvailability:input_type -> harness.agent.v1.GetBrowserAvailabilityRequest
-	252, // 239: harness.agent.v1.AgentService.InstallBrowser:input_type -> harness.agent.v1.InstallBrowserRequest
-	253, // 240: harness.agent.v1.AgentService.OpenBrowser:input_type -> harness.agent.v1.OpenBrowserRequest
-	254, // 241: harness.agent.v1.AgentService.ListBrowserTabs:input_type -> harness.agent.v1.ListBrowserTabsRequest
-	255, // 242: harness.agent.v1.AgentService.CloseBrowser:input_type -> harness.agent.v1.CloseBrowserRequest
-	256, // 243: harness.agent.v1.AgentService.ClearBrowserData:input_type -> harness.agent.v1.ClearBrowserDataRequest
-	257, // 244: harness.agent.v1.AgentService.CaptureScreenshot:input_type -> harness.agent.v1.CaptureScreenshotRequest
-	94,  // 245: harness.agent.v1.AgentService.SetAutoContinue:input_type -> harness.agent.v1.SetAutoContinueRequest
-	258, // 246: harness.agent.v1.AgentService.GetSessionDiff:input_type -> harness.agent.v1.GetSessionDiffRequest
-	162, // 247: harness.agent.v1.AgentService.WatchAttemptGroup:input_type -> harness.agent.v1.GetAttemptGroupRequest
-	163, // 248: harness.agent.v1.AgentService.KeepAttempt:input_type -> harness.agent.v1.KeepAttemptRequest
-	165, // 249: harness.agent.v1.AgentService.DiscardAttempts:input_type -> harness.agent.v1.DiscardAttemptsRequest
-	259, // 250: harness.agent.v1.AgentService.StopSubagent:input_type -> harness.agent.v1.StopSubagentRequest
-	260, // 251: harness.agent.v1.AgentService.GetSubagentTranscript:input_type -> harness.agent.v1.GetSubagentTranscriptRequest
-	261, // 252: harness.agent.v1.AgentService.ResolveSessionProposal:input_type -> harness.agent.v1.ResolveSessionProposalRequest
-	262, // 253: harness.agent.v1.AgentService.UpdateViewerPresence:input_type -> harness.agent.v1.UpdateViewerPresenceRequest
-	263, // 254: harness.agent.v1.AgentService.ReadSentFile:input_type -> harness.agent.v1.ReadSentFileRequest
-	264, // 255: harness.agent.v1.AgentService.SetPrMonitor:input_type -> harness.agent.v1.SetPrMonitorRequest
-	265, // 256: harness.agent.v1.AgentService.DraftPullRequest:input_type -> harness.agent.v1.DraftPullRequestRequest
-	266, // 257: harness.agent.v1.AgentService.CreatePullRequest:input_type -> harness.agent.v1.CreatePullRequestRequest
-	267, // 258: harness.agent.v1.AgentService.GetVcsStatus:input_type -> harness.agent.v1.GetVcsStatusRequest
-	268, // 259: harness.agent.v1.AgentService.ListPreviewServers:input_type -> harness.agent.v1.ListPreviewServersRequest
-	269, // 260: harness.agent.v1.AgentService.StopPreviewServer:input_type -> harness.agent.v1.StopPreviewServerRequest
-	270, // 261: harness.agent.v1.AgentService.GetPreviewLogs:input_type -> harness.agent.v1.GetPreviewLogsRequest
-	271, // 262: harness.agent.v1.AgentService.GetComputerUseStatus:input_type -> harness.agent.v1.GetComputerUseStatusRequest
-	272, // 263: harness.agent.v1.AgentService.SetComputerUseEnabled:input_type -> harness.agent.v1.SetComputerUseEnabledRequest
-	273, // 264: harness.agent.v1.AgentService.RequestComputerUsePermission:input_type -> harness.agent.v1.RequestComputerUsePermissionRequest
-	274, // 265: harness.agent.v1.AgentService.RespondToComputerAccess:input_type -> harness.agent.v1.RespondToComputerAccessRequest
-	275, // 266: harness.agent.v1.AgentService.StopComputerUse:input_type -> harness.agent.v1.StopComputerUseRequest
-	276, // 267: harness.agent.v1.AgentService.SetComputerUseProfile:input_type -> harness.agent.v1.SetComputerUseProfileRequest
-	277, // 268: harness.agent.v1.AgentService.ListComputerUseApps:input_type -> harness.agent.v1.ListComputerUseAppsRequest
-	278, // 269: harness.agent.v1.AgentService.ListDemoRecordingApps:input_type -> harness.agent.v1.ListDemoRecordingAppsRequest
-	279, // 270: harness.agent.v1.AgentService.StartDemoRecording:input_type -> harness.agent.v1.StartDemoRecordingRequest
-	280, // 271: harness.agent.v1.AgentService.StopDemoRecording:input_type -> harness.agent.v1.StopDemoRecordingRequest
-	281, // 272: harness.agent.v1.AgentService.RespondToDemoSkillReview:input_type -> harness.agent.v1.RespondToDemoSkillReviewRequest
-	282, // 273: harness.agent.v1.AgentService.ListSimulators:input_type -> harness.agent.v1.ListSimulatorsRequest
-	283, // 274: harness.agent.v1.AgentService.BootSimulator:input_type -> harness.agent.v1.BootSimulatorRequest
-	284, // 275: harness.agent.v1.AgentService.ShutdownSimulator:input_type -> harness.agent.v1.ShutdownSimulatorRequest
-	285, // 276: harness.agent.v1.AgentService.WatchSimulator:input_type -> harness.agent.v1.WatchSimulatorRequest
-	286, // 277: harness.agent.v1.AgentService.SimulatorInput:input_type -> harness.agent.v1.SimulatorInputRequest
-	287, // 278: harness.agent.v1.AgentService.RunDoctor:input_type -> harness.agent.v1.RunDoctorRequest
-	288, // 279: harness.agent.v1.AgentService.GetDeviceSettings:input_type -> harness.agent.v1.GetDeviceSettingsRequest
-	289, // 280: harness.agent.v1.AgentService.UpdateDeviceSettings:input_type -> harness.agent.v1.UpdateDeviceSettingsRequest
-	290, // 281: harness.agent.v1.AgentService.SetKeepAwake:input_type -> harness.agent.v1.SetKeepAwakeRequest
-	291, // 282: harness.agent.v1.AgentService.ListDiffBases:input_type -> harness.agent.v1.ListDiffBasesRequest
-	292, // 283: harness.agent.v1.AgentService.GetSessionFileDiff:input_type -> harness.agent.v1.GetSessionFileDiffRequest
-	19,  // 284: harness.agent.v1.AgentService.CreateObjectTicket:input_type -> harness.agent.v1.CreateObjectTicketRequest
-	293, // 285: harness.agent.v1.AgentService.StopWorkflow:input_type -> harness.agent.v1.StopWorkflowRequest
-	294, // 286: harness.agent.v1.AgentService.ScanClaudeImport:input_type -> harness.agent.v1.ScanClaudeImportRequest
-	295, // 287: harness.agent.v1.AgentService.RunClaudeImport:input_type -> harness.agent.v1.RunClaudeImportRequest
-	296, // 288: harness.agent.v1.AgentService.ScanProjectImport:input_type -> harness.agent.v1.ScanProjectImportRequest
-	297, // 289: harness.agent.v1.AgentService.RunProjectImport:input_type -> harness.agent.v1.RunProjectImportRequest
-	298, // 290: harness.agent.v1.AgentService.DismissProjectImport:input_type -> harness.agent.v1.DismissProjectImportRequest
-	299, // 291: harness.agent.v1.AgentService.ListImportSources:input_type -> harness.agent.v1.ListImportSourcesRequest
-	300, // 292: harness.agent.v1.AgentService.ScanImportSource:input_type -> harness.agent.v1.ScanImportSourceRequest
-	301, // 293: harness.agent.v1.AgentService.RunImportSource:input_type -> harness.agent.v1.RunImportSourceRequest
-	302, // 294: harness.agent.v1.AgentService.ListMcpServers:input_type -> harness.agent.v1.ListMcpServersRequest
-	303, // 295: harness.agent.v1.AgentService.InspectMcpServer:input_type -> harness.agent.v1.InspectMcpServerRequest
-	304, // 296: harness.agent.v1.AgentService.CreateMcpServer:input_type -> harness.agent.v1.CreateMcpServerRequest
-	305, // 297: harness.agent.v1.AgentService.UpdateMcpServer:input_type -> harness.agent.v1.UpdateMcpServerRequest
-	306, // 298: harness.agent.v1.AgentService.DeleteMcpServer:input_type -> harness.agent.v1.DeleteMcpServerRequest
-	307, // 299: harness.agent.v1.AgentService.SetMcpServerApproval:input_type -> harness.agent.v1.SetMcpServerApprovalRequest
-	308, // 300: harness.agent.v1.AgentService.SetMcpToolRule:input_type -> harness.agent.v1.SetMcpToolRuleRequest
-	309, // 301: harness.agent.v1.AgentService.ListMcpCommands:input_type -> harness.agent.v1.ListMcpCommandsRequest
-	310, // 302: harness.agent.v1.AgentService.ListMcpResources:input_type -> harness.agent.v1.ListMcpResourcesRequest
-	311, // 303: harness.agent.v1.AgentService.ListSlashCommands:input_type -> harness.agent.v1.ListSlashCommandsRequest
-	312, // 304: harness.agent.v1.AgentService.ListSessionTools:input_type -> harness.agent.v1.ListSessionToolsRequest
-	313, // 305: harness.agent.v1.AgentService.GetDiagnostics:input_type -> harness.agent.v1.GetDiagnosticsRequest
-	314, // 306: harness.agent.v1.AgentService.ListSchedules:input_type -> harness.agent.v1.ListSchedulesRequest
-	315, // 307: harness.agent.v1.AgentService.CreateSchedule:input_type -> harness.agent.v1.CreateScheduleRequest
-	316, // 308: harness.agent.v1.AgentService.UpdateSchedule:input_type -> harness.agent.v1.UpdateScheduleRequest
-	317, // 309: harness.agent.v1.AgentService.DeleteSchedule:input_type -> harness.agent.v1.DeleteScheduleRequest
-	318, // 310: harness.agent.v1.AgentService.SetSchedulePaused:input_type -> harness.agent.v1.SetSchedulePausedRequest
-	319, // 311: harness.agent.v1.AgentService.RunScheduleNow:input_type -> harness.agent.v1.RunScheduleNowRequest
-	320, // 312: harness.agent.v1.AgentService.ListScheduleRuns:input_type -> harness.agent.v1.ListScheduleRunsRequest
-	321, // 313: harness.agent.v1.AgentService.TrustSchedule:input_type -> harness.agent.v1.TrustScheduleRequest
-	322, // 314: harness.agent.v1.AgentService.RotateScheduleWebhook:input_type -> harness.agent.v1.RotateScheduleWebhookRequest
-	323, // 315: harness.agent.v1.AgentService.ListInbox:input_type -> harness.agent.v1.ListInboxRequest
-	324, // 316: harness.agent.v1.AgentService.WatchInbox:input_type -> harness.agent.v1.WatchInboxRequest
-	325, // 317: harness.agent.v1.AgentService.MarkInboxRead:input_type -> harness.agent.v1.MarkInboxReadRequest
-	326, // 318: harness.agent.v1.AgentService.CreateProjectRun:input_type -> harness.agent.v1.CreateProjectRunRequest
-	327, // 319: harness.agent.v1.AgentService.ListProjectRuns:input_type -> harness.agent.v1.ListProjectRunsRequest
-	328, // 320: harness.agent.v1.AgentService.GetProjectRun:input_type -> harness.agent.v1.GetProjectRunRequest
-	329, // 321: harness.agent.v1.AgentService.ControlProjectRun:input_type -> harness.agent.v1.ControlProjectRunRequest
-	330, // 322: harness.agent.v1.AgentService.DeleteProjectRun:input_type -> harness.agent.v1.DeleteProjectRunRequest
-	331, // 323: harness.agent.v1.AgentService.GetChatGptSubscription:input_type -> harness.agent.v1.GetChatGptSubscriptionRequest
-	332, // 324: harness.agent.v1.AgentService.ConnectChatGpt:input_type -> harness.agent.v1.ConnectChatGptRequest
-	333, // 325: harness.agent.v1.AgentService.DisconnectChatGpt:input_type -> harness.agent.v1.DisconnectChatGptRequest
-	334, // 326: harness.agent.v1.AgentService.ListSubscriptions:input_type -> harness.agent.v1.ListSubscriptionsRequest
-	335, // 327: harness.agent.v1.AgentService.ConnectSubscription:input_type -> harness.agent.v1.ConnectSubscriptionRequest
-	336, // 328: harness.agent.v1.AgentService.DisconnectSubscription:input_type -> harness.agent.v1.DisconnectSubscriptionRequest
-	158, // 329: harness.agent.v1.AgentService.PreviewLink:input_type -> harness.agent.v1.PreviewLinkRequest
-	22,  // 330: harness.agent.v1.AgentService.Initialize:output_type -> harness.agent.v1.InitializeResponse
-	39,  // 331: harness.agent.v1.AgentService.CreateSession:output_type -> harness.agent.v1.CreateSessionResponse
-	41,  // 332: harness.agent.v1.AgentService.ListSessions:output_type -> harness.agent.v1.ListSessionsResponse
-	43,  // 333: harness.agent.v1.AgentService.UpdateSession:output_type -> harness.agent.v1.UpdateSessionResponse
-	45,  // 334: harness.agent.v1.AgentService.DeleteSession:output_type -> harness.agent.v1.DeleteSessionResponse
-	31,  // 335: harness.agent.v1.AgentService.ListRecentFolders:output_type -> harness.agent.v1.ListRecentFoldersResponse
-	34,  // 336: harness.agent.v1.AgentService.ListDirectory:output_type -> harness.agent.v1.ListDirectoryResponse
-	37,  // 337: harness.agent.v1.AgentService.ListBranches:output_type -> harness.agent.v1.ListBranchesResponse
-	47,  // 338: harness.agent.v1.AgentService.Subscribe:output_type -> harness.agent.v1.SubscribeResponse
-	82,  // 339: harness.agent.v1.AgentService.SendUserMessage:output_type -> harness.agent.v1.SendUserMessageResponse
-	84,  // 340: harness.agent.v1.AgentService.RemoveQueuedMessage:output_type -> harness.agent.v1.RemoveQueuedMessageResponse
-	86,  // 341: harness.agent.v1.AgentService.Interrupt:output_type -> harness.agent.v1.InterruptResponse
-	88,  // 342: harness.agent.v1.AgentService.RespondToPermission:output_type -> harness.agent.v1.RespondToPermissionResponse
-	91,  // 343: harness.agent.v1.AgentService.AnswerQuestion:output_type -> harness.agent.v1.AnswerQuestionResponse
-	93,  // 344: harness.agent.v1.AgentService.SetModel:output_type -> harness.agent.v1.SetModelResponse
-	97,  // 345: harness.agent.v1.AgentService.SetEffort:output_type -> harness.agent.v1.SetEffortResponse
-	99,  // 346: harness.agent.v1.AgentService.SetPermissionMode:output_type -> harness.agent.v1.SetPermissionModeResponse
-	134, // 347: harness.agent.v1.AgentService.SetOutputStyle:output_type -> harness.agent.v1.SetOutputStyleResponse
-	136, // 348: harness.agent.v1.AgentService.ListOutputStyles:output_type -> harness.agent.v1.ListOutputStylesResponse
-	101, // 349: harness.agent.v1.AgentService.SuggestFiles:output_type -> harness.agent.v1.SuggestFilesResponse
-	103, // 350: harness.agent.v1.AgentService.SuggestNextPrompt:output_type -> harness.agent.v1.SuggestNextPromptResponse
-	105, // 351: harness.agent.v1.AgentService.RespondToPlan:output_type -> harness.agent.v1.RespondToPlanResponse
-	107, // 352: harness.agent.v1.AgentService.ListCheckpoints:output_type -> harness.agent.v1.ListCheckpointsResponse
-	109, // 353: harness.agent.v1.AgentService.Rewind:output_type -> harness.agent.v1.RewindResponse
-	111, // 354: harness.agent.v1.AgentService.Compact:output_type -> harness.agent.v1.CompactResponse
-	113, // 355: harness.agent.v1.AgentService.GetContextUsage:output_type -> harness.agent.v1.GetContextUsageResponse
-	119, // 356: harness.agent.v1.AgentService.GetUserPreferences:output_type -> harness.agent.v1.GetUserPreferencesResponse
-	121, // 357: harness.agent.v1.AgentService.UpdateUserPreferences:output_type -> harness.agent.v1.UpdateUserPreferencesResponse
-	337, // 358: harness.agent.v1.AgentService.GetSandboxStatus:output_type -> harness.agent.v1.GetSandboxStatusResponse
-	338, // 359: harness.agent.v1.AgentService.ListHooks:output_type -> harness.agent.v1.ListHooksResponse
-	339, // 360: harness.agent.v1.AgentService.SetHooksTrust:output_type -> harness.agent.v1.SetHooksTrustResponse
-	124, // 361: harness.agent.v1.AgentService.ListTasks:output_type -> harness.agent.v1.ListTasksResponse
-	126, // 362: harness.agent.v1.AgentService.StopTask:output_type -> harness.agent.v1.StopTaskResponse
-	128, // 363: harness.agent.v1.AgentService.CloseSession:output_type -> harness.agent.v1.CloseSessionResponse
-	130, // 364: harness.agent.v1.AgentService.GetWorkspaceTrust:output_type -> harness.agent.v1.GetWorkspaceTrustResponse
-	132, // 365: harness.agent.v1.AgentService.SetWorkspaceTrust:output_type -> harness.agent.v1.SetWorkspaceTrustResponse
-	340, // 366: harness.agent.v1.AgentService.CreateTerminal:output_type -> harness.agent.v1.CreateTerminalResponse
-	341, // 367: harness.agent.v1.AgentService.AttachTerminal:output_type -> harness.agent.v1.AttachTerminalResponse
-	342, // 368: harness.agent.v1.AgentService.ListTerminals:output_type -> harness.agent.v1.ListTerminalsResponse
-	343, // 369: harness.agent.v1.AgentService.KillTerminal:output_type -> harness.agent.v1.KillTerminalResponse
-	344, // 370: harness.agent.v1.AgentService.ResizeTerminal:output_type -> harness.agent.v1.ResizeTerminalResponse
-	143, // 371: harness.agent.v1.AgentService.GetEnvironment:output_type -> harness.agent.v1.GetEnvironmentResponse
-	145, // 372: harness.agent.v1.AgentService.UpdateEnvironment:output_type -> harness.agent.v1.UpdateEnvironmentResponse
-	147, // 373: harness.agent.v1.AgentService.GetFolderInfo:output_type -> harness.agent.v1.GetFolderInfoResponse
-	149, // 374: harness.agent.v1.AgentService.SetSessionFolder:output_type -> harness.agent.v1.SetSessionFolderResponse
-	151, // 375: harness.agent.v1.AgentService.AddSessionDirectory:output_type -> harness.agent.v1.AddSessionDirectoryResponse
-	345, // 376: harness.agent.v1.AgentService.ListFileRoots:output_type -> harness.agent.v1.ListFileRootsResponse
-	346, // 377: harness.agent.v1.AgentService.ListFiles:output_type -> harness.agent.v1.ListFilesResponse
-	347, // 378: harness.agent.v1.AgentService.ReadFile:output_type -> harness.agent.v1.ReadFileResponse
-	348, // 379: harness.agent.v1.AgentService.GetGitStatus:output_type -> harness.agent.v1.GetGitStatusResponse
-	349, // 380: harness.agent.v1.AgentService.RunShellCommand:output_type -> harness.agent.v1.RunShellCommandResponse
-	350, // 381: harness.agent.v1.AgentService.StopShellCommand:output_type -> harness.agent.v1.StopShellCommandResponse
-	351, // 382: harness.agent.v1.AgentService.AnswerWorktreeSetup:output_type -> harness.agent.v1.AnswerWorktreeSetupResponse
-	352, // 383: harness.agent.v1.AgentService.ListSideChats:output_type -> harness.agent.v1.ListSideChatsResponse
-	353, // 384: harness.agent.v1.AgentService.CreateSideChat:output_type -> harness.agent.v1.CreateSideChatResponse
-	354, // 385: harness.agent.v1.AgentService.GetSideChat:output_type -> harness.agent.v1.GetSideChatResponse
-	355, // 386: harness.agent.v1.AgentService.UpdateSideChat:output_type -> harness.agent.v1.UpdateSideChatResponse
-	356, // 387: harness.agent.v1.AgentService.DeleteSideChat:output_type -> harness.agent.v1.DeleteSideChatResponse
-	357, // 388: harness.agent.v1.AgentService.AskSideChat:output_type -> harness.agent.v1.AskSideChatResponse
-	358, // 389: harness.agent.v1.AgentService.StopSideChat:output_type -> harness.agent.v1.StopSideChatResponse
-	359, // 390: harness.agent.v1.AgentService.ListSpeechProviders:output_type -> harness.agent.v1.ListSpeechProvidersResponse
-	360, // 391: harness.agent.v1.AgentService.ListSpeechVoices:output_type -> harness.agent.v1.ListSpeechVoicesResponse
-	361, // 392: harness.agent.v1.AgentService.GetSpeechSettings:output_type -> harness.agent.v1.GetSpeechSettingsResponse
-	362, // 393: harness.agent.v1.AgentService.UpdateSpeechSettings:output_type -> harness.agent.v1.UpdateSpeechSettingsResponse
-	363, // 394: harness.agent.v1.AgentService.TranscribeAudio:output_type -> harness.agent.v1.TranscribeAudioResponse
-	364, // 395: harness.agent.v1.AgentService.SynthesizeSpeech:output_type -> harness.agent.v1.SynthesizeSpeechResponse
-	365, // 396: harness.agent.v1.AgentService.ListLocalSpeechModels:output_type -> harness.agent.v1.ListLocalSpeechModelsResponse
-	366, // 397: harness.agent.v1.AgentService.DownloadSpeechModel:output_type -> harness.agent.v1.DownloadSpeechModelResponse
-	367, // 398: harness.agent.v1.AgentService.DeleteSpeechModel:output_type -> harness.agent.v1.DeleteSpeechModelResponse
-	368, // 399: harness.agent.v1.AgentService.ListLocalProviders:output_type -> harness.agent.v1.ListLocalProvidersResponse
-	369, // 400: harness.agent.v1.AgentService.AddLocalProvider:output_type -> harness.agent.v1.AddLocalProviderResponse
-	370, // 401: harness.agent.v1.AgentService.UpdateLocalProvider:output_type -> harness.agent.v1.UpdateLocalProviderResponse
-	371, // 402: harness.agent.v1.AgentService.RemoveLocalProvider:output_type -> harness.agent.v1.RemoveLocalProviderResponse
-	372, // 403: harness.agent.v1.AgentService.RefreshLocalProviders:output_type -> harness.agent.v1.RefreshLocalProvidersResponse
-	373, // 404: harness.agent.v1.AgentService.PullOllamaModel:output_type -> harness.agent.v1.PullOllamaModelResponse
-	374, // 405: harness.agent.v1.AgentService.DeleteOllamaModel:output_type -> harness.agent.v1.DeleteOllamaModelResponse
-	375, // 406: harness.agent.v1.AgentService.GetProviderLimits:output_type -> harness.agent.v1.GetProviderLimitsResponse
-	155, // 407: harness.agent.v1.AgentService.BackgroundToolCall:output_type -> harness.agent.v1.BackgroundToolCallResponse
-	376, // 408: harness.agent.v1.AgentService.ListAcpAgents:output_type -> harness.agent.v1.ListAcpAgentsResponse
-	377, // 409: harness.agent.v1.AgentService.InstallAcpAgent:output_type -> harness.agent.v1.InstallAcpAgentResponse
-	378, // 410: harness.agent.v1.AgentService.UpdateAcpAgent:output_type -> harness.agent.v1.UpdateAcpAgentResponse
-	379, // 411: harness.agent.v1.AgentService.UninstallAcpAgent:output_type -> harness.agent.v1.UninstallAcpAgentResponse
-	380, // 412: harness.agent.v1.AgentService.AuthenticateAcpAgent:output_type -> harness.agent.v1.AuthenticateAcpAgentResponse
-	381, // 413: harness.agent.v1.AgentService.SetAcpMode:output_type -> harness.agent.v1.SetAcpModeResponse
-	157, // 414: harness.agent.v1.AgentService.SetSessionRelay:output_type -> harness.agent.v1.SetSessionRelayResponse
-	382, // 415: harness.agent.v1.AgentService.GetBrowserAvailability:output_type -> harness.agent.v1.GetBrowserAvailabilityResponse
-	383, // 416: harness.agent.v1.AgentService.InstallBrowser:output_type -> harness.agent.v1.InstallBrowserResponse
-	384, // 417: harness.agent.v1.AgentService.OpenBrowser:output_type -> harness.agent.v1.OpenBrowserResponse
-	385, // 418: harness.agent.v1.AgentService.ListBrowserTabs:output_type -> harness.agent.v1.ListBrowserTabsResponse
-	386, // 419: harness.agent.v1.AgentService.CloseBrowser:output_type -> harness.agent.v1.CloseBrowserResponse
-	387, // 420: harness.agent.v1.AgentService.ClearBrowserData:output_type -> harness.agent.v1.ClearBrowserDataResponse
-	388, // 421: harness.agent.v1.AgentService.CaptureScreenshot:output_type -> harness.agent.v1.CaptureScreenshotResponse
-	95,  // 422: harness.agent.v1.AgentService.SetAutoContinue:output_type -> harness.agent.v1.SetAutoContinueResponse
-	389, // 423: harness.agent.v1.AgentService.GetSessionDiff:output_type -> harness.agent.v1.GetSessionDiffResponse
-	161, // 424: harness.agent.v1.AgentService.WatchAttemptGroup:output_type -> harness.agent.v1.AttemptGroup
-	164, // 425: harness.agent.v1.AgentService.KeepAttempt:output_type -> harness.agent.v1.KeepAttemptResponse
-	166, // 426: harness.agent.v1.AgentService.DiscardAttempts:output_type -> harness.agent.v1.DiscardAttemptsResponse
-	390, // 427: harness.agent.v1.AgentService.StopSubagent:output_type -> harness.agent.v1.StopSubagentResponse
-	391, // 428: harness.agent.v1.AgentService.GetSubagentTranscript:output_type -> harness.agent.v1.GetSubagentTranscriptResponse
-	392, // 429: harness.agent.v1.AgentService.ResolveSessionProposal:output_type -> harness.agent.v1.ResolveSessionProposalResponse
-	393, // 430: harness.agent.v1.AgentService.UpdateViewerPresence:output_type -> harness.agent.v1.UpdateViewerPresenceResponse
-	394, // 431: harness.agent.v1.AgentService.ReadSentFile:output_type -> harness.agent.v1.ReadSentFileResponse
-	395, // 432: harness.agent.v1.AgentService.SetPrMonitor:output_type -> harness.agent.v1.SetPrMonitorResponse
-	396, // 433: harness.agent.v1.AgentService.DraftPullRequest:output_type -> harness.agent.v1.DraftPullRequestResponse
-	397, // 434: harness.agent.v1.AgentService.CreatePullRequest:output_type -> harness.agent.v1.CreatePullRequestResponse
-	398, // 435: harness.agent.v1.AgentService.GetVcsStatus:output_type -> harness.agent.v1.GetVcsStatusResponse
-	399, // 436: harness.agent.v1.AgentService.ListPreviewServers:output_type -> harness.agent.v1.ListPreviewServersResponse
-	400, // 437: harness.agent.v1.AgentService.StopPreviewServer:output_type -> harness.agent.v1.StopPreviewServerResponse
-	401, // 438: harness.agent.v1.AgentService.GetPreviewLogs:output_type -> harness.agent.v1.GetPreviewLogsResponse
-	402, // 439: harness.agent.v1.AgentService.GetComputerUseStatus:output_type -> harness.agent.v1.GetComputerUseStatusResponse
-	403, // 440: harness.agent.v1.AgentService.SetComputerUseEnabled:output_type -> harness.agent.v1.SetComputerUseEnabledResponse
-	404, // 441: harness.agent.v1.AgentService.RequestComputerUsePermission:output_type -> harness.agent.v1.RequestComputerUsePermissionResponse
-	405, // 442: harness.agent.v1.AgentService.RespondToComputerAccess:output_type -> harness.agent.v1.RespondToComputerAccessResponse
-	406, // 443: harness.agent.v1.AgentService.StopComputerUse:output_type -> harness.agent.v1.StopComputerUseResponse
-	407, // 444: harness.agent.v1.AgentService.SetComputerUseProfile:output_type -> harness.agent.v1.SetComputerUseProfileResponse
-	408, // 445: harness.agent.v1.AgentService.ListComputerUseApps:output_type -> harness.agent.v1.ListComputerUseAppsResponse
-	409, // 446: harness.agent.v1.AgentService.ListDemoRecordingApps:output_type -> harness.agent.v1.ListDemoRecordingAppsResponse
-	410, // 447: harness.agent.v1.AgentService.StartDemoRecording:output_type -> harness.agent.v1.StartDemoRecordingResponse
-	411, // 448: harness.agent.v1.AgentService.StopDemoRecording:output_type -> harness.agent.v1.StopDemoRecordingResponse
-	412, // 449: harness.agent.v1.AgentService.RespondToDemoSkillReview:output_type -> harness.agent.v1.RespondToDemoSkillReviewResponse
-	413, // 450: harness.agent.v1.AgentService.ListSimulators:output_type -> harness.agent.v1.ListSimulatorsResponse
-	414, // 451: harness.agent.v1.AgentService.BootSimulator:output_type -> harness.agent.v1.BootSimulatorResponse
-	415, // 452: harness.agent.v1.AgentService.ShutdownSimulator:output_type -> harness.agent.v1.ShutdownSimulatorResponse
-	416, // 453: harness.agent.v1.AgentService.WatchSimulator:output_type -> harness.agent.v1.WatchSimulatorResponse
-	417, // 454: harness.agent.v1.AgentService.SimulatorInput:output_type -> harness.agent.v1.SimulatorInputResponse
-	418, // 455: harness.agent.v1.AgentService.RunDoctor:output_type -> harness.agent.v1.RunDoctorResponse
-	419, // 456: harness.agent.v1.AgentService.GetDeviceSettings:output_type -> harness.agent.v1.GetDeviceSettingsResponse
-	420, // 457: harness.agent.v1.AgentService.UpdateDeviceSettings:output_type -> harness.agent.v1.UpdateDeviceSettingsResponse
-	421, // 458: harness.agent.v1.AgentService.SetKeepAwake:output_type -> harness.agent.v1.SetKeepAwakeResponse
-	422, // 459: harness.agent.v1.AgentService.ListDiffBases:output_type -> harness.agent.v1.ListDiffBasesResponse
-	423, // 460: harness.agent.v1.AgentService.GetSessionFileDiff:output_type -> harness.agent.v1.GetSessionFileDiffResponse
-	20,  // 461: harness.agent.v1.AgentService.CreateObjectTicket:output_type -> harness.agent.v1.CreateObjectTicketResponse
-	424, // 462: harness.agent.v1.AgentService.StopWorkflow:output_type -> harness.agent.v1.StopWorkflowResponse
-	425, // 463: harness.agent.v1.AgentService.ScanClaudeImport:output_type -> harness.agent.v1.ScanClaudeImportResponse
-	426, // 464: harness.agent.v1.AgentService.RunClaudeImport:output_type -> harness.agent.v1.RunClaudeImportResponse
-	427, // 465: harness.agent.v1.AgentService.ScanProjectImport:output_type -> harness.agent.v1.ScanProjectImportResponse
-	428, // 466: harness.agent.v1.AgentService.RunProjectImport:output_type -> harness.agent.v1.RunProjectImportResponse
-	429, // 467: harness.agent.v1.AgentService.DismissProjectImport:output_type -> harness.agent.v1.DismissProjectImportResponse
-	430, // 468: harness.agent.v1.AgentService.ListImportSources:output_type -> harness.agent.v1.ListImportSourcesResponse
-	431, // 469: harness.agent.v1.AgentService.ScanImportSource:output_type -> harness.agent.v1.ScanImportSourceResponse
-	432, // 470: harness.agent.v1.AgentService.RunImportSource:output_type -> harness.agent.v1.RunImportSourceResponse
-	433, // 471: harness.agent.v1.AgentService.ListMcpServers:output_type -> harness.agent.v1.ListMcpServersResponse
-	434, // 472: harness.agent.v1.AgentService.InspectMcpServer:output_type -> harness.agent.v1.InspectMcpServerResponse
-	435, // 473: harness.agent.v1.AgentService.CreateMcpServer:output_type -> harness.agent.v1.CreateMcpServerResponse
-	436, // 474: harness.agent.v1.AgentService.UpdateMcpServer:output_type -> harness.agent.v1.UpdateMcpServerResponse
-	437, // 475: harness.agent.v1.AgentService.DeleteMcpServer:output_type -> harness.agent.v1.DeleteMcpServerResponse
-	438, // 476: harness.agent.v1.AgentService.SetMcpServerApproval:output_type -> harness.agent.v1.SetMcpServerApprovalResponse
-	439, // 477: harness.agent.v1.AgentService.SetMcpToolRule:output_type -> harness.agent.v1.SetMcpToolRuleResponse
-	440, // 478: harness.agent.v1.AgentService.ListMcpCommands:output_type -> harness.agent.v1.ListMcpCommandsResponse
-	441, // 479: harness.agent.v1.AgentService.ListMcpResources:output_type -> harness.agent.v1.ListMcpResourcesResponse
-	442, // 480: harness.agent.v1.AgentService.ListSlashCommands:output_type -> harness.agent.v1.ListSlashCommandsResponse
-	443, // 481: harness.agent.v1.AgentService.ListSessionTools:output_type -> harness.agent.v1.ListSessionToolsResponse
-	444, // 482: harness.agent.v1.AgentService.GetDiagnostics:output_type -> harness.agent.v1.GetDiagnosticsResponse
-	445, // 483: harness.agent.v1.AgentService.ListSchedules:output_type -> harness.agent.v1.ListSchedulesResponse
-	446, // 484: harness.agent.v1.AgentService.CreateSchedule:output_type -> harness.agent.v1.CreateScheduleResponse
-	447, // 485: harness.agent.v1.AgentService.UpdateSchedule:output_type -> harness.agent.v1.UpdateScheduleResponse
-	448, // 486: harness.agent.v1.AgentService.DeleteSchedule:output_type -> harness.agent.v1.DeleteScheduleResponse
-	449, // 487: harness.agent.v1.AgentService.SetSchedulePaused:output_type -> harness.agent.v1.SetSchedulePausedResponse
-	450, // 488: harness.agent.v1.AgentService.RunScheduleNow:output_type -> harness.agent.v1.RunScheduleNowResponse
-	451, // 489: harness.agent.v1.AgentService.ListScheduleRuns:output_type -> harness.agent.v1.ListScheduleRunsResponse
-	452, // 490: harness.agent.v1.AgentService.TrustSchedule:output_type -> harness.agent.v1.TrustScheduleResponse
-	453, // 491: harness.agent.v1.AgentService.RotateScheduleWebhook:output_type -> harness.agent.v1.RotateScheduleWebhookResponse
-	454, // 492: harness.agent.v1.AgentService.ListInbox:output_type -> harness.agent.v1.ListInboxResponse
-	455, // 493: harness.agent.v1.AgentService.WatchInbox:output_type -> harness.agent.v1.WatchInboxResponse
-	456, // 494: harness.agent.v1.AgentService.MarkInboxRead:output_type -> harness.agent.v1.MarkInboxReadResponse
-	457, // 495: harness.agent.v1.AgentService.CreateProjectRun:output_type -> harness.agent.v1.CreateProjectRunResponse
-	458, // 496: harness.agent.v1.AgentService.ListProjectRuns:output_type -> harness.agent.v1.ListProjectRunsResponse
-	459, // 497: harness.agent.v1.AgentService.GetProjectRun:output_type -> harness.agent.v1.GetProjectRunResponse
-	460, // 498: harness.agent.v1.AgentService.ControlProjectRun:output_type -> harness.agent.v1.ControlProjectRunResponse
-	461, // 499: harness.agent.v1.AgentService.DeleteProjectRun:output_type -> harness.agent.v1.DeleteProjectRunResponse
-	462, // 500: harness.agent.v1.AgentService.GetChatGptSubscription:output_type -> harness.agent.v1.GetChatGptSubscriptionResponse
-	463, // 501: harness.agent.v1.AgentService.ConnectChatGpt:output_type -> harness.agent.v1.ConnectChatGptResponse
-	464, // 502: harness.agent.v1.AgentService.DisconnectChatGpt:output_type -> harness.agent.v1.DisconnectChatGptResponse
-	465, // 503: harness.agent.v1.AgentService.ListSubscriptions:output_type -> harness.agent.v1.ListSubscriptionsResponse
-	466, // 504: harness.agent.v1.AgentService.ConnectSubscription:output_type -> harness.agent.v1.ConnectSubscriptionResponse
-	467, // 505: harness.agent.v1.AgentService.DisconnectSubscription:output_type -> harness.agent.v1.DisconnectSubscriptionResponse
-	159, // 506: harness.agent.v1.AgentService.PreviewLink:output_type -> harness.agent.v1.PreviewLinkResponse
-	330, // [330:507] is the sub-list for method output_type
-	153, // [153:330] is the sub-list for method input_type
-	153, // [153:153] is the sub-list for extension type_name
-	153, // [153:153] is the sub-list for extension extendee
-	0,   // [0:153] is the sub-list for field type_name
+	2,   // 6: harness.agent.v1.SessionInfo.status:type_name -> harness.agent.v1.SessionStatus
+	27,  // 7: harness.agent.v1.SessionInfo.diff_stats:type_name -> harness.agent.v1.DiffStats
+	28,  // 8: harness.agent.v1.SessionInfo.pull_request:type_name -> harness.agent.v1.PullRequest
+	26,  // 9: harness.agent.v1.SessionInfo.worktree:type_name -> harness.agent.v1.Worktree
+	180, // 10: harness.agent.v1.SessionInfo.unsupported_features:type_name -> harness.agent.v1.SessionFeature
+	181, // 11: harness.agent.v1.SessionInfo.acp:type_name -> harness.agent.v1.AcpSessionState
+	88,  // 12: harness.agent.v1.SessionInfo.usage_limit:type_name -> harness.agent.v1.UsageLimit
+	50,  // 13: harness.agent.v1.SessionInfo.moved:type_name -> harness.agent.v1.SessionMoved
+	58,  // 14: harness.agent.v1.SessionInfo.attempt:type_name -> harness.agent.v1.SessionAttempt
+	1,   // 15: harness.agent.v1.SessionInfo.cloud_environment:type_name -> harness.agent.v1.CloudEnvironmentState
+	6,   // 16: harness.agent.v1.PullRequest.state:type_name -> harness.agent.v1.PullRequest.State
+	0,   // 17: harness.agent.v1.CreateSessionRequest.permission_mode:type_name -> harness.agent.v1.PermissionMode
+	179, // 18: harness.agent.v1.CreateSessionRequest.effort:type_name -> harness.llm.v1.Effort
+	30,  // 19: harness.agent.v1.CreateSessionRequest.worktree:type_name -> harness.agent.v1.WorktreeOptions
+	33,  // 20: harness.agent.v1.ListRecentFoldersResponse.folders:type_name -> harness.agent.v1.RecentFolder
+	36,  // 21: harness.agent.v1.ListDirectoryResponse.entries:type_name -> harness.agent.v1.DirectoryEntry
+	39,  // 22: harness.agent.v1.ListBranchesResponse.branches:type_name -> harness.agent.v1.Branch
+	25,  // 23: harness.agent.v1.CreateSessionResponse.session:type_name -> harness.agent.v1.SessionInfo
+	25,  // 24: harness.agent.v1.ListSessionsResponse.sessions:type_name -> harness.agent.v1.SessionInfo
+	25,  // 25: harness.agent.v1.UpdateSessionResponse.session:type_name -> harness.agent.v1.SessionInfo
+	49,  // 26: harness.agent.v1.SubscribeResponse.event:type_name -> harness.agent.v1.SessionEvent
+	25,  // 27: harness.agent.v1.SubscribeResponse.session:type_name -> harness.agent.v1.SessionInfo
+	25,  // 28: harness.agent.v1.SessionEvent.session_updated:type_name -> harness.agent.v1.SessionInfo
+	74,  // 29: harness.agent.v1.SessionEvent.user_message:type_name -> harness.agent.v1.UserMessage
+	75,  // 30: harness.agent.v1.SessionEvent.assistant_delta:type_name -> harness.agent.v1.AssistantDelta
+	76,  // 31: harness.agent.v1.SessionEvent.assistant_message:type_name -> harness.agent.v1.AssistantMessage
+	77,  // 32: harness.agent.v1.SessionEvent.tool_call_started:type_name -> harness.agent.v1.ToolCallStarted
+	78,  // 33: harness.agent.v1.SessionEvent.tool_call_finished:type_name -> harness.agent.v1.ToolCallFinished
+	79,  // 34: harness.agent.v1.SessionEvent.permission_request:type_name -> harness.agent.v1.PermissionRequest
+	83,  // 35: harness.agent.v1.SessionEvent.question:type_name -> harness.agent.v1.Question
+	86,  // 36: harness.agent.v1.SessionEvent.queue_changed:type_name -> harness.agent.v1.QueueChanged
+	87,  // 37: harness.agent.v1.SessionEvent.turn_finished:type_name -> harness.agent.v1.TurnFinished
+	89,  // 38: harness.agent.v1.SessionEvent.notice:type_name -> harness.agent.v1.Notice
+	80,  // 39: harness.agent.v1.SessionEvent.permission_resolved:type_name -> harness.agent.v1.PermissionResolved
+	81,  // 40: harness.agent.v1.SessionEvent.question_resolved:type_name -> harness.agent.v1.QuestionResolved
+	82,  // 41: harness.agent.v1.SessionEvent.session_ended:type_name -> harness.agent.v1.SessionEnded
+	60,  // 42: harness.agent.v1.SessionEvent.turn_started:type_name -> harness.agent.v1.TurnStarted
+	61,  // 43: harness.agent.v1.SessionEvent.todos_updated:type_name -> harness.agent.v1.TodosUpdated
+	63,  // 44: harness.agent.v1.SessionEvent.plan_proposed:type_name -> harness.agent.v1.PlanProposed
+	64,  // 45: harness.agent.v1.SessionEvent.plan_resolved:type_name -> harness.agent.v1.PlanResolved
+	65,  // 46: harness.agent.v1.SessionEvent.task_started:type_name -> harness.agent.v1.TaskStarted
+	66,  // 47: harness.agent.v1.SessionEvent.task_output:type_name -> harness.agent.v1.TaskOutput
+	67,  // 48: harness.agent.v1.SessionEvent.task_finished:type_name -> harness.agent.v1.TaskFinished
+	69,  // 49: harness.agent.v1.SessionEvent.checkpoint_created:type_name -> harness.agent.v1.CheckpointCreated
+	70,  // 50: harness.agent.v1.SessionEvent.rewound:type_name -> harness.agent.v1.Rewound
+	71,  // 51: harness.agent.v1.SessionEvent.compacted:type_name -> harness.agent.v1.Compacted
+	72,  // 52: harness.agent.v1.SessionEvent.permission_mode_changed:type_name -> harness.agent.v1.PermissionModeChanged
+	73,  // 53: harness.agent.v1.SessionEvent.show_requested:type_name -> harness.agent.v1.ShowRequested
+	88,  // 54: harness.agent.v1.SessionEvent.usage_limit:type_name -> harness.agent.v1.UsageLimit
+	182, // 55: harness.agent.v1.SessionEvent.user_shell_started:type_name -> harness.agent.v1.UserShellStarted
+	183, // 56: harness.agent.v1.SessionEvent.user_shell_output:type_name -> harness.agent.v1.UserShellOutput
+	184, // 57: harness.agent.v1.SessionEvent.user_shell_finished:type_name -> harness.agent.v1.UserShellFinished
+	162, // 58: harness.agent.v1.SessionEvent.tool_title:type_name -> harness.agent.v1.ToolTitle
+	185, // 59: harness.agent.v1.SessionEvent.browser_action:type_name -> harness.agent.v1.BrowserAction
+	186, // 60: harness.agent.v1.SessionEvent.subagent_updated:type_name -> harness.agent.v1.SubagentUpdated
+	187, // 61: harness.agent.v1.SessionEvent.session_proposal:type_name -> harness.agent.v1.SessionProposal
+	188, // 62: harness.agent.v1.SessionEvent.user_notification:type_name -> harness.agent.v1.UserNotification
+	189, // 63: harness.agent.v1.SessionEvent.computer_access_requested:type_name -> harness.agent.v1.ComputerAccessRequested
+	190, // 64: harness.agent.v1.SessionEvent.computer_access_resolved:type_name -> harness.agent.v1.ComputerAccessResolved
+	191, // 65: harness.agent.v1.SessionEvent.computer_use_state:type_name -> harness.agent.v1.ComputerUseState
+	192, // 66: harness.agent.v1.SessionEvent.device_settings_changed:type_name -> harness.agent.v1.DeviceSettingsChanged
+	193, // 67: harness.agent.v1.SessionEvent.workflow_updated:type_name -> harness.agent.v1.WorkflowUpdated
+	194, // 68: harness.agent.v1.SessionEvent.hook_run:type_name -> harness.agent.v1.HookRun
+	195, // 69: harness.agent.v1.SessionEvent.mcp_tool_progress:type_name -> harness.agent.v1.McpToolProgress
+	196, // 70: harness.agent.v1.SessionEvent.mcp_list_changed:type_name -> harness.agent.v1.McpListChanged
+	197, // 71: harness.agent.v1.SessionEvent.slash_command_result:type_name -> harness.agent.v1.SlashCommandResult
+	198, // 72: harness.agent.v1.SessionEvent.skill_invoked:type_name -> harness.agent.v1.SkillInvoked
+	199, // 73: harness.agent.v1.SessionEvent.browser_site_requested:type_name -> harness.agent.v1.BrowserSiteRequested
+	200, // 74: harness.agent.v1.SessionEvent.browser_site_resolved:type_name -> harness.agent.v1.BrowserSiteResolved
+	201, // 75: harness.agent.v1.SessionEvent.goal_updated:type_name -> harness.agent.v1.GoalUpdated
+	202, // 76: harness.agent.v1.SessionEvent.task_graph_updated:type_name -> harness.agent.v1.TaskGraphUpdated
+	59,  // 77: harness.agent.v1.SessionEvent.host_work_updated:type_name -> harness.agent.v1.HostWorkUpdated
+	203, // 78: harness.agent.v1.SessionEvent.worktree_setup_updated:type_name -> harness.agent.v1.WorktreeSetupUpdated
+	204, // 79: harness.agent.v1.SessionEvent.vcs_hooks_suggested:type_name -> harness.agent.v1.VcsHooksSuggested
+	205, // 80: harness.agent.v1.SessionEvent.demo_recording_state:type_name -> harness.agent.v1.DemoRecordingState
+	206, // 81: harness.agent.v1.SessionEvent.demo_skill_review_requested:type_name -> harness.agent.v1.DemoSkillReviewRequested
+	207, // 82: harness.agent.v1.SessionEvent.demo_skill_review_resolved:type_name -> harness.agent.v1.DemoSkillReviewResolved
+	208, // 83: harness.agent.v1.SessionEvent.simulator_activity:type_name -> harness.agent.v1.SimulatorActivity
+	50,  // 84: harness.agent.v1.SessionEvent.session_moved:type_name -> harness.agent.v1.SessionMoved
+	57,  // 85: harness.agent.v1.SessionEvent.attempt_checked:type_name -> harness.agent.v1.AttemptCheck
+	209, // 86: harness.agent.v1.SessionEvent.project_run_updated:type_name -> harness.agent.v1.ProjectRunUpdated
+	210, // 87: harness.agent.v1.SessionEvent.editor_review:type_name -> harness.agent.v1.EditorReview
+	52,  // 88: harness.agent.v1.SessionMoveCheck.problems:type_name -> harness.agent.v1.SessionMoveProblem
+	0,   // 89: harness.agent.v1.SessionMoveCheck.permission_mode:type_name -> harness.agent.v1.PermissionMode
+	53,  // 90: harness.agent.v1.CheckSessionMoveResponse.check:type_name -> harness.agent.v1.SessionMoveCheck
+	50,  // 91: harness.agent.v1.MoveSessionResponse.moved:type_name -> harness.agent.v1.SessionMoved
+	62,  // 92: harness.agent.v1.TodosUpdated.todos:type_name -> harness.agent.v1.Todo
+	7,   // 93: harness.agent.v1.Todo.status:type_name -> harness.agent.v1.Todo.Status
+	17,  // 94: harness.agent.v1.PlanResolved.decision:type_name -> harness.agent.v1.RespondToPlanRequest.Decision
+	8,   // 95: harness.agent.v1.TaskFinished.reason:type_name -> harness.agent.v1.TaskFinished.Reason
+	68,  // 96: harness.agent.v1.CheckpointCreated.checkpoint:type_name -> harness.agent.v1.Checkpoint
+	18,  // 97: harness.agent.v1.Rewound.mode:type_name -> harness.agent.v1.RewindRequest.Mode
+	9,   // 98: harness.agent.v1.Compacted.trigger:type_name -> harness.agent.v1.Compacted.Trigger
+	0,   // 99: harness.agent.v1.PermissionModeChanged.mode:type_name -> harness.agent.v1.PermissionMode
+	10,  // 100: harness.agent.v1.ShowRequested.kind:type_name -> harness.agent.v1.ShowRequested.Kind
+	211, // 101: harness.agent.v1.UserMessage.content:type_name -> harness.llm.v1.ContentBlock
+	211, // 102: harness.agent.v1.AssistantMessage.content:type_name -> harness.llm.v1.ContentBlock
+	212, // 103: harness.agent.v1.AssistantMessage.stop_reason:type_name -> harness.llm.v1.StopReason
+	213, // 104: harness.agent.v1.AssistantMessage.usage:type_name -> harness.llm.v1.Usage
+	211, // 105: harness.agent.v1.ToolCallFinished.content:type_name -> harness.llm.v1.ContentBlock
+	163, // 106: harness.agent.v1.ToolCallFinished.background:type_name -> harness.agent.v1.ToolBackground
+	16,  // 107: harness.agent.v1.PermissionResolved.decision:type_name -> harness.agent.v1.RespondToPermissionRequest.Decision
+	3,   // 108: harness.agent.v1.QuestionResolved.outcome:type_name -> harness.agent.v1.QuestionOutcome
+	99,  // 109: harness.agent.v1.QuestionResolved.answers:type_name -> harness.agent.v1.QuestionAnswer
+	84,  // 110: harness.agent.v1.Question.items:type_name -> harness.agent.v1.QuestionItem
+	85,  // 111: harness.agent.v1.QuestionItem.options:type_name -> harness.agent.v1.QuestionOption
+	11,  // 112: harness.agent.v1.QuestionItem.type:type_name -> harness.agent.v1.QuestionItem.Type
+	74,  // 113: harness.agent.v1.QueueChanged.queued:type_name -> harness.agent.v1.UserMessage
+	12,  // 114: harness.agent.v1.TurnFinished.result:type_name -> harness.agent.v1.TurnFinished.Result
+	213, // 115: harness.agent.v1.TurnFinished.usage:type_name -> harness.llm.v1.Usage
+	13,  // 116: harness.agent.v1.UsageLimit.state:type_name -> harness.agent.v1.UsageLimit.State
+	14,  // 117: harness.agent.v1.Notice.level:type_name -> harness.agent.v1.Notice.Level
+	211, // 118: harness.agent.v1.SendUserMessageRequest.content:type_name -> harness.llm.v1.ContentBlock
+	15,  // 119: harness.agent.v1.SendUserMessageRequest.delivery:type_name -> harness.agent.v1.SendUserMessageRequest.Delivery
+	16,  // 120: harness.agent.v1.RespondToPermissionRequest.decision:type_name -> harness.agent.v1.RespondToPermissionRequest.Decision
+	99,  // 121: harness.agent.v1.AnswerQuestionRequest.answers:type_name -> harness.agent.v1.QuestionAnswer
+	3,   // 122: harness.agent.v1.AnswerQuestionRequest.outcome:type_name -> harness.agent.v1.QuestionOutcome
+	179, // 123: harness.agent.v1.SetEffortRequest.effort:type_name -> harness.llm.v1.Effort
+	0,   // 124: harness.agent.v1.SetPermissionModeRequest.mode:type_name -> harness.agent.v1.PermissionMode
+	17,  // 125: harness.agent.v1.RespondToPlanRequest.decision:type_name -> harness.agent.v1.RespondToPlanRequest.Decision
+	68,  // 126: harness.agent.v1.ListCheckpointsResponse.checkpoints:type_name -> harness.agent.v1.Checkpoint
+	18,  // 127: harness.agent.v1.RewindRequest.mode:type_name -> harness.agent.v1.RewindRequest.Mode
+	70,  // 128: harness.agent.v1.RewindResponse.result:type_name -> harness.agent.v1.Rewound
+	123, // 129: harness.agent.v1.GetContextUsageResponse.usage:type_name -> harness.agent.v1.ContextUsage
+	177, // 130: harness.agent.v1.ContextUsage.categories:type_name -> harness.agent.v1.ContextUsage.Entry
+	178, // 131: harness.agent.v1.ContextUsage.mcp_tools:type_name -> harness.agent.v1.ContextUsage.McpTool
+	214, // 132: harness.agent.v1.UserPreferences.sandbox:type_name -> harness.agent.v1.SandboxPreferences
+	215, // 133: harness.agent.v1.UserPreferences.managed_policy:type_name -> harness.agent.v1.ManagedPolicyView
+	125, // 134: harness.agent.v1.UserPreferences.model_tuning:type_name -> harness.agent.v1.ModelTuning
+	129, // 135: harness.agent.v1.UserPreferences.chat_defaults:type_name -> harness.agent.v1.ChatDefaults
+	124, // 136: harness.agent.v1.GetUserPreferencesResponse.preferences:type_name -> harness.agent.v1.UserPreferences
+	214, // 137: harness.agent.v1.UpdateUserPreferencesRequest.sandbox:type_name -> harness.agent.v1.SandboxPreferences
+	126, // 138: harness.agent.v1.UpdateUserPreferencesRequest.skill_switch:type_name -> harness.agent.v1.SkillSwitch
+	125, // 139: harness.agent.v1.UpdateUserPreferencesRequest.model_tuning:type_name -> harness.agent.v1.ModelTuning
+	129, // 140: harness.agent.v1.UpdateUserPreferencesRequest.chat_defaults:type_name -> harness.agent.v1.ChatDefaults
+	124, // 141: harness.agent.v1.UpdateUserPreferencesResponse.preferences:type_name -> harness.agent.v1.UserPreferences
+	8,   // 142: harness.agent.v1.BackgroundTask.finish_reason:type_name -> harness.agent.v1.TaskFinished.Reason
+	132, // 143: harness.agent.v1.ListTasksResponse.tasks:type_name -> harness.agent.v1.BackgroundTask
+	147, // 144: harness.agent.v1.ListOutputStylesResponse.styles:type_name -> harness.agent.v1.OutputStyleInfo
+	149, // 145: harness.agent.v1.Environment.additional_folders:type_name -> harness.agent.v1.EnvironmentFolder
+	151, // 146: harness.agent.v1.EnvironmentErrors.errors:type_name -> harness.agent.v1.EnvironmentError
+	148, // 147: harness.agent.v1.GetEnvironmentResponse.environment:type_name -> harness.agent.v1.Environment
+	148, // 148: harness.agent.v1.UpdateEnvironmentRequest.environment:type_name -> harness.agent.v1.Environment
+	148, // 149: harness.agent.v1.UpdateEnvironmentResponse.environment:type_name -> harness.agent.v1.Environment
+	25,  // 150: harness.agent.v1.SetSessionFolderResponse.session:type_name -> harness.agent.v1.SessionInfo
+	148, // 151: harness.agent.v1.AddSessionDirectoryResponse.environment:type_name -> harness.agent.v1.Environment
+	4,   // 152: harness.agent.v1.ToolBackground.reason:type_name -> harness.agent.v1.BackgroundReason
+	4,   // 153: harness.agent.v1.BackgroundToolCallRequest.reason:type_name -> harness.agent.v1.BackgroundReason
+	25,  // 154: harness.agent.v1.SetSessionRelayResponse.session:type_name -> harness.agent.v1.SessionInfo
+	5,   // 155: harness.agent.v1.Attempt.state:type_name -> harness.agent.v1.AttemptState
+	57,  // 156: harness.agent.v1.Attempt.check:type_name -> harness.agent.v1.AttemptCheck
+	179, // 157: harness.agent.v1.AttemptGroup.effort:type_name -> harness.llm.v1.Effort
+	0,   // 158: harness.agent.v1.AttemptGroup.permission_mode:type_name -> harness.agent.v1.PermissionMode
+	170, // 159: harness.agent.v1.AttemptGroup.attempts:type_name -> harness.agent.v1.Attempt
+	171, // 160: harness.agent.v1.KeepAttemptResponse.group:type_name -> harness.agent.v1.AttemptGroup
+	171, // 161: harness.agent.v1.DiscardAttemptsResponse.group:type_name -> harness.agent.v1.AttemptGroup
+	19,  // 162: harness.agent.v1.ContextUsage.Entry.category:type_name -> harness.agent.v1.ContextUsage.Category
+	22,  // 163: harness.agent.v1.AgentService.Initialize:input_type -> harness.agent.v1.InitializeRequest
+	29,  // 164: harness.agent.v1.AgentService.CreateSession:input_type -> harness.agent.v1.CreateSessionRequest
+	41,  // 165: harness.agent.v1.AgentService.ListSessions:input_type -> harness.agent.v1.ListSessionsRequest
+	43,  // 166: harness.agent.v1.AgentService.UpdateSession:input_type -> harness.agent.v1.UpdateSessionRequest
+	45,  // 167: harness.agent.v1.AgentService.DeleteSession:input_type -> harness.agent.v1.DeleteSessionRequest
+	31,  // 168: harness.agent.v1.AgentService.ListRecentFolders:input_type -> harness.agent.v1.ListRecentFoldersRequest
+	34,  // 169: harness.agent.v1.AgentService.ListDirectory:input_type -> harness.agent.v1.ListDirectoryRequest
+	37,  // 170: harness.agent.v1.AgentService.ListBranches:input_type -> harness.agent.v1.ListBranchesRequest
+	47,  // 171: harness.agent.v1.AgentService.Subscribe:input_type -> harness.agent.v1.SubscribeRequest
+	90,  // 172: harness.agent.v1.AgentService.SendUserMessage:input_type -> harness.agent.v1.SendUserMessageRequest
+	92,  // 173: harness.agent.v1.AgentService.RemoveQueuedMessage:input_type -> harness.agent.v1.RemoveQueuedMessageRequest
+	94,  // 174: harness.agent.v1.AgentService.Interrupt:input_type -> harness.agent.v1.InterruptRequest
+	96,  // 175: harness.agent.v1.AgentService.RespondToPermission:input_type -> harness.agent.v1.RespondToPermissionRequest
+	98,  // 176: harness.agent.v1.AgentService.AnswerQuestion:input_type -> harness.agent.v1.AnswerQuestionRequest
+	101, // 177: harness.agent.v1.AgentService.SetModel:input_type -> harness.agent.v1.SetModelRequest
+	105, // 178: harness.agent.v1.AgentService.SetEffort:input_type -> harness.agent.v1.SetEffortRequest
+	107, // 179: harness.agent.v1.AgentService.SetPermissionMode:input_type -> harness.agent.v1.SetPermissionModeRequest
+	143, // 180: harness.agent.v1.AgentService.SetOutputStyle:input_type -> harness.agent.v1.SetOutputStyleRequest
+	145, // 181: harness.agent.v1.AgentService.ListOutputStyles:input_type -> harness.agent.v1.ListOutputStylesRequest
+	109, // 182: harness.agent.v1.AgentService.SuggestFiles:input_type -> harness.agent.v1.SuggestFilesRequest
+	111, // 183: harness.agent.v1.AgentService.SuggestNextPrompt:input_type -> harness.agent.v1.SuggestNextPromptRequest
+	113, // 184: harness.agent.v1.AgentService.RespondToPlan:input_type -> harness.agent.v1.RespondToPlanRequest
+	115, // 185: harness.agent.v1.AgentService.ListCheckpoints:input_type -> harness.agent.v1.ListCheckpointsRequest
+	117, // 186: harness.agent.v1.AgentService.Rewind:input_type -> harness.agent.v1.RewindRequest
+	119, // 187: harness.agent.v1.AgentService.Compact:input_type -> harness.agent.v1.CompactRequest
+	121, // 188: harness.agent.v1.AgentService.GetContextUsage:input_type -> harness.agent.v1.GetContextUsageRequest
+	127, // 189: harness.agent.v1.AgentService.GetUserPreferences:input_type -> harness.agent.v1.GetUserPreferencesRequest
+	130, // 190: harness.agent.v1.AgentService.UpdateUserPreferences:input_type -> harness.agent.v1.UpdateUserPreferencesRequest
+	216, // 191: harness.agent.v1.AgentService.GetSandboxStatus:input_type -> harness.agent.v1.GetSandboxStatusRequest
+	217, // 192: harness.agent.v1.AgentService.ListHooks:input_type -> harness.agent.v1.ListHooksRequest
+	218, // 193: harness.agent.v1.AgentService.SetHooksTrust:input_type -> harness.agent.v1.SetHooksTrustRequest
+	133, // 194: harness.agent.v1.AgentService.ListTasks:input_type -> harness.agent.v1.ListTasksRequest
+	135, // 195: harness.agent.v1.AgentService.StopTask:input_type -> harness.agent.v1.StopTaskRequest
+	137, // 196: harness.agent.v1.AgentService.CloseSession:input_type -> harness.agent.v1.CloseSessionRequest
+	139, // 197: harness.agent.v1.AgentService.GetWorkspaceTrust:input_type -> harness.agent.v1.GetWorkspaceTrustRequest
+	141, // 198: harness.agent.v1.AgentService.SetWorkspaceTrust:input_type -> harness.agent.v1.SetWorkspaceTrustRequest
+	219, // 199: harness.agent.v1.AgentService.CreateTerminal:input_type -> harness.agent.v1.CreateTerminalRequest
+	220, // 200: harness.agent.v1.AgentService.AttachTerminal:input_type -> harness.agent.v1.AttachTerminalRequest
+	221, // 201: harness.agent.v1.AgentService.ListTerminals:input_type -> harness.agent.v1.ListTerminalsRequest
+	222, // 202: harness.agent.v1.AgentService.KillTerminal:input_type -> harness.agent.v1.KillTerminalRequest
+	223, // 203: harness.agent.v1.AgentService.ResizeTerminal:input_type -> harness.agent.v1.ResizeTerminalRequest
+	152, // 204: harness.agent.v1.AgentService.GetEnvironment:input_type -> harness.agent.v1.GetEnvironmentRequest
+	154, // 205: harness.agent.v1.AgentService.UpdateEnvironment:input_type -> harness.agent.v1.UpdateEnvironmentRequest
+	156, // 206: harness.agent.v1.AgentService.GetFolderInfo:input_type -> harness.agent.v1.GetFolderInfoRequest
+	158, // 207: harness.agent.v1.AgentService.SetSessionFolder:input_type -> harness.agent.v1.SetSessionFolderRequest
+	160, // 208: harness.agent.v1.AgentService.AddSessionDirectory:input_type -> harness.agent.v1.AddSessionDirectoryRequest
+	224, // 209: harness.agent.v1.AgentService.ListFileRoots:input_type -> harness.agent.v1.ListFileRootsRequest
+	225, // 210: harness.agent.v1.AgentService.ListFiles:input_type -> harness.agent.v1.ListFilesRequest
+	226, // 211: harness.agent.v1.AgentService.ReadFile:input_type -> harness.agent.v1.ReadFileRequest
+	227, // 212: harness.agent.v1.AgentService.GetGitStatus:input_type -> harness.agent.v1.GetGitStatusRequest
+	228, // 213: harness.agent.v1.AgentService.RunShellCommand:input_type -> harness.agent.v1.RunShellCommandRequest
+	229, // 214: harness.agent.v1.AgentService.StopShellCommand:input_type -> harness.agent.v1.StopShellCommandRequest
+	230, // 215: harness.agent.v1.AgentService.AnswerWorktreeSetup:input_type -> harness.agent.v1.AnswerWorktreeSetupRequest
+	231, // 216: harness.agent.v1.AgentService.ListSideChats:input_type -> harness.agent.v1.ListSideChatsRequest
+	232, // 217: harness.agent.v1.AgentService.CreateSideChat:input_type -> harness.agent.v1.CreateSideChatRequest
+	233, // 218: harness.agent.v1.AgentService.GetSideChat:input_type -> harness.agent.v1.GetSideChatRequest
+	234, // 219: harness.agent.v1.AgentService.UpdateSideChat:input_type -> harness.agent.v1.UpdateSideChatRequest
+	235, // 220: harness.agent.v1.AgentService.DeleteSideChat:input_type -> harness.agent.v1.DeleteSideChatRequest
+	236, // 221: harness.agent.v1.AgentService.AskSideChat:input_type -> harness.agent.v1.AskSideChatRequest
+	237, // 222: harness.agent.v1.AgentService.StopSideChat:input_type -> harness.agent.v1.StopSideChatRequest
+	238, // 223: harness.agent.v1.AgentService.ListSpeechProviders:input_type -> harness.agent.v1.ListSpeechProvidersRequest
+	239, // 224: harness.agent.v1.AgentService.ListSpeechVoices:input_type -> harness.agent.v1.ListSpeechVoicesRequest
+	240, // 225: harness.agent.v1.AgentService.GetSpeechSettings:input_type -> harness.agent.v1.GetSpeechSettingsRequest
+	241, // 226: harness.agent.v1.AgentService.UpdateSpeechSettings:input_type -> harness.agent.v1.UpdateSpeechSettingsRequest
+	242, // 227: harness.agent.v1.AgentService.TranscribeAudio:input_type -> harness.agent.v1.TranscribeAudioRequest
+	243, // 228: harness.agent.v1.AgentService.SynthesizeSpeech:input_type -> harness.agent.v1.SynthesizeSpeechRequest
+	244, // 229: harness.agent.v1.AgentService.ListLocalSpeechModels:input_type -> harness.agent.v1.ListLocalSpeechModelsRequest
+	245, // 230: harness.agent.v1.AgentService.DownloadSpeechModel:input_type -> harness.agent.v1.DownloadSpeechModelRequest
+	246, // 231: harness.agent.v1.AgentService.DeleteSpeechModel:input_type -> harness.agent.v1.DeleteSpeechModelRequest
+	247, // 232: harness.agent.v1.AgentService.ListLocalProviders:input_type -> harness.agent.v1.ListLocalProvidersRequest
+	248, // 233: harness.agent.v1.AgentService.AddLocalProvider:input_type -> harness.agent.v1.AddLocalProviderRequest
+	249, // 234: harness.agent.v1.AgentService.UpdateLocalProvider:input_type -> harness.agent.v1.UpdateLocalProviderRequest
+	250, // 235: harness.agent.v1.AgentService.RemoveLocalProvider:input_type -> harness.agent.v1.RemoveLocalProviderRequest
+	251, // 236: harness.agent.v1.AgentService.RefreshLocalProviders:input_type -> harness.agent.v1.RefreshLocalProvidersRequest
+	252, // 237: harness.agent.v1.AgentService.PullOllamaModel:input_type -> harness.agent.v1.PullOllamaModelRequest
+	253, // 238: harness.agent.v1.AgentService.DeleteOllamaModel:input_type -> harness.agent.v1.DeleteOllamaModelRequest
+	254, // 239: harness.agent.v1.AgentService.GetProviderLimits:input_type -> harness.agent.v1.GetProviderLimitsRequest
+	164, // 240: harness.agent.v1.AgentService.BackgroundToolCall:input_type -> harness.agent.v1.BackgroundToolCallRequest
+	255, // 241: harness.agent.v1.AgentService.ListAcpAgents:input_type -> harness.agent.v1.ListAcpAgentsRequest
+	256, // 242: harness.agent.v1.AgentService.InstallAcpAgent:input_type -> harness.agent.v1.InstallAcpAgentRequest
+	257, // 243: harness.agent.v1.AgentService.UpdateAcpAgent:input_type -> harness.agent.v1.UpdateAcpAgentRequest
+	258, // 244: harness.agent.v1.AgentService.UninstallAcpAgent:input_type -> harness.agent.v1.UninstallAcpAgentRequest
+	259, // 245: harness.agent.v1.AgentService.AuthenticateAcpAgent:input_type -> harness.agent.v1.AuthenticateAcpAgentRequest
+	260, // 246: harness.agent.v1.AgentService.SetAcpMode:input_type -> harness.agent.v1.SetAcpModeRequest
+	166, // 247: harness.agent.v1.AgentService.SetSessionRelay:input_type -> harness.agent.v1.SetSessionRelayRequest
+	261, // 248: harness.agent.v1.AgentService.GetBrowserAvailability:input_type -> harness.agent.v1.GetBrowserAvailabilityRequest
+	262, // 249: harness.agent.v1.AgentService.InstallBrowser:input_type -> harness.agent.v1.InstallBrowserRequest
+	263, // 250: harness.agent.v1.AgentService.OpenBrowser:input_type -> harness.agent.v1.OpenBrowserRequest
+	264, // 251: harness.agent.v1.AgentService.ListBrowserTabs:input_type -> harness.agent.v1.ListBrowserTabsRequest
+	265, // 252: harness.agent.v1.AgentService.CloseBrowser:input_type -> harness.agent.v1.CloseBrowserRequest
+	266, // 253: harness.agent.v1.AgentService.ClearBrowserData:input_type -> harness.agent.v1.ClearBrowserDataRequest
+	267, // 254: harness.agent.v1.AgentService.CaptureScreenshot:input_type -> harness.agent.v1.CaptureScreenshotRequest
+	103, // 255: harness.agent.v1.AgentService.SetAutoContinue:input_type -> harness.agent.v1.SetAutoContinueRequest
+	268, // 256: harness.agent.v1.AgentService.GetSessionDiff:input_type -> harness.agent.v1.GetSessionDiffRequest
+	51,  // 257: harness.agent.v1.AgentService.CheckSessionMove:input_type -> harness.agent.v1.CheckSessionMoveRequest
+	55,  // 258: harness.agent.v1.AgentService.MoveSession:input_type -> harness.agent.v1.MoveSessionRequest
+	172, // 259: harness.agent.v1.AgentService.WatchAttemptGroup:input_type -> harness.agent.v1.GetAttemptGroupRequest
+	173, // 260: harness.agent.v1.AgentService.KeepAttempt:input_type -> harness.agent.v1.KeepAttemptRequest
+	175, // 261: harness.agent.v1.AgentService.DiscardAttempts:input_type -> harness.agent.v1.DiscardAttemptsRequest
+	269, // 262: harness.agent.v1.AgentService.StopSubagent:input_type -> harness.agent.v1.StopSubagentRequest
+	270, // 263: harness.agent.v1.AgentService.GetSubagentTranscript:input_type -> harness.agent.v1.GetSubagentTranscriptRequest
+	271, // 264: harness.agent.v1.AgentService.ResolveSessionProposal:input_type -> harness.agent.v1.ResolveSessionProposalRequest
+	272, // 265: harness.agent.v1.AgentService.UpdateViewerPresence:input_type -> harness.agent.v1.UpdateViewerPresenceRequest
+	273, // 266: harness.agent.v1.AgentService.ReadSentFile:input_type -> harness.agent.v1.ReadSentFileRequest
+	274, // 267: harness.agent.v1.AgentService.SetPrMonitor:input_type -> harness.agent.v1.SetPrMonitorRequest
+	275, // 268: harness.agent.v1.AgentService.DraftPullRequest:input_type -> harness.agent.v1.DraftPullRequestRequest
+	276, // 269: harness.agent.v1.AgentService.CreatePullRequest:input_type -> harness.agent.v1.CreatePullRequestRequest
+	277, // 270: harness.agent.v1.AgentService.GetVcsStatus:input_type -> harness.agent.v1.GetVcsStatusRequest
+	278, // 271: harness.agent.v1.AgentService.ListPreviewServers:input_type -> harness.agent.v1.ListPreviewServersRequest
+	279, // 272: harness.agent.v1.AgentService.StopPreviewServer:input_type -> harness.agent.v1.StopPreviewServerRequest
+	280, // 273: harness.agent.v1.AgentService.GetPreviewLogs:input_type -> harness.agent.v1.GetPreviewLogsRequest
+	281, // 274: harness.agent.v1.AgentService.GetComputerUseStatus:input_type -> harness.agent.v1.GetComputerUseStatusRequest
+	282, // 275: harness.agent.v1.AgentService.SetComputerUseEnabled:input_type -> harness.agent.v1.SetComputerUseEnabledRequest
+	283, // 276: harness.agent.v1.AgentService.RequestComputerUsePermission:input_type -> harness.agent.v1.RequestComputerUsePermissionRequest
+	284, // 277: harness.agent.v1.AgentService.RespondToComputerAccess:input_type -> harness.agent.v1.RespondToComputerAccessRequest
+	285, // 278: harness.agent.v1.AgentService.StopComputerUse:input_type -> harness.agent.v1.StopComputerUseRequest
+	286, // 279: harness.agent.v1.AgentService.SetComputerUseProfile:input_type -> harness.agent.v1.SetComputerUseProfileRequest
+	287, // 280: harness.agent.v1.AgentService.ListComputerUseApps:input_type -> harness.agent.v1.ListComputerUseAppsRequest
+	288, // 281: harness.agent.v1.AgentService.ListDemoRecordingApps:input_type -> harness.agent.v1.ListDemoRecordingAppsRequest
+	289, // 282: harness.agent.v1.AgentService.StartDemoRecording:input_type -> harness.agent.v1.StartDemoRecordingRequest
+	290, // 283: harness.agent.v1.AgentService.StopDemoRecording:input_type -> harness.agent.v1.StopDemoRecordingRequest
+	291, // 284: harness.agent.v1.AgentService.RespondToDemoSkillReview:input_type -> harness.agent.v1.RespondToDemoSkillReviewRequest
+	292, // 285: harness.agent.v1.AgentService.ListSimulators:input_type -> harness.agent.v1.ListSimulatorsRequest
+	293, // 286: harness.agent.v1.AgentService.BootSimulator:input_type -> harness.agent.v1.BootSimulatorRequest
+	294, // 287: harness.agent.v1.AgentService.ShutdownSimulator:input_type -> harness.agent.v1.ShutdownSimulatorRequest
+	295, // 288: harness.agent.v1.AgentService.WatchSimulator:input_type -> harness.agent.v1.WatchSimulatorRequest
+	296, // 289: harness.agent.v1.AgentService.SimulatorInput:input_type -> harness.agent.v1.SimulatorInputRequest
+	297, // 290: harness.agent.v1.AgentService.RunDoctor:input_type -> harness.agent.v1.RunDoctorRequest
+	298, // 291: harness.agent.v1.AgentService.GetDeviceSettings:input_type -> harness.agent.v1.GetDeviceSettingsRequest
+	299, // 292: harness.agent.v1.AgentService.UpdateDeviceSettings:input_type -> harness.agent.v1.UpdateDeviceSettingsRequest
+	300, // 293: harness.agent.v1.AgentService.SetKeepAwake:input_type -> harness.agent.v1.SetKeepAwakeRequest
+	301, // 294: harness.agent.v1.AgentService.ListDiffBases:input_type -> harness.agent.v1.ListDiffBasesRequest
+	302, // 295: harness.agent.v1.AgentService.GetSessionFileDiff:input_type -> harness.agent.v1.GetSessionFileDiffRequest
+	20,  // 296: harness.agent.v1.AgentService.CreateObjectTicket:input_type -> harness.agent.v1.CreateObjectTicketRequest
+	303, // 297: harness.agent.v1.AgentService.StopWorkflow:input_type -> harness.agent.v1.StopWorkflowRequest
+	304, // 298: harness.agent.v1.AgentService.ScanClaudeImport:input_type -> harness.agent.v1.ScanClaudeImportRequest
+	305, // 299: harness.agent.v1.AgentService.RunClaudeImport:input_type -> harness.agent.v1.RunClaudeImportRequest
+	306, // 300: harness.agent.v1.AgentService.ScanProjectImport:input_type -> harness.agent.v1.ScanProjectImportRequest
+	307, // 301: harness.agent.v1.AgentService.RunProjectImport:input_type -> harness.agent.v1.RunProjectImportRequest
+	308, // 302: harness.agent.v1.AgentService.DismissProjectImport:input_type -> harness.agent.v1.DismissProjectImportRequest
+	309, // 303: harness.agent.v1.AgentService.ListImportSources:input_type -> harness.agent.v1.ListImportSourcesRequest
+	310, // 304: harness.agent.v1.AgentService.ScanImportSource:input_type -> harness.agent.v1.ScanImportSourceRequest
+	311, // 305: harness.agent.v1.AgentService.RunImportSource:input_type -> harness.agent.v1.RunImportSourceRequest
+	312, // 306: harness.agent.v1.AgentService.ListMcpServers:input_type -> harness.agent.v1.ListMcpServersRequest
+	313, // 307: harness.agent.v1.AgentService.InspectMcpServer:input_type -> harness.agent.v1.InspectMcpServerRequest
+	314, // 308: harness.agent.v1.AgentService.CreateMcpServer:input_type -> harness.agent.v1.CreateMcpServerRequest
+	315, // 309: harness.agent.v1.AgentService.UpdateMcpServer:input_type -> harness.agent.v1.UpdateMcpServerRequest
+	316, // 310: harness.agent.v1.AgentService.DeleteMcpServer:input_type -> harness.agent.v1.DeleteMcpServerRequest
+	317, // 311: harness.agent.v1.AgentService.SetMcpServerApproval:input_type -> harness.agent.v1.SetMcpServerApprovalRequest
+	318, // 312: harness.agent.v1.AgentService.SetMcpToolRule:input_type -> harness.agent.v1.SetMcpToolRuleRequest
+	319, // 313: harness.agent.v1.AgentService.ListMcpCommands:input_type -> harness.agent.v1.ListMcpCommandsRequest
+	320, // 314: harness.agent.v1.AgentService.ListMcpResources:input_type -> harness.agent.v1.ListMcpResourcesRequest
+	321, // 315: harness.agent.v1.AgentService.ListSlashCommands:input_type -> harness.agent.v1.ListSlashCommandsRequest
+	322, // 316: harness.agent.v1.AgentService.ListSessionTools:input_type -> harness.agent.v1.ListSessionToolsRequest
+	323, // 317: harness.agent.v1.AgentService.GetDiagnostics:input_type -> harness.agent.v1.GetDiagnosticsRequest
+	324, // 318: harness.agent.v1.AgentService.ListSchedules:input_type -> harness.agent.v1.ListSchedulesRequest
+	325, // 319: harness.agent.v1.AgentService.CreateSchedule:input_type -> harness.agent.v1.CreateScheduleRequest
+	326, // 320: harness.agent.v1.AgentService.UpdateSchedule:input_type -> harness.agent.v1.UpdateScheduleRequest
+	327, // 321: harness.agent.v1.AgentService.DeleteSchedule:input_type -> harness.agent.v1.DeleteScheduleRequest
+	328, // 322: harness.agent.v1.AgentService.SetSchedulePaused:input_type -> harness.agent.v1.SetSchedulePausedRequest
+	329, // 323: harness.agent.v1.AgentService.RunScheduleNow:input_type -> harness.agent.v1.RunScheduleNowRequest
+	330, // 324: harness.agent.v1.AgentService.ListScheduleRuns:input_type -> harness.agent.v1.ListScheduleRunsRequest
+	331, // 325: harness.agent.v1.AgentService.TrustSchedule:input_type -> harness.agent.v1.TrustScheduleRequest
+	332, // 326: harness.agent.v1.AgentService.RotateScheduleWebhook:input_type -> harness.agent.v1.RotateScheduleWebhookRequest
+	333, // 327: harness.agent.v1.AgentService.ListInbox:input_type -> harness.agent.v1.ListInboxRequest
+	334, // 328: harness.agent.v1.AgentService.WatchInbox:input_type -> harness.agent.v1.WatchInboxRequest
+	335, // 329: harness.agent.v1.AgentService.MarkInboxRead:input_type -> harness.agent.v1.MarkInboxReadRequest
+	336, // 330: harness.agent.v1.AgentService.CreateProjectRun:input_type -> harness.agent.v1.CreateProjectRunRequest
+	337, // 331: harness.agent.v1.AgentService.ListProjectRuns:input_type -> harness.agent.v1.ListProjectRunsRequest
+	338, // 332: harness.agent.v1.AgentService.GetProjectRun:input_type -> harness.agent.v1.GetProjectRunRequest
+	339, // 333: harness.agent.v1.AgentService.ControlProjectRun:input_type -> harness.agent.v1.ControlProjectRunRequest
+	340, // 334: harness.agent.v1.AgentService.DeleteProjectRun:input_type -> harness.agent.v1.DeleteProjectRunRequest
+	341, // 335: harness.agent.v1.AgentService.GetChatGptSubscription:input_type -> harness.agent.v1.GetChatGptSubscriptionRequest
+	342, // 336: harness.agent.v1.AgentService.ConnectChatGpt:input_type -> harness.agent.v1.ConnectChatGptRequest
+	343, // 337: harness.agent.v1.AgentService.DisconnectChatGpt:input_type -> harness.agent.v1.DisconnectChatGptRequest
+	344, // 338: harness.agent.v1.AgentService.ListSubscriptions:input_type -> harness.agent.v1.ListSubscriptionsRequest
+	345, // 339: harness.agent.v1.AgentService.ConnectSubscription:input_type -> harness.agent.v1.ConnectSubscriptionRequest
+	346, // 340: harness.agent.v1.AgentService.DisconnectSubscription:input_type -> harness.agent.v1.DisconnectSubscriptionRequest
+	168, // 341: harness.agent.v1.AgentService.PreviewLink:input_type -> harness.agent.v1.PreviewLinkRequest
+	23,  // 342: harness.agent.v1.AgentService.Initialize:output_type -> harness.agent.v1.InitializeResponse
+	40,  // 343: harness.agent.v1.AgentService.CreateSession:output_type -> harness.agent.v1.CreateSessionResponse
+	42,  // 344: harness.agent.v1.AgentService.ListSessions:output_type -> harness.agent.v1.ListSessionsResponse
+	44,  // 345: harness.agent.v1.AgentService.UpdateSession:output_type -> harness.agent.v1.UpdateSessionResponse
+	46,  // 346: harness.agent.v1.AgentService.DeleteSession:output_type -> harness.agent.v1.DeleteSessionResponse
+	32,  // 347: harness.agent.v1.AgentService.ListRecentFolders:output_type -> harness.agent.v1.ListRecentFoldersResponse
+	35,  // 348: harness.agent.v1.AgentService.ListDirectory:output_type -> harness.agent.v1.ListDirectoryResponse
+	38,  // 349: harness.agent.v1.AgentService.ListBranches:output_type -> harness.agent.v1.ListBranchesResponse
+	48,  // 350: harness.agent.v1.AgentService.Subscribe:output_type -> harness.agent.v1.SubscribeResponse
+	91,  // 351: harness.agent.v1.AgentService.SendUserMessage:output_type -> harness.agent.v1.SendUserMessageResponse
+	93,  // 352: harness.agent.v1.AgentService.RemoveQueuedMessage:output_type -> harness.agent.v1.RemoveQueuedMessageResponse
+	95,  // 353: harness.agent.v1.AgentService.Interrupt:output_type -> harness.agent.v1.InterruptResponse
+	97,  // 354: harness.agent.v1.AgentService.RespondToPermission:output_type -> harness.agent.v1.RespondToPermissionResponse
+	100, // 355: harness.agent.v1.AgentService.AnswerQuestion:output_type -> harness.agent.v1.AnswerQuestionResponse
+	102, // 356: harness.agent.v1.AgentService.SetModel:output_type -> harness.agent.v1.SetModelResponse
+	106, // 357: harness.agent.v1.AgentService.SetEffort:output_type -> harness.agent.v1.SetEffortResponse
+	108, // 358: harness.agent.v1.AgentService.SetPermissionMode:output_type -> harness.agent.v1.SetPermissionModeResponse
+	144, // 359: harness.agent.v1.AgentService.SetOutputStyle:output_type -> harness.agent.v1.SetOutputStyleResponse
+	146, // 360: harness.agent.v1.AgentService.ListOutputStyles:output_type -> harness.agent.v1.ListOutputStylesResponse
+	110, // 361: harness.agent.v1.AgentService.SuggestFiles:output_type -> harness.agent.v1.SuggestFilesResponse
+	112, // 362: harness.agent.v1.AgentService.SuggestNextPrompt:output_type -> harness.agent.v1.SuggestNextPromptResponse
+	114, // 363: harness.agent.v1.AgentService.RespondToPlan:output_type -> harness.agent.v1.RespondToPlanResponse
+	116, // 364: harness.agent.v1.AgentService.ListCheckpoints:output_type -> harness.agent.v1.ListCheckpointsResponse
+	118, // 365: harness.agent.v1.AgentService.Rewind:output_type -> harness.agent.v1.RewindResponse
+	120, // 366: harness.agent.v1.AgentService.Compact:output_type -> harness.agent.v1.CompactResponse
+	122, // 367: harness.agent.v1.AgentService.GetContextUsage:output_type -> harness.agent.v1.GetContextUsageResponse
+	128, // 368: harness.agent.v1.AgentService.GetUserPreferences:output_type -> harness.agent.v1.GetUserPreferencesResponse
+	131, // 369: harness.agent.v1.AgentService.UpdateUserPreferences:output_type -> harness.agent.v1.UpdateUserPreferencesResponse
+	347, // 370: harness.agent.v1.AgentService.GetSandboxStatus:output_type -> harness.agent.v1.GetSandboxStatusResponse
+	348, // 371: harness.agent.v1.AgentService.ListHooks:output_type -> harness.agent.v1.ListHooksResponse
+	349, // 372: harness.agent.v1.AgentService.SetHooksTrust:output_type -> harness.agent.v1.SetHooksTrustResponse
+	134, // 373: harness.agent.v1.AgentService.ListTasks:output_type -> harness.agent.v1.ListTasksResponse
+	136, // 374: harness.agent.v1.AgentService.StopTask:output_type -> harness.agent.v1.StopTaskResponse
+	138, // 375: harness.agent.v1.AgentService.CloseSession:output_type -> harness.agent.v1.CloseSessionResponse
+	140, // 376: harness.agent.v1.AgentService.GetWorkspaceTrust:output_type -> harness.agent.v1.GetWorkspaceTrustResponse
+	142, // 377: harness.agent.v1.AgentService.SetWorkspaceTrust:output_type -> harness.agent.v1.SetWorkspaceTrustResponse
+	350, // 378: harness.agent.v1.AgentService.CreateTerminal:output_type -> harness.agent.v1.CreateTerminalResponse
+	351, // 379: harness.agent.v1.AgentService.AttachTerminal:output_type -> harness.agent.v1.AttachTerminalResponse
+	352, // 380: harness.agent.v1.AgentService.ListTerminals:output_type -> harness.agent.v1.ListTerminalsResponse
+	353, // 381: harness.agent.v1.AgentService.KillTerminal:output_type -> harness.agent.v1.KillTerminalResponse
+	354, // 382: harness.agent.v1.AgentService.ResizeTerminal:output_type -> harness.agent.v1.ResizeTerminalResponse
+	153, // 383: harness.agent.v1.AgentService.GetEnvironment:output_type -> harness.agent.v1.GetEnvironmentResponse
+	155, // 384: harness.agent.v1.AgentService.UpdateEnvironment:output_type -> harness.agent.v1.UpdateEnvironmentResponse
+	157, // 385: harness.agent.v1.AgentService.GetFolderInfo:output_type -> harness.agent.v1.GetFolderInfoResponse
+	159, // 386: harness.agent.v1.AgentService.SetSessionFolder:output_type -> harness.agent.v1.SetSessionFolderResponse
+	161, // 387: harness.agent.v1.AgentService.AddSessionDirectory:output_type -> harness.agent.v1.AddSessionDirectoryResponse
+	355, // 388: harness.agent.v1.AgentService.ListFileRoots:output_type -> harness.agent.v1.ListFileRootsResponse
+	356, // 389: harness.agent.v1.AgentService.ListFiles:output_type -> harness.agent.v1.ListFilesResponse
+	357, // 390: harness.agent.v1.AgentService.ReadFile:output_type -> harness.agent.v1.ReadFileResponse
+	358, // 391: harness.agent.v1.AgentService.GetGitStatus:output_type -> harness.agent.v1.GetGitStatusResponse
+	359, // 392: harness.agent.v1.AgentService.RunShellCommand:output_type -> harness.agent.v1.RunShellCommandResponse
+	360, // 393: harness.agent.v1.AgentService.StopShellCommand:output_type -> harness.agent.v1.StopShellCommandResponse
+	361, // 394: harness.agent.v1.AgentService.AnswerWorktreeSetup:output_type -> harness.agent.v1.AnswerWorktreeSetupResponse
+	362, // 395: harness.agent.v1.AgentService.ListSideChats:output_type -> harness.agent.v1.ListSideChatsResponse
+	363, // 396: harness.agent.v1.AgentService.CreateSideChat:output_type -> harness.agent.v1.CreateSideChatResponse
+	364, // 397: harness.agent.v1.AgentService.GetSideChat:output_type -> harness.agent.v1.GetSideChatResponse
+	365, // 398: harness.agent.v1.AgentService.UpdateSideChat:output_type -> harness.agent.v1.UpdateSideChatResponse
+	366, // 399: harness.agent.v1.AgentService.DeleteSideChat:output_type -> harness.agent.v1.DeleteSideChatResponse
+	367, // 400: harness.agent.v1.AgentService.AskSideChat:output_type -> harness.agent.v1.AskSideChatResponse
+	368, // 401: harness.agent.v1.AgentService.StopSideChat:output_type -> harness.agent.v1.StopSideChatResponse
+	369, // 402: harness.agent.v1.AgentService.ListSpeechProviders:output_type -> harness.agent.v1.ListSpeechProvidersResponse
+	370, // 403: harness.agent.v1.AgentService.ListSpeechVoices:output_type -> harness.agent.v1.ListSpeechVoicesResponse
+	371, // 404: harness.agent.v1.AgentService.GetSpeechSettings:output_type -> harness.agent.v1.GetSpeechSettingsResponse
+	372, // 405: harness.agent.v1.AgentService.UpdateSpeechSettings:output_type -> harness.agent.v1.UpdateSpeechSettingsResponse
+	373, // 406: harness.agent.v1.AgentService.TranscribeAudio:output_type -> harness.agent.v1.TranscribeAudioResponse
+	374, // 407: harness.agent.v1.AgentService.SynthesizeSpeech:output_type -> harness.agent.v1.SynthesizeSpeechResponse
+	375, // 408: harness.agent.v1.AgentService.ListLocalSpeechModels:output_type -> harness.agent.v1.ListLocalSpeechModelsResponse
+	376, // 409: harness.agent.v1.AgentService.DownloadSpeechModel:output_type -> harness.agent.v1.DownloadSpeechModelResponse
+	377, // 410: harness.agent.v1.AgentService.DeleteSpeechModel:output_type -> harness.agent.v1.DeleteSpeechModelResponse
+	378, // 411: harness.agent.v1.AgentService.ListLocalProviders:output_type -> harness.agent.v1.ListLocalProvidersResponse
+	379, // 412: harness.agent.v1.AgentService.AddLocalProvider:output_type -> harness.agent.v1.AddLocalProviderResponse
+	380, // 413: harness.agent.v1.AgentService.UpdateLocalProvider:output_type -> harness.agent.v1.UpdateLocalProviderResponse
+	381, // 414: harness.agent.v1.AgentService.RemoveLocalProvider:output_type -> harness.agent.v1.RemoveLocalProviderResponse
+	382, // 415: harness.agent.v1.AgentService.RefreshLocalProviders:output_type -> harness.agent.v1.RefreshLocalProvidersResponse
+	383, // 416: harness.agent.v1.AgentService.PullOllamaModel:output_type -> harness.agent.v1.PullOllamaModelResponse
+	384, // 417: harness.agent.v1.AgentService.DeleteOllamaModel:output_type -> harness.agent.v1.DeleteOllamaModelResponse
+	385, // 418: harness.agent.v1.AgentService.GetProviderLimits:output_type -> harness.agent.v1.GetProviderLimitsResponse
+	165, // 419: harness.agent.v1.AgentService.BackgroundToolCall:output_type -> harness.agent.v1.BackgroundToolCallResponse
+	386, // 420: harness.agent.v1.AgentService.ListAcpAgents:output_type -> harness.agent.v1.ListAcpAgentsResponse
+	387, // 421: harness.agent.v1.AgentService.InstallAcpAgent:output_type -> harness.agent.v1.InstallAcpAgentResponse
+	388, // 422: harness.agent.v1.AgentService.UpdateAcpAgent:output_type -> harness.agent.v1.UpdateAcpAgentResponse
+	389, // 423: harness.agent.v1.AgentService.UninstallAcpAgent:output_type -> harness.agent.v1.UninstallAcpAgentResponse
+	390, // 424: harness.agent.v1.AgentService.AuthenticateAcpAgent:output_type -> harness.agent.v1.AuthenticateAcpAgentResponse
+	391, // 425: harness.agent.v1.AgentService.SetAcpMode:output_type -> harness.agent.v1.SetAcpModeResponse
+	167, // 426: harness.agent.v1.AgentService.SetSessionRelay:output_type -> harness.agent.v1.SetSessionRelayResponse
+	392, // 427: harness.agent.v1.AgentService.GetBrowserAvailability:output_type -> harness.agent.v1.GetBrowserAvailabilityResponse
+	393, // 428: harness.agent.v1.AgentService.InstallBrowser:output_type -> harness.agent.v1.InstallBrowserResponse
+	394, // 429: harness.agent.v1.AgentService.OpenBrowser:output_type -> harness.agent.v1.OpenBrowserResponse
+	395, // 430: harness.agent.v1.AgentService.ListBrowserTabs:output_type -> harness.agent.v1.ListBrowserTabsResponse
+	396, // 431: harness.agent.v1.AgentService.CloseBrowser:output_type -> harness.agent.v1.CloseBrowserResponse
+	397, // 432: harness.agent.v1.AgentService.ClearBrowserData:output_type -> harness.agent.v1.ClearBrowserDataResponse
+	398, // 433: harness.agent.v1.AgentService.CaptureScreenshot:output_type -> harness.agent.v1.CaptureScreenshotResponse
+	104, // 434: harness.agent.v1.AgentService.SetAutoContinue:output_type -> harness.agent.v1.SetAutoContinueResponse
+	399, // 435: harness.agent.v1.AgentService.GetSessionDiff:output_type -> harness.agent.v1.GetSessionDiffResponse
+	54,  // 436: harness.agent.v1.AgentService.CheckSessionMove:output_type -> harness.agent.v1.CheckSessionMoveResponse
+	56,  // 437: harness.agent.v1.AgentService.MoveSession:output_type -> harness.agent.v1.MoveSessionResponse
+	171, // 438: harness.agent.v1.AgentService.WatchAttemptGroup:output_type -> harness.agent.v1.AttemptGroup
+	174, // 439: harness.agent.v1.AgentService.KeepAttempt:output_type -> harness.agent.v1.KeepAttemptResponse
+	176, // 440: harness.agent.v1.AgentService.DiscardAttempts:output_type -> harness.agent.v1.DiscardAttemptsResponse
+	400, // 441: harness.agent.v1.AgentService.StopSubagent:output_type -> harness.agent.v1.StopSubagentResponse
+	401, // 442: harness.agent.v1.AgentService.GetSubagentTranscript:output_type -> harness.agent.v1.GetSubagentTranscriptResponse
+	402, // 443: harness.agent.v1.AgentService.ResolveSessionProposal:output_type -> harness.agent.v1.ResolveSessionProposalResponse
+	403, // 444: harness.agent.v1.AgentService.UpdateViewerPresence:output_type -> harness.agent.v1.UpdateViewerPresenceResponse
+	404, // 445: harness.agent.v1.AgentService.ReadSentFile:output_type -> harness.agent.v1.ReadSentFileResponse
+	405, // 446: harness.agent.v1.AgentService.SetPrMonitor:output_type -> harness.agent.v1.SetPrMonitorResponse
+	406, // 447: harness.agent.v1.AgentService.DraftPullRequest:output_type -> harness.agent.v1.DraftPullRequestResponse
+	407, // 448: harness.agent.v1.AgentService.CreatePullRequest:output_type -> harness.agent.v1.CreatePullRequestResponse
+	408, // 449: harness.agent.v1.AgentService.GetVcsStatus:output_type -> harness.agent.v1.GetVcsStatusResponse
+	409, // 450: harness.agent.v1.AgentService.ListPreviewServers:output_type -> harness.agent.v1.ListPreviewServersResponse
+	410, // 451: harness.agent.v1.AgentService.StopPreviewServer:output_type -> harness.agent.v1.StopPreviewServerResponse
+	411, // 452: harness.agent.v1.AgentService.GetPreviewLogs:output_type -> harness.agent.v1.GetPreviewLogsResponse
+	412, // 453: harness.agent.v1.AgentService.GetComputerUseStatus:output_type -> harness.agent.v1.GetComputerUseStatusResponse
+	413, // 454: harness.agent.v1.AgentService.SetComputerUseEnabled:output_type -> harness.agent.v1.SetComputerUseEnabledResponse
+	414, // 455: harness.agent.v1.AgentService.RequestComputerUsePermission:output_type -> harness.agent.v1.RequestComputerUsePermissionResponse
+	415, // 456: harness.agent.v1.AgentService.RespondToComputerAccess:output_type -> harness.agent.v1.RespondToComputerAccessResponse
+	416, // 457: harness.agent.v1.AgentService.StopComputerUse:output_type -> harness.agent.v1.StopComputerUseResponse
+	417, // 458: harness.agent.v1.AgentService.SetComputerUseProfile:output_type -> harness.agent.v1.SetComputerUseProfileResponse
+	418, // 459: harness.agent.v1.AgentService.ListComputerUseApps:output_type -> harness.agent.v1.ListComputerUseAppsResponse
+	419, // 460: harness.agent.v1.AgentService.ListDemoRecordingApps:output_type -> harness.agent.v1.ListDemoRecordingAppsResponse
+	420, // 461: harness.agent.v1.AgentService.StartDemoRecording:output_type -> harness.agent.v1.StartDemoRecordingResponse
+	421, // 462: harness.agent.v1.AgentService.StopDemoRecording:output_type -> harness.agent.v1.StopDemoRecordingResponse
+	422, // 463: harness.agent.v1.AgentService.RespondToDemoSkillReview:output_type -> harness.agent.v1.RespondToDemoSkillReviewResponse
+	423, // 464: harness.agent.v1.AgentService.ListSimulators:output_type -> harness.agent.v1.ListSimulatorsResponse
+	424, // 465: harness.agent.v1.AgentService.BootSimulator:output_type -> harness.agent.v1.BootSimulatorResponse
+	425, // 466: harness.agent.v1.AgentService.ShutdownSimulator:output_type -> harness.agent.v1.ShutdownSimulatorResponse
+	426, // 467: harness.agent.v1.AgentService.WatchSimulator:output_type -> harness.agent.v1.WatchSimulatorResponse
+	427, // 468: harness.agent.v1.AgentService.SimulatorInput:output_type -> harness.agent.v1.SimulatorInputResponse
+	428, // 469: harness.agent.v1.AgentService.RunDoctor:output_type -> harness.agent.v1.RunDoctorResponse
+	429, // 470: harness.agent.v1.AgentService.GetDeviceSettings:output_type -> harness.agent.v1.GetDeviceSettingsResponse
+	430, // 471: harness.agent.v1.AgentService.UpdateDeviceSettings:output_type -> harness.agent.v1.UpdateDeviceSettingsResponse
+	431, // 472: harness.agent.v1.AgentService.SetKeepAwake:output_type -> harness.agent.v1.SetKeepAwakeResponse
+	432, // 473: harness.agent.v1.AgentService.ListDiffBases:output_type -> harness.agent.v1.ListDiffBasesResponse
+	433, // 474: harness.agent.v1.AgentService.GetSessionFileDiff:output_type -> harness.agent.v1.GetSessionFileDiffResponse
+	21,  // 475: harness.agent.v1.AgentService.CreateObjectTicket:output_type -> harness.agent.v1.CreateObjectTicketResponse
+	434, // 476: harness.agent.v1.AgentService.StopWorkflow:output_type -> harness.agent.v1.StopWorkflowResponse
+	435, // 477: harness.agent.v1.AgentService.ScanClaudeImport:output_type -> harness.agent.v1.ScanClaudeImportResponse
+	436, // 478: harness.agent.v1.AgentService.RunClaudeImport:output_type -> harness.agent.v1.RunClaudeImportResponse
+	437, // 479: harness.agent.v1.AgentService.ScanProjectImport:output_type -> harness.agent.v1.ScanProjectImportResponse
+	438, // 480: harness.agent.v1.AgentService.RunProjectImport:output_type -> harness.agent.v1.RunProjectImportResponse
+	439, // 481: harness.agent.v1.AgentService.DismissProjectImport:output_type -> harness.agent.v1.DismissProjectImportResponse
+	440, // 482: harness.agent.v1.AgentService.ListImportSources:output_type -> harness.agent.v1.ListImportSourcesResponse
+	441, // 483: harness.agent.v1.AgentService.ScanImportSource:output_type -> harness.agent.v1.ScanImportSourceResponse
+	442, // 484: harness.agent.v1.AgentService.RunImportSource:output_type -> harness.agent.v1.RunImportSourceResponse
+	443, // 485: harness.agent.v1.AgentService.ListMcpServers:output_type -> harness.agent.v1.ListMcpServersResponse
+	444, // 486: harness.agent.v1.AgentService.InspectMcpServer:output_type -> harness.agent.v1.InspectMcpServerResponse
+	445, // 487: harness.agent.v1.AgentService.CreateMcpServer:output_type -> harness.agent.v1.CreateMcpServerResponse
+	446, // 488: harness.agent.v1.AgentService.UpdateMcpServer:output_type -> harness.agent.v1.UpdateMcpServerResponse
+	447, // 489: harness.agent.v1.AgentService.DeleteMcpServer:output_type -> harness.agent.v1.DeleteMcpServerResponse
+	448, // 490: harness.agent.v1.AgentService.SetMcpServerApproval:output_type -> harness.agent.v1.SetMcpServerApprovalResponse
+	449, // 491: harness.agent.v1.AgentService.SetMcpToolRule:output_type -> harness.agent.v1.SetMcpToolRuleResponse
+	450, // 492: harness.agent.v1.AgentService.ListMcpCommands:output_type -> harness.agent.v1.ListMcpCommandsResponse
+	451, // 493: harness.agent.v1.AgentService.ListMcpResources:output_type -> harness.agent.v1.ListMcpResourcesResponse
+	452, // 494: harness.agent.v1.AgentService.ListSlashCommands:output_type -> harness.agent.v1.ListSlashCommandsResponse
+	453, // 495: harness.agent.v1.AgentService.ListSessionTools:output_type -> harness.agent.v1.ListSessionToolsResponse
+	454, // 496: harness.agent.v1.AgentService.GetDiagnostics:output_type -> harness.agent.v1.GetDiagnosticsResponse
+	455, // 497: harness.agent.v1.AgentService.ListSchedules:output_type -> harness.agent.v1.ListSchedulesResponse
+	456, // 498: harness.agent.v1.AgentService.CreateSchedule:output_type -> harness.agent.v1.CreateScheduleResponse
+	457, // 499: harness.agent.v1.AgentService.UpdateSchedule:output_type -> harness.agent.v1.UpdateScheduleResponse
+	458, // 500: harness.agent.v1.AgentService.DeleteSchedule:output_type -> harness.agent.v1.DeleteScheduleResponse
+	459, // 501: harness.agent.v1.AgentService.SetSchedulePaused:output_type -> harness.agent.v1.SetSchedulePausedResponse
+	460, // 502: harness.agent.v1.AgentService.RunScheduleNow:output_type -> harness.agent.v1.RunScheduleNowResponse
+	461, // 503: harness.agent.v1.AgentService.ListScheduleRuns:output_type -> harness.agent.v1.ListScheduleRunsResponse
+	462, // 504: harness.agent.v1.AgentService.TrustSchedule:output_type -> harness.agent.v1.TrustScheduleResponse
+	463, // 505: harness.agent.v1.AgentService.RotateScheduleWebhook:output_type -> harness.agent.v1.RotateScheduleWebhookResponse
+	464, // 506: harness.agent.v1.AgentService.ListInbox:output_type -> harness.agent.v1.ListInboxResponse
+	465, // 507: harness.agent.v1.AgentService.WatchInbox:output_type -> harness.agent.v1.WatchInboxResponse
+	466, // 508: harness.agent.v1.AgentService.MarkInboxRead:output_type -> harness.agent.v1.MarkInboxReadResponse
+	467, // 509: harness.agent.v1.AgentService.CreateProjectRun:output_type -> harness.agent.v1.CreateProjectRunResponse
+	468, // 510: harness.agent.v1.AgentService.ListProjectRuns:output_type -> harness.agent.v1.ListProjectRunsResponse
+	469, // 511: harness.agent.v1.AgentService.GetProjectRun:output_type -> harness.agent.v1.GetProjectRunResponse
+	470, // 512: harness.agent.v1.AgentService.ControlProjectRun:output_type -> harness.agent.v1.ControlProjectRunResponse
+	471, // 513: harness.agent.v1.AgentService.DeleteProjectRun:output_type -> harness.agent.v1.DeleteProjectRunResponse
+	472, // 514: harness.agent.v1.AgentService.GetChatGptSubscription:output_type -> harness.agent.v1.GetChatGptSubscriptionResponse
+	473, // 515: harness.agent.v1.AgentService.ConnectChatGpt:output_type -> harness.agent.v1.ConnectChatGptResponse
+	474, // 516: harness.agent.v1.AgentService.DisconnectChatGpt:output_type -> harness.agent.v1.DisconnectChatGptResponse
+	475, // 517: harness.agent.v1.AgentService.ListSubscriptions:output_type -> harness.agent.v1.ListSubscriptionsResponse
+	476, // 518: harness.agent.v1.AgentService.ConnectSubscription:output_type -> harness.agent.v1.ConnectSubscriptionResponse
+	477, // 519: harness.agent.v1.AgentService.DisconnectSubscription:output_type -> harness.agent.v1.DisconnectSubscriptionResponse
+	169, // 520: harness.agent.v1.AgentService.PreviewLink:output_type -> harness.agent.v1.PreviewLinkResponse
+	342, // [342:521] is the sub-list for method output_type
+	163, // [163:342] is the sub-list for method input_type
+	163, // [163:163] is the sub-list for extension type_name
+	163, // [163:163] is the sub-list for extension extendee
+	0,   // [0:163] is the sub-list for field type_name
 }
 
 func init() { file_harness_agent_v1_agent_proto_init() }
@@ -14686,29 +15580,31 @@ func file_harness_agent_v1_agent_proto_init() {
 		(*SessionEvent_BrowserSiteResolved)(nil),
 		(*SessionEvent_GoalUpdated)(nil),
 		(*SessionEvent_TaskGraphUpdated)(nil),
+		(*SessionEvent_HostWorkUpdated)(nil),
 		(*SessionEvent_WorktreeSetupUpdated)(nil),
 		(*SessionEvent_VcsHooksSuggested)(nil),
 		(*SessionEvent_DemoRecordingState)(nil),
 		(*SessionEvent_DemoSkillReviewRequested)(nil),
 		(*SessionEvent_DemoSkillReviewResolved)(nil),
 		(*SessionEvent_SimulatorActivity)(nil),
+		(*SessionEvent_SessionMoved)(nil),
 		(*SessionEvent_AttemptChecked)(nil),
 		(*SessionEvent_ProjectRunUpdated)(nil),
 		(*SessionEvent_EditorReview)(nil),
 	}
-	file_harness_agent_v1_agent_proto_msgTypes[47].OneofWrappers = []any{
+	file_harness_agent_v1_agent_proto_msgTypes[55].OneofWrappers = []any{
 		(*AssistantDelta_Text)(nil),
 		(*AssistantDelta_Thinking)(nil),
 		(*AssistantDelta_InputJson)(nil),
 	}
-	file_harness_agent_v1_agent_proto_msgTypes[101].OneofWrappers = []any{}
+	file_harness_agent_v1_agent_proto_msgTypes[110].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_agent_v1_agent_proto_rawDesc), len(file_harness_agent_v1_agent_proto_rawDesc)),
-			NumEnums:      19,
-			NumMessages:   150,
+			NumEnums:      20,
+			NumMessages:   159,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

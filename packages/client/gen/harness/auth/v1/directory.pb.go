@@ -495,9 +495,11 @@ func (x *Group) GetUsage() *GroupUsage {
 }
 
 type GroupUsage struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	HasQuota      bool                   `protobuf:"varint,1,opt,name=has_quota,json=hasQuota,proto3" json:"has_quota,omitempty"`
-	Projects      []*GroupUsageItem      `protobuf:"bytes,2,rep,name=projects,proto3" json:"projects,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	HasQuota bool                   `protobuf:"varint,1,opt,name=has_quota,json=hasQuota,proto3" json:"has_quota,omitempty"`
+	Projects []*GroupUsageItem      `protobuf:"bytes,2,rep,name=projects,proto3" json:"projects,omitempty"`
+	// Deprecated: Marked as deprecated in harness/auth/v1/directory.proto.
+	Hosts         []*GroupUsageItem `protobuf:"bytes,3,rep,name=hosts,proto3" json:"hosts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -542,6 +544,14 @@ func (x *GroupUsage) GetHasQuota() bool {
 func (x *GroupUsage) GetProjects() []*GroupUsageItem {
 	if x != nil {
 		return x.Projects
+	}
+	return nil
+}
+
+// Deprecated: Marked as deprecated in harness/auth/v1/directory.proto.
+func (x *GroupUsage) GetHosts() []*GroupUsageItem {
+	if x != nil {
+		return x.Hosts
 	}
 	return nil
 }
@@ -1553,11 +1563,12 @@ const file_harness_auth_v1_directory_proto_rawDesc = "" +
 	"\x06source\x18\x03 \x01(\tR\x06source\x12\x1d\n" +
 	"\n" +
 	"member_ids\x18\x04 \x03(\tR\tmemberIds\x121\n" +
-	"\x05usage\x18\x05 \x01(\v2\x1b.harness.auth.v1.GroupUsageR\x05usage\"s\n" +
+	"\x05usage\x18\x05 \x01(\v2\x1b.harness.auth.v1.GroupUsageR\x05usage\"\xa1\x01\n" +
 	"\n" +
 	"GroupUsage\x12\x1b\n" +
 	"\thas_quota\x18\x01 \x01(\bR\bhasQuota\x12;\n" +
-	"\bprojects\x18\x02 \x03(\v2\x1f.harness.auth.v1.GroupUsageItemR\bprojectsJ\x04\b\x03\x10\x04R\x05hosts\"4\n" +
+	"\bprojects\x18\x02 \x03(\v2\x1f.harness.auth.v1.GroupUsageItemR\bprojects\x129\n" +
+	"\x05hosts\x18\x03 \x03(\v2\x1f.harness.auth.v1.GroupUsageItemB\x02\x18\x01R\x05hosts\"4\n" +
 	"\x0eGroupUsageItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"\x13\n" +
@@ -1677,45 +1688,46 @@ var file_harness_auth_v1_directory_proto_depIdxs = []int32{
 	30, // 3: harness.auth.v1.GetMyAccessResponse.role:type_name -> harness.auth.v1.User.Role
 	8,  // 4: harness.auth.v1.Group.usage:type_name -> harness.auth.v1.GroupUsage
 	9,  // 5: harness.auth.v1.GroupUsage.projects:type_name -> harness.auth.v1.GroupUsageItem
-	7,  // 6: harness.auth.v1.ListGroupsResponse.groups:type_name -> harness.auth.v1.Group
-	7,  // 7: harness.auth.v1.CreateGroupResponse.group:type_name -> harness.auth.v1.Group
-	7,  // 8: harness.auth.v1.RenameGroupResponse.group:type_name -> harness.auth.v1.Group
-	7,  // 9: harness.auth.v1.SetGroupMembersResponse.group:type_name -> harness.auth.v1.Group
-	31, // 10: harness.auth.v1.ScimSettings.role_mappings:type_name -> harness.auth.v1.GroupRoleMapping
-	21, // 11: harness.auth.v1.GetScimSettingsResponse.settings:type_name -> harness.auth.v1.ScimSettings
-	20, // 12: harness.auth.v1.GetScimSettingsResponse.tokens:type_name -> harness.auth.v1.ScimToken
-	21, // 13: harness.auth.v1.SetScimSettingsRequest.settings:type_name -> harness.auth.v1.ScimSettings
-	21, // 14: harness.auth.v1.SetScimSettingsResponse.settings:type_name -> harness.auth.v1.ScimSettings
-	20, // 15: harness.auth.v1.CreateScimTokenResponse.token:type_name -> harness.auth.v1.ScimToken
-	5,  // 16: harness.auth.v1.DirectoryService.GetMyAccess:input_type -> harness.auth.v1.GetMyAccessRequest
-	0,  // 17: harness.auth.v1.DirectoryService.GetServerBranding:input_type -> harness.auth.v1.GetServerBrandingRequest
-	2,  // 18: harness.auth.v1.DirectoryService.SetServerBranding:input_type -> harness.auth.v1.SetServerBrandingRequest
-	10, // 19: harness.auth.v1.DirectoryService.ListGroups:input_type -> harness.auth.v1.ListGroupsRequest
-	12, // 20: harness.auth.v1.DirectoryService.CreateGroup:input_type -> harness.auth.v1.CreateGroupRequest
-	14, // 21: harness.auth.v1.DirectoryService.RenameGroup:input_type -> harness.auth.v1.RenameGroupRequest
-	16, // 22: harness.auth.v1.DirectoryService.DeleteGroup:input_type -> harness.auth.v1.DeleteGroupRequest
-	18, // 23: harness.auth.v1.DirectoryService.SetGroupMembers:input_type -> harness.auth.v1.SetGroupMembersRequest
-	22, // 24: harness.auth.v1.DirectoryService.GetScimSettings:input_type -> harness.auth.v1.GetScimSettingsRequest
-	24, // 25: harness.auth.v1.DirectoryService.SetScimSettings:input_type -> harness.auth.v1.SetScimSettingsRequest
-	26, // 26: harness.auth.v1.DirectoryService.CreateScimToken:input_type -> harness.auth.v1.CreateScimTokenRequest
-	28, // 27: harness.auth.v1.DirectoryService.RevokeScimToken:input_type -> harness.auth.v1.RevokeScimTokenRequest
-	6,  // 28: harness.auth.v1.DirectoryService.GetMyAccess:output_type -> harness.auth.v1.GetMyAccessResponse
-	1,  // 29: harness.auth.v1.DirectoryService.GetServerBranding:output_type -> harness.auth.v1.GetServerBrandingResponse
-	3,  // 30: harness.auth.v1.DirectoryService.SetServerBranding:output_type -> harness.auth.v1.SetServerBrandingResponse
-	11, // 31: harness.auth.v1.DirectoryService.ListGroups:output_type -> harness.auth.v1.ListGroupsResponse
-	13, // 32: harness.auth.v1.DirectoryService.CreateGroup:output_type -> harness.auth.v1.CreateGroupResponse
-	15, // 33: harness.auth.v1.DirectoryService.RenameGroup:output_type -> harness.auth.v1.RenameGroupResponse
-	17, // 34: harness.auth.v1.DirectoryService.DeleteGroup:output_type -> harness.auth.v1.DeleteGroupResponse
-	19, // 35: harness.auth.v1.DirectoryService.SetGroupMembers:output_type -> harness.auth.v1.SetGroupMembersResponse
-	23, // 36: harness.auth.v1.DirectoryService.GetScimSettings:output_type -> harness.auth.v1.GetScimSettingsResponse
-	25, // 37: harness.auth.v1.DirectoryService.SetScimSettings:output_type -> harness.auth.v1.SetScimSettingsResponse
-	27, // 38: harness.auth.v1.DirectoryService.CreateScimToken:output_type -> harness.auth.v1.CreateScimTokenResponse
-	29, // 39: harness.auth.v1.DirectoryService.RevokeScimToken:output_type -> harness.auth.v1.RevokeScimTokenResponse
-	28, // [28:40] is the sub-list for method output_type
-	16, // [16:28] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	9,  // 6: harness.auth.v1.GroupUsage.hosts:type_name -> harness.auth.v1.GroupUsageItem
+	7,  // 7: harness.auth.v1.ListGroupsResponse.groups:type_name -> harness.auth.v1.Group
+	7,  // 8: harness.auth.v1.CreateGroupResponse.group:type_name -> harness.auth.v1.Group
+	7,  // 9: harness.auth.v1.RenameGroupResponse.group:type_name -> harness.auth.v1.Group
+	7,  // 10: harness.auth.v1.SetGroupMembersResponse.group:type_name -> harness.auth.v1.Group
+	31, // 11: harness.auth.v1.ScimSettings.role_mappings:type_name -> harness.auth.v1.GroupRoleMapping
+	21, // 12: harness.auth.v1.GetScimSettingsResponse.settings:type_name -> harness.auth.v1.ScimSettings
+	20, // 13: harness.auth.v1.GetScimSettingsResponse.tokens:type_name -> harness.auth.v1.ScimToken
+	21, // 14: harness.auth.v1.SetScimSettingsRequest.settings:type_name -> harness.auth.v1.ScimSettings
+	21, // 15: harness.auth.v1.SetScimSettingsResponse.settings:type_name -> harness.auth.v1.ScimSettings
+	20, // 16: harness.auth.v1.CreateScimTokenResponse.token:type_name -> harness.auth.v1.ScimToken
+	5,  // 17: harness.auth.v1.DirectoryService.GetMyAccess:input_type -> harness.auth.v1.GetMyAccessRequest
+	0,  // 18: harness.auth.v1.DirectoryService.GetServerBranding:input_type -> harness.auth.v1.GetServerBrandingRequest
+	2,  // 19: harness.auth.v1.DirectoryService.SetServerBranding:input_type -> harness.auth.v1.SetServerBrandingRequest
+	10, // 20: harness.auth.v1.DirectoryService.ListGroups:input_type -> harness.auth.v1.ListGroupsRequest
+	12, // 21: harness.auth.v1.DirectoryService.CreateGroup:input_type -> harness.auth.v1.CreateGroupRequest
+	14, // 22: harness.auth.v1.DirectoryService.RenameGroup:input_type -> harness.auth.v1.RenameGroupRequest
+	16, // 23: harness.auth.v1.DirectoryService.DeleteGroup:input_type -> harness.auth.v1.DeleteGroupRequest
+	18, // 24: harness.auth.v1.DirectoryService.SetGroupMembers:input_type -> harness.auth.v1.SetGroupMembersRequest
+	22, // 25: harness.auth.v1.DirectoryService.GetScimSettings:input_type -> harness.auth.v1.GetScimSettingsRequest
+	24, // 26: harness.auth.v1.DirectoryService.SetScimSettings:input_type -> harness.auth.v1.SetScimSettingsRequest
+	26, // 27: harness.auth.v1.DirectoryService.CreateScimToken:input_type -> harness.auth.v1.CreateScimTokenRequest
+	28, // 28: harness.auth.v1.DirectoryService.RevokeScimToken:input_type -> harness.auth.v1.RevokeScimTokenRequest
+	6,  // 29: harness.auth.v1.DirectoryService.GetMyAccess:output_type -> harness.auth.v1.GetMyAccessResponse
+	1,  // 30: harness.auth.v1.DirectoryService.GetServerBranding:output_type -> harness.auth.v1.GetServerBrandingResponse
+	3,  // 31: harness.auth.v1.DirectoryService.SetServerBranding:output_type -> harness.auth.v1.SetServerBrandingResponse
+	11, // 32: harness.auth.v1.DirectoryService.ListGroups:output_type -> harness.auth.v1.ListGroupsResponse
+	13, // 33: harness.auth.v1.DirectoryService.CreateGroup:output_type -> harness.auth.v1.CreateGroupResponse
+	15, // 34: harness.auth.v1.DirectoryService.RenameGroup:output_type -> harness.auth.v1.RenameGroupResponse
+	17, // 35: harness.auth.v1.DirectoryService.DeleteGroup:output_type -> harness.auth.v1.DeleteGroupResponse
+	19, // 36: harness.auth.v1.DirectoryService.SetGroupMembers:output_type -> harness.auth.v1.SetGroupMembersResponse
+	23, // 37: harness.auth.v1.DirectoryService.GetScimSettings:output_type -> harness.auth.v1.GetScimSettingsResponse
+	25, // 38: harness.auth.v1.DirectoryService.SetScimSettings:output_type -> harness.auth.v1.SetScimSettingsResponse
+	27, // 39: harness.auth.v1.DirectoryService.CreateScimToken:output_type -> harness.auth.v1.CreateScimTokenResponse
+	29, // 40: harness.auth.v1.DirectoryService.RevokeScimToken:output_type -> harness.auth.v1.RevokeScimTokenResponse
+	29, // [29:41] is the sub-list for method output_type
+	17, // [17:29] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_harness_auth_v1_directory_proto_init() }

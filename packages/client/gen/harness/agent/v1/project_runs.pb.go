@@ -348,9 +348,11 @@ func (x *ProjectUsage) GetCostUsd() float64 {
 type ProjectTarget struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "worktree" (a new git worktree of the coordinator's repository) or "here" (the coordinator's folder).
-	Id        string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Label     string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	Available bool   `protobuf:"varint,4,opt,name=available,proto3" json:"available,omitempty"`
+	Id    string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Label string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	// Deprecated: Marked as deprecated in harness/agent/v1/project_runs.proto.
+	Remote    bool `protobuf:"varint,3,opt,name=remote,proto3" json:"remote,omitempty"`
+	Available bool `protobuf:"varint,4,opt,name=available,proto3" json:"available,omitempty"`
 	// Why it is not available.
 	Reason        string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -401,6 +403,14 @@ func (x *ProjectTarget) GetLabel() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in harness/agent/v1/project_runs.proto.
+func (x *ProjectTarget) GetRemote() bool {
+	if x != nil {
+		return x.Remote
+	}
+	return false
+}
+
 func (x *ProjectTarget) GetAvailable() bool {
 	if x != nil {
 		return x.Available
@@ -428,6 +438,8 @@ type ProjectWorker struct {
 	Target     string `protobuf:"bytes,6,opt,name=target,proto3" json:"target,omitempty"`
 	DeviceId   string `protobuf:"bytes,7,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
 	DeviceName string `protobuf:"bytes,8,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
+	// Deprecated: Marked as deprecated in harness/agent/v1/project_runs.proto.
+	Remote bool `protobuf:"varint,9,opt,name=remote,proto3" json:"remote,omitempty"`
 	// Set for a worker in a worktree.
 	Branch       string `protobuf:"bytes,10,opt,name=branch,proto3" json:"branch,omitempty"`
 	WorktreePath string `protobuf:"bytes,11,opt,name=worktree_path,json=worktreePath,proto3" json:"worktree_path,omitempty"`
@@ -525,6 +537,14 @@ func (x *ProjectWorker) GetDeviceName() string {
 		return x.DeviceName
 	}
 	return ""
+}
+
+// Deprecated: Marked as deprecated in harness/agent/v1/project_runs.proto.
+func (x *ProjectWorker) GetRemote() bool {
+	if x != nil {
+		return x.Remote
+	}
+	return false
 }
 
 func (x *ProjectWorker) GetBranch() string {
@@ -1108,7 +1128,11 @@ type ControlProjectRunRequest struct {
 	Id     string                          `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Action ControlProjectRunRequest_Action `protobuf:"varint,2,opt,name=action,proto3,enum=harness.agent.v1.ControlProjectRunRequest_Action" json:"action,omitempty"`
 	// Replaces the limits (with any action).
-	Limits        *ProjectRunLimits `protobuf:"bytes,3,opt,name=limits,proto3,oneof" json:"limits,omitempty"`
+	Limits *ProjectRunLimits `protobuf:"bytes,3,opt,name=limits,proto3,oneof" json:"limits,omitempty"`
+	// The coordinator session; set for the relay route.
+	//
+	// Deprecated: Marked as deprecated in harness/agent/v1/project_runs.proto.
+	SessionId     string `protobuf:"bytes,4,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1162,6 +1186,14 @@ func (x *ControlProjectRunRequest) GetLimits() *ProjectRunLimits {
 		return x.Limits
 	}
 	return nil
+}
+
+// Deprecated: Marked as deprecated in harness/agent/v1/project_runs.proto.
+func (x *ControlProjectRunRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
 }
 
 type ControlProjectRunResponse struct {
@@ -1302,12 +1334,13 @@ const file_harness_agent_v1_project_runs_proto_rawDesc = "" +
 	"\fProjectUsage\x12!\n" +
 	"\finput_tokens\x18\x01 \x01(\x03R\vinputTokens\x12#\n" +
 	"\routput_tokens\x18\x02 \x01(\x03R\foutputTokens\x12\x19\n" +
-	"\bcost_usd\x18\x03 \x01(\x01R\acostUsd\"y\n" +
+	"\bcost_usd\x18\x03 \x01(\x01R\acostUsd\"\x87\x01\n" +
 	"\rProjectTarget\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05label\x18\x02 \x01(\tR\x05label\x12\x1c\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12\x1a\n" +
+	"\x06remote\x18\x03 \x01(\bB\x02\x18\x01R\x06remote\x12\x1c\n" +
 	"\tavailable\x18\x04 \x01(\bR\tavailable\x12\x16\n" +
-	"\x06reason\x18\x05 \x01(\tR\x06reasonJ\x04\b\x03\x10\x04R\x06remote\"\xda\x03\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\"\xe8\x03\n" +
 	"\rProjectWorker\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x12\n" +
@@ -1318,7 +1351,8 @@ const file_harness_agent_v1_project_runs_proto_rawDesc = "" +
 	"\x06target\x18\x06 \x01(\tR\x06target\x12\x1b\n" +
 	"\tdevice_id\x18\a \x01(\tR\bdeviceId\x12\x1f\n" +
 	"\vdevice_name\x18\b \x01(\tR\n" +
-	"deviceName\x12\x16\n" +
+	"deviceName\x12\x1a\n" +
+	"\x06remote\x18\t \x01(\bB\x02\x18\x01R\x06remote\x12\x16\n" +
 	"\x06branch\x18\n" +
 	" \x01(\tR\x06branch\x12#\n" +
 	"\rworktree_path\x18\v \x01(\tR\fworktreePath\x12\x16\n" +
@@ -1327,8 +1361,7 @@ const file_harness_agent_v1_project_runs_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\x0e \x01(\tR\tstartedAt\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\x0f \x01(\tR\tupdatedAtJ\x04\b\t\x10\n" +
-	"R\x06remote\"\x9e\x05\n" +
+	"updated_at\x18\x0f \x01(\tR\tupdatedAt\"\x9e\x05\n" +
 	"\n" +
 	"ProjectRun\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -1370,19 +1403,20 @@ const file_harness_agent_v1_project_runs_proto_rawDesc = "" +
 	"\x14GetProjectRunRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"G\n" +
 	"\x15GetProjectRunResponse\x12.\n" +
-	"\x03run\x18\x01 \x01(\v2\x1c.harness.agent.v1.ProjectRunR\x03run\"\xc2\x02\n" +
+	"\x03run\x18\x01 \x01(\v2\x1c.harness.agent.v1.ProjectRunR\x03run\"\xd3\x02\n" +
 	"\x18ControlProjectRunRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12I\n" +
 	"\x06action\x18\x02 \x01(\x0e21.harness.agent.v1.ControlProjectRunRequest.ActionR\x06action\x12?\n" +
-	"\x06limits\x18\x03 \x01(\v2\".harness.agent.v1.ProjectRunLimitsH\x00R\x06limits\x88\x01\x01\"m\n" +
+	"\x06limits\x18\x03 \x01(\v2\".harness.agent.v1.ProjectRunLimitsH\x00R\x06limits\x88\x01\x01\x12!\n" +
+	"\n" +
+	"session_id\x18\x04 \x01(\tB\x02\x18\x01R\tsessionId\"m\n" +
 	"\x06Action\x12\x16\n" +
 	"\x12ACTION_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ACTION_SET_LIMITS\x10\x01\x12\x10\n" +
 	"\fACTION_PAUSE\x10\x02\x12\x11\n" +
 	"\rACTION_RESUME\x10\x03\x12\x0f\n" +
 	"\vACTION_STOP\x10\x04B\t\n" +
-	"\a_limitsJ\x04\b\x04\x10\x05R\n" +
-	"session_id\"K\n" +
+	"\a_limits\"K\n" +
 	"\x19ControlProjectRunResponse\x12.\n" +
 	"\x03run\x18\x01 \x01(\v2\x1c.harness.agent.v1.ProjectRunR\x03run\")\n" +
 	"\x17DeleteProjectRunRequest\x12\x0e\n" +
