@@ -184,7 +184,6 @@ await store.load()
       :title="state.removing ? tt('Disconnect') : selected ? '@' + selected.username : tt('Telegram')"
       :back="state.telegram || state.removing"
       :busy="state.busy"
-      :error="state.error"
       @close="methods.close"
       @back="methods.back"
     >
@@ -304,6 +303,14 @@ await store.load()
         </template>
       </div>
       <template #footer>
+        <UiNotice
+          v-if="state.error"
+          variant="error"
+          appearance="outline"
+          class="basis-full"
+        >
+          {{ state.error }}
+        </UiNotice>
         <UiButton
           v-if="selected && !state.removing"
           size="md"
