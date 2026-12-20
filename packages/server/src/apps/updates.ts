@@ -18,7 +18,7 @@ import { protect, render, trySendWidget } from "./render.ts";
 import { createSignInCard } from "./signin.ts";
 import { runTurn, listSkills } from "./runtime.ts";
 import { openThread, recordReply, resolveReply } from "./session.ts";
-import { provisionalTitle, topics } from "./topic.ts";
+import { forkTitle, provisionalTitle, topics } from "./topic.ts";
 import type { Bot, Telegram } from "./telegram.ts";
 
 const queues = new Map<string, { mutex: Mutex; count: number }>();
@@ -153,7 +153,10 @@ const methods = {
       }
       if (cmd === "/rename" && m.message_thread_id && args) {
         await bot.call("editForumTopic", { ...target, name: Array.from(args).slice(0, 128).join("") });
-        if (direct) await topics.disable(app.id, { ...target, message_thread_id: m.message_thread_id });
+        if (direct) {
+          await topics.disable(app.id, { ...target, message_thread_id: m.message_thread_id });
+          await (await openThread(p, link.id, m.chat.id + ":" + m.message_thread_id)).rename(Array.from(args).slice(0, 128).join(""));
+        }
         return await say("✓");
       }
       const topic = (m.guest_query_id ? "guest:" : !direct && cmd === "/ask" ? "private:" : "") + m.chat.id + ":" + (m.message_thread_id ?? 0);
@@ -185,24 +188,18 @@ const methods = {
       if (action === "voice") return await media.speak(p, bot, app.id, target, session.id + ":" + seq, String(history.at(-1)?.content), signal, track(session.id));
       if (cmd === "/new" || cmd === "/fork" || action === "fork") {
         const fork = action === "fork" || cmd === "/fork";
-        const prompt = fork && history.findLast((entry) => entry.role === "user");
-        const name = Array.from(args || (prompt && provisionalTitle(String(prompt.content))) || t(fork ? "fork" : "new")).slice(0, 128).join("");
+        const source = session.title || provisionalTitle(String((await session.read(2))[0]?.content ?? "")) || t("new");
+        const name = fork ? forkTitle(source) : Array.from(args || t("new")).slice(0, 128).join("");
         const created = await bot.call<{ message_thread_id: number }>("createForumTopic", { chat_id: m.chat.id, name });
         const id = created.message_thread_id;
         if (fork) {
-          await session.fork(m.chat.id + ":" + id, action === "fork" ? seq : undefined);
+          const branch = await session.fork(m.chat.id + ":" + id, action === "fork" ? seq : undefined);
+          await branch.rename(name);
         } else if (direct) {
           const next = await openThread(p, link.id, m.chat.id + ":" + id);
           await next.resolveModel((await listModelsForUser(p.user)).slots.main);
-        }
-        if (direct && !args) {
-          const destination = { chat_id: m.chat.id, message_thread_id: id };
-          await topics.enable(app.id, destination);
-          if (fork && history.length) {
-            const { slots } = await listModelsForUser(p.user);
-            const model = slots.title || slots.small || session.row?.chatModel || slots.main;
-            if (model) void topics.finish(bot, app.id, destination, p, model, history, signal);
-          }
+          await next.rename(name);
+          if (!args) await topics.enable(app.id, { chat_id: m.chat.id, message_thread_id: id });
         }
         return await say(name, { inline_keyboard: [[{ text: t("open"), url: "https://t.me/" + app.username + "/" + id }]] });
       }
@@ -243,16 +240,16 @@ const methods = {
       const destination = direct && m.message_thread_id && !session.row?.lastSeq && !action && cmd !== "/compact"
         ? { chat_id: m.chat.id, message_thread_id: m.message_thread_id } : undefined;
       const prompt = cmd === "/image" ? args : text;
-      const naming = destination && await topics.start(bot, app.id, destination, prompt, cancel);
+      const naming = destination && await topics.start(bot, app.id, destination, prompt, cancel, session.rename);
       if (cmd === "/image" && slots.image && args) {
         await media.image(p, bot, target, slots.image, args, cancel, track(session.id));
         if (destination && naming) void topics.finish(bot, app.id, destination, p, slots.title || slots.small || model, [
           { role: "user", content: prompt },
-        ], signal);
+        ], signal, session.rename);
         return;
       }
       const { input, files, transcript } = await media.input(p, bot, batch, cancel);
-      if (destination && naming && !prompt && transcript) await topics.start(bot, app.id, destination, transcript, cancel);
+      if (destination && naming && !prompt && transcript) await topics.start(bot, app.id, destination, transcript, cancel, session.rename);
       text = [text, transcript].filter(Boolean).join("\n") || t("help");
       if (input.some((b) => b.type === "image") && !(await resolveModelForUser(model, p.user)).capabilities.images) {
         const vision = models.find((entry) => (entry.capabilities as { images: boolean }).images);
@@ -325,7 +322,7 @@ const methods = {
       if (destination && naming) {
         void topics.finish(bot, app.id, destination, p, slots.title || slots.small || model, [
           { role: "user", content: text }, { role: "assistant", content: result.answer },
-        ], signal);
+        ], signal, session.rename);
       }
       if (voice && link.voice) await media.speak(p, bot, app.id, target, active.id + ":" + lastSeq, body, cancel, track(active.id));
     } catch (error) {
@@ -355,7 +352,16 @@ export async function receive(app: Connection, bot: Bot, update: Telegram.Update
   if (service?.chat.type === "private" && threadId) {
     const target = { chat_id: service.chat.id, message_thread_id: threadId };
     if (service.forum_topic_created?.is_name_implicit) await topics.enable(app.id, target);
-    if (service.forum_topic_edited?.name && !service.from?.is_bot) await topics.disable(app.id, target);
+    const name = service.forum_topic_edited?.name || service.forum_topic_created?.name;
+    if (name && service.from && !service.from.is_bot) {
+      if (service.forum_topic_edited?.name) await topics.disable(app.id, target);
+      const auth = await identity.resolve(app, String(service.from.id));
+      if (auth) {
+        const thread = await openThread(auth.principal, auth.link.id, service.chat.id + ":" + threadId);
+        if (service.forum_topic_created) await thread.resolveModel((await listModelsForUser(auth.principal.user)).slots.main);
+        await thread.rename(name);
+      }
+    }
   }
   const cb = update.callback_query;
   if (cb) await bot.call("answerCallbackQuery", { callback_query_id: cb.id });

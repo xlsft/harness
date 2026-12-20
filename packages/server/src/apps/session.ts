@@ -6,7 +6,7 @@ import type { Message } from "../gateway/types.ts";
 import { SessionInfoSchema } from "../gen/harness/agent/v1/agent_pb.ts";
 import { decryptSecret, encryptSecret } from "../lib/crypto.ts";
 import type { Principal } from "../services/devices.ts";
-import { appendSessionEvents, deleteSession, getSessionTranscript, upsertSession } from "../services/sessions.ts";
+import { appendSessionEvents, deleteSession, getSessionTranscript, sessionView, upsertSession } from "../services/sessions.ts";
 
 const CHAT_CONTEXT_ENTRIES = 24;
 
@@ -52,6 +52,10 @@ export async function openThread(p: Principal, linkId: string, topic: string) {
   return {
     id,
     row,
+    title: row ? sessionView(row).info.title : "",
+    async rename(title: string) {
+      await upsertSession(p, { info: create(SessionInfoSchema, { id, title }), promptBundleVersion: "" }, ["info.title"], { linkId, topic });
+    },
     async read(end = row?.lastSeq ?? 0): Promise<Message[]> {
       if (!end) return [];
       const { entries } = await getSessionTranscript(p, id, end - CHAT_CONTEXT_ENTRIES, Math.min(end, CHAT_CONTEXT_ENTRIES), "", linkId);
@@ -73,6 +77,7 @@ export async function openThread(p: Principal, linkId: string, topic: string) {
           offset = entries.at(-1)!.seq;
         }
         await branch.settings({ chatModel: row?.chatModel, chatEffort: row?.chatEffort });
+        return branch;
       } catch (error) {
         await branch.reset();
         throw error;

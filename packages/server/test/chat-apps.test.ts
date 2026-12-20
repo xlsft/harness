@@ -7,7 +7,7 @@ import { actions, fitsWidget, render, rich, splitAnswer, trySendWidget } from ".
 import { getBranding } from "../src/services/branding.ts";
 import { ServerBrandingSchema } from "../src/gen/harness/auth/v1/directory_pb.ts";
 import { createSignInCard } from "../src/apps/signin.ts";
-import { provisionalTitle, topics } from "../src/apps/topic.ts";
+import { forkTitle, provisionalTitle, topics } from "../src/apps/topic.ts";
 import { Bot } from "../src/apps/telegram.ts";
 import { receive } from "../src/apps/updates.ts";
 import { openThread, resolveReply } from "../src/apps/session.ts";
@@ -21,6 +21,8 @@ import { adminApi, deviceLogin, startTestServer } from "./helpers/server.ts";
 
 test("provisional Telegram titles use the first line and preserve Unicode at the desktop limit", () => {
   expect(provisionalTitle("  Как дела?  \nЕщё вопрос")).toBe("Как дела?");
+  expect(forkTitle("Проект")).toBe("Проект (fork)");
+  expect(forkTitle("🔥".repeat(150))).toBe("🔥".repeat(121) + " (fork)");
   expect(provisionalTitle("🔥".repeat(81))).toBe("🔥".repeat(80) + "…");
 });
 
@@ -392,6 +394,7 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
     const finishing = topics.finish(bot, app!.id, target, p, "chat", history, signal);
     await receive(app!, bot, { update_id: 6, message: { ...service, forum_topic_edited: { name: "Manual" } } }, signal);
     await finishing;
+    expect((await openThread(p, auth!.link.id, "7:44")).title).toBe("Manual");
     expect(calls).toHaveBeenCalledTimes(before);
     await thread.reset();
     expect(await resolveReply(app!.id, "7", 7, 81)).toBeUndefined();

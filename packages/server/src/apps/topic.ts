@@ -21,6 +21,12 @@ export function provisionalTitle(text: string) {
   return chars.length <= TOPIC_TITLE_LIMIT ? chars.join("") : chars.slice(0, TOPIC_TITLE_LIMIT).join("").trimEnd() + "…";
 }
 
+/** Keep the fork suffix inside Telegram's 128-character topic limit. */
+export function forkTitle(title: string) {
+  const suffix = " (fork)";
+  return Array.from(title.trim()).slice(0, 128 - suffix.length).join("").trimEnd() + suffix;
+}
+
 /** Only Telegram's implicit topics and explicitly unnamed bot-created topics opt in to automatic naming. */
 export const topics = {
   async enable(appId: string, target: Target) {
@@ -31,13 +37,14 @@ export const topics = {
     const rows = await getDb().delete(table).where(eq(table.key, key(appId, target))).returning({ key: table.key });
     return rows.length > 0;
   },
-  async start(bot: Bot, appId: string, target: Target, text: string, signal: AbortSignal) {
+  async start(bot: Bot, appId: string, target: Target, text: string, signal: AbortSignal, rename?: (title: string) => Promise<void>) {
     const pending = await getDb().query.chatReceipt.findFirst({ where: eq(schema.chatReceipt.key, key(appId, target)) });
     if (!pending) return false;
     const name = provisionalTitle(text);
     if (name) {
       try {
         await bot.call("editForumTopic", { ...target, name }, AbortSignal.any([signal, AbortSignal.timeout(2500)]));
+        await rename?.(name);
       } catch {
         // A rejected provisional name must not block the answer or the final title.
         signal.throwIfAborted();
@@ -45,7 +52,7 @@ export const topics = {
     }
     return true;
   },
-  async finish(bot: Bot, appId: string, target: Target, p: Principal, model: string, history: Message[], signal: AbortSignal) {
+  async finish(bot: Bot, appId: string, target: Target, p: Principal, model: string, history: Message[], signal: AbortSignal, rename?: (title: string) => Promise<void>) {
     const cancel = AbortSignal.any([signal, AbortSignal.timeout(TOPIC_TITLE_TIMEOUT)]);
     try {
       const bundle = await getPromptBundle(p.user, model);
@@ -70,6 +77,7 @@ export const topics = {
       // A manual rename during inference revokes the pending edit.
       if (!name || cancel.aborted || !(await topics.disable(appId, target))) return;
       await bot.call("editForumTopic", { ...target, name }, cancel);
+      await rename?.(name);
     } catch {
       if (!signal.aborted) console.warn("[chat apps] Keeping provisional Telegram topic title");
     }
