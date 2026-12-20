@@ -29,6 +29,16 @@ test("chat sessions resume only through their own link and topic, never through 
     expect(branch.row?.lastSeq).toBe(28);
     expect((await branch.read(2))[0]?.content).toBe("confidential");
     expect((await branch.read()).at(-1)?.content).toBe("reply 12");
+    const all = await openThread(p, "link", "2:0");
+    await all.settings({ chatModel: "router" });
+    const next = await openThread(p, "link", "2:45");
+    expect(await next.resolveModel("main")).toBe("router");
+    await all.settings({ chatModel: "second" });
+    expect(await (await openThread(p, "link", "2:45")).resolveModel("main")).toBe("router");
+    expect(await branch.resolveModel("main")).toBe("main");
+    await next.settings({ chatModel: "local" });
+    expect(await (await openThread(p, "link", "2:46")).resolveModel("main")).toBe("second");
+    expect(await (await openThread(p, "link", "2:45")).resolveModel("main")).toBe("local");
     await thread.reset();
     expect((await branch.read()).at(-1)?.content).toBe("reply 12");
     expect(await (await openThread(p, "link", "2:42")).read()).toEqual([]);

@@ -94,6 +94,19 @@ export async function openThread(p: Principal, linkId: string, topic: string) {
         linkId,
       );
     },
+    async resolveModel(main: string | undefined) {
+      if (row?.chatModel) return row.chatModel;
+      // Only a new private topic inherits All. Existing unconfigured topics keep the server default.
+      const chat = topic.match(/^(\d+):[1-9]\d*$/)?.[1];
+      if (!chat || row?.lastSeq) return main;
+      const root = await getDb().query.syncSession.findFirst({
+        columns: { chatModel: true },
+        where: and(eq(s.userId, p.user.id), eq(s.chatLinkId, linkId), eq(s.chatTopic, chat + ":0")),
+      });
+      const model = root?.chatModel || main;
+      if (model) await this.settings({ chatModel: model });
+      return model;
+    },
     async settings(values: { chatModel?: string | null; chatEffort?: string | null; chatSchedule?: string | null; chatNext?: Date | null }) {
       await getDb()
         .update(s)

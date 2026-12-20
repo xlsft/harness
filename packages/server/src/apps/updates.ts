@@ -191,6 +191,9 @@ const methods = {
         const id = created.message_thread_id;
         if (fork) {
           await session.fork(m.chat.id + ":" + id, action === "fork" ? seq : undefined);
+        } else if (direct) {
+          const next = await openThread(p, link.id, m.chat.id + ":" + id);
+          await next.resolveModel((await listModelsForUser(p.user)).slots.main);
         }
         if (direct && !args) {
           const destination = { chat_id: m.chat.id, message_thread_id: id };
@@ -209,7 +212,7 @@ const methods = {
         history = history.slice(0, -2);
       }
       const { slots, models } = await listModelsForUser(p.user);
-      let model = session.row?.chatModel || slots.main;
+      let model = await session.resolveModel(slots.main);
       if (!model) return await say(t("unavailable"));
       if (cmd === "/model" || action === "model") {
         if (action === "model") {
