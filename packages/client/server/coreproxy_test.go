@@ -134,6 +134,7 @@ func TestCoreProxyForwardsAdminAndUsageServices(t *testing.T) {
 
 	for _, p := range []string{
 		"/harness.auth.v1.AdminService/ListUsers",
+		"/harness.apps.v1.ChatAppService/ListApps",
 		"/harness.llm.v1.UsageService/GetMyUsage",
 		"/harness.llm.v1.UsageService/GetUsage",
 		"/harness.auth.v1.AuditService/ListAuditEvents",

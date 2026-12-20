@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/xlsft/harness/packages/client/config"
+	"github.com/xlsft/harness/packages/client/gen/harness/apps/v1/appsv1connect"
 	"github.com/xlsft/harness/packages/client/gen/harness/auth/v1/authv1connect"
 	"github.com/xlsft/harness/packages/client/gen/harness/library/v1/libraryv1connect"
 	"github.com/xlsft/harness/packages/client/gen/harness/llm/v1/llmv1connect"
@@ -46,6 +47,7 @@ type CoreProxy struct {
 
 // coreProxyServices are the server services frontends may reach through the client.
 var coreProxyServices = []string{
+	appsv1connect.ChatAppServiceName,
 	llmv1connect.ProviderServiceName, llmv1connect.UsageServiceName, authv1connect.AdminServiceName, llmv1connect.ProviderLimitsServiceName, llmv1connect.ImageServiceName,
 	authv1connect.AuditServiceName, authv1connect.BillingServiceName, authv1connect.DirectoryServiceName, authv1connect.MfaServiceName,
 	authv1connect.PolicyServiceName, authv1connect.RoleServiceName, authv1connect.SsoServiceName,
