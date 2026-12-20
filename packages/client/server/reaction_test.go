@@ -36,8 +36,11 @@ func TestReactionNotice(t *testing.T) {
 	if err := send(); connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("replacement: %v", err)
 	}
-	h.send(sid, "second")
-	h.until(ch, isTurnFinished)
+	for _, ev := range h.until(ch, isTurnFinished) {
+		if ev.GetUserMessage() != nil {
+			t.Fatal("reaction created a user message")
+		}
+	}
 	if got := allText(rec.last(t)); strings.Count(got, "👍 (thumbs up)") != 1 || strings.Contains(got, "🔥") || strings.Contains(got, "reacted to answer turn") {
 		t.Fatalf("unexpected reminder: %s", got)
 	}

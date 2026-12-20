@@ -13,7 +13,7 @@ import (
 
 var reactionName = regexp.MustCompile("^[a-z ]{1,32}$")
 
-// A reaction travels with the next model request. It never wakes the driver or enters the user queue.
+// Busy turns consume reminders at the next model boundary without scheduling another turn.
 func (ls *liveSession) react(m *agentv1.SendUserMessageRequest) error {
 	seq, emoji, name := m.GetReactionTurn(), m.GetReactionEmoji(), m.GetReactionName()
 	if seq < 1 || len(m.GetContent()) != 0 || !reactionName.MatchString(name) || !validEmoji(emoji) {
@@ -41,9 +41,13 @@ func (ls *liveSession) react(m *agentv1.SendUserMessageRequest) error {
 	if previous != "" {
 		return connect.NewError(connect.CodeAlreadyExists, errors.New("turn already has a reaction"))
 	}
+	busy := ls.driver.Busy()
 	ls.sess.Agent.Remind(agent.ReminderReaction, map[string]string{"emoji": emoji, "name": name})
 	data, _ := json.Marshal(map[string]string{"turn": turn, "emoji": emoji})
 	ls.notice(agentv1.Notice_LEVEL_INFO, "reaction", string(data))
+	if !busy {
+		ls.driver.Wake()
+	}
 	return nil
 }
 

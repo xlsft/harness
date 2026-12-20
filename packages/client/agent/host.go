@@ -412,7 +412,7 @@ func (a *Agent) injectReminders(promptID string) {
 			tmpl, ok = bundle.Reminder(r.id, usagelimit.ReturnedFallback), true
 		}
 		if r.id == ReminderReaction {
-			tmpl, ok = bundle.Reminder(r.id, "<user_reaction>Feedback only. The user reacted with {{emoji}} ({{name}}). Do not reply to the reaction.</user_reaction>"), true
+			tmpl, ok = bundle.Reminder(r.id, "<user_reaction>The user reacted to your answer with {{emoji}} ({{name}}). If idle, respond briefly in the conversation language. Otherwise continue the current task.</user_reaction>"), true
 		}
 		if r.id == ReminderSessionMessage {
 			tmpl, ok = bundle.Reminder(r.id, sessionMessageFallback), true
