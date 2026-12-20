@@ -12,6 +12,11 @@ const connection = useConnectionStore()
 const bases = ref<DiffBases>()
 const state = ref<{ open?: boolean, submenu?: 'ref' | 'commits', filter?: string }>({})
 
+function toggle(menu: 'ref' | 'commits', open: boolean) {
+  if (open) state.value.submenu = menu
+  else if (state.value.submenu === menu) state.value.submenu = undefined
+}
+
 function pickBase(choice: DiffBaseChoice) {
   state.value = {}
   emit('pick', choice)
@@ -86,77 +91,64 @@ watch(() => state.value.open, async (open, _, onCleanup) => {
     </UiMenuItem>
     <template v-if="bases?.inGit">
       <div class="my-1 h-px bg-line-strong" />
-      <UPopover
+      <UiMenu
         :open="state.submenu === 'ref'"
-        :content="{ side: 'right', align: 'start', sideOffset: 4 }"
-        @update:open="state.submenu = $event ? 'ref' : undefined"
+        :label="tt('Compare against')"
+        :submenu="{ value: base.kind === 'ref' ? base.ref : bases.defaultLabel }"
+        size="lg"
+        @update:open="toggle('ref', $event)"
       >
-        <UiMenuItem
-          sub
-          :value="base.kind === 'ref' ? base.ref : bases.defaultLabel"
-        >
-          {{ tt('Compare against') }}
-        </UiMenuItem>
-        <template #content>
-          <div class="flex max-h-[320px] w-[260px] flex-col border border-accented bg-hover text-[12.5px]">
-            <UiInput
-              v-model="state.filter"
-              variant="plain"
-              :aria-label="tt('Filter branches')"
-              :placeholder="tt('Filter branches')"
-              class="border-b border-default px-2"
-            />
-            <div class="min-h-0 flex-1 overflow-y-auto py-1">
-              <Virtualizer
-                v-slot="{ item: b }"
-                :data="branches"
-              >
-                <UiMenuItem
-                  :key="b.name"
-                  role="menuitemradio"
-                  :checked="base.kind === 'ref' && base.ref === b.name"
-                  reserve
-                  @click="pickBase({ kind: 'ref', ref: b.name })"
-                >
-                  {{ b.name }}
-                </UiMenuItem>
-              </Virtualizer>
-            </div>
-          </div>
-        </template>
-      </UPopover>
-      <UPopover
-        :open="state.submenu === 'commits'"
-        :content="{ side: 'right', align: 'start', sideOffset: 4 }"
-        @update:open="state.submenu = $event ? 'commits' : undefined"
-      >
-        <UiMenuItem
-          sub
-          :value="String(bases.commits.length)"
-          :disabled="!bases.commits.length"
-        >
-          {{ tt('Commits') }}
-        </UiMenuItem>
-        <template #content>
-          <div class="h-[320px] max-h-[60vh] w-[340px] overflow-y-auto border border-accented bg-hover py-1 text-[12.5px]">
+        <div class="flex max-h-[min(320px,calc(100dvh-26px))] flex-col">
+          <UiInput
+            v-model="state.filter"
+            variant="plain"
+            :aria-label="tt('Filter branches')"
+            :placeholder="tt('Filter branches')"
+            class="border-b border-default px-2"
+          />
+          <div class="min-h-0 flex-1 overflow-y-auto py-1">
             <Virtualizer
-              v-slot="{ item: c }"
-              :data="bases.commits"
+              v-slot="{ item: b }"
+              :data="branches"
             >
               <UiMenuItem
-                :key="c.sha"
+                :key="b.name"
                 role="menuitemradio"
-                :checked="base.kind === 'commit' && base.sha === c.sha"
-                :value="c.sha.slice(0, 7)"
+                :checked="base.kind === 'ref' && base.ref === b.name"
                 reserve
-                @click="pickBase({ kind: 'commit', sha: c.sha })"
+                @click="pickBase({ kind: 'ref', ref: b.name })"
               >
-                <span class="block max-w-[210px] truncate">{{ c.subject }}</span>
+                {{ b.name }}
               </UiMenuItem>
             </Virtualizer>
           </div>
-        </template>
-      </UPopover>
+        </div>
+      </UiMenu>
+      <UiMenu
+        :open="state.submenu === 'commits'"
+        :label="tt('Commits')"
+        :submenu="{ value: String(bases.commits.length), disabled: !bases.commits.length }"
+        size="xl"
+        @update:open="toggle('commits', $event)"
+      >
+        <div class="h-[320px] max-h-[60dvh] overflow-y-auto">
+          <Virtualizer
+            v-slot="{ item: c }"
+            :data="bases.commits"
+          >
+            <UiMenuItem
+              :key="c.sha"
+              role="menuitemradio"
+              :checked="base.kind === 'commit' && base.sha === c.sha"
+              :value="c.sha.slice(0, 7)"
+              reserve
+              @click="pickBase({ kind: 'commit', sha: c.sha })"
+            >
+              <span class="block max-w-[210px] truncate">{{ c.subject }}</span>
+            </UiMenuItem>
+          </Virtualizer>
+        </div>
+      </UiMenu>
     </template>
   </UiMenu>
 </template>

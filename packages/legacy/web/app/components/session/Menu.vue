@@ -24,34 +24,19 @@ const { commands, openTargets, exportTargets } = useSessionCommands(props, () =>
     :commands="commands"
   >
     <template #leading="{ run }">
-      <UPopover
-        v-if="sub"
-        mode="hover"
-        :open-delay="0"
-        :content="{ side: 'right', align: 'start', sideOffset: 2 }"
+      <UiMenu
+        v-if="sub && openTargets.length"
+        :label="tt('Open in')"
+        :submenu="{ icon: 'external' }"
       >
         <UiMenuItem
-          icon="external"
-          sub
+          v-for="t in openTargets"
+          :key="t.label"
+          @click="run(t.run)"
         >
-          {{ tt('Open in') }}
+          {{ t.label }}
         </UiMenuItem>
-        <template #content>
-          <div
-            role="menu"
-            :aria-label="tt('Open in')"
-            class="min-w-[160px] border border-accented bg-hover py-1 text-[12.5px]"
-          >
-            <UiMenuItem
-              v-for="t in openTargets"
-              :key="t.label"
-              @click="run(t.run)"
-            >
-              {{ t.label }}
-            </UiMenuItem>
-          </div>
-        </template>
-      </UPopover>
+      </UiMenu>
     </template>
     <template #default="{ run }">
       <UiMenuItem

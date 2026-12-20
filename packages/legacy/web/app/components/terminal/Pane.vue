@@ -66,10 +66,6 @@ function clearCurrent() {
 }
 
 const menuOpen = ref<boolean>(props.menu === 'settings')
-const cursorMenu = ref(false)
-watch(menuOpen, (v) => {
-  if (!v) cursorMenu.value = false
-})
 const cursorLabels = computed<Record<CursorStyle, string>>(() => ({
   block: tt('Block'),
   bar: tt('Bar'),
@@ -121,20 +117,10 @@ const tabMenu = useTabMenu(workspaceTabs, closeTab, entry => create(entry.title)
       </UiTabs>
     </template>
     <template #menu>
-      <UiMenuItem
-        :highlight="cursorMenu"
-        :value="cursorLabels[cursorStyle]"
-        :aria-expanded="cursorMenu"
-        sub
-        @click="cursorMenu = !cursorMenu"
-      >
-        {{ tt('Cursor style') }}
-      </UiMenuItem>
-      <div
-        v-if="cursorMenu"
-        role="group"
-        :aria-label="tt('Cursor style')"
-        class="pl-3"
+      <UiMenu
+        :label="tt('Cursor style')"
+        :submenu="{ value: cursorLabels[cursorStyle] }"
+        size="sm"
       >
         <UiMenuItem
           v-for="(label, style) in cursorLabels"
@@ -147,7 +133,7 @@ const tabMenu = useTabMenu(workspaceTabs, closeTab, entry => create(entry.title)
         >
           {{ label }}
         </UiMenuItem>
-      </div>
+      </UiMenu>
       <UiMenuItem
         role="menuitemcheckbox"
         :checked="blink"

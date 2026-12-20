@@ -96,20 +96,13 @@ watch(open, (visible) => {
     <UiMenu
       v-model:open="branchOpen"
       :label="tt('Branch')"
-      side="right"
+      :submenu="{
+        disabled: !worktree || !branches.length,
+        title: worktree ? tt('Branch the worktree starts from') : tt('Turn on Worktree to start from another branch'),
+        icon: 'branch',
+        value: (worktree && baseRef) || current || '—'
+      }"
     >
-      <template #trigger>
-        <UiMenuItem
-          :disabled="!worktree || !branches.length"
-          :title="worktree ? tt('Branch the worktree starts from') : tt('Turn on Worktree to start from another branch')"
-          icon="branch"
-          sub
-          :value="(worktree && baseRef) || current || '—'"
-          value-class="shrink-0 text-[11px] text-muted"
-        >
-          {{ tt('Branch') }}
-        </UiMenuItem>
-      </template>
       <UiMenuItem
         v-for="b in branches"
         :key="b.name"
