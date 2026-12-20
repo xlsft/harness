@@ -104,3 +104,37 @@ it('discards text returned by an already running transcription after unmount', a
   pending.resolve({ text: 'late' })
   expect(await result).toBe('')
 })
+
+it('collects the transcript when browser recognition ends before the stop button is pressed', async () => {
+  speech.getSettings.mockResolvedValue({ stt: { providerId: 'browser' } })
+  speech.listProviders.mockResolvedValue({ providers: [] })
+  const stop = vi.fn()
+  let finish!: () => void
+  vi.stubGlobal('SpeechRecognition', class {
+    onend!: () => void
+    onresult!: (event: { results: { transcript: string }[][] }) => void
+    stop = stop
+    start() {
+      finish = () => {
+        this.onresult({ results: [[{ transcript: 'spoken' }]] })
+        this.onend()
+      }
+    }
+  })
+  let voice!: ReturnType<typeof useDictation>
+  let result: Promise<string> | undefined
+  const wrapper = mount({
+    setup() {
+      voice = useDictation(() => {
+        result = voice.stop(true)
+      })
+      return () => null
+    }
+  })
+  onTestFinished(() => wrapper.unmount())
+  await voice.start()
+  finish()
+  expect(await result).toBe('spoken')
+  expect(stop).not.toHaveBeenCalled()
+  expect(voice.state.value).toBe('idle')
+})

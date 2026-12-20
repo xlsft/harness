@@ -11,7 +11,7 @@ const DICTATION_PREVIEW_WAVE = [4, 8, 14, 10, 18, 22, 16, 9, 6, 12, 20, 24, 18, 
  * @returns Recording controls, elapsed time and waveform for the message box.
  */
 export function useComposerDictation(text: Ref<string>, send: () => void, preview = false) {
-  const dictation = useDictation()
+  const dictation = useDictation(() => methods.stop('insert'))
   const now = useNow()
   const toast = useToast()
   const state = ref<{ previewStart?: number, stopping?: boolean }>({ previewStart: preview ? Date.now() : undefined })
@@ -36,16 +36,21 @@ export function useComposerDictation(text: Ref<string>, send: () => void, previe
       state.value.stopping = true
       try {
         const said = await dictation.stop(action !== 'cancel')
-        if (disposed || !said || action === 'cancel') return
+        if (disposed || action === 'cancel') return
+        if (!said) {
+          toast.add({ title: tt('Could not transcribe'), color: 'error' })
+          return
+        }
         text.value = (text.value ? text.value.replace(/\s*$/, ' ') : '') + said
-        if (action !== 'send') return
-        await nextTick()
-        if (!disposed) send()
       } catch (cause) {
         if (!disposed) toast.add({ title: tt('Could not transcribe'), description: errorText(cause), color: 'error' })
+        return
       } finally {
         state.value.stopping = undefined
       }
+      if (action !== 'send') return
+      await nextTick()
+      if (!disposed) send()
     }
   }
 
