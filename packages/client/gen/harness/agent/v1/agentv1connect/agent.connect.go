@@ -308,6 +308,15 @@ const (
 	// AgentServiceMoveSessionProcedure is the fully-qualified name of the AgentService's MoveSession
 	// RPC.
 	AgentServiceMoveSessionProcedure = "/harness.agent.v1.AgentService/MoveSession"
+	// AgentServiceWatchAttemptGroupProcedure is the fully-qualified name of the AgentService's
+	// WatchAttemptGroup RPC.
+	AgentServiceWatchAttemptGroupProcedure = "/harness.agent.v1.AgentService/WatchAttemptGroup"
+	// AgentServiceKeepAttemptProcedure is the fully-qualified name of the AgentService's KeepAttempt
+	// RPC.
+	AgentServiceKeepAttemptProcedure = "/harness.agent.v1.AgentService/KeepAttempt"
+	// AgentServiceDiscardAttemptsProcedure is the fully-qualified name of the AgentService's
+	// DiscardAttempts RPC.
+	AgentServiceDiscardAttemptsProcedure = "/harness.agent.v1.AgentService/DiscardAttempts"
 	// AgentServiceStopSubagentProcedure is the fully-qualified name of the AgentService's StopSubagent
 	// RPC.
 	AgentServiceStopSubagentProcedure = "/harness.agent.v1.AgentService/StopSubagent"
@@ -524,6 +533,27 @@ const (
 	// AgentServiceDeleteProjectRunProcedure is the fully-qualified name of the AgentService's
 	// DeleteProjectRun RPC.
 	AgentServiceDeleteProjectRunProcedure = "/harness.agent.v1.AgentService/DeleteProjectRun"
+	// AgentServiceGetChatGptSubscriptionProcedure is the fully-qualified name of the AgentService's
+	// GetChatGptSubscription RPC.
+	AgentServiceGetChatGptSubscriptionProcedure = "/harness.agent.v1.AgentService/GetChatGptSubscription"
+	// AgentServiceConnectChatGptProcedure is the fully-qualified name of the AgentService's
+	// ConnectChatGpt RPC.
+	AgentServiceConnectChatGptProcedure = "/harness.agent.v1.AgentService/ConnectChatGpt"
+	// AgentServiceDisconnectChatGptProcedure is the fully-qualified name of the AgentService's
+	// DisconnectChatGpt RPC.
+	AgentServiceDisconnectChatGptProcedure = "/harness.agent.v1.AgentService/DisconnectChatGpt"
+	// AgentServiceListSubscriptionsProcedure is the fully-qualified name of the AgentService's
+	// ListSubscriptions RPC.
+	AgentServiceListSubscriptionsProcedure = "/harness.agent.v1.AgentService/ListSubscriptions"
+	// AgentServiceConnectSubscriptionProcedure is the fully-qualified name of the AgentService's
+	// ConnectSubscription RPC.
+	AgentServiceConnectSubscriptionProcedure = "/harness.agent.v1.AgentService/ConnectSubscription"
+	// AgentServiceDisconnectSubscriptionProcedure is the fully-qualified name of the AgentService's
+	// DisconnectSubscription RPC.
+	AgentServiceDisconnectSubscriptionProcedure = "/harness.agent.v1.AgentService/DisconnectSubscription"
+	// AgentServicePreviewLinkProcedure is the fully-qualified name of the AgentService's PreviewLink
+	// RPC.
+	AgentServicePreviewLinkProcedure = "/harness.agent.v1.AgentService/PreviewLink"
 )
 
 // AgentServiceClient is a client for the harness.agent.v1.AgentService service.
@@ -770,11 +800,16 @@ type AgentServiceClient interface {
 	// What the session changed, measured on disk (session_diff.proto). NOT_FOUND for a closed session,
 	// FAILED_PRECONDITION for a session of another machine.
 	GetSessionDiff(context.Context, *connect.Request[v1.GetSessionDiffRequest]) (*connect.Response[v1.GetSessionDiffResponse], error)
-	// Whether the session can move to the host, and what would go: for the confirmation. Changes nothing.
+	// Kept for v1 clients. Session moves are no longer supported.
+	//
+	// Deprecated: do not use.
 	CheckSessionMove(context.Context, *connect.Request[v1.CheckSessionMoveRequest]) (*connect.Response[v1.CheckSessionMoveResponse], error)
-	// After the user confirmed: pushes the session's work to harness/<session id>, queues it for the host, and makes the session
-	// read-only here. FAILED_PRECONDITION with the reasons when it can't move.
+	// Deprecated: do not use.
 	MoveSession(context.Context, *connect.Request[v1.MoveSessionRequest]) (*connect.Response[v1.MoveSessionResponse], error)
+	// Compare worktrees created by /bestof on this client.
+	WatchAttemptGroup(context.Context, *connect.Request[v1.WatchAttemptGroupRequest]) (*connect.ServerStreamForClient[v1.WatchAttemptGroupResponse], error)
+	KeepAttempt(context.Context, *connect.Request[v1.KeepAttemptRequest]) (*connect.Response[v1.KeepAttemptResponse], error)
+	DiscardAttempts(context.Context, *connect.Request[v1.DiscardAttemptsRequest]) (*connect.Response[v1.DiscardAttemptsResponse], error)
 	// Stops a running or queued subagent of the session, with the agents it started. NOT_FOUND for an unknown agent.
 	// Nothing else from a frontend stops an agent but closing or deleting the session: Interrupt leaves them running.
 	StopSubagent(context.Context, *connect.Request[v1.StopSubagentRequest]) (*connect.Response[v1.StopSubagentResponse], error)
@@ -920,6 +955,14 @@ type AgentServiceClient interface {
 	ControlProjectRun(context.Context, *connect.Request[v1.ControlProjectRunRequest]) (*connect.Response[v1.ControlProjectRunResponse], error)
 	// Forgets a run that ended (its sessions stay).
 	DeleteProjectRun(context.Context, *connect.Request[v1.DeleteProjectRunRequest]) (*connect.Response[v1.DeleteProjectRunResponse], error)
+	GetChatGptSubscription(context.Context, *connect.Request[v1.GetChatGptSubscriptionRequest]) (*connect.Response[v1.GetChatGptSubscriptionResponse], error)
+	ConnectChatGpt(context.Context, *connect.Request[v1.ConnectChatGptRequest]) (*connect.ServerStreamForClient[v1.ConnectChatGptResponse], error)
+	DisconnectChatGpt(context.Context, *connect.Request[v1.DisconnectChatGptRequest]) (*connect.Response[v1.DisconnectChatGptResponse], error)
+	ListSubscriptions(context.Context, *connect.Request[v1.ListSubscriptionsRequest]) (*connect.Response[v1.ListSubscriptionsResponse], error)
+	ConnectSubscription(context.Context, *connect.Request[v1.ConnectSubscriptionRequest]) (*connect.ServerStreamForClient[v1.ConnectSubscriptionResponse], error)
+	DisconnectSubscription(context.Context, *connect.Request[v1.DisconnectSubscriptionRequest]) (*connect.Response[v1.DisconnectSubscriptionResponse], error)
+	// Anonymous, size-limited reads for chat links on the public web.
+	PreviewLink(context.Context, *connect.Request[v1.PreviewLinkRequest]) (*connect.Response[v1.PreviewLinkResponse], error)
 }
 
 // NewAgentServiceClient constructs a client for the harness.agent.v1.AgentService service. By
@@ -1509,6 +1552,24 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("MoveSession")),
 			connect.WithClientOptions(opts...),
 		),
+		watchAttemptGroup: connect.NewClient[v1.WatchAttemptGroupRequest, v1.WatchAttemptGroupResponse](
+			httpClient,
+			baseURL+AgentServiceWatchAttemptGroupProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("WatchAttemptGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		keepAttempt: connect.NewClient[v1.KeepAttemptRequest, v1.KeepAttemptResponse](
+			httpClient,
+			baseURL+AgentServiceKeepAttemptProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("KeepAttempt")),
+			connect.WithClientOptions(opts...),
+		),
+		discardAttempts: connect.NewClient[v1.DiscardAttemptsRequest, v1.DiscardAttemptsResponse](
+			httpClient,
+			baseURL+AgentServiceDiscardAttemptsProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("DiscardAttempts")),
+			connect.WithClientOptions(opts...),
+		),
 		stopSubagent: connect.NewClient[v1.StopSubagentRequest, v1.StopSubagentResponse](
 			httpClient,
 			baseURL+AgentServiceStopSubagentProcedure,
@@ -1947,6 +2008,48 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("DeleteProjectRun")),
 			connect.WithClientOptions(opts...),
 		),
+		getChatGptSubscription: connect.NewClient[v1.GetChatGptSubscriptionRequest, v1.GetChatGptSubscriptionResponse](
+			httpClient,
+			baseURL+AgentServiceGetChatGptSubscriptionProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("GetChatGptSubscription")),
+			connect.WithClientOptions(opts...),
+		),
+		connectChatGpt: connect.NewClient[v1.ConnectChatGptRequest, v1.ConnectChatGptResponse](
+			httpClient,
+			baseURL+AgentServiceConnectChatGptProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("ConnectChatGpt")),
+			connect.WithClientOptions(opts...),
+		),
+		disconnectChatGpt: connect.NewClient[v1.DisconnectChatGptRequest, v1.DisconnectChatGptResponse](
+			httpClient,
+			baseURL+AgentServiceDisconnectChatGptProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("DisconnectChatGpt")),
+			connect.WithClientOptions(opts...),
+		),
+		listSubscriptions: connect.NewClient[v1.ListSubscriptionsRequest, v1.ListSubscriptionsResponse](
+			httpClient,
+			baseURL+AgentServiceListSubscriptionsProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("ListSubscriptions")),
+			connect.WithClientOptions(opts...),
+		),
+		connectSubscription: connect.NewClient[v1.ConnectSubscriptionRequest, v1.ConnectSubscriptionResponse](
+			httpClient,
+			baseURL+AgentServiceConnectSubscriptionProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("ConnectSubscription")),
+			connect.WithClientOptions(opts...),
+		),
+		disconnectSubscription: connect.NewClient[v1.DisconnectSubscriptionRequest, v1.DisconnectSubscriptionResponse](
+			httpClient,
+			baseURL+AgentServiceDisconnectSubscriptionProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("DisconnectSubscription")),
+			connect.WithClientOptions(opts...),
+		),
+		previewLink: connect.NewClient[v1.PreviewLinkRequest, v1.PreviewLinkResponse](
+			httpClient,
+			baseURL+AgentServicePreviewLinkProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("PreviewLink")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -2048,6 +2151,9 @@ type agentServiceClient struct {
 	getSessionDiff               *connect.Client[v1.GetSessionDiffRequest, v1.GetSessionDiffResponse]
 	checkSessionMove             *connect.Client[v1.CheckSessionMoveRequest, v1.CheckSessionMoveResponse]
 	moveSession                  *connect.Client[v1.MoveSessionRequest, v1.MoveSessionResponse]
+	watchAttemptGroup            *connect.Client[v1.WatchAttemptGroupRequest, v1.WatchAttemptGroupResponse]
+	keepAttempt                  *connect.Client[v1.KeepAttemptRequest, v1.KeepAttemptResponse]
+	discardAttempts              *connect.Client[v1.DiscardAttemptsRequest, v1.DiscardAttemptsResponse]
 	stopSubagent                 *connect.Client[v1.StopSubagentRequest, v1.StopSubagentResponse]
 	getSubagentTranscript        *connect.Client[v1.GetSubagentTranscriptRequest, v1.GetSubagentTranscriptResponse]
 	resolveSessionProposal       *connect.Client[v1.ResolveSessionProposalRequest, v1.ResolveSessionProposalResponse]
@@ -2121,6 +2227,13 @@ type agentServiceClient struct {
 	getProjectRun                *connect.Client[v1.GetProjectRunRequest, v1.GetProjectRunResponse]
 	controlProjectRun            *connect.Client[v1.ControlProjectRunRequest, v1.ControlProjectRunResponse]
 	deleteProjectRun             *connect.Client[v1.DeleteProjectRunRequest, v1.DeleteProjectRunResponse]
+	getChatGptSubscription       *connect.Client[v1.GetChatGptSubscriptionRequest, v1.GetChatGptSubscriptionResponse]
+	connectChatGpt               *connect.Client[v1.ConnectChatGptRequest, v1.ConnectChatGptResponse]
+	disconnectChatGpt            *connect.Client[v1.DisconnectChatGptRequest, v1.DisconnectChatGptResponse]
+	listSubscriptions            *connect.Client[v1.ListSubscriptionsRequest, v1.ListSubscriptionsResponse]
+	connectSubscription          *connect.Client[v1.ConnectSubscriptionRequest, v1.ConnectSubscriptionResponse]
+	disconnectSubscription       *connect.Client[v1.DisconnectSubscriptionRequest, v1.DisconnectSubscriptionResponse]
+	previewLink                  *connect.Client[v1.PreviewLinkRequest, v1.PreviewLinkResponse]
 }
 
 // Initialize calls harness.agent.v1.AgentService.Initialize.
@@ -2594,13 +2707,32 @@ func (c *agentServiceClient) GetSessionDiff(ctx context.Context, req *connect.Re
 }
 
 // CheckSessionMove calls harness.agent.v1.AgentService.CheckSessionMove.
+//
+// Deprecated: do not use.
 func (c *agentServiceClient) CheckSessionMove(ctx context.Context, req *connect.Request[v1.CheckSessionMoveRequest]) (*connect.Response[v1.CheckSessionMoveResponse], error) {
 	return c.checkSessionMove.CallUnary(ctx, req)
 }
 
 // MoveSession calls harness.agent.v1.AgentService.MoveSession.
+//
+// Deprecated: do not use.
 func (c *agentServiceClient) MoveSession(ctx context.Context, req *connect.Request[v1.MoveSessionRequest]) (*connect.Response[v1.MoveSessionResponse], error) {
 	return c.moveSession.CallUnary(ctx, req)
+}
+
+// WatchAttemptGroup calls harness.agent.v1.AgentService.WatchAttemptGroup.
+func (c *agentServiceClient) WatchAttemptGroup(ctx context.Context, req *connect.Request[v1.WatchAttemptGroupRequest]) (*connect.ServerStreamForClient[v1.WatchAttemptGroupResponse], error) {
+	return c.watchAttemptGroup.CallServerStream(ctx, req)
+}
+
+// KeepAttempt calls harness.agent.v1.AgentService.KeepAttempt.
+func (c *agentServiceClient) KeepAttempt(ctx context.Context, req *connect.Request[v1.KeepAttemptRequest]) (*connect.Response[v1.KeepAttemptResponse], error) {
+	return c.keepAttempt.CallUnary(ctx, req)
+}
+
+// DiscardAttempts calls harness.agent.v1.AgentService.DiscardAttempts.
+func (c *agentServiceClient) DiscardAttempts(ctx context.Context, req *connect.Request[v1.DiscardAttemptsRequest]) (*connect.Response[v1.DiscardAttemptsResponse], error) {
+	return c.discardAttempts.CallUnary(ctx, req)
 }
 
 // StopSubagent calls harness.agent.v1.AgentService.StopSubagent.
@@ -2968,6 +3100,41 @@ func (c *agentServiceClient) DeleteProjectRun(ctx context.Context, req *connect.
 	return c.deleteProjectRun.CallUnary(ctx, req)
 }
 
+// GetChatGptSubscription calls harness.agent.v1.AgentService.GetChatGptSubscription.
+func (c *agentServiceClient) GetChatGptSubscription(ctx context.Context, req *connect.Request[v1.GetChatGptSubscriptionRequest]) (*connect.Response[v1.GetChatGptSubscriptionResponse], error) {
+	return c.getChatGptSubscription.CallUnary(ctx, req)
+}
+
+// ConnectChatGpt calls harness.agent.v1.AgentService.ConnectChatGpt.
+func (c *agentServiceClient) ConnectChatGpt(ctx context.Context, req *connect.Request[v1.ConnectChatGptRequest]) (*connect.ServerStreamForClient[v1.ConnectChatGptResponse], error) {
+	return c.connectChatGpt.CallServerStream(ctx, req)
+}
+
+// DisconnectChatGpt calls harness.agent.v1.AgentService.DisconnectChatGpt.
+func (c *agentServiceClient) DisconnectChatGpt(ctx context.Context, req *connect.Request[v1.DisconnectChatGptRequest]) (*connect.Response[v1.DisconnectChatGptResponse], error) {
+	return c.disconnectChatGpt.CallUnary(ctx, req)
+}
+
+// ListSubscriptions calls harness.agent.v1.AgentService.ListSubscriptions.
+func (c *agentServiceClient) ListSubscriptions(ctx context.Context, req *connect.Request[v1.ListSubscriptionsRequest]) (*connect.Response[v1.ListSubscriptionsResponse], error) {
+	return c.listSubscriptions.CallUnary(ctx, req)
+}
+
+// ConnectSubscription calls harness.agent.v1.AgentService.ConnectSubscription.
+func (c *agentServiceClient) ConnectSubscription(ctx context.Context, req *connect.Request[v1.ConnectSubscriptionRequest]) (*connect.ServerStreamForClient[v1.ConnectSubscriptionResponse], error) {
+	return c.connectSubscription.CallServerStream(ctx, req)
+}
+
+// DisconnectSubscription calls harness.agent.v1.AgentService.DisconnectSubscription.
+func (c *agentServiceClient) DisconnectSubscription(ctx context.Context, req *connect.Request[v1.DisconnectSubscriptionRequest]) (*connect.Response[v1.DisconnectSubscriptionResponse], error) {
+	return c.disconnectSubscription.CallUnary(ctx, req)
+}
+
+// PreviewLink calls harness.agent.v1.AgentService.PreviewLink.
+func (c *agentServiceClient) PreviewLink(ctx context.Context, req *connect.Request[v1.PreviewLinkRequest]) (*connect.Response[v1.PreviewLinkResponse], error) {
+	return c.previewLink.CallUnary(ctx, req)
+}
+
 // AgentServiceHandler is an implementation of the harness.agent.v1.AgentService service.
 type AgentServiceHandler interface {
 	Initialize(context.Context, *connect.Request[v1.InitializeRequest]) (*connect.Response[v1.InitializeResponse], error)
@@ -3212,11 +3379,16 @@ type AgentServiceHandler interface {
 	// What the session changed, measured on disk (session_diff.proto). NOT_FOUND for a closed session,
 	// FAILED_PRECONDITION for a session of another machine.
 	GetSessionDiff(context.Context, *connect.Request[v1.GetSessionDiffRequest]) (*connect.Response[v1.GetSessionDiffResponse], error)
-	// Whether the session can move to the host, and what would go: for the confirmation. Changes nothing.
+	// Kept for v1 clients. Session moves are no longer supported.
+	//
+	// Deprecated: do not use.
 	CheckSessionMove(context.Context, *connect.Request[v1.CheckSessionMoveRequest]) (*connect.Response[v1.CheckSessionMoveResponse], error)
-	// After the user confirmed: pushes the session's work to harness/<session id>, queues it for the host, and makes the session
-	// read-only here. FAILED_PRECONDITION with the reasons when it can't move.
+	// Deprecated: do not use.
 	MoveSession(context.Context, *connect.Request[v1.MoveSessionRequest]) (*connect.Response[v1.MoveSessionResponse], error)
+	// Compare worktrees created by /bestof on this client.
+	WatchAttemptGroup(context.Context, *connect.Request[v1.WatchAttemptGroupRequest], *connect.ServerStream[v1.WatchAttemptGroupResponse]) error
+	KeepAttempt(context.Context, *connect.Request[v1.KeepAttemptRequest]) (*connect.Response[v1.KeepAttemptResponse], error)
+	DiscardAttempts(context.Context, *connect.Request[v1.DiscardAttemptsRequest]) (*connect.Response[v1.DiscardAttemptsResponse], error)
 	// Stops a running or queued subagent of the session, with the agents it started. NOT_FOUND for an unknown agent.
 	// Nothing else from a frontend stops an agent but closing or deleting the session: Interrupt leaves them running.
 	StopSubagent(context.Context, *connect.Request[v1.StopSubagentRequest]) (*connect.Response[v1.StopSubagentResponse], error)
@@ -3362,6 +3534,14 @@ type AgentServiceHandler interface {
 	ControlProjectRun(context.Context, *connect.Request[v1.ControlProjectRunRequest]) (*connect.Response[v1.ControlProjectRunResponse], error)
 	// Forgets a run that ended (its sessions stay).
 	DeleteProjectRun(context.Context, *connect.Request[v1.DeleteProjectRunRequest]) (*connect.Response[v1.DeleteProjectRunResponse], error)
+	GetChatGptSubscription(context.Context, *connect.Request[v1.GetChatGptSubscriptionRequest]) (*connect.Response[v1.GetChatGptSubscriptionResponse], error)
+	ConnectChatGpt(context.Context, *connect.Request[v1.ConnectChatGptRequest], *connect.ServerStream[v1.ConnectChatGptResponse]) error
+	DisconnectChatGpt(context.Context, *connect.Request[v1.DisconnectChatGptRequest]) (*connect.Response[v1.DisconnectChatGptResponse], error)
+	ListSubscriptions(context.Context, *connect.Request[v1.ListSubscriptionsRequest]) (*connect.Response[v1.ListSubscriptionsResponse], error)
+	ConnectSubscription(context.Context, *connect.Request[v1.ConnectSubscriptionRequest], *connect.ServerStream[v1.ConnectSubscriptionResponse]) error
+	DisconnectSubscription(context.Context, *connect.Request[v1.DisconnectSubscriptionRequest]) (*connect.Response[v1.DisconnectSubscriptionResponse], error)
+	// Anonymous, size-limited reads for chat links on the public web.
+	PreviewLink(context.Context, *connect.Request[v1.PreviewLinkRequest]) (*connect.Response[v1.PreviewLinkResponse], error)
 }
 
 // NewAgentServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -3947,6 +4127,24 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("MoveSession")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentServiceWatchAttemptGroupHandler := connect.NewServerStreamHandler(
+		AgentServiceWatchAttemptGroupProcedure,
+		svc.WatchAttemptGroup,
+		connect.WithSchema(agentServiceMethods.ByName("WatchAttemptGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceKeepAttemptHandler := connect.NewUnaryHandler(
+		AgentServiceKeepAttemptProcedure,
+		svc.KeepAttempt,
+		connect.WithSchema(agentServiceMethods.ByName("KeepAttempt")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceDiscardAttemptsHandler := connect.NewUnaryHandler(
+		AgentServiceDiscardAttemptsProcedure,
+		svc.DiscardAttempts,
+		connect.WithSchema(agentServiceMethods.ByName("DiscardAttempts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	agentServiceStopSubagentHandler := connect.NewUnaryHandler(
 		AgentServiceStopSubagentProcedure,
 		svc.StopSubagent,
@@ -4385,6 +4583,48 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("DeleteProjectRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentServiceGetChatGptSubscriptionHandler := connect.NewUnaryHandler(
+		AgentServiceGetChatGptSubscriptionProcedure,
+		svc.GetChatGptSubscription,
+		connect.WithSchema(agentServiceMethods.ByName("GetChatGptSubscription")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceConnectChatGptHandler := connect.NewServerStreamHandler(
+		AgentServiceConnectChatGptProcedure,
+		svc.ConnectChatGpt,
+		connect.WithSchema(agentServiceMethods.ByName("ConnectChatGpt")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceDisconnectChatGptHandler := connect.NewUnaryHandler(
+		AgentServiceDisconnectChatGptProcedure,
+		svc.DisconnectChatGpt,
+		connect.WithSchema(agentServiceMethods.ByName("DisconnectChatGpt")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceListSubscriptionsHandler := connect.NewUnaryHandler(
+		AgentServiceListSubscriptionsProcedure,
+		svc.ListSubscriptions,
+		connect.WithSchema(agentServiceMethods.ByName("ListSubscriptions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceConnectSubscriptionHandler := connect.NewServerStreamHandler(
+		AgentServiceConnectSubscriptionProcedure,
+		svc.ConnectSubscription,
+		connect.WithSchema(agentServiceMethods.ByName("ConnectSubscription")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceDisconnectSubscriptionHandler := connect.NewUnaryHandler(
+		AgentServiceDisconnectSubscriptionProcedure,
+		svc.DisconnectSubscription,
+		connect.WithSchema(agentServiceMethods.ByName("DisconnectSubscription")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServicePreviewLinkHandler := connect.NewUnaryHandler(
+		AgentServicePreviewLinkProcedure,
+		svc.PreviewLink,
+		connect.WithSchema(agentServiceMethods.ByName("PreviewLink")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/harness.agent.v1.AgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AgentServiceInitializeProcedure:
@@ -4579,6 +4819,12 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceCheckSessionMoveHandler.ServeHTTP(w, r)
 		case AgentServiceMoveSessionProcedure:
 			agentServiceMoveSessionHandler.ServeHTTP(w, r)
+		case AgentServiceWatchAttemptGroupProcedure:
+			agentServiceWatchAttemptGroupHandler.ServeHTTP(w, r)
+		case AgentServiceKeepAttemptProcedure:
+			agentServiceKeepAttemptHandler.ServeHTTP(w, r)
+		case AgentServiceDiscardAttemptsProcedure:
+			agentServiceDiscardAttemptsHandler.ServeHTTP(w, r)
 		case AgentServiceStopSubagentProcedure:
 			agentServiceStopSubagentHandler.ServeHTTP(w, r)
 		case AgentServiceGetSubagentTranscriptProcedure:
@@ -4725,6 +4971,20 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceControlProjectRunHandler.ServeHTTP(w, r)
 		case AgentServiceDeleteProjectRunProcedure:
 			agentServiceDeleteProjectRunHandler.ServeHTTP(w, r)
+		case AgentServiceGetChatGptSubscriptionProcedure:
+			agentServiceGetChatGptSubscriptionHandler.ServeHTTP(w, r)
+		case AgentServiceConnectChatGptProcedure:
+			agentServiceConnectChatGptHandler.ServeHTTP(w, r)
+		case AgentServiceDisconnectChatGptProcedure:
+			agentServiceDisconnectChatGptHandler.ServeHTTP(w, r)
+		case AgentServiceListSubscriptionsProcedure:
+			agentServiceListSubscriptionsHandler.ServeHTTP(w, r)
+		case AgentServiceConnectSubscriptionProcedure:
+			agentServiceConnectSubscriptionHandler.ServeHTTP(w, r)
+		case AgentServiceDisconnectSubscriptionProcedure:
+			agentServiceDisconnectSubscriptionHandler.ServeHTTP(w, r)
+		case AgentServicePreviewLinkProcedure:
+			agentServicePreviewLinkHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -5118,6 +5378,18 @@ func (UnimplementedAgentServiceHandler) MoveSession(context.Context, *connect.Re
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.MoveSession is not implemented"))
 }
 
+func (UnimplementedAgentServiceHandler) WatchAttemptGroup(context.Context, *connect.Request[v1.WatchAttemptGroupRequest], *connect.ServerStream[v1.WatchAttemptGroupResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.WatchAttemptGroup is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) KeepAttempt(context.Context, *connect.Request[v1.KeepAttemptRequest]) (*connect.Response[v1.KeepAttemptResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.KeepAttempt is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) DiscardAttempts(context.Context, *connect.Request[v1.DiscardAttemptsRequest]) (*connect.Response[v1.DiscardAttemptsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.DiscardAttempts is not implemented"))
+}
+
 func (UnimplementedAgentServiceHandler) StopSubagent(context.Context, *connect.Request[v1.StopSubagentRequest]) (*connect.Response[v1.StopSubagentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.StopSubagent is not implemented"))
 }
@@ -5408,4 +5680,32 @@ func (UnimplementedAgentServiceHandler) ControlProjectRun(context.Context, *conn
 
 func (UnimplementedAgentServiceHandler) DeleteProjectRun(context.Context, *connect.Request[v1.DeleteProjectRunRequest]) (*connect.Response[v1.DeleteProjectRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.DeleteProjectRun is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) GetChatGptSubscription(context.Context, *connect.Request[v1.GetChatGptSubscriptionRequest]) (*connect.Response[v1.GetChatGptSubscriptionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.GetChatGptSubscription is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) ConnectChatGpt(context.Context, *connect.Request[v1.ConnectChatGptRequest], *connect.ServerStream[v1.ConnectChatGptResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.ConnectChatGpt is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) DisconnectChatGpt(context.Context, *connect.Request[v1.DisconnectChatGptRequest]) (*connect.Response[v1.DisconnectChatGptResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.DisconnectChatGpt is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) ListSubscriptions(context.Context, *connect.Request[v1.ListSubscriptionsRequest]) (*connect.Response[v1.ListSubscriptionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.ListSubscriptions is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) ConnectSubscription(context.Context, *connect.Request[v1.ConnectSubscriptionRequest], *connect.ServerStream[v1.ConnectSubscriptionResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.ConnectSubscription is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) DisconnectSubscription(context.Context, *connect.Request[v1.DisconnectSubscriptionRequest]) (*connect.Response[v1.DisconnectSubscriptionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.DisconnectSubscription is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) PreviewLink(context.Context, *connect.Request[v1.PreviewLinkRequest]) (*connect.Response[v1.PreviewLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.PreviewLink is not implemented"))
 }

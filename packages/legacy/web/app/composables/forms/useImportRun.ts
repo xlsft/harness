@@ -11,14 +11,16 @@ import { IDLE_RUN, reduceImportRun, type ImportHandle, type ImportHandlers, type
  */
 export function useImportRun(ready: () => boolean, execute: (handlers: ImportHandlers) => ImportHandle, settled?: () => void) {
   const run = shallowRef(IDLE_RUN)
+  let detached = false
   let cancelStream: (() => void) | undefined
 
   function dispatch(event: ImportRunEvent) {
+    if (detached) return
     run.value = reduceImportRun(run.value, event)
   }
 
   async function start() {
-    if (run.value.phase !== 'idle' || !ready()) return
+    if (detached || run.value.phase !== 'idle' || !ready()) return
     dispatch({ type: 'start' })
     let current = true
     try {
@@ -35,7 +37,7 @@ export function useImportRun(ready: () => boolean, execute: (handlers: ImportHan
     } finally {
       current = false
       cancelStream = undefined
-      settled?.()
+      if (!detached) settled?.()
     }
   }
 
@@ -49,6 +51,11 @@ export function useImportRun(ready: () => boolean, execute: (handlers: ImportHan
     if (run.value.phase !== 'running') run.value = IDLE_RUN
   }
 
+  function detach() {
+    detached = true
+    cancelStream = undefined
+  }
+
   onScopeDispose(cancel)
-  return { run, start, cancel, reset }
+  return { run, start, cancel, reset, detach }
 }

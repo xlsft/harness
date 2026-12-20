@@ -307,18 +307,18 @@ describe("slots", () => {
     expect(await code(alice.providers.setSlots({ slots: { main: "slot-big" } }))).toBe(Code.PermissionDenied);
     expect(await code(admin.providers.setSlots({}))).toBe(Code.InvalidArgument);
 
-    const set = await admin.providers.setSlots({ slots: { main: "slot-big", small: "slot-big", title: "slot-tiny" } });
-    expect(set.slots).toMatchObject({ main: "slot-big", small: "slot-big", plan: "", title: "slot-tiny" });
-    expect((await alice.providers.getSlots({})).slots).toMatchObject({ main: "slot-big", small: "slot-big", plan: "", title: "slot-tiny" });
+    const set = await admin.providers.setSlots({ slots: { main: "slot-big", small: "slot-big", title: "slot-tiny", subagent: "slot-tiny" } });
+    expect(set.slots).toMatchObject({ main: "slot-big", small: "slot-big", plan: "", title: "slot-tiny", subagent: "slot-tiny" });
+    expect((await alice.providers.getSlots({})).slots).toMatchObject({ main: "slot-big", small: "slot-big", plan: "", title: "slot-tiny", subagent: "slot-tiny" });
   });
 
   it("serve the title slot in the catalog, falling back to the small one", async () => {
-    await admin.providers.setSlots({ slots: { main: "slot-big", small: "slot-big", title: "slot-tiny" } });
-    expect((await alice.gateway.listModels({})).slots).toMatchObject({ main: "slot-big", small: "slot-big", title: "slot-tiny" });
+    await admin.providers.setSlots({ slots: { main: "slot-big", small: "slot-big", title: "slot-tiny", subagent: "slot-tiny" } });
+    expect((await alice.gateway.listModels({})).slots).toMatchObject({ main: "slot-big", small: "slot-big", title: "slot-tiny", subagent: "slot-tiny" });
 
     await admin.providers.setSlots({ slots: { main: "slot-tiny", small: "slot-big", title: "" } });
     expect((await admin.providers.getSlots({})).slots?.title).toBe("");
-    expect((await alice.gateway.listModels({})).slots).toMatchObject({ main: "slot-tiny", small: "slot-big", title: "slot-big" });
+    expect((await alice.gateway.listModels({})).slots).toMatchObject({ main: "slot-tiny", small: "slot-big", title: "slot-big", subagent: "" });
   });
 
   it("accept global models only", async () => {
@@ -360,15 +360,24 @@ describe("model list capabilities", () => {
         architecture: { input_modalities: ["text", "image", "file"] },
       }),
     ).toEqual({ thinking: true, effort: ["low", "medium", "high", "xhigh", "max"], images: true, pdf: true, default_effort: "medium" });
-    // No allowlist: the basic levels. An allowlist of levels harness has no name for: thinking without levels.
-    expect(listedCapabilities({ id: "a", reasoning: { mandatory: false, supported_efforts: null } })).toEqual({ thinking: true, effort: ["low", "medium", "high"] });
-    expect(listedCapabilities({ id: "a", reasoning: { mandatory: true, supported_efforts: ["minimal"] } })).toEqual({ thinking: true });
+    expect(listedCapabilities({ id: "a", reasoning: { mandatory: false, supported_efforts: null } })).toEqual({ thinking: true });
+    expect(listedCapabilities({ id: "a", reasoning: { mandatory: true, supported_efforts: ["minimal"] } })).toEqual({ thinking: true, effort: [] });
   });
   it("falls back to supported_parameters without the block", () => {
     for (const p of ["reasoning", "include_reasoning", "reasoning_effort"]) {
-      expect(listedCapabilities({ id: "a", supported_parameters: [p] })).toEqual({ thinking: true, effort: ["low", "medium", "high"] });
+      expect(listedCapabilities({ id: "a", supported_parameters: [p] })).toEqual({ thinking: true });
     }
     expect(listedCapabilities({ id: "a", supported_parameters: ["tools"], architecture: { input_modalities: ["text"] } })).toBeUndefined();
+  });
+  it("keeps only advertised ChatGPT levels and valid recommendations", () => {
+    expect(toCandidate({ slug: "hidden", visibility: "hide" })).toBeUndefined();
+    expect(toCandidate({
+      slug: "gpt", visibility: "list",
+      supported_reasoning_levels: [{ effort: "xhigh" }, { effort: "low" }, { effort: "none" }, { effort: "low" }],
+      default_reasoning_level: "xhigh", input_modalities: ["image"],
+    })).toMatchObject({ upstream_model: "gpt", capabilities: { thinking: true, images: true, effort: ["low", "xhigh"], default_effort: "xhigh" } });
+    expect(listedCapabilities({ reasoning_options: [{ type: "effort", values: ["max"], default: "low" }] }))
+      .toEqual({ thinking: true, effort: ["max"] });
   });
   it("reads Anthropic's capabilities object", () => {
     const yes = { supported: true };
@@ -379,13 +388,13 @@ describe("model list capabilities", () => {
         capabilities: { thinking: yes, effort: { supported: true, low: yes, medium: yes, high: yes, max: no, xhigh: null }, image_input: yes, pdf_input: no },
       }),
     ).toEqual({ thinking: true, effort: ["low", "medium", "high"], images: true });
-    expect(listedCapabilities({ id: "claude", capabilities: { thinking: no, effort: { supported: false, low: no }, image_input: no, pdf_input: no } })).toBeUndefined();
+    expect(listedCapabilities({ id: "claude", capabilities: { thinking: no, effort: { supported: false, low: no }, image_input: no, pdf_input: no } })).toEqual({ effort: [] });
     expect(listedCapabilities({ id: "claude", capabilities: null })).toBeUndefined();
   });
   it("reads the default effort only when it is one of the model's levels", () => {
     const of = (reasoning: unknown) => listedCapabilities({ id: "a", reasoning })?.default_effort;
     expect(of({ supported_efforts: ["high", "low"], default_effort: "high" })).toBe("high");
-    expect(of({ supported_efforts: null, default_effort: "medium" })).toBe("medium");
+    expect(of({ supported_efforts: null, default_effort: "medium" })).toBeUndefined();
     // Not offered: another level, a level harness has no name for, none at all.
     expect(of({ supported_efforts: ["high", "low"], default_effort: "medium" })).toBeUndefined();
     expect(of({ supported_efforts: null, default_effort: "max" })).toBeUndefined();
@@ -409,7 +418,7 @@ describe("capabilities of added models", () => {
       { id: "silent" },
       { id: "by-hand", reasoning: { supported_efforts: null }, architecture: { input_modalities: ["image"] } },
       { id: "cleared", reasoning: { supported_efforts: null } },
-      { id: "late", reasoning: { supported_efforts: null }, architecture: { input_modalities: ["image", "file"] } },
+      { id: "late", reasoning: { supported_efforts: ["medium", "low", "high"] }, architecture: { input_modalities: ["image", "file"] } },
     ],
   };
   const capsOf = async (id: string) => (await admin.gateway.listModels({})).models.find((m) => m.id === id)!.capabilities!;
@@ -486,11 +495,12 @@ describe("capabilities of added models", () => {
       expect((await capsOf("rec-added")).defaultEffort).toBe(MEDIUM);
       expect((await admin.providers.listProviders({})).providers.find((p) => p.id === "caps-list")!.models.find((m) => m.id === "rec-added")?.defaultEffort).toBe(MEDIUM);
 
-      // Like the rest: a list only fills in what is empty, and takes nothing away.
-      await discover(list("added", "high"));
-      expect((await capsOf("rec-added")).defaultEffort).toBe(MEDIUM);
+      await discover(list("added", "high", ["high", "low"]));
+      expect(await capsOf("rec-added")).toMatchObject({ effort: [LOW, HIGH], defaultEffort: HIGH });
       await discover({ json: { data: [{ id: "added" }] } });
-      expect((await capsOf("rec-added")).defaultEffort).toBe(MEDIUM);
+      expect((await capsOf("rec-added")).defaultEffort).toBe(HIGH);
+      await discover(list("added", "high", []));
+      expect(await capsOf("rec-added")).toMatchObject({ effort: [], defaultEffort: Effort.UNSPECIFIED });
     });
 
     it("from a list never overrides one set by hand, also none", async () => {
@@ -575,4 +585,29 @@ describe("capabilities of added models", () => {
     expect(listedPriceOf("caps-list", "think")).toBeUndefined();
     expect((await getDisabledFeatures("router-think")).size).toBe(0);
   });
+});
+
+it("moves or deletes only the global models confirmed by an administrator", async () => {
+  const source = "review-source";
+  const target = "review-target";
+  const api = admin.providers;
+  for (const id of [source, target]) {
+    await api.createProvider({ scope: ProviderScope.GLOBAL, id, type: "anthropic", baseUrl: PUBLIC_URL, apiKey: GLOBAL_KEY });
+  }
+  const confirmedModelIds = ["review-first", "review-second"];
+  for (const id of confirmedModelIds) await api.addModel({ providerId: source, id, upstreamModel: id });
+  const move = { case: "moveModelsTo" as const, value: target };
+  const remove = { case: "deleteModels" as const, value: true };
+  await expect(api.deleteProvider({ id: source })).rejects.toThrow("used by model");
+  await expect(api.deleteProvider({ id: source, confirmedModelIds: [confirmedModelIds[0]!], resolution: remove })).rejects.toThrow("changed");
+  await expect(api.deleteProvider({ id: source, confirmedModelIds, resolution: { ...move, value: source } })).rejects.toThrow();
+  await expect(api.deleteProvider({ id: source, confirmedModelIds, resolution: { ...move, value: aliceProvider } })).rejects.toThrow();
+  await expect(alice.providers.deleteProvider({ id: source, confirmedModelIds, resolution: remove })).rejects.toThrow();
+  const read = async (id: string) => (await api.listProviders({})).providers.find((row) => row.id === id);
+  expect((await read(source))?.models.map((m) => m.id).sort()).toEqual(confirmedModelIds);
+  await api.deleteProvider({ id: source, confirmedModelIds, resolution: move });
+  expect(await read(source)).toBeUndefined();
+  expect((await read(target))?.models.map((m) => m.id).sort()).toEqual(confirmedModelIds);
+  await api.deleteProvider({ id: target, confirmedModelIds, resolution: remove });
+  expect(await read(target)).toBeUndefined();
 });

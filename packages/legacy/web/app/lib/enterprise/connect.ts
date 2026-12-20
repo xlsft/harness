@@ -79,6 +79,9 @@ const auditFilterPb = (f: AuditFilter) => ({ ...f, from: f.from ? new Date(f.fro
 
 export function policyView(p: ManagedPolicyPb | undefined): ManagedPolicy {
   return {
+    maxAttempts: p?.maxAttempts ?? 0,
+    maxParallelAttempts: p?.maxParallelAttempts ?? 0,
+    attemptBudgetUsd: p?.attemptBudgetUsd ?? 0,
     allowRules: p?.allowRules ?? [],
     askRules: p?.askRules ?? [],
     denyRules: p?.denyRules ?? [],
@@ -88,12 +91,6 @@ export function policyView(p: ManagedPolicyPb | undefined): ManagedPolicy {
     restrictProviders: p?.restrictProviders ?? false,
     allowedProviders: p?.allowedProviders ?? [],
     personalProvidersDisabled: p?.personalProvidersDisabled ?? false,
-    personalHostsDisabled: p?.personalHostsDisabled ?? false,
-    cloudDisabled: p?.cloudDisabled ?? false,
-    cloudBypassPermissionsAllowed: p?.cloudBypassPermissionsAllowed ?? false,
-    cloudEgressAllow: p?.cloudEgressAllow ?? [],
-    cloudMaxSessionsPerUser: p?.cloudMaxSessionsPerUser ?? 0,
-    cloudMaxSessionsPerGroup: p?.cloudMaxSessionsPerGroup ?? 0,
     restrictMcpServers: p?.restrictMcpServers ?? false,
     allowedMcpServers: p?.allowedMcpServers ?? [],
     restrictPluginSources: p?.restrictPluginSources ?? false,
@@ -109,9 +106,6 @@ export function policyView(p: ManagedPolicyPb | undefined): ManagedPolicy {
     deferBuiltinTools: p?.deferBuiltinTools ?? null,
     pluginUiDisabled: p?.pluginUiDisabled ?? false,
     pluginUiNetworkDisabled: p?.pluginUiNetworkDisabled ?? false,
-    chatAppsDisabled: p?.chatAppsDisabled ?? false,
-    remoteStartsDisabled: p?.remoteStartsDisabled ?? false,
-    personalChatBotsDisabled: p?.personalChatBotsDisabled ?? false,
     minClientVersion: p?.minClientVersion ?? '',
     maxClientVersion: p?.maxClientVersion ?? '',
     releaseChannel: p?.releaseChannel || 'stable'

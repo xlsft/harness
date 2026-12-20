@@ -19,7 +19,7 @@ const RANGES = [
 const scopes = computed(() => [
   { value: 'me', label: tt('Only me') },
   { value: 'all', label: tt('Everyone') },
-  ...(knownUsers.value ?? []).map(u => ({ value: u.userId, label: u.name || u.username || u.email, hint: u.username ? `@${u.username}` : undefined, group: 'Users' }))
+  ...(knownUsers.value ?? []).map(u => ({ value: u.userId, label: u.name || u.username || u.email, hint: u.username ? `@${u.username}` : undefined, group: tt('Users') }))
 ])
 
 const { metric, anyCost, series, resolveColour, bars, max, ticks, axisLabel, bucketLabel } = useUsageChart(report)
@@ -30,15 +30,15 @@ const summary = computed(() => {
   return [
     { label: tt('Tokens'), value: tokens(totals.totalTokens), detail: tt('{0} in · {1} out', [tokens(totals.inputTokens), tokens(totals.outputTokens)]) },
     { label: tt('Cached'), value: tokens(totals.cacheReadTokens), detail: tt('{0} written', [tokens(totals.cacheWriteTokens)]) },
-    { label: tt('Requests'), value: totals.requests.toLocaleString(), detail: `${models.length} ${models.length === 1 ? 'model' : 'models'}` },
-    { label: tt('Spend'), value: anyCost.value ? money(totals.costUsd) : '—', detail: totals.unpricedTokens ? `${tokens(totals.unpricedTokens)} tokens not priced` : 'all priced' }
+    { label: tt('Requests'), value: totals.requests.toLocaleString(), detail: models.length === 1 ? tt('1 model') : tt('{0} models', [models.length]) },
+    { label: tt('Spend'), value: anyCost.value ? money(totals.costUsd) : '—', detail: totals.unpricedTokens ? tt('Tokens without a price: {0}', [tokens(totals.unpricedTokens)]) : tt('All tokens priced') }
   ]
 })
 
 const hover = ref<number | null>(null)
 const hovered = computed(() => hover.value === null ? null : bars.value[hover.value] ?? null)
 
-const CLASS_LABEL: Record<string, string> = { main: 'Conversation', subagent: 'Subagents', compaction: 'Compaction', auxiliary: 'Titles, classifier, summaries', other: 'Other' }
+const CLASS_LABEL: Record<string, string> = { main: tt('Conversation'), subagent: tt('Subagents'), compaction: tt('Compaction'), auxiliary: tt('Titles, classifier, summaries'), other: tt('Other') }
 const classes = computed(() => {
   const all = report.value?.requestClasses ?? []
   const top = Math.max(1, ...all.map(c => c.totals.totalTokens))
@@ -51,7 +51,7 @@ const classes = computed(() => {
     {{ tt('Usage') }}
   </h2>
   <p class="set-sub">
-    {{ tt('Track token usage and cost for {0} requests. Subscription and unpriced models show tokens only.', [scope === 'me' ? 'your' : scope === 'all' ? 'everyone\'s' : 'this user\'s']) }}
+    {{ tt('Track token usage and cost for {0} requests. Subscription and unpriced models show tokens only.', [scope === 'me' ? tt('your') : scope === 'all' ? tt('everyone\'s') : tt('this user\'s')]) }}
   </p>
 
   <div class="mb-4 flex flex-wrap items-center gap-2">

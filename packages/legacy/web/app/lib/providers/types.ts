@@ -247,7 +247,7 @@ export interface SlotSettings {
   defaults: ModelSlots
 }
 
-export const emptySlots = (): ModelSlots => ({ main: '', small: '', plan: '', title: '' })
+export const emptySlots = (): ModelSlots => ({ main: '', small: '', subagent: '', plan: '', title: '' })
 
 // The models a slot may point at: global LLM models, grouped by provider.
 export function slotModelOptions(providers: ProviderView[]): { value: string, label: string, hint?: string, group?: string }[] {
@@ -270,7 +270,7 @@ export interface ProvidersApi {
   // none; omitted: unchanged, unless `efforts` drops that level.
   setModelEfforts(modelId: string, efforts: EffortName[], defaultEffort?: EffortName | ''): Promise<void>
   getSlots(): Promise<SlotSettings>
-  // Admin only: replaces main, small, plan and title.
+  // Admin only: replaces main, small, plan, title and subagent.
   setSlots(s: ModelSlots): Promise<ModelSlots>
   // Admin only: the server default.
   getClassifier(): Promise<ClassifierSettings>

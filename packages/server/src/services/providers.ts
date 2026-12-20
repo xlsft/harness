@@ -27,8 +27,10 @@
  * an admin account taken over through the API; it does not protect against someone holding both the
  * server secret (HARNESS_SECRET) and the database.
  */
+import { finishSubscription, subscriptionAccess } from "./subscriptions.ts";
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, isNull, ne, or } from "drizzle-orm";
+import type { DeleteProviderRequest } from "../gen/harness/llm/v1/providers_pb.ts";
+import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { ensureDb, getDb, schema } from "../db/index.ts";
 import type { CloudAuth } from "../gateway/cloud/credentials.ts";
 import { decryptSecret, deriveKey, encryptSecret } from "../lib/crypto.ts";
@@ -131,7 +133,7 @@ export function publicProvider(r: Row) {
     id: r.id,
     scope: r.ownerUserId ? ("personal" as const) : ("global" as const),
     group: r.kind as ProviderGroup,
-    preset_id: presetOf(r)?.id ?? null,
+    preset_id: r.presetId ?? presetOf(r)?.id ?? null,
     billing: billingOf(r),
     type: r.type,
     display_name: r.presetId === "openrouter-decisions" && r.displayName === "OpenRouter decisions" ? presetOf(r)?.display_name ?? r.displayName : resolveImageName(r),
@@ -324,6 +326,7 @@ async function syncLegacyCredential(providerId: string) {
 
 export async function addProviderCredential(providerId: string, input: { api_key: string; label?: string }, owner: ProviderOwner = null) {
   const provider = await findInScope(providerId, owner);
+  if (provider.presetId?.startsWith("oauth-")) throw new ApiError("invalid_request", "Reconnect this subscription instead");
   if (presetOf(provider)?.cloud) throw new ApiError("invalid_request", "Cloud providers use one native credential set");
   const key = input.api_key.trim();
   if (!key) throw new ApiError("invalid_request", "api_key is required");
@@ -399,6 +402,22 @@ function checkType(kind: ProviderGroup, type: string | undefined, custom = false
   const allowed: readonly string[] = kind === "image" ? IMAGE_PROTOCOLS.map(protocol => protocol.id) : kind === "classifier" ? CLASSIFIER_TYPES : kind === "search" ? (custom ? CUSTOM_SEARCH_TYPES : SEARCH_TYPES) : LLM_TYPES;
   if (!type || !allowed.includes(type)) throw new ApiError("invalid_request", `type must be one of ${allowed.join(", ")}`);
   return type;
+}
+
+/** Publish a personal subscription after proof of consent. OAuth grants never enter the API key pool. */
+export async function connectSubscription(user: PublicUser, cookie: string, callback: URL) {
+  await ensureDb();
+  const id = personalId();
+  const credentials = await finishSubscription(user, cookie, callback, id);
+  const db = getDb();
+  const existing = await db.select().from(schema.provider).where(scopeCond({ userId: user.id }));
+  const previous = existing.find(row => row.presetId === credentials.presetId);
+  if (previous) throw new ApiError("invalid_request", "Disconnect the previous subscription first");
+  if (existing.length >= MAX_PERSONAL_PROVIDERS) throw new ApiError("invalid_request", "Personal provider limit reached");
+  const now = new Date();
+  await db.insert(schema.provider).values({
+    ...credentials, id, ownerUserId: user.id, kind: "llm", apiKeyHint: "OAuth", createdAt: now, updatedAt: now,
+  });
 }
 
 export async function createProvider(input: ProviderInput, owner: ProviderOwner = null) {
@@ -500,6 +519,7 @@ export async function createProvider(input: ProviderInput, owner: ProviderOwner 
 
 export async function updateProvider(id: string, input: ProviderInput, owner: ProviderOwner = null) {
   const cur = await findInScope(id, owner);
+  if (cur.presetId?.startsWith("oauth-") && Object.keys(input).some(key => key !== "enabled" && key !== "display_name" && input[key as keyof ProviderInput] !== undefined)) throw new ApiError("invalid_request", "Subscription credentials and endpoints are fixed");
   if (owner && input.allow_private_network) throw new ApiError("invalid_request", "Only global providers may reach private networks");
   const patch: Partial<Row> = { updatedAt: new Date() };
   if (input.type !== undefined) patch.type = checkType(cur.kind as ProviderGroup, input.type, !presetOf(cur));
@@ -568,18 +588,53 @@ export async function updateProvider(id: string, input: ProviderInput, owner: Pr
 }
 
 /**
- * Deletes a provider. A global provider still used by catalog models is refused (the admin removes or moves
- * them first); a personal provider takes its models with it.
+ * Delete a scoped provider and apply only the global model changes confirmed by its administrator.
+ * @param id Provider to delete.
+ * @param owner Authorized scope, null for an administrator managing global providers.
+ * @param request Optional disposition and exact model IDs reviewed in the client.
+ * @returns Confirmation after committing the provider and model changes together.
  */
-export async function deleteProvider(id: string, owner: ProviderOwner = null) {
-  await findInScope(id, owner);
-  const db = getDb();
-  if (!owner) {
-    const used = await db.query.model.findFirst({ where: eq(schema.model.providerId, id) });
-    if (used) throw new ApiError("invalid_request", `Provider is used by model ${used.id}`, { status: 409 });
+export async function deleteProvider(id: string, owner: ProviderOwner = null, request?: DeleteProviderRequest) {
+  await ensureDb();
+  const resolution = request?.resolution;
+  const target = resolution?.case === "moveModelsTo" ? resolution.value : undefined;
+  const confirmed = request?.confirmedModelIds ?? [];
+  if (resolution?.case && (owner || !confirmed.length || !resolution.value || target === id)) {
+    throw new ApiError("invalid_request", "Invalid provider model action");
   }
-  for (const row of await credentialRows(id)) forgetCredential(row.id);
-  await db.delete(schema.provider).where(eq(schema.provider.id, id));
+  const credentials = await getDb().transaction(async (tx) => {
+    // Lock both providers in stable order. The foreign key prevents new models from joining during deletion.
+    const providers = await tx.select().from(schema.provider)
+      .where(and(inArray(schema.provider.id, target ? [id, target] : [id]), scopeCond(owner), notSpeech))
+      .orderBy(asc(schema.provider.id)).for("update");
+    const source = providers.find((row) => row.id === id);
+    if (!source) throw new ApiError("not_found", `Provider ${id} not found`);
+    if (!owner) {
+      const models = await tx.select({ id: schema.model.id, kind: schema.model.kind }).from(schema.model)
+        .where(eq(schema.model.providerId, id)).for("update");
+      if (models.length && !resolution?.case) {
+        throw new ApiError("invalid_request", `Provider is used by model ${models[0]!.id}`, { status: 409 });
+      }
+      const reviewed = new Set(confirmed);
+      if (models.length !== confirmed.length || models.some((model) => !reviewed.has(model.id) || model.kind !== "chat")) {
+        throw new ApiError("invalid_request", "Provider models changed. Review the list again.", { status: 409 });
+      }
+      if (target) {
+        const destination = providers.find((row) => row.id === target);
+        if (!destination?.enabled || source.kind !== "llm" || destination.kind !== "llm") {
+          throw new ApiError("invalid_request", "Choose another enabled global model provider");
+        }
+        await tx.update(schema.model).set({ providerId: target, updatedAt: new Date(), priceChangeHeld: null })
+          .where(eq(schema.model.providerId, id));
+        await tx.delete(schema.modelNegotiation).where(inArray(schema.modelNegotiation.modelId, confirmed));
+      }
+    }
+    const keys = await tx.select({ id: schema.providerCredential.id }).from(schema.providerCredential)
+      .where(eq(schema.providerCredential.providerId, id));
+    await tx.delete(schema.provider).where(eq(schema.provider.id, id));
+    return keys;
+  });
+  for (const row of credentials) forgetCredential(row.id);
   forgetRateLimits(id);
   clearBalanceCache(id);
   clearPlanUsageCache(id);
@@ -618,7 +673,7 @@ export async function loadProviderRuntime(id: string): Promise<ProviderRuntime> 
   if (!r) throw new ApiError("internal", `Provider ${id} is missing`);
   const preset = presetOf(r);
   const rows = preset?.cloud ? [] : await credentialRows(id);
-  const storedSecret = (preset?.cloud || !rows.length) && r.apiKeyEnc ? decryptSecret(r.apiKeyEnc, `${r.id}:api_key`, secretKey(r.ownerUserId)) : undefined;
+  const storedSecret = r.presetId?.startsWith("oauth-") ? await subscriptionAccess(r) : (preset?.cloud || !rows.length) && r.apiKeyEnc ? decryptSecret(r.apiKeyEnc, `${r.id}:api_key`, secretKey(r.ownerUserId)) : undefined;
   let secret = storedSecret;
   const credentials: ProviderCredentialRuntime[] = [];
   if (rows.length) {

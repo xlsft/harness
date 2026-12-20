@@ -27,7 +27,7 @@ export function useFileActions(
   const copyText = useCopyText()
   const { openTerminal } = useTerminalRequests()
   const { desktop, openWithDefaultApp, revealInFolder, attach } = useFileCommands()
-  const menu = ref<{ row: FileTarget, point: MenuPoint }>()
+  const menu = ref<{ row: FileTarget, point: MenuPoint, tab?: boolean }>()
 
   const methods = {
     openRow(row: Pick<TreeRow, 'path' | 'git' | 'name' | 'kind'>, point: MenuPoint) {
@@ -42,7 +42,7 @@ export function useFileActions(
     },
     copyPath(path: string, relative = false) {
       const text = relative ? relativePath(path, workspace.roots.value) : path
-      return copyText(text, tt('Copied {0}', [relative ? 'relative path' : 'path']))
+      return copyText(text, relative ? tt('Relative path copied') : tt('Path copied'))
     },
     mention(path: string) {
       // Only strip the primary working directory. Other roots need an absolute mention.

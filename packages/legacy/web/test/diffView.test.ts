@@ -45,6 +45,21 @@ it('pairs only adjacent changes inside each hunk and keeps both context coordina
   expect(rows[4]!.classes()).toContain('border-t')
 })
 
+it('restores separate unsaved notes when switching lines without publishing them', async () => {
+  const view = patch()
+  const open = (line: number) => view.get(`[aria-label="Comment on line ${line}"]`).trigger('click')
+  const draft = () => view.get<HTMLTextAreaElement>('textarea[data-draft]')
+  await open(3)
+  await draft().setValue('First')
+  await open(21)
+  await draft().setValue('Second')
+  await open(3)
+  expect(draft().element.value).toBe('First')
+  await open(21)
+  expect(draft().element.value).toBe('Second')
+  expect(view.emitted('update:comments')).toBeUndefined()
+})
+
 it('places comments once per matching line and keeps a removed draft with its original coordinates', async () => {
   const original: DiffComment = { id: '1', path: 'file', side: 'new', line: 1, hunk: 0, code: 'same', sign: ' ', text: 'First' }
   const view = patch([original, { ...original, id: '2', text: 'Second' }, { ...original, path: 'other', text: 'Hidden' }])

@@ -2,6 +2,7 @@
  * In-process test server: the same route table as Nitro (src/http/routes.ts) mounted on an
  * H3 app and served on an ephemeral port, plus Connect clients for the RPC services.
  */
+import { ChatAppService } from "../../src/gen/harness/apps/v1/apps_pb.ts";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -13,18 +14,17 @@ import { AuditService } from "../../src/gen/harness/auth/v1/audit_pb.ts";
 import { DecisionLogService } from "../../src/gen/harness/auth/v1/decision_log_pb.ts";
 import { BillingService } from "../../src/gen/harness/auth/v1/billing_pb.ts";
 import { DirectoryService } from "../../src/gen/harness/auth/v1/directory_pb.ts";
+import { CloudService } from "../../src/gen/harness/cloud/v1/cloud_pb.ts";
 import { RoleService } from "../../src/gen/harness/auth/v1/roles_pb.ts";
 import { MfaService } from "../../src/gen/harness/auth/v1/mfa_pb.ts";
 import { PolicyService } from "../../src/gen/harness/auth/v1/managed_policy_pb.ts";
 import { SkillSearchService } from "../../src/gen/harness/skills/v1/search_pb.ts";
 import { SsoService } from "../../src/gen/harness/auth/v1/sso_pb.ts";
-import { ChatService } from "../../src/gen/harness/chat/v1/chat_pb.ts";
 import { DeviceAuthService, PollDeviceAuthResponse_Status } from "../../src/gen/harness/auth/v1/auth_pb.ts";
 import { GatewayService } from "../../src/gen/harness/llm/v1/gateway_pb.ts";
 import { ProviderService } from "../../src/gen/harness/llm/v1/providers_pb.ts";
 import { McpService } from "../../src/gen/harness/mcp/v1/mcp_pb.ts";
 import { PromptService } from "../../src/gen/harness/prompts/v1/prompts_pb.ts";
-import { HostAgentService, HostsService } from "../../src/gen/harness/relay/v1/hosts_pb.ts";
 import { RelayService } from "../../src/gen/harness/relay/v1/relay_pb.ts";
 import { InboxService } from "../../src/gen/harness/relay/v1/inbox_pb.ts";
 import { SyncService } from "../../src/gen/harness/sync/v1/sync_pb.ts";
@@ -49,14 +49,13 @@ export interface TestServer {
   auth: Client<typeof DeviceAuthService>;
   admin: Client<typeof AdminService>;
   gateway: Client<typeof GatewayService>;
+  apps: Client<typeof ChatAppService>;
   providers: Client<typeof ProviderService>;
   usage: Client<typeof UsageService>;
   prompts: Client<typeof PromptService>;
   sync: Client<typeof SyncService>;
   mcp: Client<typeof McpService>;
   relay: Client<typeof RelayService>;
-  hosts: Client<typeof HostsService>;
-  hostAgent: Client<typeof HostAgentService>;
   inbox: Client<typeof InboxService>;
   vcs: Client<typeof VcsService>;
   artifacts: Client<typeof ArtifactService>;
@@ -74,13 +73,14 @@ export interface TestServer {
   mfa: Client<typeof MfaService>;
   policy: Client<typeof PolicyService>;
   sso: Client<typeof SsoService>;
-  chat: Client<typeof ChatService>;
+  cloud: Client<typeof CloudService>;
   roles: Client<typeof RoleService>;
   /** Connect clients authenticated with the given access token. */
   as(token: string): {
     auth: Client<typeof DeviceAuthService>;
     admin: Client<typeof AdminService>;
     gateway: Client<typeof GatewayService>;
+    apps: Client<typeof ChatAppService>;
     providers: Client<typeof ProviderService>;
     usage: Client<typeof UsageService>;
     prompts: Client<typeof PromptService>;
@@ -88,8 +88,6 @@ export interface TestServer {
     mcp: Client<typeof McpService>;
     skills: Client<typeof SkillSearchService>;
     relay: Client<typeof RelayService>;
-    hosts: Client<typeof HostsService>;
-    hostAgent: Client<typeof HostAgentService>;
     inbox: Client<typeof InboxService>;
     vcs: Client<typeof VcsService>;
     artifacts: Client<typeof ArtifactService>;
@@ -107,7 +105,7 @@ export interface TestServer {
     mfa: Client<typeof MfaService>;
     policy: Client<typeof PolicyService>;
     sso: Client<typeof SsoService>;
-    chat: Client<typeof ChatService>;
+    cloud: Client<typeof CloudService>;
     roles: Client<typeof RoleService>;
   };
   close(): Promise<void>;
@@ -165,6 +163,7 @@ export async function startTestServer(env: Record<string, string> = {}): Promise
       auth: createClient(DeviceAuthService, transport),
       admin: createClient(AdminService, transport),
       gateway: createClient(GatewayService, transport),
+      apps: createClient(ChatAppService, transport),
       providers: createClient(ProviderService, transport),
       usage: createClient(UsageService, transport),
       prompts: createClient(PromptService, transport),
@@ -172,8 +171,6 @@ export async function startTestServer(env: Record<string, string> = {}): Promise
       mcp: createClient(McpService, transport),
       skills: createClient(SkillSearchService, transport),
       relay: createClient(RelayService, transport),
-      hosts: createClient(HostsService, transport),
-      hostAgent: createClient(HostAgentService, transport),
       inbox: createClient(InboxService, transport),
       vcs: createClient(VcsService, transport),
       artifacts: createClient(ArtifactService, transport),
@@ -191,7 +188,7 @@ export async function startTestServer(env: Record<string, string> = {}): Promise
       mfa: createClient(MfaService, transport),
       policy: createClient(PolicyService, transport),
       sso: createClient(SsoService, transport),
-      chat: createClient(ChatService, transport),
+      cloud: createClient(CloudService, transport),
       roles: createClient(RoleService, transport),
     };
   };

@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef, watch, type Ref } from 'vue'
-import { matchSlash } from '~/lib/session/slashCommands'
+import { matchSlash, resolveSlashCommand } from '~/lib/session/slashCommands'
 import type { ComposerMode, ComposerPreset, MenuOption } from '~/utils/composer'
 import { resolveListIndex } from '~~/modules/ui/utils/navigation'
 
@@ -13,7 +13,7 @@ type Menu = 'slash' | 'mention' | ''
  * @returns Visible suggestions, active row and handlers shared by pointer and keyboard selection.
  */
 export function useComposerSuggestions(
-  source: { commands: MenuOption[], suggest: (query: string) => Promise<MenuOption[]>, preset?: ComposerPreset },
+  source: { textOnly?: boolean, commands: MenuOption[], suggest: (query: string) => Promise<MenuOption[]>, preset?: ComposerPreset },
   field: { text: Ref<string>, mode: Ref<ComposerMode>, suggestion: Ref<string>, input: Ref<HTMLTextAreaElement | null>, focusEnd: () => void }
 ) {
   const { text, mode, suggestion, input, focusEnd } = field
@@ -26,10 +26,10 @@ export function useComposerSuggestions(
   const showSuggestion = computed<boolean>(() => !!suggestion.value.trim() && !hasText.value && mode.value === 'normal')
   const token = computed<string>(() => text.value.match(/(?:^|\s)([/@]\S*)$/)?.[1] ?? '')
   const menu = computed<Menu>(() => {
-    if (mode.value !== 'normal') return ''
+    if ((source.textOnly && (!source.commands.length || !token.value.startsWith('/'))) || mode.value !== 'normal') return ''
     if (preview.value) return preview.value
     if (token.value.startsWith('@')) return 'mention'
-    if (token.value.startsWith('/') && text.value.trimStart() === token.value) return 'slash'
+    if ((token.value === '/' || resolveSlashCommand(token.value)) && text.value.trimStart() === token.value) return 'slash'
     return ''
   })
   const options = computed<MenuOption[]>(() => menu.value === 'slash'

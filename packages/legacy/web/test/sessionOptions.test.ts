@@ -17,7 +17,7 @@ beforeEach(() => {
   const prefs = ref<SessionDefaults>({})
   vi.stubGlobal('useState', () => prefs)
   useSessionStore().models = [
-    { id: 'one', displayName: 'First', provider: 'test', contextWindow: 0, price: '', defaultEffort: 'high' },
+    { id: 'one', displayName: 'First', provider: 'test', contextWindow: 0, price: '', efforts: ['low', 'medium', 'high'], defaultEffort: 'high' },
     { id: 'two', provider: 'test', contextWindow: 0, price: '', efforts: ['low', 'medium'] },
     { id: 'three', provider: 'test', contextWindow: 0, price: '', efforts: [] }
   ]
@@ -97,4 +97,12 @@ it('reconciles a changed permission policy while the form is open', async () => 
   useSessionStore().disabledModes = ['plan']
   await nextTick()
   expect(options.mode.value).toBe('default')
+})
+
+it('does not offer guessed levels while the provider has no effort list', () => {
+  const model = useSessionStore().models[0]!
+  delete model.efforts
+  const options = draft({ effort: 'high' })
+  expect(options.controls.value.efforts).toEqual([])
+  expect(options.resolveChoice().effort).toBeUndefined()
 })

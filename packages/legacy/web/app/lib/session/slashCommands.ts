@@ -4,6 +4,18 @@ import { SlashCommandKind, SlashCommandResult_Action, type ListSlashCommandsResp
 import { fuzzyScore } from '~/lib/files/tree'
 import type { MenuOption } from '~/lib/menu'
 
+// Match the complete name accepted by skills.ParseSlash, including folder namespaces.
+const SLASH_COMMAND = /^\/[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?=[ \t\n]|$)/
+
+/**
+ * Read a command without treating a prefix of an absolute path as its name.
+ * @param text Message starting at the first non-space character.
+ * @returns The leading command including its slash, or an empty string.
+ */
+export function resolveSlashCommand(text: string): string {
+  return text.match(SLASH_COMMAND)?.[0] ?? ''
+}
+
 /** What to ask the client about: a session, or a folder before one exists. */
 export type SlashTarget = { sessionId: string } | { cwd: string }
 

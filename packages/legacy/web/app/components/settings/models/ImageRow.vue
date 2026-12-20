@@ -10,11 +10,13 @@ const props = defineProps<{
   roles: string[]
   canManage: boolean
   busy: boolean
+  remove: () => Promise<boolean>
   price: ReturnType<typeof useImageModelEditors>['price']
 }>()
-const emit = defineEmits<{ open: [], back: [], prefer: [value: boolean], patch: [patch: ImageModelPatch], remove: [] }>()
+const emit = defineEmits<{ open: [], back: [], prefer: [value: boolean], patch: [patch: ImageModelPatch] }>()
 
 const menu = ref(false)
+const removing = ref(false)
 
 const editing = computed(() => props.price.draft?.id === props.model.id)
 const rates = computed(() => props.model.rateCard?.rates ?? [])
@@ -160,13 +162,23 @@ const summary = computed(() => {
             danger
             :disabled="busy"
             :aria-label="tt('Remove {0}', [model.name])"
-            @click="menu = false; emit('remove')"
+            @click="menu = false; removing = true"
           >
             {{ tt('Remove model') }}
           </UiMenuItem>
         </template>
       </UiMenu>
     </div>
+    <SettingsProviderRemove
+      v-if="model.editable"
+      v-model:open="removing"
+      external
+      :target="model.name"
+      :action="tt('Remove model')"
+      :disabled="busy"
+      :warning="model.personal ? tt('This removes your image model.') : tt('This removes the image model for everyone on this server.')"
+      :remove="remove"
+    />
     <template v-if="details">
       <UiSettingsRow
         v-if="personalDefault !== undefined && model.usable && model.enabled"

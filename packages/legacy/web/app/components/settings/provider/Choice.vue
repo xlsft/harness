@@ -44,20 +44,25 @@ const choice = computed(() => {
 
 <template>
   <section
-    v-if="choice"
-    class="flex flex-col gap-3 px-5 py-4"
+    v-if="choice && (enabled || (shared && choice.canSetDefault))"
+    class="flex flex-col px-5 py-4"
   >
-    <div>
-      <h3 class="text-[13px] font-semibold text-strong">
-        {{ provider.group === 'classifier' ? tt('Auto mode checks') : tt('Web search') }}
+    <div class="mb-3">
+      <h3 class="text-sm font-semibold text-strong">
+        {{ provider.group === 'classifier' ? tt('Classifiers') : tt('Web search') }}
       </h3>
       <p class="set-desc mt-1">
         {{ provider.group === 'classifier' ? tt('Choose whose commands this provider reviews.') : tt('Your own search preference takes priority over the server default.') }}
       </p>
     </div>
-    <div class="set-list">
+    <SettingsScope
+      v-slot="{ server }"
+      :label="provider.name"
+      :editable="shared && choice.canSetDefault"
+      :server-only="!enabled"
+    >
       <UiSettingsRow
-        v-if="enabled"
+        v-if="!server"
         :label="tt('Use for my sessions')"
         :description="choice.status ? tt('This provider is currently {0}.', [choice.status]) : tt('Overrides the server default for your account.')"
       >
@@ -68,18 +73,17 @@ const choice = computed(() => {
         />
       </UiSettingsRow>
       <UiSettingsRow
-        v-if="shared && (choice.canSetDefault || choice.isDefault)"
+        v-else
         :label="tt('Server default')"
         :description="tt('Use as the default for everyone without a personal choice.')"
       >
         <UiToggle
-          v-if="choice.canSetDefault"
           :model-value="choice.isDefault"
           :disabled="choice.locked"
           :label="tt('Use {0} by default for everyone', [provider.name])"
           @update:model-value="choice.toggleDefault"
         />
       </UiSettingsRow>
-    </div>
+    </SettingsScope>
   </section>
 </template>

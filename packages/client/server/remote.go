@@ -73,8 +73,6 @@ type relayPresence struct {
 	names  map[string]string
 	// live are the sessions open on an online host, by session id (the host's view of the session).
 	live map[string]*agentv1.SessionInfo
-	// cloud are the containers' states of cloud sessions' devices, by device id.
-	cloud map[string]agentv1.CloudEnvironmentState
 }
 
 // RelayViewer is the viewer side of harness.relay.v1.RelayService: presence of the user's machines and remote
@@ -170,12 +168,9 @@ func (s *Server) refreshPresence(ctx context.Context) {
 		s.log().Debug("remote sessions: relay presence unavailable", "err", err)
 		return
 	}
-	p := relayPresence{at: time.Now(), online: map[string]bool{}, names: map[string]string{}, live: map[string]*agentv1.SessionInfo{}, cloud: map[string]agentv1.CloudEnvironmentState{}}
+	p := relayPresence{at: time.Now(), online: map[string]bool{}, names: map[string]string{}, live: map[string]*agentv1.SessionInfo{}}
 	for _, h := range res.GetHosts() {
 		dev := h.GetDeviceId()
-		if c := h.GetCloudEnvironment(); c != agentv1.CloudEnvironmentState_CLOUD_ENVIRONMENT_STATE_UNSPECIFIED {
-			p.cloud[dev] = c
-		}
 		p.online[dev] = p.online[dev] || h.GetOnline()
 		if h.GetDeviceName() != "" {
 			p.names[dev] = h.GetDeviceName()
@@ -279,14 +274,6 @@ func (s *Server) withOrigin(listed *agentv1.SessionInfo) *agentv1.SessionInfo {
 		}
 	} else if !online && (info.Status == agentv1.SessionStatus_SESSION_STATUS_WORKING || info.Status == agentv1.SessionStatus_SESSION_STATUS_NEEDS_INPUT) {
 		info.Status = agentv1.SessionStatus_SESSION_STATUS_WAITING_FOR_CONNECTION
-	}
-	// A cloud session: its container may be gone, and a message starts it again (docs/design/cloud-sessions.md, 7). So it
-	// takes commands whatever its machine is doing, until it has ended.
-	if c := p.cloud[info.GetDeviceId()]; c != agentv1.CloudEnvironmentState_CLOUD_ENVIRONMENT_STATE_UNSPECIFIED {
-		info.CloudEnvironment = c
-		if c != agentv1.CloudEnvironmentState_CLOUD_ENVIRONMENT_STATE_ENDED {
-			info.RemoteControllable = true
-		}
 	}
 	info.DeviceOnline = &online
 	return info
@@ -767,21 +754,6 @@ func (r routed) StopWorkflow(ctx context.Context, req *connect.Request[agentv1.S
 		func(res *relayv1.StopWorkflowResponse) *agentv1.StopWorkflowResponse { return res.GetResponse() })
 }
 
-// ControlProjectRun controls a run of this machine here; a run of another machine goes to its coordinator session
-// through the relay (Command.project_run_control).
-func (r routed) ControlProjectRun(ctx context.Context, req *connect.Request[agentv1.ControlProjectRunRequest]) (*connect.Response[agentv1.ControlProjectRunResponse], error) {
-	if id, _ := r.runOfSessionOrID(req.Msg.GetId()); id != "" || req.Msg.GetSessionId() == "" {
-		return r.Server.ControlProjectRun(ctx, req)
-	}
-	return forward(ctx, r, req.Msg.GetSessionId(), req, r.Server.ControlProjectRun, relayv1connect.RelayServiceClient.ControlProjectRun,
-		func(m *agentv1.ControlProjectRunRequest) *relayv1.ControlProjectRunRequest {
-			return &relayv1.ControlProjectRunRequest{Request: m}
-		},
-		func(res *relayv1.ControlProjectRunResponse) *agentv1.ControlProjectRunResponse {
-			return res.GetResponse()
-		})
-}
-
 // GetSubagentTranscript reads a remote agent's transcript from the machine running it when it can be reached (it has
 // what was not uploaded yet), otherwise from the server's copy.
 func (r routed) GetSubagentTranscript(ctx context.Context, req *connect.Request[agentv1.GetSubagentTranscriptRequest]) (*connect.Response[agentv1.GetSubagentTranscriptResponse], error) {
@@ -817,7 +789,7 @@ func (r routed) ListCheckpoints(ctx context.Context, req *connect.Request[agentv
 		func(res *relayv1.ListCheckpointsResponse) *agentv1.ListCheckpointsResponse { return res.GetResponse() })
 }
 
-// GetSessionDiff shows what is on the disk of the session's machine (docs/design/hosts.md, decision 31).
+// GetSessionDiff shows what is on the disk of the session's machine.
 func (r routed) GetSessionDiff(ctx context.Context, req *connect.Request[agentv1.GetSessionDiffRequest]) (*connect.Response[agentv1.GetSessionDiffResponse], error) {
 	return forward(ctx, r, req.Msg.GetSessionId(), req, r.Server.GetSessionDiff, relayv1connect.RelayServiceClient.GetSessionDiff,
 		func(m *agentv1.GetSessionDiffRequest) *relayv1.GetSessionDiffRequest {

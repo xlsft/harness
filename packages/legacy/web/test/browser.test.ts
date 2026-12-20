@@ -41,6 +41,7 @@ describe('browser wire format', () => {
     const data = encodeFrame({ tabId: 't1', seq: 7, width: 1280, height: 800, scale: 2, scrollX: 0, scrollY: 40, timestamp: 12.5, mime: 'image/jpeg' }, new Uint8Array([0xff, 0xd8, 1]))
     const f = parseFrame(data.buffer as ArrayBuffer)!
     expect(f.tabId).toBe('t1')
+    expect(f.data.buffer).toBe(data.buffer)
     expect(f.seq).toBe(7)
     expect(f.scale).toBe(2)
     expect(f.scrollY).toBe(40)

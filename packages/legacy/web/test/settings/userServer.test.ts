@@ -57,8 +57,8 @@ function setup(transport: MockTransport) {
         UiIcon: true, UiAvatar: true, UiSelect: true, UiNotice: true,
         SettingsSecret: true, SettingsUsersLimits: true, SettingsUsersGroups: true, SettingsUsersConnections: true,
         SettingsAppearanceFrame: true, SettingsAccountUsage: true, SettingsSessionsSandbox: true, SettingsSessionsHooks: true,
-        SettingsConnectionsCodeHosts: true, SettingsHostsFrame: true, SettingsConnectionsCatalog: true,
-        SettingsHostsRemote: true, SettingsChatFrame: true, SettingsSessionsFrame: true, SettingsSessionsMemory: true,
+        SettingsConnectionsCodeHosts: true, SettingsCloudFrame: true, SettingsConnectionsCatalog: true,
+        SettingsSessionsFrame: true, SettingsSessionsMemory: true,
         SettingsImportFrame: true, SettingsModelsProviders: true, SettingsModelsLocal: true, SettingsModelsAcp: true,
         SettingsSearchFrame: true, SettingsSpeechFrame: true, SettingsModelsImages: true, SettingsComputerFrame: true,
         SettingsHostsSsh: true, SettingsUsersRoles: true, SettingsIdentityLdap: true, SettingsIdentitySso: true,
@@ -199,6 +199,26 @@ it('locks password changes per account and never clears a different user’s dra
   expect(field.element.value).toBe('second draft')
 })
 
+it('protects the one-time password across account switches until acknowledged', async () => {
+  const transport = server()
+  const pending = Promise.withResolvers<string>()
+  const reset = vi.spyOn(transport.users(), 'resetPassword').mockReturnValueOnce(pending.promise)
+  const { wrapper, select } = setup(transport)
+  await flushPromises()
+  const generate = () => wrapper.findAll('button').find(button => button.text() === tt('Generate new'))!
+  await select('Bob')
+  await generate().trigger('click')
+  await select('You')
+  expect(generate().element.disabled).toBe(true)
+  pending.resolve('temporary')
+  await flushPromises()
+  expect(generate().element.disabled).toBe(true)
+  expect(reset).toHaveBeenCalledOnce()
+  wrapper.getComponent({ name: 'SettingsSecret' }).vm.$emit('done')
+  await flushPromises()
+  expect(generate().element.disabled).toBe(false)
+})
+
 it('keeps the newly selected row open when a confirmed deletion refreshes the directory', async () => {
   const transport = server()
   const pending = Promise.withResolvers<undefined>()
@@ -243,12 +263,18 @@ it('withdraws an open creation form when the active account loses write permissi
   const { wrapper } = setup(transport)
   await flushPromises()
   await wrapper.findAll('button').find(button => button.text() === tt('Add user'))!.trigger('click')
-  expect(wrapper.find('form').exists()).toBe(true)
+  await wrapper.get('form input').setValue('Unsaved')
   vi.mocked(transport.enterprise().access).mockResolvedValue({ role: 'auditor', capabilities: ['users.read'] })
   await useAccessStore().load({ force: true })
   await flushPromises()
   expect(wrapper.find('form').exists()).toBe(false)
   expect(wrapper.text()).toContain('Bob')
+  vi.mocked(transport.enterprise().access).mockResolvedValue({ role: 'admin', capabilities: ['users.read', 'users.write'] })
+  await useAccessStore().load({ force: true })
+  await flushPromises()
+  expect(wrapper.find('form').exists()).toBe(false)
+  await wrapper.findAll('button').find(button => button.text() === tt('Add user'))!.trigger('click')
+  expect(wrapper.get<HTMLInputElement>('form input').element.value).toBe('')
 })
 
 it('expires a destructive action on a different action or a new selection and enables without confirmation', async () => {

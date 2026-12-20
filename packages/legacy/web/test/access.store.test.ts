@@ -1,3 +1,4 @@
+import { Code, ConnectError } from '@connectrpc/connect'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw } from 'vue'
@@ -20,6 +21,23 @@ describe('directory access', () => {
     expect(read).toHaveBeenCalledTimes(1)
     await access.load({ force: true })
     expect(read).toHaveBeenCalledTimes(2)
+  })
+
+  it('uses only confirmed legacy admin access and retries failed discovery', async () => {
+    const client = useSessionStore().transport!
+    const access = useAccessStore()
+    const read = vi.spyOn(client.enterprise(), 'access').mockRejectedValue(new ConnectError('older server', Code.Unimplemented))
+    const admin = vi.spyOn(client.users(), 'isAdmin').mockResolvedValueOnce(true).mockRejectedValue(new Error('offline'))
+    await access.load()
+    expect(access.can('users.write')).toBe(true)
+    await access.load({ force: true })
+    expect(access.can('users.write')).toBe(false)
+    expect(access.loaded).toBe(false)
+    read.mockRejectedValueOnce(new ConnectError('denied', Code.PermissionDenied))
+    await access.load()
+    expect(read).toHaveBeenCalledTimes(3)
+    expect(admin).toHaveBeenCalledTimes(2)
+    expect(access.can('users.write')).toBe(false)
   })
 
   it('drops old permissions and ignores a stale response on reconnect', async () => {

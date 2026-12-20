@@ -25,17 +25,34 @@ export function useComposerSubmission(
   const { text, mode, files } = input
   const memoryTarget = ref<string>('AGENTS.md')
   const error = ref<string>(initialError)
-  let failed: { submission: Submission, restoredAt?: number } | undefined
+  const failures: { submission: Submission, message: string, restoredAt?: number }[] = []
+  let retrying = false
+  let disposed = false
+
+  function showFailure() {
+    const first = failures[0]
+    if (!first) {
+      error.value = ''
+      return
+    }
+    const { route, attachments } = first.submission
+    const label = route.kind === 'shell' ? route.command : route.text || attachments?.[0]?.name || ''
+    error.value = [first.message, label.slice(0, 64), failures.length > 1 ? '(+' + (failures.length - 1) + ')' : ''].filter(Boolean).join(' · ')
+  }
   let revision = 0
   let lifetime = 0
 
   function reset() {
     lifetime++
-    failed = undefined
+    failures.length = 0
+    retrying = false
     error.value = ''
   }
   watch([id, () => connection.version], reset, { flush: 'sync' })
-  onScopeDispose(reset)
+  onScopeDispose(() => {
+    disposed = true
+    reset()
+  })
   watch([text, mode, files], () => {
     revision++
   }, { flush: 'sync' })
@@ -45,8 +62,13 @@ export function useComposerSubmission(
     const sessionId = id.value
     const version = connection.version
     const current = lifetime
-    failed = undefined
-    error.value = ''
+    const server = store.account?.server
+    const email = store.userEmail
+    if (consume) {
+      const index = failures.findIndex(item => item.restoredAt === revision)
+      if (index >= 0) failures.splice(index, 1)
+    }
+    showFailure()
     if (consume) {
       text.value = ''
       mode.value = 'normal'
@@ -59,12 +81,24 @@ export function useComposerSubmission(
       } else {
         const content = await readAttachments(attachments ?? [])
         // Navigation can unmount the composer while the original session is still connected.
-        if (version === connection.version) await store.send(sessionId, route.text, content)
+        if (version !== connection.version) {
+          if (disposed || sessionId !== id.value || !server || server !== store.account?.server || !email || email !== store.userEmail) return
+          if (revision === clearedAt && consume) {
+            text.value = route.text
+            files.value = attachments ?? []
+          } else {
+            failures.push({ submission, message: errorText(new Error('Not connected')) })
+            showFailure()
+          }
+          return
+        }
+        await store.send(sessionId, route.text, content)
       }
     } catch (cause) {
       if (current !== lifetime) return
-      error.value = errorText(cause)
-      failed = { submission }
+      const failed = { submission, message: errorText(cause), restoredAt: undefined as number | undefined }
+      failures.push(failed)
+      showFailure()
       if (!consume || revision !== clearedAt) return
       text.value = route.kind === 'shell' ? route.command : route.text
       mode.value = route.kind === 'shell' ? 'shell' : 'normal'
@@ -81,9 +115,17 @@ export function useComposerSubmission(
     if (attachments?.length) return deliver({ route: { kind: 'message', text: text.value }, attachments }, true)
   }
 
-  function retry() {
-    if (!failed || blocked()) return
-    return deliver(failed.submission, failed.restoredAt === revision)
+  async function retry() {
+    if (retrying || blocked()) return
+    const failed = failures.shift()
+    if (!failed) return
+    const current = lifetime
+    retrying = true
+    try {
+      await deliver(failed.submission, failed.restoredAt === revision)
+    } finally {
+      if (current === lifetime) retrying = false
+    }
   }
 
   return { memoryTarget, error, submit, retry }

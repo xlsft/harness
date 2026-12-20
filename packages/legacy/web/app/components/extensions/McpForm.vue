@@ -3,7 +3,7 @@ import { useConnectorForm } from '~/composables/extensions/useConnectorForm'
 import type { McpServerEntry } from '~/lib/mcp/types'
 import type { ConnectorOption } from '~/lib/extensions/types'
 
-const props = defineProps<{ entry: McpServerEntry | null, canManageOrg: boolean, initial?: ConnectorOption | null }>()
+const props = defineProps<{ serverOnly?: boolean, entry: McpServerEntry | null, canManageOrg: boolean, initial?: ConnectorOption | null }>()
 const emit = defineEmits<{ saved: [], cancel: [] }>()
 const {
   draft, editing, local, transports, sourceOptions, sourceValue, stored, toggleRemoval, submit, pending, error
@@ -36,12 +36,12 @@ const more = ref<boolean>(false)
       <UiSelect
         v-model="draft.transport"
         :options="transports"
-        :disabled="editing"
+        :disabled="editing || serverOnly"
         :aria-label="tt('Transport')"
       />
     </div>
     <div
-      v-if="!editing"
+      v-if="!editing && !serverOnly"
       class="flex flex-col gap-1"
     >
       <span class="text-muted">{{ tt('Where it goes') }}</span>
@@ -125,6 +125,7 @@ const more = ref<boolean>(false)
     </div>
 
     <button
+      v-if="!serverOnly"
       type="button"
       class="cursor-pointer self-start border-0 bg-transparent p-0 text-[12px] text-muted underline"
       :aria-expanded="more"

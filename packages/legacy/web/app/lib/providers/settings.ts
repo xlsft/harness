@@ -13,9 +13,11 @@ export function useProviderSettings(reset: () => void) {
   const error = ref<string>()
   let version = 0
   let revision = 0
+  let pending: Promise<void> | undefined
 
   watch(() => session.transport, () => {
     version++
+    pending = undefined
     error.value = undefined
     reset()
   }, { flush: 'sync' })
@@ -25,6 +27,10 @@ export function useProviderSettings(reset: () => void) {
 
   async function request<T>(send: (api: ProvidersApi) => Promise<T>, apply: (result: T) => void, rollback?: () => void) {
     const connection = version
+    if (!rollback && pending) {
+      await pending
+      if (connection !== version) return
+    }
     // A refresh or edit retires older reads. Each optimistic save still owns its rollback.
     const operation = ++revision
     const current = () => connection === version && (rollback !== undefined || operation === revision)
@@ -39,14 +45,35 @@ export function useProviderSettings(reset: () => void) {
     }
   }
 
-  function save<T>(target: Ref<T | null>, next: T, send: (api: ProvidersApi) => Promise<T>, sync?: () => void) {
-    const before = target.value
-    target.value = next
-    function settle(value: T | null) {
-      target.value = value
-      sync?.()
+  // Both APIs return a full snapshot. Prepare each patch against the confirmed
+  // result of the previous write, including its rollback after a refusal.
+  async function save<T>(
+    target: Ref<T | null>,
+    prepare: (current: T) => T,
+    send: (api: ProvidersApi, next: T) => Promise<T>,
+    sync?: () => void
+  ) {
+    const connection = version
+    const previous = pending
+    async function write() {
+      if (previous) await previous
+      const before = target.value
+      if (connection !== version || before === null) return
+      const next = prepare(before)
+      target.value = next
+      function settle(value: T) {
+        target.value = value
+        sync?.()
+      }
+      await request(api => send(api, next), settle, () => settle(before))
     }
-    return request(send, settle, () => settle(before))
+    const operation = write()
+    pending = operation
+    try {
+      await operation
+    } finally {
+      if (pending === operation) pending = undefined
+    }
   }
 
   return { error: error as Readonly<typeof error>, request, save }

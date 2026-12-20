@@ -2,6 +2,7 @@
 import { useAboutActions } from '~/composables/settings/useAboutActions'
 import { useAboutVersions } from '~/composables/settings/useAboutVersions'
 
+defineProps<{ serverOnly?: boolean }>()
 const { desktop, copied, diagCopied, diagError, copyCommands, diagnostics } = useAboutActions()
 const { update, facts, release, connected } = useAboutVersions()
 
@@ -143,7 +144,7 @@ const LINKS = [
     </div>
 
     <div
-      v-if="connected"
+      v-if="connected && !serverOnly"
       class="flex flex-col"
     >
       <h3 class="m-0 text-[13px] font-semibold text-strong">

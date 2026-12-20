@@ -17,6 +17,7 @@ package harness.agent.v1;
 // to it. The frontend then talks to `url` with `token` as it would to a local client: every screen works unchanged, and
 // the sessions, files and terminals are the host's.
 service SshHostService {
+  rpc ConnectCloudInstance(ConnectCloudInstanceRequest) returns (stream ConnectCloudInstanceResponse);
   rpc ListSshHosts(ListSshHostsRequest) returns (ListSshHostsResponse);
   // Adds a host, or updates the one with this id. INVALID_ARGUMENT for a destination ssh would not take as one.
   rpc SaveSshHost(SaveSshHostRequest) returns (SaveSshHostResponse);
@@ -146,4 +147,14 @@ message ListSshConnectionsRequest {}
 
 message ListSshConnectionsResponse {
   repeated SshConnection connections = 1;
+}
+
+message ConnectCloudInstanceRequest {
+  string instance_id = 1;
+  string origin = 2;
+}
+message ConnectCloudInstanceResponse {
+  string stage = 1;
+  string message = 2;
+  SshConnection connection = 3;
 }

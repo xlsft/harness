@@ -1,3 +1,8 @@
 # Standalone package (no workspaces). This file only carries pnpm settings.
 allowBuilds:
   esbuild: true
+  # The server image uses the portable SSH implementation without native addons.
+  ssh2: false
+  cpu-features: false
+  # Use the prebuilt platform binaries bundled as optional dependencies.
+  sharp: false

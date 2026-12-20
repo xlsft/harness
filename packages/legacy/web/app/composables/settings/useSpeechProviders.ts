@@ -22,7 +22,6 @@ export function useSpeechProviders(props: {
   const store = useSpeechStore()
   const draft = ref<SetProviderKeyRequest>()
   const pending = ref<Record<'keys' | 'models', Set<string>>>({ keys: new Set(), models: new Set() })
-  const progress = ref<Map<string, number>>(new Map())
   let disposed = false
 
   const groups = computed(() => {
@@ -54,7 +53,7 @@ export function useSpeechProviders(props: {
         models: (localModels.value.get(provider.id) ?? []).map(model => ({
           model,
           busy: pending.value.models.has(model.id),
-          percent: progress.value.get(model.id) ?? (model.downloading ? 0 : undefined)
+          percent: store.progress.get(model.id) ?? (model.downloading ? 0 : undefined)
         })),
         canManage,
         editing: canSetKey && draft.value?.providerId === provider.id,
@@ -67,13 +66,15 @@ export function useSpeechProviders(props: {
 
   async function change(scope: keyof typeof pending.value, id: string, action: () => Promise<unknown>) {
     const busy = pending.value[scope]
-    if (busy.has(id)) return
+    if (busy.has(id)) return false
     busy.add(id)
     try {
       await action()
       if (!disposed) emit('reload')
+      return true
     } catch (error) {
       if (!disposed) emit('error', errorText(error))
+      return false
     } finally {
       busy.delete(id)
     }
@@ -97,24 +98,23 @@ export function useSpeechProviders(props: {
         if (draft.value === current) draft.value = undefined
       })
     },
-    clear(id: string) {
-      if (props.canManageGlobal) return change('keys', id, () => store.clearProviderKey({ providerId: id }))
+    async clear(id: string) {
+      if (!props.canManageGlobal) return false
+      return change('keys', id, () => store.clearProviderKey({ providerId: id }))
     }
   }
 
   const models = {
     remove: (id: string) => change('models', id, () => store.deleteSpeechModel({ id })),
-    download: (id: string) => change('models', id, async () => {
-      progress.value.set(id, 0)
-      try {
-        await store.downloadModel(id, (got, total) => {
-          if (!disposed) progress.value.set(id, total ? Math.round(got / total * 100) : 0)
-        }).done
-      } finally {
-        progress.value.delete(id)
-      }
-    })
+    download: (id: string) => change('models', id, () => store.installModel(id))
   }
+
+  // Rejoin the pending operation so a newly opened section reloads on completion.
+  watch(() => props.models, (items) => {
+    for (const item of items) {
+      if (item.kind === props.kind && item.downloading && store.progress.has(item.id)) void models.download(item.id)
+    }
+  }, { immediate: true })
 
   onScopeDispose(() => {
     disposed = true

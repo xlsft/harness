@@ -67,10 +67,18 @@ const { query, groups, options, section, select, managed, version } = useSetting
       :key="section"
       class="relative min-w-0 flex-1 overflow-y-auto px-(--set-gutter) pt-5 pb-8 [--set-gutter:28px] max-sm:[--set-gutter:16px]"
     >
-      <SettingsAppearanceFrame v-if="section === 'appearance'" />
+      <SettingsAppearanceFrame
+        v-if="section === 'appearance'"
+        :key="version"
+      />
 
       <SettingsAccountUsage
         v-else-if="section === 'usage'"
+        :key="version"
+      />
+
+      <SettingsStyles
+        v-else-if="section === 'styles'"
         :key="version"
       />
 
@@ -78,24 +86,36 @@ const { query, groups, options, section, select, managed, version } = useSetting
 
       <SettingsSessionsHooks v-else-if="section === 'hooks'" />
 
-      <SettingsConnectionsCodeHosts v-else-if="section === 'codehosts'" />
-      <SettingsHostsFrame v-else-if="section === 'hosts'" />
+      <SettingsConnectionsCodeHosts
+        v-else-if="section === 'codehosts'"
+        :server-only="serverOnly"
+      />
+      <SettingsAppsFrame
+        v-else-if="section === 'chat-apps'"
+        :key="version"
+      />
+      <SettingsCloudFrame
+        v-else-if="section === 'cloud'"
+        :key="version"
+      />
 
       <SettingsConnectionsCatalog
         v-else-if="section === 'trackers' || section === 'knowledge'"
         :key="section"
+        :server-only="serverOnly"
         :variant="section === 'trackers' ? 'tracker' : 'knowledge'"
       />
-      <SettingsHostsRemote v-else-if="section === 'remote'" />
-
-      <SettingsChatFrame v-else-if="section === 'chat'" />
 
       <SettingsSessionsFrame
         v-else-if="section === 'sessions'"
+        :server-only="serverOnly"
         :managed="managed"
       />
 
-      <SettingsSessionsMemory v-else-if="section === 'memory'" />
+      <SettingsSessionsMemory
+        v-else-if="section === 'memory'"
+        :server-only="serverOnly"
+      />
 
       <SettingsImportFrame v-else-if="section === 'import'" />
 
@@ -107,7 +127,7 @@ const { query, groups, options, section, select, managed, version } = useSetting
         >
           {{ tt('Set by your administrator:') }}
           <template v-if="managed?.restrictProviders">
-            {{ tt('only {0} may be used.', [managed.allowedProviders.join(', ') || 'no providers']) }}
+            {{ managed.allowedProviders.length ? tt('only {0} may be used.', [managed.allowedProviders.join(', ')]) : tt('No providers are allowed.') }}
           </template>
           <template v-if="managed?.personalProvidersDisabled">
             {{ tt('Personal providers are not allowed.') }}
@@ -124,6 +144,7 @@ const { query, groups, options, section, select, managed, version } = useSetting
       <SettingsSpeechFrame
         v-else-if="section === 'speech' || section === 'tts'"
         :key="section"
+        :server-only="serverOnly"
         :kind="section === 'speech' ? 'stt' : 'tts'"
       />
       <SettingsModelsImages
@@ -156,11 +177,10 @@ const { query, groups, options, section, select, managed, version } = useSetting
 
       <SettingsAccountProfile v-else-if="section === 'account'" />
 
-      <SettingsServerFrame
-        v-else-if="section === 'server'"
-        :key="version"
+      <SettingsAboutFrame
+        v-else
+        :server-only="serverOnly"
       />
-      <SettingsAboutFrame v-else />
     </div>
   </div>
 </template>

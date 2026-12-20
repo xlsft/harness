@@ -27,31 +27,46 @@ type Tokens interface {
 	Refresh(ctx context.Context) (string, error)
 }
 
+// net/http pools by destination. Keep incompatible protocol modes in separate
+// pools and give each caller its own redirect policy, cookies and timeout.
+var (
+	connectTransport = newTransport(true, true, false)
+	grpcTransport    = newTransport(false, true, false)
+	h2cTransport     = newTransport(false, false, true)
+)
+
 // HTTPClient returns an HTTP client for baseURL. With the default Connect
 // protocol it speaks HTTP/1.1 or HTTP/2 (negotiated over TLS), which works on
 // the server's main port and behind ordinary reverse proxies. With the gRPC
 // protocol (HARNESS_RPC_PROTOCOL=grpc) it requires HTTP/2: TLS for https://,
 // h2c with prior knowledge for http://.
 func HTTPClient(baseURL string) *http.Client {
-	t := &http.Transport{
+	transport := connectTransport
+	if useGRPC() {
+		transport = grpcTransport
+		if strings.HasPrefix(baseURL, "http://") {
+			transport = h2cTransport
+		}
+	}
+	return &http.Client{Transport: transport}
+}
+
+func newTransport(http1, http2, h2c bool) *http.Transport {
+	dialer := net.Dialer{KeepAlive: 30 * time.Second}
+	tcp := tcpDialer{dial: dialer.DialContext}
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(http1)
+	protocols.SetHTTP2(http2)
+	protocols.SetUnencryptedHTTP2(h2c)
+	return &http.Transport{
+		Protocols:           protocols,
+		IdleConnTimeout:     90 * time.Second,
 		Proxy:               http.ProxyFromEnvironment,
-		DialContext:         (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		DialContext:         tcp.DialContext,
 		TLSHandshakeTimeout: 15 * time.Second,
 		ForceAttemptHTTP2:   true,
 		TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12},
 	}
-	p := new(http.Protocols)
-	switch {
-	case useGRPC() && strings.HasPrefix(baseURL, "http://"):
-		p.SetUnencryptedHTTP2(true)
-	case useGRPC():
-		p.SetHTTP2(true)
-	default:
-		p.SetHTTP1(true)
-		p.SetHTTP2(true)
-	}
-	t.Protocols = p
-	return &http.Client{Transport: t}
 }
 
 // useGRPC reports whether HARNESS_RPC_PROTOCOL selects plain gRPC instead of

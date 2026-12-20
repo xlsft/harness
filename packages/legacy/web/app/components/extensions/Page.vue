@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { watch } from 'vue'
+import { useConnectionStore } from '~/stores/connection.store'
 import { errorText } from '~/lib/error'
 import { storeToRefs } from 'pinia'
 import { useExtensionFolder } from '~/composables/extensions/useExtensionFolder'
@@ -6,6 +8,14 @@ import { useExtensionCatalog } from '~/composables/extensions/useExtensionCatalo
 import type { AddMode, ConnectorOption, DetailTarget, DiscoverItem, ExtensionConnector, ExtensionMarketplace, ExtensionPluginVM, ExtensionSkill, ExtensionType, ExtensionView } from '~/lib/extensions/types'
 import { parseType, parseView, resolveInstallNotice } from '~/lib/extensions/view'
 
+import { Scope } from '~/gen/harness/common/v1/scope_pb'
+import { Transport, type Server } from '~/gen/harness/mcp/v1/mcp_pb'
+import type { Document } from '~/gen/harness/sync/v1/sync_pb'
+import { useWebExtensionsStore } from '~/stores/webExtensions.store'
+
+const props = defineProps<{ serverOnly?: boolean, disabled?: boolean }>()
+const emit = defineEmits<{ select: [skill: Document], connect: [server: Server] }>()
+const hosted = props.serverOnly ? useWebExtensionsStore() : undefined
 const route = useRoute()
 const router = useRouter()
 const store = useExtensionsStore()
@@ -19,6 +29,11 @@ const selected = computed<ExtensionType | 'all' | 'added'>(() => {
   return route.query.type ? parseType(route.query.type) : 'all'
 })
 const scoped = computed(() => selected.value !== 'all' && selected.value !== 'added')
+const serverFilters = computed(() => selected.value === 'added'
+  ? []
+  : [
+      { key: 'hideInstalled', title: tt('Added'), options: [{ value: '', label: tt('Show all') }, { value: 'yes', label: tt('Hide what I have') }] }
+    ])
 const managementTitle = computed(() => managing.value === 'plugins' ? tt('Manage kits') : managing.value === 'skills' ? tt('Manage skills') : tt('Manage apps'))
 const info = ref<'sources' | 'help'>()
 function select(value: ExtensionType | 'all' | 'added') {
@@ -35,12 +50,49 @@ const { cwd, openFolder } = useExtensionFolder(store.cwd, () => {
   addMode.value = 'folder'
 })
 
+const connection = useConnectionStore()
+watch(() => connection.version, () => {
+  cwd.value = ''
+  detail.value = null
+  addMode.value = null
+  addOption.value = null
+  info.value = undefined
+  managing.value = undefined
+}, { flush: 'sync' })
+
 const { skills, plugins, connectors } = storeToRefs(store)
 const {
   query, sort, filter, filters, setFilter, sortOptions, skillGroups, pluginGroups, connectorRows, shownMarketplaces,
   folders, loading, error, note, capture, load, quietly
-} = useExtensionCatalog(type, view, cwd, scoped)
+} = useExtensionCatalog(type, view, cwd, scoped, props.serverOnly)
 
+if (hosted) watch(() => connection.version, () => hosted.load(), { immediate: true })
+const skill = computed(() => {
+  const target = detail.value
+  return target?.kind === 'discover' ? hosted?.items.find(item => item.id === target.item.id) : undefined
+})
+
+const editing = ref<{ skill?: Document, server?: Server }>({})
+const connector = computed<Server | undefined>(() => {
+  const target = detail.value
+  if (target?.kind !== 'discover') return undefined
+  return hosted?.servers.find(item => item.id === target.item.id && item.transport === Transport.STREAMABLE_HTTP && !item.allowPrivateNetwork && !item.remote?.requiresUserInteraction && item.remote?.url.startsWith('https://'))
+})
+const editable = computed(() => {
+  const target = detail.value
+  if (!hosted || target?.kind !== 'discover') return undefined
+  if (skill.value?.scope === Scope.USER && !skill.value.files.length && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(skill.value.key)) return { skill: skill.value }
+  return connector.value?.scope === Scope.USER ? { server: connector.value } : undefined
+})
+function editHosted() {
+  if (!editable.value) return
+  editing.value = editable.value
+  detail.value = null
+  addMode.value = editing.value.skill ? 'skill' : 'connector'
+}
+watch([addMode, () => connection.version], () => {
+  if (!addMode.value) editing.value = {}
+})
 const count = computed<number>(() => (connectors.value?.connectors.length ?? 0)
   + (plugins.value?.groups.reduce((n, group) => n + group.plugins.length, 0) ?? 0)
   + (skills.value?.groups.reduce((n, group) => n + group.skills.length, 0) ?? 0)
@@ -57,14 +109,19 @@ const trusted = computed(() => {
   return connectors.value?.projectTrusted ?? false
 })
 
-const addItems = computed(() => [
-  { label: tt('Create a skill…'), run: () => { addMode.value = 'skill' } },
-  { label: tt('Install from a folder or URL…'), run: () => { addMode.value = 'install' } },
-  { label: tt('Add a connector…'), run: () => addConnector(null) },
-  { label: tt('Add a marketplace…'), run: () => { addMode.value = 'marketplace' } },
-  null,
-  { label: tt('Import from Claude Code…'), run: () => settingsModal.open('import') }
-])
+const addItems = computed(() => hosted
+  ? [
+      { label: tt('Create a skill…'), run: () => { addMode.value = 'skill' } },
+      { label: tt('Add a connector…'), run: () => addConnector(null) }
+    ]
+  : [
+      { label: tt('Create a skill…'), run: () => { addMode.value = 'skill' } },
+      { label: tt('Install from a folder or URL…'), run: () => { addMode.value = 'install' } },
+      { label: tt('Add a connector…'), run: () => addConnector(null) },
+      { label: tt('Add a marketplace…'), run: () => { addMode.value = 'marketplace' } },
+      null,
+      { label: tt('Import from Claude Code…'), run: () => settingsModal.open('import') }
+    ])
 function addConnector(option: ConnectorOption | null) {
   addOption.value = option
   addMode.value = 'connector'
@@ -72,6 +129,11 @@ function addConnector(option: ConnectorOption | null) {
 
 // ---- Discover ----
 async function addFromDiscover(it: DiscoverItem) {
+  if (hosted) {
+    if (it.options[0]) addConnector(it.options[0])
+    else detail.value = { kind: 'discover', item: it }
+    return
+  }
   if (it.options.length || it.externalId || it.problem) {
     detail.value = { kind: 'discover', item: it }
     return
@@ -145,21 +207,21 @@ function added(said: string) {
       :scoped="scoped"
       :type="type"
       :view="view"
-      :filters="filters"
+      :filters="hosted ? serverFilters : filters"
       :filter-values="filter"
-      :sort-options="sortOptions"
+      :sort-options="hosted ? [{ value: '', label: tt('As listed') }, { value: 'name', label: tt('Name') }] : sortOptions"
       :selected="selected"
-      :count="count"
+      :count="hosted ? hosted.items.length + hosted.servers.length : count"
       @select="select"
       @filter="setFilter"
     />
 
     <div class="flex flex-col gap-6">
       <UiNotice
-        v-if="error"
+        v-if="hosted?.error || error"
         variant="error"
       >
-        {{ error }}
+        {{ hosted?.error || error }}
       </UiNotice>
       <UiNotice
         v-if="note"
@@ -168,13 +230,14 @@ function added(said: string) {
       </UiNotice>
 
       <ExtensionsCatalog
+        :server-items="hosted?.listings"
         :sort="sort"
         :hide-installed="!!(filter.hideInstalled || filter.category || filter.section || filter.source)"
         :selected="selected"
         :skills="skillGroups"
         :plugins="pluginGroups"
         :connectors="connectorRows"
-        :loading="loading"
+        :loading="hosted?.loading ?? loading"
         :query="query"
         @open="detail = $event"
         @add="addFromDiscover"
@@ -290,7 +353,10 @@ function added(said: string) {
           />
         </div>
       </UiModal>
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+      <div
+        v-if="!hosted"
+        class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted"
+      >
         <button
           type="button"
           class="cursor-pointer hover:text-strong"
@@ -316,18 +382,34 @@ function added(said: string) {
 
     <ExtensionsDetail
       v-if="detail"
+      :server-only="serverOnly"
+      :editable="!!editable"
+      :can-use="!!(skill || connector?.enabled) && !disabled"
       :target="detail"
       :cwd="cwd"
       :can-manage-org="connectors?.canManageOrg ?? false"
+      @use="skill ? emit('select', skill) : connector && emit('connect', connector)"
       @close="detail = null"
       @changed="afterChange"
       @open-plugin="openPlugin"
       @add-connector="(o: ConnectorOption) => { detail = null; addConnector(o) }"
       @target="detail = $event"
-    />
+    >
+      <template #edit>
+        <UiButton
+          v-if="editable"
+          @click="editHosted"
+        >
+          {{ tt('Edit') }}
+        </UiButton>
+      </template>
+    </ExtensionsDetail>
     <ExtensionsAdd
       v-if="addMode"
+      :server-only="serverOnly"
       :mode="addMode"
+      :skill="editing.skill"
+      :server="editing.server"
       :cwd="cwd"
       :trusted="trusted"
       :folders="folders"

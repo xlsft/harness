@@ -246,3 +246,24 @@ func TestReminderVars(t *testing.T) {
 		t.Fatalf("fallback does not ask for WrapUp: %s", WrapUpFallback)
 	}
 }
+
+func TestBalanceReserveUsesCurrentModel(t *testing.T) {
+	for _, tc := range []struct {
+		currency    string
+		left, price float64
+		want        State
+	}{
+		{"USD", 0.10, 0.40, None},
+		{"USD", 0.04, 0.40, WrapUp},
+		{"USD", 0.039, 0.40, WrapUp},
+		{"USD", 2, 20, WrapUp},
+		{"USD", 2.01, 20, None},
+		{"CNY", 0.10, 0.40, WrapUp},
+		{"USD", 0.10, 0, WrapUp},
+	} {
+		s := &Snapshot{Balance: &Balance{Currency: tc.currency, Left: &tc.left, Total: f(100), USDPerMillion: tc.price}}
+		if got := Evaluate(s, now); got.State != tc.want {
+			t.Errorf("%+v: got %+v", tc, got)
+		}
+	}
+}

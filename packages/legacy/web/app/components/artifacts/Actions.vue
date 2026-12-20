@@ -3,7 +3,7 @@ import { useArtifactViewer } from '~/composables/artifacts/useArtifactViewer'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { ArtifactVisibility, type Artifact } from '~/lib/library/types'
 
-const props = defineProps<{ item: Artifact }>()
+const props = defineProps<{ item: Artifact, serverOnly?: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 const open = ref(false)
 const { openArtifact } = useArtifactOpen()
@@ -53,6 +53,7 @@ async function run(action: () => unknown) {
     size="lg"
   >
     <UiMenuItem
+      v-if="!serverOnly"
       icon="external"
       @click="run(() => openArtifact(item.id, 'external'))"
     >
@@ -91,12 +92,12 @@ async function run(action: () => unknown) {
         :checked="artifact?.visibility === choice.value"
         :description="choice.hint"
         :disabled="saving"
-        @click="run(() => actions.setAccess(choice.value))"
+        @click="run(() => actions.setAccess(choice.value, serverOnly ? false : undefined))"
       >
         {{ choice.label }}
       </UiMenuItem>
       <UiMenuItem
-        v-if="artifact?.visibility === ArtifactVisibility.PUBLIC"
+        v-if="!serverOnly && artifact?.visibility === ArtifactVisibility.PUBLIC"
         role="menuitemcheckbox"
         reserve
         :checked="artifact.indexable"

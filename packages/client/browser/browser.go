@@ -35,11 +35,15 @@ const (
 
 // Browser is the browser of one session. It starts lazily and can stop and start again; its profile persists.
 type Browser struct {
-	m         *Manager
-	sessionID string
-	scMu      sync.Mutex // orders screencast start/stop
+	toolsMu, dockMu          sync.Mutex
+	openingTools, toolsOwner string
+	m                        *Manager
+	sessionID                string
+	cloud                    bool
+	scMu                     sync.Mutex // orders screencast start/stop
 
 	mu        sync.Mutex
+	proxy     *previewProxy
 	cmd       *exec.Cmd
 	exited    chan struct{}
 	conn      *conn
@@ -76,19 +80,25 @@ type Browser struct {
 }
 
 type screencast struct {
-	tab        string
-	session    string
-	quality    int
-	seq        int
-	drops      int
-	window     time.Time
-	lastDrop   time.Time
-	lastRaise  time.Time
-	needsStart bool
+	toolsSession string
+	toolsFrame   []byte
+	motion       motionWindow
+	tab          string
+	session      string
+	quality      int
+	seq          int
+	drops        int
+	window       time.Time
+	lastDrop     time.Time
+	lastRaise    time.Time
+	needsStart   bool
 }
 
 // tab is one page target.
 type tab struct {
+	tools               *tab
+	bounds              *dock
+	inspected           string
 	id, target, session string
 	url, title, favicon string
 	loading             bool
@@ -253,6 +263,7 @@ func (t *tailBuffer) String() string {
 func (b *Browser) launchArgs(profile string) []string {
 	args := []string{
 		"--headless=new",
+		"--host-resolver-rules=MAP *.harness.host ~NOTFOUND, MAP *.harness.host. ~NOTFOUND, MAP harness.host ~NOTFOUND, MAP harness.host. ~NOTFOUND",
 		"--user-data-dir=" + profile,
 		"--no-first-run",
 		"--no-default-browser-check",
@@ -264,7 +275,6 @@ func (b *Browser) launchArgs(profile string) []string {
 		"--disable-features=Translate,MediaRouter,OptimizationHints,DialMediaRouteProvider",
 		"--password-store=basic",
 		"--use-mock-keychain",
-		"--mute-audio",
 		"--force-color-profile=srgb",
 		"--force-device-scale-factor=" + strconv.Itoa(maxSurfaceScale),
 		"--window-size=" + strconv.Itoa(b.viewport.Width) + "," + strconv.Itoa(b.viewport.Height),
@@ -291,7 +301,7 @@ func (b *Browser) launch(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	profile := b.m.profileDir(b.sessionID)
+	profile := b.profileDir()
 	if err := os.MkdirAll(profile, 0o700); err != nil {
 		return err
 	}
@@ -300,7 +310,23 @@ func (b *Browser) launch(ctx context.Context) error {
 	for _, f := range []string{"SingletonLock", "SingletonSocket", "SingletonCookie"} {
 		_ = os.Remove(filepath.Join(profile, f))
 	}
-	cmd := exec.Command(exe.Path, b.launchArgs(profile)...)
+	args := b.launchArgs(profile)
+	var proxy *previewProxy
+	if b.cloud {
+		proxy, err = startPreviewProxy(b.m.Cloud, b.sessionID)
+		if err != nil {
+			return err
+		}
+		// Force loopback and redirects through the same authenticated allowlist.
+		args = append([]string{"--proxy-server=http://" + proxy.address, "--proxy-bypass-list=<-loopback>", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--disable-quic", "--disable-extensions"}, args...)
+	}
+	cmd := exec.Command(exe.Path, args...)
+	started := false
+	defer func() {
+		if !started && proxy != nil {
+			proxy.close()
+		}
+	}()
 	setProcessGroup(cmd)
 	stderr := &tailBuffer{}
 	cmd.Stderr = stderr
@@ -328,9 +354,13 @@ func (b *Browser) launch(ctx context.Context) error {
 		}
 		return fmt.Errorf("starting %s: %w", exe.Product, err)
 	}
+	started = true
 	exited := make(chan struct{})
 	go func() {
 		_ = cmd.Wait()
+		if proxy != nil {
+			proxy.close()
+		}
 		close(exited)
 	}()
 	fail := func(err error) error {
@@ -363,6 +393,7 @@ func (b *Browser) launch(ctx context.Context) error {
 	c = newConn(t, func(ev event) { b.onEvent(c, ev) })
 	b.mu.Lock()
 	b.cmd, b.exited, b.conn, b.stderr = cmd, exited, c, stderr
+	b.proxy = proxy
 	b.tabs, b.order, b.bySession, b.byTarget = map[string]*tab{}, nil, map[string]*tab{}, map[string]*tab{}
 	b.active, b.running, b.lastFrame = "", true, nil
 	b.sc.tab, b.sc.session = "", ""
@@ -381,6 +412,12 @@ func (b *Browser) launch(ctx context.Context) error {
 	b.mu.Lock()
 	b.userAgent = ver.UserAgent
 	b.mu.Unlock()
+	if b.cloud {
+		if err := c.Call(lctx, "", "Browser.setDownloadBehavior", map[string]any{"behavior": "deny"}, nil); err != nil {
+			b.stopWith(c, "launch_failed", false)
+			return fail(err)
+		}
+	}
 	if err := c.Call(lctx, "", "Target.setDiscoverTargets", map[string]any{"discover": true}, nil); err != nil {
 		b.stopWith(c, "launch_failed", false)
 		return fail(err)
@@ -532,7 +569,10 @@ func (b *Browser) stopWith(c *conn, reason string, graceful bool) {
 	cmd, exited := b.cmd, b.exited
 	b.rec = nil
 	b.conn, b.cmd, b.running = nil, nil, false
+	b.proxy = nil
 	b.tabs, b.order, b.bySession, b.byTarget, b.active = map[string]*tab{}, nil, map[string]*tab{}, map[string]*tab{}, ""
+	b.sc.motion.reset()
+	b.sc.toolsSession, b.sc.toolsFrame = "", nil
 	b.sc.tab, b.sc.session, b.lastFrame = "", "", nil
 	b.takenOver = false
 	viewers := b.viewers
@@ -609,7 +649,8 @@ func (b *Browser) onBrowserEvent(c *conn, ev event) {
 		if json.Unmarshal(ev.Params, &p) != nil {
 			return
 		}
-		if p.TargetInfo.Type != "page" {
+		inspector := !b.attached && p.TargetInfo.TargetID == b.openingTools && b.openingTools != "" && strings.HasPrefix(p.TargetInfo.URL, "devtools://devtools/bundled/")
+		if !inspector && (p.TargetInfo.Type != "page" || strings.HasPrefix(p.TargetInfo.URL, "devtools://")) {
 			if p.WaitingForDebugger {
 				go c.Call(context.Background(), p.SessionID, "Runtime.runIfWaitingForDebugger", nil, nil)
 			}
@@ -619,10 +660,17 @@ func (b *Browser) onBrowserEvent(c *conn, ev event) {
 		t := &tab{id: "t" + strconv.Itoa(b.nextTab), target: p.TargetInfo.TargetID, session: p.SessionID,
 			url: p.TargetInfo.URL, title: p.TargetInfo.Title, netByID: map[string]*NetworkEntry{}, refNext: 1}
 		b.tabs[t.id] = t
-		b.order = append(b.order, t.id)
+		if inspector {
+			t.inspected = b.toolsOwner
+			if page := b.tabs[t.inspected]; page != nil {
+				page.tools = t
+			}
+		} else {
+			b.order = append(b.order, t.id)
+		}
 		b.bySession[t.session] = t
 		b.byTarget[t.target] = t
-		if b.active == "" || p.TargetInfo.OpenerID != "" {
+		if !inspector && (b.active == "" || p.TargetInfo.OpenerID != "") {
 			b.active = t.id
 		}
 		b.notifyLocked(true)
@@ -674,6 +722,10 @@ func (b *Browser) removeTabLocked(c *conn, t *tab) {
 	if b.tabs[t.id] == nil {
 		return
 	}
+	if page := b.tabs[t.inspected]; page != nil && page.tools == t {
+		page.tools = nil
+		go b.resizeInspected(c, page, nil)
+	}
 	delete(b.tabs, t.id)
 	delete(b.bySession, t.session)
 	delete(b.byTarget, t.target)
@@ -693,7 +745,7 @@ func (b *Browser) removeTabLocked(c *conn, t *tab) {
 		b.sc.tab, b.sc.session = "", ""
 	}
 	b.notifyLocked(true)
-	if len(b.order) == 0 && b.running && !b.closed {
+	if t.inspected == "" && len(b.order) == 0 && b.running && !b.closed {
 		// A browser always has a tab: closing the last one opens a blank one.
 		if b.attached {
 			go func() {
@@ -713,8 +765,16 @@ func (b *Browser) setupTab(c *conn, t *tab) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	b.mu.Lock()
-	vp, ua, attached := b.viewport, b.userAgent, b.attached
+	vp, ua, attached, proxy := b.viewport, b.userAgent, b.attached, b.proxy
 	b.mu.Unlock()
+	if proxy != nil {
+		patterns := []map[string]any{{"urlPattern": "*"}}
+		if err := c.Call(ctx, t.session, "Fetch.enable", map[string]any{"handleAuthRequests": true, "patterns": patterns}, nil); err != nil {
+			b.m.log().Warn("browser: preview authentication unavailable", "err", err)
+			_ = c.Call(ctx, "", "Target.closeTarget", map[string]any{"targetId": t.target}, nil)
+			return
+		}
+	}
 	if attached {
 		// Before anything else: a tab of the user's Chrome reaches no site without a grant.
 		patterns := []map[string]any{{"resourceType": "Document", "requestStage": "Request"}}
@@ -835,6 +895,14 @@ func epochMillis(ms float64) time.Time {
 // onTabEvent handles a tab's events. Caller holds b.mu.
 func (b *Browser) onTabEvent(c *conn, t *tab, ev event) {
 	switch ev.Method {
+	case "Fetch.authRequired":
+		if b.proxy != nil {
+			go b.proxy.authenticate(c, t.session, ev.Params)
+		}
+	case "Runtime.bindingCalled":
+		if t.inspected != "" {
+			b.updateDockLocked(c, t, ev.Params)
+		}
 	case "Fetch.requestPaused":
 		go b.onDocumentPaused(c, t, ev.Params)
 	case "Page.frameNavigated":
@@ -1158,22 +1226,49 @@ func (b *Browser) syncScreencast() {
 	defer b.scMu.Unlock()
 	b.mu.Lock()
 	c := b.conn
-	want, wantSess := "", ""
+	want, wantSess, toolsSess := "", "", ""
 	if b.running && (len(b.viewers) > 0 || b.rec != nil) {
 		if t := b.tabs[b.active]; t != nil && t.ready {
 			want, wantSess = t.id, t.session
+			if t.tools != nil && t.tools.bounds != nil && t.tools.ready && len(b.viewers) > 0 {
+				toolsSess = t.tools.session
+			}
 		}
 	}
-	cur, curSess := b.sc.tab, b.sc.session
+	cur, curSess, oldTools := b.sc.tab, b.sc.session, b.sc.toolsSession
 	restart := b.sc.needsStart
 	b.sc.needsStart = false
+	if cur != want || want == "" {
+		b.sc.motion.reset()
+	}
 	quality, vp := b.sc.quality, b.viewport
+	if b.sc.motion.timer != nil {
+		// Downscaling the stream blurs text on high-density displays even when the page is idle except for a video.
+		quality = min(quality, 80)
+	}
 	b.mu.Unlock()
-	if c == nil || (cur == want && !restart) {
+	if c == nil || (cur == want && !restart && oldTools == toolsSess) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	if oldTools != toolsSess || restart {
+		if oldTools != "" {
+			_ = c.Call(ctx, oldTools, "Page.stopScreencast", nil, nil)
+		}
+		b.mu.Lock()
+		if b.conn == c {
+			b.sc.toolsSession, b.sc.toolsFrame = toolsSess, nil
+		}
+		b.mu.Unlock()
+		if toolsSess != "" {
+			w, h := screencastLimits(vp)
+			_ = c.Call(ctx, toolsSess, "Page.startScreencast", map[string]any{"format": "jpeg", "quality": 90, "maxWidth": w, "maxHeight": h, "everyNthFrame": 1}, nil)
+		}
+	}
+	if cur == want && !restart {
+		return
+	}
 	if curSess != "" {
 		_ = c.Call(ctx, curSess, "Page.stopScreencast", nil, nil)
 	}
@@ -1229,14 +1324,15 @@ func (b *Browser) onFrameLocked(c *conn, t *tab, params json.RawMessage) {
 		return
 	}
 	go c.Call(context.Background(), t.session, "Page.screencastFrameAck", map[string]any{"sessionId": p.SessionID}, nil)
-	if t.id != b.sc.tab {
+	inspector := t.inspected != "" && t.session == b.sc.toolsSession
+	if t.id != b.sc.tab && !inspector {
 		return
 	}
 	img, err := base64.StdEncoding.DecodeString(p.Data)
 	if err != nil {
 		return
 	}
-	if b.rec != nil {
+	if !inspector && b.rec != nil {
 		b.rec.offer(img, time.Now())
 	}
 	scale := 1.0
@@ -1246,14 +1342,73 @@ func (b *Browser) onFrameLocked(c *conn, t *tab, params json.RawMessage) {
 	b.sc.seq++
 	frame := encodeFrame(frameHeader{Tab: t.id, Seq: b.sc.seq, Width: p.Metadata.DeviceWidth, Height: p.Metadata.DeviceHeight, Scale: scale,
 		ScrollX: p.Metadata.ScrollOffsetX, ScrollY: p.Metadata.ScrollOffsetY, TS: p.Metadata.Timestamp}, img)
+	if inspector {
+		b.sc.toolsFrame = frame
+		for v := range b.viewers {
+			offerLatest(v.tools, frame)
+		}
+		return
+	}
 	b.lastFrame = frame
 	dropped := 0
 	for v := range b.viewers {
-		if v.offerFrame(frame) {
+		if offerLatest(v.frame, frame) {
 			dropped++
 		}
 	}
 	b.adaptQualityLocked(dropped > 0)
+	if b.observeMotionLocked(time.Now()) {
+		go b.restartScreencast()
+	}
+}
+
+const motionIdle = time.Second
+
+// Reduce JPEG quality during sustained motion without changing the pixel dimensions.
+type motionWindow struct {
+	start, last time.Time
+	frames      int
+	timer       *time.Timer
+}
+
+func (m *motionWindow) reset() {
+	if m.timer != nil {
+		m.timer.Stop()
+	}
+	*m = motionWindow{}
+}
+
+func (b *Browser) observeMotionLocked(now time.Time) bool {
+	m := &b.sc.motion
+	m.last = now
+	if m.timer != nil {
+		return false
+	}
+	if now.Sub(m.start) > time.Second {
+		m.start, m.frames = now, 0
+	}
+	m.frames++
+	if m.frames < 8 {
+		return false
+	}
+	var timer *time.Timer
+	timer = time.AfterFunc(motionIdle, func() {
+		b.mu.Lock()
+		if m.timer != timer {
+			b.mu.Unlock()
+			return
+		}
+		if remaining := motionIdle - time.Since(m.last); remaining > 0 {
+			timer.Reset(remaining)
+			b.mu.Unlock()
+			return
+		}
+		m.reset()
+		b.mu.Unlock()
+		b.restartScreencast()
+	})
+	m.timer = timer
+	return true
 }
 
 // adaptQualityLocked lowers the JPEG quality when viewers fall behind and raises it again after a calm while.

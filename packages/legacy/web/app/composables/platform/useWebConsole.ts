@@ -1,35 +1,31 @@
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import type { ClientEndpoint } from '~~/modules/platform/endpoint'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { webHost } from '~~/modules/platform/web'
 
-/** @returns The console's client draft, server identity and browser session actions. */
+/** @returns The server identity and browser session actions. */
 export function useWebConsole() {
   const sessions = useSessionStore()
   const access = useAccess()
-  const form = ref<ClientEndpoint>({ url: webHost.clientAddress, token: '' })
-  const state = ref<{ checking?: boolean, email?: string }>({ checking: true })
-  const command = computed<string>(() => webHost.resolveCommand(form.value.url))
+  const state = ref<{ checking?: boolean, failed?: boolean, email?: string }>({})
+  const sessionId = webHost.sessionId()
   const controller = new AbortController()
 
-  onMounted(async () => {
+  async function check() {
+    if (state.value.checking) return
+    state.value = { checking: true }
     try {
-      const session = await webHost.readSession(controller.signal)
+      const session = await webHost.readSession(controller.signal, sessionId)
       if (!session || controller.signal.aborted) return
       sessions.connectWeb(session.origin)
       state.value.email = session.email
       await access.load(true)
+    } catch {
+      if (!controller.signal.aborted) state.value.failed = true
     } finally {
       state.value.checking = undefined
     }
-  })
+  }
+  onMounted(check)
   onBeforeUnmount(() => controller.abort())
 
-  return {
-    state,
-    form,
-    command,
-    signInPath: webHost.signInPath,
-    signOut: webHost.signOut,
-    connect: () => webHost.connect(form.value)
-  }
+  return { state, sessionId, check, signOut: webHost.signOut }
 }

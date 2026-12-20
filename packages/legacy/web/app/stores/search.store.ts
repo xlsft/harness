@@ -1,3 +1,4 @@
+import { SyncService } from '~/gen/harness/sync/v1/sync_pb'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { defineStore } from 'pinia'
 import { useSessionStore } from './session.store'
@@ -15,6 +16,10 @@ export const useSearchStore = defineStore('search', () => {
       return session.whenOpen(id, async () => (await transport.rpc(AgentService).suggestFiles({ sessionId: id, query, limit })).paths)
     },
     async findTranscripts(query: string, limit: number) {
+      if (session.transport?.serverOnly) {
+        const result = await session.transport.rpc(SyncService).listSessions({ query, pageSize: limit })
+        return result.sessions
+      }
       return session.transport?.library().searchTranscripts(query, limit) ?? []
     },
     async findArtifacts(query: string, limit: number) {

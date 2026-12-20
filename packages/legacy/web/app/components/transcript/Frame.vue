@@ -1,22 +1,42 @@
 <script setup lang="ts">
 // Transcript (Main.dc.html): bottom-anchored column (column-reverse keeps it pinned to the newest item),
 // 790px max, 15px between items. Parallel tool calls of one message collapse into a ToolGroup.
+import { useReaction } from '~/composables/account/useReaction'
+import type { TranscriptView } from '~/stores/styles.store'
+import { resolveSlashCommand } from '~/lib/session/slashCommands'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { isBusyStatus } from '~/lib/session/turnState'
+import { useMessageMenu } from '~/composables/transcript/useMessageMenu'
 import { useTranscriptActions } from '~/composables/transcript/useTranscriptActions'
 import type { SessionState, UserItem } from '~/lib/session/types'
 import { hasActions, isWaiting, pendingMessages } from '~/lib/session/delivery'
 import { linkedSessionIds, SESSION_CARD_TOOLS } from '~/lib/session/links'
 import { useTranscriptViewport } from '~/composables/transcript/useTranscriptViewport'
 
-const props = defineProps<{ session: SessionState }>()
+const props = defineProps<{ session: SessionState, view?: TranscriptView, preview?: boolean, source?: 'chat' | 'relay', pendingRequest?: string }>()
 const store = useSessionStore()
 // Markdown images of the transcript read local files through this session (ProseImg).
 provide('md-session-id', computed(() => props.session.meta.id))
 
 // Messages not read by the agent yet: handed to the client (sending, sent), in the client's queue, then in this
 // browser's queue (lib/session/delivery.ts).
-const queued = computed(() => pendingMessages(props.session, store.outbox[props.session.meta.id]))
+const queued = computed(() => props.preview || props.source === 'relay' ? [] : pendingMessages(props.session, props.source ? [] : store.outbox[props.session.meta.id]).filter(item => !turns?.isRetry(item.id)))
+// A single folder such as /tmp is syntactically a command. Consult the
+// session catalog only for transcripts with a possible command.
+const commandCandidate = computed<string>(() => {
+  for (const item of props.session.items) {
+    if (item.kind !== 'user') continue
+    const token = resolveSlashCommand(item.text.trimStart())
+    if (token) return token
+  }
+  for (const item of queued.value) {
+    const token = resolveSlashCommand(item.text.trimStart())
+    if (token) return token
+  }
+  return ''
+})
+const menu = useSlashMenu(() => props.preview || props.source ? null : { sessionId: props.session.meta.id }, () => commandCandidate.value)
+const commands = computed(() => new Set(menu.value.map(option => option.label)))
 const waiting = computed(() => queued.value.filter(q => isWaiting(q.delivery)).length)
 const working = computed(() => props.session.meta.status === 'working')
 const now = useNow()
@@ -32,7 +52,7 @@ const activity = computed(() => {
 })
 const busy = computed(() => isBusyStatus(props.session.meta.status))
 // Another machine's session not driven from here offers Copy only.
-const readOnly = computed(() => props.session.meta.remote && !(store.remoteControl[props.session.meta.id] && props.session.meta.remoteControllable))
+const readOnly = computed(() => props.source === 'relay' || (props.session.meta.remote && !(store.remoteControl[props.session.meta.id] && props.session.meta.remoteControllable)))
 // The last user message keeps its actions row visible; the others show it on hover.
 const lastUser = computed(() => {
   const q = queued.value[queued.value.length - 1]
@@ -41,8 +61,31 @@ const lastUser = computed(() => {
   return u ? 'u:' + u.id : ''
 })
 
-const { messages, turns, speaking, speechLoading } = useTranscriptActions(() => props.session)
+const transcript = props.preview ? undefined : useTranscriptActions(() => props.session, props.source)
+const { messages, turns, speaking, speechLoading } = transcript ?? {}
+const { current } = useReaction()
+
+function react(event: MouseEvent, id: string) {
+  if (event.type === 'mousedown' && event.detail !== 2) return
+  if (readOnly.value || !turns || event.defaultPrevented || event.button !== 0) return
+  if (!(event.target instanceof Element) || event.target.closest('a, button, input, textarea, select, pre, code, summary, [contenteditable], [role="button"]')) return
+  const items = props.session.items
+  const start = items.findIndex(item => item.kind === 'assistant' && item.id === id)
+  if (start < 0) return
+  for (let i = start + 1; i < items.length; i++) {
+    const item = items[i]!
+    if (item.kind === 'user') return
+    if (item.kind !== 'turn') continue
+    if (item.result === 'interrupted' || item.reaction) return
+    // Word selection starts on the second press, before dblclick fires.
+    if (event.type === 'mousedown') return event.preventDefault()
+    return turns.react(item.id, current.value)
+  }
+}
+
+const picker = usePickerRequest()
 const { pending: retrying, run: submitRetry } = useSubmissionLock()
+const context = transcript && !props.source ? useMessageMenu(() => props.session, transcript, () => readOnly.value, submitRetry) : undefined
 const canTryAgain = computed(() => {
   const { meta, items } = props.session
   if (readOnly.value || queued.value.length || (meta.status !== 'error' && meta.status !== 'idle')) return false
@@ -53,12 +96,12 @@ const canTryAgain = computed(() => {
 // The agent opens a page: the Browser pane shows it.
 const { openPane } = usePanes()
 watch(() => props.session.browserAction, (a) => {
-  if (a?.phase === 'started' && a.kind === 'navigate') openPane('browser')
+  if (!props.source && a?.phase === 'started' && a.kind === 'navigate') openPane('browser')
 })
 // A session started from this one: the session list catches up.
 const linkedKey = computed(() => linkedSessionIds(props.session.items).filter(store.isSessionMissing).join())
 watch(linkedKey, (k) => {
-  if (k) void store.refreshList().catch(() => {})
+  if (!props.source && k) void store.refreshList().catch(() => {})
 })
 // The box of the last turn (WrapUp), once the turn is over and until the user moves on.
 const dismissedBoxes = useState<Record<string, boolean>>('next-step-dismissed', () => ({}))
@@ -72,24 +115,40 @@ const nextStep = computed(() => {
   }
   return null
 })
-const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBottom } = useTranscriptViewport(
-  () => props.session, () => queued.value.length
+const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBottom } = useTranscriptViewport(
+  () => props.session, () => queued.value.length, () => props.view ?? 'normal',
+  () => turns?.displayed.value.items ?? props.session.items
 )
 </script>
 
 <template>
   <div class="relative flex min-h-0 flex-col">
+    <AppContext
+      :key="`menu-${session.meta.id}`"
+      :session="source || preview ? undefined : session.meta"
+      :bottom="toBottom"
+      :root="scroller"
+    />
+    <TranscriptMessageSelection
+      v-if="!preview"
+      :key="session.meta.id"
+      :root="scroller"
+      :session="session.meta.id"
+      :side-chat="!source && !session.meta.unsupported.includes('side_chat')"
+    />
     <div
       ref="scroller"
       role="log"
       aria-live="off"
       :aria-label="tt('Conversation')"
       :aria-busy="session.meta.status !== 'idle'"
-      class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-5 pt-[21px] pb-[144px]"
+      class="flex min-h-0 flex-col-reverse px-5"
+      :class="preview ? 'py-4' : 'flex-1 overflow-y-auto overscroll-y-none pt-[21px] pb-[144px]'"
       @scroll="onScroll"
     >
-      <TranscriptMessageSelection :root="scroller" />
-      <ImageViewer :session="session" />
+      <template v-if="!preview">
+        <ImageViewer :session="session" />
+      </template>
       <!-- The history is being replayed (first open): shown at once when it is in -->
       <div
         v-if="session.loading"
@@ -101,7 +160,9 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
       </div>
       <div
         v-else
-        class="mx-auto flex w-full max-w-[790px] flex-col gap-[15px]"
+        ref="content"
+        data-transcript-body
+        class="mx-auto flex w-full max-w-[790px] shrink-0 flex-col gap-[15px]"
       >
         <template
           v-for="b in blocks"
@@ -134,21 +195,30 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
           />
           <MarkdownBlock
             v-else-if="b.kind === 'text'"
+            chat
+            :data-passage="b.key"
             :text="b.text"
             :streaming="b.streaming"
+            @contextmenu="context?.assistant($event, b.messageId, b.text)"
+            @mousedown="react($event, b.messageId)"
+            @dblclick="react($event, b.messageId)"
           />
           <template v-else>
             <div
               v-if="b.item.kind === 'user'"
+              :data-passage="b.key"
               class="group/msg flex flex-col gap-1"
+              @contextmenu="context?.user($event, b.item as UserItem)"
             >
               <TranscriptMessageUser
+                :commands="commands"
                 :text="b.item.text"
                 :attachments="b.item.attachments"
               />
               <TranscriptMessageActions
-                v-if="hasActions(b.item)"
+                v-if="messages && hasActions(b.item)"
                 delivery="read"
+                :empty-text="!b.item.text.trim()"
                 :at="b.item.at ?? 0"
                 :busy="busy"
                 :read-only="readOnly"
@@ -173,8 +243,13 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
                 />
                 <MarkdownBlock
                   v-else
+                  chat
+                  :data-passage="`assistant:${b.item.id}:tx${i}`"
                   :text="blk.text"
                   :streaming="b.item.streaming && i === b.item.blocks.length - 1"
+                  @contextmenu="context?.assistant($event, b.item.id, blk.text)"
+                  @mousedown="react($event, b.item.id)"
+                  @dblclick="react($event, b.item.id)"
                 />
               </template>
             </template>
@@ -209,16 +284,17 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
             />
             <TranscriptToolCall
               v-else-if="b.item.kind === 'tool'"
+              :verbose="view === 'verbose'"
               :tool="b.item"
               :session-id="session.meta.id"
             />
             <TranscriptRequestPermission
-              v-else-if="b.item.kind === 'permission'"
+              v-else-if="b.item.kind === 'permission' && (source !== 'relay' || b.item.state !== 'pending' || b.item.id === pendingRequest)"
               :item="b.item"
               :session-id="session.meta.id"
             />
             <TranscriptRequestQuestion
-              v-else-if="b.item.kind === 'question'"
+              v-else-if="b.item.kind === 'question' && (source !== 'relay' || b.item.state !== 'pending' || b.item.id === pendingRequest)"
               :item="b.item"
               :session-id="session.meta.id"
             />
@@ -238,7 +314,7 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
               :session-id="session.meta.id"
             />
             <TranscriptRequestPlan
-              v-else-if="b.item.kind === 'plan'"
+              v-else-if="b.item.kind === 'plan' && (source !== 'relay' || b.item.state !== 'pending' || b.item.id === pendingRequest)"
               :item="b.item"
               :session-id="session.meta.id"
             />
@@ -260,8 +336,12 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
               :session-id="session.meta.id"
             />
             <TranscriptSessionEvent
-              v-else-if="b.item.kind === 'notice'"
+              v-else-if="turns && b.item.kind === 'notice'"
               :notice="b.item"
+              :retrying="retrying || turns.blocked(b.item.id)"
+              :read-only="readOnly"
+              @retry="submitRetry(async () => { await turns?.retry(b.item.id) })"
+              @switch-model="picker = 'model'"
             />
             <TranscriptSessionEvent
               v-else-if="b.item.kind === 'hook'"
@@ -277,13 +357,21 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
               :compact="b.item"
             />
             <TranscriptSessionEvent
-              v-else-if="b.item.kind === 'turn'"
+              v-else-if="turns && b.item.kind === 'turn'"
               :turn="b.item"
+              :version="turns?.displayed.value.controls.get(b.item.id)"
+              :read-only="readOnly"
               :speaking="speaking === b.item.id"
               :speech-loading="speechLoading === b.item.id"
-              :no-fork="session.meta.unsupported.includes('fork')"
+              :read-hint="turns.readHint(b.item.id)"
+              :no-fork="source === 'relay' || (!source && session.meta.unsupported.includes('fork'))"
+              :answer="source === 'chat'"
+              :fork-disabled="source === 'chat' && turns.blocked(b.item.id)"
+              :retrying="retrying || turns.blocked(b.item.id)"
+              @select="turns?.select(b.item.id, $event)"
+              @react="turns.react(b.item.id, $event)"
               @copy="turns.copy(b.item.id)"
-              @retry="turns.retry(b.item.id)"
+              @retry="submitRetry(async () => { await turns?.retry(b.item.id) })"
               @fork="turns.fork(b.item.id)"
               @read-aloud="turns.read(b.item.id)"
             />
@@ -298,12 +386,12 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
           </template>
         </template>
 
-        <div v-if="canTryAgain">
+        <div v-if="turns && canTryAgain">
           <UiButton
             size="md"
             :disabled="retrying"
             :aria-busy="retrying"
-            @click="submitRetry(turns.tryAgain)"
+            @click="submitRetry(async () => { await turns?.tryAgain() })"
           >
             <UiIcon
               name="retry"
@@ -320,25 +408,27 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
           :data-pending="q.delivery"
         >
           <TranscriptMessageUser
+            :commands="commands"
             :text="q.text"
             :attachments="q.attachments"
             :queued="isWaiting(q.delivery)"
             :pending="!isWaiting(q.delivery)"
-            @edit="messages.edit(q.id)"
+            @edit="messages?.edit(q.id)"
           />
           <TranscriptMessageActions
             :delivery="q.delivery"
+            :empty-text="!q.text.trim()"
             :at="q.at"
             :position="q.position"
             :waiting="waiting"
             :busy="busy"
             :read-only="readOnly"
-            :unsupported="session.meta.unsupported"
+            :unsupported="source === 'chat' ? ['fork', 'rewind'] : session.meta.unsupported"
             :visible="lastUser === 'p:' + q.id"
-            @copy="messages.copy(q.text)"
-            @fork="messages.fork(q.text)"
-            @cancel="messages.cancel(q.id)"
-            @send-now="messages.sendNow(q.id)"
+            @copy="messages?.copy(q.text)"
+            @fork="messages?.fork(q.text)"
+            @cancel="messages?.cancel(q.id)"
+            @send-now="messages?.sendNow(q.id)"
           />
         </div>
 
@@ -362,7 +452,7 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
             :width="18"
             class="shrink-0"
           />
-          <span class="min-w-0 truncate"><template v-if="activity"><span class="text-strong">{{ activity }}</span> · </template>{{ tt('{0} · {1} tok', [formatDuration(now - (session.turnStartedAt || now)), formatTokens(session.turnTokens)]) }}</span>
+          <span class="min-w-0 truncate"><template v-if="activity"><span class="h-shimmer">{{ activity }}</span> · </template>{{ tt('{0} · {1} tok', [formatDuration(now - (session.turnStartedAt || now)), formatTokens(session.turnTokens)]) }}</span>
         </div>
       </div>
     </div>

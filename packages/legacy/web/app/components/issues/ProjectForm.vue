@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { useSessionStore } from '~/stores/session.store'
 import { useProjectFolders } from '~/composables/issues/useProjectFolders'
 import { useTrackerChoices } from '~/composables/issues/useTrackerChoices'
 import { useIssuesStore } from '~/stores/issues.store'
 import { errorText } from '~/lib/library/types'
 import { BoardScope, LEVELS, ProjectLevel, ProjectScope, ProjectShareSubject, type Project, type ProviderProject, type ShareInit } from '~/lib/issues/types'
+
+const serverOnly = computed(() => useSessionStore().transport?.serverOnly)
 
 const props = defineProps<{ project?: Project, compact?: boolean, seed?: string, refresh?: () => Promise<void> }>()
 const emit = defineEmits<{ close: [], changed: [], created: [id: string] }>()
@@ -138,6 +141,7 @@ if (!props.project && props.seed) folders.value.push(props.seed)
     v-model:error="state.error"
     :save="save"
     :dialog="compact"
+    :target="project?.metadata?.name || project?.externalKey || project?.id"
     :remove="!compact && project && canManage ? remove : undefined"
     :submit-label="project ? tt('Save') : compact ? tt('Create project') : tt('Create')"
     @close="emit('close')"
@@ -234,7 +238,10 @@ if (!props.project && props.seed) folders.value.push(props.seed)
         {{ tt('What you leave empty comes from the provider.') }}
       </p>
     </template>
-    <IssuesSourceFolders v-model="folders" />
+    <IssuesSourceFolders
+      v-if="!serverOnly"
+      v-model="folders"
+    />
     <template v-if="project && !compact">
       <template v-if="canManage">
         <h3 class="m-0 text-[12px] font-medium text-muted">

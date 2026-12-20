@@ -200,7 +200,12 @@ type ServerBranding struct {
 	LightShortLogo string `protobuf:"bytes,5,opt,name=light_short_logo,json=lightShortLogo,proto3" json:"light_short_logo,omitempty"`
 	LightLongLogo  string `protobuf:"bytes,6,opt,name=light_long_logo,json=lightLongLogo,proto3" json:"light_long_logo,omitempty"`
 	// Shared by all variants in CSS pixels. Zero uses the default (16 px).
-	LogoHeight    uint32 `protobuf:"varint,7,opt,name=logo_height,json=logoHeight,proto3" json:"logo_height,omitempty"`
+	LogoHeight uint32 `protobuf:"varint,7,opt,name=logo_height,json=logoHeight,proto3" json:"logo_height,omitempty"`
+	// Defaults for users without a personal selection in the corresponding mode.
+	LightTheme string `protobuf:"bytes,8,opt,name=light_theme,json=lightTheme,proto3" json:"light_theme,omitempty"`
+	DarkTheme  string `protobuf:"bytes,9,opt,name=dark_theme,json=darkTheme,proto3" json:"dark_theme,omitempty"`
+	// Harness JSON theme files, normalized before publication.
+	CustomThemes  []string `protobuf:"bytes,10,rep,name=custom_themes,json=customThemes,proto3" json:"custom_themes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -282,6 +287,27 @@ func (x *ServerBranding) GetLogoHeight() uint32 {
 		return x.LogoHeight
 	}
 	return 0
+}
+
+func (x *ServerBranding) GetLightTheme() string {
+	if x != nil {
+		return x.LightTheme
+	}
+	return ""
+}
+
+func (x *ServerBranding) GetDarkTheme() string {
+	if x != nil {
+		return x.DarkTheme
+	}
+	return ""
+}
+
+func (x *ServerBranding) GetCustomThemes() []string {
+	if x != nil {
+		return x.CustomThemes
+	}
+	return nil
 }
 
 type GetMyAccessRequest struct {
@@ -397,7 +423,7 @@ type Group struct {
 	// "local", "scim", "sso" or "ldap".
 	Source    string   `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
 	MemberIds []string `protobuf:"bytes,4,rep,name=member_ids,json=memberIds,proto3" json:"member_ids,omitempty"`
-	// Where the group is used: whether it has a spend limit, the projects shared with it and the team hosts it owns.
+	// Where the group is used: whether it has a spend limit, the projects shared with it.
 	Usage         *GroupUsage `protobuf:"bytes,5,opt,name=usage,proto3" json:"usage,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -469,10 +495,11 @@ func (x *Group) GetUsage() *GroupUsage {
 }
 
 type GroupUsage struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	HasQuota      bool                   `protobuf:"varint,1,opt,name=has_quota,json=hasQuota,proto3" json:"has_quota,omitempty"`
-	Projects      []*GroupUsageItem      `protobuf:"bytes,2,rep,name=projects,proto3" json:"projects,omitempty"`
-	Hosts         []*GroupUsageItem      `protobuf:"bytes,3,rep,name=hosts,proto3" json:"hosts,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	HasQuota bool                   `protobuf:"varint,1,opt,name=has_quota,json=hasQuota,proto3" json:"has_quota,omitempty"`
+	Projects []*GroupUsageItem      `protobuf:"bytes,2,rep,name=projects,proto3" json:"projects,omitempty"`
+	// Deprecated: Marked as deprecated in harness/auth/v1/directory.proto.
+	Hosts         []*GroupUsageItem `protobuf:"bytes,3,rep,name=hosts,proto3" json:"hosts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -521,6 +548,7 @@ func (x *GroupUsage) GetProjects() []*GroupUsageItem {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in harness/auth/v1/directory.proto.
 func (x *GroupUsage) GetHosts() []*GroupUsageItem {
 	if x != nil {
 		return x.Hosts
@@ -1507,7 +1535,7 @@ const file_harness_auth_v1_directory_proto_rawDesc = "" +
 	"\x18SetServerBrandingRequest\x12;\n" +
 	"\bbranding\x18\x01 \x01(\v2\x1f.harness.auth.v1.ServerBrandingR\bbranding\"X\n" +
 	"\x19SetServerBrandingResponse\x12;\n" +
-	"\bbranding\x18\x01 \x01(\v2\x1f.harness.auth.v1.ServerBrandingR\bbranding\"\x89\x02\n" +
+	"\bbranding\x18\x01 \x01(\v2\x1f.harness.auth.v1.ServerBrandingR\bbranding\"\xee\x02\n" +
 	"\x0eServerBranding\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\"\n" +
 	"\rlogo_data_url\x18\x02 \x01(\tR\vlogoDataUrl\x12&\n" +
@@ -1516,7 +1544,13 @@ const file_harness_auth_v1_directory_proto_rawDesc = "" +
 	"\x10light_short_logo\x18\x05 \x01(\tR\x0elightShortLogo\x12&\n" +
 	"\x0flight_long_logo\x18\x06 \x01(\tR\rlightLongLogo\x12\x1f\n" +
 	"\vlogo_height\x18\a \x01(\rR\n" +
-	"logoHeight\"\x14\n" +
+	"logoHeight\x12\x1f\n" +
+	"\vlight_theme\x18\b \x01(\tR\n" +
+	"lightTheme\x12\x1d\n" +
+	"\n" +
+	"dark_theme\x18\t \x01(\tR\tdarkTheme\x12#\n" +
+	"\rcustom_themes\x18\n" +
+	" \x03(\tR\fcustomThemes\"\x14\n" +
 	"\x12GetMyAccessRequest\"\x9f\x01\n" +
 	"\x13GetMyAccessResponse\x12.\n" +
 	"\x04role\x18\x01 \x01(\x0e2\x1a.harness.auth.v1.User.RoleR\x04role\x12\"\n" +
@@ -1529,12 +1563,12 @@ const file_harness_auth_v1_directory_proto_rawDesc = "" +
 	"\x06source\x18\x03 \x01(\tR\x06source\x12\x1d\n" +
 	"\n" +
 	"member_ids\x18\x04 \x03(\tR\tmemberIds\x121\n" +
-	"\x05usage\x18\x05 \x01(\v2\x1b.harness.auth.v1.GroupUsageR\x05usage\"\x9d\x01\n" +
+	"\x05usage\x18\x05 \x01(\v2\x1b.harness.auth.v1.GroupUsageR\x05usage\"\xa1\x01\n" +
 	"\n" +
 	"GroupUsage\x12\x1b\n" +
 	"\thas_quota\x18\x01 \x01(\bR\bhasQuota\x12;\n" +
-	"\bprojects\x18\x02 \x03(\v2\x1f.harness.auth.v1.GroupUsageItemR\bprojects\x125\n" +
-	"\x05hosts\x18\x03 \x03(\v2\x1f.harness.auth.v1.GroupUsageItemR\x05hosts\"4\n" +
+	"\bprojects\x18\x02 \x03(\v2\x1f.harness.auth.v1.GroupUsageItemR\bprojects\x129\n" +
+	"\x05hosts\x18\x03 \x03(\v2\x1f.harness.auth.v1.GroupUsageItemB\x02\x18\x01R\x05hosts\"4\n" +
 	"\x0eGroupUsageItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"\x13\n" +

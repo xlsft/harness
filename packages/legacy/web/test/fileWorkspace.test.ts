@@ -313,3 +313,19 @@ it('restarts directory listings independently of the selected file when toggling
   expect(workspace.selectedContent.value?.text).toBe('current')
   expect(files.read).toHaveBeenCalledOnce()
 })
+
+it('retains tab names without stale contents when a new folder denies access', async () => {
+  const { current, workspace } = createWorkspace()
+  const path = '/one/file.ts'
+  await flushPromises()
+  files.read.mockResolvedValueOnce({ text: 'Old', etag: 'v1' })
+  workspace.openFile(path, true)
+  await flushPromises()
+  expect(workspace.selectedContent.value?.text).toBe('Old')
+  files.read.mockRejectedValueOnce(new Error('[permission_denied] File unavailable'))
+  current.value.meta.cwd = '/two'
+  await flushPromises()
+  expect(workspace.vs.value.tabs).toEqual([{ path, pinned: true }])
+  expect(workspace.selectedContent.value).toBeNull()
+  expect(workspace.readErrors.value[path]).toBe('File unavailable')
+})

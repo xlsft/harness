@@ -45,6 +45,14 @@ Behind a reverse proxy with TLS, see [`deploy/README.md`](deploy/README.md#docke
 
 [Download the app](https://github.com/xlsft/harness/releases/latest) for macOS, move it to Applications and sign in to your server. Or, for the client alone: `curl -fsSL https://raw.githubusercontent.com/xlsft/harness/main/scripts/install.sh | sh`, then `harness-client login <server>` and `harness-client doctor` ([more](docs/release.md#installing)). Add a provider under **Settings > Models** and start a session.
 
+To use a personal ChatGPT plan, open **Settings > Models > Add provider > Subscriptions > Continue with ChatGPT**. Approve plan access in the browser on the same computer, then choose a ChatGPT model in the composer. The client calls OpenAI directly. The connection belongs to your Harness account on this device and requires permission to use personal providers and device models. Credentials use the OS keychain when available, with an owner-only file under `HARNESS_HOME/subscriptions` as a fallback. Return to Subscriptions to disconnect or [manage usage](https://chatgpt.com/settings/usage).
+
+The **Subscriptions** tab also accepts personal keys for Kimi Code (Global or China), Z.ai GLM Coding Plan, MiniMax Token Plan (`sk-cp`) and Ollama Cloud. Choose the region that issued your Kimi key. Model discovery makes no paid test request. A public catalog such as Ollama's can list models before the first chat verifies the key. Disconnect removes the local key. Revoke it separately in the provider's console if needed.
+
+Hugging Face supports browser sign-in or a personal token with Inference Providers permission. Usage beyond included credits can incur charges. For browser sign-in, set `HARNESS_PUBLIC_URL` to the server's public HTTPS origin and expose `/.well-known/oauth-cimd` without authentication. On a private network, use a token or set `HARNESS_HF_CLIENT_ID` on the client to a public [Hugging Face OAuth app](https://huggingface.co/docs/hub/oauth) registered with `http://127.0.0.1/auth/callback` and the `inference-api` permission. Disconnect removes the local authorization. Manage grants in Hugging Face settings.
+
+**GitHub Copilot > Set up in ACP** opens the Copilot CLI agent in the ACP registry. Install it and follow its sign-in instructions. Copilot runs its own agent loop.
+
 Coming from Claude Code? **Settings > Import** brings your configuration and sessions across, and `CLAUDE.md` and `AGENTS.md` are read as they are. <sub>xlsft\`s harness is independent and isn't affiliated with Anthropic. Claude Code is a trademark of Anthropic.</sub>
 
 The app updates itself from **Settings > About**, and `harness-client update` updates a standalone client. Server upgrades, backups and the rest are in [`deploy/README.md`](deploy/README.md). Unless a release says it's notarized, macOS asks you to allow the first launch: [how](docs/release.md).

@@ -7,6 +7,7 @@ const props = defineProps<{
   options: UiSelectOption[]
   placeholder?: string
   ariaLabel?: string
+  ariaDescribedby?: string
   disabled?: boolean
 }>()
 const model = defineModel<string>({ default: '' })
@@ -49,6 +50,7 @@ watch(() => state.value.open, (open) => {
     <button
       type="button"
       :aria-label="ariaLabel"
+      :aria-describedby="ariaDescribedby"
       :disabled="disabled"
       class="flex h-8 w-full min-w-0 items-center gap-2 border bg-default px-2.5 text-left text-[12.5px] outline-none disabled:opacity-60"
       :class="state.open ? 'border-accent' : 'border-accented hover:border-line focus-visible:border-accent'"
@@ -82,7 +84,7 @@ watch(() => state.value.open, (open) => {
           :placeholder="tt('Filter')"
           :aria-label="tt('Filter options')"
         />
-        <div class="max-h-[280px] overflow-y-auto py-1">
+        <div class="max-h-[280px] overflow-y-auto p-1">
           <template
             v-for="g in groups"
             :key="g.title"

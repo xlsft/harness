@@ -1,3 +1,4 @@
+import { tt } from '~~/modules/locales/runtime'
 import { defineStore } from 'pinia'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { computed } from 'vue'
@@ -21,7 +22,7 @@ export const useDeviceStore = defineStore('device', () => {
       return session.transport?.listDemoRecordingApps?.()
     },
     async respondToComputerAccess(id: string, requestId: string, approvedAppIds: string[]) {
-      await session.transport?.respondToComputerAccess(id, requestId, approvedAppIds)
+      await client(tt('Not connected')).respondToComputerAccess(id, requestId, approvedAppIds)
     },
 
     async stopComputerUse(id: string) {
@@ -34,7 +35,9 @@ export const useDeviceStore = defineStore('device', () => {
       await session.transport?.stopDemoRecording?.(id, discard)
     },
     async respondToDemoSkillReview(id: string, requestId: string, answer: { save: boolean, content: string, scope: 'project' | 'personal', note: string }) {
-      await session.transport?.respondToDemoSkillReview?.(id, requestId, answer)
+      const source = client(tt('Not connected'))
+      if (!source.respondToDemoSkillReview) throw new Error(tt('This client cannot review recorded skills.'))
+      await source.respondToDemoSkillReview(id, requestId, answer)
     },
     async getDeviceSettings() {
       const source = client()

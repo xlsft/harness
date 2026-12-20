@@ -3,8 +3,6 @@ package relay
 import (
 	"context"
 	"errors"
-	"path/filepath"
-	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -56,8 +54,7 @@ func (h *Host) dispatch(ctx context.Context, c *relayv1.Command) {
 		return
 	}
 	if c.GetSessionId() == "" {
-		h.markRunning(id, true)
-		go func() { h.ack(h.execHost(ctx, c)) }()
+		h.ack(outcome(id, relayv1.CommandAck_OUTCOME_REJECTED, "a session is required"))
 		return
 	}
 	// A session this host does not mirror (or lost to another host) is not
@@ -106,10 +103,6 @@ func rejectRemote(c *relayv1.Command) string {
 	switch p := c.GetPayload().(type) {
 	case *relayv1.Command_SetPermissionMode:
 		if p.SetPermissionMode.GetMode() == agentv1.PermissionMode_PERMISSION_MODE_BYPASS_PERMISSIONS {
-			return bypass
-		}
-	case *relayv1.Command_SpawnSession:
-		if p.SpawnSession.GetCreate().GetPermissionMode() == agentv1.PermissionMode_PERMISSION_MODE_BYPASS_PERMISSIONS {
 			return bypass
 		}
 	case *relayv1.Command_OpenTunnel:
@@ -345,15 +338,6 @@ func (h *Host) exec(ctx context.Context, c *relayv1.Command) *relayv1.CommandAck
 			a.Result = &relayv1.CommandAck_StopWorkflow{StopWorkflow: res.Msg}
 		}
 		return a
-	case *relayv1.Command_ProjectRunControl:
-		m := proto.Clone(p.ProjectRunControl).(*agentv1.ControlProjectRunRequest)
-		m.SessionId = sid
-		res, err := b.ControlProjectRun(ctx, connect.NewRequest(m))
-		a := errAck(id, err, false)
-		if err == nil {
-			a.Result = &relayv1.CommandAck_ProjectRunControl{ProjectRunControl: res.Msg}
-		}
-		return a
 	case *relayv1.Command_GetSubagentTranscript:
 		res, err := b.GetSubagentTranscript(ctx, connect.NewRequest(&agentv1.GetSubagentTranscriptRequest{SessionId: sid, AgentId: p.GetSubagentTranscript.GetAgentId()}))
 		a := errAck(id, err, false)
@@ -377,96 +361,4 @@ func (h *Host) exec(ctx context.Context, c *relayv1.Command) *relayv1.CommandAck
 		return a
 	}
 	return outcome(id, relayv1.CommandAck_OUTCOME_REJECTED, "unsupported command")
-}
-
-// execHost runs a host-level command (spawn).
-func (h *Host) execHost(ctx context.Context, c *relayv1.Command) *relayv1.CommandAck {
-	ctx = server.WithRemoteOrigin(ctx)
-	id := c.GetCommandId()
-	if q := c.GetListRecentFolders(); q != nil {
-		if !h.remoteStarts() {
-			return outcome(id, relayv1.CommandAck_OUTCOME_REJECTED, "this machine does not take remote starts")
-		}
-		res, err := h.o.Backend.ListRecentFolders(ctx, connect.NewRequest(&agentv1.ListRecentFoldersRequest{Limit: q.GetLimit()}))
-		a := errAck(id, err, false)
-		if err == nil {
-			a.Result = &relayv1.CommandAck_ListRecentFolders{ListRecentFolders: res.Msg}
-		}
-		return a
-	}
-	sp := c.GetSpawnSession()
-	if sp == nil {
-		return outcome(id, relayv1.CommandAck_OUTCOME_REJECTED, "unsupported host command")
-	}
-	cwd := sp.GetCreate().GetCwd()
-	switch {
-	case h.o.Daemon && UnderRoots(cwd, h.o.AllowedRoots):
-	case h.remoteStarts():
-		// A remote start runs only in one of this machine's recent folders.
-		if !h.recentFolder(ctx, cwd) {
-			return outcome(id, relayv1.CommandAck_OUTCOME_REJECTED, cwd+" is not one of this machine's recent folders")
-		}
-	case h.o.Daemon:
-		return outcome(id, relayv1.CommandAck_OUTCOME_REJECTED, cwd+" is not under an allowed root")
-	default:
-		return outcome(id, relayv1.CommandAck_OUTCOME_REJECTED, "this machine does not take remote starts")
-	}
-	create := proto.Clone(sp.GetCreate()).(*agentv1.CreateSessionRequest)
-	if sp.GetWorktree() && create.Worktree == nil {
-		create.Worktree = &agentv1.WorktreeOptions{}
-	}
-	res, err := h.o.Backend.CreateSession(ctx, connect.NewRequest(create))
-	if err != nil {
-		return errAck(id, err, false)
-	}
-	if first := sp.GetInitialMessage(); first != nil {
-		m := proto.Clone(first).(*agentv1.SendUserMessageRequest)
-		m.SessionId = res.Msg.GetSession().GetId()
-		if _, err := h.o.Backend.SendUserMessage(ctx, connect.NewRequest(m)); err != nil {
-			h.log.Warn("spawned session did not accept the initial message", "session", m.SessionId, "err", err)
-		}
-	}
-	a := outcome(id, relayv1.CommandAck_OUTCOME_OK, "")
-	a.Result = &relayv1.CommandAck_SpawnSession{SpawnSession: res.Msg}
-	return a
-}
-
-// recentFolder reports whether dir is one of the backend's recent folders (exactly, after cleaning).
-func (h *Host) recentFolder(ctx context.Context, dir string) bool {
-	if f, ok := h.o.Backend.(interface {
-		RemoteStartFolderAllowed(context.Context, string) bool
-	}); ok {
-		return f.RemoteStartFolderAllowed(ctx, dir)
-	}
-	if dir == "" || !filepath.IsAbs(dir) {
-		return false
-	}
-	res, err := h.o.Backend.ListRecentFolders(ctx, connect.NewRequest(&agentv1.ListRecentFoldersRequest{Limit: 200}))
-	if err != nil {
-		return false
-	}
-	for _, f := range res.Msg.GetFolders() {
-		if filepath.Clean(f.GetPath()) == filepath.Clean(dir) {
-			return true
-		}
-	}
-	return false
-}
-
-// UnderRoots reports whether dir (absolute) lies inside one of roots.
-func UnderRoots(dir string, roots []string) bool {
-	if dir == "" || !filepath.IsAbs(dir) {
-		return false
-	}
-	dir = filepath.Clean(dir)
-	for _, r := range roots {
-		if r == "" || !filepath.IsAbs(r) {
-			continue
-		}
-		rel, err := filepath.Rel(filepath.Clean(r), dir)
-		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel) {
-			return true
-		}
-	}
-	return false
 }

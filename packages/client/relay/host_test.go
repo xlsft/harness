@@ -322,7 +322,6 @@ type fakeBackend struct {
 	feeds    map[string]*fakeFeed
 	messages []*agentv1.SendUserMessageRequest
 	modes    []agentv1.PermissionMode
-	created  []*agentv1.CreateSessionRequest
 }
 
 func newFakeBackend() *fakeBackend { return &fakeBackend{feeds: map[string]*fakeFeed{}} }
@@ -361,13 +360,6 @@ func (b *fakeBackend) ListSlashCommands(_ context.Context, req *connect.Request[
 
 func (b *fakeBackend) SuggestFiles(_ context.Context, req *connect.Request[agentv1.SuggestFilesRequest]) (*connect.Response[agentv1.SuggestFilesResponse], error) {
 	return connect.NewResponse(&agentv1.SuggestFilesResponse{Paths: []string{"main.go", req.Msg.GetQuery()}}), nil
-}
-
-func (b *fakeBackend) CreateSession(_ context.Context, req *connect.Request[agentv1.CreateSessionRequest]) (*connect.Response[agentv1.CreateSessionResponse], error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.created = append(b.created, req.Msg)
-	return connect.NewResponse(&agentv1.CreateSessionResponse{Session: &agentv1.SessionInfo{Id: "spawned-1", Cwd: req.Msg.GetCwd()}}), nil
 }
 
 func (b *fakeBackend) messageCount() int {
@@ -516,6 +508,16 @@ func TestReconnectsHostStream(t *testing.T) {
 	r.fake.waitFor(t, "first stream", func() bool { return r.fake.streams == 1 })
 	r.fake.kill <- struct{}{}
 	r.fake.waitFor(t, "second stream", func() bool { return r.fake.streams == 2 && r.fake.hostRegs >= 2 })
+}
+
+func TestRejectCommandWithoutSession(t *testing.T) {
+	r := newRig(t, nil)
+	r.fake.waitFor(t, "stream", func() bool { return r.fake.streams >= 1 })
+	r.send(&relayv1.Command{CommandId: "no_session", ExpiresAt: future()})
+	r.fake.waitFor(t, "rejection", func() bool { return r.fake.ackFor("no_session") != nil })
+	if ack := r.fake.ackFor("no_session"); ack.GetOutcome() != relayv1.CommandAck_OUTCOME_REJECTED {
+		t.Fatalf("command without a session: %v", ack)
+	}
 }
 
 func TestCommandsRunOnceAndAckWithOutcomes(t *testing.T) {
@@ -683,40 +685,6 @@ func TestRemoteControlDisabledBySettings(t *testing.T) {
 	r.host.AddSession(r.ctx, "s2")
 	if r.host.session("s2") != nil {
 		t.Fatal("session with remoteControl=false was mirrored")
-	}
-}
-
-func TestSpawnOnlyUnderAllowedRoots(t *testing.T) {
-	root := t.TempDir()
-	r := newRig(t, func(o *Options) { o.Daemon = true; o.AllowedRoots = []string{root} })
-	r.fake.waitFor(t, "stream", func() bool { return r.fake.streams >= 1 })
-	r.send(&relayv1.Command{CommandId: "sp_bad", ExpiresAt: future(),
-		Payload: &relayv1.Command_SpawnSession{SpawnSession: &relayv1.SpawnSessionCommand{Create: &agentv1.CreateSessionRequest{Cwd: "/etc"}}}})
-	r.send(&relayv1.Command{CommandId: "sp_ok", ExpiresAt: future(),
-		Payload: &relayv1.Command_SpawnSession{SpawnSession: &relayv1.SpawnSessionCommand{Create: &agentv1.CreateSessionRequest{Cwd: root + "/proj"},
-			InitialMessage: &agentv1.SendUserMessageRequest{Uuid: "first"}}}})
-	r.fake.waitFor(t, "spawn acks", func() bool { return r.fake.ackFor("sp_bad") != nil && r.fake.ackFor("sp_ok") != nil })
-	if a := r.fake.ackFor("sp_bad"); a.GetOutcome() != relayv1.CommandAck_OUTCOME_REJECTED {
-		t.Fatalf("spawn outside roots: %v", a)
-	}
-	a := r.fake.ackFor("sp_ok")
-	if a.GetOutcome() != relayv1.CommandAck_OUTCOME_OK || a.GetSpawnSession().GetSession().GetId() != "spawned-1" {
-		t.Fatalf("spawn ack: %v", a)
-	}
-	if r.backend.messageCount() != 1 || r.backend.messages[0].GetSessionId() != "spawned-1" {
-		t.Fatal("initial message not sent to the spawned session")
-	}
-}
-
-func TestUnderRoots(t *testing.T) {
-	for _, c := range []struct {
-		dir  string
-		ok   bool
-		root string
-	}{{"/work/a", true, "/work"}, {"/work", true, "/work"}, {"/workshop", false, "/work"}, {"/work/../etc", false, "/work"}, {"rel", false, "/work"}, {"/x", false, ""}} {
-		if got := UnderRoots(c.dir, []string{c.root}); got != c.ok {
-			t.Errorf("UnderRoots(%q, %q) = %v", c.dir, c.root, got)
-		}
 	}
 }
 

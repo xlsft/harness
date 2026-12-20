@@ -24,6 +24,8 @@ type Model struct {
 	MaxContextWindow int
 	// Capabilities; nil means unknown.
 	Tools, Vision, Thinking *bool
+	Efforts                 []string
+	DefaultEffort           string
 	SizeBytes               int64
 	Family                  string
 	ParameterSize           string
@@ -190,6 +192,7 @@ type ollamaTags struct {
 }
 
 type ollamaShow struct {
+	reasoningMetadata
 	ModelInfo    map[string]json.RawMessage `json:"model_info"`
 	Capabilities []string                   `json:"capabilities"`
 }
@@ -250,6 +253,7 @@ func (p *prober) probeOllama(ctx context.Context, c ProviderConfig) (probeResult
 			show, ok := p.ollamaShow(ctx, root, m.Name, m.ModifiedAt)
 			if ok {
 				m.MaxContextWindow = show.contextLength()
+				show.reasoningMetadata.apply(&m, nil)
 				if len(show.Capabilities) > 0 {
 					caps := map[string]bool{}
 					for _, c := range show.Capabilities {
@@ -301,8 +305,10 @@ func (p *prober) ollamaShow(ctx context.Context, root, name, modified string) (o
 
 type openAIModels struct {
 	Data []struct {
-		ID      string `json:"id"`
-		OwnedBy string `json:"owned_by"`
+		reasoningMetadata
+		Capabilities any    `json:"capabilities"`
+		ID           string `json:"id"`
+		OwnedBy      string `json:"owned_by"`
 		// vLLM
 		MaxModelLen int `json:"max_model_len"`
 		// some servers
@@ -317,6 +323,7 @@ type openAIModels struct {
 // lmStudioModels is LM Studio's richer REST API (/api/v0/models).
 type lmStudioModels struct {
 	Data []struct {
+		reasoningMetadata
 		ID                  string   `json:"id"`
 		Type                string   `json:"type"` // llm | vlm | embeddings
 		MaxContextLength    int      `json:"max_context_length"`
@@ -358,6 +365,7 @@ func (p *prober) probeOpenAI(ctx context.Context, c ProviderConfig, key string) 
 	}
 	for _, d := range list.Data {
 		m := Model{Name: d.ID}
+		d.reasoningMetadata.apply(&m, d.Capabilities)
 		switch {
 		case d.MaxModelLen > 0:
 			m.MaxContextWindow = d.MaxModelLen
@@ -387,6 +395,7 @@ func (p *prober) probeOpenAI(ctx context.Context, c ProviderConfig, key string) 
 					continue
 				}
 				m := &r.models[i]
+				d.reasoningMetadata.apply(m, nil)
 				m.MaxContextWindow = d.MaxContextLength
 				m.ContextWindow = d.MaxContextLength
 				if d.LoadedContextLength > 0 {

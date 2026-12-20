@@ -24,6 +24,15 @@ describe('inbox quick actions', () => {
     useSessionStore().transport = markRaw(new MockTransport())
   })
 
+  it('only offers project controls on the originating client', () => {
+    const { actions, scope } = setup()
+    const item = create(InboxItemSchema, { projectRun: { id: 'run' }, requests: [{ kind: Kind.PROJECT_RUN }] })
+    expect(actions.replies(item)).toHaveLength(1)
+    item.remote = true
+    expect(actions.replies(item)).toEqual([])
+    scope.stop()
+  })
+
   it('locks all alternatives until completion and keeps unrelated rows independent', async () => {
     const { actions, inbox, scope } = setup()
     const first = permission('a:b', 'c')

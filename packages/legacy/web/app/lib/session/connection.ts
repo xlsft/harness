@@ -1,6 +1,8 @@
 import { SshHostService } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { markRaw, shallowRef, watch } from 'vue'
 import type { InitializeResponse } from '~/gen/harness/agent/v1/agent_pb'
+import { cloudInstanceId } from '~/lib/ssh'
+import { useRecoveryStore } from '~/stores/recovery.store'
 import { useSshStore } from '~/stores/ssh.store'
 import { browserAgentToken, ConnectTransport, type SessionTransport } from '~~/modules/rpc/runtime'
 import { getLifecycle, type SessionOwner } from './lifecycle'
@@ -13,9 +15,11 @@ const MODES_POLL_MS = 30_000
 export function createConnectionState() {
   const transport = shallowRef<SessionTransport | null>(null)
   const connectionVersion = shallowRef(0)
+  const recovery = useRecoveryStore()
   let sequence = 0
   watch(transport, (client) => {
     connectionVersion.value = client ? ++sequence : 0
+    recovery.clear()
   }, { flush: 'sync' })
 
   return {
@@ -49,7 +53,7 @@ type Owner = SessionOwner & Omit<ReturnType<typeof createConnectionState>, 'tran
 /** Select the local or tunneled client and initialize the session store for the active host. */
 export const connectionActions = {
   connectWeb(origin: string) {
-    this.transport = markRaw(new ConnectTransport(origin))
+    this.transport = markRaw(new ConnectTransport(origin, '', undefined, true))
   },
   async connect(url: string, token: string) {
     await this.init(new ConnectTransport(url, token))
@@ -66,15 +70,24 @@ export const connectionActions = {
       String(config.public.agentUrl),
       browserAgentToken(String(config.public.agentToken ?? ''))
     )
-    this.transport = markRaw(local)
+    let selected = local
     const ssh = useSshStore()
     ssh.attach(local.rpc(SshHostService))
     if (import.meta.client) {
       const current = lifecycle.observeConnection()
       const live = await ssh.restore()
       if (!current()) return
-      if (live) this.transport = markRaw(new ConnectTransport(live.url, live.token))
+      if (ssh.unavailable) {
+        this.transport = null
+        return
+      }
+      if (live) {
+        const instanceId = cloudInstanceId(live.hostId)
+        const cloud = instanceId ? { instanceId, local } : undefined
+        selected = new ConnectTransport(live.url, live.token, cloud)
+      }
     }
+    this.transport = markRaw(selected)
     const client = this.transport
     const active = lifecycle.observeConnection()
     const release = setObjectTicketSource(() => client.createObjectTicket(), shallowRef(null))

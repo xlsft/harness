@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { workMenu } from '~/composables/files/useWorkMenu'
+import TranscriptToolDescription from './Description.vue'
 import { useToolCall } from '~/composables/transcript/useToolCall'
 import { imageSrc } from '~/lib/session/objects'
 import type { ToolItem } from '~/lib/session/types'
 
 // `headless`: just the body, under a row drawn by the parent (an expanded item of a ToolGroup).
-const props = withDefaults(defineProps<{ tool: ToolItem, sessionId: string, headless?: boolean }>(), { headless: false })
+const props = withDefaults(defineProps<{ tool: ToolItem, sessionId: string, headless?: boolean, verbose?: boolean }>(), { headless: false })
 const {
   kind, open, label, meta, mcp, body, hasBody, concrete, errorText, output, outputLines,
   commandLines, bashOutput, grep, webResults, webText,
@@ -14,8 +16,6 @@ const openLink = useSessionLinks()
 const outsideSandbox = computed<boolean>(() => ranOutsideSandbox(props.tool))
 const running = computed<boolean>(() => props.tool.status === 'running')
 const failed = computed<boolean>(() => props.tool.status === 'error')
-// Favicons load straight from each site (no third-party icon service); a host without one shows its letter.
-const noIcon = reactive<Record<string, boolean>>({})
 
 const { open: openImage } = useImageViewer()
 </script>
@@ -25,6 +25,7 @@ const { open: openImage } = useImageViewer()
     v-if="kind === 'agent'"
     :tool="tool"
     :session-id="sessionId"
+    @contextmenu="workMenu.tool($event, [tool])"
   />
 
   <DiffView
@@ -33,6 +34,7 @@ const { open: openImage } = useImageViewer()
     :hunks="patchOf(tool)"
     :verb="tool.name === 'Write' ? 'Write' : 'Edit'"
     capped
+    @contextmenu="workMenu.tool($event, [tool])"
   />
 
   <!-- Headless with nothing to show renders nothing, so the group drops the empty body and its border. -->
@@ -44,6 +46,7 @@ const { open: openImage } = useImageViewer()
       'border-bad': !headless && isBash && failed,
       'border-l-2 border-l-bad': !headless && !isBash && failed
     }"
+    @contextmenu="workMenu.tool($event, [tool])"
   >
     <div
       v-if="!headless"
@@ -64,13 +67,16 @@ const { open: openImage } = useImageViewer()
           :class="{ 'text-accent': running, 'text-bad': failed }"
         />
         <template v-if="isBash">
-          <span class="shrink-0">{{ tt('Bash') }}</span>
-          <span class="min-w-0 truncate">
-            <span
-              v-if="label.verb"
-              :class="failed ? 'mr-1 text-bad' : 'mr-1'"
-            >{{ label.verb }}</span><span class="text-strong">{{ label.text }}</span>
-          </span>
+          <span
+            class="shrink-0"
+            :class="{ 'h-shimmer': running }"
+          >{{ tt('Bash') }}</span>
+          <TranscriptToolDescription
+            :text="label.text"
+            :verb="label.verb"
+            :failed="failed"
+            :running="running"
+          />
           <UiIcon
             name="right"
             :size="11"
@@ -79,10 +85,19 @@ const { open: openImage } = useImageViewer()
           />
         </template>
         <template v-else-if="mcp">
-          <span class="border border-default px-[5px] text-[11px]">{{ mcp.server }}</span><span class="text-strong">{{ mcp.tool }}</span>
+          <span class="border border-default px-[5px] text-[11px]">{{ mcp.server }}</span>
+          <span
+            class="text-strong"
+            :class="{ 'h-shimmer': running }"
+          >{{ mcp.tool }}</span>
         </template>
         <template v-else>
-          {{ tool.name }}<span class="min-w-0 truncate text-strong">{{ toolTarget(tool) }}</span>
+          <span :class="{ 'h-shimmer': running }">{{ tool.name }}</span>
+          <TranscriptToolDescription
+            class="text-strong"
+            :text="toolTarget(tool)"
+            :running="running"
+          />
           <template v-if="tool.name === 'Grep' && tool.input.path">
             {{ tt('in {0}', [tool.input.path]) }}
           </template>
@@ -247,19 +262,7 @@ const { open: openImage } = useImageViewer()
         class="group flex min-w-0 items-center gap-2 px-1.5 py-[3px] text-toned hover:bg-raised"
         @click="openLink($event, r.url)"
       >
-        <img
-          v-if="!noIcon[r.host]"
-          :src="`https://${r.host}/favicon.ico`"
-          alt=""
-          width="16"
-          height="16"
-          loading="lazy"
-          referrerpolicy="no-referrer"
-          class="size-4 shrink-0 bg-raised object-contain"
-          @error="noIcon[r.host] = true"
-        >
         <span
-          v-else
           class="flex size-4 shrink-0 items-center justify-center bg-raised text-[10px] text-strong"
         >{{ r.host[0]?.toUpperCase() ?? '?' }}</span>
         <span class="min-w-0 truncate text-strong group-hover:underline">{{ r.title }}</span><span class="shrink-0 text-muted group-hover:text-toned">{{ r.host }}</span>

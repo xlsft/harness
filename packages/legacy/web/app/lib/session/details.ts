@@ -1,4 +1,4 @@
-import { basename, formatDuration } from '~/utils/format'
+import { formatDuration } from '~/utils/format'
 import { editedPath, isEditTool } from '~/utils/tools'
 import { tt } from '~~/modules/locales/runtime'
 import { sessionActivity } from './activity'
@@ -13,14 +13,16 @@ function age(ms: number) {
 
 /**
  * @param session Current transcript in display order.
- * @returns The last three distinct file names in first-edit order.
+ * @returns The last three successfully edited paths in chronological order.
  */
 export function resolveSessionOutputs(session: SessionState) {
   const files = new Set<string>()
   for (const item of session.items) {
-    if (item.kind !== 'tool' || !isEditTool(item.name)) continue
+    if (item.kind !== 'tool' || item.status !== 'ok' || !isEditTool(item.name)) continue
     const path = editedPath(item)
-    if (path) files.add(basename(path))
+    if (!path) continue
+    files.delete(path)
+    files.add(path)
   }
   return [...files].slice(-DETAILS_OUTPUT_LIMIT)
 }

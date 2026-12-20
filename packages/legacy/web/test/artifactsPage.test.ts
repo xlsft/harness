@@ -5,6 +5,7 @@ import { createPinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import UiSplitHandle from '~~/modules/ui/components/layout/split-handle/SplitHandle.vue'
 import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
 import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 import ArtifactsPane from '~/components/artifacts/Pane.vue'
@@ -12,6 +13,7 @@ import { createSessionState } from '~/lib/session/reducer'
 import ArtifactsPreset from '~/components/artifacts/Preset.vue'
 import ArtifactsActions from '~/components/artifacts/Actions.vue'
 import ArtifactsPage from '~/components/artifacts/Page.vue'
+import { useSessionLinks } from '~/composables/session/useSessionLinks'
 import { useArtifactOpen } from '~/composables/navigation/useArtifactOpen'
 import { ArtifactFilter, ArtifactKind, ArtifactVisibility } from '~/lib/library/types'
 import { tt } from '~~/modules/locales/runtime'
@@ -26,7 +28,7 @@ const openPane = vi.fn()
 const openSearch = vi.fn()
 const navigateTo = vi.fn()
 const pushed = vi.fn()
-const openArtifact = vi.fn(async ({ id }: { id: string }) => ({ url: `https://server.test/api/artifacts/${id}/view?launch=once` }))
+const openArtifact = vi.fn(async ({ id }: { id: string }) => ({ url: `https://server.test/artifact/${id}?launch=once` }))
 const openBrowser = vi.fn(async () => {})
 const thumbUrl = 'data:image/png;base64,AAA'
 
@@ -60,6 +62,7 @@ const api = {
 const captureScreenshot = vi.fn(async () => ({ jpeg: new Uint8Array([0xff, 0xd8, 0xff]), width: 1280, height: 800 }))
 const session = reactive({ meta: { id: 's1', remote: false, engine: 'harness' } })
 const store = shallowReactive({
+  account: { server: 'https://server.test' },
   current: session,
   connectionVersion: 1,
   currentId: 's1',
@@ -93,6 +96,7 @@ function mountPage() {
     global: {
       plugins: [createPinia()],
       stubs: {
+        UiSplitHandle,
         UiEmpty,
         UiNotice,
         PageShell,
@@ -179,10 +183,21 @@ describe('the artifacts catalog', () => {
     expect(openSearch).toHaveBeenCalledWith('artifacts')
   })
 
-  it('keeps the browser tabs above the draggable page header', async () => {
+  it('keeps a narrow preview over the catalog without a resize handle', async () => {
+    vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }))
     vi.stubGlobal('usePanes', () => ({ isOpen: () => true }))
     const page = mountPage()
     await flushPromises()
+    expect(page.find('[role="separator"]').exists()).toBe(false)
+    expect(page.get('.browser-pane').element.parentElement!.classList.contains('fixed')).toBe(true)
+  })
+
+  it('keeps the browser tabs above the draggable page header', async () => {
+    vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }))
+    vi.stubGlobal('usePanes', () => ({ isOpen: () => true }))
+    const page = mountPage()
+    await flushPromises()
+    expect(page.find('[role="separator"]').exists()).toBe(true)
     const pane = page.get('.browser-pane').element.parentElement!
     expect(pane.classList.contains('relative')).toBe(true)
     expect(pane.classList.contains('z-20')).toBe(true)
@@ -213,6 +228,17 @@ describe('the artifacts catalog', () => {
     expect(api.listArtifacts).toHaveBeenCalledTimes(2)
   })
 
+  it.each(['/artifact/art_page', 'https://server.test/artifact/art_page'])('authorizes a chat link before opening %s in the pane', async (href) => {
+    mountPage()
+    const click = new MouseEvent('click', { cancelable: true })
+    await useSessionLinks()(click, href)
+    expect(click.defaultPrevented).toBe(true)
+    expect(openArtifact).toHaveBeenCalledExactlyOnceWith({ id: 'art_page' })
+    expect(openBrowser).toHaveBeenCalledWith({
+      sessionId: 's1', url: expect.stringMatching(/^https:\/\/server\.test\/artifact\/art_page\?launch=once#harness-theme=.*&ask=/)
+    })
+  })
+
   it('opens an artifact in the session browser pane', async () => {
     items = [artifact()]
     const page = mountPage()
@@ -221,7 +247,7 @@ describe('the artifacts catalog', () => {
     await flushPromises()
     expect(openArtifact).toHaveBeenCalledWith({ id: 'art_page' })
     expect(openBrowser).toHaveBeenCalledWith({
-      sessionId: 's1', url: expect.stringMatching(/^https:\/\/server\.test\/api\/artifacts\/art_page\/view\?launch=once#harness-theme=scheme=dark&/)
+      sessionId: 's1', url: expect.stringMatching(/^https:\/\/server\.test\/artifact\/art_page\?launch=once#harness-theme=scheme=dark&/)
     })
     expect(openPane).toHaveBeenCalledWith('browser')
     expect(pushed).not.toHaveBeenCalled()
@@ -233,7 +259,8 @@ describe('the artifacts catalog', () => {
     await flushPromises()
     await page.getComponent(ArtifactsActions).findAll('button').find(b => b.text() === 'Open in external browser')!.trigger('click')
     await flushPromises()
-    expect(external).toHaveBeenCalledExactlyOnceWith('https://server.test/api/artifacts/art_page/view?launch=once')
+    expect(external).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^https:\/\/server\.test\/artifact\/art_page\?launch=once#harness-theme=scheme=dark&/))
+    expect(external.mock.calls[0]?.[0]).not.toContain('&ask=')
     expect(openBrowser).not.toHaveBeenCalled()
   })
 
@@ -243,7 +270,7 @@ describe('the artifacts catalog', () => {
     openArtifact.mockResolvedValueOnce({ url: 'https://server.test/first' })
     mountPage()
     await flushPromises()
-    expect(external).toHaveBeenCalledExactlyOnceWith('https://server.test/api/artifacts/a/view?launch=once')
+    expect(external).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^https:\/\/server\.test\/artifact\/a\?launch=once#harness-theme=scheme=dark&/))
     expect(route.query).toEqual({ other: 'keep', id: undefined })
     expect(openPane).not.toHaveBeenCalled()
   })
@@ -274,6 +301,10 @@ describe('the artifacts catalog', () => {
     await flushPromises()
     expect(captureScreenshot).toHaveBeenCalledOnce()
     expect(page.find('img').exists()).toBe(false)
+    await page.get('[aria-label="Try again"]').trigger('click')
+    await flushPromises()
+    expect(captureScreenshot).toHaveBeenCalledTimes(2)
+    expect(page.find('img').exists()).toBe(true)
   })
 
   it('takes a preview of a page whose picture is missing, and shows it', async () => {
@@ -323,7 +354,7 @@ it('keeps server order, ignores late session results and only opens a browser on
   try {
     await pane.get('button').trigger('click')
     await flushPromises()
-    expect(external).toHaveBeenCalledExactlyOnceWith('https://server.test/api/artifacts/only/view?launch=once')
+    expect(external).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^https:\/\/server\.test\/artifact\/only\?launch=once#harness-theme=scheme=dark&/))
   } finally {
     session.meta.remote = false
   }

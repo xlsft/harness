@@ -59,6 +59,22 @@ it.each(['success', 'failure'])('ignores previous server saves after a %s', asyn
   expect(search.settings).toBe(current.search)
 })
 
+it('serializes default and personal changes and rolls back only the refused patch', async () => {
+  const { api, search, load } = setup()
+  await load()
+  const response = Promise.withResolvers<Awaited<ReturnType<typeof api.getSearch>>>()
+  vi.spyOn(api, 'setSearchDefault').mockReturnValueOnce(response.promise)
+  const personal = vi.spyOn(api, 'setMySearch').mockRejectedValueOnce(new Error('refused'))
+  const first = search.setDefault('shared')
+  const second = search.setMine('personal')
+  expect(personal).not.toHaveBeenCalled()
+  response.resolve({ ...await api.getSearch(), defaultProviderId: 'shared', effectiveProviderId: 'shared' })
+  await Promise.all([first, second])
+  expect(personal).toHaveBeenCalledWith('personal')
+  expect(search.effectiveProviderId).toBe('shared')
+  expect(search.error).toBe('refused')
+})
+
 it('still rolls back optimistic edits and strips RPC prefixes for the active server', async () => {
   const { api, classifier, search, load } = setup()
   await load()

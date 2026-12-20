@@ -1,7 +1,8 @@
 import { computed, ref, watch, watchEffect, type Ref } from 'vue'
-import { recentAccounts, rememberAccount, signInServer, type RecentAccount } from '~/lib/account/recent'
+import { recentAccounts, rememberAccount, signInServer, takeAutoSignIn, type RecentAccount } from '~/lib/account/recent'
 import { forgetClientEndpoint } from '~~/modules/platform/endpoint'
 import { errorText } from '~/lib/error'
+import { useBrandingStore } from '~/stores/branding.store'
 import { useAccountStore } from '~/stores/account.store'
 import { useSessionStore } from '~/stores/session.store'
 import { isDesktop, logout, machineConfig, openExternal } from '~~/modules/platform/desktop'
@@ -15,10 +16,16 @@ function resolveHost(server: string) {
   }
 }
 
-/** @returns The current host label and desktop sign-out action shared by the menu and profile. */
+/** @returns The shared server name or host and desktop sign-out action shared by the menu and profile. */
 export function useAccountSession() {
   const session = useSessionStore()
-  const host = computed<string>(() => resolveHost(session.account.server))
+  const branding = useBrandingStore()
+  const desktop = isDesktop()
+  const alias = computed<string | undefined>(() => {
+    if (branding.identity) return branding.identity.name
+    if (desktop) return recentAccounts().find(entry => entry.server === session.account.server)?.alias
+  })
+  const host = computed<string>(() => alias.value || resolveHost(session.account.server))
 
   async function signOut() {
     await logout()
@@ -31,7 +38,7 @@ export function useAccountSession() {
     window.location.reload()
   }
 
-  return { desktop: isDesktop(), host, signOut, disconnect }
+  return { desktop, alias, host, signOut, disconnect }
 }
 
 /**
@@ -50,7 +57,8 @@ export function useAccountSwitcher(open: Ref<boolean>) {
   if (current.desktop) {
     watchEffect(() => {
       const { server, name } = session.account
-      if (server && session.userEmail) rememberAccount({ server, email: session.userEmail, name: account.profile?.name || name || '' })
+      if (!server || !session.userEmail) return
+      rememberAccount({ server, email: session.userEmail, name: account.profile?.name || name || '', alias: current.alias.value })
     })
     watch(open, async (visible, _, cleanup) => {
       if (!visible) return
@@ -80,9 +88,11 @@ export function useAccountSwitcher(open: Ref<boolean>) {
       if (!target || state.value.pending) return
       state.value = { pending: true }
       signInServer.remember(target, { autoSignIn: true })
+      const destination = signInServer.read()
       try {
         await current.signOut()
       } catch (cause) {
+        if (signInServer.read() === destination) takeAutoSignIn()
         state.value = { error: errorText(cause) }
       }
     }
@@ -90,9 +100,11 @@ export function useAccountSwitcher(open: Ref<boolean>) {
 
   const choices = computed(() => accounts.value.map(entry => ({
     ...entry,
+    alias: entry.server === session.account.server ? current.alias.value : entry.alias,
     host: resolveHost(entry.server),
     current: entry.server === session.account.server && entry.email === session.userEmail
   })))
 
-  return { ...current, ...methods, managed, choices, state }
+  const canOpen = computed<boolean>(() => !!session.account.server)
+  return { ...current, ...methods, managed, choices, state, canOpen }
 }

@@ -1,6 +1,4 @@
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { errorText } from '~/lib/error'
-import { createSpeechPlayer } from '~/lib/speech/player'
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { BROWSER_SPEECH_PROVIDER, type SpeechKindName, type SpeechModelView, type SpeechProviderView, type SpeechSettings, type SpeechSettingsPatch, type SpeechVoiceView } from '~/lib/speech/types'
 import { tt } from '~~/modules/locales/runtime'
 import type { useSpeechProviders } from './useSpeechProviders'
@@ -46,6 +44,7 @@ function installedOptions(provider: SpeechProviderView, items: (SpeechModelView 
  * @returns Fields, selection actions and playback for the active provider.
  */
 export function useSpeechChoices(props: {
+  serverOnly?: boolean
   kind: SpeechKindName
   providers: SpeechProviderView[]
   settings: SpeechSettings
@@ -100,9 +99,9 @@ export function useSpeechChoices(props: {
   }, { immediate: true })
 
   const deviceOptions = computed<UiSelectOption[]>(() => [
-    { value: '', label: tt('Same as all devices') },
+    { value: '', label: props.serverOnly ? tt('None') : tt('Same as all devices') },
     ...(browserOk.value ? [{ value: BROWSER_SPEECH_PROVIDER, label: stt.value ? tt('Browser dictation') : tt('Browser voice'), hint: 'built in' }] : []),
-    ...providerOptions(groups.value.local, device.value.providerId)
+    ...providerOptions(props.serverOnly ? groups.value.global : groups.value.local, device.value.providerId)
   ])
   const syncedOptions = computed<UiSelectOption[]>(() => [
     { value: '', label: tt('None') },
@@ -121,6 +120,9 @@ export function useSpeechChoices(props: {
         value: device.value.providerId, options: deviceOptions.value
       }
     ]
+    if (props.serverOnly) {
+      rows.splice(0, 2, { key: 'device', label: tt('This tab'), value: device.value.providerId, options: deviceOptions.value })
+    }
     const active = provider.value
     if (!active) return rows
     if (active.models.length) rows.push({
@@ -143,31 +145,13 @@ export function useSpeechChoices(props: {
     return rows
   })
 
-  const previewing = ref<boolean>(false)
-  const player = createSpeechPlayer()
-  async function preview() {
-    if (previewing.value) {
-      player.stop()
-      previewing.value = false
-      return
-    }
-    previewing.value = true
-    try {
-      if (effective.value.providerId === BROWSER_SPEECH_PROVIDER) {
-        void useReadAloud().toggle('speech-preview', SPEECH_PREVIEW_TEXT)
-        previewing.value = false
-        return
-      }
-      const handle = speechStore.synthesize(SPEECH_PREVIEW_TEXT, { plainText: true })
-      await player.play(handle, () => {
-        previewing.value = false
-      })
-    } catch (e) {
-      previewing.value = false
-      emit('error', errorText(e))
-    }
+  const reader = useReadAloud()
+  function preview() {
+    return reader.preview(SPEECH_PREVIEW_TEXT, message => emit('error', message))
   }
-  onBeforeUnmount(player.stop)
+  onBeforeUnmount(() => {
+    if (reader.previewing.value) reader.stop()
+  })
 
-  return { stt, provider, fields, select, preview, previewing }
+  return { stt, provider, fields, select, preview, previewing: reader.previewing, previewBlocked: reader.previewBlocked }
 }

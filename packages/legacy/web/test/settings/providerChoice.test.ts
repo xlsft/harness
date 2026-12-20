@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import SettingsScope from '~/components/settings/Scope.vue'
 import { mount } from '@vue/test-utils'
 import { computed, reactive } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -36,7 +37,7 @@ function setup(provider: ProviderView | PresetView, admin = false) {
   vi.stubGlobal('useSearchSettingsStore', () => search)
   const wrapper = mount(Choice, {
     props: { provider },
-    global: { mocks: { tt }, components: { UiToggle, UiSettingsRow }, stubs: { UiIcon: true } }
+    global: { mocks: { tt }, components: { SettingsScope, UiToggle, UiSettingsRow }, stubs: { UiIcon: true, UiTabs: true } }
   })
   return { classifier, search, wrapper }
 }
@@ -49,7 +50,8 @@ afterEach(() => vi.unstubAllGlobals())
 
 it('keeps a shared classifier usable without granting permission to edit the default', async () => {
   const { wrapper, classifier, search } = setup(service)
-  expect(wrapper.text()).toContain('default for everyone')
+  expect(wrapper.find('ui-tabs-stub').exists()).toBe(false)
+  expect(wrapper.text()).not.toContain('default for everyone')
   expect(wrapper.text()).toContain('deciding for you')
   expect(wrapper.findAll('button')).toHaveLength(1)
   const personal = wrapper.get('[aria-label="Use One for me"]')
@@ -74,9 +76,11 @@ it('allows administrators to unset a disabled classifier without offering it as 
 it('locks the built-in default search but lets the user select it explicitly', async () => {
   const { wrapper, search } = setup(builtin, true)
   expect(wrapper.text()).toContain('searching for you')
-  expect(wrapper.get<HTMLButtonElement>('[aria-label="Use Search by default for everyone"]').element.disabled).toBe(true)
   await wrapper.get('[aria-label="Use Search for me"]').trigger('click')
   expect(search.setMine).toHaveBeenCalledWith('searxng')
+  wrapper.getComponent('ui-tabs-stub').vm.$emit('update:modelValue', 'server')
+  await wrapper.vm.$nextTick()
+  expect(wrapper.get<HTMLButtonElement>('[aria-label="Use Search by default for everyone"]').element.disabled).toBe(true)
   expect(search.setDefault).not.toHaveBeenCalled()
 })
 
@@ -86,6 +90,8 @@ it('only offers private search providers as personal choices even to administrat
   await wrapper.get('[aria-label="Use One for me"]').trigger('click')
   expect(search.setMine).toHaveBeenCalledWith('one')
   await wrapper.setProps({ provider: { ...service, group: 'search' } })
+  wrapper.getComponent('ui-tabs-stub').vm.$emit('update:modelValue', 'server')
+  await wrapper.vm.$nextTick()
   await wrapper.get('[aria-label="Use One by default for everyone"]').trigger('click')
   expect(search.setDefault).toHaveBeenCalledWith('one')
 })

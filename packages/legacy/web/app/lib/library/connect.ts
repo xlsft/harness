@@ -20,7 +20,7 @@ export class ConnectLibraryApi implements LibraryApi {
   private knowledge
   private local
 
-  constructor(transport: Transport, private readonly baseUrl: string) {
+  constructor(transport: Transport, private readonly baseUrl: string, private readonly serverOnly = false) {
     this.artifacts = getServiceClient(ArtifactService, transport)
     this.knowledge = getServiceClient(KnowledgeService, transport)
     this.local = getServiceClient(LibraryService, transport)
@@ -43,6 +43,13 @@ export class ConnectLibraryApi implements LibraryApi {
   }
 
   async artifactUrl(id: string, opts: { version?: number, download?: boolean, thumbnail?: boolean } = {}) {
+    if (this.serverOnly) {
+      const query = new URLSearchParams()
+      if (opts.version) query.set('version', String(opts.version))
+      if (opts.download) query.set('download', '1')
+      if (opts.thumbnail) query.set('thumbnail', '1')
+      return `/api/artifacts/${encodeURIComponent(id)}/content?${query}`
+    }
     const t = await this.local.createArtifactTicket({ artifactId: id })
     if (!t.available) return ''
     const q = new URLSearchParams({ ticket: t.ticket })

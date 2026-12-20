@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { create } from '@bufbuild/protobuf'
+import { ServerBrandingSchema, type ServerBranding } from '~/gen/harness/auth/v1/directory_pb'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, effectScope, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -9,6 +11,8 @@ import { serverUpgradeCommands } from '~/lib/releases'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 
+const branding = reactive<{ identity?: ServerBranding }>({})
+vi.mock('~/stores/branding.store', () => ({ useBrandingStore: () => branding }))
 const connection = reactive({ version: 1 })
 const sessionStore = vi.hoisted(() => vi.fn())
 vi.mock('~/stores/session.store', () => ({ useSessionStore: sessionStore }))
@@ -27,6 +31,7 @@ afterEach(() => {
 })
 
 function mountAbout(isAdmin = async () => true, role = 'user') {
+  branding.identity = undefined
   connection.version = 1
   sessionStore.mockReturnValue(reactive({ models: [], serverVersion: '1.0.0', account: { role, server: 'https://first.example:8443/' } }))
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -59,6 +64,10 @@ it('ignores an old admin result and reads the current connection before offering
   const { wrapper } = mountAbout(check)
   await flushPromises()
   expect(wrapper.text()).toContain('first.example:8443')
+  branding.identity = create(ServerBrandingSchema, { name: 'Studio' })
+  await flushPromises()
+  expect(wrapper.text()).toContain('Studio')
+  expect(wrapper.text()).not.toContain('first.example:8443')
   connection.version++
   await flushPromises()
   previous.resolve(true)

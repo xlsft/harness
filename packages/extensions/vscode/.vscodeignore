@@ -4,3 +4,4 @@
 !LICENSE
 !dist/extension.cjs
 !media/**
+!l10n/**

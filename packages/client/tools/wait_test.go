@@ -43,7 +43,7 @@ func TestTaskOutputIncrementalReads(t *testing.T) {
 	if r.IsError || s["condition_met"] != true || s["matched_line"] != "one" || s["status"] != "running" {
 		t.Fatalf("pattern read: %q %+v", text(r), s)
 	}
-	if s["stdout"] != "one\n" || !strings.Contains(text(r), "Matched after") {
+	if s["stdout"] != "one\n" || !strings.Contains(text(r), "Matched after") || strings.Count(text(r), "one") != 1 {
 		t.Fatalf("pattern read output: %q", text(r))
 	}
 
@@ -77,6 +77,9 @@ func TestTaskOutputTimeoutAndErrors(t *testing.T) {
 	}
 	if r.IsError || s["timed_out"] != true || s["status"] != "running" || !strings.Contains(text(r), "Timed out after") {
 		t.Fatalf("timeout: %q %+v", text(r), s)
+	}
+	if strings.Count(text(r), "byte 0") != 1 || !strings.Contains(text(r), "running") {
+		t.Fatalf("expected one read position and task status: %q", text(r))
 	}
 	if env.Tasks.Reported(id) {
 		t.Fatal("a running task is not reported")
@@ -306,5 +309,46 @@ func TestTailLines(t *testing.T) {
 	}
 	if got := TailLines("xé", 1, 1); got != "" {
 		t.Fatalf("cut rune: %q", got)
+	}
+}
+
+func TestTaskOutputUTF8(t *testing.T) {
+	env := taskEnv(t)
+	events := make(chan string, 4)
+	env.Tasks.OnEvent = func(e TaskEvent) {
+		if e.Kind == TaskEventOutput {
+			events <- e.Text
+		}
+	}
+	id := startTask(t, env, "printf '界%4094s\\377' x")
+	r := call(t, env, &TaskOutput{}, map[string]any{"task_id": id, "block": true, "timeout": 5000, "pattern": "x"})
+	select {
+	case got := <-events:
+		if got != strings.Repeat(" ", 4093)+"x�" {
+			t.Fatalf("invalid tail: %q", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("missing task output event")
+	}
+	if got := st(r)["stdout"]; got != "界"+strings.Repeat(" ", 4093)+"x�" || st(r)["matched_line"] != got {
+		t.Fatalf("unexpected output: %q", got)
+	}
+	if got := TailLines("a\xffb", 1, 100); got != "a�b" {
+		t.Fatal(got)
+	}
+}
+
+func TestTaskOutputSplitRune(t *testing.T) {
+	env := taskEnv(t)
+	id := startTask(t, env, "sleep 30")
+	info, _ := env.Tasks.Get(id)
+	for i, want := range []string{"ok", "", "界"} {
+		if err := os.WriteFile(info.OutputPath, []byte("ok界")[:3+i], 0600); err != nil {
+			t.Fatal(err)
+		}
+		r := call(t, env, &TaskOutput{}, map[string]any{"task_id": id})
+		if got := st(r)["stdout"]; got != want {
+			t.Fatalf("read %d: %q, want %q", i, got, want)
+		}
 	}
 }

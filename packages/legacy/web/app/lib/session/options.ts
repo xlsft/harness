@@ -174,10 +174,22 @@ export const sessionOptions = defineOptions({
   },
 
   async setEffort(id: string, effort: EffortName) {
+    const current = getLifecycle(this).observeConnection()
+    const previous = this.effort[id]
+    const session = this.sessions[id]
+    const before = session?.meta.effort
     this.effort[id] = effort
-    const s = this.sessions[id]
-    if (s) s.meta.effort = effort
-    await this.transport?.setEffort(id, EFFORT_TO_PB[effort])
+    if (session) session.meta.effort = effort
+    try {
+      if (!this.transport) throw new Error('Not connected')
+      await this.transport.setEffort(id, EFFORT_TO_PB[effort])
+    } catch (cause) {
+      if (!current() || session !== this.sessions[id] || this.effort[id] !== effort) return
+      if (previous === undefined) Reflect.deleteProperty(this.effort, id)
+      else this.effort[id] = previous
+      if (session && before !== undefined && session.meta.effort === effort) session.meta.effort = before
+      throw cause
+    }
   },
 
   async setPermissionMode(id: string, mode: PermissionModeName) {

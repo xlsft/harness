@@ -15,7 +15,7 @@ defineEmits<{ toggle: [] }>()
     @click="$emit('toggle')"
   >
     <span
-      class="flex size-3.5 items-center justify-center border"
+      class="flex size-3.5 shrink-0 items-center justify-center border"
       :class="checked ? 'border-accent bg-accent' : 'border-accented'"
     ><UiIcon
       v-if="checked"

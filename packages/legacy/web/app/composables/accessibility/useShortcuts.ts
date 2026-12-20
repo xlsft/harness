@@ -2,34 +2,42 @@
 // ⌘J terminal · ⌘⇧B browser · ⌘⇧E files · ⌘; side chat · ⌘B sidebar · ⌘N new session · ⌘, settings ·
 // Esc interrupts the running turn (when no card or menu takes it) · ⇧Tab cycles the permission mode · Ctrl+O verbose transcript.
 
+import type { SessionState } from '~/lib/session/types'
 import { onBeforeUnmount, onMounted } from 'vue'
 import { hasKeyboardOverlay } from '~/lib/a11y/keyboard'
 
-/** Bind workspace shortcuts for the lifetime of the current page. */
-export function useShortcuts() {
+/** Bind workspace shortcuts for the lifetime of the current page.
+ * @param options Browser commands when the workspace has no local device.
+ */
+export function useShortcuts(options?: { host?: { create: () => void, session: () => SessionState | undefined, interrupt: () => void } }) {
+  const host = options?.host
   const store = useSessionStore()
-  const route = useRoute()
   const { togglePane } = usePanes()
   const collapsed = useState('sidebar-collapsed', () => false)
-  const verbose = useState('transcript-verbose', () => false)
   const settings = useSettingsModal()
 
   defineShortcuts({
-    'meta_j': () => togglePane('terminal'),
-    'meta_shift_b': () => togglePane('browser'),
-    'meta_shift_e': () => togglePane('files'),
-    'meta_;': () => {
-      if (!store.current?.meta.unsupported.includes('side_chat')) togglePane('sidechat')
-    },
+    ...(!host && {
+      'meta_j': () => togglePane('terminal'),
+      'meta_shift_b': () => togglePane('browser'),
+      'meta_shift_e': () => togglePane('files'),
+      'meta_;': () => {
+        if (!store.current?.meta.unsupported.includes('side_chat')) togglePane('sidechat')
+      }
+    }),
     'meta_b': () => {
       collapsed.value = !collapsed.value
     },
     'meta_,': () => settings.open(),
     'meta_n': () => {
-      navigateTo({ path: '/', query: { ...route.query, new: '1' } })
+      if (host) return host.create()
+      navigateTo({ path: '/', query: { new: '1' } })
     },
     'ctrl_o': () => {
-      verbose.value = !verbose.value
+      const id = host ? host.session()?.meta.id : store.currentId
+      if (!id) return
+      const styles = useStylesStore()
+      styles.setView(id, styles.view(id) === 'verbose' ? 'normal' : 'verbose')
     }
   })
 
@@ -41,9 +49,11 @@ export function useShortcuts() {
     const interrupt = event.key === 'Escape' && !event.shiftKey && !event.repeat
     if (!cycle && !interrupt) return
     if (settings.isOpen.value || hasKeyboardOverlay()) return
-    const session = store.current
+    if (host && cycle) return
+    const session = host ? host.session() : store.current
     if (!session || (interrupt && session.meta.status !== 'working')) return
     event.preventDefault()
+    if (host) return host.interrupt()
     if (cycle) store.cycleMode(session.meta.id)
     else store.interrupt(session.meta.id)
   }

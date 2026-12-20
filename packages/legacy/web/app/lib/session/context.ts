@@ -110,9 +110,9 @@ export function resolveSessionContext(session: SessionState, models: readonly Mo
   const model = agent ? undefined : models.find(entry => entry.id === meta.model)
   const reported = Number(meta.acp?.contextWindowTokens ?? 0)
   const used = usage?.used ?? (Number(meta.acp?.contextUsedTokens ?? 0) || session.contextTokens)
-  const window = resolveContextWindow(usage?.window || reported, model)
+  const window = agent ? usage?.window || reported : resolveContextWindow(usage?.window || reported, model)
   const percent = percentOf(used, window)
-  const ringWindow = agent ? reported : resolveContextWindow(undefined, model)
+  const ringWindow = agent ? window : resolveContextWindow(undefined, model)
   return {
     model, used, percent, ringWindow,
     nearLimit: percent >= CONTEXT_WARNING_PERCENT,

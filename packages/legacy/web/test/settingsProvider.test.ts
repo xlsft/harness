@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
-import { computed, h, ref, watch } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import SettingsModelsSubscriptions from '~/components/settings/models/Subscriptions.vue'
+import { computed, h, onScopeDispose, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SettingsProviderTile from '~/components/settings/provider/Tile.vue'
 import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
@@ -34,6 +36,58 @@ describe('provider settings forms', () => {
     for (const [name, value] of Object.entries({ tt, computed, ref, watch })) vi.stubGlobal(name, value)
   })
   afterEach(() => vi.unstubAllGlobals())
+
+  it('offers plans through subscriptions on the server without exposing device tabs', async () => {
+    setActivePinia(createPinia())
+    vi.stubGlobal('onScopeDispose', onScopeDispose)
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({})))
+    vi.stubGlobal('useProvidersStore', () => ({}))
+    const wrapper = mount(Group, {
+      props: {
+        group: 'llm', device: true, providers: [], canManageGlobal: true,
+        presets: [preset, { ...preset, id: 'kimi-code', name: 'Kimi Code', billing: 'plan' }],
+        refresh: vi.fn(), customDescription: 'Add an endpoint'
+      },
+      global: {
+        ...global,
+        components: { ...global.components, SettingsModelsSubscriptions },
+        stubs: { ...global.stubs, SettingsModelsPlan: { props: ['plan'], template: '<div>{{ plan.name }}</div>' }, UiTabs: { props: ['tabs'], template: '<button v-for="tab in tabs" @click="$emit(\'update:modelValue\', tab.value)">{{ tab.label }}</button>' }, UiMonogram: true, UiModal: { template: '<div><slot /></div>' }, UiIconButton: true }
+      }
+    })
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.text()).toContain('Example')
+    expect(wrapper.text()).not.toContain('Kimi Code')
+    await wrapper.setProps({ device: false })
+    expect(wrapper.text()).not.toContain('Local providers')
+    expect(wrapper.text()).not.toContain('Kimi Code')
+    await wrapper.findAll('button').find(button => button.text() === 'Subscriptions')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Kimi Code')
+    wrapper.unmount()
+  })
+
+  it('keeps existing server plans accessible from their original provider cards', async () => {
+    vi.stubGlobal('useProvidersStore', () => ({}))
+    const wrapper = mount(Group, {
+      props: {
+        group: 'llm', device: true, canManageGlobal: true, refresh: vi.fn(), customDescription: '',
+        presets: [{ ...preset, id: 'kimi-code', name: 'Kimi Code', billing: 'plan' }],
+        providers: [{
+          id: 'original', name: 'My Kimi', group: 'llm', presetId: 'kimi-code', type: 'anthropic',
+          scope: 'personal', baseUrl: '', keySet: true, keyHint: '', headerNames: [],
+          enabled: true, allowPrivateNetwork: false, editable: true, models: []
+        }]
+      },
+      global: {
+        ...global,
+        stubs: { ...global.stubs, UiMonogram: true, UiModal: { template: '<div><slot /></div>' } }
+      },
+      slots: { card: ({ provider, preset }) => h('output', [provider.id, preset?.id, provider.scope].join('/')) }
+    })
+    await wrapper.getComponent(SettingsProviderTile).trigger('click')
+    expect(wrapper.get('output').text()).toBe('original/kimi-code/personal')
+    wrapper.unmount()
+  })
 
   it('keeps drafts separate and opens the newly connected card after refreshing the list', async () => {
     const connection: ProviderView = {

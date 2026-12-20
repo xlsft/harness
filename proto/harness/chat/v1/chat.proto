@@ -2,6 +2,9 @@ syntax = "proto3";
 
 package harness.chat.v1;
 
+// Retained for v1 compatibility. The legacy service is no longer registered.
+option deprecated = true;
+
 // ChatService connects the server to chat apps (Slack and Telegram; the provider enum leaves room for Microsoft Teams).
 // People mention the bot or write to it, and a session starts on one of their own machines (or an always-on host)
 // through the relay; the thread or chat gets progress, permission prompts as buttons and the final answer, and replies

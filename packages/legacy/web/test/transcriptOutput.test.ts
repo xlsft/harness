@@ -10,6 +10,7 @@ import Shell from '~/components/transcript/tool/Shell.vue'
 import Row from '~/components/transcript/tool/Row.vue'
 import { useToolCall } from '~/composables/transcript/useToolCall'
 import { isIde } from '~~/modules/platform/ide'
+import Description from '~/components/transcript/tool/Description.vue'
 import Call from '~/components/transcript/tool/Call.vue'
 import type { ToolItem } from '~/lib/session/types'
 import { patchOf, toolIcon, toolTarget, ranOutsideSandbox } from '~/utils/tools'
@@ -54,10 +55,10 @@ it('folds shell output and restores stdout, stderr, notices and working folder i
   expect(shell.text()).toContain('/workspace')
 })
 
-it('keeps the streaming cursor on the last tool line until completion', async () => {
+it('keeps tool output free of a trailing cursor during and after streaming', async () => {
   const output = mount(TranscriptToolOutput, { props: { lines: highlightOutput('first\nsecond'), running: true } })
   expect(output.element.textContent).toBe('first\nsecond')
-  expect(output.find('.h-caret').exists()).toBe(true)
+  expect(output.find('.h-caret').exists()).toBe(false)
   await output.setProps({ running: false })
   expect(output.find('.h-caret').exists()).toBe(false)
   expect(output.element.textContent).toBe('first\nsecond')
@@ -82,7 +83,8 @@ it('keeps Bash disclosure, background and stop as separate focusable buttons', a
     global: { mocks: { tt, toolIcon }, components: { UiButton, TranscriptToolOutput }, stubs: { UiIcon: true, TranscriptToolAgent: true, DiffView: true, TranscriptToolOutputToggle: true } }
   })
   expect(call.get('pre').element.textContent).toBe('$ example\nfirst line')
-  expect(call.find('.h-caret').exists()).toBe(true)
+  expect(call.find('.h-caret').exists()).toBe(false)
+  expect(call.get('.h-shimmer').text()).toBe('Bash')
   expect(call.find('button button').exists()).toBe(false)
   const disclosure = call.get('button[aria-expanded]')
   await call.get('button[title]').trigger('click')
@@ -97,6 +99,7 @@ it('keeps Bash disclosure, background and stop as separate focusable buttons', a
   expect(call.text()).not.toContain('Run in background')
   expect(call.text()).toContain('Stop')
   await call.setProps({ tool: { ...tool, status: 'ok' } })
+  expect(call.find('.h-shimmer').exists()).toBe(false)
   expect(disclosure.attributes('aria-expanded')).toBe('false')
   expect(call.findAll('button')).toHaveLength(1)
   await disclosure.trigger('click')
@@ -170,6 +173,7 @@ it('routes successful calls to the host and only renders grouped targets with co
   expect(useToolCall(props).showTarget.value).toBeNull()
   vi.mocked(isIde).mockReturnValueOnce(true)
   const view = useToolCall(props)
+  expect(view.editor.value).toBe(true)
   expect(view.showTarget.value).toEqual({ kind: 'file', path: 'a.ts', lineStart: 2, lineEnd: 0 })
   expect(view.hasBody.value).toBe(false)
   props.tool = createTool('Show', { target: 'file', path: 'b.ts' })
@@ -180,6 +184,13 @@ it('routes successful calls to the host and only renders grouped targets with co
   expect(view.hasBody.value).toBe(false)
   props.tool = { ...createTool('TerminalOpen'), result: { tab_id: 'tab' } }
   expect(view.showTarget.value).toEqual({ kind: 'terminal', terminalId: 'tab' })
+  expect(view.editor.value).toBe(false)
+  props.tool = createTool('Show', { target: 'url', url: 'https://example.org' })
+  expect(view.editor.value).toBe(false)
+  props.tool = createTool('Show', { target: 'diff' })
+  expect(view.editor.value).toBe(false)
+  props.tool = createTool('Show', { target: 'diff', path: 'a.ts' })
+  expect(view.editor.value).toBe(true)
   props.tool.status = 'error'
   props.tool.output = '<tool_use_error>failed</tool_use_error>'
   expect(view.showTarget.value).toBeNull()
@@ -224,10 +235,39 @@ it('renders literal Grep highlights and switches cleanly to filenames or an empt
   expect(call.text()).toBe('Nothing found')
 })
 
-it('keeps the icon fallback local to the web result host', async () => {
+it('renders local host initials without contacting search results', () => {
   const results = ['one.test/a', 'one.test/b', 'two.test'].map(url => ({ title: url, url: 'https://' + url }))
   const call = mountBody({ ...createTool('WebSearch'), result: { results } })
-  await call.get('img').trigger('error')
-  expect(call.findAll('img').map(icon => icon.attributes('src'))).toEqual(['https://two.test/favicon.ico'])
+  expect(call.find('img').exists()).toBe(false)
+  expect(call.findAll('a').map(link => link.attributes('href'))).toEqual(results.map(result => result.url))
+  expect(call.findAll('a')[2]?.text()).toContain('T')
   expect(call.findAll('a')[0]?.text()).toContain('O')
+})
+
+it('replaces a tool description only when its text changes and stops shimmering on completion', async () => {
+  const page = mount(Description, { props: { text: 'Check files', running: true } })
+  const initial = page.get('.h-shimmer').element
+  await page.setProps({ text: 'Read config' })
+  const next = page.get('.h-shimmer')
+  expect(next.element).not.toBe(initial)
+  expect(next.text()).toBe('Read config')
+  await page.setProps({ running: false })
+  expect(page.find('.h-shimmer').exists()).toBe(false)
+  expect(page.get('.block').element).toBe(next.element)
+  page.unmount()
+})
+
+it('overlaps tool labels during a change and exposes only the latest description', async () => {
+  const page = mount(Description, {
+    props: { text: 'Check files', running: true },
+    global: { stubs: { transition: false } }
+  })
+  await page.setProps({ text: 'Read config' })
+  expect(page.get('.h-description-leave-active').text()).toBe('Check files')
+  expect(page.get('.h-description-enter-active').text()).toBe('Read config')
+  await page.setProps({ text: 'Run tests' })
+  const current = page.findAll('.h-description:not([aria-hidden])')
+  expect(current).toHaveLength(1)
+  expect(current[0]!.text()).toBe('Run tests')
+  expect(current[0]!.classes()).toContain('h-shimmer')
 })

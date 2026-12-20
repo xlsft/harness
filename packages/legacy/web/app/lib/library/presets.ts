@@ -18,10 +18,10 @@ export interface ArtifactPreset {
 }
 
 export const ARTIFACT_PRESETS: ArtifactPreset[] = [
-  { key: 'page', label: tt('Page'), icon: 'page', hint: tt('A web page of its own'), tint: '#4c6ef5', prompt: '/artifact page ' },
-  { key: 'docs', label: tt('Docs'), icon: 'doc', hint: tt('A document with headings and tables'), tint: '#1f6fd6', soon: true },
-  { key: 'sheets', label: tt('Sheets'), icon: 'grid', hint: tt('A table you can work in'), tint: '#2f9e5f', soon: true },
-  { key: 'slides', label: tt('Slides'), icon: 'slides', hint: tt('A deck that presents itself'), tint: '#d97a3d', soon: true },
-  { key: 'design', label: tt('Design'), icon: 'design', hint: tt('A mockup to look at'), tint: '#7c4dff', soon: true },
-  { key: 'dashboard', label: tt('Dashboard'), icon: 'chart', hint: tt('Live numbers in charts'), tint: '#1596a8', soon: true }
+  { key: 'page', label: tt('Page'), icon: 'page', hint: tt('A web page of its own'), tint: 'var(--color-accent)', prompt: '/artifact page ' },
+  { key: 'docs', label: tt('Docs'), icon: 'doc', hint: tt('A document with headings and tables'), tint: 'var(--color-chart-1)', soon: true },
+  { key: 'sheets', label: tt('Sheets'), icon: 'grid', hint: tt('A table you can work in'), tint: 'var(--color-ok)', soon: true },
+  { key: 'slides', label: tt('Slides'), icon: 'slides', hint: tt('A deck that presents itself'), tint: 'var(--color-orange)', soon: true },
+  { key: 'design', label: tt('Design'), icon: 'design', hint: tt('A mockup to look at'), tint: 'var(--color-violet)', soon: true },
+  { key: 'dashboard', label: tt('Dashboard'), icon: 'chart', hint: tt('Live numbers in charts'), tint: 'var(--color-cyan)', soon: true }
 ]

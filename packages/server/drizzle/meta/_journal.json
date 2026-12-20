@@ -211,6 +211,55 @@
       "when": 1797421617597,
       "tag": "0029_young_arclight",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797701288976,
+      "tag": "0030_odd_serpent_society",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797719965706,
+      "tag": "0031_retire_remote_starts",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797761605498,
+      "tag": "0032_chat_apps",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797765789411,
+      "tag": "0033_chat_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797770033373,
+      "tag": "0034_chat_instances",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797770803789,
+      "tag": "0035_chat_link_activity",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797780387556,
+      "tag": "0036_cloud_machines",
+      "breakpoints": true
     }
   ]
 }

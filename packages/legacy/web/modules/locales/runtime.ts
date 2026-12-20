@@ -1,77 +1,73 @@
-// The web UI's strings. English text is the key (`tt('Save')`), so English needs no catalog and a missing translation falls back to
-// what the code says. Placeholders are positional: `tt('Connect to {0}', [name])`, so a translation can move them. A locale's
-// strings live in app/i18n/locales/<locale>.json, a flat map from the English text; scripts/i18n-extract.mjs keeps
-// app/i18n/catalog.json, the list of every string, and a test keeps it honest. There is no pack but English yet.
-//
-// A language is chosen for the whole app and applies on the next load: strings are read once where they are used (menus built in
-// setup, labels at module level), so changing it reloads the window, which is also why none of this needs to be reactive.
+import ru from '../../app/i18n/locales/ru.json'
+import zhHans from '../../app/i18n/locales/zh-Hans.json'
 
-const LOCALE_KEY = 'harness-locale'
-
+/** English UI strings mapped to translations with positional placeholders. */
 export type Pack = Record<string, string>
 
-// The packs that ship. Adding one: a JSON file in app/i18n/locales, and a line here.
-const PACKS: Record<string, { name: string, load: () => Pack }> = {}
-
-let active: Pack | null = null
-let locale = 'en'
-let loaded = false
+const LOCALE_KEY = 'harness-locale'
+const LOCALE_PACKS: Record<string, { name: string, messages: Pack }> = {
+  'ru': { name: 'Русский', messages: ru },
+  'zh-Hans': { name: '简体中文', messages: zhHans }
+}
 
 function readStoredLocale(): string {
   try {
-    return globalThis.localStorage?.getItem(LOCALE_KEY) ?? ''
+    const stored = globalThis.localStorage?.getItem(LOCALE_KEY)
+    if (stored && Object.hasOwn(LOCALE_PACKS, stored)) return stored
   } catch {
-    return ''
+    // A webview with storage disabled can still display the English UI.
+    return 'en'
   }
+  return 'en'
 }
 
-function ensureLoaded() {
-  if (loaded) return
-  loaded = true
-  const stored = readStoredLocale()
-  const pack = stored && Object.hasOwn(PACKS, stored) ? PACKS[stored] : undefined
-  if (pack) {
-    locale = stored
-    active = pack.load()
-  }
-}
+// Menus and labels are constructed at module load, so the locale stays fixed until reload.
+let locale = readStoredLocale()
+let active = LOCALE_PACKS[locale]?.messages
 
-function fill(text: string, values?: readonly unknown[]): string {
-  if (!values?.length) return text
-  return text.replace(/\{(\d+)\}/g, (whole, i) => {
-    const v = values[Number(i)]
-    return v === undefined || v === null ? whole : String(v)
-  })
-}
-
-// Translates English text, filling {0}, {1}... from values.
+/**
+ * @param text English UI text used as the translation key.
+ * @param values Positional substitutions for {0}, {1} and subsequent placeholders.
+ * @returns Translated text or the English fallback with substitutions applied.
+ */
 export function tt(text: string, values?: readonly unknown[]): string {
-  ensureLoaded()
-  return fill(active && Object.hasOwn(active, text) ? active[text]! : text, values)
+  const translated = active && Object.hasOwn(active, text) ? active[text]! : text
+  if (!values?.length) return translated
+  return translated.replace(/\{(\d+)\}/g, (whole, index) => String(values[Number(index)] ?? whole))
 }
 
-// The locale in use ("en" without a pack), for <html lang>.
+/** @returns The language tag for the current document. */
 export function currentLocale(): string {
-  ensureLoaded()
   return locale
 }
 
-// What can be chosen in Settings. English is always there.
+/** @returns Language choices with native names, starting with English. */
 export function availableLocales(): { value: string, label: string }[] {
-  return [{ value: 'en', label: 'English' }, ...Object.entries(PACKS).map(([value, p]) => ({ value, label: p.name }))]
+  return [{ value: 'en', label: 'English' }, ...Object.entries(LOCALE_PACKS).map(([value, pack]) => ({ value, label: pack.name }))]
 }
 
-// Remembers a language for the next load; the caller reloads the window.
-export function chooseLocale(value: string) {
+/**
+ * @param value Language tag selected on this device.
+ * @returns Whether the selection was saved and the window can reload.
+ */
+export function chooseLocale(value: string): boolean {
+  if (value !== 'en' && !Object.hasOwn(LOCALE_PACKS, value)) return false
   try {
-    if (value === 'en') globalThis.localStorage?.removeItem(LOCALE_KEY)
-    else globalThis.localStorage?.setItem(LOCALE_KEY, value)
-  } catch { /* private mode: it stays as it is */ }
+    const storage = globalThis.localStorage
+    if (!storage) return false
+    if (value === 'en') storage.removeItem(LOCALE_KEY)
+    else storage.setItem(LOCALE_KEY, value)
+    return true
+  } catch {
+    return false
+  }
 }
 
-// For tests: use this pack from now on (null: back to English).
+/**
+ * @param pack Test translations or null to restore English.
+ * @param name Language tag exposed during the test.
+ */
 export function useTestPack(pack: Pack | null, name = 'test') {
-  loaded = true
-  active = pack
+  active = pack ?? undefined
   locale = pack ? name : 'en'
 }

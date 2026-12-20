@@ -5,10 +5,11 @@
 // the model sees it next), `#` saves to memory; `+` opens a menu for these. Status line, store drafts (rewind, fork,
 // edit a queued message), attachments, drop, voice, context warning, permission waiting, offline and ended states.
 // The field itself is ComposerBox, shared with the new-session screen; this is what it means in a session.
+import { errorText } from '~/lib/error'
 import { resolveSessionContext } from '~/lib/session/context'
 import { isBusyStatus } from '~/lib/session/turnState'
 import { useComposerInput } from '~/composables/composer/useComposerInput'
-import { useComposerDraft } from '~/composables/composer/useComposerDraft'
+import { mergeDraft, useComposerDraft } from '~/composables/composer/useComposerDraft'
 import type { Hint } from '~/components/composer/Footer.vue'
 import { useComposerSubmission } from '~/composables/composer/useComposerSubmission'
 import type { SessionState } from '~/lib/session/types'
@@ -23,17 +24,40 @@ const mode = ref<ComposerMode>('normal')
 const id = computed<string>(() => props.session.meta.id)
 useComposerDraft(id, { text, mode }, () => !!props.preset)
 
+const state = ref<{ forking?: boolean, failure?: string }>({})
+
+async function continueSession() {
+  if (state.value.forking) return
+  const source = id.value
+  state.value = { forking: true }
+  try {
+    if (props.session.meta.remote) {
+      await navigateTo({ path: '/', query: { new: '1', fork: source } })
+      return
+    }
+    if (!await store.fork(source)) throw new Error('not connected')
+  } catch (cause) {
+    if (id.value === source) state.value = { failure: errorText(cause) }
+  } finally {
+    if (id.value === source) state.value.forking = undefined
+  }
+}
+
+watch(id, () => {
+  state.value = {}
+})
+
 const status = computed(() => props.session.meta.status)
 const busy = computed(() => isBusyStatus(status.value))
 const offline = computed(() => status.value === 'waiting_for_connection')
 const ended = computed(() => status.value === 'ended')
 const planMode = computed(() => props.session.meta.permissionMode === 'plan')
 const queue = computed(() => props.session.queue)
-// Text handed over by the store (a rewound or forked message, a queued message taken back to edit) replaces the
-// draft once.
+// A restored message can arrive while another draft is already being edited.
 watch(() => store.drafts[id.value], (draft) => {
   if (draft === undefined) return
-  text.value = draft
+  text.value = mergeDraft(text.value, draft)
+  mode.value = 'normal'
   Reflect.deleteProperty(store.drafts, id.value)
   nextTick(focusEnd)
 }, { immediate: true })
@@ -132,6 +156,7 @@ const { memoryTarget, error, submit, retry } = useComposerSubmission(
     v-model:mode="mode"
     v-model:files="files"
     v-model:suggestion="nextPrompt"
+    :session-id="id"
     :commands="commands"
     :suggest="suggest"
     :placeholder="placeholder"
@@ -163,7 +188,7 @@ const { memoryTarget, error, submit, retry } = useComposerSubmission(
           :size="14"
           class="text-warn"
         />
-        <span class="text-strong">{{ tt('Context {0}% full', [context.percent]) }}</span><span class="text-muted">{{ tt('auto-compact at 95%') }}</span>
+        <span class="text-strong">{{ tt('Context {0}% full', [context.percent]) }}</span>
         <span class="flex-1" /><UiButton @click="store.compact(id)">
           {{ tt('Compact now') }}
         </UiButton>
@@ -180,7 +205,7 @@ const { memoryTarget, error, submit, retry } = useComposerSubmission(
         class="flex min-h-11 items-center gap-2 border border-default bg-default px-2.5 text-muted"
       >
         <UiIcon name="wifi" />
-        <span class="flex-1">{{ tt('Reconnecting to {0} client…', [session.meta.deviceName || 'the']) }}</span>
+        <span class="flex-1">{{ session.meta.deviceName ? tt('Reconnecting to {0} client…', [session.meta.deviceName]) : tt('Reconnecting to the client…') }}</span>
         <UiButton
           size="sm"
           @click="store.open(id)"
@@ -195,12 +220,20 @@ const { memoryTarget, error, submit, retry } = useComposerSubmission(
         class="flex min-h-11 items-center gap-2 border border-default px-2.5 text-muted"
       >
         <UiIcon name="lock" />
-        <span class="flex-1">{{ tt('Session ended · {0}', [session.endedReason || 'closed']) }}</span>
+        <span class="flex-1">{{ tt('Session ended · {0}', [session.endedReason || tt('closed')]) }}</span>
+        <span
+          v-if="state.failure"
+          role="alert"
+          class="text-bad"
+        >{{ tt('Could not fork') }} · {{ state.failure }}</span>
         <UiButton
+          v-if="!session.meta.unsupported.includes('fork')"
           variant="primary"
           size="sm"
+          :disabled="state.forking"
+          @click="continueSession"
         >
-          {{ tt('Fork to continue') }}
+          {{ state.forking ? tt('Creating') : tt('Fork to continue') }}
         </UiButton>
       </div>
 

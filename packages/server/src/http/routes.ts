@@ -9,11 +9,21 @@ export interface RouteDef {
 }
 
 export const routes: RouteDef[] = [
+  { route: "/harness.apps.v1.ChatAppService/**", handler: "./src/http/routes/rpc.ts" },
+  { route: "/telegram/:code", method: "get", handler: "./src/http/routes/telegram.ts" },
+  { route: "/api/apps/telegram/:id", method: "post", handler: "./src/http/routes/telegram.ts" },
+  { route: "/api/cloud/preview", method: "get", handler: "./src/http/routes/cloud-tunnel.ts" },
+  { route: "/api/cloud/ssh", method: "get", handler: "./src/http/routes/cloud-tunnel.ts" },
+  { route: "/api/subscriptions", handler: "./src/http/routes/subscriptions.ts" },
+  { route: "/api/subscriptions/callback", method: "get", handler: "./src/http/routes/subscriptions.ts" },
+  { route: "/.well-known/oauth-cimd", method: "get", handler: "./src/http/routes/oauth-cimd.ts" },
   { route: "/api/health", method: "get", handler: "./src/http/routes/health.ts" },
 
   // Connect services (proto/harness/**): DeviceAuthService, AdminService, GatewayService, ProviderService, UsageService,
   // PromptService, SyncService, SearchService, SpeechService, DecisionService, McpService, VcsService,
   // RelayService, InboxService, ProviderLimitsService, ObjectsService
+  { route: "/harness.agent.v1.AgentService/**", handler: "./src/http/routes/rpc.ts" },
+  { route: "/harness.agent.v1.LibraryService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.auth.v1.DeviceAuthService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.auth.v1.AdminService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.llm.v1.GatewayService/**", handler: "./src/http/routes/rpc.ts" },
@@ -28,8 +38,6 @@ export const routes: RouteDef[] = [
   { route: "/harness.decision.v1.DecisionService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.mcp.v1.McpService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.relay.v1.RelayService/**", handler: "./src/http/routes/rpc.ts" },
-  { route: "/harness.relay.v1.HostsService/**", handler: "./src/http/routes/rpc.ts" },
-  { route: "/harness.relay.v1.HostAgentService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.relay.v1.InboxService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.vcs.v1.VcsService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.llm.v1.ProviderLimitsService/**", handler: "./src/http/routes/rpc.ts" },
@@ -46,13 +54,16 @@ export const routes: RouteDef[] = [
   { route: "/harness.auth.v1.BillingService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.auth.v1.DirectoryService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.auth.v1.RoleService/**", handler: "./src/http/routes/rpc.ts" },
+  { route: "/harness.cloud.v1.CloudService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.auth.v1.MfaService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.auth.v1.PolicyService/**", handler: "./src/http/routes/rpc.ts" },
   { route: "/harness.auth.v1.SsoService/**", handler: "./src/http/routes/rpc.ts" },
-  { route: "/harness.chat.v1.ChatService/**", handler: "./src/http/routes/rpc.ts" },
 
   // Object bytes (ObjectsService writes): ranges, safe content types
   { route: "/api/objects/:sha256", handler: "./src/http/routes/object.ts" },
+  { route: "/artifact/:id", handler: "./src/http/routes/artifact-view.ts" },
+  { route: "/artifact/:id/content", handler: "./src/http/routes/artifact.ts" },
+  // Existing shares and the authenticated client byte endpoint.
   { route: "/api/artifacts/:id/view", handler: "./src/http/routes/artifact-view.ts" },
   // Artifact bytes, always under a sandbox policy (ArtifactService)
   { route: "/api/artifacts/:id/content", handler: "./src/http/routes/artifact.ts" },
@@ -78,10 +89,6 @@ export const routes: RouteDef[] = [
 
   // OAuth redirect target of an admin tracker connection (TrackerConnectionService.StartTrackerOAuth)
   { route: "/api/tracker/oauth/callback", method: "get", handler: "./src/http/routes/tracker-oauth-callback.ts" },
-  // Chat apps (src/chat): Slack events and button presses, signature-checked
-  { route: "/api/chat/slack/events", method: "post", handler: "./src/http/routes/chat-slack-events.ts" },
-  // Telegram updates by webhook (secret token header checked); polling needs no route
-  { route: "/api/chat/telegram/webhook/:key", method: "post", handler: "./src/http/routes/chat-telegram-webhook.ts" },
 
   // A scheduled task's webhook (services/schedule-webhook.ts): the secret in the URL is the authentication
   { route: "/api/schedules/webhook/:token", method: "post", handler: "./src/http/routes/schedule-webhook.ts" },

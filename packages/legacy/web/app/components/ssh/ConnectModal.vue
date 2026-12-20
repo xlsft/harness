@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { cloudInstanceId, type ActiveSshHost } from '~/lib/ssh'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import { SshHostKeyStatus, type SshHost, type CheckSshHostKeyResponse, type ConnectSshHostResponse } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 
-const props = defineProps<{ host: SshHost }>()
+const props = defineProps<{ host: SshHost | ActiveSshHost }>()
 const emit = defineEmits<{ close: [] }>()
 const ssh = useSshStore()
 const lifetime = new AbortController()
@@ -15,7 +16,15 @@ const methods = {
   async verify(forget = false) {
     if (lifetime.signal.aborted) return
     state.value.confirmForget = undefined
-    const result = await ssh.checkKey(props.host.id, lifetime.signal, forget)
+    stages.value = []
+    code.value = undefined
+    const instance = cloudInstanceId(id.value)
+    if (instance) {
+      await ssh.connectCloud(instance, lifetime.signal)
+      if (!lifetime.signal.aborted) ssh.enter({ hostId: id.value, name: title.value })
+      return
+    }
+    const result = await ssh.checkKey(id.value, lifetime.signal, forget)
     if (lifetime.signal.aborted) return
     check.value = result
     if (result.status === SshHostKeyStatus.VERIFIED) await methods.connect()
@@ -24,16 +33,21 @@ const methods = {
     if (!check.value || lifetime.signal.aborted) return
     try {
       await methods.connect(check.value.fingerprint)
-    } catch {
-      // The key may have changed during confirmation. Recheck before any retry.
-      await methods.verify()
+    } catch (cause) {
+      if (lifetime.signal.aborted) return
+      // A changed key needs review. A failed tunnel must not start another login.
+      check.value = undefined
+      const result = await ssh.checkKey(id.value, lifetime.signal)
+      if (lifetime.signal.aborted) return
+      check.value = result
+      if (result.status === SshHostKeyStatus.VERIFIED) throw cause
     }
   },
   async connect(fingerprint?: string) {
     if (lifetime.signal.aborted) return
     stages.value = []
     code.value = undefined
-    const hostId = await ssh.connect(props.host.id, (stage) => {
+    const hostId = await ssh.connect(id.value, (stage) => {
       if (lifetime.signal.aborted) return
       stages.value.push(stage)
       if (stage.userCode) code.value = stage
@@ -47,7 +61,8 @@ const methods = {
   }
 }
 
-const title = computed<string>(() => props.host.name || props.host.destination)
+const id = computed<string>(() => 'hostId' in props.host ? props.host.hostId : props.host.id)
+const title = computed<string>(() => props.host.name || ('destination' in props.host ? props.host.destination : props.host.hostId))
 const { submit, run, pending: busy, error } = useFormSubmission(methods.verify)
 
 void submit()
@@ -175,7 +190,7 @@ onBeforeUnmount(() => lifetime.abort())
       </ol>
 
       <div
-        v-if="code"
+        v-if="code && busy"
         class="set-tile flex flex-col gap-2 p-4"
         role="status"
       >
@@ -202,7 +217,15 @@ onBeforeUnmount(() => lifetime.abort())
         size="md"
         @click="methods.cancel"
       >
-        {{ stages.length ? tt('Stop') : tt('Close') }}
+        {{ busy && stages.length ? tt('Stop') : tt('Close') }}
+      </UiButton>
+      <UiButton
+        v-if="!busy && (error || check?.status !== SshHostKeyStatus.VERIFIED)"
+        size="md"
+        variant="primary"
+        @click="submit"
+      >
+        {{ tt('Retry') }}
       </UiButton>
     </div>
   </UiModal>

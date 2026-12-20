@@ -140,6 +140,27 @@ it('removes old transcript hits before the next connection starts its debounced 
   }
 })
 
+it('retries only a failed file search without closing the palette', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  connection.version = 1
+  search.findFiles.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(['/found.md'])
+  const { wrapper, open } = setup('report')
+  try {
+    open.value = true
+    await flushPromises()
+    expect(wrapper.text()).toContain('Offline')
+    await wrapper.findAll('button').find(button => button.text().includes('Try again'))!.trigger('click')
+    await flushPromises()
+    expect(open.value).toBe(true)
+    expect(wrapper.text()).toContain('found.md')
+    expect(wrapper.text()).not.toContain('Offline')
+    expect(search.findFiles).toHaveBeenCalledTimes(2)
+    expect(search.findTranscripts).not.toHaveBeenCalled()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
 it('invalidates file hits independently and cancels delayed catalog reads on close', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   connection.version = 1

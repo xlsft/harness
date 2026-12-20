@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTabMenu } from '~/composables/navigation/useTabMenu'
 import type { PanelControls, UiTab } from '~~/modules/ui/types'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { usePanes } from '~/composables/panes/usePanes'
@@ -13,9 +14,20 @@ const { closePane } = usePanes()
 const {
   remote, connected, availability, installing, state, link, error,
   address, editing, tabs, tab, blank, takenOver, realChrome, recording, chromeAvailable,
-  view, navigation, stopPhase, switchChrome, toggleRecording, start, install, go, clearData, stopBrowser, interrupt
+  view, inspector, dock, navigation, stopPhase, switchChrome, toggleRecording, start, install, go, clearData, stopBrowser, interrupt
 } = useSessionBrowser(() => props.session)
 const { canvas, stage, frame, drawn, preset, pickViewport, resolveTarget, mouse, onMove, onWheel, onKey, onPaste } = view
+const { canvas: toolsCanvas } = inspector
+const pageStyle = computed(() => {
+  const bounds = dock.value
+  if (!bounds) return
+  return {
+    left: `${100 * bounds.x / bounds.outerWidth}%`,
+    top: `${100 * bounds.y / bounds.outerHeight}%`,
+    width: `${100 * bounds.width / bounds.outerWidth}%`,
+    height: `${100 * bounds.height / bounds.outerHeight}%`
+  }
+})
 const viewportBar = ref<boolean>(false)
 
 const PRESETS: { key: ViewportPreset, label: string }[] = [
@@ -30,8 +42,21 @@ const acting = computed(() => action.value?.phase === 'started')
 const target = computed(() => acting.value ? resolveTarget(action.value?.rect) : null)
 
 const menuOpen = ref<boolean>(props.menu === 'settings')
-async function runMenu(command: 'copy' | 'clear' | 'stop') {
+function handleShortcut(event: KeyboardEvent) {
+  if (!tab.value || realChrome.value || event.isComposing) return
+  const inspect = event.code === 'KeyI' && (
+    (event.metaKey && event.altKey && !event.ctrlKey && !event.shiftKey)
+    || (event.ctrlKey && event.shiftKey && !event.metaKey && !event.altKey)
+  )
+  if (event.key !== 'F12' && !inspect) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.type === 'keydown' && !event.repeat) void runMenu('devTools')
+}
+
+async function runMenu(command: 'copy' | 'clear' | 'stop' | 'devTools') {
   menuOpen.value = false
+  if (command === 'devTools') return navigation.toggleDevTools()
   if (command === 'copy') {
     if (tab.value?.url) await copyText(tab.value.url)
   } else if (command === 'clear') {
@@ -59,6 +84,7 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
     : undefined,
   item
 })))
+const tabMenu = useTabMenu(workspaceTabs, closeTab, entry => navigation.newTab(entry.item.url))
 </script>
 
 <template>
@@ -70,14 +96,17 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
     :close-label="tt('Close browser')"
     :add-label="state ? tt('New browser tab') : undefined"
     toolbar-size="sm"
+    @keydown.capture="handleShortcut"
+    @keyup.capture="handleShortcut"
     @add="navigation.newTab()"
   >
     <template #tabs>
       <UiTabs
         :model-value="tab?.id"
         :label="tt('Browser tabs')"
-        :tabs="workspaceTabs"
+        :tabs="tabMenu.tabs.value"
         variant="workspace"
+        @context="tabMenu.context"
         @update:model-value="navigation.switchTab($event)"
         @close="closeTab"
       >
@@ -102,6 +131,13 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
         @click="runMenu('copy')"
       >
         {{ tt('Copy page address') }}
+      </UiMenuItem>
+      <UiMenuItem
+        v-if="!realChrome"
+        :disabled="!tab"
+        @click="runMenu('devTools')"
+      >
+        {{ tt('Chrome DevTools') }}
       </UiMenuItem>
       <UiMenuItem @click="runMenu('clear')">
         {{ tt('Clear browsing data') }}
@@ -280,37 +316,59 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
     >
       <!-- The page -->
       <div
-        v-show="state && !blank && frame"
+        v-show="state && (!blank || dock) && frame"
         class="relative shrink-0"
+        :class="{ 'motion-safe:transition-[width,height] motion-safe:duration-75 motion-safe:ease-out': preset === 'custom' && !realChrome }"
         :style="{ width: `${drawn.width}px`, height: `${drawn.height}px` }"
       >
         <canvas
-          ref="canvas"
+          v-show="dock"
+          ref="toolsCanvas"
           tabindex="0"
-          :aria-label="tt('Page')"
-          class="block size-full outline-none"
-          @mousedown.prevent="mouse('down', $event)"
-          @mouseup="mouse('up', $event)"
-          @mousemove="onMove"
-          @wheel.prevent="onWheel"
+          :aria-label="tt('Chrome DevTools')"
+          class="absolute inset-0 block size-full outline-none"
+          @pointerdown="toolsCanvas?.setPointerCapture($event.pointerId)"
+          @mousedown.prevent="inspector.mouse('down', $event)"
+          @mouseup="inspector.mouse('up', $event)"
+          @mousemove="inspector.onMove"
+          @wheel.prevent="inspector.onWheel"
           @contextmenu.prevent
-          @keydown="onKey('down', $event)"
-          @keyup="onKey('up', $event)"
-          @paste.prevent="onPaste"
+          @keydown="inspector.onKey('down', $event)"
+          @keyup="inspector.onKey('up', $event)"
+          @paste.prevent="inspector.onPaste"
         />
         <div
-          v-if="target"
-          aria-hidden="true"
-          class="pointer-events-none absolute outline-2 outline-offset-2 outline-accent"
-          :style="target"
-        />
+          class="absolute left-0 top-0 size-full"
+          :style="pageStyle"
+        >
+          <canvas
+            ref="canvas"
+            tabindex="0"
+            :aria-label="tt('Page')"
+            class="block size-full outline-none"
+            @mousedown.prevent="mouse('down', $event)"
+            @mouseup="mouse('up', $event)"
+            @mousemove="onMove"
+            @wheel.prevent="onWheel"
+            @contextmenu.prevent
+            @keydown="onKey('down', $event)"
+            @keyup="onKey('up', $event)"
+            @paste.prevent="onPaste"
+          />
+          <div
+            v-if="target"
+            aria-hidden="true"
+            class="pointer-events-none absolute outline-2 outline-offset-2 outline-accent"
+            :style="target"
+          />
+        </div>
       </div>
 
       <UiEmpty
         v-if="remote"
         variant="panel"
         tone="muted"
-        :title="tt('This session runs on {0}; its browser opens there.', [session.meta.deviceName || 'another computer'])"
+        :title="tt('This session runs on {0}; its browser opens there.', [session.meta.deviceName || tt('another computer')])"
         class="absolute inset-0"
       />
       <UiEmpty
@@ -340,7 +398,7 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
         </UiButton>
       </UiEmpty>
       <UiEmpty
-        v-else-if="state && blank"
+        v-else-if="state && blank && !dock"
         variant="panel"
         icon="globe"
         :title="tt('Browse with the agent')"

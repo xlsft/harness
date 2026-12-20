@@ -51,3 +51,18 @@ it('clears a dismissed search before reopening the select', async () => {
   await wrapper.get('[role=option]').trigger('click')
   expect(wrapper.emitted('update:modelValue')).toEqual([['0']])
 })
+
+it('associates field help with the select button', async () => {
+  const wrapper = mountSelect([{ value: 'a', label: 'A' }])
+  await wrapper.setProps({ ariaDescribedby: 'field-help' })
+  expect(wrapper.get('button').attributes('aria-describedby')).toBe('field-help')
+  wrapper.unmount()
+})
+
+it('insets the selected option on all four sides', async () => {
+  const wrapper = mountSelect([{ value: 'a', label: 'A' }])
+  await wrapper.setProps({ modelValue: 'a' })
+  await wrapper.get('button').trigger('click')
+  expect(wrapper.get('[aria-selected=true]').element.parentElement?.classList.contains('p-1')).toBe(true)
+  wrapper.unmount()
+})

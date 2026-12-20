@@ -163,6 +163,9 @@ export class MockIssuesApi implements IssuesApi {
   async updateBoard(id: string, name: string, stages: StageInit[]) {
     const b = this.boards.find(x => x.id === id)
     if (!b) throw new Error('no such board')
+    if (this.cards.some(card => card.boardId === id && !stages.some(stage => stage.id === card.stageId))) {
+      throw new Error('Move all issues out of a stage before removing it.')
+    }
     b.name = name
     b.stages = stages.map(s => create(BoardStageSchema, {
       id: s.id || this.id('stg'),
@@ -170,8 +173,6 @@ export class MockIssuesApi implements IssuesApi {
       inputs: (s.inputs ?? []).map(i => create(StageInputSchema, { id: i.id || this.id('sin'), connection: i.connection, query: i.query, intervalSeconds: i.intervalSeconds ?? 300 })),
       outputs: (s.outputs ?? []).map(o => create(StageOutputSchema, { id: o.id || this.id('sou'), connection: o.connection, fields: o.fields, comment: o.comment ?? '' }))
     }))
-    const first = b.stages[0]!.id
-    for (const c of this.cards) if (c.boardId === id && !b.stages.some(s => s.id === c.stageId)) c.stageId = first
     return b
   }
 

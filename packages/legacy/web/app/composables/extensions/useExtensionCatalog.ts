@@ -11,10 +11,11 @@ const EXTENSION_SEARCH_DELAY_MS = 250
  * @param type Extension tab selected by the route.
  * @param view Installed or discoverable extensions.
  * @param cwd Project used for local permissions and catalog reads.
+ * @param serverOnly Skip device discovery for the hosted catalog.
  * @param scoped Whether to limit catalog requests to the current kind.
  * @returns Filtered rows, active discovery results, scoped notices and refresh actions.
  */
-export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<ExtensionView>, cwd: Ref<string>, scoped?: Ref<boolean>) {
+export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<ExtensionView>, cwd: Ref<string>, scoped?: Ref<boolean>, serverOnly = false) {
   const connection = useConnectionStore()
   const store = useExtensionsStore()
   const controls = useExtensionFilters(type, view, scoped)
@@ -40,7 +41,7 @@ export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<Extensio
 
   async function load({ refresh, quiet = false, searchOnly = false }: { refresh?: boolean, quiet?: boolean, searchOnly?: boolean } = {}) {
     clearTimeout(timer)
-    if (disposed || !connection.version || (refresh && refreshing === revision)) return
+    if (serverOnly || disposed || !connection.version || (refresh && refreshing === revision)) return
     revision++
     refreshing = refresh ? revision : undefined
     const current = capture()
@@ -66,6 +67,7 @@ export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<Extensio
   // Batch route changes with the control reset. Only typing on its own waits.
   watch([context, discoverOptions, term], ([scope, options], [previous, oldOptions]) => {
     clearTimeout(timer)
+    if (serverOnly) return
     if (view.value === 'catalog') store.invalidateListings()
     visible.value = false
     error.value = ''
@@ -82,7 +84,7 @@ export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<Extensio
 
   watch(() => connection.version, async (version, _, invalidate) => {
     folders.value = []
-    if (!version) return
+    if (serverOnly || !version) return
     let active = true
     invalidate(() => {
       active = false
@@ -98,7 +100,7 @@ export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<Extensio
   onScopeDispose(() => {
     disposed = true
     clearTimeout(timer)
-    store.clear()
+    if (!serverOnly) store.clear()
   })
 
   async function quietly(action: () => Promise<unknown>, done = '') {
@@ -111,12 +113,13 @@ export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<Extensio
     } catch (cause) {
       failure = errorText(cause)
     }
-    if (disposed || scope !== context.value) return
+    if (disposed || scope !== context.value) return false
     // A failed mutation can still have changed the catalog. Preserve its own failure notice.
     const pending = load({ quiet: true })
     const current = capture()
     await pending
     if (current() && failure) error.value = failure
+    return current() && failure === undefined
   }
 
   return { ...controls, folders, discover, loading, error, note, capture, load, quietly }

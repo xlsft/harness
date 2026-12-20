@@ -263,6 +263,15 @@ func (m *Manager) detect(ctx context.Context, h Host) (string, error) {
 	return goos + "/" + goarch, nil
 }
 
+// A client reports the platform it runs on, which can differ from the desktop.
+func hostVersion(local, platform string) string {
+	release, _, ok := strings.Cut(local, " (")
+	if !ok || !strings.HasPrefix(release, "harness-client/") {
+		return local
+	}
+	return release + " (" + strings.Replace(platform, "/", "; ", 1) + ")"
+}
+
 // findOrDeploy returns the path of a client on the host that says what this client says: the one on the host's PATH or an
 // uploaded one, else it uploads one. A host with a different client and nothing to upload keeps what it has.
 func (m *Manager) findOrDeploy(ctx context.Context, h Host, platform string, report func(Stage)) (string, error) {
@@ -273,13 +282,14 @@ func (m *Manager) findOrDeploy(ctx context.Context, h Host, platform string, rep
 	if err != nil {
 		return "", err
 	}
+	expected := hostVersion(m.o.Version, platform)
 	var stale string
 	for _, line := range strings.Split(string(out), "\n") {
 		path, version, ok := strings.Cut(strings.TrimSpace(line), "\t")
 		if !ok || path == "" {
 			continue
 		}
-		if strings.TrimSpace(version) == m.o.Version {
+		if strings.TrimSpace(version) == expected {
 			report(Stage{Name: "deploy", Message: "Found harness-client on the machine"})
 			return path, nil
 		}

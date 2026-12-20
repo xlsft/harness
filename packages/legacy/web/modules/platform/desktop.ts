@@ -5,7 +5,16 @@ import { type SoundName, playSound } from '~/lib/sound'
 // the shell, which owns the harness-client sidecar, and can use native dialogs and Finder. In a browser
 // none of this exists and isDesktop() is false. Tauri modules load lazily so the web build does not need them.
 
+/** Desktop versions reported by the sidecar when the server requires an upgrade. */
+export interface DesktopUpgrade {
+  current: string
+  minimum: string
+  serverVersion: string
+  saved: boolean
+}
+
 export interface AuthStatus {
+  incompatible?: DesktopUpgrade
   signed_in: boolean
   email?: string
   name?: string
@@ -17,7 +26,7 @@ export interface AuthStatus {
 export type LoginEvent
   = | { event: 'code', verification_uri: string, user_code: string }
     | { event: 'signed_in', server: string, email: string }
-    | { event: 'error', message: string }
+    | { event: 'error', message: string, incompatible?: DesktopUpgrade }
 
 export interface Endpoint {
   url: string
@@ -48,13 +57,14 @@ export const cancelLogin = () => invoke<null>('cancel_login')
  * Listen before starting device sign-in so early shell events reach the form.
  * @param server Selected sign-in server.
  * @param onEvent Receive verification codes and the final result.
+ * @param theme Encoded presentation tokens for the verification page.
  * @returns Listener cleanup once the shell accepts the command.
  */
-export async function login(server: string, onEvent: (e: LoginEvent) => void): Promise<() => void> {
+export async function login(server: string, onEvent: (e: LoginEvent) => void, theme?: string): Promise<() => void> {
   const { listen } = await import('@tauri-apps/api/event')
   const unlisten = await listen<LoginEvent>('login-event', e => onEvent(e.payload))
   try {
-    await invoke('login', { server })
+    await invoke('login', { server, theme })
     return unlisten
   } catch (cause) {
     unlisten()
@@ -186,4 +196,18 @@ export async function setWindowGround(color: string) {
   if (!m || m.length < 3) return
   const hex = '#' + m.slice(0, 3).map(v => Math.round(Number(v)).toString(16).padStart(2, '0')).join('')
   await invoke('set_ground', { color: hex })
+}
+
+/** @returns Installed desktop applications that can open a workspace folder. */
+export function listFolderTargets() {
+  return invoke<string[]>('folder_targets')
+}
+
+/**
+ * @param target Name returned by the desktop application's directory picker.
+ * @param path Absolute local workspace directory.
+ * @returns Completion of the native launch request.
+ */
+export function openFolder(target: string, path: string) {
+  return invoke<null>('open_folder', { target, path })
 }

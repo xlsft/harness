@@ -33,6 +33,16 @@ test('run rejects when the process cannot do anything', async () => {
   await assert.rejects(run('x', { binary: '/nonexistent/harness-client' }), /ENOENT/)
 })
 
+test('forwards newer event types unchanged without losing the next result', async () => {
+  const session = startSession({ binary: fake, env: { FAKE_NEW_EVENT: '1' } })
+  session.send('hello')
+  session.end()
+  assert.equal((await session.next())?.type, 'system')
+  assert.deepEqual(await session.next(), { session_id: 's1', uuid: 'u', type: 'future_event', payload: { value: 42 } })
+  assert.equal((await session.result()).result, 'you said hello')
+  assert.equal(await session.closed, 0)
+})
+
 test('a session takes more messages and keeps their order', async () => {
   const s = startSession({ binary: fake })
   s.send('one', { uuid: 'c1' })

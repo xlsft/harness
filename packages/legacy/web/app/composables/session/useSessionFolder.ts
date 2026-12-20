@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { computed, ref, watch } from 'vue'
 import { RecentFolderSchema, type Branch, type RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
 import { useEnvironmentStore } from '~/stores/environment.store'
+import { useSshStore } from '~/stores/ssh.store'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useSessionStore } from '~/stores/session.store'
 import { fileMentionOptions, folderLookup, type MenuOption } from '~/utils/composer'
@@ -19,6 +20,8 @@ const FOLDER_LIMIT = 20
 export function useSessionFolder(initial: string, browse: () => void) {
   const environment = useEnvironmentStore()
   const connection = useConnectionStore()
+  const ssh = useSshStore()
+  const historyKey = ssh.host ? FOLDER_HISTORY + ':' + ssh.host.hostId : FOLDER_HISTORY
   const session = useSessionStore()
   const cwd = ref<string>(initial)
   const folders = ref<RecentFolder[]>([])
@@ -26,7 +29,7 @@ export function useSessionFolder(initial: string, browse: () => void) {
   const current = ref<string>('')
   const baseRef = ref<string>('')
   const fromPr = ref<string>('')
-  const { browsing, pick, cancel: cancelPicker } = useFolderPicker(() => cwd.value, path => methods.select(path))
+  const { browsing, pick, cancel: cancelPicker } = useFolderPicker(() => cwd.value, path => methods.select(path), undefined, !!ssh.host)
 
   const methods = {
     name(path: string) {
@@ -45,7 +48,7 @@ export function useSessionFolder(initial: string, browse: () => void) {
     },
     history(): string[] {
       try {
-        const paths: unknown = JSON.parse(localStorage.getItem(FOLDER_HISTORY) ?? '[]')
+        const paths: unknown = JSON.parse(localStorage.getItem(historyKey) ?? '[]')
         return Array.isArray(paths) ? paths.filter(path => typeof path === 'string') : []
       } catch {
         return []
@@ -55,7 +58,7 @@ export function useSessionFolder(initial: string, browse: () => void) {
       if (!path) return
       const recent = [path, ...methods.history().filter(previous => previous !== path)]
       try {
-        localStorage.setItem(FOLDER_HISTORY, JSON.stringify(recent.slice(0, FOLDER_LIMIT)))
+        localStorage.setItem(historyKey, JSON.stringify(recent.slice(0, FOLDER_LIMIT)))
       } catch {
         // Storage may be disabled. The client still tracks recent folders.
       }

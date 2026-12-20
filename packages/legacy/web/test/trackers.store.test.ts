@@ -92,7 +92,6 @@ it('locks repeated row writes until refresh and retires late writes on reconnect
   await flushPromises()
   const catalog = wrapper.vm
   const row = catalog.trackers.connections[0]!
-  catalog.remove(row)
   const first = catalog.remove(row)
   await catalog.remove(row)
   expect(remove).toHaveBeenCalledOnce()
@@ -100,7 +99,6 @@ it('locks repeated row writes until refresh and retires late writes on reconnect
   session.transport = null
   expect(catalog.pending(row.id)).toBe(false)
   expect(catalog.trackers.connections).toEqual([])
-  expect(catalog.confirming).toBeUndefined()
   expect(catalog.error).toBe('')
   const next = markRaw(new MockTransport())
   const list = vi.spyOn(next.issues(), 'listConnections')

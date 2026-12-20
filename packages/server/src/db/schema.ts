@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, bigserial, boolean, customType, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, customType, doublePrecision, index, integer, jsonb, pgSequence, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 /** int8 read back as a JS number: safe up to 2^53, far beyond any version or seq we will reach. */
@@ -9,10 +9,14 @@ const int8 = (name: string) => bigint(name, { mode: "number" });
 // Better Auth tables (core + admin plugin). JS keys must match Better Auth field names.
 // ---------------------------------------------------------------------------
 
+/** Stable numeric discriminator for Linux logins, never recycled when an account is deleted. */
+export const linuxNameSequence = pgSequence("user_linux_name_seq");
+
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
+  locale: text("locale").notNull().default("en"),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   createdAt: ts("created_at").notNull(),
@@ -22,6 +26,8 @@ export const user = pgTable("user", {
   banReason: text("ban_reason"),
   banExpires: ts("ban_expires"),
   username: text("username").unique(),
+  /** The database trigger derives this from username or email for every identity provider. */
+  safeLinuxName: text("safe_linux_name").notNull().default("").unique(),
   displayUsername: text("display_username"),
 });
 
@@ -115,7 +121,7 @@ export const device = pgTable(
      * client, reuses this device instead of adding one (services/devices.ts). Null: not sent (CI, older clients). */
     fingerprint: text("fingerprint"),
     tokenHash: text("token_hash").notNull().unique(),
-    /** "" a person's machine; host | host_worker | host_supervisor | host_runner | host_cloud: always-on hosts and cloud sessions, with narrower rights (docs/design/hosts.md, decision 8). */
+    /** Only an empty kind can authenticate. Retired device rows remain for historical records. */
     kind: text("kind").notNull().default(""),
     createdAt: ts("created_at").notNull(),
     lastSeenAt: ts("last_seen_at"),
@@ -353,10 +359,41 @@ export const syncDocumentRevision = pgTable(
   (t) => [primaryKey({ columns: [t.documentId, t.version] })],
 );
 
+/** Telegram credentials and audience, including personal bots managed by a root bot. */
+export const chatApp = pgTable("chat_app", {
+  id: text("id").primaryKey(),
+  username: text("username").notNull(),
+  token: text("token").notNull(),
+  cloud: boolean("cloud").notNull(),
+  userIds: text("user_ids").array().notNull(),
+  groupIds: text("group_ids").array().notNull().default(sql`'{}'::text[]`),
+  directoryGroupIds: text("directory_group_ids").array().notNull().default(sql`'{}'::text[]`),
+  localCredentials: text("local_credentials"),
+  parentId: text("parent_id"),
+  owner: text("owner"),
+  offset: int8("offset").notNull().default(0),
+});
+
+/** One active Harness identity per bot and Telegram sender. */
+export const chatLink = pgTable("chat_link", {
+  id: text("id").primaryKey(),
+  appId: text("app_id").notNull().references(() => chatApp.id, { onDelete: "cascade" }),
+  sender: text("sender").notNull(),
+  active: boolean("active").notNull().default(true),
+  voice: boolean("voice").notNull().default(false),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+}, t => [uniqueIndex("chat_link_sender").on(t.appId, t.sender)]);
+
 /** Session metadata (SessionMetadata). `info` is the protobuf JSON of harness.agent.v1.SessionInfo. */
 export const syncSession = pgTable(
   "sync_session",
   {
+    chatLinkId: text("chat_link_id").references(() => chatLink.id, { onDelete: "cascade" }),
+    chatTopic: text("chat_topic"),
+    chatModel: text("chat_model"),
+    chatEffort: text("chat_effort"),
+    chatSchedule: text("chat_schedule"),
+    chatNext: ts("chat_next"),
     id: text("id").primaryKey(),
     userId: text("user_id")
       .notNull()
@@ -374,7 +411,7 @@ export const syncSession = pgTable(
     createdAt: ts("created_at").notNull(),
     lastActivityAt: ts("last_activity_at").notNull(),
   },
-  (t) => [index("sync_session_user_activity_idx").on(t.userId, t.lastActivityAt)],
+  (t) => [uniqueIndex("sync_session_chat_topic").on(t.chatLinkId, t.chatTopic), index("sync_session_user_activity_idx").on(t.userId, t.lastActivityAt)],
 );
 
 /**
@@ -918,8 +955,6 @@ export const relayHost = pgTable(
     allowedRoots: jsonb("allowed_roots").notNull().default([]),
     tunnels: boolean("tunnels").notNull().default(false),
     pty: boolean("pty").notNull().default(false),
-    /** The machine takes remote starts in its recent folders (RegisterHostRequest.remote_starts). */
-    remoteStarts: boolean("remote_starts").notNull().default(false),
     lastSeenAt: ts("last_seen_at").notNull(),
     lastLocalActivityAt: ts("last_local_activity_at"),
     createdAt: ts("created_at").notNull(),
@@ -971,7 +1006,7 @@ export const relayEvent = pgTable(
 
 /**
  * Downstream commands (harness.relay.v1.Command as base64 binary protobuf), delivered in `ord` order until
- * acked or expired. `session_id` is "" for host-level commands (spawn); `ack` is the base64 CommandAck.
+ * acked or expired. `session_id` is "" for host-level commands; `ack` is the base64 CommandAck.
  */
 export const relayCommand = pgTable(
   "relay_command",
@@ -1029,7 +1064,7 @@ export const relayInbox = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// Always-on hosts (proto/harness/relay/v1/hosts.proto, docs/design/hosts.md)
+// Archived host records retained for inspection after retirement.
 // ---------------------------------------------------------------------------
 
 /** A host: what a user or an admin registered, and what its daemon last said about itself. */
@@ -1063,7 +1098,7 @@ export const agentHost = pgTable(
     diskFreeBytes: int8("disk_free_bytes").notNull().default(0),
     lastSeenAt: ts("last_seen_at"),
     createdAt: ts("created_at").notNull(),
-    /** Runners (scope cloud): the CloudRunnerConfig as JSON (docs/design/cloud-sessions.md). */
+    /** Runners (scope cloud): the CloudRunnerConfig as JSON. */
     cloudConfig: jsonb("cloud_config").notNull().default({}),
   },
   (t) => [index("agent_host_owner_idx").on(t.ownerUserId), index("agent_host_group_idx").on(t.groupId)],
@@ -1130,7 +1165,7 @@ export const hostWork = pgTable(
     expiresAt: ts("expires_at").notNull(),
     createdAt: ts("created_at").notNull(),
     updatedAt: ts("updated_at").notNull(),
-    /** Best-of-N (docs/design/hosts.md, decisions 28 to 33): the attempt this work is. */
+    /** Best-of-N: the attempt this work is. */
     attemptGroupId: text("attempt_group_id").notNull().default(""),
     attemptIndex: integer("attempt_index").notNull().default(0),
     testCommand: text("test_command").notNull().default(""),
@@ -1200,7 +1235,7 @@ export const attempt = pgTable(
 );
 
 /**
- * A cloud session: the container of one session on a runner (docs/design/cloud-sessions.md). The row outlives its
+ * A cloud session: the container of one session on a runner. The row outlives its
  * containers; host_id is the runner of the current or last one and may change when the session comes back.
  */
 export const cloudSession = pgTable(
@@ -1373,6 +1408,7 @@ export const artifactVersion = pgTable(
     artifactId: text("artifact_id")
       .notNull()
       .references(() => artifact.id, { onDelete: "cascade" }),
+    sessionId: text("session_id"),
     number: integer("number").notNull(),
     sha256: text("sha256").notNull(),
     name: text("name").notNull().default(""),
@@ -1911,126 +1947,100 @@ export const scimIdentity = pgTable(
   (t) => [index("scim_identity_external_idx").on(t.externalId)],
 );
 
-// ---------------------------------------------------------------------------
-// Chat apps (src/chat, docs/design/chat.md)
-// ---------------------------------------------------------------------------
 
-/** A connected chat app (one per provider). Secrets are one encrypted blob (HKDF purpose "chat-secrets"). */
-export const chatApp = pgTable("chat_app", {
-  /** harness.chat.v1.ChatProvider. */
-  provider: integer("provider").primaryKey(),
-  enabled: boolean("enabled").notNull().default(true),
-  matchByEmail: boolean("match_by_email").notNull().default(true),
-  teamId: text("team_id").notNull().default(""),
-  teamName: text("team_name").notNull().default(""),
-  botUserId: text("bot_user_id").notNull().default(""),
-  /** Encrypted JSON {botToken, signingSecret}; for Telegram signingSecret is the webhook's secret token. */
-  secretsEnc: text("secrets_enc").notNull().default(""),
-  /** Telegram: harness.chat.v1.ChatDelivery the admin chose (0: by the public URL). */
-  delivery: integer("delivery").notNull().default(0),
-  lastEventAt: ts("last_event_at"),
-  lastError: text("last_error").notNull().default(""),
-  createdAt: ts("created_at").notNull(),
-  updatedAt: ts("updated_at").notNull(),
-  updatedBy: text("updated_by").notNull().default(""),
+/** Host identity, placement ceilings and most recently reported hardware. */
+export const cloudHost = pgTable("cloud_host", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  engineId: text("engine_id").notNull(),
+  revision: text("revision").notNull(),
+  enabled: boolean("enabled").notNull(),
+  vcpu: integer("vcpu").notNull(),
+  ramGib: integer("ram_gib").notNull(),
+  diskGib: integer("disk_gib").notNull(),
+  hardwareVcpu: integer("hardware_vcpu").notNull(),
+  hardwareRamGib: integer("hardware_ram_gib").notNull(),
+  hardwareDiskGib: integer("hardware_disk_gib").notNull(),
+  online: boolean("online").notNull(),
 });
 
-/** A chat user linked to an account. Personal: only that account lists it. */
-export const chatIdentity = pgTable(
-  "chat_identity",
+/** Desired configuration and access assignments for a persistent instance. */
+export const cloudInstance = pgTable("cloud_instance", {
+  id: text("id").primaryKey(),
+  hostId: text("host_id").notNull(),
+  name: text("name").notNull(),
+  revision: text("revision").notNull(),
+  imageId: text("image_id").notNull(),
+  operationId: text("operation_id").notNull(),
+  state: text("state").notNull(),
+  vcpu: integer("vcpu").notNull(),
+  ramGib: integer("ram_gib").notNull(),
+  diskGib: integer("disk_gib").notNull(),
+  userIds: jsonb("user_ids").$type<string[]>().notNull(),
+  groupIds: jsonb("group_ids").$type<string[]>().notNull(),
+  softwareIds: jsonb("software_ids").$type<string[]>().notNull(),
+  allowInternet: boolean("allow_internet").notNull().default(true),
+});
+
+/** Local sessions may be bound before their first transcript sync. */
+export const cloudBinding = pgTable("cloud_binding", {
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  sessionId: text("session_id").notNull(),
+  instanceId: text("instance_id").notNull().references(() => cloudInstance.id, { onDelete: "cascade" }),
+}, t => [primaryKey({ columns: [t.userId, t.sessionId] }), index("cloud_binding_instance_idx").on(t.instanceId)]);
+
+/** Retain idempotency records after deleting their associated instances and hosts. */
+export const cloudOperation = pgTable(
+  "cloud_operation",
   {
-    provider: integer("provider").notNull(),
-    teamId: text("team_id").notNull(),
-    externalUserId: text("external_user_id").notNull(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    displayName: text("display_name").notNull().default(""),
-    /** "directory" | "code" */
-    linkedVia: text("linked_via").notNull(),
-    linkedAt: ts("linked_at").notNull(),
+    id: text("id").primaryKey(),
+    actorId: text("actor_id").notNull(),
+    requestId: text("request_id").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    kind: text("kind").notNull(),
+    instanceId: text("instance_id").notNull(),
+    hostId: text("host_id").notNull(),
+    state: text("state").notNull(),
+    failure: text("failure").notNull(),
+    transfer: jsonb("transfer").$type<{
+      limits: { vcpu: number; ramGib: number; diskGib: number };
+      moves: { instanceId: string; destinationHostId: string }[];
+      phase: "copy" | "rollback" | "cleanup";
+    }>(),
+    // Pending edits survive restarts while the instance reserves the larger of each resource.
+    pendingEdit: jsonb("pending_edit").$type<{
+      previous: Pick<typeof cloudInstance.$inferSelect, "vcpu" | "ramGib" | "diskGib" | "state">;
+      target: Pick<typeof cloudInstance.$inferSelect, "name" | "vcpu" | "ramGib" | "diskGib" | "userIds" | "groupIds" | "allowInternet"> & { imageId?: string; softwareIds?: string[] };
+    }>(),
+    createdAt: ts("created_at").notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.provider, t.teamId, t.externalUserId] }), index("chat_identity_user_idx").on(t.userId)],
+  (t) => [uniqueIndex("cloud_operation_actor_request_idx").on(t.actorId, t.requestId)],
 );
 
-/** One-time link codes (StartChatLink); only the hash is kept. */
-export const chatLinkCode = pgTable("chat_link_code", {
-  codeHash: text("code_hash").primaryKey(),
-  provider: integer("provider").notNull(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
+/** Expiring confirmations bound to an operator and an immutable review. */
+export const cloudPlan = pgTable("cloud_plan", {
+  id: text("id").primaryKey(),
+  actorId: text("actor_id").notNull(),
+  kind: text("kind").notNull(),
+  request: text("request").notNull(),
+  fingerprint: text("fingerprint").notNull(),
   expiresAt: ts("expires_at").notNull(),
-  createdAt: ts("created_at").notNull(),
 });
 
-/** A chat thread bound to the session it started. */
-export const chatThread = pgTable(
-  "chat_thread",
-  {
-    id: text("id").primaryKey(),
-    provider: integer("provider").notNull(),
-    teamId: text("team_id").notNull(),
-    channel: text("channel").notNull(),
-    /** The thread's root message id (Slack ts). */
-    threadId: text("thread_id").notNull(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    sessionId: text("session_id").notNull().default(""),
-    hostId: text("host_id").notNull().default(""),
-    /** starting | active | ended | failed */
-    status: text("status").notNull(),
-    /** Highest session seq the thread has rendered. */
-    lastSeq: int8("last_seq").notNull().default(0),
-    /** The progress message being edited ("" when none). */
-    progressId: text("progress_id").notNull().default(""),
-    /** Which app the thread came through: "" the organization's, else a chat_bot id (a personal bot). */
-    appKey: text("app_key").notNull().default(""),
-    /** Work queued on an always-on host while the thread waits for its session ("" when it started on a machine). */
-    hostWorkId: text("host_work_id").notNull().default(""),
-    createdAt: ts("created_at").notNull(),
-    updatedAt: ts("updated_at").notNull(),
-  },
-  (t) => [uniqueIndex("chat_thread_ref_idx").on(t.provider, t.teamId, t.channel, t.threadId), index("chat_thread_session_idx").on(t.sessionId)],
-);
+/** Encrypted per-host client identity, bound at most once after the setup probe. */
+export const cloudRegistration = pgTable("cloud_registration", {
+  id: text("id").primaryKey(),
+  actorId: text("actor_id").notNull(),
+  operationId: text("operation_id").notNull().unique(),
+  address: text("address").notNull().unique(),
+  credentials: text("credentials").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  hostId: text("host_id").unique(),
+});
 
-/** Inbound requests already handled (event ids, message ids) and signatures already seen (replays). */
-export const chatDelivery = pgTable("chat_delivery", {
+/** Delivery receipts for idempotent Telegram actions. */
+export const chatReceipt = pgTable("chat_receipt", {
   key: text("key").primaryKey(),
-  createdAt: ts("created_at").notNull(),
+  appId: text("app_id").notNull().references(() => chatApp.id, { onDelete: "cascade" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
 });
-
-/** A chat bot a person brought (Telegram): only its owner uses, sees or changes it. Token encrypted like chat_app's. */
-export const chatBot = pgTable(
-  "chat_bot",
-  {
-    id: text("id").primaryKey(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    provider: integer("provider").notNull(),
-    enabled: boolean("enabled").notNull().default(true),
-    botUserId: text("bot_user_id").notNull(),
-    botUsername: text("bot_username").notNull().default(""),
-    delivery: integer("delivery").notNull().default(0),
-    /** Encrypted JSON {botToken, signingSecret}. */
-    secretsEnc: text("secrets_enc").notNull(),
-    lastEventAt: ts("last_event_at"),
-    lastError: text("last_error").notNull().default(""),
-    createdAt: ts("created_at").notNull(),
-    updatedAt: ts("updated_at").notNull(),
-  },
-  (t) => [uniqueIndex("chat_bot_user_idx").on(t.userId, t.provider), uniqueIndex("chat_bot_bot_idx").on(t.provider, t.botUserId)],
-);
-
-/** Button values too long for the provider (Telegram's callback_data is 64 bytes): the button carries the id. */
-export const chatButton = pgTable(
-  "chat_button",
-  {
-    id: text("id").primaryKey(),
-    value: text("value").notNull(),
-    createdAt: ts("created_at").notNull(),
-  },
-  (t) => [index("chat_button_created_idx").on(t.createdAt)],
-);

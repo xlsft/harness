@@ -1,9 +1,11 @@
+import { canRetry, useRecoveryStore } from '~/stores/recovery.store'
+import { tt } from '~~/modules/locales/runtime'
 import { getLifecycle, type SessionOwner } from './lifecycle'
 import type { DeviceSettings, SessionTransport } from '~~/modules/rpc/runtime/types'
 
 /** @returns Local device preferences until the first client read completes in this window. */
 export function createDevicePreferenceState() {
-  const deviceSettings: DeviceSettings = { theme: '', notifications: true, imageModel: '', allowRemoteStarts: false }
+  const deviceSettings: DeviceSettings = { allowRemoteStarts: false, theme: '', notifications: true, imageModel: '' }
   return { deviceSettings, deviceSettingsLoaded: false }
 }
 
@@ -31,6 +33,7 @@ export const devicePreferenceActions = {
     this.deviceSettings = { ...previous, ...patch }
     const client = this.transport
     if (!client) return
+    const recovery = useRecoveryStore()
     const optimistic = this.deviceSettings
     const lifecycle = getLifecycle(this)
     const current = lifecycle.observeConnection()
@@ -39,11 +42,41 @@ export const devicePreferenceActions = {
       const settings = await client.updateDeviceSettings(patch)
       if (accept()) this.deviceSettings = settings
     } catch (error) {
-      // Preserve the remote start switch's rollback without reverting a later edit.
-      if (patch.allowRemoteStarts !== undefined && this.deviceSettings === optimistic && current()) {
-        this.deviceSettings.allowRemoteStarts = previous.allowRemoteStarts
+      if (!current() || this.deviceSettings !== optimistic) throw error
+      const temporary = canRetry(error)
+      let confirmed = previous
+      if (temporary) {
+        // A lost response does not imply that writing device settings failed.
+        try {
+          confirmed = await client.getDeviceSettings()
+        } catch {
+          // Without a fresh snapshot only the last known settings can be displayed.
+          confirmed = previous
+        }
+        if (!current() || this.deviceSettings !== optimistic) throw error
       }
-      throw error
+      this.deviceSettings = confirmed
+      if (!temporary) throw error
+      const keys = Object.keys(patch) as (keyof DeviceSettings)[]
+      if (keys.every(key => confirmed[key] === patch[key])) return
+      const snapshot = this.deviceSettings
+      const fields = {
+        allowRemoteStarts: tt('Settings'),
+        theme: tt('Theme'),
+        notifications: tt('Notifications'),
+        imageModel: tt('Image model')
+      }
+      const valid = () => current() && this.deviceSettings === snapshot
+      const saved = await recovery.offer(error, {
+        title: tt('Save device settings?'),
+        explanation: tt('Try saving these settings again on this device? {0}', [keys.map(key => fields[key]).join(', ')]),
+        current: valid,
+        perform: async () => {
+          const settings = await client.updateDeviceSettings(patch)
+          if (valid() && accept()) this.deviceSettings = settings
+        }
+      })
+      if (!saved && valid()) throw error
     }
   }
 } satisfies ThisType<Owner>

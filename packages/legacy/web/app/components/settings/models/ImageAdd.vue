@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { parseAmount } from '~/lib/providers/amount'
 import { onScopeDispose, shallowRef } from 'vue'
 import { errorText } from '~/lib/error'
 import type { ModelCandidateView } from '~/lib/providers/types'
@@ -34,16 +35,19 @@ onMounted(async () => {
   }
 })
 
+const price = computed(() => parseAmount(draft.value.perImage))
+
 function submit() {
-  const { upstreamModel, name, perImage, roles } = draft.value
+  const { upstreamModel, name, roles } = draft.value
   if (props.busy || !upstreamModel.trim()) return
-  const amount = Number(perImage)
+  const amount = price.value
+  if (amount === null) return
   emit('submit', {
     providerId: props.provider.id,
     upstreamModel: upstreamModel.trim(),
     name: name.trim() || undefined,
     roles: props.provider.personal ? undefined : roles,
-    pricing: perImage.trim() && Number.isFinite(amount) ? { perImage: amount, input: 0, output: 0 } : undefined
+    pricing: amount !== undefined ? { perImage: amount, input: 0, output: 0 } : undefined
   })
 }
 
@@ -101,6 +105,11 @@ const addFields = computed(() => [
         :inputmode="field.key === 'perImage' ? 'decimal' : undefined"
       />
     </div>
+    <span
+      v-if="price === null"
+      role="alert"
+      class="text-xs text-bad"
+    >{{ tt('Enter zero or a positive amount using a decimal point or comma.') }}</span>
     <SettingsModelsImageRoles
       v-if="!provider.personal"
       v-model="draft.roles"
@@ -120,7 +129,7 @@ const addFields = computed(() => [
         size="md"
         variant="primary"
         type="submit"
-        :disabled="busy || !provider.id || !draft.upstreamModel.trim()"
+        :disabled="busy || price === null || !provider.id || !draft.upstreamModel.trim()"
       >
         {{ tt('Add model') }}
       </UiButton>

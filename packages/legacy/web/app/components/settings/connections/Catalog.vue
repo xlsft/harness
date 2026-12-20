@@ -6,11 +6,16 @@ import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 
 type Connection = TrackerConnection | KnowledgeConnection
 
-const props = defineProps<{ variant: 'tracker' | 'knowledge' }>()
-const { groups, trackers, pending, confirming, error, refresh, toggle, remove } = useConnectionCatalog(props.variant)
+const props = defineProps<{ variant: 'tracker' | 'knowledge', serverOnly?: boolean }>()
+const { groups, trackers, pending, error, refresh, toggle, remove } = useConnectionCatalog(props.variant)
 const { notes, authorize, test } = useTrackerAuthorization(props.variant, refresh)
 const editor = ref<{ scope: TrackerConnectionScope, provider: string, connection?: Connection }>()
 const picking = ref<TrackerConnectionScope>()
+const directory = useTrackersStore()
+watch(() => directory.connection, () => {
+  editor.value = undefined
+  picking.value = undefined
+}, { flush: 'sync' })
 const knowledge = props.variant === 'knowledge'
 
 function describeProvider(capability?: TrackerCapabilities | KnowledgeCapabilities) {
@@ -46,7 +51,7 @@ function describeScope(local: boolean) {
       : tt('Everyone on this server can use these trackers on their boards. Credentials stay on the server.')
 }
 
-const sections = computed(() => groups.value.map(({ scope, editable, providers }) => {
+const sections = computed(() => groups.value.filter(group => !props.serverOnly || group.scope !== TrackerConnectionScope.DEVICE).map(({ scope, editable, providers }) => {
   const local = scope === TrackerConnectionScope.DEVICE
   return {
     scope, editable, offered: providers.some(item => item.capability), title: local ? tt('Local') : tt('Global'), description: describeScope(local),
@@ -130,13 +135,12 @@ const sections = computed(() => groups.value.map(({ scope, editable, providers }
           :description="describe(c)"
           :status="item.capability ? status(c) : item.description"
           :editable="group.editable"
-          :confirming="confirming === c.id"
           :pending="pending(c.id)"
+          :remove="() => remove(c)"
           @authorize="authorize(c)"
           @test="test(c)"
           @edit="editor = { scope: c.scope, provider: c.provider, connection: c }"
           @toggle="toggle(c)"
-          @remove="remove(c)"
         />
         <SettingsAddDialog
           v-if="item.draft && group.editable"

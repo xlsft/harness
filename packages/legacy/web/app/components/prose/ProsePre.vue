@@ -79,6 +79,8 @@ async function run() {
       </button>
     </div>
     <pre
+      :data-language="language"
+      :data-filename="filename"
       class="m-0 overflow-x-auto text-[12.5px] leading-[1.65] text-toned"
       :class="shell ? 'px-3.5 py-2.5' : 'py-2.5'"
     ><template

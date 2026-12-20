@@ -19,6 +19,13 @@ it('uses bundled masks and color images before the icon fallback', async () => {
   tile.unmount()
 })
 
+it.each(['BR', 'VX', 'FD'])('renders the cloud preset %s as a bundled logo', (text) => {
+  const tile = mount(UiMonogram, { props: { text, icon: 'box' }, global: { components: { UiIcon } } })
+  expect(tile.get('img').attributes('src')).toMatch(/^data:image\/svg\+xml,%3Csvg/)
+  expect(tile.findComponent(UiIcon).exists()).toBe(false)
+  tile.unmount()
+})
+
 it('uses the supplied icon or two text characters for unknown and inherited keys', async () => {
   vi.stubGlobal('computed', computed)
   const tile = mount(UiMonogram, { props: { icon: 'clock', dim: true }, global: { components: { UiIcon } } })

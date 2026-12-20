@@ -5,9 +5,13 @@ import type { RowMenuItem } from '~/lib/menu'
 import type { ExtensionConnector } from '~/lib/extensions/types'
 import { connectorStatus, providedBy, TONE_CLASS } from '~/lib/extensions/view'
 
-const props = defineProps<{ rows: ExtensionConnector[], cwd: string, act: (f: () => Promise<unknown>, done?: string) => Promise<unknown> }>()
+const props = defineProps<{ rows: ExtensionConnector[], cwd: string, act: (f: () => Promise<unknown>, done?: string) => Promise<boolean> }>()
 const emit = defineEmits<{ open: [ExtensionConnector], add: [] }>()
 const store = useExtensionsStore()
+const removing = ref<string>()
+watch(() => [props.cwd, props.rows], () => {
+  removing.value = undefined
+}, { flush: 'sync' })
 
 function menu(c: ExtensionConnector): (RowMenuItem | null)[] {
   const items: (RowMenuItem | null)[] = [{ label: tt('Open'), run: () => emit('open', c) }]
@@ -17,7 +21,7 @@ function menu(c: ExtensionConnector): (RowMenuItem | null)[] {
     if (e.canEdit) items.push({ label: s.enabled ? tt('Turn off') : tt('Turn on'), run: () => props.act(() => store.setServerEnabled(s, !s.enabled)) })
     if (e.canRemove) {
       items.push(null, { label: tt('Remove'), run: () => {
-        if (window.confirm(tt('Remove the connector {0}?', [s.name]))) return props.act(() => store.deleteMcpServer({ serverId: s.id }))
+        removing.value = s.id
       } })
     }
   }
@@ -105,6 +109,16 @@ function menu(c: ExtensionConnector): (RowMenuItem | null)[] {
           class="p-0"
           @click.stop
         >
+          <SettingsProviderRemove
+            v-if="c.entry?.canRemove && c.entry.server && removing === c.entry.server.id"
+            external
+            open
+            :target="c.entry.server.name"
+            :action="tt('Remove')"
+            :warning="tt('Remove the connector {0}?', [c.entry.server.name])"
+            :remove="() => act(() => store.deleteMcpServer({ serverId: c.entry!.server!.id }))"
+            @update:open="removing = undefined"
+          />
           <PageRowMenu
             :items="menu(c)"
             :label="tt('Actions for {0}', [c.name])"

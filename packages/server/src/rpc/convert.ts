@@ -358,7 +358,7 @@ export function modelsToProto(r: {
           }
         : undefined,
     })),
-    slots: { main: r.slots.main ?? "", small: r.slots.small ?? "", plan: r.slots.plan ?? "", title: r.slots.title ?? "", image: r.slots.image ?? "" },
+    slots: { main: r.slots.main ?? "", small: r.slots.small ?? "", plan: r.slots.plan ?? "", title: r.slots.title ?? "", subagent: r.slots.subagent ?? "", image: r.slots.image ?? "" },
   };
 }
 

@@ -15,7 +15,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 const verified = create(CheckSshHostKeyResponseSchema, { status: SshHostKeyStatus.VERIFIED })
 
-function setup() {
+function setup(host: InstanceType<typeof ConnectModal>['$props']['host'] = create(SshHostSchema, { id: 'one', name: 'One', destination: 'example.test' })) {
   setActivePinia(createPinia())
   const service = new MockTransport().rpc(SshHostService)
   const store = useSshStore()
@@ -31,7 +31,7 @@ function setup() {
   const enterSshHost = vi.spyOn(store, 'enter').mockImplementation(() => undefined)
   for (const [name, value] of Object.entries({ useSshStore, computed, onBeforeUnmount, onMounted, ref, tt })) vi.stubGlobal(name, value)
   const wrapper = mount(ConnectModal, {
-    props: { host: create(SshHostSchema, { id: 'one', name: 'One', destination: 'example.test' }) },
+    props: { host },
     global: {
       mocks: { tt },
       stubs: {
@@ -110,4 +110,41 @@ it('requires confirmation again after a failed forget and rechecks after success
   expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   expect(checkKey).toHaveBeenCalledTimes(2)
   expect(connect).toHaveBeenCalledOnce()
+})
+
+it('keeps a tunnel failure visible after trust and verifies again on manual retry', async () => {
+  const { wrapper, key, checkKey, connect, ready, enterSshHost } = setup()
+  key.resolve({ ...verified, status: SshHostKeyStatus.UNKNOWN, fingerprint: 'new', fingerprints: ['new'] })
+  await flushPromises()
+  checkKey.mockResolvedValue(verified)
+  connect.mockImplementationOnce(async function* () {
+    yield create(ConnectSshHostResponseSchema, { stage: 'sign_in', userCode: 'expired' })
+    throw new Error('Tunnel failed')
+  })
+  await wrapper.get('[role="group"] button').trigger('click')
+  await flushPromises()
+  expect(connect).toHaveBeenCalledOnce()
+  expect(wrapper.get('[role="alert"]').text()).toContain('Tunnel failed')
+  expect(wrapper.text()).not.toContain('expired')
+  ready.resolve('one')
+  await wrapper.get('.dialog-actions button:last-child').trigger('click')
+  await flushPromises()
+  expect(checkKey).toHaveBeenCalledTimes(3)
+  expect(connect).toHaveBeenCalledTimes(2)
+  expect(enterSshHost).toHaveBeenCalledOnce()
+})
+
+it('shows device approval when reconnecting from the saved SSH selection', async () => {
+  const { wrapper, key, checkKey, connect, ready, enterSshHost } = setup({ hostId: 'saved', name: 'Saved' })
+  connect.mockImplementationOnce(async function* () {
+    yield create(ConnectSshHostResponseSchema, { stage: 'sign_in', userCode: 'SSH-CODE' })
+    yield create(ConnectSshHostResponseSchema, { connection: { hostId: await ready.promise } })
+  })
+  key.resolve(verified)
+  await flushPromises()
+  expect(checkKey).toHaveBeenCalledWith({ id: 'saved' }, expect.anything())
+  expect(wrapper.get('[role="status"]').text()).toContain('SSH-CODE')
+  ready.resolve('saved')
+  await flushPromises()
+  expect(enterSshHost).toHaveBeenCalledExactlyOnceWith({ hostId: 'saved', name: 'Saved' })
 })

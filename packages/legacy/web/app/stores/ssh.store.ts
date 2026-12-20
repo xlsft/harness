@@ -3,7 +3,8 @@ import type { Client } from '@connectrpc/connect'
 import type { ConnectSshHostResponse, SshHost, SshHostSchema, SshHostService } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
-import { readActiveHost, writeActiveHost, type ActiveSshHost } from '~/lib/ssh'
+import { tt } from '~~/modules/locales/runtime'
+import { cloudHostId, cloudInstanceId, readActiveHost, writeActiveHost, type ActiveSshHost } from '~/lib/ssh'
 
 const SSH_CHECK_INTERVAL_MS = 5000
 
@@ -15,6 +16,7 @@ export const useSshStore = defineStore('ssh', () => {
   let appliedCheck = 0
   const hosts = shallowRef<SshHost[]>([])
   const host = shallowRef<ActiveSshHost | null>(null)
+  const unavailable = shallowRef(false)
   const lost = shallowRef<boolean>(false)
 
   function client() {
@@ -29,23 +31,27 @@ export const useSshStore = defineStore('ssh', () => {
       hosts.value = []
       host.value = null
       lost.value = false
+      unavailable.value = false
     },
     async restore() {
       const saved = readActiveHost()
       if (!saved) return
       const source = client()
       try {
-        const { connections } = await source.listSshConnections({})
+        const { connections } = await source.listSshConnections({}, { timeoutMs: SSH_CHECK_INTERVAL_MS })
         if (source !== local) return
         const active = connections.find(item => item.hostId === saved.hostId)
-        if (active) {
+        if (active && (!cloudInstanceId(saved.hostId) || (active.url && active.token))) {
           host.value = saved
           return active
         }
       } catch {
-        // A failed discovery also falls back to the local client on reload.
+        // An unverified tunnel must never redirect session traffic to this machine.
+        if (source !== local) return
       }
-      if (source === local) writeActiveHost(null)
+      unavailable.value = true
+      lost.value = true
+      host.value = saved
     },
     async list() {
       if (!local) return
@@ -62,12 +68,32 @@ export const useSshStore = defineStore('ssh', () => {
     async remove(id: string) {
       const source = client()
       await source.deleteSshHost({ id })
-      if (source === local) await methods.list()
+      if (source !== local) return
+      if (host.value?.hostId === id) {
+        // DeleteSshHost already disconnected the tunnel on the local client.
+        writeActiveHost(null)
+        host.value = null
+        window.location.reload()
+        return
+      }
+      await methods.list()
     },
     async checkKey(id: string, signal: AbortSignal, forget = false) {
       const source = client()
       if (forget) await source.forgetSshHostKey({ id }, { signal })
       return source.checkSshHostKey({ id }, { signal })
+    },
+    async connectCloud(instanceId: string, signal?: AbortSignal) {
+      const source = client()
+      let ready = false
+      for await (const stage of source.connectCloudInstance({ instanceId, origin: window.location.origin }, { signal })) {
+        if (stage.connection) {
+          const { hostId, url, token } = stage.connection
+          if (hostId !== cloudHostId(instanceId) || !url || !token) throw new Error(tt('Not connected'))
+          ready = true
+        }
+      }
+      if (!ready || source !== local || signal?.aborted) throw new Error(tt('Not connected'))
     },
     async connect(id: string, onStage?: (stage: ConnectSshHostResponse) => void, signal?: AbortSignal, fingerprint?: string) {
       const source = client()
@@ -83,6 +109,13 @@ export const useSshStore = defineStore('ssh', () => {
     },
     enter(active: ActiveSshHost) {
       writeActiveHost(active)
+      if (cloudInstanceId(active.hostId)) {
+        const next = new URL(window.location.href)
+        for (const key of ['cwd', 'fork', 'issue', 'session']) next.searchParams.delete(key)
+        next.searchParams.set('new', '1')
+        window.location.replace(next.href)
+        return
+      }
       window.location.reload()
     },
     async leave() {
@@ -97,30 +130,33 @@ export const useSshStore = defineStore('ssh', () => {
     },
     async checkConnection() {
       const active = host.value
-      if (!active || !local) return
+      if (!active || !local || unavailable.value) return
       const check = ++checkSequence
       try {
-        const { connections } = await local.listSshConnections({})
-        // A slow poll is useful until a newer successful poll has superseded it.
+        const { connections } = await local.listSshConnections({}, { timeoutMs: SSH_CHECK_INTERVAL_MS })
+        // A newer failure also invalidates older successful replies.
         if (active !== host.value || check < appliedCheck) return
         appliedCheck = check
         lost.value = !connections.some(item => item.hostId === active.hostId)
       } catch {
-        // The session layer handles a local client outage. Keep the last known tunnel state.
-        return
+        if (active !== host.value || check < appliedCheck) return
+        appliedCheck = check
+        lost.value = true
       }
     },
     async reconnect() {
       if (!host.value || !local) return
-      await methods.connect(host.value.hostId)
+      const instance = cloudInstanceId(host.value.hostId)
+      if (instance) await methods.connectCloud(instance)
+      else await methods.connect(host.value.hostId)
       window.location.reload()
     }
   }
   watch(host, (active, _, cleanup) => {
-    if (!active) return
+    if (!active || unavailable.value) return
     const timer = setInterval(methods.checkConnection, SSH_CHECK_INTERVAL_MS)
     cleanup(() => clearInterval(timer))
   }, { flush: 'sync' })
 
-  return { hosts: hosts as Readonly<typeof hosts>, host: host as Readonly<typeof host>, lost: lost as Readonly<typeof lost>, ...methods }
+  return { unavailable: unavailable as Readonly<typeof unavailable>, hosts: hosts as Readonly<typeof hosts>, host: host as Readonly<typeof host>, lost: lost as Readonly<typeof lost>, ...methods }
 })

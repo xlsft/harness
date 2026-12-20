@@ -74,3 +74,15 @@ it('renders sent HTML as a sandboxed document without allocating a blob URL', as
   expect(create).not.toHaveBeenCalled()
   wrapper.unmount()
 })
+
+it.each([true, false])('distinguishes failed remote reads from missing copies (stored=%s)', async (stored) => {
+  const { wrapper, load, open } = setup()
+  await flushPromises()
+  load.mockRejectedValueOnce(new Error('[unavailable] Connection lost'))
+  open.value.other = { ...open.value.other, ...{ stored } }
+  await wrapper.setProps({ session: createSessionState('other', { remote: true, deviceName: 'Workstation' }) })
+  await flushPromises()
+  expect(wrapper.text()).toContain(stored ? 'Connection lost' : 'Open the file on Workstation.')
+  expect(wrapper.text()).not.toContain('too large')
+  wrapper.unmount()
+})

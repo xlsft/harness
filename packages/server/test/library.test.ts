@@ -72,7 +72,7 @@ describe("library", () => {
       expect(a.visibility).toBe(ArtifactVisibility.PRIVATE);
       expect(a.kind).toBe(ArtifactKind.PAGE);
       expect(a.mine).toBe(true);
-      expect(a.shareUrl).toContain(`/api/artifacts/${a.id}/view`);
+      expect(a.shareUrl).toContain(`/artifact/${a.id}`);
       expect((await content(a.id, aliceToken)).status).toBe(200);
       expect((await content(a.id, bobToken, "?version=1&download=1")).status).toBe(403);
       expect(a.current!.number).toBe(1);
@@ -102,9 +102,12 @@ describe("library", () => {
 
     it("exchanges an artifact launch once, isolates the toolbar and rechecks owner access", async () => {
       const sum = await upload(alice, "<script>parent.document.title='forged'</script>", "view.html");
-      const { artifact } = await alice.artifacts.publishArtifact({ title: "<img src=x>", sha256: sum, name: "view.html" });
+      const { artifact } = await alice.artifacts.publishArtifact({ title: "<img src=x>", sha256: sum, name: "view.html", sessionId: "first-editor" });
       const { id, shareUrl } = artifact!;
       const origin = new URL(shareUrl).origin;
+      expect(shareUrl).toBe(ts.url + "/artifact/" + id);
+      const legacy = ts.url + "/api/artifacts/" + id + "/view";
+      expect((await fetch(legacy)).status).toBe(403);
       const denied = await fetch(shareUrl);
       expect(denied.status).toBe(403);
       expect(denied.headers.get("content-type")).toContain("text/html");
@@ -127,18 +130,33 @@ describe("library", () => {
       expect(await replay.text()).toContain("This link has expired");
       const setCookie = launch.headers.get("set-cookie")!;
       expect(setCookie).toContain("HttpOnly");
+      expect(setCookie).toContain("Path=/artifact/" + id + ";");
       const cookie = setCookie.split(";")[0]!;
       const viewer = await fetch(shareUrl, { headers: { cookie } });
       const html = await viewer.text();
       expect(viewer.status).toBe(200);
       expect(viewer.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
       expect(html).toContain('id="access"');
+      expect(html).toContain('header:has(details[open]) ~ iframe{pointer-events:none}');
+      expect(html).toMatch(/<header>.*<details>.*<details id="access".*<\/header>.*<iframe id="page"/s);
+      expect(html).toContain('id="askPage"');
+      expect(html.indexOf('id="ask"')).toBeGreaterThan(html.indexOf('</header>'));
+      expect(html).not.toContain('id="question"');
+      expect(html).toContain('data-session="first-editor"');
+      expect(html).toContain('src="' + id + '/content?version=1"');
       expect(html).toContain('sandbox="allow-scripts"');
       expect(html).toContain("&lt;img src=x&gt;");
       expect(html).not.toContain("parent.document");
       expect(html).not.toContain(cookie);
-      const frame = await fetch(new URL("content", shareUrl), { headers: { cookie } });
+      const frame = await fetch(new URL(shareUrl + "/content"), { headers: { cookie } });
       expect(await frame.text()).toContain("parent.document");
+      const next = await upload(alice, "<h1>New</h1>", "next.html");
+      await alice.artifacts.publishArtifact({ artifactId: id, sha256: next, name: "next.html", sessionId: "next-editor" });
+      await alice.artifacts.publishArtifact({ artifactId: id, sha256: next, name: "next.html", sessionId: "unchanged" });
+      const updated = await (await fetch(shareUrl, { headers: { cookie } })).text();
+      expect(updated).toContain('data-version="1" data-session="first-editor"');
+      expect(updated).toContain('data-version="2" data-session="next-editor"');
+      expect(updated).toContain('id="page" data-session="next-editor"');
       const patch = (body: object, headers: Record<string, string> = { cookie }) => fetch(shareUrl, {
         method: "PATCH", headers: { origin, "content-type": "application/json", ...headers }, body: JSON.stringify(body),
       });
@@ -148,10 +166,20 @@ describe("library", () => {
       const bobHeaders = { authorization: `Bearer ${bobToken}` };
       const shared = await fetch(shareUrl, { headers: bobHeaders });
       expect(shared.status).toBe(200);
-      expect(await shared.text()).not.toContain('id="access"');
+      const sharedPage = await shared.text();
+      expect(sharedPage).not.toContain('id="access"');
+      expect(sharedPage).not.toMatch(/first-editor|next-editor/);
+      expect(sharedPage).toContain('id="askPage"');
       expect((await patch({ visibility: "public" }, bobHeaders)).status).toBe(403);
       expect((await patch({ visibility: "public", indexable: true })).status).toBe(200);
-      expect((await fetch(shareUrl)).status).toBe(200);
+      expect((await fetch(legacy)).status).toBe(200);
+      for (const headers of [{ cookie }, undefined]) {
+        const response = await fetch(shareUrl, { headers });
+        expect(response.status).toBe(200);
+        const page = await response.text();
+        expect(page).not.toMatch(/first-editor|next-editor|Ask Agent|harness:ask|harness:selection|id="question"/);
+        expect(page).toContain('id="download"');
+      }
       expect((await patch({ visibility: "private", title: "Updated" })).status).toBe(200);
       expect((await fetch(shareUrl, { headers: bobHeaders })).status).toBe(403);
       expect((await fetch(shareUrl)).status).toBe(403);
@@ -192,7 +220,7 @@ describe("library", () => {
       expect((await fetch(`${ts.url}/api/artifacts/${id}/content`)).status).toBe(403);
       const pub = await alice.artifacts.updateArtifact({ id, visibility: ArtifactVisibility.PUBLIC });
       expect(pub.artifact!.visibility).toBe(ArtifactVisibility.PUBLIC);
-      expect(pub.artifact!.shareUrl).toContain(`/api/artifacts/${id}/view`);
+      expect(pub.artifact!.shareUrl).toContain(`/artifact/${id}`);
       const anon = await fetch(`${ts.url}/api/artifacts/${id}/content`);
       expect(anon.status).toBe(200);
       expect(anon.headers.get("x-robots-tag")).toBe("noindex");

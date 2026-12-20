@@ -95,3 +95,14 @@ func TestPolicyClientVersions(t *testing.T) {
 		t.Fatalf("a bound that isn't a version: %+v", got)
 	}
 }
+
+func TestAttemptPolicyLimits(t *testing.T) {
+	p := PolicyManaged([]*syncv1.Document{
+		orgPolicy(`{"maxAttempts":3,"maxParallelAttempts":2,"attemptBudgetUsd":2.5}`),
+		orgPolicy(`{"maxAttempts":4,"maxParallelAttempts":1,"attemptBudgetUsd":1.25}`),
+		orgPolicy(`{"maxAttempts":"invalid","disableLocalModels":true}`),
+	})
+	if p.MaxAttempts != 3 || p.MaxParallelAttempts != 1 || p.AttemptBudgetUSD != 1.25 || !p.LocalModelsDisabled {
+		t.Fatalf("policy = %+v", p)
+	}
+}

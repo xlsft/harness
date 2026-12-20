@@ -1,0 +1,22 @@
+[Unit]
+Description=Harness Cloud host
+After=network-online.target
+Wants=network-online.target
+ConditionArchitecture=x86-64
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/harness-cloudhost
+Restart=on-failure
+RestartSec=5
+Delegate=yes
+KillMode=process
+StateDirectory=harness-cloudhost
+StateDirectoryMode=0700
+RuntimeDirectory=harness-cloudhost
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

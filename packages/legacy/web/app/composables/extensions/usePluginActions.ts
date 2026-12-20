@@ -19,6 +19,7 @@ export function usePluginActions(
   run: (action: () => Promise<unknown>, done?: string) => Promise<unknown>,
   sheet?: {
     isCurrent: () => boolean
+    missing: (id: string) => void
     select: (row: ExtensionPluginVM) => void
     notify: (message: string) => void
     close: () => void
@@ -35,8 +36,10 @@ export function usePluginActions(
       if (!sheet.isCurrent()) return
       pane?.refresh()
       const { plugins } = await store.listPlugins(cwd())
+      if (!sheet.isCurrent()) return
       const plugin = plugins.find(item => item.id === row.plugin.id)
-      if (plugin) sheet.select({ ...row, plugin })
+      if (!plugin || plugin.status === 'not_installed') sheet.missing(row.plugin.id)
+      else sheet.select({ ...row, plugin })
     }, done)
   }
 

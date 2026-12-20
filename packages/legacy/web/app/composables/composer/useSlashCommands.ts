@@ -3,7 +3,7 @@ import { useConnectionStore } from '~/stores/connection.store'
 // The slash menu's rows, asked from the client each time the menu is about to open: files on disk change between uses.
 // `useSlashActions` (mounted once, by the session page) does what a command left to do: open a picker, a session, a page.
 import { SlashCommandResult_Action } from '~/gen/harness/agent/v1/slash_commands_pb'
-import { slashMenuOptions, takeSlashAction, type SlashTarget } from '~/lib/session/slashCommands'
+import { resolveSlashCommand, slashMenuOptions, takeSlashAction, type SlashTarget } from '~/lib/session/slashCommands'
 import type { MenuOption } from '~/utils/composer'
 
 export function useSlashMenu(target: () => SlashTarget | null, text: () => string) {
@@ -25,13 +25,17 @@ export function useSlashMenu(target: () => SlashTarget | null, text: () => strin
       // The menu stays as it was: what's typed still goes to the client, which knows.
     }
   }
-  watch(() => text().trimStart().startsWith('/'), (typing) => {
+  const typingCommand = computed(() => {
+    const value = text().trimStart()
+    return value === '/' || !!resolveSlashCommand(value)
+  })
+  watch(typingCommand, (typing) => {
     if (typing) void refresh()
   }, { immediate: true })
   watch([() => JSON.stringify(target()), () => connection.version], () => {
     asked++
     options.value = []
-    if (text().trimStart().startsWith('/')) void refresh()
+    if (typingCommand.value) void refresh()
   })
   return options
 }
@@ -45,8 +49,6 @@ export function useSlashActions() {
   const store = useSessionStore()
   const done = useState<string[]>('slash-actions-done', () => [])
   const picker = usePickerRequest()
-  const moving = useMoveSession()
-  const attemptsView = useAttemptsView()
 
   watch(() => store.current?.slashAction?.id, async () => {
     const a = store.current?.slashAction
@@ -68,13 +70,8 @@ export function useSlashActions() {
       case SlashCommandResult_Action.OPEN_SCHEDULED:
         await navigateTo('/scheduled')
         break
-      case SlashCommandResult_Action.OPEN_MOVE:
-        // Only the confirmation: nothing moves before the user says so.
-        moving.value = store.currentId
-        break
       case SlashCommandResult_Action.OPEN_ATTEMPTS:
         if (!a.attemptGroupId) break
-        attemptsView.value = a.attemptGroupId
         await navigateTo(`/attempts?group=${encodeURIComponent(a.attemptGroupId)}`)
         break
       case SlashCommandResult_Action.OPEN_SESSION:

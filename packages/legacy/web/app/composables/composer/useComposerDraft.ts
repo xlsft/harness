@@ -4,6 +4,15 @@ import type { ComposerMode } from '~/utils/composer'
 const DRAFT_PREFIX = 'harness-draft:'
 
 /**
+ * @param draft Current text.
+ * @param incoming Text handed back by the queue or editor.
+ * @returns Both texts separated by a blank line when neither is empty.
+ */
+export function mergeDraft(draft: string, incoming: string) {
+  return draft && incoming ? [draft, incoming].join('\n\n') : draft || incoming
+}
+
+/**
  * Keep a composer's text and mode in this browser under the active session's key.
  * @param id Session displayed in this composer.
  * @param draft Writable fields shared with the message box.
@@ -45,8 +54,10 @@ export function useComposerDraft(
     if (previous) storage.save(previous)
     const saved = storage.read(next)
     if (!saved && previous === undefined) return
-    text.value = saved?.text ?? ''
-    mode.value = saved?.mode ?? 'normal'
+    const incoming = previous === undefined ? text.value : ''
+    text.value = mergeDraft(saved?.text ?? '', incoming)
+    mode.value = incoming ? 'normal' : saved?.mode ?? 'normal'
+    if (incoming) storage.save(next)
   }, { immediate: true, flush: 'sync' })
   watch([text, mode], () => {
     if (!isPreset()) storage.save(id.value)

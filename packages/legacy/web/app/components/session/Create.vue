@@ -1,14 +1,17 @@
 <script setup lang="ts">
+import type { Instance } from '~/gen/harness/cloud/v1/cloud_pb'
+import { cloudHostId, cloudInstanceId, type ActiveSshHost } from '~/lib/ssh'
+import type { SshHost } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { useSessionDraft } from '~/composables/session/useSessionDraft'
-import { workStateText } from '~/lib/hosts/types'
 
+const ssh = useSshStore()
+const instance = computed(() => cloudInstanceId(ssh.host?.hostId) ? ssh.host : undefined)
 const menu = ref<'' | 'env' | 'env-centre' | 'folder'>('')
-const { folder, options, prompt, launch, destination, forkOf, canUseWorktree, choose, browse, pickHost, start, startInPlace } = useSessionDraft(closeMenu)
+const { folder, options, prompt, launch, forkOf, canUseWorktree, choose, browse, start, startInPlace } = useSessionDraft(closeMenu)
 const { cwd, folders, branches, current, baseRef, fromPr, suggest, browsing } = folder
 const { engine, mode, worktree, acpMode, controls } = options
 const { box, text, files, fromLink } = prompt
-const { busy, error, worktreeFailed, waitingWork, cancelWaiting } = launch
-const { hosts, host, draft: checkout, cloud, hostName, landingOptions } = destination
+const { busy, error, resume, worktreeFailed } = launch
 
 function closeMenu() {
   menu.value = ''
@@ -23,30 +26,24 @@ const worktreeDetail = computed<string>(() => {
   return tt('on a new branch from {0}', [baseRef.value || current.value || 'HEAD'])
 })
 const environmentMenu = computed(() => ({
-  agentHosts: hosts.value,
-  current: host.value,
-  remote: !forkOf.value,
-  onPick: pickHost,
-  onRemote: openRemote,
+  onSsh: openSsh,
+  onCloud: openCloud,
   onClose: closeMenu
 }))
 
 // What the client finds for the chosen folder. An agent's own commands are known once its session runs.
 const commands = useSlashMenu(() => engine.value ? null : { cwd: cwd.value }, () => text.value)
 
-// Start on a machine: the session runs on another of the user's machines (phone dispatch).
-const remoteOpen = ref(false)
-// Opened from the environment menu: wait until the menu has closed and given focus back, or the dialog takes that as a
-// click outside and closes at once.
-function openRemote() {
-  closeMenu()
-  setTimeout(() => {
-    remoteOpen.value = true
-  }, 150)
+const connecting = ref<SshHost | ActiveSshHost>()
+
+function openCloud(selected: Instance) {
+  return openSsh({ hostId: cloudHostId(selected.id), name: selected.name })
 }
-async function startedRemote(id: string) {
-  remoteOpen.value = false
-  await launch.openRemote(id)
+
+async function openSsh(selected: SshHost | ActiveSshHost) {
+  closeMenu()
+  await nextTick()
+  connecting.value = selected
 }
 
 const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitespace-nowrap hover:bg-hover hover:text-toned'
@@ -66,81 +63,35 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
       </h1>
     </PageHeader>
 
-    <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-5">
-      <div
-        v-if="forkOf"
-        class="flex w-full max-w-[440px] items-center gap-2.5 border border-accented bg-surface px-3 py-2 text-[12.5px]"
-      >
-        <UiIcon
-          name="branch"
-          :size="14"
-          class="shrink-0 text-muted"
-        />
-        <span class="min-w-0 flex-1 truncate text-strong">{{ forkOf.meta.title }}</span>
-        <span class="shrink-0 text-[11px] text-muted">{{ tt('from {0}', [forkOf.meta.deviceName || 'another machine']) }}</span>
-      </div>
-      <div
-        v-if="host"
-        class="flex w-full max-w-[440px] flex-col gap-2 border border-accented bg-surface p-3 text-[12.5px]"
-      >
-        <UiField
-          v-model="checkout.repositoryKey"
-          :label="tt('Repository on {0}', [hostName])"
-          placeholder="github.com/owner/repository"
-        />
-        <UiField
-          v-model="checkout.baseRef"
-          :label="tt('Starting from')"
-          placeholder="the default branch"
-        />
-        <label class="flex flex-col gap-1 text-muted">
-          {{ tt('The work lands as') }}
-          <UiSelect
-            v-model="checkout.landing"
-            :options="landingOptions"
-            :aria-label="tt('The work lands as')"
-          />
-        </label>
-        <span
-          v-if="!cloud"
-          class="flex items-center gap-2 text-muted"
-        >
-          <UiToggle
-            v-model="checkout.freshClone"
-            :label="tt('A full copy of the repository (slower, fully separate)')"
-          />
-          {{ tt('A full copy of the repository (slower, fully separate)') }}
-        </span>
-        <div
-          v-if="waitingWork"
-          class="flex items-center gap-2 text-toned"
-        >
-          <span class="flex-1">{{ cloud ? workStateText(waitingWork) : tt('Waiting for {0} to start it…', [hostName]) }}</span>
-          <UiButton
-            size="sm"
-            @click="cancelWaiting"
-          >
-            {{ tt('Cancel') }}
-          </UiButton>
-        </div>
-        <button
-          type="button"
-          class="self-start text-toned hover:text-strong"
-          @click="pickHost('')"
-        >
-          {{ tt('Back to this computer') }}
-        </button>
-      </div>
-      <div
-        v-else
-        class="relative w-full max-w-[440px]"
-      >
-        <!-- The cat sits on the card -->
+    <div class="flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-3 overflow-y-auto px-5">
+      <SessionGreeting
+        v-if="!forkOf"
+        class="shrink-0 pt-4 @2xl:pb-16"
+      />
+      <div class="relative w-full max-w-[440px] shrink-0 border border-accented bg-surface text-[12.5px]">
         <AppMascot class="absolute right-5 bottom-full" />
+        <div
+          v-if="forkOf"
+          class="flex items-center gap-2.5 border-b border-accented px-3 py-2"
+        >
+          <UiIcon
+            name="branch"
+            :size="14"
+            class="shrink-0 text-muted"
+          />
+          <span
+            class="min-w-0 flex-1 truncate text-strong"
+            :title="forkOf.meta.title"
+          >{{ forkOf.meta.title }}</span>
+          <span
+            class="max-w-1/2 truncate text-xs text-muted"
+            :title="forkOf.meta.deviceName"
+          >{{ forkOf.meta.deviceName ? tt('from {0}', [forkOf.meta.deviceName]) : tt('from another machine') }}</span>
+        </div>
         <div
           role="radiogroup"
           :aria-label="tt('Folder')"
-          class="overflow-hidden border border-accented bg-surface text-[12.5px]"
+          class="overflow-hidden"
         >
           <UiOption
             role="radio"
@@ -194,31 +145,33 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
               <button
                 type="button"
                 aria-haspopup="menu"
+                :disabled="busy || !!resume"
                 :aria-expanded="open"
                 class="flex w-full items-center gap-1.5 border-t border-default px-3 py-2 text-left text-toned hover:text-strong"
               >
-                {{ tt('Choose environment') }}<UiIcon
+                {{ instance?.name ?? tt('Choose environment') }}<UiIcon
                   name="down"
                   :size="11"
                 />
               </button>
             </template>
-            <SessionCreateEnvMenu v-bind="environmentMenu" />
+            <SessionCreateEnvMenu
+              v-bind="environmentMenu"
+            />
           </UiMenu>
         </div>
+        <SessionCreateWorktree
+          v-if="canUseWorktree"
+          v-model="worktree"
+          :detail="worktreeDetail"
+          class="flex w-full items-center gap-2.5 border-t px-3 py-2 text-left"
+        />
+        <SessionCreateProjectImport
+          v-if="cwd"
+          :key="cwd"
+          :cwd="cwd"
+        />
       </div>
-
-      <SessionCreateWorktree
-        v-if="canUseWorktree"
-        v-model="worktree"
-        :detail="worktreeDetail"
-        class="flex w-full max-w-[440px] items-center gap-2.5 border px-3 py-2 text-left text-[12.5px]"
-      />
-      <SessionCreateProjectImport
-        v-if="!host && cwd"
-        :key="cwd"
-        :cwd="cwd"
-      />
     </div>
 
     <div class="shrink-0 px-5 pb-[11px]">
@@ -248,8 +201,15 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
             >
               {{ error }}
             </p>
+            <UiButton
+              v-if="resume"
+              :disabled="busy"
+              @click="start"
+            >
+              {{ tt('Continue with the created session') }}
+            </UiButton>
             <div
-              v-if="worktreeFailed"
+              v-else-if="worktreeFailed"
               class="flex items-center gap-2 px-2.5 py-1 text-[12px] text-muted"
             >
               <span class="min-w-0 flex-1">{{ tt('Could not create a worktree, so nothing started. The session can edit the folder itself instead.') }}</span>
@@ -299,20 +259,22 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
                   <button
                     type="button"
                     aria-haspopup="menu"
+                    :disabled="busy || !!resume"
                     :aria-expanded="open"
                     :class="[CHIP, open && 'bg-hover']"
                   >
                     <UiIcon
-                      :name="cloud ? 'globe' : host ? 'box' : 'monitor'"
+                      :name="instance ? 'server' : 'monitor'"
                       :size="12"
-                    />{{ host ? hostName : tt('This computer') }}
+                    />{{ instance?.name ?? tt('This computer') }}
                   </button>
                 </template>
-                <SessionCreateEnvMenu v-bind="environmentMenu" />
+                <SessionCreateEnvMenu
+                  v-bind="environmentMenu"
+                />
               </UiMenu>
 
               <EnvironmentFolderMenu
-                v-if="!host"
                 v-slot="{ open }"
                 :open="menu === 'folder'"
                 side="top"
@@ -363,18 +325,11 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
       </div>
     </div>
 
-    <UiModal
-      :open="remoteOpen"
-      :label="tt('Start on a machine')"
-      class="max-h-full w-full max-w-md overflow-hidden bg-default"
-      data-settings-controls
-      @dismiss="remoteOpen = false"
-    >
-      <SessionCreateRemoteStart
-        @close="remoteOpen = false"
-        @started="startedRemote"
-      />
-    </UiModal>
+    <SshConnectModal
+      v-if="connecting"
+      :host="connecting"
+      @close="connecting = undefined"
+    />
 
     <EnvironmentDirectoryPicker
       v-model:open="browsing"

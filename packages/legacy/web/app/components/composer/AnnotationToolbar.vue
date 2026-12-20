@@ -47,7 +47,7 @@ const activeShape = computed<ShapeTool | undefined>(() => SHAPES.find(shape => s
     :aria-label="tt('Edit the image')"
     class="flex shrink-0 justify-center px-4 pb-3"
   >
-    <div class="flex items-center gap-1 border border-accented bg-surface p-1">
+    <div class="flex max-w-full flex-wrap items-center justify-center gap-1 border border-accented bg-surface p-1">
       <UiIconButton
         icon="edit"
         :label="tt('Pencil')"
@@ -173,7 +173,10 @@ const activeShape = computed<ShapeTool | undefined>(() => SHAPES.find(shape => s
         </UiMenuItem>
       </UiMenu>
 
-      <span class="mx-1 h-4 w-px bg-line" />
+      <span
+        v-if="$slots.default"
+        class="mx-1 h-4 w-px bg-line"
+      />
       <slot />
     </div>
   </div>

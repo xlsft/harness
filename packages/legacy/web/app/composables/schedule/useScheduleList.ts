@@ -23,16 +23,21 @@ export function useScheduleList() {
     const load = () => run(() => schedules.load())
     const refresh = () => run(() => schedules.load({ force: true }))
 
-    function change(action: () => Promise<unknown>) {
-      return writes.run(async () => {
+    async function change(action: () => Promise<unknown>) {
+      if (!current()) return false
+      let success = false
+      await writes.run(async () => {
         notice.value = undefined
-        if (await run(action) && current()) await refresh()
+        success = await run(action)
+        if (success && current()) await refresh()
       })
+      return success && current()
     }
 
     return proxyRefs({
       error, notice, busy: writes.pending, loading: history.pending,
       load, refresh,
+      enable: () => change(() => schedules.enable()),
       trust: (id: string) => change(() => schedules.trust(id)),
       remove: (id: string) => change(() => schedules.remove(id)),
       rotateWebhook: (id: string) => change(() => schedules.rotateWebhook(id)),
@@ -41,17 +46,17 @@ export function useScheduleList() {
       toggleRuns(id: string) {
         return history.run(() => run(() => schedules.loadRuns(openRuns.value === id ? undefined : id)))
       },
-      runNow({ id, deviceName }: Schedule) {
+      runNow({ id }: Schedule) {
         return change(async () => {
           const { queued } = await schedules.runNow(id)
-          if (queued) notice.value = tt('Asked {0} to run it. It starts when that machine is up.', [deviceName || tt('its machine')])
+          if (queued) notice.value = tt('Queued on the server.')
         })
       }
     })
   }
 
   const actions = shallowRef(createActions())
-  const initialize = () => Promise.all([actions.value.load(), schedules.loadChoices()])
+  const initialize = () => actions.value.load()
   watch(connection, () => {
     actions.value = createActions()
     void initialize()

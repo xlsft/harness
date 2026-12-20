@@ -49,8 +49,12 @@ it('keeps search connection edits separate from shared actions and resets the te
     }
   })
   const click = (name: string) => wrapper.findAll('button').find(button => button.text() === name)!.trigger('click')
-  store.testProvider.mockResolvedValueOnce({ ok: false, message: 'Unavailable' })
+  const test = Promise.withResolvers<{ ok: boolean, message: string }>()
+  store.testProvider.mockReturnValueOnce(test.promise)
   await click('Test connection')
+  await click('Edit')
+  expect(wrapper.find('form').exists()).toBe(false)
+  test.resolve({ ok: false, message: 'Unavailable' })
   await flushPromises()
   expect(model.text()).not.toContain('Unavailable')
   expect(wrapper.get('[role=status]').text()).toBe('Unavailable')
@@ -91,7 +95,7 @@ it('refreshes open model discovery only after a primary key change', async () =>
     await flushPromises()
     const primary = action === 'Replace key'
     expect(store.discover).toHaveBeenCalledTimes(primary ? 2 : 1)
-    expect(wrapper.find('[role=status]').exists()).toBe(!primary)
+    expect(wrapper.find('[role=status]').exists()).toBe(false)
   }
   expect(wrapper.emitted('changed')).toHaveLength(2)
   wrapper.unmount()
@@ -115,6 +119,10 @@ it('keeps unlisted models switchable without repeating filtered or capped discov
   expect(wrapper.findAll('label button[role=switch]')).toHaveLength(2)
   expect(wrapper.get('[aria-label="Use remote-80"]').attributes('aria-checked')).toBe('true')
   await wrapper.get('[aria-label="Use custom"]').trigger('click')
+  expect(store.removeModel).not.toHaveBeenCalled()
+  await wrapper.get('[aria-label="Confirm name"]').setValue('Extra')
+  await click('Confirm')
+  await flushPromises()
   expect(store.removeModel).toHaveBeenCalledWith({ modelId: 'saved' })
   await wrapper.get('input[aria-label="Filter models"]').setValue('remote-1')
   await wrapper.get('[aria-label="Use remote-1"]').trigger('click')

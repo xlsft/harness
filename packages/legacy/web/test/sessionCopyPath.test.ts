@@ -1,4 +1,8 @@
 // @vitest-environment happy-dom
+import { create } from '@bufbuild/protobuf'
+import { FolderProjectSchema } from '~/gen/harness/agent/v1/trackers_pb'
+import { createPinia, setActivePinia } from 'pinia'
+import { useSessionStore } from '~/stores/session.store'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -26,7 +30,7 @@ afterEach(() => {
 it.each(['group', 'session'])('closes the %s menu and only reports a clipboard error once', async (source) => {
   const session = createSessionState('s')
   session.meta.cwd = '/session'
-  const path = source === 'session' ? session.meta.cwd : '/folder'
+  const path = source === 'session' ? session.meta.cwd : '/parent/folder'
   const add = vi.fn()
   const writeText = vi.fn().mockRejectedValueOnce(new Error(path))
   const dependencies = {
@@ -34,7 +38,6 @@ it.each(['group', 'session'])('closes the %s menu and only reports a clipboard e
     navigator: { clipboard: { writeText } },
     useSessionStore: () => ({ sessions: {} }),
     useLibraryStore: () => ({}),
-    useMoveSession: () => ref(''),
     useRoute: () => ({}),
     useToast: () => ({ add })
   }
@@ -44,13 +47,20 @@ it.each(['group', 'session'])('closes the %s menu and only reports a clipboard e
     components: { UiMenuItem, SessionRowMenu },
     stubs: {
       UiMenu: { template: '<div><slot /></div>' },
-      UiIcon: true, UiKeys: true, UPopover: true
+      UiIcon: true, UiKeys: true, UPopover: { template: '<div><slot/><slot name="content"/></div>' }
     }
   }
   const wrapper = source === 'session'
     ? mount(SessionMenu, { global, props: { open: true, session } })
     : mount(GroupMenu, { global, props: { open: true, name: 'Group', folder: path, projects: [], links: [] } })
 
+  if (source === 'group') {
+    const link = (folder: string) => create(FolderProjectSchema, { folder, projectId: 'Team' })
+    await wrapper.setProps({ links: [link('/parent')] })
+    expect(wrapper.text()).not.toContain('Unlink')
+    await wrapper.setProps({ links: [link(path)] })
+    expect(wrapper.text()).toContain('Unlink')
+  }
   await wrapper.findAll('button').find(button => button.text() === 'Copy path')!.trigger('click')
   await flushPromises()
   expect(wrapper.emitted('update:open')).toEqual([[false]])
@@ -105,12 +115,14 @@ it('opens a clean session link only in the browser and uses the current row for 
 
 it('requires a distinct second activation to delete a session from the visible menu', async () => {
   const session = createSessionState('session')
-  const deleteSession = vi.fn()
+  setActivePinia(createPinia())
+  const store = useSessionStore()
+  store.sessions.session = session
+  const deleteSession = vi.spyOn(store, 'deleteSession').mockResolvedValue(undefined)
   for (const [name, value] of Object.entries({
     tt, computed, onBeforeUnmount, ref, watch,
-    useSessionStore: () => ({ sessions: {}, deleteSession }),
+    useSessionStore,
     useLibraryStore: () => ({}),
-    useMoveSession: () => ref(''),
     useRoute: () => ({}),
     useToast: () => ({ add: vi.fn() })
   })) vi.stubGlobal(name, value)
@@ -126,6 +138,8 @@ it('requires a distinct second activation to delete a session from the visible m
     }
   })
   try {
+    expect(wrapper.text()).not.toContain('Copy path')
+    expect(wrapper.text()).not.toContain('Show in Finder')
     Object.defineProperty(wrapper.get('button').element, 'offsetParent', { value: document.body })
     await wrapper.setProps({ open: true })
     const press = (options: KeyboardEventInit = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ...options }))

@@ -54,6 +54,7 @@ export default defineNuxtConfig({
       script: STORYBOOK ? [] : [{ innerHTML: THEME_SCRIPT, tagPriority: 'critical' }],
       title: 'xlsft`s harness',
       meta: [
+        { name: 'robots', content: 'noindex, nofollow, noarchive, nosnippet, noimageindex' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'theme-color', content: '#000000' }
       ],

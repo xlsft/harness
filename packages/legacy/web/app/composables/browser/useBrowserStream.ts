@@ -1,11 +1,14 @@
-import { ref, watch, type Ref } from 'vue'
+import { ref, shallowRef, watch, type Ref } from 'vue'
+import { useOpenDeepLink } from '~/composables/navigation/useDeepLinks'
+import { usePaneFullscreen } from '~/composables/panes/usePaneFullscreen'
 import { useAppearance } from '~/composables/settings/useAppearance'
-import { readArtifactDraft } from '~/lib/library/artifactAsk'
+import { resolveArtifactLinkId, readArtifactDraft } from '~/lib/library/artifactAsk'
 import { resolveArtifactThemeUrl } from '~/lib/library/artifactTheme'
 import { useBrowserNavigation } from './useBrowserNavigation'
 import { useBrowserSurface } from './useBrowserSurface'
-import type { BrowserConnection, BrowserConnectionState } from '~/lib/browser/connection'
+import type { BrowserConnection, BrowserConnectionState, BrowserDock } from '~/lib/browser/connection'
 import { errorText } from '~/lib/error'
+import { useLibraryStore } from '~/stores/library.store'
 import { useBrowserStore } from '~/stores/browser.store'
 import { useSessionStore } from '~/stores/session.store'
 
@@ -16,40 +19,86 @@ import { useSessionStore } from '~/stores/session.store'
  */
 export function useBrowserStream(error: Ref<string>) {
   const browser = useBrowserStore()
+  const library = useLibraryStore()
   const sessions = useSessionStore()
   const link = ref<BrowserConnectionState>('idle')
   let active: BrowserConnection | null = null
   let listeners: (() => void)[] = []
-  const surface = useBrowserSurface(() => active)
+  const dock = shallowRef<BrowserDock>()
+  const surface = useBrowserSurface(() => active, dock)
+  const inspector = useBrowserSurface(() => active, dock, true)
   const { accept, controls } = useBrowserNavigation(() => active, surface.view.canvas)
 
+  watch([link, () => controls.tab.value?.id, () => controls.tab.value?.url], () => surface.setCursor(), { flush: 'sync' })
+
   const { theme } = useAppearance()
-  const appended = useState<string>('composer-append', () => '')
-  watch(() => controls.tab.value?.url, async (href, _, cleanup) => {
-    const sessionId = controls.state.value?.sessionId
-    if (!active || !href?.includes('#harness-ask=') || controls.realChrome.value || !sessionId || sessions.currentId !== sessionId) return
+  const openLink = useOpenDeepLink()
+  const fullscreen = usePaneFullscreen()
+  // Chat links, typed URLs and restored tabs can enter the viewer without a launch fragment.
+  // The viewer removes the fragment via replaceState. Do not navigate again on that echo.
+  let bound: string | undefined
+  let attempted: string | undefined
+  watch([
+    link, theme, () => sessions.currentId, () => sessions.account?.server,
+    () => controls.state.value?.sessionId, controls.realChrome,
+    () => controls.tab.value?.id, () => controls.tab.value?.url, () => controls.tab.value?.loading,
+    () => controls.tab.value?.title === '403 · Access required · Harness'
+  ], async ([status, appearance, currentId, server, sessionId, realChrome, tabId, href, loading, denied], [, previousTheme], cleanup) => {
     const connection = active
-    const tabId = controls.tab.value?.id
+    if (!connection || !tabId || status !== 'open' || realChrome || !sessionId || currentId !== sessionId
+      || !server || !URL.canParse(server) || !href || !URL.canParse(href)) {
+      bound = undefined
+      return
+    }
+    const url = new URL(href)
+    const id = resolveArtifactLinkId(href, server)
+    if (!id) {
+      if (!url.searchParams.has('launch')) attempted = undefined
+      bound = undefined
+      return
+    }
+    if (loading) return
+    const viewer = JSON.stringify([sessionId, tabId, url.origin, url.pathname])
+    // A pasted link or a restored tab may lack its per-artifact cookie. The RPC checks
+    // access and supplies the destination. Never attach credentials to the tab URL.
+    if (denied && attempted !== viewer) {
+      attempted = viewer
+      const launch = await library.openArtifact({ id }).catch(() => undefined)
+      const tab = controls.tab.value
+      if (active !== connection || link.value !== 'open' || controls.realChrome.value
+        || tab?.id !== tabId || resolveArtifactLinkId(tab.url, server) !== id
+        || sessions.currentId !== sessionId || sessions.account.server !== server) return
+      if (launch) {
+        connection.navigate(resolveArtifactThemeUrl(launch.url, theme.value, sessionId))
+        return
+      }
+      // Without a grant, leave the server's access notice in place in the current theme.
+    }
+    if (!url.hash.startsWith('#harness-ask=')) {
+      if (bound === viewer && appearance === previousTheme) return
+      bound = viewer
+      const target = resolveArtifactThemeUrl(href, appearance, sessionId)
+      if (href !== target) connection.navigate(target)
+      return
+    }
     let current = true
     cleanup(() => {
       current = false
     })
-    const text = await readArtifactDraft(href, sessions.account.server, sessionId)
-    if (!current || !text || active !== connection || sessions.currentId !== sessionId || controls.tab.value?.id !== tabId) return
-    appended.value = text + '\n\n'
-    connection.navigate(resolveArtifactThemeUrl(href, theme.value, sessionId))
-  })
-  watch(theme, (next) => {
-    const tab = controls.tab.value
-    if (!active || link.value !== 'open' || !tab || tab.loading || controls.realChrome.value) return
-    if (!URL.canParse(tab.url) || !URL.canParse(sessions.account?.server)) return
-    const url = new URL(tab.url)
-    const base = new URL(sessions.account.server)
-    if (url.origin !== base.origin || url.search || !/\/api\/artifacts\/[^/]+\/view$/.test(url.pathname)) return
-    active.navigate(resolveArtifactThemeUrl(tab.url, next, controls.state.value?.sessionId))
+    const draft = await readArtifactDraft(href, server, sessionId)
+    if (!current || active !== connection || sessions.currentId !== sessionId || controls.tab.value?.id !== tabId) return
+    bound = viewer
+    connection.navigate(resolveArtifactThemeUrl(href, appearance, sessionId))
+    if (!draft) return
+    if (fullscreen.isFull(sessionId, 'browser')) fullscreen.leave(sessionId)
+    await openLink(draft.editor
+      ? { kind: 'session', id: draft.editor, prompt: draft.text }
+      : { kind: 'new', prompt: draft.text, folder: '', folder_dropped: false })
   })
 
   function disconnect() {
+    attempted = undefined
+    bound = undefined
     for (const unsubscribe of listeners) unsubscribe()
     listeners = []
     active?.close()
@@ -57,6 +106,8 @@ export function useBrowserStream(error: Ref<string>) {
     link.value = 'idle'
     accept(null)
     surface.clear()
+    inspector.clear()
+    dock.value = undefined
   }
 
   async function connect(sessionId: string | undefined, retryOpen = true) {
@@ -72,8 +123,19 @@ export function useBrowserStream(error: Ref<string>) {
     }
     active = connection
     listeners = [
-      connection.onFrame(surface.render),
-      connection.onState(accept),
+      connection.onFrame((frame) => {
+        if (frame.tabId === dock.value?.id) inspector.render(frame)
+        else if (frame.tabId === connection.browser?.activeTabId) surface.render(frame)
+      }),
+      connection.onCursor((cursor, tab) => {
+        if (tab === dock.value?.id) inspector.setCursor(cursor)
+        else surface.setCursor(cursor)
+      }),
+      connection.onState((snapshot) => {
+        if (dock.value?.id !== connection.dock?.id) inspector.clear()
+        dock.value = connection.dock
+        accept(snapshot)
+      }),
       connection.onError(message => (error.value = message)),
       connection.onConnectionChange(state => (link.value = state))
     ]
@@ -96,5 +158,5 @@ export function useBrowserStream(error: Ref<string>) {
     }
   }
 
-  return { connect, disconnect, controls: { ...controls, view: surface.view, link } }
+  return { connect, disconnect, controls: { ...controls, view: surface.view, inspector: inspector.view, dock, link } }
 }

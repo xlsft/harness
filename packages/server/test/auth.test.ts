@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm";
+import { getDb, schema } from "../src/db/index.ts";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PollDeviceAuthResponse_Status, User_Role } from "../src/gen/harness/auth/v1/auth_pb.ts";
@@ -28,6 +30,13 @@ async function expectConnectError(p: Promise<unknown>, code: Code, type: ErrorTy
 }
 
 describe("device flow", () => {
+  it.each(["host", "host_worker", "host_supervisor", "host_runner", "host_cloud"])("refuses both grants for a retired %s device", async (kind) => {
+    const device = await deviceLogin(ts);
+    await getDb().update(schema.device).set({ kind }).where(eq(schema.device.id, device.deviceId));
+    await expectConnectError(ts.as(device.accessToken).auth.getMe({}), Code.Unauthenticated, ErrorType.UNAUTHENTICATED);
+    await expectConnectError(ts.auth.refreshAccessToken({ deviceToken: device.deviceToken }), Code.Unauthenticated, ErrorType.UNAUTHENTICATED);
+  });
+
   it("runs pending -> slow_down -> approved -> expired (one-time) end to end", async () => {
     const start = await ts.auth.startDeviceAuth({ clientName: "harness-client", deviceName: "laptop", os: "darwin", arch: "arm64" });
     expect(start.userCode).toMatch(/^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$/);
@@ -59,7 +68,14 @@ describe("device flow", () => {
     });
     expect(csrf.status).toBe(403);
 
-    expect((await decideOnDevicePage(ts.url, cookie, start.userCode, "approve")).status).toBe(200);
+    const approved = await decideOnDevicePage(ts.url, cookie, start.userCode, "approve");
+    expect(approved.status).toBe(200);
+    const connected = await approved.text();
+    expect(connected).toContain('id="open" href="harness://focus"');
+    expect(connected).toContain("document.getElementById('open').click()");
+    const replay = await decideOnDevicePage(ts.url, cookie, start.userCode, "approve");
+    expect(replay.status).toBe(400);
+    expect(await replay.text()).not.toContain("harness://");
     const p3 = await ts.auth.pollDeviceAuth({ deviceCode: start.deviceCode });
     expect(p3.status).toBe(PollDeviceAuthResponse_Status.APPROVED);
     const c = p3.credentials!;
@@ -86,7 +102,9 @@ describe("device flow", () => {
   it("reports denied", async () => {
     const cookie = await signIn(ts.url, ADMIN.email, ADMIN.password);
     const start = await ts.auth.startDeviceAuth({ deviceName: "intruder" });
-    await decideOnDevicePage(ts.url, cookie, start.userCode, "deny");
+    const denied = await decideOnDevicePage(ts.url, cookie, start.userCode, "deny");
+    expect(denied.status).toBe(200);
+    expect(await denied.text()).not.toContain("harness://");
     const p = await ts.auth.pollDeviceAuth({ deviceCode: start.deviceCode });
     expect(p.status).toBe(PollDeviceAuthResponse_Status.DENIED);
     expect(p.credentials).toBeUndefined();
@@ -163,9 +181,22 @@ describe("auth guards", () => {
     }
   });
 
+  it("publishes public OAuth metadata for the local Hugging Face callback", async () => {
+    const url = `${ts.url}/.well-known/oauth-cimd`;
+    const res = await fetch(url);
+    expect(await res.json()).toEqual({
+      client_id: url,
+      client_name: "Harness",
+      redirect_uris: ["http://127.0.0.1/auth/callback"],
+      token_endpoint_auth_method: "none",
+    });
+  });
+
   it("reports its version in the health check", async () => {
     const res = await fetch(`${ts.url}/api/health`);
-    expect((await res.json()).version).toBe(process.env.HARNESS_VERSION || "0.0.0-dev");
+    const health = await res.json();
+    expect(health.version).toBe(process.env.HARNESS_VERSION || "0.0.0-dev");
+    expect(health.minimumVersions).toBeDefined();
   });
 
   it("protects the admin API by role", async () => {
@@ -254,7 +285,7 @@ describe("devices", () => {
     expect((await ts.as(again.accessToken).auth.getMe({})).device?.id).toBe(first.deviceId);
     // another machine, another client on the same machine, or a malformed fingerprint: a device of its own
     expect((await login("b".repeat(64))).deviceId).not.toBe(first.deviceId);
-    expect((await login(fp, "harness-client daemon")).deviceId).not.toBe(first.deviceId);
+    expect((await login(fp, "another client")).deviceId).not.toBe(first.deviceId);
     expect((await login("not hex")).deviceId).not.toBe(first.deviceId);
   });
 

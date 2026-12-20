@@ -2,6 +2,8 @@
 import { mount } from '@vue/test-utils'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { create } from '@bufbuild/protobuf'
+import { TaskStartedSchema } from '~/gen/harness/agent/v1/agent_pb'
 import TasksPane from '~/components/tasks/Pane.vue'
 import AgentsPane from '~/components/agents/Pane.vue'
 import { createSessionState } from '~/lib/session/reducer'
@@ -12,7 +14,7 @@ import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
 
 vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ openPane: vi.fn() }) }))
 
-const store = { stopSubagent: vi.fn(), stopTask: vi.fn(), stopWorkflow: vi.fn() }
+const store = { sendOutput: vi.fn(), stopSubagent: vi.fn(), stopTask: vi.fn(), stopWorkflow: vi.fn() }
 const global = {
   mocks: { tt, formatDuration: String },
   components: { UiEmpty, UiActivityPanel, UiIcon },
@@ -20,7 +22,7 @@ const global = {
     UiPanel: { template: '<div><slot name="actions" /><slot /></div>' },
     UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
     AgentsHistory: { props: ['agent'], template: '<section>{{ agent.name }}</section>' },
-    UiButton: true
+    UiButton: { template: '<button><slot /></button>' }
   }
 }
 
@@ -52,6 +54,27 @@ function tasks(id: string) {
   }
   return session
 }
+
+it('sends the selected running task once and reports a refusal', async () => {
+  const wrapper = mount(TasksPane, { global, props: { session: tasks('a') } })
+  store.sendOutput.mockRejectedValueOnce(new Error('offline'))
+  const send = wrapper.findAll('button').find(button => button.text() === 'Send output to chat')!
+  await Promise.all([send.trigger('click'), send.trigger('click')])
+  expect(store.sendOutput).toHaveBeenCalledExactlyOnceWith('a', 'one')
+  expect(wrapper.get('[role=alert]').text()).toContain('Could not send the message')
+})
+
+it('only presents process ids reported by the executing host', async () => {
+  const session = reactive(tasks('a'))
+  const wrapper = mount(TasksPane, { global, props: { session } })
+  expect(wrapper.text()).not.toContain('pid ')
+  session.tasks.one!.started = create(TaskStartedSchema, { taskId: 'one', pid: 1234 })
+  await nextTick()
+  expect(wrapper.text()).toContain('pid 1234')
+  session.tasks.one!.started.pid = 0
+  await nextTick()
+  expect(wrapper.text()).not.toContain('pid ')
+})
 
 it('clears only finished work and resets collapsed rows when sessions share ids', async () => {
   const wrapper = mount(TasksPane, { global, props: { session: tasks('a') } })
@@ -120,6 +143,7 @@ it('keeps the graph visible after clearing the last completed task', async () =>
 it('skips missing activity records and shows the first local port in the task summary', () => {
   const session = tasks('work')
   session.taskOrder.unshift('pending')
+  session.meta.cwd = '/workspace'
   session.tasks.one!.tail = 'localhost:3000 ready, forwarding to localhost:9000'
   const wrapper = mount(TasksPane, { global, props: { session } })
   expect(wrapper.text()).toContain('· :3000')

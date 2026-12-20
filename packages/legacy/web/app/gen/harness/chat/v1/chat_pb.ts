@@ -8,12 +8,14 @@ import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file harness/chat/v1/chat.proto.
+ * @deprecated
  */
 export const file_harness_chat_v1_chat: GenFile = /*@__PURE__*/
-  fileDesc("ChpoYXJuZXNzL2NoYXQvdjEvY2hhdC5wcm90bxIPaGFybmVzcy5jaGF0LnYxIvUCCgdDaGF0QXBwEi8KCHByb3ZpZGVyGAEgASgOMh0uaGFybmVzcy5jaGF0LnYxLkNoYXRQcm92aWRlchISCgpjb25maWd1cmVkGAIgASgIEg8KB2VuYWJsZWQYAyABKAgSDwoHdGVhbV9pZBgEIAEoCRIRCgl0ZWFtX25hbWUYBSABKAkSEwoLYm90X3VzZXJfaWQYBiABKAkSEwoLcmVxdWVzdF91cmwYByABKAkSFgoObWF0Y2hfYnlfZW1haWwYCCABKAgSFQoNbGFzdF9ldmVudF9hdBgJIAEoCRISCgpsYXN0X2Vycm9yGAogASgJEhoKEmRpc2FibGVkX2J5X3BvbGljeRgLIAEoCBIvCghkZWxpdmVyeRgMIAEoDjIdLmhhcm5lc3MuY2hhdC52MS5DaGF0RGVsaXZlcnkSNgoPYWN0aXZlX2RlbGl2ZXJ5GA0gASgOMh0uaGFybmVzcy5jaGF0LnYxLkNoYXREZWxpdmVyeSJEChFHZXRDaGF0QXBwUmVxdWVzdBIvCghwcm92aWRlchgBIAEoDjIdLmhhcm5lc3MuY2hhdC52MS5DaGF0UHJvdmlkZXIiOwoSR2V0Q2hhdEFwcFJlc3BvbnNlEiUKA2FwcBgBIAEoCzIYLmhhcm5lc3MuY2hhdC52MS5DaGF0QXBwIskBChFQdXRDaGF0QXBwUmVxdWVzdBIvCghwcm92aWRlchgBIAEoDjIdLmhhcm5lc3MuY2hhdC52MS5DaGF0UHJvdmlkZXISEQoJYm90X3Rva2VuGAIgASgJEhYKDnNpZ25pbmdfc2VjcmV0GAMgASgJEg8KB2VuYWJsZWQYBCABKAgSFgoObWF0Y2hfYnlfZW1haWwYBSABKAgSLwoIZGVsaXZlcnkYBiABKA4yHS5oYXJuZXNzLmNoYXQudjEuQ2hhdERlbGl2ZXJ5IjsKElB1dENoYXRBcHBSZXNwb25zZRIlCgNhcHAYASABKAsyGC5oYXJuZXNzLmNoYXQudjEuQ2hhdEFwcCJHChREZWxldGVDaGF0QXBwUmVxdWVzdBIvCghwcm92aWRlchgBIAEoDjIdLmhhcm5lc3MuY2hhdC52MS5DaGF0UHJvdmlkZXIiFwoVRGVsZXRlQ2hhdEFwcFJlc3BvbnNlIqcBCgxDaGF0SWRlbnRpdHkSLwoIcHJvdmlkZXIYASABKA4yHS5oYXJuZXNzLmNoYXQudjEuQ2hhdFByb3ZpZGVyEg8KB3RlYW1faWQYAiABKAkSGAoQZXh0ZXJuYWxfdXNlcl9pZBgDIAEoCRIUCgxkaXNwbGF5X25hbWUYBCABKAkSEgoKbGlua2VkX3ZpYRgFIAEoCRIRCglsaW5rZWRfYXQYBiABKAkiHQobTGlzdE15Q2hhdElkZW50aXRpZXNSZXF1ZXN0Ir8BChxMaXN0TXlDaGF0SWRlbnRpdGllc1Jlc3BvbnNlEjEKCmlkZW50aXRpZXMYASADKAsyHS5oYXJuZXNzLmNoYXQudjEuQ2hhdElkZW50aXR5EhEKCWF2YWlsYWJsZRgCIAEoCBI6ChNhdmFpbGFibGVfcHJvdmlkZXJzGAMgAygOMh0uaGFybmVzcy5jaGF0LnYxLkNoYXRQcm92aWRlchIdChV0ZWxlZ3JhbV9ib3RfdXNlcm5hbWUYBCABKAkiXQoUU3RhcnRDaGF0TGlua1JlcXVlc3QSLwoIcHJvdmlkZXIYASABKA4yHS5oYXJuZXNzLmNoYXQudjEuQ2hhdFByb3ZpZGVyEhQKDHBlcnNvbmFsX2JvdBgCIAEoCCJMChVTdGFydENoYXRMaW5rUmVzcG9uc2USDAoEY29kZRgBIAEoCRISCgpleHBpcmVzX2F0GAIgASgJEhEKCWRlZXBfbGluaxgDIAEoCSJ3ChlVbmxpbmtDaGF0SWRlbnRpdHlSZXF1ZXN0Ei8KCHByb3ZpZGVyGAEgASgOMh0uaGFybmVzcy5jaGF0LnYxLkNoYXRQcm92aWRlchIPCgd0ZWFtX2lkGAIgASgJEhgKEGV4dGVybmFsX3VzZXJfaWQYAyABKAkiHAoaVW5saW5rQ2hhdElkZW50aXR5UmVzcG9uc2UiqwIKB0NoYXRCb3QSLwoIcHJvdmlkZXIYASABKA4yHS5oYXJuZXNzLmNoYXQudjEuQ2hhdFByb3ZpZGVyEgoKAmlkGAIgASgJEg8KB2VuYWJsZWQYAyABKAgSEwoLYm90X3VzZXJfaWQYBCABKAkSFAoMYm90X3VzZXJuYW1lGAUgASgJEi8KCGRlbGl2ZXJ5GAYgASgOMh0uaGFybmVzcy5jaGF0LnYxLkNoYXREZWxpdmVyeRI2Cg9hY3RpdmVfZGVsaXZlcnkYByABKA4yHS5oYXJuZXNzLmNoYXQudjEuQ2hhdERlbGl2ZXJ5EhMKC3JlcXVlc3RfdXJsGAggASgJEhUKDWxhc3RfZXZlbnRfYXQYCSABKAkSEgoKbGFzdF9lcnJvchgKIAEoCSJGChNHZXRNeUNoYXRCb3RSZXF1ZXN0Ei8KCHByb3ZpZGVyGAEgASgOMh0uaGFybmVzcy5jaGF0LnYxLkNoYXRQcm92aWRlciJOChRHZXRNeUNoYXRCb3RSZXNwb25zZRIlCgNib3QYASABKAsyGC5oYXJuZXNzLmNoYXQudjEuQ2hhdEJvdBIPCgdhbGxvd2VkGAIgASgIIpsBChNQdXRNeUNoYXRCb3RSZXF1ZXN0Ei8KCHByb3ZpZGVyGAEgASgOMh0uaGFybmVzcy5jaGF0LnYxLkNoYXRQcm92aWRlchIRCglib3RfdG9rZW4YAiABKAkSDwoHZW5hYmxlZBgDIAEoCBIvCghkZWxpdmVyeRgEIAEoDjIdLmhhcm5lc3MuY2hhdC52MS5DaGF0RGVsaXZlcnkiPQoUUHV0TXlDaGF0Qm90UmVzcG9uc2USJQoDYm90GAEgASgLMhguaGFybmVzcy5jaGF0LnYxLkNoYXRCb3QiSQoWRGVsZXRlTXlDaGF0Qm90UmVxdWVzdBIvCghwcm92aWRlchgBIAEoDjIdLmhhcm5lc3MuY2hhdC52MS5DaGF0UHJvdmlkZXIiGQoXRGVsZXRlTXlDaGF0Qm90UmVzcG9uc2UqewoMQ2hhdFByb3ZpZGVyEh0KGUNIQVRfUFJPVklERVJfVU5TUEVDSUZJRUQQABIXChNDSEFUX1BST1ZJREVSX1NMQUNLEAESFwoTQ0hBVF9QUk9WSURFUl9URUFNUxACEhoKFkNIQVRfUFJPVklERVJfVEVMRUdSQU0QAypjCgxDaGF0RGVsaXZlcnkSHQoZQ0hBVF9ERUxJVkVSWV9VTlNQRUNJRklFRBAAEhkKFUNIQVRfREVMSVZFUllfV0VCSE9PSxABEhkKFUNIQVRfREVMSVZFUllfUE9MTElORxACMv8GCgtDaGF0U2VydmljZRJVCgpHZXRDaGF0QXBwEiIuaGFybmVzcy5jaGF0LnYxLkdldENoYXRBcHBSZXF1ZXN0GiMuaGFybmVzcy5jaGF0LnYxLkdldENoYXRBcHBSZXNwb25zZRJVCgpQdXRDaGF0QXBwEiIuaGFybmVzcy5jaGF0LnYxLlB1dENoYXRBcHBSZXF1ZXN0GiMuaGFybmVzcy5jaGF0LnYxLlB1dENoYXRBcHBSZXNwb25zZRJeCg1EZWxldGVDaGF0QXBwEiUuaGFybmVzcy5jaGF0LnYxLkRlbGV0ZUNoYXRBcHBSZXF1ZXN0GiYuaGFybmVzcy5jaGF0LnYxLkRlbGV0ZUNoYXRBcHBSZXNwb25zZRJzChRMaXN0TXlDaGF0SWRlbnRpdGllcxIsLmhhcm5lc3MuY2hhdC52MS5MaXN0TXlDaGF0SWRlbnRpdGllc1JlcXVlc3QaLS5oYXJuZXNzLmNoYXQudjEuTGlzdE15Q2hhdElkZW50aXRpZXNSZXNwb25zZRJeCg1TdGFydENoYXRMaW5rEiUuaGFybmVzcy5jaGF0LnYxLlN0YXJ0Q2hhdExpbmtSZXF1ZXN0GiYuaGFybmVzcy5jaGF0LnYxLlN0YXJ0Q2hhdExpbmtSZXNwb25zZRJtChJVbmxpbmtDaGF0SWRlbnRpdHkSKi5oYXJuZXNzLmNoYXQudjEuVW5saW5rQ2hhdElkZW50aXR5UmVxdWVzdBorLmhhcm5lc3MuY2hhdC52MS5VbmxpbmtDaGF0SWRlbnRpdHlSZXNwb25zZRJbCgxHZXRNeUNoYXRCb3QSJC5oYXJuZXNzLmNoYXQudjEuR2V0TXlDaGF0Qm90UmVxdWVzdBolLmhhcm5lc3MuY2hhdC52MS5HZXRNeUNoYXRCb3RSZXNwb25zZRJbCgxQdXRNeUNoYXRCb3QSJC5oYXJuZXNzLmNoYXQudjEuUHV0TXlDaGF0Qm90UmVxdWVzdBolLmhhcm5lc3MuY2hhdC52MS5QdXRNeUNoYXRCb3RSZXNwb25zZRJkCg9EZWxldGVNeUNoYXRCb3QSJy5oYXJuZXNzLmNoYXQudjEuRGVsZXRlTXlDaGF0Qm90UmVxdWVzdBooLmhhcm5lc3MuY2hhdC52MS5EZWxldGVNeUNoYXRCb3RSZXNwb25zZULDAQoTY29tLmhhcm5lc3MuY2hhdC52MUIJQ2hhdFByb3RvUAFaQ2dpdGh1Yi5jb20veGxzZnQvaGFybmVzcy9wYWNrYWdlcy9jbGllbnQvZ2VuL2hhcm5lc3MvY2hhdC92MTtjaGF0djGiAgNIQ1iqAg9IYXJuZXNzLkNoYXQuVjHKAg9IYXJuZXNzXENoYXRcVjHiAhtIYXJuZXNzXENoYXRcVjFcR1BCTWV0YWRhdGHqAhFIYXJuZXNzOjpDaGF0OjpWMWIGcHJvdG8z");
+  fileDesc("ChpoYXJuZXNzL2NoYXQvdjEvY2hhdC5wcm90bxIPaGFybmVzcy5jaGF0LnYxIvUCCgdDaGF0QXBwEi8KCHByb3ZpZGVyGAEgASgOMh0uaGFybmVzcy5jaGF0LnYxLkNoYXRQcm92aWRlchISCgpjb25maWd1cmVkGAIgASgIEg8KB2VuYWJsZWQYAyABKAgSDwoHdGVhbV9pZBgEIAEoCRIRCgl0ZWFtX25hbWUYBSABKAkSEwoLYm90X3VzZXJfaWQYBiABKAkSEwoLcmVxdWVzdF91cmwYByABKAkSFgoObWF0Y2hfYnlfZW1haWwYCCABKAgSFQoNbGFzdF9ldmVudF9hdBgJIAEoCRISCgpsYXN0X2Vycm9yGAogASgJEhoKEmRpc2FibGVkX2J5X3BvbGljeRgLIAEoCBIvCghkZWxpdmVyeRgMIAEoDjIdLmhhcm5lc3MuY2hhdC52MS5DaGF0RGVsaXZlcnkSNgoPYWN0aXZlX2RlbGl2ZXJ5GA0gASgOMh0uaGFybmVzcy5jaGF0LnYxLkNoYXREZWxpdmVyeSJEChFHZXRDaGF0QXBwUmVxdWVzdBIvCghwcm92aWRlchgBIAEoDjIdLmhhcm5lc3MuY2hhdC52MS5DaGF0UHJvdmlkZXIiOwoSR2V0Q2hhdEFwcFJlc3BvbnNlEiUKA2FwcBgBIAEoCzIYLmhhcm5lc3MuY2hhdC52MS5DaGF0QXBwIskBChFQdXRDaGF0QXBwUmVxdWVzdBIvCghwcm92aWRlchgBIAEoDjIdLmhhcm5lc3MuY2hhdC52MS5DaGF0UHJvdmlkZXISEQoJYm90X3Rva2VuGAIgASgJEhYKDnNpZ25pbmdfc2VjcmV0GAMgASgJEg8KB2VuYWJsZWQYBCABKAgSFgoObWF0Y2hfYnlfZW1haWwYBSABKAgSLwoIZGVsaXZlcnkYBiABKA4yHS5oYXJuZXNzLmNoYXQudjEuQ2hhdERlbGl2ZXJ5IjsKElB1dENoYXRBcHBSZXNwb25zZRIlCgNhcHAYASABKAsyGC5oYXJuZXNzLmNoYXQudjEuQ2hhdEFwcCJHChREZWxldGVDaGF0QXBwUmVxdWVzdBIvCghwcm92aWRlchgBIAEoDjIdLmhhcm5lc3MuY2hhdC52MS5DaGF0UHJvdmlkZXIiFwoVRGVsZXRlQ2hhdEFwcFJlc3BvbnNlIqcBCgxDaGF0SWRlbnRpdHkSLwoIcHJvdmlkZXIYASABKA4yHS5oYXJuZXNzLmNoYXQudjEuQ2hhdFByb3ZpZGVyEg8KB3RlYW1faWQYAiABKAkSGAoQZXh0ZXJuYWxfdXNlcl9pZBgDIAEoCRIUCgxkaXNwbGF5X25hbWUYBCABKAkSEgoKbGlua2VkX3ZpYRgFIAEoCRIRCglsaW5rZWRfYXQYBiABKAkiHQobTGlzdE15Q2hhdElkZW50aXRpZXNSZXF1ZXN0Ir8BChxMaXN0TXlDaGF0SWRlbnRpdGllc1Jlc3BvbnNlEjEKCmlkZW50aXRpZXMYASADKAsyHS5oYXJuZXNzLmNoYXQudjEuQ2hhdElkZW50aXR5EhEKCWF2YWlsYWJsZRgCIAEoCBI6ChNhdmFpbGFibGVfcHJvdmlkZXJzGAMgAygOMh0uaGFybmVzcy5jaGF0LnYxLkNoYXRQcm92aWRlchIdChV0ZWxlZ3JhbV9ib3RfdXNlcm5hbWUYBCABKAkiXQoUU3RhcnRDaGF0TGlua1JlcXVlc3QSLwoIcHJvdmlkZXIYASABKA4yHS5oYXJuZXNzLmNoYXQudjEuQ2hhdFByb3ZpZGVyEhQKDHBlcnNvbmFsX2JvdBgCIAEoCCJMChVTdGFydENoYXRMaW5rUmVzcG9uc2USDAoEY29kZRgBIAEoCRISCgpleHBpcmVzX2F0GAIgASgJEhEKCWRlZXBfbGluaxgDIAEoCSJ3ChlVbmxpbmtDaGF0SWRlbnRpdHlSZXF1ZXN0Ei8KCHByb3ZpZGVyGAEgASgOMh0uaGFybmVzcy5jaGF0LnYxLkNoYXRQcm92aWRlchIPCgd0ZWFtX2lkGAIgASgJEhgKEGV4dGVybmFsX3VzZXJfaWQYAyABKAkiHAoaVW5saW5rQ2hhdElkZW50aXR5UmVzcG9uc2UiqwIKB0NoYXRCb3QSLwoIcHJvdmlkZXIYASABKA4yHS5oYXJuZXNzLmNoYXQudjEuQ2hhdFByb3ZpZGVyEgoKAmlkGAIgASgJEg8KB2VuYWJsZWQYAyABKAgSEwoLYm90X3VzZXJfaWQYBCABKAkSFAoMYm90X3VzZXJuYW1lGAUgASgJEi8KCGRlbGl2ZXJ5GAYgASgOMh0uaGFybmVzcy5jaGF0LnYxLkNoYXREZWxpdmVyeRI2Cg9hY3RpdmVfZGVsaXZlcnkYByABKA4yHS5oYXJuZXNzLmNoYXQudjEuQ2hhdERlbGl2ZXJ5EhMKC3JlcXVlc3RfdXJsGAggASgJEhUKDWxhc3RfZXZlbnRfYXQYCSABKAkSEgoKbGFzdF9lcnJvchgKIAEoCSJGChNHZXRNeUNoYXRCb3RSZXF1ZXN0Ei8KCHByb3ZpZGVyGAEgASgOMh0uaGFybmVzcy5jaGF0LnYxLkNoYXRQcm92aWRlciJOChRHZXRNeUNoYXRCb3RSZXNwb25zZRIlCgNib3QYASABKAsyGC5oYXJuZXNzLmNoYXQudjEuQ2hhdEJvdBIPCgdhbGxvd2VkGAIgASgIIpsBChNQdXRNeUNoYXRCb3RSZXF1ZXN0Ei8KCHByb3ZpZGVyGAEgASgOMh0uaGFybmVzcy5jaGF0LnYxLkNoYXRQcm92aWRlchIRCglib3RfdG9rZW4YAiABKAkSDwoHZW5hYmxlZBgDIAEoCBIvCghkZWxpdmVyeRgEIAEoDjIdLmhhcm5lc3MuY2hhdC52MS5DaGF0RGVsaXZlcnkiPQoUUHV0TXlDaGF0Qm90UmVzcG9uc2USJQoDYm90GAEgASgLMhguaGFybmVzcy5jaGF0LnYxLkNoYXRCb3QiSQoWRGVsZXRlTXlDaGF0Qm90UmVxdWVzdBIvCghwcm92aWRlchgBIAEoDjIdLmhhcm5lc3MuY2hhdC52MS5DaGF0UHJvdmlkZXIiGQoXRGVsZXRlTXlDaGF0Qm90UmVzcG9uc2UqewoMQ2hhdFByb3ZpZGVyEh0KGUNIQVRfUFJPVklERVJfVU5TUEVDSUZJRUQQABIXChNDSEFUX1BST1ZJREVSX1NMQUNLEAESFwoTQ0hBVF9QUk9WSURFUl9URUFNUxACEhoKFkNIQVRfUFJPVklERVJfVEVMRUdSQU0QAypjCgxDaGF0RGVsaXZlcnkSHQoZQ0hBVF9ERUxJVkVSWV9VTlNQRUNJRklFRBAAEhkKFUNIQVRfREVMSVZFUllfV0VCSE9PSxABEhkKFUNIQVRfREVMSVZFUllfUE9MTElORxACMv8GCgtDaGF0U2VydmljZRJVCgpHZXRDaGF0QXBwEiIuaGFybmVzcy5jaGF0LnYxLkdldENoYXRBcHBSZXF1ZXN0GiMuaGFybmVzcy5jaGF0LnYxLkdldENoYXRBcHBSZXNwb25zZRJVCgpQdXRDaGF0QXBwEiIuaGFybmVzcy5jaGF0LnYxLlB1dENoYXRBcHBSZXF1ZXN0GiMuaGFybmVzcy5jaGF0LnYxLlB1dENoYXRBcHBSZXNwb25zZRJeCg1EZWxldGVDaGF0QXBwEiUuaGFybmVzcy5jaGF0LnYxLkRlbGV0ZUNoYXRBcHBSZXF1ZXN0GiYuaGFybmVzcy5jaGF0LnYxLkRlbGV0ZUNoYXRBcHBSZXNwb25zZRJzChRMaXN0TXlDaGF0SWRlbnRpdGllcxIsLmhhcm5lc3MuY2hhdC52MS5MaXN0TXlDaGF0SWRlbnRpdGllc1JlcXVlc3QaLS5oYXJuZXNzLmNoYXQudjEuTGlzdE15Q2hhdElkZW50aXRpZXNSZXNwb25zZRJeCg1TdGFydENoYXRMaW5rEiUuaGFybmVzcy5jaGF0LnYxLlN0YXJ0Q2hhdExpbmtSZXF1ZXN0GiYuaGFybmVzcy5jaGF0LnYxLlN0YXJ0Q2hhdExpbmtSZXNwb25zZRJtChJVbmxpbmtDaGF0SWRlbnRpdHkSKi5oYXJuZXNzLmNoYXQudjEuVW5saW5rQ2hhdElkZW50aXR5UmVxdWVzdBorLmhhcm5lc3MuY2hhdC52MS5VbmxpbmtDaGF0SWRlbnRpdHlSZXNwb25zZRJbCgxHZXRNeUNoYXRCb3QSJC5oYXJuZXNzLmNoYXQudjEuR2V0TXlDaGF0Qm90UmVxdWVzdBolLmhhcm5lc3MuY2hhdC52MS5HZXRNeUNoYXRCb3RSZXNwb25zZRJbCgxQdXRNeUNoYXRCb3QSJC5oYXJuZXNzLmNoYXQudjEuUHV0TXlDaGF0Qm90UmVxdWVzdBolLmhhcm5lc3MuY2hhdC52MS5QdXRNeUNoYXRCb3RSZXNwb25zZRJkCg9EZWxldGVNeUNoYXRCb3QSJy5oYXJuZXNzLmNoYXQudjEuRGVsZXRlTXlDaGF0Qm90UmVxdWVzdBooLmhhcm5lc3MuY2hhdC52MS5EZWxldGVNeUNoYXRCb3RSZXNwb25zZULGAQoTY29tLmhhcm5lc3MuY2hhdC52MUIJQ2hhdFByb3RvUAFaQ2dpdGh1Yi5jb20veGxzZnQvaGFybmVzcy9wYWNrYWdlcy9jbGllbnQvZ2VuL2hhcm5lc3MvY2hhdC92MTtjaGF0djG4AQGiAgNIQ1iqAg9IYXJuZXNzLkNoYXQuVjHKAg9IYXJuZXNzXENoYXRcVjHiAhtIYXJuZXNzXENoYXRcVjFcR1BCTWV0YWRhdGHqAhFIYXJuZXNzOjpDaGF0OjpWMWIGcHJvdG8z");
 
 /**
  * @generated from message harness.chat.v1.ChatApp
+ * @deprecated
  */
 export type ChatApp = Message<"harness.chat.v1.ChatApp"> & {
   /**
@@ -102,12 +104,14 @@ export type ChatApp = Message<"harness.chat.v1.ChatApp"> & {
 /**
  * Describes the message harness.chat.v1.ChatApp.
  * Use `create(ChatAppSchema)` to create a new message.
+ * @deprecated
  */
 export const ChatAppSchema: GenMessage<ChatApp> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 0);
 
 /**
  * @generated from message harness.chat.v1.GetChatAppRequest
+ * @deprecated
  */
 export type GetChatAppRequest = Message<"harness.chat.v1.GetChatAppRequest"> & {
   /**
@@ -119,12 +123,14 @@ export type GetChatAppRequest = Message<"harness.chat.v1.GetChatAppRequest"> & {
 /**
  * Describes the message harness.chat.v1.GetChatAppRequest.
  * Use `create(GetChatAppRequestSchema)` to create a new message.
+ * @deprecated
  */
 export const GetChatAppRequestSchema: GenMessage<GetChatAppRequest> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 1);
 
 /**
  * @generated from message harness.chat.v1.GetChatAppResponse
+ * @deprecated
  */
 export type GetChatAppResponse = Message<"harness.chat.v1.GetChatAppResponse"> & {
   /**
@@ -136,12 +142,14 @@ export type GetChatAppResponse = Message<"harness.chat.v1.GetChatAppResponse"> &
 /**
  * Describes the message harness.chat.v1.GetChatAppResponse.
  * Use `create(GetChatAppResponseSchema)` to create a new message.
+ * @deprecated
  */
 export const GetChatAppResponseSchema: GenMessage<GetChatAppResponse> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 2);
 
 /**
  * @generated from message harness.chat.v1.PutChatAppRequest
+ * @deprecated
  */
 export type PutChatAppRequest = Message<"harness.chat.v1.PutChatAppRequest"> & {
   /**
@@ -184,12 +192,14 @@ export type PutChatAppRequest = Message<"harness.chat.v1.PutChatAppRequest"> & {
 /**
  * Describes the message harness.chat.v1.PutChatAppRequest.
  * Use `create(PutChatAppRequestSchema)` to create a new message.
+ * @deprecated
  */
 export const PutChatAppRequestSchema: GenMessage<PutChatAppRequest> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 3);
 
 /**
  * @generated from message harness.chat.v1.PutChatAppResponse
+ * @deprecated
  */
 export type PutChatAppResponse = Message<"harness.chat.v1.PutChatAppResponse"> & {
   /**
@@ -201,12 +211,14 @@ export type PutChatAppResponse = Message<"harness.chat.v1.PutChatAppResponse"> &
 /**
  * Describes the message harness.chat.v1.PutChatAppResponse.
  * Use `create(PutChatAppResponseSchema)` to create a new message.
+ * @deprecated
  */
 export const PutChatAppResponseSchema: GenMessage<PutChatAppResponse> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 4);
 
 /**
  * @generated from message harness.chat.v1.DeleteChatAppRequest
+ * @deprecated
  */
 export type DeleteChatAppRequest = Message<"harness.chat.v1.DeleteChatAppRequest"> & {
   /**
@@ -218,12 +230,14 @@ export type DeleteChatAppRequest = Message<"harness.chat.v1.DeleteChatAppRequest
 /**
  * Describes the message harness.chat.v1.DeleteChatAppRequest.
  * Use `create(DeleteChatAppRequestSchema)` to create a new message.
+ * @deprecated
  */
 export const DeleteChatAppRequestSchema: GenMessage<DeleteChatAppRequest> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 5);
 
 /**
  * @generated from message harness.chat.v1.DeleteChatAppResponse
+ * @deprecated
  */
 export type DeleteChatAppResponse = Message<"harness.chat.v1.DeleteChatAppResponse"> & {
 };
@@ -231,12 +245,14 @@ export type DeleteChatAppResponse = Message<"harness.chat.v1.DeleteChatAppRespon
 /**
  * Describes the message harness.chat.v1.DeleteChatAppResponse.
  * Use `create(DeleteChatAppResponseSchema)` to create a new message.
+ * @deprecated
  */
 export const DeleteChatAppResponseSchema: GenMessage<DeleteChatAppResponse> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 6);
 
 /**
  * @generated from message harness.chat.v1.ChatIdentity
+ * @deprecated
  */
 export type ChatIdentity = Message<"harness.chat.v1.ChatIdentity"> & {
   /**
@@ -279,12 +295,14 @@ export type ChatIdentity = Message<"harness.chat.v1.ChatIdentity"> & {
 /**
  * Describes the message harness.chat.v1.ChatIdentity.
  * Use `create(ChatIdentitySchema)` to create a new message.
+ * @deprecated
  */
 export const ChatIdentitySchema: GenMessage<ChatIdentity> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 7);
 
 /**
  * @generated from message harness.chat.v1.ListMyChatIdentitiesRequest
+ * @deprecated
  */
 export type ListMyChatIdentitiesRequest = Message<"harness.chat.v1.ListMyChatIdentitiesRequest"> & {
 };
@@ -292,12 +310,14 @@ export type ListMyChatIdentitiesRequest = Message<"harness.chat.v1.ListMyChatIde
 /**
  * Describes the message harness.chat.v1.ListMyChatIdentitiesRequest.
  * Use `create(ListMyChatIdentitiesRequestSchema)` to create a new message.
+ * @deprecated
  */
 export const ListMyChatIdentitiesRequestSchema: GenMessage<ListMyChatIdentitiesRequest> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 8);
 
 /**
  * @generated from message harness.chat.v1.ListMyChatIdentitiesResponse
+ * @deprecated
  */
 export type ListMyChatIdentitiesResponse = Message<"harness.chat.v1.ListMyChatIdentitiesResponse"> & {
   /**
@@ -330,12 +350,14 @@ export type ListMyChatIdentitiesResponse = Message<"harness.chat.v1.ListMyChatId
 /**
  * Describes the message harness.chat.v1.ListMyChatIdentitiesResponse.
  * Use `create(ListMyChatIdentitiesResponseSchema)` to create a new message.
+ * @deprecated
  */
 export const ListMyChatIdentitiesResponseSchema: GenMessage<ListMyChatIdentitiesResponse> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 9);
 
 /**
  * @generated from message harness.chat.v1.StartChatLinkRequest
+ * @deprecated
  */
 export type StartChatLinkRequest = Message<"harness.chat.v1.StartChatLinkRequest"> & {
   /**
@@ -354,12 +376,14 @@ export type StartChatLinkRequest = Message<"harness.chat.v1.StartChatLinkRequest
 /**
  * Describes the message harness.chat.v1.StartChatLinkRequest.
  * Use `create(StartChatLinkRequestSchema)` to create a new message.
+ * @deprecated
  */
 export const StartChatLinkRequestSchema: GenMessage<StartChatLinkRequest> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 10);
 
 /**
  * @generated from message harness.chat.v1.StartChatLinkResponse
+ * @deprecated
  */
 export type StartChatLinkResponse = Message<"harness.chat.v1.StartChatLinkResponse"> & {
   /**
@@ -387,12 +411,14 @@ export type StartChatLinkResponse = Message<"harness.chat.v1.StartChatLinkRespon
 /**
  * Describes the message harness.chat.v1.StartChatLinkResponse.
  * Use `create(StartChatLinkResponseSchema)` to create a new message.
+ * @deprecated
  */
 export const StartChatLinkResponseSchema: GenMessage<StartChatLinkResponse> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 11);
 
 /**
  * @generated from message harness.chat.v1.UnlinkChatIdentityRequest
+ * @deprecated
  */
 export type UnlinkChatIdentityRequest = Message<"harness.chat.v1.UnlinkChatIdentityRequest"> & {
   /**
@@ -414,12 +440,14 @@ export type UnlinkChatIdentityRequest = Message<"harness.chat.v1.UnlinkChatIdent
 /**
  * Describes the message harness.chat.v1.UnlinkChatIdentityRequest.
  * Use `create(UnlinkChatIdentityRequestSchema)` to create a new message.
+ * @deprecated
  */
 export const UnlinkChatIdentityRequestSchema: GenMessage<UnlinkChatIdentityRequest> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 12);
 
 /**
  * @generated from message harness.chat.v1.UnlinkChatIdentityResponse
+ * @deprecated
  */
 export type UnlinkChatIdentityResponse = Message<"harness.chat.v1.UnlinkChatIdentityResponse"> & {
 };
@@ -427,6 +455,7 @@ export type UnlinkChatIdentityResponse = Message<"harness.chat.v1.UnlinkChatIden
 /**
  * Describes the message harness.chat.v1.UnlinkChatIdentityResponse.
  * Use `create(UnlinkChatIdentityResponseSchema)` to create a new message.
+ * @deprecated
  */
 export const UnlinkChatIdentityResponseSchema: GenMessage<UnlinkChatIdentityResponse> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 13);
@@ -435,6 +464,7 @@ export const UnlinkChatIdentityResponseSchema: GenMessage<UnlinkChatIdentityResp
  * A bot the caller brought (Telegram). Never carries the token.
  *
  * @generated from message harness.chat.v1.ChatBot
+ * @deprecated
  */
 export type ChatBot = Message<"harness.chat.v1.ChatBot"> & {
   /**
@@ -497,12 +527,14 @@ export type ChatBot = Message<"harness.chat.v1.ChatBot"> & {
 /**
  * Describes the message harness.chat.v1.ChatBot.
  * Use `create(ChatBotSchema)` to create a new message.
+ * @deprecated
  */
 export const ChatBotSchema: GenMessage<ChatBot> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 14);
 
 /**
  * @generated from message harness.chat.v1.GetMyChatBotRequest
+ * @deprecated
  */
 export type GetMyChatBotRequest = Message<"harness.chat.v1.GetMyChatBotRequest"> & {
   /**
@@ -514,12 +546,14 @@ export type GetMyChatBotRequest = Message<"harness.chat.v1.GetMyChatBotRequest">
 /**
  * Describes the message harness.chat.v1.GetMyChatBotRequest.
  * Use `create(GetMyChatBotRequestSchema)` to create a new message.
+ * @deprecated
  */
 export const GetMyChatBotRequestSchema: GenMessage<GetMyChatBotRequest> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 15);
 
 /**
  * @generated from message harness.chat.v1.GetMyChatBotResponse
+ * @deprecated
  */
 export type GetMyChatBotResponse = Message<"harness.chat.v1.GetMyChatBotResponse"> & {
   /**
@@ -540,12 +574,14 @@ export type GetMyChatBotResponse = Message<"harness.chat.v1.GetMyChatBotResponse
 /**
  * Describes the message harness.chat.v1.GetMyChatBotResponse.
  * Use `create(GetMyChatBotResponseSchema)` to create a new message.
+ * @deprecated
  */
 export const GetMyChatBotResponseSchema: GenMessage<GetMyChatBotResponse> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 16);
 
 /**
  * @generated from message harness.chat.v1.PutMyChatBotRequest
+ * @deprecated
  */
 export type PutMyChatBotRequest = Message<"harness.chat.v1.PutMyChatBotRequest"> & {
   /**
@@ -574,12 +610,14 @@ export type PutMyChatBotRequest = Message<"harness.chat.v1.PutMyChatBotRequest">
 /**
  * Describes the message harness.chat.v1.PutMyChatBotRequest.
  * Use `create(PutMyChatBotRequestSchema)` to create a new message.
+ * @deprecated
  */
 export const PutMyChatBotRequestSchema: GenMessage<PutMyChatBotRequest> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 17);
 
 /**
  * @generated from message harness.chat.v1.PutMyChatBotResponse
+ * @deprecated
  */
 export type PutMyChatBotResponse = Message<"harness.chat.v1.PutMyChatBotResponse"> & {
   /**
@@ -591,12 +629,14 @@ export type PutMyChatBotResponse = Message<"harness.chat.v1.PutMyChatBotResponse
 /**
  * Describes the message harness.chat.v1.PutMyChatBotResponse.
  * Use `create(PutMyChatBotResponseSchema)` to create a new message.
+ * @deprecated
  */
 export const PutMyChatBotResponseSchema: GenMessage<PutMyChatBotResponse> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 18);
 
 /**
  * @generated from message harness.chat.v1.DeleteMyChatBotRequest
+ * @deprecated
  */
 export type DeleteMyChatBotRequest = Message<"harness.chat.v1.DeleteMyChatBotRequest"> & {
   /**
@@ -608,12 +648,14 @@ export type DeleteMyChatBotRequest = Message<"harness.chat.v1.DeleteMyChatBotReq
 /**
  * Describes the message harness.chat.v1.DeleteMyChatBotRequest.
  * Use `create(DeleteMyChatBotRequestSchema)` to create a new message.
+ * @deprecated
  */
 export const DeleteMyChatBotRequestSchema: GenMessage<DeleteMyChatBotRequest> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 19);
 
 /**
  * @generated from message harness.chat.v1.DeleteMyChatBotResponse
+ * @deprecated
  */
 export type DeleteMyChatBotResponse = Message<"harness.chat.v1.DeleteMyChatBotResponse"> & {
 };
@@ -621,12 +663,14 @@ export type DeleteMyChatBotResponse = Message<"harness.chat.v1.DeleteMyChatBotRe
 /**
  * Describes the message harness.chat.v1.DeleteMyChatBotResponse.
  * Use `create(DeleteMyChatBotResponseSchema)` to create a new message.
+ * @deprecated
  */
 export const DeleteMyChatBotResponseSchema: GenMessage<DeleteMyChatBotResponse> = /*@__PURE__*/
   messageDesc(file_harness_chat_v1_chat, 20);
 
 /**
  * @generated from enum harness.chat.v1.ChatProvider
+ * @deprecated
  */
 export enum ChatProvider {
   /**
@@ -654,6 +698,7 @@ export enum ChatProvider {
 
 /**
  * Describes the enum harness.chat.v1.ChatProvider.
+ * @deprecated
  */
 export const ChatProviderSchema: GenEnum<ChatProvider> = /*@__PURE__*/
   enumDesc(file_harness_chat_v1_chat, 0);
@@ -662,6 +707,7 @@ export const ChatProviderSchema: GenEnum<ChatProvider> = /*@__PURE__*/
  * How a Telegram bot's updates reach the server.
  *
  * @generated from enum harness.chat.v1.ChatDelivery
+ * @deprecated
  */
 export enum ChatDelivery {
   /**
@@ -688,6 +734,7 @@ export enum ChatDelivery {
 
 /**
  * Describes the enum harness.chat.v1.ChatDelivery.
+ * @deprecated
  */
 export const ChatDeliverySchema: GenEnum<ChatDelivery> = /*@__PURE__*/
   enumDesc(file_harness_chat_v1_chat, 1);
@@ -706,6 +753,7 @@ export const ChatDeliverySchema: GenEnum<ChatDelivery> = /*@__PURE__*/
  * on the caller's own links and bot only (no one else, admins included, can list them).
  *
  * @generated from service harness.chat.v1.ChatService
+ * @deprecated
  */
 export const ChatService: GenService<{
   /**

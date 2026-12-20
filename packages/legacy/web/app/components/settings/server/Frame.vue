@@ -1,17 +1,12 @@
 <script setup lang="ts">
-import { useAppearance } from '~/composables/settings/useAppearance'
-import { themeById } from '~/themes'
+import { resolveServerThemes } from '~/themes/import'
 import { createServerLogo, DEFAULT_LOGO_HEIGHT } from '~/lib/serverLogo'
 import { clone, create, equals } from '@bufbuild/protobuf'
 import { ServerBrandingSchema, type ServerBranding } from '~/gen/harness/auth/v1/directory_pb'
 
 const store = useBrandingStore()
 const draft = ref<ServerBranding>()
-const { appearance, themes } = useAppearance()
-const colors = computed(() => ({
-  dark: themeById(appearance.value.dark, 'dark', themes.value).tokens,
-  light: themeById(appearance.value.light, 'light', themes.value).tokens
-}))
+const colors = computed(() => resolveServerThemes(draft.value))
 const MIN_HEIGHT = 12
 const MAX_HEIGHT = 32
 const heights = Array.from({ length: MAX_HEIGHT - MIN_HEIGHT + 1 }, (_, i) => ({
@@ -41,6 +36,7 @@ function discard() {
   state.value = {}
 }
 watch(() => store.identity, (value, previous) => {
+  if (previous && value && equals(ServerBrandingSchema, previous, value)) return
   if (!previous || !value || !draft.value || equals(ServerBrandingSchema, draft.value, resolveDraft(previous))) discard()
 }, { immediate: true })
 
@@ -73,7 +69,8 @@ async function save() {
 
 <template>
   <UiSettingsSection
-    :title="tt('Server')"
+    class="mb-6"
+    :title="tt('Server appearance')"
     :description="tt('Help everyone recognize this server by its name and logo in the sidebar and web console.')"
   >
     <p
@@ -110,7 +107,7 @@ async function save() {
         >
           <div
             class="flex h-12 w-20 shrink-0 items-center justify-center rounded-control border border-line p-2"
-            :style="{ background: colors[item.mode].surface, color: colors[item.mode].dimmed }"
+            :style="{ background: colors[item.mode].tokens.surface, color: colors[item.mode].tokens.dimmed }"
           >
             <img
               v-if="draft[item.key]"
@@ -158,6 +155,16 @@ async function save() {
         :model-value="String(draft.logoHeight || DEFAULT_LOGO_HEIGHT)"
         @update:model-value="draft.logoHeight = Number($event)"
       />
+      <div class="mt-4 flex min-w-0 flex-col">
+        <SettingsThemes
+          v-model:branding="draft"
+          :title="tt('Themes')"
+        >
+          <p class="set-sub">
+            {{ tt('Choose defaults for everyone. Personal choices take priority. Save to publish new themes.') }}
+          </p>
+        </SettingsThemes>
+      </div>
       <SettingsServerPreview :draft="draft" />
       <div class="mt-2 flex flex-wrap items-center gap-2">
         <UiButton
@@ -186,7 +193,7 @@ async function save() {
           :disabled="!changed"
           @click="save"
         >
-          {{ tt('Save for everyone') }}
+          {{ store.saving ? tt('Saving…') : tt('Save for everyone') }}
         </UiButton>
       </div>
     </fieldset>

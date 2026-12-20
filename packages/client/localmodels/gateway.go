@@ -3,6 +3,7 @@ package localmodels
 import (
 	"context"
 	"encoding/json"
+	"slices"
 
 	"github.com/xlsft/harness/packages/client/gateway"
 	"github.com/xlsft/harness/packages/client/llm"
@@ -13,6 +14,7 @@ import (
 type Router struct {
 	Core  gateway.Gateway
 	Local *Registry
+	Plan  *Subscription
 }
 
 var _ gateway.Gateway = (*Router)(nil)
@@ -31,6 +33,13 @@ func Wrap(core gateway.Gateway) gateway.Gateway {
 
 // Stream implements gateway.Gateway.
 func (r *Router) Stream(ctx context.Context, req *llm.Request) (gateway.EventStream, error) {
+	provider, _, _ := ParseModelID(req.Model)
+	if plan, ok := findPlan(provider); ok {
+		return r.Plan.forPlan(plan).streamPlan(ctx, req, plan)
+	}
+	if provider == chatGPT {
+		return r.Plan.stream(ctx, req)
+	}
 	if IsLocal(req.Model) && r.Local != nil {
 		return r.Local.Stream(ctx, req)
 	}
@@ -44,6 +53,10 @@ func (r *Router) Models(ctx context.Context) (*llm.Catalog, error) {
 	var local []CatalogModel
 	if r.Local != nil {
 		local = r.Local.Models(ctx)
+	}
+	local = append(local, r.Plan.models(ctx)...)
+	for _, plan := range plans {
+		local = append(local, r.Plan.forPlan(plan).models(ctx)...)
 	}
 	if err != nil && len(local) == 0 {
 		return core, err
@@ -65,6 +78,8 @@ func (r *Router) Models(ctx context.Context) (*llm.Catalog, error) {
 // CatalogEntry converts a local model to a catalog entry (free, provider = the provider's name).
 func CatalogEntry(m CatalogModel) llm.Model {
 	e := llm.Model{ID: m.ID, DisplayName: m.DisplayName, Provider: m.ProviderName, ContextWindow: m.ContextWindow}
+	e.Capabilities.Effort = slices.Clone(m.Efforts)
+	e.Capabilities.DefaultEffort = m.DefaultEffort
 	e.Capabilities.Images = m.Vision != nil && *m.Vision
 	e.Capabilities.Thinking = m.Thinking != nil && *m.Thinking
 	e.Capabilities.ParallelToolCalls = m.Tools != nil && *m.Tools

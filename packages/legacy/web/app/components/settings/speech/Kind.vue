@@ -4,6 +4,7 @@ import { useSpeechProviders } from '~/composables/settings/useSpeechProviders'
 import type { LocalSpeechModelView, SpeechKindName, SpeechProviderView, SpeechSettings, SpeechSettingsPatch } from '~/lib/speech/types'
 
 const props = defineProps<{
+  serverOnly?: boolean
   kind: SpeechKindName
   providers: SpeechProviderView[]
   settings: SpeechSettings
@@ -18,7 +19,7 @@ const { groups, providerRows, draft, keys, models: modelActions } = useSpeechPro
   failure.value = message ?? ''
   emit('error', failure.value)
 })
-const { stt, provider, fields, select, preview, previewing } = useSpeechChoices(props, groups, emit)
+const { stt, provider, fields, select, preview, previewing, previewBlocked } = useSpeechChoices(props, groups, emit)
 
 const picking = ref(false)
 const selected = ref<string>()
@@ -61,7 +62,10 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
           <h3 class="text-[13px] font-semibold text-strong">
             {{ tt('Providers') }}
           </h3>
-          <p class="set-desc mt-1">
+          <p
+            v-if="!serverOnly"
+            class="set-desc mt-1"
+          >
             {{ stt ? tt('Connect a dictation service or download a model for offline use.') : tt('Choose a voice service or use voices installed on this device.') }}
           </p>
         </div>
@@ -91,47 +95,52 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
         </p>
       </div>
     </section>
-    <h3 class="text-[13px] font-semibold text-strong">
-      {{ tt('Defaults') }}
-    </h3>
-    <p class="set-sub">
-      {{ stt ? tt('Choose how to transcribe your messages across devices.') : tt('Choose how replies sound across devices.') }}
-    </p>
-    <UiSettingsSelect
-      v-for="field in fields"
-      :key="field.key"
-      wide
-      :label="field.label"
-      :description="field.description"
-      :model-value="field.value"
-      :options="field.options"
-      :disabled="field.disabled"
-      :select-label="field.ariaLabel"
-      @update:model-value="select(field.key, $event)"
-    >
-      <template
-        v-if="field.key === 'speed' && provider"
-        #actions
+    <div>
+      <h3 class="text-[13px] font-semibold text-strong">
+        {{ tt('Defaults') }}
+      </h3>
+      <p
+        v-if="!serverOnly"
+        class="set-sub"
       >
-        <UiButton
-          size="md"
-          :disabled="!provider.available"
-          @click="preview"
+        {{ stt ? tt('Choose how to transcribe your messages across devices.') : tt('Choose how replies sound across devices.') }}
+      </p>
+      <UiSettingsSelect
+        v-for="field in fields"
+        :key="field.key"
+        wide
+        :label="field.label"
+        :description="field.description"
+        :model-value="field.value"
+        :options="field.options"
+        :disabled="field.disabled"
+        :select-label="field.ariaLabel"
+        @update:model-value="select(field.key, $event)"
+      >
+        <template
+          v-if="field.key === 'speed' && provider"
+          #actions
         >
-          <UiIcon
-            :name="previewing ? 'stop' : 'speaker'"
-            :size="13"
-          />{{ previewing ? tt('Stop') : tt('Preview') }}
-        </UiButton>
-      </template>
-    </UiSettingsSelect>
+          <UiButton
+            size="md"
+            :disabled="!provider.available || previewBlocked"
+            @click="preview"
+          >
+            <UiIcon
+              :name="previewing ? 'stop' : 'speaker'"
+              :size="13"
+            />{{ previewing ? tt('Stop') : tt('Preview') }}
+          </UiButton>
+        </template>
+      </UiSettingsSelect>
 
-    <UiSettingsToggle
-      v-if="!stt"
-      v-model="autoRead"
-      :label="tt('Read answers automatically')"
-      :description="tt('Each new answer is read aloud when it finishes. This device only.')"
-    />
+      <UiSettingsToggle
+        v-if="!stt"
+        v-model="autoRead"
+        :label="tt('Read answers automatically')"
+        :description="tt('Each new answer is read aloud when it finishes. This device only.')"
+      />
+    </div>
 
     <SettingsAddDialog
       v-if="picking || current"
@@ -186,15 +195,14 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
             {{ tt('Docs') }}
           </AppExternalLink>
           <template v-if="canManage">
-            <UiButton
+            <SettingsProviderRemove
               v-if="p.keySet"
-              size="md"
-              tone="danger"
               :disabled="saving"
-              @click="keys.clear(p.id)"
-            >
-              {{ tt('Remove key') }}
-            </UiButton>
+              :target="p.name"
+              :action="tt('Remove key')"
+              :warning="tt('This key will stop working for everyone on this server.')"
+              :remove="() => keys.clear(p.id)"
+            />
             <UiButton
               v-else-if="!editing"
               size="md"
@@ -229,6 +237,7 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
           <UiButton
             size="md"
             class="self-end"
+            :disabled="previewBlocked"
             @click="preview"
           >
             <UiIcon
@@ -294,15 +303,14 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
                 />
               </span>{{ percent }}%
             </span>
-            <UiButton
+            <SettingsProviderRemove
               v-else-if="m.installed"
-              size="md"
-              tone="danger"
               :disabled="busy"
-              @click="modelActions.remove(m.id)"
-            >
-              {{ tt('Delete') }}
-            </UiButton>
+              :target="m.name"
+              :action="tt('Delete')"
+              :warning="tt('This removes the model from this device.')"
+              :remove="() => modelActions.remove(m.id)"
+            />
             <UiButton
               v-else
               size="md"

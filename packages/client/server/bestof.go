@@ -7,12 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
-
 	"github.com/xlsft/harness/packages/client/bootstrap"
 	"github.com/xlsft/harness/packages/client/gateway"
 	agentv1 "github.com/xlsft/harness/packages/client/gen/harness/agent/v1"
-	relayv1 "github.com/xlsft/harness/packages/client/gen/harness/relay/v1"
 	"github.com/xlsft/harness/packages/client/llm"
 	"github.com/xlsft/harness/packages/client/pbconv"
 )
@@ -41,13 +38,10 @@ func runBestOf(ctx context.Context, s *Server, ls *liveSession, args string) sla
 	if modeToProto(ls.sess.Permissions.Mode()) == agentv1.PermissionMode_PERMISSION_MODE_BYPASS_PERMISSIONS {
 		return slashError("bypassPermissions cannot be used for attempts")
 	}
-	res, err := (&localAttemptsService{s}).StartLocalAttempts(ctx, connect.NewRequest(&relayv1.StartLocalAttemptsRequest{Request: &relayv1.StartAttemptsRequest{
-		Count: int32(plan.Count), Prompt: plan.Prompts[0], Prompts: plan.Prompts, Cwd: ls.sess.Dir(), Model: ls.sess.Agent.Model(), Effort: pbconv.Effort(ls.sess.Agent.Effort()), PermissionMode: modeToProto(ls.sess.Permissions.Mode()),
-	}}))
+	group, err := s.startAttempts(ctx, &agentv1.AttemptGroup{Prompt: strings.TrimSpace(args), Prompts: plan.Prompts, Cwd: ls.sess.Dir(), Model: ls.sess.Agent.Model(), Effort: pbconv.Effort(ls.sess.Agent.Effort()), PermissionMode: modeToProto(ls.sess.Permissions.Mode())})
 	if err != nil {
 		return slashError("Could not start attempts: %s", connectMessage(err))
 	}
-	group := res.Msg.GetGroup()
 	return slashOutcome{text: fmt.Sprintf("Started %d attempts.", len(group.GetAttempts())), action: agentv1.SlashCommandResult_ACTION_OPEN_ATTEMPTS, attemptGroup: group.GetId()}
 }
 

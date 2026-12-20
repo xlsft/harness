@@ -36,6 +36,8 @@ const (
 	// NearPercent / WrapUpPercent: share of a rate-limit window or of the monthly budget used.
 	NearPercent   = 90.0
 	WrapUpPercent = 97.0
+	// Reserve enough for the more expensive direction of the current model.
+	balanceReserveTokens = 100_000
 	// NearBalanceShare / WrapUpBalanceShare: share of the balance's total still left.
 	NearBalanceShare   = 0.05
 	WrapUpBalanceShare = 0.03
@@ -78,6 +80,8 @@ type Balance struct {
 	Label    string
 	// Left is what is left to spend; Total the cap it is part of (nil when unknown).
 	Left, Total *float64
+	// USDPerMillion is the higher of the model’s input and output rates, zero when unavailable.
+	USDPerMillion float64
 }
 
 // Spend is this month's spend against an optional budget.
@@ -162,6 +166,27 @@ func percentState(p float64) State {
 	return None
 }
 
+func (b *Balance) state(left float64) State {
+	if strings.EqualFold(b.Currency, "USD") && b.USDPerMillion > 0 {
+		if left <= b.USDPerMillion*balanceReserveTokens/1_000_000 {
+			return WrapUp
+		}
+		return None
+	}
+	// Keep the provider thresholds when a token estimate is unavailable.
+	share := 1.0
+	if b.Total != nil && *b.Total > 0 {
+		share = left / *b.Total
+	}
+	switch {
+	case left <= WrapUpBalanceLeft || share <= WrapUpBalanceShare:
+		return WrapUp
+	case left <= NearBalanceLeft || share <= NearBalanceShare:
+		return Near
+	}
+	return None
+}
+
 // Evaluate returns the worst state of a snapshot (None with the provider when every block is under the
 // thresholds or hidden). Windows whose reset time has passed are ignored: the snapshot predates the reset.
 func Evaluate(s *Snapshot, now time.Time) Status {
@@ -183,23 +208,11 @@ func Evaluate(s *Snapshot, now time.Time) Status {
 	}
 	if b := s.Balance; b != nil && b.Left != nil {
 		left := *b.Left
-		st, used := None, 0.0
+		used := 0.0
 		if b.Total != nil && *b.Total > 0 {
-			share := left / *b.Total
-			used = clampPct((1 - share) * 100)
-			switch {
-			case share <= WrapUpBalanceShare:
-				st = WrapUp
-			case share <= NearBalanceShare:
-				st = Near
-			}
+			used = clampPct((1 - left / *b.Total) * 100)
 		}
-		switch {
-		case left <= WrapUpBalanceLeft:
-			st = WrapUp
-		case left <= NearBalanceLeft && st == None:
-			st = Near
-		}
+		st := b.state(left)
 		label := b.Label
 		if label == "" {
 			label = "credits"

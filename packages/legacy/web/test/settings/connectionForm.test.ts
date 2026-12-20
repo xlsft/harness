@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
 import SettingsAddDialog from '~/components/settings/AddDialog.vue'
 import SettingsAddButton from '~/components/settings/AddButton.vue'
@@ -64,8 +65,9 @@ function setup(actions: object) {
   })) vi.stubGlobal(name, value)
   return {
     mocks: { tt },
-    components: { SettingsAddButton, SettingsAddDialog, SettingsProviderEntry, SettingsProviderForm, UiField, SettingsConnectionsGitLab, SettingsConnectionsGroup, SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput, UiSettingsSection },
+    components: { SettingsProviderRemove, SettingsAddButton, SettingsAddDialog, SettingsProviderEntry, SettingsProviderForm, UiField, SettingsConnectionsGitLab, SettingsConnectionsGroup, SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput, UiSettingsSection },
     stubs: {
+      UiIconButton: true,
       UiModal: { template: '<div role="dialog"><slot /></div>' },
       UiMonogram: true, AppExternalLink: true, UiIcon: true, UiToggle: true,
       UiNotice: { template: '<div role="alert"><slot /></div>' },
@@ -105,6 +107,14 @@ it('keeps both code host editors independent and exposes them only to administra
   await github!.get('button').trigger('click')
   expect(group.get<HTMLInputElement>('[aria-label="Organization"]').element.value).toBe('team')
   expect(group.get<HTMLInputElement>('[aria-label="Webhook secret"]').element.value).toBe('secret')
+  const form = group.get('form[aria-label="Connect GitLab"]')
+  await form.get('[aria-label="Group or project access token"]').setValue('token')
+  await form.get('[aria-label="OAuth application secret"]').setValue('oauth')
+  await form.findAll('button').find(button => button.text() === 'Cancel')!.trigger('click')
+  await gitlab!.get('button').trigger('click')
+  for (const label of ['Group or project access token', 'OAuth application secret', 'Webhook secret']) {
+    expect(group.get<HTMLInputElement>(`[aria-label="${label}"]`).element.value).toBe('')
+  }
 })
 
 it('keeps GitLab drafts on failure and clears credentials after saving even when CLI discovery fails', async () => {
@@ -233,20 +243,22 @@ it('offers only same-scope lenders and excludes personal credentials when borrow
 })
 
 it('limits row actions to editors and delegates removal to the owning list', async () => {
+  const remove = vi.fn().mockResolvedValue(true)
   const row = mount(SettingsConnectionsRow, {
     global: setup({}),
     props: {
       connection: { ...tracker, auth: TrackerAuthMethod.OAUTH },
-      editable: false, confirming: false, description: 'Tracker', status: 'Working', monogram: 'T'
+      editable: false, remove, description: 'Tracker', status: 'Working', monogram: 'T'
     }
   })
   expect(row.find('button').exists()).toBe(false)
   await row.setProps({ editable: true })
   expect(row.text()).toContain(tt('Authorize'))
   await row.get('[aria-label="Remove My tracker"]').trigger('click')
-  expect(row.emitted('remove')).toHaveLength(1)
-  await row.setProps({ confirming: true })
-  expect(row.text()).toContain(tt('Remove for good'))
+  expect(remove).not.toHaveBeenCalled()
+  await row.get('[aria-label="Confirm name"]').setValue('My tracker')
+  await row.findAll('button').find(item => item.text() === 'Confirm')!.trigger('click')
+  expect(remove).toHaveBeenCalledOnce()
 })
 
 it('keeps retired providers visible and company rows read-only outside admin settings', async () => {
@@ -270,7 +282,8 @@ it('keeps retired providers visible and company rows read-only outside admin set
   const remove = local.get('[aria-label="Remove My tracker"]')
   await remove.trigger('click')
   expect(deleteConnection).not.toHaveBeenCalled()
-  await remove.trigger('click')
+  await local.get('[aria-label="Confirm name"]').setValue('My tracker')
+  await local.findAll('button').find(item => item.text() === 'Confirm')!.trigger('click')
   expect(deleteConnection).toHaveBeenCalledExactlyOnceWith(scope, 'device')
 })
 
@@ -307,6 +320,10 @@ it('does not remove a code host twice while the directory change is pending', as
   await flushPromises()
   const remove = wrapper.get('button[aria-label="Remove Team"]')
   await Promise.all([remove.trigger('click'), remove.trigger('click')])
+  expect(deleteConnection).not.toHaveBeenCalled()
+  await wrapper.get('[aria-label="Confirm name"]').setValue('Team')
+  const confirm = wrapper.findAll('button').find(item => item.text() === 'Confirm')!
+  await Promise.all([confirm.trigger('click'), confirm.trigger('click')])
   expect(deleteConnection).toHaveBeenCalledExactlyOnceWith({ id: 'one' })
   pending.resolve(undefined)
   await flushPromises()
@@ -366,6 +383,8 @@ it('releases a pending directory change on reconnect and skips its late refresh'
   await flushPromises()
   const selector = 'button[aria-label="Remove Team"]'
   await wrapper.get(selector).trigger('click')
+  await wrapper.get('[aria-label="Confirm name"]').setValue('Team')
+  await wrapper.findAll('button').find(item => item.text() === 'Confirm')!.trigger('click')
   expect(wrapper.get(selector).attributes('disabled')).toBeDefined()
   useSessionStore(pinia).transport = new MockTransport()
   await flushPromises()
@@ -487,4 +506,43 @@ it('separates signed-in hosts from connection errors and keeps diagnostics in de
   expect(details.get('summary').text()).toContain('Sign in again')
   expect(details.get('summary').text()).not.toContain('401')
   expect(details.text()).toContain('401 Unauthorized')
+})
+
+it('requires a fresh secret after changing a saved endpoint, even on keyboard submit', async () => {
+  const testConnection = vi.fn().mockResolvedValue({ ok: true })
+  const saveConnection = vi.fn()
+  const wrapper = mount(Catalog, { props: { variant: 'tracker' }, global: setup({ saveConnection, testConnection }) })
+  await flushPromises()
+  await wrapper.findAll('button').find(button => button.text() === 'Change')!.trigger('click')
+  const form = wrapper.get('form')
+  const secret = form.get<HTMLInputElement>('[type=password]')
+  await secret.setValue('for-original')
+  await form.get('[aria-label=Address]').setValue('https://other.example.org')
+  expect(secret.element.value).toBe('')
+  const test = form.findAll('button').find(button => button.text() === 'Test')!
+  await test.trigger('click')
+  await form.trigger('submit')
+  expect(testConnection).not.toHaveBeenCalled()
+  expect(saveConnection).not.toHaveBeenCalled()
+  expect(form.text()).toContain('Enter the secret again')
+  await secret.setValue('fresh')
+  await test.trigger('click')
+  expect(testConnection).toHaveBeenCalledExactlyOnceWith(scope, { draft: expect.objectContaining({
+    baseUrl: 'https://other.example.org', secret: 'fresh'
+  }) })
+})
+
+it('closes the tracker editor and discards the token when a new server offers the same tracker', async () => {
+  const connection = ref(1)
+  const global = setup({})
+  Object.defineProperty(trackers(), 'connection', { get: () => connection.value })
+  const wrapper = mount(Catalog, { props: { variant: 'tracker' }, global })
+  await flushPromises()
+  await wrapper.findAll('button').find(button => button.text() === 'Change')!.trigger('click')
+  await wrapper.get('input[type=password]').setValue('old-token')
+  connection.value++
+  await flushPromises()
+  expect(wrapper.find('form').exists()).toBe(false)
+  await wrapper.findAll('button').find(button => button.text() === 'Change')!.trigger('click')
+  expect(wrapper.get<HTMLInputElement>('input[type=password]').element.value).toBe('')
 })

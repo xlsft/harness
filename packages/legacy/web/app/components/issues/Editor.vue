@@ -4,6 +4,7 @@ import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 const props = defineProps<{
   save: () => Promise<void>
   remove?: () => Promise<void>
+  target?: string
   submitLabel?: string
   dialog?: boolean
 }>()
@@ -11,15 +12,11 @@ const emit = defineEmits<{ close: [] }>()
 const error = defineModel<string>('error')
 
 const { submit, run, pending, error: failure } = useFormSubmission(() => props.save())
-const confirming = ref<boolean>(false)
-
-function confirmRemoval() {
-  if (pending.value || !props.remove) return
-  if (!confirming.value) {
-    confirming.value = true
-    return
-  }
-  return run(props.remove)
+async function confirmRemoval() {
+  if (pending.value || !props.remove) return false
+  await run(props.remove)
+  // Surface refusals in the editor and expire the submitted confirmation.
+  return true
 }
 
 // Load and validation failures share the notice and keep their own clearing rules.
@@ -74,15 +71,14 @@ watch(failure, (message) => {
         v-if="!dialog"
         name="status"
       />
-      <UiButton
-        v-if="remove"
-        size="md"
-        tone="danger"
+      <SettingsProviderRemove
+        v-if="remove && target"
+        :target="target"
+        :action="tt('Delete')"
+        :warning="tt('Delete with all its issues')"
         :disabled="pending"
-        @click="confirmRemoval"
-      >
-        {{ confirming ? tt('Delete with all its issues') : tt('Delete') }}
-      </UiButton>
+        :remove="confirmRemoval"
+      />
     </div>
   </form>
 </template>

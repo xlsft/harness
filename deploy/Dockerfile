@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 #
-# harness server: one container, four processes under s6-overlay (docs/PLAN.md §1.7):
+# harness server: one container, four services under s6-overlay (docs/PLAN.md §1.7):
+#   telegram  one loopback Local Bot API process per local connection, supervised by core
 #   core      Nitro server (packages/server), Node 24, public :3000; also serves the web UI (packages/legacy/web)
 #   postgres  Postgres 17, unix socket /run/postgresql only, data in /data/postgres
 #   searxng   SearXNG under granian, 127.0.0.1:8888 only
@@ -16,9 +17,55 @@
 
 ARG NODE_VERSION=24.22.2
 ARG DEBIAN_TAG=trixie-slim
+ARG TELEGRAM_SOURCE=telegram-export
 
 # ---------------------------------------------------------------------------------------------
 # core: pnpm install + nitro build -> .output (self-contained: traced node_modules included)
+# External CloudHost nodes are Linux amd64 regardless of the control plane architecture.
+FROM --platform=$BUILDPLATFORM golang:1.26.3-trixie AS cloudhost-build
+WORKDIR /src
+COPY packages/cloudhost/go.mod packages/cloudhost/go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY packages/cloudhost/ ./
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/harness-cloudhost ./cmd/cloudhost
+FROM --platform=$BUILDPLATFORM golang:1.26.3-trixie AS cloud-client-build
+ARG TARGETARCH
+WORKDIR /src
+COPY packages/client/go.mod packages/client/go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY packages/client/ ./
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/harness-client ./cmd/harness-client \
+    && if [ "$TARGETARCH" = amd64 ]; then cp /out/harness-client /out/cloud-client; \
+       else CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/cloud-client ./cmd/harness-client; fi
+
+FROM --platform=$BUILDPLATFORM golang:1.26-trixie AS chat-build
+ARG TARGETARCH
+WORKDIR /src
+COPY packages/client/go.mod packages/client/go.sum ./
+RUN go mod download
+COPY packages/client/ ./
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -o /harness-chat-agent ./cmd/chat-agent
+
+# Telegram Bot API 10.5, built with its pinned TDLib submodule.
+FROM debian:${DEBIAN_TAG} AS telegram-build
+ARG TELEGRAM_REVISION=5df614c91dab8662cfbb24a501ec89949fdcfebb
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates git g++ make cmake gperf libssl-dev zlib1g-dev
+WORKDIR /telegram
+RUN git init && git fetch --depth=1 https://github.com/tdlib/telegram-bot-api.git "$TELEGRAM_REVISION" \
+    && git checkout FETCH_HEAD && git submodule update --init --recursive --depth=1 \
+    && cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/out \
+    && cmake --build build --target install --parallel 2 && strip /out/bin/telegram-bot-api \
+    && /out/bin/telegram-bot-api --version
+
+# CI supplies both native builds as a named context. Standalone builds compile from source.
+FROM scratch AS telegram-export
+ARG TARGETARCH
+COPY --from=telegram-build /out/bin/telegram-bot-api /telegram-${TARGETARCH}/telegram-bot-api
+
+FROM ${TELEGRAM_SOURCE} AS telegram
+
 FROM node:${NODE_VERSION}-trixie-slim AS core-build
 ARG PNPM_VERSION=11.8.0
 RUN npm install -g --no-fund --no-audit pnpm@${PNPM_VERSION}
@@ -28,6 +75,9 @@ COPY packages/server/package.json packages/server/pnpm-lock.yaml packages/server
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --reporter=append-only \
       --network-concurrency 8 --fetch-retries 6
+COPY packages/shared/ /shared/
+COPY packages/legacy/web/app/themes/ /legacy/web/app/themes/
+COPY packages/legacy/web/app/utils/format.ts /legacy/web/app/utils/format.ts
 COPY packages/server/ ./
 RUN pnpm build
 
@@ -42,7 +92,10 @@ WORKDIR /src
 COPY packages/legacy/web/package.json packages/legacy/web/pnpm-lock.yaml packages/legacy/web/pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
+COPY packages/shared/ /shared/
 COPY packages/legacy/web/ ./
+COPY packages/client/extensions/catalog.json /client/extensions/catalog.json
+COPY packages/client/extensions/builtin/.claude-plugin/marketplace.json /client/extensions/builtin/.claude-plugin/marketplace.json
 RUN NUXT_PUBLIC_TRANSPORT=web pnpm generate
 
 # ---------------------------------------------------------------------------------------------
@@ -127,13 +180,20 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends postgresql-common; \
     sed -ri 's/#?\s*create_main_cluster\s*=.*/create_main_cluster = false/' /etc/postgresql-common/createcluster.conf; \
     apt-get install -y --no-install-recommends \
-      ca-certificates locales python3 tzdata "postgresql-${PG_MAJOR}"; \
+      ca-certificates locales python3 tzdata libssl3t64 zlib1g "postgresql-${PG_MAJOR}"; \
     rm -rf /var/lib/apt/lists/* /var/cache/debconf/*-old /usr/share/doc/* /usr/share/man/*; \
     # harness runs core and SearXNG; postgres (from the package) runs the database.
     groupadd --system --gid 1000 harness; \
     useradd --system --uid 1000 --gid harness --home-dir /nonexistent --no-create-home \
       --shell /usr/sbin/nologin harness
 
+COPY --from=cloud-client-build /out/harness-client /usr/local/bin/harness-client
+COPY --from=cloud-client-build /out/cloud-client /opt/harness/cloudhost/harness-client
+COPY --from=cloudhost-build /out/harness-cloudhost /opt/harness/cloudhost/harness-cloudhost
+COPY packages/cloudhost/deploy/harness-cloudhost.service /opt/harness/cloudhost/harness-cloudhost.service
+COPY --from=chat-build /harness-chat-agent /usr/local/bin/harness-chat-agent
+ARG TARGETARCH
+COPY --chmod=755 --from=telegram /telegram-${TARGETARCH}/telegram-bot-api /usr/local/bin/telegram-bot-api
 COPY --from=s6 /s6root/ /
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=searxng-build /opt/searxng /opt/searxng
@@ -152,6 +212,7 @@ ENV PATH="/usr/lib/postgresql/${PG_MAJOR}/bin:${PATH}" \
     PORT=3000 \
     HARNESS_DATA_DIR=/data/core \
     HARNESS_PROMPTS_DIR=/app/prompts \
+    HARNESS_HOSTED_CLIENT=/usr/local/bin/harness-client \
     HARNESS_WEB_DIR=/app/web \
     HARNESS_PUBLIC_URL=http://localhost:3000 \
     HARNESS_SEARXNG_URL=http://127.0.0.1:8888 \

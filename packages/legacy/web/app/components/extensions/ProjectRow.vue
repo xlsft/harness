@@ -4,7 +4,7 @@ import type { ExtensionType } from '~/lib/extensions/types'
 
 const props = defineProps<{ cwd: string, trusted: boolean, what: ExtensionType, waiting?: boolean }>()
 const emit = defineEmits<{ open: [], trust: [], close: [] }>()
-const noun = computed(() => ({ skills: 'skills', plugins: 'plugins', connectors: 'connectors' }[props.what]))
+const noun = computed<string>(() => ({ skills: tt('skills'), plugins: tt('plugins'), connectors: tt('connectors') }[props.what]))
 </script>
 
 <template>

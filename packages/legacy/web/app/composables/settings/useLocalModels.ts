@@ -46,10 +46,10 @@ export function useLocalModels() {
   }
 
   async function change(key: string, mutate: () => Promise<unknown>) {
-    if (pending.has(key)) return
+    if (pending.has(key)) return false
     pending.add(key)
     try {
-      await run(async () => {
+      return await run(async () => {
         await mutate()
         if (!disposed) await probe(true)
       })

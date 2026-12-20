@@ -28,6 +28,20 @@ it.each(['browser', 'terminal'])('ignores a late %s ticket failure after close',
   expect(vi.getTimerCount()).toBe(0)
 })
 
+it.each(['browser', 'terminal'])('settles a rejected %s socket constructor without exposing the ticket', async (service) => {
+  const issue = vi.fn(async () => ({ ticket: 'secret', state: stateView(undefined) }))
+  const open = vi.fn(() => {
+    throw new Error('invalid protocol ticket.secret')
+  })
+  const connection = service === 'browser'
+    ? new BrowserConnection({ open: issue, socket: open }, 's')
+    : new TerminalConnection({ attach: issue, open }, 'term')
+  await expect(connection.connect()).rejects.toThrow(`Unable to open ${service} socket`)
+  expect(String(connection.error)).not.toContain('secret')
+  expect(connection.state).toBe('closed')
+  expect(vi.getTimerCount()).toBe(0)
+})
+
 it('drops the initial browser snapshot if its ticket arrives after close', async () => {
   const socket = vi.fn()
   const onState = vi.fn()

@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { markRaw } from 'vue'
+import { useSessionStore } from '~/stores/session.store'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
 import { MockExtensionsApi, type MockScenario } from '~~/test/fixtures/extensions/extensions'
@@ -145,6 +147,18 @@ describe('Yours: skills', () => {
     await settle()
     expect(wrapper.findAll('[data-group]').map(g => g.attributes('data-group'))).toEqual(['personal'])
     expect(wrapper.findAll('[data-extension-row]')).toHaveLength(1)
+  })
+
+  it('closes the previous machine editor when switching connections', async () => {
+    await open({ view: 'added' })
+    await click('Manage skills')
+    await click('Add custom')
+    await click('Create a skill')
+    const selector = 'form[aria-label="Create a skill"]'
+    await wrapper.get(selector).get('input').setValue('local-draft')
+    useSessionStore().transport = markRaw(new MockTransport({ tick: 0 }))
+    await settle()
+    expect(wrapper.find(selector).exists()).toBe(false)
   })
 
   it('creates a skill from the Add menu', async () => {

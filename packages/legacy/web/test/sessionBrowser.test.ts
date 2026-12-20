@@ -10,9 +10,15 @@ import { MockBrowserApi } from '~~/test/fixtures/workspace/browser'
 let browser: MockBrowserApi
 const connection = reactive({ version: 1 })
 const resume = vi.fn()
+const openArtifact = vi.fn()
+vi.mock('~/stores/library.store', () => ({ useLibraryStore: () => ({ openArtifact }) }))
+const sessions = {
+  resume, account: { server: 'https://server.test' }, currentId: 'first',
+  sessions: { editor: {} }, drafts: { editor: '' }
+}
 vi.mock('~/stores/browser.store', () => ({ useBrowserStore: () => browser }))
 vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
-vi.mock('~/stores/session.store', () => ({ useSessionStore: () => ({ resume }) }))
+vi.mock('~/stores/session.store', () => ({ useSessionStore: () => sessions }))
 
 function closedSession(id: string) {
   return new BrowserConnection({
@@ -35,8 +41,10 @@ function openPane() {
 
 beforeEach(() => {
   browser = new MockBrowserApi({ latencyMs: 1 })
+  openArtifact.mockReset()
   resume.mockReset()
   connection.version = 1
+  vi.stubGlobal('useSessionStore', () => sessions)
   vi.stubGlobal('useState', () => shallowRef(''))
   vi.stubGlobal('matchMedia', () => new EventTarget())
   vi.stubGlobal('ResizeObserver', class {
@@ -50,6 +58,55 @@ afterEach(() => {
 })
 
 describe('session browser', () => {
+  it.each([true, false])('requests a single grant for a restored access page, allowed=%s', async (allowed) => {
+    const href = 'https://server.test/artifact/art_demo'
+    if (allowed) openArtifact.mockResolvedValue({ url: href + '?launch=fresh' })
+    else openArtifact.mockRejectedValue(new Error('Denied'))
+    await browser.openUrl('first', href)
+    const { pane, wrapper } = openPane()
+    try {
+      await vi.waitFor(() => expect(pane.tab.value?.url).toContain('#harness-theme='))
+      const state = pane.state.value!
+      pane.state.value = { ...state, tabs: state.tabs.map(tab => ({ ...tab, loading: false, title: '403 · Access required · Harness' })) }
+      await vi.waitFor(() => expect(openArtifact).toHaveBeenCalledExactlyOnceWith({ id: 'art_demo' }))
+      await vi.waitFor(() => expect(pane.tab.value?.url).toContain(allowed ? '?launch=fresh#harness-theme=' : '/art_demo#harness-theme='))
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('connects a direct artifact link and opens the editor from the embedded viewer', async () => {
+    const navigate = vi.fn()
+    vi.stubGlobal('navigateTo', navigate)
+    const fullscreen = shallowRef({ first: 'browser' })
+    vi.stubGlobal('useState', (name: string) => name === 'pane-fullscreen' ? fullscreen : shallowRef(null))
+    const viewer = new URL('/artifact/art_demo', sessions.account.server)
+    await browser.openUrl('first', viewer.href)
+    const { pane, wrapper } = openPane()
+    try {
+      await vi.waitFor(() => expect(pane.tab.value?.url).toContain('#harness-theme='))
+      const hash = new URL(pane.tab.value!.url).hash
+      const channel = new URLSearchParams(hash.slice('#harness-theme='.length)).get('ask')
+      expect(channel).toBeTruthy()
+      const key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(channel!), c => c.charCodeAt(0)), 'AES-GCM', false, ['encrypt'])
+      const encoder = new TextEncoder()
+      const text = '> Artifact art_demo · v2 · Sales\n> Total\n\n'
+      const iv = crypto.getRandomValues(new Uint8Array(12))
+      const payload = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(viewer.pathname) }, key,
+        encoder.encode(JSON.stringify({ text, sessionId: 'editor', at: Date.now() })))
+      viewer.hash = 'harness-ask=' + btoa(String.fromCharCode(...iv, ...new Uint8Array(payload)))
+      pane.address.value = viewer.href
+      pane.go()
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith({ path: '/', query: { session: 'editor' } }))
+      expect(sessions.drafts.editor).toBe(text)
+      expect(fullscreen.value.first).toBeUndefined()
+      await vi.waitFor(() => expect(pane.tab.value?.url).toContain('#harness-theme='))
+    } finally {
+      sessions.drafts.editor = ''
+      wrapper.unmount()
+    }
+  })
+
   it('keeps a failed stop visible and allows one retry without reopening', async () => {
     const open = vi.spyOn(browser, 'open')
     const close = vi.spyOn(browser, 'closeBrowser').mockRejectedValueOnce(new Error('Busy'))

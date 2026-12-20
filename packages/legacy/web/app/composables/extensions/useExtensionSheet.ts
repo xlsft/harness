@@ -1,8 +1,10 @@
-import { computed } from 'vue'
+import { useConnectionStore } from '~/stores/connection.store'
+import { errorText } from '~/lib/error'
+import { computed, watch } from 'vue'
 import { tt } from '~~/modules/locales/runtime'
 import { ExtensionKind, type DetailTarget, type DiscoverItem } from '~/lib/extensions/types'
-import { connectorStatus, type StatusView } from '~/lib/extensions/view'
-import { statusLabel, type PluginContentsVM } from '~/lib/plugins/types'
+import { connectorStatus, pluginStatus, type StatusView } from '~/lib/extensions/view'
+import type { PluginContentsVM } from '~/lib/plugins/types'
 import { useExtensionsStore } from '~/stores/extensions.store'
 import { useSkillActions } from './useSkillActions'
 import { usePluginActions } from './usePluginActions'
@@ -32,9 +34,24 @@ export function useExtensionSheet(props: { target: DetailTarget, cwd: string }, 
   openPlugin: (id: string) => void
 }) {
   const store = useExtensionsStore()
+  const toast = useToast()
+  const connection = useConnectionStore()
   const cwd = () => props.cwd
   const selection = useExtensionDetail(() => props.target, cwd, events.changed)
   const { detail, discoverContents, run, isCurrent, note } = selection
+
+  function missing(id: string) {
+    if (props.target.kind !== 'plugin' || props.target.row.plugin.id !== id) return
+    events.close()
+    toast.add({ title: tt('Plugin removed: {0}', [id]), color: 'info' })
+  }
+
+  watch(() => store.plugins, (catalog) => {
+    const target = props.target
+    if (!catalog || catalog.cwd !== props.cwd || target.kind !== 'plugin' || target.row.plugin.status === 'not_installed') return
+    const id = target.row.plugin.id
+    if (!catalog.groups.some(group => group.plugins.some(row => row.plugin.id === id && row.plugin.status !== 'not_installed'))) missing(id)
+  })
 
   function closeAfterRemoval() {
     if (isCurrent()) events.close()
@@ -44,7 +61,26 @@ export function useExtensionSheet(props: { target: DetailTarget, cwd: string }, 
     if (isCurrent()) events.select(target)
   }
 
-  const pluginActions = usePluginActions(cwd, run, {
+  function runPlugin(action: () => Promise<unknown>, done?: string) {
+    const target = props.target
+    const version = connection.version
+    return run(async () => {
+      try {
+        await action()
+        if (!isCurrent() && version === connection.version && target.kind === 'plugin') {
+          toast.add({ title: tt('Plugin updated: {0}', [target.row.plugin.id]), color: 'success' })
+        }
+      } catch (cause) {
+        if (!isCurrent() && version === connection.version && target.kind === 'plugin') {
+          toast.add({ title: tt('Could not update {0}', [target.row.plugin.id]), description: errorText(cause), color: 'error' })
+        }
+        throw cause
+      }
+    }, done)
+  }
+
+  const pluginActions = usePluginActions(cwd, runPlugin, {
+    missing,
     select: row => select({ kind: 'plugin', row }),
     isCurrent,
     notify: (message) => { if (isCurrent()) note.value = message },
@@ -52,9 +88,19 @@ export function useExtensionSheet(props: { target: DetailTarget, cwd: string }, 
   })
 
   function installListing(item: DiscoverItem) {
+    const version = connection.version
     return run(async () => {
-      const row = await store.installListing(item, props.cwd)
-      select({ kind: 'plugin', row })
+      try {
+        const row = await store.installListing(item, props.cwd)
+        if (version !== connection.version) return
+        if (isCurrent()) select({ kind: 'plugin', row })
+        else toast.add({ title: tt('Installed {0}', [row.plugin.id]), color: 'success' })
+      } catch (cause) {
+        if (!isCurrent() && version === connection.version) {
+          toast.add({ title: tt('Could not install {0}', [item.pluginId]), description: errorText(cause), color: 'error' })
+        }
+        throw cause
+      }
     })
   }
 
@@ -93,10 +139,10 @@ export function useExtensionSheet(props: { target: DetailTarget, cwd: string }, 
         }
       }
       case 'plugin': {
-        const { displayName, name, status, description, reason, contents, problems } = target.row.plugin
+        const { displayName, name, description, reason, contents, problems } = target.row.plugin
         return {
           title: displayName || name,
-          status: { label: statusLabel(status), tone: status === 'active' ? 'ok' : status === 'disabled' ? 'muted' : 'warn' },
+          status: pluginStatus(target.row.plugin),
           description, reason, contents, problems,
           actions: pluginActions.forPlugin(target.row)
         }

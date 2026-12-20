@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tt } from '~~/modules/locales/runtime'
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 import { useUserConnections } from '~/composables/users/useUserConnections'
 import { formatDirectoryAge } from '~/lib/account/time'
@@ -14,7 +15,7 @@ const PROTOCOL_LABEL: Record<string, string> = {
   'anthropic': 'Anthropic Messages',
   'openai-chat': 'OpenAI Chat Completions',
   'openai-responses': 'OpenAI Responses',
-  'decision-model': 'Decision model',
+  'decision-model': tt('Decision model'),
   'http': 'HTTP'
 }
 
@@ -88,7 +89,7 @@ const methods = {
         />
       </div>
       <span class="text-[11.5px] text-dimmed">
-        {{ tt('{0}{1} web {2}.', [sessions.devices.length ? '' : tt('No connected devices. '), sessions.webSessions, sessions.webSessions === 1 ? 'session' : 'sessions']) }}
+        {{ tt('{0}Web sessions: {1}.', [sessions.devices.length ? '' : tt('No connected devices. '), sessions.webSessions]) }}
       </span>
     </template>
   </div>
@@ -104,7 +105,7 @@ const methods = {
     >
       <span class="truncate text-toned">{{ p.displayName || p.id }}</span>
       <span class="truncate text-dimmed">
-        {{ [PROTOCOL_LABEL[p.type] ?? p.type, p.apiKeySet ? 'key set' : 'no key', `${p.modelCount} ${p.modelCount === 1 ? 'model' : 'models'}`, p.enabled ? '' : 'off'].filter(Boolean).join(' · ') }}
+        {{ [PROTOCOL_LABEL[p.type] ?? p.type, p.apiKeySet ? tt('key set') : tt('no key'), p.modelCount === 1 ? tt('1 model') : tt('{0} models', [p.modelCount]), p.enabled ? '' : tt('off')].filter(Boolean).join(' · ') }}
       </span>
       <span class="flex-1" />
       <UiButton

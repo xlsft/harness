@@ -68,14 +68,14 @@ function pickFile(event: Event) {
         v-model="editing.title"
         :placeholder="tt('Title')"
         :aria-label="tt('Title')"
-        :readonly="!editing.editable"
+        :readonly="!editing.editable || saving"
         size="md"
       />
       <div
         v-if="editing.sourceLabel"
         class="flex flex-wrap items-center gap-2 text-[12px] text-muted"
       >
-        <span>{{ tt('From {0}', [editing.sourceLabel]) }}</span>
+        <span>{{ tt('Source: {0}', [editing.sourceLabel]) }}</span>
         <AppExternalLink
           v-if="editing.url"
           as="button"
@@ -95,6 +95,7 @@ function pickFile(event: Event) {
             <UiSelect
               :model-value="String(editing.scope)"
               :options="SCOPE_OPTIONS"
+              :disabled="saving"
               :aria-label="tt('Visible to')"
               @update:model-value="editing!.scope = Number($event)"
             />
@@ -104,6 +105,7 @@ function pickFile(event: Event) {
           {{ tt('Load from a text file') }}
           <input
             type="file"
+            :disabled="saving"
             accept=".md,.markdown,.txt,.rst,.csv,.json,.yaml,.yml,.html,text/*"
             class="sr-only"
             @change="pickFile"
@@ -119,7 +121,7 @@ function pickFile(event: Event) {
         :placeholder="tt('Text or Markdown')"
         :aria-label="tt('Content')"
         rows="14"
-        :readonly="!editing.editable"
+        :readonly="!editing.editable || saving"
         variant="code"
       />
       <div class="flex items-center gap-2">

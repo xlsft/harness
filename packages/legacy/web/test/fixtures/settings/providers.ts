@@ -6,7 +6,7 @@
 // server's.
 
 import type { ConnectRouter } from '@connectrpc/connect'
-import { ProviderService } from '~/gen/harness/llm/v1/providers_pb'
+import { ProviderService, type DeleteProviderRequest } from '~/gen/harness/llm/v1/providers_pb'
 import type {
   ClassifierOverride,
   ClassifierSettings,
@@ -471,9 +471,21 @@ export class MockProvidersApi implements ProvidersApi {
     return structuredClone(p)
   }
 
-  async remove(id: string) {
+  async remove(id: string, request?: DeleteProviderRequest) {
     const p = this.writable(id)
-    if (p.scope === 'global' && p.models.length) throw new Error(`Provider is used by model ${p.models[0]!.id}`)
+    if (p.scope === 'global' && p.models.length) {
+      const resolution = request?.resolution
+      if (!resolution?.value) throw new Error(`Provider is used by model ${p.models[0]!.id}`)
+      const confirmed = request?.confirmedModelIds ?? []
+      if (confirmed.length !== p.models.length || p.models.some(model => !confirmed.includes(model.id))) {
+        throw new Error('Provider models changed. Review the list again.')
+      }
+      if (resolution.case === 'moveModelsTo') {
+        const target = this.writable(resolution.value)
+        if (target.id === id || !target.enabled || target.scope !== 'global' || target.group !== 'llm') throw new Error('Invalid destination')
+        target.models.push(...p.models)
+      }
+    }
     this.providers = this.providers.filter(x => x.id !== id)
   }
 
@@ -557,7 +569,7 @@ export class MockProvidersApi implements ProvidersApi {
 
   async getSlots() {
     const first = this.providers.find(p => p.scope === 'global' && p.group === 'llm')?.models[0]?.id ?? ''
-    return { slots: { ...this.slots }, editable: this.admin, defaults: { main: first, small: first, plan: first, title: this.slots.small || first } }
+    return { slots: { ...this.slots }, editable: this.admin, defaults: { main: first, small: first, subagent: '', plan: first, title: this.slots.small || first } }
   }
 
   async setSlots(s: ModelSlots) {
@@ -566,7 +578,7 @@ export class MockProvidersApi implements ProvidersApi {
     for (const [name, id] of Object.entries(s)) {
       if (id && !global.has(id)) throw new Error(`Unknown model ${id} for slot ${name}`)
     }
-    this.slots = { main: s.main, small: s.small, plan: s.plan, title: s.title }
+    this.slots = { ...s }
     return { ...this.slots }
   }
 
@@ -635,8 +647,8 @@ export class MockProvidersApi implements ProvidersApi {
 export function registerProviders(router: ConnectRouter, resolve: () => MockProvidersApi) {
   router.service(ProviderService, {
     testProvider: ({ providerId }) => resolve().test(providerId),
-    async deleteProvider({ id }) {
-      await resolve().remove(id)
+    async deleteProvider(request) {
+      await resolve().remove(request.id, request)
       return {}
     },
     async removeModel({ modelId }) {

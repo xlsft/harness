@@ -2,7 +2,9 @@ import type { Transport } from '@connectrpc/connect'
 import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import type { LocalSpeechModel, SpeechSettings as SpeechSettingsPb, SttSettings, TtsSettings } from '~/gen/harness/agent/v1/speech_pb'
-import { SpeechKind, SpeechLocation, type SpeechProvider, type SpeechVoice } from '~/gen/harness/speech/v1/speech_pb'
+import { create } from '@bufbuild/protobuf'
+import { TranscribeAudioResponseSchema } from '~/gen/harness/agent/v1/speech_pb'
+import { SpeechService, SpeechKind, SpeechLocation, type SpeechProvider, type SpeechVoice } from '~/gen/harness/speech/v1/speech_pb'
 import type {
   DownloadHandle,
   LocalSpeechModelView,
@@ -110,24 +112,41 @@ async function bytesOf(audio: Blob | Uint8Array): Promise<Uint8Array> {
 export class ConnectSpeechApi implements SpeechApi {
   private client
 
-  constructor(transport: Transport) {
+  private server
+  private preferences = speechSettingsView()
+
+  constructor(transport: Transport, serverOnly = false) {
+    if (serverOnly) this.server = getServiceClient(SpeechService, transport)
     this.client = getServiceClient(AgentService, transport)
   }
 
   async listProviders(kind?: SpeechKindName) {
+    if (this.server) {
+      const result = await this.server.listProviders({ kind: speechKindPb(kind) })
+      return { providers: result.providers.map(speechProviderView), serverError: '', canManageGlobal: result.canManage }
+    }
     const res = await this.client.listSpeechProviders({ kind: speechKindPb(kind) })
     return { providers: res.providers.map(speechProviderView), serverError: res.serverError, canManageGlobal: res.canManageGlobal }
   }
 
   async listVoices(providerId: string, model = '') {
+    if (this.server) return (await this.server.listVoices({ providerId, model })).voices.map(voiceView)
     return (await this.client.listSpeechVoices({ providerId, model })).voices.map(voiceView)
   }
 
   async getSettings() {
+    if (this.server) return this.preferences
     return speechSettingsView((await this.client.getSpeechSettings({})).settings)
   }
 
   async updateSettings(patch: SpeechSettingsPatch) {
+    if (this.server) {
+      // Keep browser choices on this connection so they cannot leak into the next account.
+      const stt = patch.deviceStt ?? this.preferences.stt
+      const tts = patch.deviceTts ?? this.preferences.tts
+      this.preferences = { ...this.preferences, stt, tts, device: { stt, tts } }
+      return this.preferences
+    }
     const res = await this.client.updateSpeechSettings({
       syncedStt: patch.syncedStt,
       syncedTts: patch.syncedTts,
@@ -138,6 +157,10 @@ export class ConnectSpeechApi implements SpeechApi {
   }
 
   async transcribe(audio: Blob | Uint8Array, opts: TranscribeOptions) {
+    if (this.server) {
+      const result = await this.server.transcribe({ ...this.preferences.stt, ...opts, audio: await bytesOf(audio) })
+      return create(TranscribeAudioResponseSchema, { ...result, $typeName: undefined })
+    }
     return this.client.transcribeAudio({
       audio: await bytesOf(audio),
       mimeType: opts.mimeType,
@@ -153,14 +176,17 @@ export class ConnectSpeechApi implements SpeechApi {
       const parts: Uint8Array<ArrayBuffer>[] = []
       let mimeType = ''
       let characters = 0
-      const stream = this.client.synthesizeSpeech(
-        { text, plainText: opts.plainText ?? false, providerId: opts.providerId ?? '', model: opts.model ?? '', voice: opts.voice ?? '', speed: opts.speed ?? 0 },
-        { signal: abort.signal }
-      )
+      const choice = { ...this.preferences.tts, ...opts }
+      const stream = this.server
+        ? this.server.synthesize({ text, ...choice }, { signal: abort.signal })
+        : this.client.synthesizeSpeech(
+            { text, plainText: opts.plainText ?? false, providerId: opts.providerId ?? '', model: opts.model ?? '', voice: opts.voice ?? '', speed: opts.speed ?? 0 },
+            { signal: abort.signal }
+          )
       for await (const r of stream) {
         if (r.mimeType && !mimeType) {
           mimeType = r.mimeType
-          handlers.onStart?.({ mimeType, providerId: r.providerId, model: r.model, voice: r.voice })
+          handlers.onStart?.({ mimeType, providerId: 'providerId' in r ? r.providerId : choice.providerId, model: 'model' in r ? r.model : choice.model, voice: 'voice' in r ? r.voice : choice.voice })
         }
         if (r.audio.length) {
           const chunk = new Uint8Array(r.audio)

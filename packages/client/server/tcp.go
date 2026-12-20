@@ -136,7 +136,7 @@ var (
 	corsAllowHeaders = strings.Join([]string{
 		"Authorization", "Content-Type", "Content-Encoding", "Accept-Encoding",
 		"Connect-Protocol-Version", "Connect-Timeout-Ms", "Connect-Accept-Encoding", "Connect-Content-Encoding",
-		"Grpc-Timeout", "Grpc-Accept-Encoding", "Grpc-Encoding", "X-Grpc-Web", "X-User-Agent",
+		"Grpc-Timeout", "Grpc-Accept-Encoding", "Grpc-Encoding", "X-Grpc-Web", "X-User-Agent", "X-Harness-Theme",
 	}, ", ")
 	corsExposeHeaders = strings.Join([]string{
 		"Content-Encoding", "Connect-Content-Encoding", "Connect-Accept-Encoding",

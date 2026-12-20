@@ -42,21 +42,17 @@ const MCP = "harness.mcp.v1.McpService";
 const VCS = "harness.vcs.v1.VcsService";
 const SYNC = "harness.sync.v1.SyncService";
 const DEVICE = "harness.auth.v1.DeviceAuthService";
-const HOSTS = "harness.relay.v1.HostsService";
-const HOST_AGENT = "harness.relay.v1.HostAgentService";
-const CHAT = "harness.chat.v1.ChatService";
+const CLOUD = "harness.cloud.v1.CloudService";
 
 export const AUDITED: Record<string, Audited> = {
-  [`${HOSTS}/CreateAgentHost`]: { action: "host.create", targetType: "host", target: "name", details: ["scope", "groupId", "maxSessions", "maxSessionsPerUser", "allowedRepositories"] },
-  [`${HOSTS}/UpdateAgentHost`]: { action: "host.update", targetType: "host", target: "id", details: ["name", "draining", "maxSessions", "maxSessionsPerUser", "groupId", "allowedRepositories"] },
-  [`${HOSTS}/DeleteAgentHost`]: { action: "host.delete", targetType: "host", target: "id" },
-  [`${HOSTS}/StartHostWork`]: { action: "host.start_work", targetType: "host", target: "hostId", details: ["repositoryKey", "baseRef", "landing"] },
-  [`${HOSTS}/CancelHostWork`]: { action: "host.cancel_work", targetType: "host_work", target: "id" },
-  [`${HOSTS}/StartAttempts`]: { action: "host.start_attempts", targetType: "host", target: "hostId", details: ["count", "repositoryKey", "parallel", "budgetUsd"] },
-  [`${HOSTS}/DiscardAttempts`]: { action: "host.discard_attempts", targetType: "attempt_group", target: "groupId" },
-  [`${HOST_AGENT}/IssueMoveCredentials`]: { action: "host.move_credentials", targetType: "host_work", target: "workId" },
-  [`${HOST_AGENT}/IssueGitCredentials`]: { action: "host.git_credentials", targetType: "repository", target: "repositoryKey" },
-  [`${HOST_AGENT}/IssueWorkerToken`]: { action: "host.worker_token", targetType: "user", target: "userId" },
+  "harness.apps.v1.ChatAppService/ConnectTelegram": { action: "chat.connect" },
+  "harness.apps.v1.ChatAppService/UpdateTelegram": { action: "chat.update", target: "id" },
+  "harness.apps.v1.ChatAppService/DisconnectApp": { action: "chat.disconnect", target: "id" },
+  [`${CLOUD}/BindSession`]: { action: "cloud.session_bind", targetType: "cloud_instance", target: "instanceId", details: ["sessionId"] },
+  [`${CLOUD}/CreateInstance`]: { action: "cloud.instance_create", targetType: "cloud_instance", details: ["imageId"] },
+  [`${CLOUD}/UpdateInstance`]: { action: "cloud.instance_update", targetType: "cloud_instance", target: "instanceId" },
+  [`${CLOUD}/DeleteInstance`]: { action: "cloud.instance_delete", targetType: "cloud_instance", target: "instanceId" },
+  [`${CLOUD}/UpdateHost`]: { action: "cloud.host_update", targetType: "cloud_host", target: "hostId" },
   [`${ADMIN}/CreateUser`]: { action: "user.create", targetType: "user", target: "email", details: ["name", "username", "role", "roleId", "ldap", "generatePassword"] },
   [`${ADMIN}/ResetPassword`]: { action: "user.reset_password", targetType: "user", target: "userId", details: ["generate", "revokeSessions"] },
   [`${ADMIN}/SetRole`]: { action: "user.set_role", targetType: "user", target: "userId", details: ["role", "roleId"] },
@@ -106,22 +102,6 @@ export const AUDITED: Record<string, Audited> = {
 
   [`${POLICY}/SetManagedPolicy`]: { action: "policy.managed_update", targetType: "policy", details: ["policy"] },
 
-  [`${CHAT}/PutChatApp`]: {
-    action: "chat.app_update",
-    targetType: "chat_app",
-    target: "provider",
-    extra: (r) => ({ enabled: r.enabled, match_by_email: r.matchByEmail, delivery: r.delivery, token_changed: has(r.botToken), signing_secret_changed: has(r.signingSecret) }),
-  },
-  [`${CHAT}/PutMyChatBot`]: {
-    action: "chat.bot_update",
-    targetType: "chat_bot",
-    target: "provider",
-    extra: (r) => ({ enabled: r.enabled, delivery: r.delivery, token_changed: has(r.botToken) }),
-  },
-  [`${CHAT}/DeleteMyChatBot`]: { action: "chat.bot_delete", targetType: "chat_bot", target: "provider" },
-  [`${CHAT}/DeleteChatApp`]: { action: "chat.app_delete", targetType: "chat_app", target: "provider" },
-  [`${CHAT}/StartChatLink`]: { action: "chat.link_start", targetType: "chat_app", target: "provider" },
-  [`${CHAT}/UnlinkChatIdentity`]: { action: "chat.unlink", targetType: "chat_identity", target: "externalUserId", details: ["teamId"] },
 
   [`${MFA}/ConfirmMfaEnrollment`]: { action: "mfa.enroll_confirm" },
   [`${MFA}/DisableMfa`]: { action: "mfa.disable" },

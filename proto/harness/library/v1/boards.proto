@@ -15,8 +15,7 @@ service BoardService {
   // A board with its stages and cards.
   rpc GetBoard(GetBoardRequest) returns (GetBoardResponse);
   rpc CreateBoard(CreateBoardRequest) returns (CreateBoardResponse);
-  // Replaces the name and the stages. A stage or input that keeps its id keeps its cards and its state. A stage left out takes
-  // its cards to the first stage.
+  // Replaces the name and the stages. A stage or input that keeps its id keeps its cards and its state. Only empty stages can be removed.
   rpc UpdateBoard(UpdateBoardRequest) returns (UpdateBoardResponse);
   rpc DeleteBoard(DeleteBoardRequest) returns (DeleteBoardResponse);
 

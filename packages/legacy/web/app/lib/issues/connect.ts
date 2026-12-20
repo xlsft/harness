@@ -24,7 +24,7 @@ export class ConnectIssuesApi implements IssuesApi {
   private local
   private knowledge
 
-  constructor(transport: Transport) {
+  constructor(transport: Transport, private readonly serverOnly = false) {
     this.knowledge = getServiceClient(KnowledgeConnectionService, transport)
     this.projects = getServiceClient(ProjectService, transport)
     this.boards = getServiceClient(BoardService, transport)
@@ -78,6 +78,7 @@ export class ConnectIssuesApi implements IssuesApi {
   }
 
   private async syncDevice() {
+    if (this.serverOnly) return
     try {
       await this.local.syncLocalTrackers({})
     } catch {
@@ -148,6 +149,7 @@ export class ConnectIssuesApi implements IssuesApi {
   }
 
   async listConnections() {
+    if (this.serverOnly) return this.conns.listTrackerConnections({})
     const device = await this.local.listLocalTrackerConnections({})
     const server = await this.conns.listTrackerConnections({}).catch(() => ({ connections: [], providers: [] }))
     return { connections: [...device.connections, ...server.connections], providers: device.providers.length ? device.providers : server.providers }
@@ -185,6 +187,10 @@ export class ConnectIssuesApi implements IssuesApi {
   }
 
   async listKnowledgeConnections() {
+    if (this.serverOnly) {
+      const server = await this.knowledge.listKnowledgeConnections({})
+      return { connections: server.connections, deviceProviders: [], companyProviders: server.providers }
+    }
     const device = await this.local.listLocalKnowledgeConnections({})
     const server = await this.knowledge.listKnowledgeConnections({}).catch(() => ({ connections: [], providers: [] }))
     return { connections: [...device.connections, ...server.connections], deviceProviders: device.providers, companyProviders: server.providers }
@@ -218,6 +224,7 @@ export class ConnectIssuesApi implements IssuesApi {
   }
 
   async listFolderLinks() {
+    if (this.serverOnly) return []
     return (await this.local.listFolderProjects({})).links
   }
 }

@@ -345,3 +345,77 @@ func TestResumeKeepsHistoryAndFrozenBundle(t *testing.T) {
 		t.Fatalf("continue: id=%s msgs=%d", s3.ID, len(s3.Agent.Messages()))
 	}
 }
+
+func TestMissingWorkingFolderStopsTurnUntilInput(t *testing.T) {
+	e := setup(t, fg.Sequence(func(r *llm.Request) fg.Reply {
+		return fg.Reply{Events: fg.Message("m1", fg.ToolUse("b1", "Bash", map[string]any{"description": "wait", "command": "touch .started; sleep 30"}))}
+	}))
+	started := make(chan struct{}, 1)
+	notice := make(chan string, 1)
+	s := e.open(t, func(o *bootstrap.Options) {
+		o.PermissionMode = permissions.ModeBypassPermissions
+		o.OnEvent = func(ev agent.Event) {
+			if ev.Kind == agent.EventToolStart {
+				started <- struct{}{}
+			}
+			if ev.Kind == agent.EventNotice && ev.Notice.Kind == "working_folder_missing" {
+				notice <- ev.Notice.Text
+			}
+		}
+	})
+	results := make(chan agent.TurnResult, 3)
+	d := agent.NewDriver(t.Context(), s.Agent, func(r agent.TurnResult) { results <- r })
+	defer func() { d.Stop(); d.Wait() }()
+	d.Submit("one", prompt("work"))
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("tool did not start")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, err := os.Stat(filepath.Join(e.proj, ".started")); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("shell did not start")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	moved := filepath.Join(t.TempDir(), "moved")
+	if err := os.Rename(e.proj, moved); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case result := <-results:
+		if !result.Interrupted {
+			t.Fatalf("expected interruption: %+v", result)
+		}
+	case <-time.After(6 * time.Second):
+		t.Fatal("tool kept running")
+	}
+	d.Wait()
+	checkPairing(t, s.Agent.Messages())
+	select {
+	case message := <-notice:
+		if !strings.Contains(message, "folder disappeared") {
+			t.Fatal(message)
+		}
+	default:
+		t.Fatal("missing folder notice")
+	}
+	if err := os.Rename(moved, e.proj); err != nil {
+		t.Fatal(err)
+	}
+	s.Agent.Remind(agent.ReminderModeChanged, map[string]string{"from": "default", "to": "plan"})
+	d.Wake()
+	d.Wait()
+	if len(e.srv.Requests()) != 1 {
+		t.Fatal("unexpected autonomous request")
+	}
+	d.Submit("two", prompt("continue"))
+	d.Wait()
+	if len(e.srv.Requests()) != 2 {
+		t.Fatal("did not resume on input")
+	}
+}

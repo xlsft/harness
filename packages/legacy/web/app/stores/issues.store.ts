@@ -12,7 +12,7 @@ import type { Board, Card, CardFilterInit, Project, SavedView } from '~/lib/issu
 
 /** Owns the active issue workspace and invalidates outstanding reads on reconnect. */
 export const useIssuesStore = defineStore('issues', () => {
-  const { client } = useSessionClient()
+  const { client, session } = useSessionClient()
   const connection = useConnectionStore()
   const api = () => client().issues()
   const revisions = { projects: 0, boards: 0, board: 0, list: 0, views: 0 }
@@ -119,6 +119,7 @@ export const useIssuesStore = defineStore('issues', () => {
   }, { flush: 'sync' })
 
   return {
+    serverOnly: computed(() => session.transport?.serverOnly),
     connection: computed(() => connection.version),
     projects: projects as Readonly<typeof projects>,
     boards: boards as Readonly<typeof boards>,

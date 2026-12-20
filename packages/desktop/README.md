@@ -20,7 +20,8 @@ app is installed):
 
 | Link | Opens |
 |---|---|
-| `harness://session/<id>` | that session |
+| `harness://focus` | the current window, preserving the active view and any open dialog |
+| `harness://session/<id>?prompt=<text>` | that session with an optional unsent draft |
 | `harness://new?prompt=<text>&folder=<absolute path>` | the new-session screen, the prompt in its text box and the folder chosen |
 | `harness://settings/<section>` | a section of Settings (`about`, `models`, `sandbox`, ...) |
 

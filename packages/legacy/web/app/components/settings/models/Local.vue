@@ -118,15 +118,14 @@ function details(m: LocalModel) {
               · {{ p.error }}
             </template></span>
           </span>
-          <UiButton
+          <SettingsProviderRemove
             v-if="!p.builtin"
-            size="md"
-            tone="danger"
             :disabled="busy(p.id)"
-            @click="methods.remove(p)"
-          >
-            {{ tt('Remove') }}
-          </UiButton>
+            :target="p.name || p.baseUrl"
+            :action="tt('Remove')"
+            :warning="tt('This removes the local endpoint.')"
+            :remove="() => methods.remove(p)"
+          />
           <UiToggle
             :model-value="p.enabled"
             :label="tt('Use {0}', [p.name])"
@@ -148,15 +147,14 @@ function details(m: LocalModel) {
               <span class="truncate text-strong">{{ m.displayName || m.name }}</span>
               <span class="truncate text-[11.5px] text-muted">{{ details(m) }}</span>
             </span>
-            <UiButton
+            <SettingsProviderRemove
               v-if="p.kind === 'ollama'"
-              size="md"
-              tone="danger"
               :disabled="busy(p.id)"
-              @click="methods.deleteModel(p, m)"
-            >
-              {{ tt('Delete') }}
-            </UiButton>
+              :target="m.displayName || m.name"
+              :action="tt('Delete')"
+              :warning="tt('This removes the model from this device.')"
+              :remove="() => methods.deleteModel(p, m)"
+            />
           </li>
         </ul>
 

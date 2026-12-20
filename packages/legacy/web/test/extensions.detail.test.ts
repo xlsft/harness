@@ -19,6 +19,7 @@ import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
 
 vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: vi.fn(), revealInFolder: vi.fn() }))
 
+const toast = vi.fn()
 const connection = reactive({ version: 1 })
 const store = {
   get connected() { return connection.version !== 0 },
@@ -45,6 +46,7 @@ enableAutoUnmount(afterEach)
 beforeEach(() => {
   connection.version = 1
   for (const [name, value] of Object.entries({ tt, ref, computed, watch })) vi.stubGlobal(name, value)
+  vi.stubGlobal('useToast', () => ({ add: toast }))
   vi.stubGlobal('useExtensionsStore', () => store)
   vi.stubGlobal('usePluginPane', () => ({ refresh: vi.fn() }))
 })
@@ -59,7 +61,7 @@ function mountDetail(target: DetailTarget) {
     global: {
       mocks: { tt },
       stubs: {
-        ExtensionsSheet: { props: ['footer'], template: '<div><header><slot name="header" /></header><slot /><footer v-if="footer"><slot name="actions" /></footer></div>' },
+        ExtensionsSheet: { props: ['footer'], methods: { close() { this.$emit('close') } }, template: '<div><header><slot name="header" /></header><slot /><footer v-if="footer"><slot name="actions" /></footer></div>' },
         ExtensionsAudits: true, ExtensionsContents: true, ExtensionsMcpForm: true, AppExternalLink: true,
         ExtensionsMcpServer: { props: ['inspecting', 'inspection'], template: '<span>{{ inspecting ? "pending" : "idle" }}</span>' },
         UiCard: true,
@@ -429,6 +431,7 @@ it('keeps the current listing open when an older plugin install finishes', async
   await sheet.setProps({ target: listing() })
   delayed.resolve(pluginRow(false))
   await flushPromises()
+  expect(toast).toHaveBeenCalledWith({ title: 'Installed test', color: 'success' })
   expect(sheet.emitted('target')).toBeUndefined()
   expect(sheet.emitted('changed')).toHaveLength(1)
 })
@@ -479,4 +482,42 @@ it('keeps a builtin marketplace update disabled in the menu and absent in the sh
   expect(plugins.forMarketplace(market)).toEqual([expect.objectContaining({ key: 'update', disabled: true })])
   const sheet = mountDetail({ kind: 'marketplace', market })
   expect(sheet.find('footer').exists()).toBe(false)
+})
+
+it('reports completion without reopening the plugin when navigation happens during refresh', async () => {
+  const row = pluginRow(true)
+  const delayed = Promise.withResolvers<{ plugins: typeof row.plugin[] }>()
+  store.updatePlugin.mockResolvedValueOnce({ note: 'Updated' })
+  store.listPlugins.mockReturnValueOnce(delayed.promise)
+  const sheet = mountDetail({ kind: 'plugin', row })
+  await sheet.findAll('button').find(button => button.text() === 'Update')!.trigger('click')
+  await flushPromises()
+  await sheet.setProps({ target: listing() })
+  delayed.resolve({ plugins: [row.plugin] })
+  await flushPromises()
+  expect(sheet.emitted('target')).toBeUndefined()
+  expect(toast).toHaveBeenCalledExactlyOnceWith({ title: 'Plugin updated: test', color: 'success' })
+})
+
+it('closes a missing plugin after refresh and names it in the notification', async () => {
+  const row = pluginRow(true)
+  store.updatePlugin.mockResolvedValue({ note: 'Updated' })
+  store.listPlugins.mockResolvedValue({ plugins: [] })
+  const sheet = mountDetail({ kind: 'plugin', row })
+  await sheet.findAll('button').find(button => button.text() === 'Update')!.trigger('click')
+  await flushPromises()
+  expect(sheet.emitted('close')).toHaveLength(1)
+  expect(toast).toHaveBeenCalledExactlyOnceWith({ title: 'Plugin removed: test', color: 'info' })
+})
+
+it('hides removal for a skill without a command or installation', () => {
+  const sheet = mountDetail({ kind: 'skill', row: create(ExtensionSkillSchema, { canRemove: true }) })
+  expect(sheet.text()).not.toContain('Remove')
+})
+
+it.each(['broken', 'changed_on_disk'] as const)('marks a %s installation as an error in the detail header', (status) => {
+  const row = pluginRow(true)
+  row.plugin.status = status
+  const sheet = mountDetail({ kind: 'plugin', row })
+  expect(sheet.find('header .text-bad').exists()).toBe(true)
 })

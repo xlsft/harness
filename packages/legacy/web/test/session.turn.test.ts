@@ -18,16 +18,11 @@ function setup() {
 
 afterEach(() => vi.useRealTimers())
 
-it('retries a missing code checkpoint as conversation-only and restores its prompt', async () => {
+it.each(['offline', 'deadline exceeded', 'No file history', 'unknown checkpoint'])('never repeats a rewind automatically after %s', async (reason) => {
   const { store, transport } = setup()
-  const rewind = vi.spyOn(transport, 'rewind').mockRejectedValueOnce(new Error('No file history'))
-    .mockResolvedValueOnce({ restoredPrompt: 'Try again', filesRestored: 0 })
-  await store.rewind(ID, 'checkpoint')
-  expect(rewind.mock.calls).toEqual([
-    [ID, 'checkpoint', RewindMode.CODE_AND_CONVERSATION],
-    [ID, 'checkpoint', RewindMode.CONVERSATION]
-  ])
-  expect(store.drafts[ID]).toBe('Try again')
+  const rewind = vi.spyOn(transport, 'rewind').mockRejectedValueOnce(new Error(reason))
+  await expect(store.rewind(ID, 'checkpoint')).rejects.toThrow(reason)
+  expect(rewind.mock.calls).toEqual([[ID, 'checkpoint', RewindMode.CODE_AND_CONVERSATION]])
   store.$dispose()
 })
 
@@ -134,13 +129,12 @@ it.each(['client', 'snapshot', 'disposal', 'current'])('reports a conversation-o
   const fallback = Promise.withResolvers<never>()
   const started = Promise.withResolvers<undefined>()
   const rewind = vi.spyOn(transport, 'rewind')
-    .mockRejectedValueOnce(new Error('No file history'))
     .mockImplementationOnce(() => {
       started.resolve(undefined)
       return fallback.promise
     })
   store.drafts[ID] = 'Unsent'
-  const pending = store.rewind(ID, 'checkpoint')
+  const pending = store.rewind(ID, 'checkpoint', RewindMode.CONVERSATION)
   await started.promise
   expect(rewind).toHaveBeenLastCalledWith(ID, 'checkpoint', RewindMode.CONVERSATION)
   if (change === 'client') store.transport = new MockTransport({ tick: 0 })
@@ -149,7 +143,7 @@ it.each(['client', 'snapshot', 'disposal', 'current'])('reports a conversation-o
   fallback.reject(new Error('Checkpoint unavailable'))
   if (change === 'current') await expect(pending).rejects.toThrow('Checkpoint unavailable')
   else await expect(pending).resolves.toBeUndefined()
-  expect(rewind).toHaveBeenCalledTimes(2)
+  expect(rewind).toHaveBeenCalledOnce()
   expect(store.drafts[ID]).toBe('Unsent')
   if (change !== 'disposal') store.$dispose()
 })

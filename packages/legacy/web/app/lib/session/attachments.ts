@@ -3,6 +3,7 @@
 // since the first text block titles a new session.
 import { create } from '@bufbuild/protobuf'
 import { ContentBlockSchema, DocumentBlockSchema, ImageBlockSchema, TextBlockSchema, type ContentBlock } from '~/gen/harness/llm/v1/content_pb'
+import { fetchObject } from './objects'
 import type { Attachment } from './types'
 
 export const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024
@@ -159,6 +160,16 @@ export function blockAttachments(blocks: ContentBlock[]): Attachment[] {
     const bytes = new TextEncoder().encode(file[2]!)
     return [{ kind: 'document', name: file[1]!, mediaType: 'text/plain', size: bytes.length, url: dataUrl('text/plain', bytes) }]
   })
+}
+
+/**
+ * @param attachment Transcript upload backed by inline data or an object ticket.
+ * @returns Original bytes for replay, preview or download.
+ */
+export async function readAttachment(attachment: Attachment) {
+  if (attachment.object) return fetchObject(attachment.object)
+  if (!attachment.url?.startsWith('data:')) throw new Error('The file is unavailable')
+  return new Uint8Array(await (await fetch(attachment.url)).arrayBuffer())
 }
 
 /** Attachments that hold their bytes, as files again: a queued message taken back into the composer. */

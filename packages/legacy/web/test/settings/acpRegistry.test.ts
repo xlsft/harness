@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import SettingsProviderFilter from '~/components/settings/provider/Filter.vue'
 import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
 import { create } from '@bufbuild/protobuf'
@@ -25,9 +26,9 @@ async function mountRegistry(select = true) {
   for (const [name, value] of Object.entries({ computed, onMounted, reactive, ref, tt, useToast, useAcpStore, useSessionStore })) vi.stubGlobal(name, value)
   const wrapper = mount(Acp, {
     global: {
-      components: { SettingsProviderEntry, SettingsProviderFilter, UiInput, UiDisclosureRow },
+      components: { SettingsProviderRemove, SettingsProviderEntry, SettingsProviderFilter, UiInput, UiDisclosureRow },
       mocks: { tt },
-      stubs: { UiButton: { template: '<button><slot /></button>' }, UiMonogram: true, UiIcon: true, UiIconButton: { props: ['label'], template: '<button>{{ label }}</button>' }, UiNotice: { template: '<div role="alert"><slot /></div>' } }
+      stubs: { UiModal: { template: '<div role="dialog"><slot /></div>' }, UiButton: { template: '<button><slot /></button>' }, UiMonogram: true, UiIcon: true, UiIconButton: { props: ['label'], template: '<button>{{ label }}</button>' }, UiNotice: { template: '<div role="alert"><slot /></div>' } }
     }
   })
   await flushPromises()
@@ -68,6 +69,9 @@ it('releases failed updates and applies agent changes without reloading the regi
   expect(update).toHaveBeenCalledTimes(2)
   expect(session.acpAgents.find(item => item.id === agent.id)?.installedVersion).toBe(agent.latestVersion)
   await click('Uninstall')
+  expect(session.acpAgents.find(item => item.id === agent.id)?.installed).toBe(true)
+  await wrapper.get('[aria-label="Confirm name"]').setValue(agent.name)
+  await click('Confirm')
   expect(session.acpAgents.find(item => item.id === agent.id)?.installed).toBe(false)
   expect(refresh).not.toHaveBeenCalled()
   await click('Back')
@@ -89,6 +93,8 @@ it('serializes actions per agent until sign-in completes', async () => {
   await flushPromises()
   expect(wrapper.text()).toContain('EXAMPLE_KEY')
   await click('Uninstall')
+  await wrapper.get('[aria-label="Confirm name"]').setValue(wrapper.getComponent(SettingsProviderRemove).props('target'))
+  await click('Confirm')
   expect(uninstall).toHaveBeenCalledExactlyOnceWith('claude-acp')
   wrapper.unmount()
 })

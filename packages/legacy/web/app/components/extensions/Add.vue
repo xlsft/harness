@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { create } from '@bufbuild/protobuf'
+import { McpServerEntrySchema, McpServerSource } from '~/gen/harness/agent/v1/mcp_pb'
+import type { Server } from '~/gen/harness/mcp/v1/mcp_pb'
+import type { Document } from '~/gen/harness/sync/v1/sync_pb'
+import { useWebExtensionsStore } from '~/stores/webExtensions.store'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 // The forms behind Add, and the folder chooser on the web, where there's no system dialog.
 import { resolveInstallNotice, resolveMarketplaceNotice } from '~/lib/extensions/view'
@@ -6,16 +11,17 @@ import type { AddMode, ConnectorOption } from '~/lib/extensions/types'
 
 export type { AddMode } from '~/lib/extensions/types'
 
-const props = defineProps<{ mode: AddMode, cwd: string, trusted: boolean, folders: string[], option: ConnectorOption | null, canManageOrg: boolean }>()
+const props = defineProps<{ skill?: Document, server?: Server, serverOnly?: boolean, mode: AddMode, cwd: string, trusted: boolean, folders: string[], option: ConnectorOption | null, canManageOrg: boolean }>()
 const emit = defineEmits<{ close: [], done: [string], folder: [string] }>()
 // Closing goes through the sheet, which slides out first and then emits close.
 const sheet = ref<{ close: () => void } | null>(null)
 const closeSheet = () => sheet.value ? sheet.value.close() : emit('close')
 const store = useExtensionsStore()
 
-const name = ref('')
+const hosted = props.serverOnly ? useWebExtensionsStore() : undefined
+const name = ref(props.skill?.key ?? '')
 const description = ref('')
-const body = ref('')
+const body = ref(props.skill?.content ?? '')
 const inProject = ref(!!props.cwd && props.trusted)
 const spec = ref('')
 const source = ref('')
@@ -27,6 +33,13 @@ const area = 'min-h-24 w-full min-w-0 border border-accented bg-default px-2.5 p
 const { submit, pending, error } = useFormSubmission(async () => {
   if (!canSubmit.value) return
   if (props.mode === 'skill') {
+    if (hosted) {
+      const key = name.value.trim()
+      const content = props.skill ? body.value : ['---', 'name: ' + key, 'description: ' + JSON.stringify(description.value.trim()), '---', '', body.value.trim(), ''].join('\n')
+      await hosted.saveSkill(key, content, props.skill?.version)
+      emit('done', tt('Saved {0}.', [key]))
+      return
+    }
     const { path } = await store.createSkill({ name: name.value.trim(), description: description.value.trim(), body: body.value, cwd: inProject.value ? props.cwd : '' })
     emit('done', tt('Created {0}.', [path]))
   } else if (props.mode === 'install') {
@@ -41,7 +54,7 @@ const { submit, pending, error } = useFormSubmission(async () => {
 })
 
 const canSubmit = computed<boolean>(() => {
-  if (props.mode === 'skill') return !!name.value.trim() && !!description.value.trim()
+  if (props.mode === 'skill') return !!name.value.trim() && (!!props.skill || !!description.value.trim()) && (!hosted || !!body.value.trim())
   if (props.mode === 'install') return !!spec.value.trim()
   if (props.mode === 'marketplace') return !!source.value.trim()
   return !!path.value.trim()
@@ -51,21 +64,22 @@ const canSubmit = computed<boolean>(() => {
 <template>
   <ExtensionsSheet
     ref="sheet"
-    :label="TITLES[mode]"
+    :label="skill || server ? tt('Edit') : TITLES[mode]"
     @close="emit('close')"
   >
     <template #header>
       <h2 class="dialog-title">
-        {{ TITLES[mode] }}
+        {{ skill || server ? tt('Edit') : TITLES[mode] }}
       </h2>
     </template>
 
     <ExtensionsMcpForm
       v-if="mode === 'connector'"
-      :entry="null"
+      :entry="server ? create(McpServerEntrySchema, { server, source: McpServerSource.ACCOUNT }) : null"
       :initial="option"
+      :server-only="serverOnly"
       :can-manage-org="canManageOrg"
-      @saved="emit('done', 'Added the connector.')"
+      @saved="emit('done', tt('Saved the connector.'))"
       @cancel="closeSheet()"
     />
 
@@ -87,12 +101,16 @@ const canSubmit = computed<boolean>(() => {
           <span class="text-strong">{{ tt('Name') }}</span>
           <UiInput
             v-model="name"
+            :disabled="!!skill"
             size="regular"
             spellcheck="false"
             placeholder="tidy-imports"
           />
         </label>
-        <label class="dialog-field">
+        <label
+          v-if="!skill"
+          class="dialog-field"
+        >
           <span class="text-strong">{{ tt('What it\'s for, and when the agent should use it') }}</span>
           <UiInput
             v-model="description"
@@ -107,7 +125,7 @@ const canSubmit = computed<boolean>(() => {
           />
         </label>
         <label
-          v-if="cwd && trusted"
+          v-if="!hosted && cwd && trusted"
           class="dialog-option"
         >
           <UiToggle
@@ -116,7 +134,10 @@ const canSubmit = computed<boolean>(() => {
           />
           <span class="text-toned">{{ tt('In this project, so it travels with the repository') }}</span>
         </label>
-        <p class="m-0 text-[12px] text-muted">
+        <p
+          v-if="!hosted"
+          class="m-0 text-[12px] text-muted"
+        >
           {{ inProject ? tt('Written to {0}/.harness/skills.', [cwd]) : 'Written to your personal skills, ~/.harness/skills.' }}
         </p>
       </template>
@@ -185,7 +206,7 @@ const canSubmit = computed<boolean>(() => {
           size="md"
           :disabled="pending || !canSubmit"
         >
-          {{ mode === 'skill' ? tt('Create') : mode === 'install' ? tt('Install') : mode === 'marketplace' ? tt('Add') : tt('Open') }}
+          {{ skill ? tt('Save') : mode === 'skill' ? tt('Create') : mode === 'install' ? tt('Install') : mode === 'marketplace' ? tt('Add') : tt('Open') }}
         </UiButton>
         <UiButton
           size="md"

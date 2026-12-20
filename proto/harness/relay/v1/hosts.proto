@@ -6,6 +6,9 @@ import "harness/agent/v1/agent.proto";
 import "harness/agent/v1/auto_fix.proto";
 import "harness/llm/v1/content.proto";
 
+// Retained for v1 compatibility. The legacy service is no longer registered.
+option deprecated = true;
+
 // Always-on hosts: `harness-client daemon` on a server or in a container, taking work while nobody's machine is awake.
 // docs/design/hosts.md has the design and the isolation model.
 //

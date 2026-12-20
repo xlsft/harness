@@ -4,13 +4,15 @@ import { useAcpRegistry } from '~/composables/settings/useAcpRegistry'
 import { AcpAuthMethod_Kind, AcpAuthState, AcpModelsStatus, type AcpAgent } from '~/gen/harness/agent/v1/acp_pb'
 import { formatPercent, formatResetIn } from '~/lib/limits/format'
 
+const props = defineProps<{ agentId?: string }>()
+
 const copyText = useCopyText({ color: 'neutral' })
 const {
   filter, loading, offline, error, installed, others,
   load, install, authenticate, uninstall
 } = useAcpRegistry()
 
-const selected = ref<string>()
+const selected = ref<string | undefined>(props.agentId)
 const rows = computed(() => [...installed.value.filter(row => row.agent.name.toLowerCase().includes(filter.value.trim().toLowerCase())), ...others.value])
 const current = computed(() => rows.value.find(row => row.agent.id === selected.value))
 const icon = (a: AcpAgent) => a.iconSvg ? `url("data:image/svg+xml;utf8,${encodeURIComponent(a.iconSvg)}")` : ''
@@ -150,15 +152,14 @@ function resets(at: string) {
           >
             {{ tt('Install') }}
           </UiButton>
-          <UiButton
+          <SettingsProviderRemove
             v-else
-            size="md"
-            tone="danger"
             :disabled="busy"
-            @click="uninstall(a.id)"
-          >
-            {{ tt('Uninstall') }}
-          </UiButton>
+            :target="a.name"
+            :action="tt('Uninstall')"
+            :warning="tt('This uninstalls the agent from this device.')"
+            :remove="() => uninstall(a.id)"
+          />
         </div>
 
         <div

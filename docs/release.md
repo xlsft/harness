@@ -43,6 +43,16 @@ public (Packages → harness → Package settings) if it didn't inherit that fro
 
 ## Cutting a release
 
+Before tagging, commit `releases/<tag>.md` for the GitHub Release you intend to publish. Use the exact version,
+including the leading `v` and any RC suffix. Skip tags that have no GitHub Release. Cover changes since the
+previous published release, including work from any intervening tags.
+
+Use English headings such as `## What's new`, `## Improvements` and `## Bug fixes`. Include at least one
+top-level bullet starting with `- ` and describing a change. Preview the summary with
+`scripts/release/notes.sh changes v0.1.0`. Both the local release check and CI preflight stop if it is missing
+or has no change bullets. The updater gets this summary in `latest.json`. GitHub also gets installation and
+verification instructions and a comparison link to the previous published release when available.
+
 ```bash
 scripts/release.sh v0.1.0               # checks a clean, pushed main; prints the commands
 scripts/release.sh v0.1.0 --create-tag  # the same, and creates the local tag
@@ -74,7 +84,7 @@ not by `sort -V`, which orders a suffix after the plain version.
 
 `.github/workflows/release.yml`:
 
-1. `preflight`, which everything else waits for, refuses a bad tag, a tag not on `main`, a commit whose CI isn't green (it waits
+1. `preflight`, which everything else waits for, refuses missing or invalid release notes, a bad tag, a tag not on `main`, a commit whose CI isn't green (it waits
    up to 90 minutes for what's still running), a missing update key, or an image that sets `HARNESS_MIN_CLIENT_VERSION`.
 2. `core`, `client`, `cli`, `ui`, `proto`, `e2e`: the normal checks, as reusable workflows, whatever their path filters say.
 3. `image` (`image.yml`): builds amd64, starts it (`scripts/e2e/image-smoke.sh`), builds both architectures, pushes `X.Y.Z`
@@ -224,7 +234,17 @@ This happens once per install. Updates from inside the app don't bring it back, 
 macOS keeps Screen Recording and Accessibility grants against an app's code signature. An ad-hoc signature has no stable
 identity: its designated requirement is the hash of that exact build (`cdhash H"..."`, see `codesign -d -r- <app>`), so each
 version is a different app to macOS. After an update the old grant doesn't apply, and System Settings may still show the
-switch as on. To restore it, select the app in the list, remove it with **−**, and add it again (or switch it off and on), then
+switch as on.
+
+The in-app updater checks which permissions work before replacing the app. On the first launch of the target version,
+Harness checks again. For each lost permission it runs an app-specific `tccutil reset` and immediately asks macOS to
+prompt again. Approve the requests and restart Harness if macOS asks.
+
+On the first launch after upgrading from an older build without a snapshot, Harness checks for saved desktop window
+settings and an enabled Computer Use switch. If both are present, it requests any missing permissions once. This can
+include a permission you previously declined. Later manual replacements and package installs skip this recovery.
+
+If a switch still looks on without working, select the app in the list, remove it with **−**, and add it again, then
 restart the app. Settings → Computer use shows what the app actually has. Everything else in the app is unaffected.
 
 A Developer ID's requirement names the team and the bundle id, not the build, so grants carry over. That is the concrete
@@ -315,6 +335,15 @@ the server isn't involved, so an air-gapped server stays quiet), and gives admin
 [deploy/README.md](../deploy/README.md#upgrading) has the procedure.
 
 ## Client and server versions
+
+Add an exact version key without the leading `v` to [the server compatibility table](../packages/server/src/http/compatibility.json) before tagging, including for release candidates.
+Set `desktop` to the oldest compatible app version, or use an empty string to allow all versions.
+Run `node scripts/release/compatibility.mjs 1.0.2` with the intended version.
+The release preflight checks the entry and syntax. It does not test interoperability against older binaries.
+
+The server publishes the matching row as `minimumVersions` in `/api/health`.
+Desktop builds with this check compare the app version before device login and when reopening an account.
+Older servers without a table allow entry. Builds predating this check cannot display the upgrade prompt.
 
 `checkClientVersion` in `packages/server/src/rpc/context.ts` refuses a client older than `HARNESS_MIN_CLIENT_VERSION`, on every
 authenticated call and on sign-in. It's unset by default, so nothing is refused, and a release must not set it: `preflight` and

@@ -6,19 +6,33 @@ describe('settings navigation', () => {
     const catalog = createSettings()
     const web = catalog.allowed({ serverOnly: true, can: () => true })
     expect(web.map(item => item.key)).toEqual([
-      'account', 'usage', 'users', 'server', 'hosts', 'models', 'images', 'roles',
-      'ldap', 'sso', 'provisioning', 'audit', 'policy'
+      'appearance', 'account', 'usage', 'models', 'sessions', 'classifiers', 'styles', 'memory', 'search', 'images', 'speech', 'tts',
+      'codehosts', 'trackers', 'knowledge', 'chat-apps', 'cloud',
+      'users', 'roles', 'policy', 'audit', 'sso', 'ldap', 'provisioning', 'about'
     ])
     const limited = catalog.allowed({ serverOnly: true, can: permission => permission === 'roles.read' })
-    expect(limited.map(item => item.key)).toEqual(['account', 'usage', 'hosts', 'models', 'images', 'roles'])
+    expect(limited.map(item => item.key)).toEqual([
+      'appearance', 'account', 'usage', 'models', 'sessions', 'classifiers', 'styles', 'memory', 'search', 'images', 'speech', 'tts',
+      'codehosts', 'trackers', 'knowledge', 'cloud', 'roles', 'about'
+    ])
   })
 
   it('keeps permissions independent of the navigation group', () => {
     const catalog = createSettings()
     const entries = catalog.allowed({ can: () => true })
-    expect(entries.filter(item => item.group === 'you').map(item => item.key)).toEqual(['account', 'usage', 'users', 'server'])
-    expect(entries.filter(item => item.group === 'ai').at(-1)?.key).toBe('chat')
-    expect(catalog.allowed({ can: () => false }).filter(item => ['chat', 'users', 'server'].includes(item.key))).toEqual([])
+    expect(entries.map(item => item.group).filter((group, index) => group !== entries[index - 1]?.group)).toEqual([
+      'general', 'agent', 'integrations', 'advanced', 'server', 'product'
+    ])
+    expect(entries.map(item => item.key)).toEqual([
+      'appearance', 'account', 'usage',
+      'models', 'sessions', 'classifiers', 'styles', 'memory', 'search', 'images', 'speech', 'tts', 'computer',
+      'codehosts', 'trackers', 'knowledge', 'chat-apps', 'cloud', 'ssh',
+      'sandbox', 'hooks', 'import',
+      'users', 'roles', 'policy', 'audit', 'sso', 'ldap', 'provisioning',
+      'about'
+    ])
+    expect(entries.filter(item => ['chat', 'remote'].includes(item.key))).toEqual([])
+    expect(catalog.allowed({ can: () => false }).filter(item => ['users', 'server'].includes(item.key))).toEqual([])
   })
 
   it('keeps active managed rules visible without granting access to other admin screens', () => {

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import SettingsAddButton from '~/components/settings/AddButton.vue'
 import SettingsAddDialog from '~/components/settings/AddDialog.vue'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -26,7 +27,7 @@ async function mountGroups(api: object, permissions = false) {
     props: { users: await new MockUsersApi().list() },
     global: {
       mocks: { tt },
-      components: { SettingsAddButton, SettingsAddDialog, UiInput, UiButton, UiDisclosureRow, UiNotice, SettingsUsersQuota },
+      components: { SettingsProviderRemove, SettingsAddButton, SettingsAddDialog, UiInput, UiButton, UiDisclosureRow, UiNotice, SettingsUsersQuota },
       stubs: { UiToggle: true, UiModal: { template: '<div role="dialog"><slot /><slot name="footer" /></div>' }, UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' }, UiIcon: true, UiIconButton: true }
     }
   })
@@ -167,5 +168,26 @@ it('keeps the latest directory and unsaved budget when role refreshes overlap', 
   expect(roles.get<HTMLInputElement>('[aria-label="Daily limit of Member in USD"]').element.value).toBe('20')
   expect(budget.element.value).toBe('4')
   roles.unmount()
+  wrapper.unmount()
+})
+
+it('locks only the current membership list and keeps a dirty quota across refresh', async () => {
+  const api = new MockEnterpriseApi()
+  const request = Promise.withResolvers<GroupView>()
+  const change = vi.spyOn(api, 'setGroupMembers').mockReturnValueOnce(request.promise)
+  const wrapper = await mountGroups(api)
+  await wrapper.get('[aria-expanded=false]').trigger('click')
+  const amount = wrapper.get<HTMLInputElement>('[aria-label="Daily limit of Engineering in USD"]')
+  await amount.setValue('22')
+  const members = wrapper.findAll('input[type=checkbox]')
+  await members[0]!.trigger('change')
+  expect(members[1]!.attributes('disabled')).toBeDefined()
+  await members[1]!.trigger('change')
+  expect(change).toHaveBeenCalledOnce()
+  expect(amount.element.disabled).toBe(false)
+  request.resolve((await api.listGroups())[0]!)
+  await flushPromises()
+  expect(members[1]!.attributes('disabled')).toBeUndefined()
+  expect(amount.element.value).toBe('22')
   wrapper.unmount()
 })

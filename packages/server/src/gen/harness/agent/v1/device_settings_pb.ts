@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/agent/v1/device_settings.proto.
  */
 export const file_harness_agent_v1_device_settings: GenFile = /*@__PURE__*/
-  fileDesc("CiZoYXJuZXNzL2FnZW50L3YxL2RldmljZV9zZXR0aW5ncy5wcm90bxIQaGFybmVzcy5hZ2VudC52MSJoCg5EZXZpY2VTZXR0aW5ncxINCgV0aGVtZRgBIAEoCRIVCg1ub3RpZmljYXRpb25zGAIgASgIEhsKE2FsbG93X3JlbW90ZV9zdGFydHMYAyABKAgSEwoLaW1hZ2VfbW9kZWwYBCABKAkiGgoYR2V0RGV2aWNlU2V0dGluZ3NSZXF1ZXN0Ik8KGUdldERldmljZVNldHRpbmdzUmVzcG9uc2USMgoIc2V0dGluZ3MYASABKAsyIC5oYXJuZXNzLmFnZW50LnYxLkRldmljZVNldHRpbmdzIs0BChtVcGRhdGVEZXZpY2VTZXR0aW5nc1JlcXVlc3QSEgoFdGhlbWUYASABKAlIAIgBARIaCg1ub3RpZmljYXRpb25zGAIgASgISAGIAQESIAoTYWxsb3dfcmVtb3RlX3N0YXJ0cxgDIAEoCEgCiAEBEhgKC2ltYWdlX21vZGVsGAQgASgJSAOIAQFCCAoGX3RoZW1lQhAKDl9ub3RpZmljYXRpb25zQhYKFF9hbGxvd19yZW1vdGVfc3RhcnRzQg4KDF9pbWFnZV9tb2RlbCJSChxVcGRhdGVEZXZpY2VTZXR0aW5nc1Jlc3BvbnNlEjIKCHNldHRpbmdzGAEgASgLMiAuaGFybmVzcy5hZ2VudC52MS5EZXZpY2VTZXR0aW5ncyIXChVEZXZpY2VTZXR0aW5nc0NoYW5nZWQiOgoTU2V0S2VlcEF3YWtlUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEg8KB2VuYWJsZWQYAiABKAgiFgoUU2V0S2VlcEF3YWtlUmVzcG9uc2VC1AEKFGNvbS5oYXJuZXNzLmFnZW50LnYxQhNEZXZpY2VTZXR0aW5nc1Byb3RvUAFaRWdpdGh1Yi5jb20veGxzZnQvaGFybmVzcy9wYWNrYWdlcy9jbGllbnQvZ2VuL2hhcm5lc3MvYWdlbnQvdjE7YWdlbnR2MaICA0hBWKoCEEhhcm5lc3MuQWdlbnQuVjHKAhBIYXJuZXNzXEFnZW50XFYx4gIcSGFybmVzc1xBZ2VudFxWMVxHUEJNZXRhZGF0YeoCEkhhcm5lc3M6OkFnZW50OjpWMWIGcHJvdG8z");
+  fileDesc("CiZoYXJuZXNzL2FnZW50L3YxL2RldmljZV9zZXR0aW5ncy5wcm90bxIQaGFybmVzcy5hZ2VudC52MSJsCg5EZXZpY2VTZXR0aW5ncxINCgV0aGVtZRgBIAEoCRIVCg1ub3RpZmljYXRpb25zGAIgASgIEh8KE2FsbG93X3JlbW90ZV9zdGFydHMYAyABKAhCAhgBEhMKC2ltYWdlX21vZGVsGAQgASgJIhoKGEdldERldmljZVNldHRpbmdzUmVxdWVzdCJPChlHZXREZXZpY2VTZXR0aW5nc1Jlc3BvbnNlEjIKCHNldHRpbmdzGAEgASgLMiAuaGFybmVzcy5hZ2VudC52MS5EZXZpY2VTZXR0aW5ncyLRAQobVXBkYXRlRGV2aWNlU2V0dGluZ3NSZXF1ZXN0EhIKBXRoZW1lGAEgASgJSACIAQESGgoNbm90aWZpY2F0aW9ucxgCIAEoCEgBiAEBEiQKE2FsbG93X3JlbW90ZV9zdGFydHMYAyABKAhCAhgBSAKIAQESGAoLaW1hZ2VfbW9kZWwYBCABKAlIA4gBAUIICgZfdGhlbWVCEAoOX25vdGlmaWNhdGlvbnNCFgoUX2FsbG93X3JlbW90ZV9zdGFydHNCDgoMX2ltYWdlX21vZGVsIlIKHFVwZGF0ZURldmljZVNldHRpbmdzUmVzcG9uc2USMgoIc2V0dGluZ3MYASABKAsyIC5oYXJuZXNzLmFnZW50LnYxLkRldmljZVNldHRpbmdzIhcKFURldmljZVNldHRpbmdzQ2hhbmdlZCI6ChNTZXRLZWVwQXdha2VSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSDwoHZW5hYmxlZBgCIAEoCCIWChRTZXRLZWVwQXdha2VSZXNwb25zZULUAQoUY29tLmhhcm5lc3MuYWdlbnQudjFCE0RldmljZVNldHRpbmdzUHJvdG9QAVpFZ2l0aHViLmNvbS94bHNmdC9oYXJuZXNzL3BhY2thZ2VzL2NsaWVudC9nZW4vaGFybmVzcy9hZ2VudC92MTthZ2VudHYxogIDSEFYqgIQSGFybmVzcy5BZ2VudC5WMcoCEEhhcm5lc3NcQWdlbnRcVjHiAhxIYXJuZXNzXEFnZW50XFYxXEdQQk1ldGFkYXRh6gISSGFybmVzczo6QWdlbnQ6OlYxYgZwcm90bzM");
 
 /**
  * @generated from message harness.agent.v1.DeviceSettings
@@ -34,7 +34,8 @@ export type DeviceSettings = Message<"harness.agent.v1.DeviceSettings"> & {
    * Whether this machine takes remote starts: sessions started from the phone or a chat app through the relay, in one
    * of its recent folders (docs/design/chat.md). Off by default. Never synced: it says nothing about other machines.
    *
-   * @generated from field: bool allow_remote_starts = 3;
+   * @generated from field: bool allow_remote_starts = 3 [deprecated = true];
+   * @deprecated
    */
   allowRemoteStarts: boolean;
 
@@ -102,7 +103,8 @@ export type UpdateDeviceSettingsRequest = Message<"harness.agent.v1.UpdateDevice
   notifications?: boolean | undefined;
 
   /**
-   * @generated from field: optional bool allow_remote_starts = 3;
+   * @generated from field: optional bool allow_remote_starts = 3 [deprecated = true];
+   * @deprecated
    */
   allowRemoteStarts?: boolean | undefined;
 

@@ -63,28 +63,26 @@ type Trigger struct {
 
 // Task is a schedule as it is stored and synced.
 type Task struct {
-	ID         string  `json:"id"`
-	Name       string  `json:"name"`
-	Prompt     string  `json:"prompt"`
-	Trigger    Trigger `json:"trigger"`
-	Cwd        string  `json:"cwd,omitempty"`
-	Model      string  `json:"model,omitempty"`
-	Effort     string  `json:"effort,omitempty"`
-	Mode       string  `json:"permissionMode,omitempty"`
-	Engine     string  `json:"engine,omitempty"`
-	Worktree   bool    `json:"worktree,omitempty"`
-	CatchUp    bool    `json:"catchUp,omitempty"`
-	Paused     bool    `json:"paused,omitempty"`
-	Done       bool    `json:"done,omitempty"`
-	MaxRuns    int     `json:"maxRuns,omitempty"`
-	ExpiresAt  string  `json:"expiresAt,omitempty"`
-	SessionID  string  `json:"sessionId,omitempty"`
-	Origin     Origin  `json:"origin,omitempty"`
-	DeviceID   string  `json:"deviceId,omitempty"`
-	DeviceName string  `json:"deviceName,omitempty"`
-	// AwayHostID is the always-on host that runs this while its machine is away; RepositoryKey is what the host checks out.
-	AwayHostID    string `json:"awayHostId,omitempty"`
-	RepositoryKey string `json:"repositoryKey,omitempty"`
+	ID            string  `json:"id"`
+	Name          string  `json:"name"`
+	Prompt        string  `json:"prompt"`
+	Trigger       Trigger `json:"trigger"`
+	Cwd           string  `json:"cwd,omitempty"`
+	Model         string  `json:"model,omitempty"`
+	Effort        string  `json:"effort,omitempty"`
+	Mode          string  `json:"permissionMode,omitempty"`
+	Engine        string  `json:"engine,omitempty"`
+	Worktree      bool    `json:"worktree,omitempty"`
+	CatchUp       bool    `json:"catchUp,omitempty"`
+	ServerProblem string  `json:"serverProblem,omitempty"`
+	Paused        bool    `json:"paused,omitempty"`
+	Done          bool    `json:"done,omitempty"`
+	MaxRuns       int     `json:"maxRuns,omitempty"`
+	ExpiresAt     string  `json:"expiresAt,omitempty"`
+	SessionID     string  `json:"sessionId,omitempty"`
+	Origin        Origin  `json:"origin,omitempty"`
+	DeviceID      string  `json:"deviceId,omitempty"`
+	DeviceName    string  `json:"deviceName,omitempty"`
 	// DeviceLocal never leaves this machine.
 	DeviceLocal bool `json:"deviceLocal,omitempty"`
 	// WebhookSecretSHA256 is what the server's webhook route checks a posted secret against; the secret itself stays on

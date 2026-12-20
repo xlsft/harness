@@ -14,7 +14,7 @@ function useDeviceRequest(props: Request, actions: {
   const sessions = useSessionStore()
   const createSubmission = () => useFormSubmission(() => actions.answer(true))
   const submission = shallowRef(createSubmission())
-  const remote = computed<boolean>(() => !!sessions.sessions[props.sessionId]?.meta.remote)
+  const remote = computed(() => sessions.sessions[props.sessionId]?.meta.remote)
   watch([() => props.sessionId, () => props.item.id], () => {
     // A recycled card must not inherit a lock or error from the previous request.
     submission.value = createSubmission()
@@ -22,7 +22,7 @@ function useDeviceRequest(props: Request, actions: {
   })
 
   function respond(confirm: boolean) {
-    if (props.item.state !== 'pending' || remote.value || (confirm && !actions.canConfirm())) return
+    if (props.item.state !== 'pending' || remote.value !== false || (confirm && !actions.canConfirm())) return
     return confirm ? submission.value.submit() : submission.value.run(() => actions.answer(false))
   }
 

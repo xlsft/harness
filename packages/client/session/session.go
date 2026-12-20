@@ -190,9 +190,10 @@ type Entry struct {
 	IsSnapshotUpdate bool          `json:"isSnapshotUpdate,omitempty"`
 
 	// harness-meta fields
-	PromptBundleVersion string `json:"promptBundleVersion,omitempty"`
-	Model               string `json:"model,omitempty"`
-	ForkedFrom          string `json:"forkedFrom,omitempty"`
+	AutoCompactPct      float64 `json:"autoCompactPct,omitempty"`
+	PromptBundleVersion string  `json:"promptBundleVersion,omitempty"`
+	Model               string  `json:"model,omitempty"`
+	ForkedFrom          string  `json:"forkedFrom,omitempty"`
 	// DetachedFromParent clears an earlier forkedFrom: the session is no
 	// longer listed as a sub-session of its parent.
 	DetachedFromParent bool `json:"detachedFromParent,omitempty"`
@@ -220,9 +221,6 @@ type Entry struct {
 	// AutoContinue is the session's "continue when limits return" switch (SetAutoContinue); the last one on record
 	// wins on resume.
 	AutoContinue *bool `json:"autoContinue,omitempty"`
-	// MovedTo records that the session moved to an always-on host and is read-only here (docs/design/hosts.md,
-	// decision 24).
-	MovedTo *MovedTo `json:"movedTo,omitempty"`
 	// Attempt makes the session one attempt of a best-of-N group; AttemptCheck is a run of its test command (decision 30).
 	Attempt      *Attempt      `json:"attempt,omitempty"`
 	AttemptCheck *AttemptCheck `json:"attemptCheck,omitempty"`
@@ -319,18 +317,7 @@ func ReadRemoteControl(entries []Entry) *bool {
 	return on
 }
 
-// MovedTo is where a session went. Session names the session that moved: a fork copies the record along with the
-// transcript, and is not read-only for it.
-type MovedTo struct {
-	Session  string `json:"session"`
-	HostID   string `json:"hostId"`
-	HostName string `json:"hostName,omitempty"`
-	WorkID   string `json:"workId"`
-	Branch   string `json:"branch,omitempty"`
-	At       string `json:"at,omitempty"`
-}
-
-// Attempt is what makes a session an attempt of a best-of-N group (docs/design/hosts.md, decisions 28 to 30). Session
+// Attempt is what makes a session an attempt of a best-of-N group. Session
 // names the session it belongs to: a fork is not an attempt.
 type Attempt struct {
 	Session     string  `json:"session"`
@@ -371,18 +358,6 @@ func ReadAttempt(entries []Entry, id string) (*Attempt, *AttemptCheck) {
 		}
 	}
 	return a, c
-}
-
-// ReadMovedTo returns the record of the move of session id, nil when it did not move.
-func ReadMovedTo(entries []Entry, id string) *MovedTo {
-	var out *MovedTo
-	for i := range entries {
-		if e := &entries[i]; e.Type == TypeMeta && e.MovedTo != nil && e.MovedTo.Session == id {
-			m := *e.MovedTo
-			out = &m
-		}
-	}
-	return out
 }
 
 // ReadAutoContinue returns the last "continue when limits return" choice on record (off when none).
@@ -620,6 +595,7 @@ type Conversation struct {
 	ContextInjected     bool
 	LastUUID            string
 	PromptBundleVersion string
+	AutoCompactPct      float64
 	Model               string
 	ForkedFrom          string
 	// OutputStyle is the last recorded output style ("" when none was ever set).
@@ -793,6 +769,9 @@ func Rebuild(entries []Entry) Conversation {
 	for _, e := range entries {
 		switch e.Type {
 		case TypeMeta:
+			if e.AutoCompactPct > 0 {
+				c.AutoCompactPct = e.AutoCompactPct
+			}
 			if e.PromptBundleVersion != "" {
 				c.PromptBundleVersion = e.PromptBundleVersion
 			}

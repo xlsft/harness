@@ -2,10 +2,8 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import WebConsole from '~/components/web/Console.vue'
+import { computed, ref, watch } from 'vue'
 import { tt } from '~~/modules/locales/runtime'
-import { AGENT_URL_STORAGE_KEY } from '~~/modules/platform/endpoint'
-import { AGENT_TOKEN_STORAGE_KEY } from '~~/modules/rpc/runtime/token'
-import UiInput from '../modules/ui/components/form/input/Input.vue'
 
 const connectWeb = vi.fn()
 const load = vi.fn()
@@ -15,10 +13,11 @@ function openConsole() {
   return mount(WebConsole, {
     global: {
       mocks: { tt },
-      components: { UiInput },
       stubs: {
-        UiWordmark: true,
-        UiIcon: true,
+        WebWorkspace: { props: ['session'], template: '<main><slot />{{ session ? "Remote " + session : "Server chat" }}</main>' },
+        UiAvatar: true, UiIcon: true,
+        UiMenu: { template: '<div><slot name="trigger" /><slot /></div>' },
+        UiMenuItem: { template: '<button class="logout"><slot /></button>' },
         UiLoader: { template: '<progress />' },
         UiButton: { template: '<button><slot /></button>' },
         SettingsPage: { props: { serverOnly: Boolean }, template: '<div v-if="serverOnly">Server settings</div>' }
@@ -30,6 +29,11 @@ function openConsole() {
 enableAutoUnmount(afterEach)
 beforeEach(() => {
   window.history.replaceState({}, '', '/console')
+  vi.stubGlobal('tt', tt)
+  vi.stubGlobal('ref', ref)
+  vi.stubGlobal('computed', computed)
+  vi.stubGlobal('watch', watch)
+  vi.stubGlobal('useAccountStore', () => ({ profile: { username: 'Alice' }, load: vi.fn() }))
   vi.stubGlobal('useSessionStore', () => ({ connectWeb }))
   vi.stubGlobal('useAccess', () => ({ load }))
   vi.stubGlobal('fetch', request)
@@ -53,10 +57,12 @@ it('loads permissions on the authenticated origin before showing server settings
   expect(wrapper.text()).not.toContain('Server settings')
   permissions.resolve(undefined)
   await flushPromises()
-  expect(wrapper.text()).toContain('admin@example.org')
-  expect(wrapper.text()).toContain('Server settings')
+  expect(wrapper.text()).toContain('Alice')
+  expect(wrapper.text()).not.toContain('admin@example.org')
+  expect(wrapper.text()).toContain('Server chat')
+  expect(wrapper.find('nav').exists()).toBe(false)
   request.mockResolvedValueOnce(Response.json({ success: true }))
-  await wrapper.get('header button').trigger('click')
+  await wrapper.get('.logout').trigger('click')
   await flushPromises()
   expect(request).toHaveBeenLastCalledWith('/api/auth/sign-out', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}'
@@ -73,24 +79,25 @@ it('sends a pending verification to the sign-in page without connecting', async 
   expect(load).not.toHaveBeenCalled()
 })
 
-it('offers tab-local client setup when no session is available', async () => {
-  request.mockResolvedValueOnce(new Response(null, { status: 401 }))
+it.each([401, 200])('opens sign-in directly for a guest (%i)', async (status) => {
+  request.mockResolvedValueOnce(Response.json(null, { status }))
   const wrapper = openConsole()
   await flushPromises()
-  expect(wrapper.get('a').attributes('href')).toBe('/device?return=/')
-  expect(wrapper.text()).not.toContain('Server settings')
-  const address = wrapper.get('input:not([type=password])')
-  expect(address.element).toMatchObject({ required: true, autocomplete: 'off' })
-  expect(wrapper.get('input[type=password]').element).toMatchObject({ required: true, autocomplete: 'off' })
-  await address.setValue('http://')
-  expect(wrapper.get('code').text()).toContain('127.0.0.1:7801')
-  await address.setValue(' http://localhost:7890/ ')
-  await wrapper.get('input[type=password]').setValue(' local-token ')
-  expect(wrapper.get('code').text()).toBe(`harness-client serve --listen 127.0.0.1:7890 --cors-origin ${window.location.origin}`)
-  await wrapper.get('form').trigger('submit')
-  expect(window.sessionStorage.getItem(AGENT_URL_STORAGE_KEY)).toBe('http://localhost:7890')
-  expect(window.sessionStorage.getItem(AGENT_TOKEN_STORAGE_KEY)).toBe('local-token')
-  expect(window.location.pathname).toBe('/')
+  expect(window.location.pathname + window.location.search).toBe('/device?return=/')
+  expect(wrapper.find('form, a, button').exists()).toBe(false)
+  expect(connectWeb).not.toHaveBeenCalled()
+})
+
+it('retries a failed identity check without a redirect loop', async () => {
+  request.mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ user: { email: 'user@example.org' } }))
+  const wrapper = openConsole()
+  await flushPromises()
+  expect(window.location.pathname).toBe('/console')
+  await wrapper.get('[role="alert"] button').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('Server chat')
+  expect(wrapper.text()).not.toContain('Connect a client')
 })
 
 it('aborts a pending session read when the console closes', async () => {
@@ -104,4 +111,46 @@ it('aborts a pending session read when the console closes', async () => {
   await flushPromises()
   expect(window.location.pathname).toBe('/console')
   expect(connectWeb).not.toHaveBeenCalled()
+})
+
+it('stays on the console after HTTP and network failures and allows another sign-out attempt', async () => {
+  request.mockResolvedValueOnce(Response.json({ user: { email: 'admin@example.org' } }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(Response.json({ success: true }))
+  const wrapper = openConsole()
+  await flushPromises()
+  const button = wrapper.get('.logout')
+  for (const message of ['Could not sign out', 'offline']) {
+    await button.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain(message)
+    expect(window.location.pathname).toBe('/console')
+    expect(button.text()).toContain('Retry')
+  }
+  await button.trigger('click')
+  await flushPromises()
+  expect(window.location.pathname).toBe('/')
+})
+
+it('opens a linked remote session after authentication', async () => {
+  window.history.replaceState({}, '', '/?session=abc')
+  request.mockResolvedValueOnce(Response.json({ user: { email: 'user@example.org' } }))
+  const wrapper = openConsole()
+  await flushPromises()
+  expect(wrapper.text()).toContain('Remote abc')
+})
+
+it('keeps the linked session across the sign-in redirect in this tab', async () => {
+  window.history.replaceState({}, '', '/?session=abc')
+  request.mockResolvedValueOnce(new Response(null, { status: 401 }))
+  const guest = openConsole()
+  await flushPromises()
+  expect(window.location.pathname + window.location.search).toBe('/device?return=/')
+  guest.unmount()
+  window.history.replaceState({}, '', '/')
+  request.mockResolvedValueOnce(Response.json({ user: { email: 'user@example.org' } }))
+  const signedIn = openConsole()
+  await flushPromises()
+  expect(signedIn.text()).toContain('Remote abc')
 })

@@ -3,18 +3,30 @@
 // attachments, drop target, voice, `/` and `@` menus and the send button. What the text means is the parent's: it owns
 // the draft (text, mode, files), gets `submit` and says what the screen has. `busy` is a running turn (queue and stop),
 // `sending` a send under way; the #top, #instead (in place of the field) and #bottom slots sit in the same column.
+import Dictation from '~/components/Dictation.vue'
+import { composeArtifactDraft, resolveArtifactContext } from '~/lib/library/artifactContext'
+import { useSlots } from 'vue'
+import { composeAnnotations, resolveAnnotations } from '~/lib/session/annotations'
+import { useDraftImagesStore } from '~/stores/draftImages.store'
+import { composerFile } from '~/utils/composer'
+import { useAnnotationsStore } from '~/stores/annotations.store'
 import { useComposerDictation } from '~/composables/composer/useComposerDictation'
 import { useComposerField } from '~/composables/composer/useComposerField'
 import type { ComposerFile, ComposerMode, ComposerPreset, MenuOption } from '~/utils/composer'
 import { useFolderMention } from '~/composables/composer/useFolderMention'
 
 const props = withDefaults(defineProps<{
+  sessionId?: string
   commands: MenuOption[]
   // The rows of the @ menu for what follows the @.
   suggest: (query: string) => Promise<MenuOption[]>
   placeholder: string
   // Where "Add folder" starts and what its mentions are relative to; '' for none.
   cwd: string
+  textOnly?: boolean
+  queueable?: boolean
+  allowAttachments?: boolean
+  blocked?: boolean
   busy?: boolean
   sending?: boolean
   planMode?: boolean
@@ -27,15 +39,90 @@ const props = withDefaults(defineProps<{
   preset?: ComposerPreset
 }>(), { sendLabel: 'Send', noCommands: undefined, preset: undefined })
 const emit = defineEmits<{ submit: [], stop: [], retry: [] }>()
-const text = defineModel<string>('text', { required: true })
+const draft = defineModel<string>('text', { required: true })
 const mode = defineModel<ComposerMode>('mode', { default: 'normal' })
 const files = defineModel<ComposerFile[]>('files', { required: true })
 const suggestion = defineModel<string>('suggestion', { default: '' })
+const images = props.sessionId ? useDraftImagesStore() : undefined
+const annotations = props.sessionId ? useAnnotationsStore() : undefined
+const selection = computed<ReturnType<typeof resolveAnnotations>>(() => annotations && mode.value === 'normal'
+  ? resolveAnnotations(draft.value)
+  : { notes: [], body: draft.value })
+const context = computed<ReturnType<typeof resolveArtifactContext>>(() => (!props.textOnly || props.queueable) && mode.value === 'normal'
+  ? resolveArtifactContext(selection.value.body)
+  : { cards: [], body: selection.value.body })
+const text = computed<string>({
+  get: () => context.value.body,
+  set: (body) => { draft.value = composeAnnotations(selection.value.notes, props.textOnly && !props.queueable ? body : composeArtifactDraft(context.value.cards, body)) }
+})
+function removeContext(index: number) {
+  draft.value = composeAnnotations(selection.value.notes, composeArtifactDraft(context.value.cards.filter((_, i) => i !== index), text.value))
+  focusEnd()
+}
 const {
   input, focused, focusEnd, onInput, onKeydown, send, canSend, hasContent, dragging, previewing, attachments,
   hasText, showSuggestion, menu, menuIndex, options, pick, acceptSuggestion
-} = useComposerField(props, { text, mode, files, suggestion }, () => emit('submit'))
+} = useComposerField(props, { text, mode, files, suggestion, hasContext: () => !!context.value.cards.length || !!selection.value.notes.length }, () => emit('submit'))
 const { recording, transcribing, canRecord, elapsed, waveform, methods: voice } = useComposerDictation(text, send, props.preset?.recording)
+const slots = useSlots()
+watch([() => props.sessionId, mode, input], ([session, current, field], _, cleanup) => {
+  if (!session || !annotations || !field || current !== 'normal') return
+  cleanup(annotations.bind({
+    session,
+    read: () => selection.value.notes,
+    write: (notes) => { draft.value = composeAnnotations(notes, selection.value.body) },
+    focus: focusEnd
+  }))
+}, { flush: 'post' })
+watch([() => props.sessionId, mode, input, () => props.sending], ([session, current, field, sending], _, cleanup) => {
+  if ((props.textOnly && !props.allowAttachments) || !session || !images || !field || current !== 'normal' || sending) return
+  cleanup(images.bind(session, (file) => {
+    files.value = [...files.value, composerFile(file)]
+    focusEnd()
+  }))
+}, { flush: 'post' })
+const drop = {
+  reset() {
+    dragging.value = 0
+  },
+  leave(event: DragEvent) {
+    if (!event.relatedTarget) drop.reset()
+  },
+  handle(event: DragEvent) {
+    const data = event.dataTransfer
+    if (!data || (!data.types.includes('Files') && !data.files.length)) return
+    event.preventDefault()
+    if ((props.textOnly && !props.allowAttachments) || slots.instead || props.sending || mode.value !== 'normal' || previewing.value) {
+      data.dropEffect = 'none'
+      drop.reset()
+      return
+    }
+    if (event.type === 'drop') {
+      attachments.drop(event)
+      focusEnd()
+      return
+    }
+    data.dropEffect = 'copy'
+    dragging.value = Math.max(1, Array.from(data.items).filter(item => item.kind === 'file').length)
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('dragenter', drop.handle, true)
+  window.addEventListener('dragover', drop.handle, true)
+  window.addEventListener('drop', drop.handle, true)
+  window.addEventListener('dragleave', drop.leave, true)
+  window.addEventListener('dragend', drop.reset)
+  window.addEventListener('blur', drop.reset)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('dragenter', drop.handle, true)
+  window.removeEventListener('dragover', drop.handle, true)
+  window.removeEventListener('drop', drop.handle, true)
+  window.removeEventListener('dragleave', drop.leave, true)
+  window.removeEventListener('dragend', drop.reset)
+  window.removeEventListener('blur', drop.reset)
+})
 defineExpose({ focusEnd })
 
 // The "+" menu: attach files, mention a folder, start a slash command, or a shell command.
@@ -51,7 +138,7 @@ async function plus(action: 'files' | 'folder' | 'slash' | 'shell') {
     focusEnd()
   }
 }
-defineShortcuts({ meta_u: () => previewing.value || plus('files') })
+defineShortcuts({ meta_u: () => (props.textOnly && !props.allowAttachments) || props.sending || previewing.value || plus('files') })
 const fileInput = ref<HTMLInputElement | null>(null)
 
 const multiline = computed(() => text.value.includes('\n'))
@@ -86,11 +173,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
 </script>
 
 <template>
-  <div
-    class="flex flex-col gap-1.5"
-    @dragenter.prevent="dragging = Math.max(1, dragging)"
-    @dragover.prevent
-  >
+  <div class="flex flex-col gap-1.5">
     <slot name="top" />
 
     <!-- menus -->
@@ -114,47 +197,23 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
     <div
       v-else-if="dragging"
       class="flex min-h-[88px] flex-col items-center justify-center gap-1.5 border border-dashed border-accent bg-accent/8 text-[12.5px] text-strong"
-      @dragleave.prevent="dragging = 0"
-      @drop.prevent="attachments.drop"
     >
       <UiIcon
         name="upload"
         :size="20"
         class="text-accent"
       />
-      {{ tt('Drop {0} to attach', [dragging > 1 ? `${dragging} files` : 'files']) }}<span class="text-[11px] text-muted">{{ tt('images, PDFs and text files') }}</span>
+      {{ dragging > 1 ? tt('Drop {0} files to attach', [dragging]) : tt('Drop files to attach') }}<span class="text-[11px] text-muted">{{ tt('images, PDFs and text files') }}</span>
     </div>
 
     <!-- voice recording -->
-    <div
+    <Dictation
       v-else-if="recording"
-      class="flex min-h-11 items-center gap-2.5 border border-bad bg-surface px-2"
+      :elapsed="elapsed"
+      :waveform="waveform"
+      @cancel="voice.stop('cancel')"
+      @insert="voice.stop('insert')"
     >
-      <span class="size-2 bg-bad" /><span class="text-[12px] text-strong">{{ elapsed }}</span>
-      <div class="flex h-6 min-w-0 flex-1 items-center justify-end gap-0.5 overflow-hidden">
-        <span
-          v-for="(h, i) in waveform"
-          :key="i"
-          class="w-0.5 shrink-0 bg-bad"
-          :style="{ height: `${h}px` }"
-        />
-      </div>
-      <UiIconButton
-        icon="close"
-        :label="tt('Cancel recording')"
-        variant="outline"
-        :icon-size="13"
-        @click="voice.stop('cancel')"
-      />
-      <UiIconButton
-        icon="check"
-        :label="tt('Insert the text')"
-        :tooltip="tt('Insert the text without sending')"
-        variant="outline"
-        :icon-size="14"
-        white
-        @click="voice.stop('insert')"
-      />
       <UiIconButton
         icon="up"
         :label="tt('Send')"
@@ -162,15 +221,45 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
         variant="primary"
         @click="voice.stop('send')"
       />
-    </div>
+    </Dictation>
 
     <!-- input -->
     <div
       v-else
       class="border bg-surface"
       :class="frame"
-      @drop.prevent="attachments.drop"
     >
+      <div
+        v-if="selection.notes.length"
+        class="flex max-h-40 flex-wrap gap-2 overflow-auto p-2 pb-0"
+      >
+        <UiButton
+          v-for="(note, index) in selection.notes"
+          :key="index"
+          size="md"
+          class="min-w-0 max-w-64 shrink! items-start! bg-raised text-left focus-visible:outline-accent active:bg-hover"
+          :title="note.quote"
+          @click="annotations?.open(index, $event.currentTarget)"
+        >
+          <UiAnnotationCard
+            v-bind="note"
+            :index="index"
+            :multiple="selection.notes.length > 1"
+          />
+        </UiButton>
+      </div>
+      <div
+        v-if="context.cards.length"
+        class="grid max-h-48 grid-cols-1 gap-1.5 overflow-y-auto px-2 pt-2"
+      >
+        <ArtifactsContext
+          v-for="(card, index) in context.cards"
+          :key="index"
+          :card="card"
+          removable
+          @remove="removeContext(index)"
+        />
+      </div>
       <div
         v-if="files.length"
         class="flex flex-wrap gap-1.5 px-2 pt-2"
@@ -186,7 +275,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
         />
       </div>
       <div
-        class="flex gap-1.5 px-2"
+        class="flex gap-1 px-2"
         :class="multiline ? 'items-end py-2' : 'min-h-[42px] items-center'"
         :style="!files.length && !multiline ? { minHeight: '42px' } : undefined"
       >
@@ -211,7 +300,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
           class="border border-cyan px-[5px] text-[11px] text-cyan"
         >{{ tt('plan') }}</span>
         <UiMenu
-          v-else
+          v-else-if="!textOnly || allowAttachments"
           v-model:open="plusOpen"
           :label="tt('Add')"
           side="top"
@@ -224,6 +313,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
             />
           </template>
           <UiMenuItem
+            :disabled="sending"
             icon="attach"
             kbd="meta+u"
             @click="plus('files')"
@@ -231,19 +321,21 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
             {{ tt('Add files or photos') }}
           </UiMenuItem>
           <UiMenuItem
+            v-if="!textOnly"
             icon="folder"
             @click="plus('folder')"
           >
             {{ tt('Add folder') }}
           </UiMenuItem>
           <UiMenuItem
+            v-if="!textOnly || commands.length"
             icon="slash"
             @click="plus('slash')"
           >
             {{ tt('Slash commands') }}
           </UiMenuItem>
           <UiMenuItem
-            v-if="hasShell"
+            v-if="hasShell && !context.cards.length && !selection.notes.length"
             icon="term"
             @click="plus('shell')"
           >
@@ -257,15 +349,18 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
           class="hidden"
           @change="attachments.pick"
         >
-        <div class="relative grid max-h-[167px] min-w-0 flex-1 overflow-y-auto">
-          <!-- What the field shows when it has quotes: quote lines dimmed with a rule, under the transparent text -->
+        <div class="relative grid max-h-[167px] min-w-0 flex-1 grid-cols-1 overflow-y-auto overscroll-y-none">
+          <!-- The mirror sizes the grid row without collapsing the editor during input. -->
           <div
-            v-if="hasQuotes"
+            :class="{ invisible: !hasQuotes }"
             aria-hidden="true"
             class="pointer-events-none col-start-1 row-start-1 py-[3px] leading-[1.6] break-words whitespace-pre-wrap text-strong"
           >
+            <template v-if="!hasQuotes">
+              {{ text + '\u200b' }}
+            </template>
             <span
-              v-for="(l, i) in quoteLines"
+              v-for="(l, i) in hasQuotes ? quoteLines : []"
               :key="i"
               :class="l.quote && 'text-muted shadow-[inset_2px_0_0_var(--color-accent)]'"
             ><span
@@ -297,11 +392,12 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
             rows="1"
             :placeholder="fieldPlaceholder"
             :aria-label="tt('Message')"
-            class="col-start-1 row-start-1 min-w-0 resize-none overflow-hidden bg-transparent py-[3px] leading-[1.6] outline-none placeholder:truncate placeholder:text-muted"
+            class="col-start-1 row-start-1 min-h-0 min-w-0 resize-none self-stretch overflow-hidden bg-transparent py-[3px] leading-[1.6] outline-none placeholder:truncate placeholder:text-muted"
             :class="[hasQuotes ? 'text-transparent caret-(--color-strong) selection:bg-accent/40 selection:text-strong' : menu === 'slash' ? 'text-accent' : 'text-strong']"
+            :readonly="textOnly && sending"
             @input="onInput"
             @keydown="onKeydown"
-            @paste="attachments.paste"
+            @paste="(!textOnly || (allowAttachments && !sending)) && attachments.paste($event)"
             @focus="focused = true"
             @blur="focused = false"
           />
@@ -327,7 +423,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
             @click="voice.start"
           />
           <UiIconButton
-            v-if="!busy || hasContent"
+            v-if="!busy || ((!textOnly || queueable) && hasContent)"
             :icon="sending ? 'loading' : 'up'"
             :label="submitLabel"
             variant="primary"
@@ -340,7 +436,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
             v-if="busy"
             icon="stop"
             :label="tt('Stop')"
-            :tooltip="tt('Stop this turn. Agents keep running: stop them in the Agents pane')"
+            :tooltip="textOnly ? tt('Stop') : tt('Stop this turn. Agents keep running: stop them in the Agents pane')"
             :icon-size="13"
             white
             @click="emit('stop')"
@@ -352,6 +448,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
     <slot name="bottom" />
 
     <EnvironmentDirectoryPicker
+      v-if="!textOnly"
       v-model:open="browsingFolder"
       :start="cwd"
       @pick="mentionFolder"

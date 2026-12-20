@@ -1,3 +1,4 @@
+import { parseAmount } from '~/lib/providers/amount'
 import { computed, ref } from 'vue'
 import type { ModelPriceView, ProviderModelView } from '~/lib/providers/types'
 import type { ProviderMutations } from './useProviderCard'
@@ -23,13 +24,12 @@ export function useModelPricing(card: ProviderMutations) {
     const value = draft.value
     if (!value) return
     if (fields.every(({ key }) => !value[key].trim())) return null
-    if (!value.input.trim() || !value.output.trim()) return
-    return {
-      input: Number(value.input),
-      output: Number(value.output),
-      cacheRead: value.cacheRead.trim() ? Number(value.cacheRead) : undefined,
-      cacheWrite: value.cacheWrite.trim() ? Number(value.cacheWrite) : undefined
-    }
+    const input = parseAmount(value.input)
+    const output = parseAmount(value.output)
+    const cacheRead = parseAmount(value.cacheRead)
+    const cacheWrite = parseAmount(value.cacheWrite)
+    if (input == null || output == null || cacheRead === null || cacheWrite === null) return
+    return { input, output, cacheRead, cacheWrite }
   })
 
   const priceKey = (id: string) => `price:${id}`

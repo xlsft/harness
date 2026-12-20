@@ -454,7 +454,7 @@ func TestConnectDeploysTunnelsAndTheSameRpcsWork(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := NewManager(Options{
-		Client: r.client, Store: r.store, Version: strings.TrimSpace(string(said)), ServerURL: func() string { return url }, ServerReachable: true,
+		Client: r.client, Store: r.store, Version: hostVersion(strings.TrimSpace(string(said)), "other/amd64"), ServerURL: func() string { return url }, ServerReachable: true,
 		Binaries: func(_ context.Context, goos, goarch string) (string, func(), error) {
 			mu.Lock()
 			binaryAsked = append(binaryAsked, goos+"/"+goarch)
@@ -583,4 +583,13 @@ func waitClosed(t *testing.T, url string) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Error("the tunnel stayed open after disconnecting")
+}
+
+func TestHostVersion(t *testing.T) {
+	if got := hostVersion("harness-client/1.0.2-rc.1 (darwin; arm64)", "linux/amd64"); got != "harness-client/1.0.2-rc.1 (linux; amd64)" {
+		t.Fatal(got)
+	}
+	if got := hostVersion("custom (test)", "linux/amd64"); got != "custom (test)" {
+		t.Fatal(got)
+	}
 }

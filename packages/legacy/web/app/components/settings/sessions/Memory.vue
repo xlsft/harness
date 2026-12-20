@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { useMemorySettings } from '~/composables/settings/useMemorySettings'
 
+defineProps<{ serverOnly?: boolean }>()
 const { preference, failure, key, project, options, editor, select, edit, empty } = useMemorySettings()
 </script>
 
 <template>
   <UiSettingsSection
     :title="tt('Memory')"
-    :description="tt('Let the agent remember project decisions between sessions. Notes are private to you and sync through your account.')"
+    :description="serverOnly ? tt('Manage private notes for web chats. Enabled notes are sent to the selected model with every message.') : tt('Let the agent remember project decisions between sessions. Notes are private to you and sync through your account.')"
   >
     <UiNotice
       v-if="preference.error"
@@ -40,8 +41,13 @@ const { preference, failure, key, project, options, editor, select, edit, empty 
     </p>
     <template v-if="options.length">
       <div class="mb-3 flex items-center gap-3 text-[12.5px] text-muted">
-        <span>{{ tt('Project') }}</span>
+        <span
+          v-if="serverOnly"
+          class="flex-1"
+        >{{ tt('Web chats') }}</span>
+        <span v-else>{{ tt('Project') }}</span>
         <UiSelect
+          v-if="!serverOnly"
           :model-value="key"
           class="min-w-[260px] flex-1"
           :options="options"
@@ -61,7 +67,7 @@ const { preference, failure, key, project, options, editor, select, edit, empty 
         v-if="project && !project.files.length"
         class="m-0 text-[12.5px] text-muted"
       >
-        {{ tt('No notes for this project yet.') }}
+        {{ serverOnly ? tt('No notes yet.') : tt('No notes for this project yet.') }}
       </p>
       <div class="set-list">
         <button

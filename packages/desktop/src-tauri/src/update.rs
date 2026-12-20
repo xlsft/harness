@@ -146,17 +146,24 @@ pub async fn update_check(
 /// Downloads, verifies and installs the update the last check found. The running app keeps running from memory until
 /// update_restart.
 #[tauri::command]
-pub async fn update_install(shell: State<'_, Shell>) -> Result<(), String> {
+pub async fn update_install(_app: AppHandle, shell: State<'_, Shell>) -> Result<(), String> {
     let update = shell
         .update
         .lock()
         .unwrap()
         .clone()
         .ok_or("no update to install")?;
-    update
-        .download_and_install(|_, _| {}, || {})
+    let bytes = update
+        .download(|_, _| {}, || {})
         .await
         .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    let grants = crate::permissions::snapshot();
+    update.install(bytes).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    if let Err(e) = grants.and_then(|g| crate::permissions::save(&_app, update.version, g)) {
+        eprintln!("Could not save Computer Use permissions: {e}");
+    }
     *shell.update.lock().unwrap() = None;
     Ok(())
 }

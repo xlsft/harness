@@ -12,6 +12,7 @@ function createWindow() {
   const requests: { id: string, resolve(files: FileDiffInfo[]): void, reject(error: Error): void }[] = []
   const logs: string[] = []
   const session = createSessionStatus({
+    unavailable: 'Changes unavailable',
     status,
     readChanges: id => new Promise((resolve, reject) => requests.push({ id, resolve, reject })),
     log: line => logs.push(line)
@@ -58,19 +59,26 @@ it('keeps only the newest file list across session switches and concurrent edits
   assert.equal(status.visible, false)
 })
 
-it('logs refresh failures and keeps the count until the next successful read', async () => {
+it('replaces stale counts with an unavailable status and recovers on refresh', async () => {
   const { session, requests, status, logs } = createWindow()
   const selected = session.select('s1')
   requests[0]!.resolve([{ path: 'a' }])
   await selected
-  const failed = session.refreshChanges()
-  requests[1]!.reject(new Error('offline'))
+  const stale = session.refreshChanges()
+  const failed = session.select('s2')
+  assert.equal(session.changedFiles(), 0)
+  assert.equal(status.visible, false)
+  requests[2]!.reject(new Error('offline'))
   await failed
+  requests[1]!.reject(new Error('stale'))
+  await stale
+  assert.equal(logs.length, 1)
+  assert.equal(status.text, '$(warning) Changes unavailable')
   assert.match(logs[0]!, /offline/)
-  assert.equal(session.changedFiles(), 1)
+  assert.equal(session.changedFiles(), 0)
   assert.equal(status.visible, true)
   const retry = session.refreshChanges()
-  requests[2]!.resolve([])
+  requests[3]!.resolve([])
   await retry
   assert.equal(session.changedFiles(), 0)
   assert.equal(status.visible, false)

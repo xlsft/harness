@@ -130,23 +130,23 @@ describe("connecting a preset", () => {
     expect(r.provider!.id).toMatch(/^u-/);
   });
 
-  it("adds curated Kimi models with their context window and effort levels", async () => {
+  it("uses Kimi provider levels alongside curated context limits", async () => {
     const p = (await alice.providers.createProvider({ scope: ProviderScope.PERSONAL, presetId: "kimi-code", apiKey: USER_KEY })).provider!;
     await pointAtMock(p.id);
-    up.enqueue({ json: { data: [] } });
+    up.enqueue({ json: { data: ["k3.1-pro", "k3", "kimi-for-coding"].map(id => ({ id, reasoning: { supported_efforts: ["high", "low"], default_effort: "low" } })) } });
     await alice.providers.discoverModels({ providerId: p.id });
     const added = (await alice.providers.addModel({ providerId: p.id, upstreamModel: "k3.1-pro" })).model!;
-    expect(added).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, efforts: [Effort.LOW, Effort.HIGH, Effort.MAX], defaultEffort: Effort.HIGH });
+    expect(added).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, efforts: [Effort.LOW, Effort.HIGH], defaultEffort: Effort.LOW });
 
     const old = (await alice.providers.addModel({ providerId: p.id, upstreamModel: "k3" })).model!;
     await getDb().update(schema.model).set({ contextWindow: 128_000, maxOutputTokens: 8192, capabilities: {} }).where(eq(schema.model.id, old.id));
     const hand = (await alice.providers.addModel({ providerId: p.id, upstreamModel: "kimi-for-coding", contextWindow: 128_000n, maxOutputTokens: 8192n })).model!;
     await alice.providers.setModelEfforts({ modelId: hand.id, efforts: [Effort.MAX], defaultEffort: Effort.MAX });
 
-    up.enqueue({ json: { data: [] } });
+    up.enqueue({ json: { data: ["k3.1-pro", "k3", "kimi-for-coding"].map(id => ({ id, reasoning: { supported_efforts: ["high", "low"], default_effort: "low" } })) } });
     await alice.providers.discoverModels({ providerId: p.id });
     const models = (await alice.providers.listProviders({})).providers.find((provider) => provider.id === p.id)!.models;
-    expect(models.find((m) => m.id === old.id)).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, efforts: [Effort.LOW, Effort.HIGH, Effort.MAX], defaultEffort: Effort.HIGH });
+    expect(models.find((m) => m.id === old.id)).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, efforts: [Effort.LOW, Effort.HIGH], defaultEffort: Effort.LOW });
     expect(models.find((m) => m.id === hand.id)).toMatchObject({ contextWindow: 128_000n, maxOutputTokens: 8192n, efforts: [Effort.MAX], defaultEffort: Effort.MAX });
     expect(up.requests).toHaveLength(2);
   });
@@ -170,7 +170,7 @@ describe("connecting a preset", () => {
     up.enqueue({ json: { data: [{ id: "k3.1-pro" }] } });
     await alice.providers.discoverModels({ providerId: p.id });
     const added = (await alice.providers.addModel({ providerId: p.id, upstreamModel: "k3.1-pro" })).model!;
-    expect(added).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, defaultEffort: Effort.HIGH });
+    expect(added).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, efforts: [Effort.LOW, Effort.HIGH, Effort.MAX], defaultEffort: Effort.UNSPECIFIED });
     expect((await findModel(added.id))?.capabilities).toMatchObject({ images: true, pdf: false });
 
     up.reset();
@@ -219,7 +219,7 @@ describe("connecting a preset", () => {
     up.enqueue({ json: { data: [] } });
     await alice.providers.discoverModels({ providerId: p.id });
     const added = (await alice.providers.addModel({ providerId: p.id, upstreamModel: "kimi-k3.1-pro-highspeed" })).model!;
-    expect(added).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, efforts: [Effort.LOW, Effort.HIGH, Effort.MAX], defaultEffort: Effort.MAX });
+    expect(added).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, efforts: [], defaultEffort: Effort.UNSPECIFIED });
   });
 
   it("offers curated models when a preset has no model list", async () => {

@@ -41,7 +41,7 @@ export interface ProjectRunsApi {
   list(includeRemote: boolean): Promise<ProjectRun[]>
   get(id: string): Promise<ProjectRun>
   create(req: MessageInitShape<typeof CreateProjectRunRequestSchema>): Promise<ProjectRun>
-  control(id: string, action: ControlProjectRunRequest_Action, limits?: LimitsInit, sessionId?: string): Promise<ProjectRun>
+  control(id: string, action: ControlProjectRunRequest_Action, limits?: LimitsInit): Promise<ProjectRun>
   remove(id: string): Promise<void>
 }
 

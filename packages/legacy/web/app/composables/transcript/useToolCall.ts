@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import type { ShowTarget, ToolItem } from '~/lib/session/types'
 import { resolveBashOutput, resolveGrepOutput } from '~/utils/toolOutput'
 import { highlightCode, highlightOutput } from '~/utils/highlight'
-import { showPaneTitle, showTargetOf, terminalTargetOf } from '~/utils/show'
+import { canOpenInEditor, showPaneTitle, showTargetOf, terminalTargetOf } from '~/utils/show'
 import { mcpParts, toolTarget } from '~/utils/tools'
 import { isIde } from '~~/modules/platform/ide'
 import { useToolHeader } from './useToolHeader'
@@ -18,7 +18,7 @@ const TOOL_ROWS = new Set([
  * @param props A standalone call or the body below an expanded group row.
  * @returns The header, disclosure state, visible output and pane action.
  */
-export function useToolCall(props: { tool: ToolItem, sessionId: string, headless: boolean }) {
+export function useToolCall(props: { tool: ToolItem, sessionId: string, headless: boolean, verbose?: boolean }) {
   const header = useToolHeader(props)
   const { agent, edit, isBash } = header
   const store = useSessionStore()
@@ -29,7 +29,7 @@ export function useToolCall(props: { tool: ToolItem, sessionId: string, headless
   const toggled = ref<boolean | null>(null)
   const open = computed<boolean>({
     // Headless, the parent's row already did the opening.
-    get: () => toggled.value ?? (props.headless || t.value.name !== 'Bash' || t.value.status === 'running'),
+    get: () => toggled.value ?? (props.verbose || props.headless || t.value.name !== 'Bash' || t.value.status === 'running'),
     set: (v: boolean) => (toggled.value = v)
   })
   const mcp = computed(() => mcpParts(t.value.name))
@@ -95,6 +95,7 @@ export function useToolCall(props: { tool: ToolItem, sessionId: string, headless
   return {
     ...header, kind, open, mcp, body, hasBody, concrete, errorText, output, outputLines,
     commandLines, bashOutput, grep, webResults, webText,
-    editor, showIn, showTarget, show
+    editor: computed(() => editor && !!showTarget.value && canOpenInEditor(showTarget.value)),
+    showIn, showTarget, show
   }
 }

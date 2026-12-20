@@ -29,6 +29,8 @@ type DeviceSettings struct {
 	Notifications bool `protobuf:"varint,2,opt,name=notifications,proto3" json:"notifications,omitempty"`
 	// Whether this machine takes remote starts: sessions started from the phone or a chat app through the relay, in one
 	// of its recent folders (docs/design/chat.md). Off by default. Never synced: it says nothing about other machines.
+	//
+	// Deprecated: Marked as deprecated in harness/agent/v1/device_settings.proto.
 	AllowRemoteStarts bool `protobuf:"varint,3,opt,name=allow_remote_starts,json=allowRemoteStarts,proto3" json:"allow_remote_starts,omitempty"`
 	// The image model of the ImageGenerate tool on this device: "local:<local provider id>/<model name>", a model of an
 	// OpenAI-compatible local provider (localmodels.proto) that serves /v1/images/generations. Empty: the user's synced
@@ -82,6 +84,7 @@ func (x *DeviceSettings) GetNotifications() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in harness/agent/v1/device_settings.proto.
 func (x *DeviceSettings) GetAllowRemoteStarts() bool {
 	if x != nil {
 		return x.AllowRemoteStarts
@@ -178,10 +181,11 @@ func (x *GetDeviceSettingsResponse) GetSettings() *DeviceSettings {
 
 // An update changes only the fields it sets.
 type UpdateDeviceSettingsRequest struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	Theme             *string                `protobuf:"bytes,1,opt,name=theme,proto3,oneof" json:"theme,omitempty"`
-	Notifications     *bool                  `protobuf:"varint,2,opt,name=notifications,proto3,oneof" json:"notifications,omitempty"`
-	AllowRemoteStarts *bool                  `protobuf:"varint,3,opt,name=allow_remote_starts,json=allowRemoteStarts,proto3,oneof" json:"allow_remote_starts,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Theme         *string                `protobuf:"bytes,1,opt,name=theme,proto3,oneof" json:"theme,omitempty"`
+	Notifications *bool                  `protobuf:"varint,2,opt,name=notifications,proto3,oneof" json:"notifications,omitempty"`
+	// Deprecated: Marked as deprecated in harness/agent/v1/device_settings.proto.
+	AllowRemoteStarts *bool `protobuf:"varint,3,opt,name=allow_remote_starts,json=allowRemoteStarts,proto3,oneof" json:"allow_remote_starts,omitempty"`
 	// "" clears it. INVALID_ARGUMENT for an id that is not "local:<provider>/<model>" of an OpenAI-compatible local provider.
 	ImageModel    *string `protobuf:"bytes,4,opt,name=image_model,json=imageModel,proto3,oneof" json:"image_model,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -232,6 +236,7 @@ func (x *UpdateDeviceSettingsRequest) GetNotifications() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in harness/agent/v1/device_settings.proto.
 func (x *UpdateDeviceSettingsRequest) GetAllowRemoteStarts() bool {
 	if x != nil && x.AllowRemoteStarts != nil {
 		return *x.AllowRemoteStarts
@@ -419,20 +424,20 @@ var File_harness_agent_v1_device_settings_proto protoreflect.FileDescriptor
 
 const file_harness_agent_v1_device_settings_proto_rawDesc = "" +
 	"\n" +
-	"&harness/agent/v1/device_settings.proto\x12\x10harness.agent.v1\"\x9d\x01\n" +
+	"&harness/agent/v1/device_settings.proto\x12\x10harness.agent.v1\"\xa1\x01\n" +
 	"\x0eDeviceSettings\x12\x14\n" +
 	"\x05theme\x18\x01 \x01(\tR\x05theme\x12$\n" +
-	"\rnotifications\x18\x02 \x01(\bR\rnotifications\x12.\n" +
-	"\x13allow_remote_starts\x18\x03 \x01(\bR\x11allowRemoteStarts\x12\x1f\n" +
+	"\rnotifications\x18\x02 \x01(\bR\rnotifications\x122\n" +
+	"\x13allow_remote_starts\x18\x03 \x01(\bB\x02\x18\x01R\x11allowRemoteStarts\x12\x1f\n" +
 	"\vimage_model\x18\x04 \x01(\tR\n" +
 	"imageModel\"\x1a\n" +
 	"\x18GetDeviceSettingsRequest\"Y\n" +
 	"\x19GetDeviceSettingsResponse\x12<\n" +
-	"\bsettings\x18\x01 \x01(\v2 .harness.agent.v1.DeviceSettingsR\bsettings\"\x82\x02\n" +
+	"\bsettings\x18\x01 \x01(\v2 .harness.agent.v1.DeviceSettingsR\bsettings\"\x86\x02\n" +
 	"\x1bUpdateDeviceSettingsRequest\x12\x19\n" +
 	"\x05theme\x18\x01 \x01(\tH\x00R\x05theme\x88\x01\x01\x12)\n" +
-	"\rnotifications\x18\x02 \x01(\bH\x01R\rnotifications\x88\x01\x01\x123\n" +
-	"\x13allow_remote_starts\x18\x03 \x01(\bH\x02R\x11allowRemoteStarts\x88\x01\x01\x12$\n" +
+	"\rnotifications\x18\x02 \x01(\bH\x01R\rnotifications\x88\x01\x01\x127\n" +
+	"\x13allow_remote_starts\x18\x03 \x01(\bB\x02\x18\x01H\x02R\x11allowRemoteStarts\x88\x01\x01\x12$\n" +
 	"\vimage_model\x18\x04 \x01(\tH\x03R\n" +
 	"imageModel\x88\x01\x01B\b\n" +
 	"\x06_themeB\x10\n" +

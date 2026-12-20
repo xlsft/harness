@@ -221,9 +221,18 @@ func (c *conn) Done() <-chan struct{} { return c.closed }
 
 // Call invokes method on a session ("" for the browser target) and decodes the result into out (may be nil).
 func (c *conn) Call(ctx context.Context, session, method string, params, out any) error {
+	wait, err := c.startCall(session, method, params)
+	if err != nil {
+		return err
+	}
+	return wait(ctx, out)
+}
+
+// startCall writes synchronously so pipelined inputs retain wire order. The caller must await the reply.
+func (c *conn) startCall(session, method string, params any) (func(context.Context, any) error, error) {
 	select {
 	case <-c.closed:
-		return ErrConnClosed
+		return nil, ErrConnClosed
 	default:
 	}
 	id := c.nextID.Add(1)
@@ -231,13 +240,13 @@ func (c *conn) Call(ctx context.Context, session, method string, params, out any
 	if params != nil {
 		b, err := json.Marshal(params)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		m.Params = b
 	}
 	b, err := json.Marshal(m)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	ch := make(chan message, 1)
 	c.mu.Lock()
@@ -247,23 +256,25 @@ func (c *conn) Call(ctx context.Context, session, method string, params, out any
 		c.mu.Lock()
 		delete(c.pending, id)
 		c.mu.Unlock()
-		return fmt.Errorf("%s: %w", method, err)
+		return nil, fmt.Errorf("%s: %w", method, err)
 	}
-	select {
-	case r := <-ch:
-		if r.Error != nil {
-			return fmt.Errorf("%s: %w", method, r.Error)
-		}
-		if out != nil && len(r.Result) > 0 {
-			if err := json.Unmarshal(r.Result, out); err != nil {
-				return fmt.Errorf("%s: decoding the result: %w", method, err)
+	return func(ctx context.Context, out any) error {
+		select {
+		case r := <-ch:
+			if r.Error != nil {
+				return fmt.Errorf("%s: %w", method, r.Error)
 			}
+			if out != nil && len(r.Result) > 0 {
+				if err := json.Unmarshal(r.Result, out); err != nil {
+					return fmt.Errorf("%s: decoding the result: %w", method, err)
+				}
+			}
+			return nil
+		case <-ctx.Done():
+			c.mu.Lock()
+			delete(c.pending, id)
+			c.mu.Unlock()
+			return ctx.Err()
 		}
-		return nil
-	case <-ctx.Done():
-		c.mu.Lock()
-		delete(c.pending, id)
-		c.mu.Unlock()
-		return ctx.Err()
-	}
+	}, nil
 }

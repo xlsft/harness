@@ -41,6 +41,18 @@ it('keeps the add action outside the tablist and omits unavailable commands', as
   expect(wrapper.emitted('add')).toHaveLength(1)
 })
 
+it('aligns the narrow title row and its tab divider with the standard header height', () => {
+  const wrapper = mount(UiPanel, {
+    global,
+    props: { label: 'Side chat', controls: { close: vi.fn() } },
+    slots: { tabs: '<button role="tab">Side chat</button>' }
+  })
+  const header = wrapper.get('[data-panel-header]')
+  expect(header.classes()).toContain('h-11')
+  expect(header.get('button[role=tab]').element.parentElement?.classList).toContain('@max-xs/panel:has-[button]:border-t')
+  expect(header.get('button:not([role])').element.parentElement?.classList).toContain('@max-xs/panel:min-h-[calc(--spacing(11)-1px)]')
+})
+
 it('places toolbar controls outside the drag handle before panel content', () => {
   const wrapper = mount(UiPanel, {
     global,

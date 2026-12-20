@@ -9,7 +9,7 @@ const toast = useToast()
 const { draft, state, screen, browsing, browse, addFolder, removeFolder, envErrors, varCount, save } = useEnvironmentForm(open, () => props.session.meta, (n) => {
   toast.add({
     title: tt('Environment saved'),
-    description: n ? tt('Applied to {0} open {1} from their next step.', [n, n === 1 ? 'session' : 'sessions']) : tt('New sessions in this folder start with it.'),
+    description: n ? tt('Open sessions that will use this environment from their next step: {0}.', [n]) : tt('New sessions in this folder start with it.'),
     color: 'neutral'
   })
 })
@@ -61,7 +61,7 @@ const input = 'h-8 w-full rounded-control border border-accented bg-default px-3
         v-else-if="draft?.readOnly"
         class="m-0 py-6 text-center text-[12.5px] text-muted"
       >
-        {{ tt('This session runs on {0}; its environment is edited there.', [session.meta.deviceName || 'another computer']) }}
+        {{ tt('This session runs on {0}; its environment is edited there.', [session.meta.deviceName || tt('another computer')]) }}
       </p>
 
       <template v-else-if="draft && screen === 'main'">
@@ -144,7 +144,7 @@ const input = 'h-8 w-full rounded-control border border-accented bg-default px-3
             <span
               class="truncate text-[12px]"
               :class="envErrors.length ? 'text-bad' : 'text-muted'"
-            >{{ envErrors.length ? `${envErrors.length} ${envErrors.length === 1 ? 'problem' : 'problems'} to fix` : varCount ? `${varCount} set for this environment` : tt('None for this environment') }}</span>
+            >{{ envErrors.length ? tt('Problems to fix: {0}', [envErrors.length]) : varCount ? tt('Variables set: {0}', [varCount]) : tt('None for this environment') }}</span>
           </span>
           <UiIcon
             name="right"

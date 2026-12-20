@@ -3,6 +3,7 @@
  * quotas per user, group and role with the personal-provider rule, usage CSV, the managed policy (document contents and what
  * the server enforces itself), session-cookie access for the web console, and serving the built UI.
  */
+import { ChatAppService } from "../src/gen/harness/apps/v1/apps_pb.ts";
 import { RoleService } from "../src/gen/harness/auth/v1/roles_pb.ts";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,9 +25,8 @@ import { ProviderScope, ProviderService } from "../src/gen/harness/llm/v1/provid
 import { ProviderLimitsService } from "../src/gen/harness/llm/v1/limits_pb.ts";
 import { McpService, Transport } from "../src/gen/harness/mcp/v1/mcp_pb.ts";
 import { VcsService } from "../src/gen/harness/vcs/v1/vcs_pb.ts";
-import { ChatService } from "../src/gen/harness/chat/v1/chat_pb.ts";
+import { CloudService } from "../src/gen/harness/cloud/v1/cloud_pb.ts";
 import { SpeechService } from "../src/gen/harness/speech/v1/speech_pb.ts";
-import { HostAgentService, HostsService } from "../src/gen/harness/relay/v1/hosts_pb.ts";
 import { SyncService } from "../src/gen/harness/sync/v1/sync_pb.ts";
 import { Scope } from "../src/gen/harness/common/v1/scope_pb.ts";
 import { DocumentKind } from "../src/gen/harness/sync/v1/sync_pb.ts";
@@ -75,6 +75,20 @@ afterAll(async () => {
 });
 
 describe("server branding", () => {
+  it("publishes custom themes and defaults to members only after an authorized, valid update", async () => {
+    const theme = { id: "server-night", name: "Night", kind: "dark", tokens: { ground: "#111" } };
+    const branding = { lightTheme: "macos-light", darkTheme: theme.id, customThemes: [JSON.stringify(theme)] };
+    expect(await code(plain.directory.setServerBranding({ branding }))).toBe(Code.PermissionDenied);
+    await admin.directory.setServerBranding({ branding });
+    for (const patch of [{ lightTheme: theme.id }, { customThemes: [] }, { customThemes: ["{"] },
+      { customThemes: [JSON.stringify({ ...theme, tokens: { ground: "url(test)" } })] }]) {
+      expect(await code(admin.directory.setServerBranding({ branding: { ...branding, ...patch } }))).toBe(Code.InvalidArgument);
+    }
+    expect(await plain.directory.getServerBranding({})).toMatchObject({ branding });
+    await admin.directory.setServerBranding({ branding: {} });
+    expect((await plain.directory.getServerBranding({})).branding?.customThemes).toEqual([]);
+  });
+
   it("shares the saved identity, checks write access and supports resetting both fields", async () => {
     const logoDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
     expect(await code(plain.directory.setServerBranding({ branding: { name: "Unauthorized" } }))).toBe(Code.PermissionDenied);
@@ -236,7 +250,7 @@ describe("audit log", () => {
   });
 
   it("lists every audited method against the real services, so a rename cannot silently stop the logging", () => {
-    const services = [AdminService, AuditService, BillingService, DirectoryService, MfaService, PolicyService, SsoService, ProviderService, ProviderLimitsService, McpService, VcsService, SpeechService, SyncService, DeviceAuthService, HostsService, HostAgentService, ChatService, RoleService];
+    const services = [ChatAppService, AdminService, AuditService, BillingService, DirectoryService, MfaService, PolicyService, SsoService, ProviderService, ProviderLimitsService, McpService, VcsService, SpeechService, SyncService, DeviceAuthService, CloudService, RoleService];
     const known = new Set(services.flatMap((s) => s.methods.map((m) => `${s.typeName}/${m.name}`)));
     const missing = Object.keys(AUDITED).filter((k) => !known.has(k));
     expect(missing).toEqual([]);
@@ -544,7 +558,7 @@ describe("managed policy", () => {
 });
 
 describe("web console and the served UI", () => {
-  it("takes the session cookie from its own origin only, and only for administration", async () => {
+  it("takes the session cookie from its own origin only, and only for browser operations", async () => {
     const cookie = await signIn(ts.url, ADMIN.email, ADMIN.password);
     const call = (path: string, origin?: string) =>
       fetch(`${ts.url}${path}`, {
@@ -555,8 +569,46 @@ describe("web console and the served UI", () => {
     expect((await call("/harness.auth.v1.AdminService/ListUsers", ts.url)).status).toBe(200);
     expect((await call("/harness.auth.v1.AdminService/ListUsers", "https://evil.example")).status).toBe(401);
     expect((await call("/harness.auth.v1.AdminService/ListUsers")).status).toBe(401);
-    expect((await call("/harness.llm.v1.GatewayService/ListModels", ts.url)).status).toBe(401);
+    for (const path of ["/harness.llm.v1.GatewayService/ListModels", "/harness.relay.v1.RelayService/ListHosts", "/harness.sync.v1.SyncService/ListSessions", "/harness.library.v1.ArtifactService/ListArtifacts"]) {
+      expect((await call(path, ts.url)).status).toBe(200);
+      expect((await call(path, "https://evil.example")).status).toBe(401);
+      expect((await call(path)).status).toBe(401);
+    }
+    expect((await call("/harness.llm.v1.GatewayService/GenerateImages", ts.url)).status).toBe(401);
+    expect((await call("/harness.relay.v1.RelayService/RegisterHost", ts.url)).status).toBe(401);
+    expect((await call("/harness.relay.v1.RelayService/SetModel", ts.url)).status).toBe(401);
+    expect((await call("/harness.sync.v1.SyncService/ListChanges", ts.url)).status).toBe(403);
+    for (const method of ["DeleteSession", "UpsertSession"]) {
+      expect((await call("/harness.sync.v1.SyncService/" + method, "https://evil.example")).status).toBe(401);
+      expect((await call("/harness.sync.v1.SyncService/" + method)).status).toBe(401);
+    }
+    for (const path of ["/harness.library.v1.ArtifactService/UpdateArtifact", "/harness.library.v1.KnowledgeService/GetKnowledgeDocument", "/harness.relay.v1.RelayService/AnswerQuestion"]) {
+      expect((await call(path, "https://evil.example")).status).toBe(401);
+      expect((await call(path)).status).toBe(401);
+      expect((await call(path, ts.url)).status).not.toBe(401);
+    }
     expect((await call("/harness.sync.v1.SyncService/GetDocument", ts.url)).status).toBe(401);
+  });
+
+  it("limits browser history to owned folderless sessions and preserves text turns", async () => {
+    const cookie = await signIn(ts.url, ADMIN.email, ADMIN.password);
+    const call = (method: string, body: unknown) => fetch(ts.url + "/harness.sync.v1.SyncService/" + method, {
+      method: "POST", headers: { "content-type": "application/json", cookie, origin: ts.url }, body: JSON.stringify(body),
+    });
+    const id = crypto.randomUUID();
+    const folder = crypto.randomUUID();
+    await admin.sync.upsertSession({ session: { info: { id: folder, cwd: "/project" } } });
+    expect((await call("UpsertSession", { session: { info: { id, noFolder: true } } })).status).toBe(200);
+    expect((await call("GetSessionTranscript", { sessionId: folder })).status).toBe(403);
+    expect((await call("UpsertSession", { session: { info: { id: folder, noFolder: true } } })).status).toBe(403);
+    expect((await call("DeleteSession", { sessionId: folder })).status).toBe(404);
+    const page = await (await call("ListSessions", {})).json();
+    expect(page.sessions.map((item: { info: { id: string } }) => item.info.id)).toEqual([id]);
+    const entries = [{ type: "user", uuid: crypto.randomUUID(), entryJson: JSON.stringify({ message: { content: "Hello" } }) }];
+    expect((await call("AppendSessionEvents", { sessionId: id, entries })).status).toBe(200);
+    const transcript = await (await call("GetSessionTranscript", { sessionId: id })).json();
+    expect(JSON.parse(transcript.entries[0].entryJson).message.content).toBe("Hello");
+    expect((await call("PutDocument", { ref: { kind: DocumentKind.SETTINGS, scope: Scope.USER, key: "user" }, content: '{"hooksEnabled":true}' })).status).toBe(403);
   });
 
   it("serves the app when it is there, with its routes, and never over the APIs", async () => {
@@ -571,6 +623,9 @@ describe("web console and the served UI", () => {
     try {
       const root = await fetch(`${ts.url}/`);
       expect(root.status).toBe(200);
+      const telegram = await fetch(`${ts.url}/?miniapp=telegram`);
+      expect(telegram.headers.get("content-security-policy")).toContain("frame-ancestors https://web.telegram.org");
+      expect(telegram.headers.has("x-frame-options")).toBe(false);
       expect(root.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
       expect(await root.text()).toContain("index");
       expect(await fetch(`${ts.url}/settings`).then((r) => r.text())).toContain("app");
@@ -597,6 +652,7 @@ describe("web console and the served UI", () => {
 
   it("signing in from the web UI returns to it", async () => {
     const page = await fetch(`${ts.url}/device?return=/`).then((r) => r.text());
+    expect(page).toContain('<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">');
     expect(page).toContain('location.href = "/"');
     const cookie = await signIn(ts.url, ADMIN.email, ADMIN.password);
     const signedIn = await fetch(`${ts.url}/device?return=/`, { headers: { cookie }, redirect: "manual" });

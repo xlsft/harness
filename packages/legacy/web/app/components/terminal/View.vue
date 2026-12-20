@@ -9,7 +9,7 @@ const props = defineProps<{ info: TerminalInfo, ticket?: string, active: boolean
 const emit = defineEmits<{ exit: [code: number], state: [state: TerminalConnectionState] }>()
 
 const store = useTerminalStore()
-const screen = ref<{ write: (d: string | Uint8Array) => void, reset: () => void, focus: () => void, clear: () => void } | null>(null)
+const screen = ref<{ write: (d: string | Uint8Array) => void, reset: () => void, focus: () => void, clear: () => void, selection: () => string | undefined, paste: (text: string) => boolean } | null>(null)
 let conn: TerminalConnection | null = null
 const offs: (() => void)[] = []
 
@@ -35,7 +35,12 @@ watch(() => props.active, (v) => {
   if (v) nextTick(() => screen.value?.focus())
 }, { immediate: true })
 
-defineExpose({ clear: () => screen.value?.clear(), focus: () => screen.value?.focus() })
+defineExpose({
+  paste: (text: string) => screen.value?.paste(text),
+  selection: () => screen.value?.selection(),
+  clear: () => screen.value?.clear(),
+  focus: () => screen.value?.focus()
+})
 </script>
 
 <template>

@@ -93,3 +93,25 @@ it('keeps the new draft intact when a previous connection finishes saving', asyn
   expect(wrapper.get<HTMLInputElement>('[inputmode=decimal]').element.value).toBe('20')
   wrapper.unmount()
 })
+
+it('accepts decimal commas and clears an existing estimate on empty input', async () => {
+  const { wrapper, limitsStore: store, click, provider } = mountProviderCard(vi.fn().mockResolvedValue(limits))
+  await flushPromises()
+  await click('Balance')
+  for (const invalid of ['-1', 'Infinity', '2e8', 'word', '12,2.1', '9'.repeat(400)]) {
+    await wrapper.get('[inputmode=decimal]').setValue(invalid)
+    await wrapper.get('form').trigger('submit')
+    expect(store.setBalanceEstimate).not.toHaveBeenCalled()
+    expect(wrapper.find('[role=alert]').exists()).toBe(true)
+  }
+  store.setBalanceEstimate.mockResolvedValueOnce({ ...limits, balance: { balance: 12.5, estimated: true } })
+  await wrapper.get('[inputmode=decimal]').setValue('12,50')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(store.setBalanceEstimate).toHaveBeenCalledWith(provider.id, 12.5, undefined)
+  await click('Balance ~$12.50')
+  await wrapper.get('[inputmode=decimal]').setValue('')
+  store.setBalanceEstimate.mockResolvedValueOnce(limits)
+  await wrapper.get('form').trigger('submit')
+  expect(store.setBalanceEstimate).toHaveBeenLastCalledWith(provider.id, undefined, undefined)
+})

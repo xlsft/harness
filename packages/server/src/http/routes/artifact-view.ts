@@ -17,7 +17,7 @@ export default api(async (event) => {
       if (method === "GET" && launch) {
         const key = await exchangeArtifactLaunch(id, launch);
         const link = resolveArtifactLink(id);
-        const path = new URL(".", link).pathname;
+        const path = new URL(link).pathname;
         return new Response(null, { status: 303, headers: {
           location: link,
           "cache-control": "no-store",
@@ -27,7 +27,8 @@ export default api(async (event) => {
       }
       const p = await artifactPrincipal(event, id);
       const page = await artifactPage(p, id);
-      const response = renderArtifact(page, method);
+      const content = event.url.pathname.endsWith("/view") ? "content" : encodeURIComponent(id) + "/content";
+      const response = renderArtifact(page, method, content);
       return page.row.visibility === "public" ? artifactBrowser(event, id).attach(response) : response;
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 403 || event.req.headers.get("accept")?.includes("application/json")) throw error;

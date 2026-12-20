@@ -4,6 +4,7 @@ import { tt } from '~~/modules/locales/runtime'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import {
   TrackerAuthMethod,
+  takesSecret,
   type TrackerConnectionScope,
   type ConnectionInputInit,
   type KnowledgeCapabilities,
@@ -93,7 +94,24 @@ export function useConnectionForm(props: ConnectionFormProps, close: () => void)
     return { ...input, query: query.trim(), borrowConnectionId: borrow }
   }
 
+  const addressChanged = computed(() => !!saved && form.value.signIn.baseUrl.trim() !== saved.baseUrl.trim())
+  const credentialNotice = computed(() => {
+    if (!addressChanged.value) return
+    const { signIn, borrow } = form.value
+    if (borrow || signIn.auth === TrackerAuthMethod.OAUTH || signIn.auth === TrackerAuthMethod.VCS_CONNECTION) {
+      return tt('Create a separate connection to authorize the new address.')
+    }
+    if (takesSecret(signIn.auth) && !signIn.secret.trim()) return tt('Enter the secret again for the new address.')
+  })
+
+  watch(() => form.value.signIn.baseUrl.trim(), () => {
+    if (!saved) return
+    form.value.signIn.secret = ''
+    form.value.signIn.oauthClientSecret = ''
+  }, { flush: 'sync' })
+
   const save = useFormSubmission(async () => {
+    if (credentialNotice.value) return
     const connection = store.connection
     await write(props.scope, createInput())
     if (connection !== store.connection) return
@@ -105,14 +123,14 @@ export function useConnectionForm(props: ConnectionFormProps, close: () => void)
     note.value = message
   })
   const testing = computed<boolean>(() => checks.busy(props.provider, 'test'))
-  const canTest = computed<boolean>(() => !save.pending.value && !testing.value && (!!form.value.borrow || form.value.signIn.auth !== TrackerAuthMethod.OAUTH))
+  const canTest = computed<boolean>(() => !credentialNotice.value && !save.pending.value && !testing.value && (!!form.value.borrow || form.value.signIn.auth !== TrackerAuthMethod.OAUTH))
 
   function test() {
     if (!canTest.value) return
     note.value = undefined
     return checks.run(props.provider, async (signal) => {
       const { id, secret } = form.value.signIn
-      const target = id && !secret ? { id } : { draft: createInput() }
+      const target = id && !secret && !addressChanged.value && !form.value.borrow ? { id } : { draft: createInput() }
       const result = await check(props.scope, target)
       if (!signal.aborted) note.value = result.ok ? tt('Signed in as {0}', [result.displayName || result.login]) : result.error
     }, 'test')
@@ -131,5 +149,5 @@ export function useConnectionForm(props: ConnectionFormProps, close: () => void)
     note.value = undefined
   }, { deep: true, flush: 'sync' })
 
-  return { form, knowledge, lenders, spec, save, note, testing, canTest, test }
+  return { form, credentialNotice, addressChanged, knowledge, lenders, spec, save, note, testing, canTest, test }
 }

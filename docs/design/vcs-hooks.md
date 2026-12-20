@@ -27,7 +27,6 @@ When a `WorktreeCreate` hook runs for the session, it makes every isolated copy:
 - **`EnterWorktree`**. `name` and `base_ref` as above; `pull_request` is refused the same way.
 - **Agents with `isolation: worktree`** (`worktree_kind: agent`, `name: agent-<id>`, `agent_id`).
 
-Best-of-N does not exist in the client yet; when it does, it should go through the same `vcshooks.Hooks.Create`.
 
 `WorktreeRemove` takes the copy away where git would remove a worktree: `ExitWorktree` with `remove`, a session or agent that failed to start (with `force`), and an isolated agent's copy when the session closes and `VcsStatus` reports it has no changes (without `force`; without `VcsStatus` the copy stays, since nothing can tell). Without a `WorktreeRemove` hook a copy stays where it is, and the tool says so.
 

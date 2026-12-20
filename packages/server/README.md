@@ -68,6 +68,7 @@ See [`.env.example`](.env.example). The important ones:
 | `HARNESS_OBJECTS_MAX_FILE_BYTES`, `HARNESS_OBJECTS_QUOTA_BYTES`, `HARNESS_OBJECTS_SWEEP_MS` | 1 GiB, 10 GiB, 6 hours | Largest file, per-user quota (negative: unlimited; per user or role: `objects_bytes` in `/api/admin/quotas`), how often orphans are removed (`0`: never) |
 | `HARNESS_PROMPTS_DIR` | `./prompts` | Prompt files (see [`prompts/README.md`](prompts/README.md)) |
 | `HARNESS_WEB_DIR` | unset | The built web UI, served at `/` |
+| `HARNESS_HOSTED_CLIENT` | unset outside Docker | Absolute path to the matching harness-client binary for browser chat. The server image sets this to `/usr/local/bin/harness-client`. |
 | `HARNESS_AUDIT_WEBHOOK_URL`, `HARNESS_AUDIT_WEBHOOK_SECRET`, `HARNESS_AUDIT_SYSLOG_URL`, `HARNESS_AUDIT_RETENTION_DAYS` | unset | Forward the audit log to a SIEM, and how long to keep it; see [`deploy/README.md`](../../deploy/README.md#audit-log-and-telemetry) |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` and the other `OTEL_*` | unset: off | Metrics and traces over OTLP/HTTP; same place |
 | `HARNESS_DEVICE_RATE_LIMIT_PER_MIN` | `30` | Per-IP token bucket (burst and refill per minute) for `StartDeviceAuth`, `PollDeviceAuth`, `RefreshAccessToken`, each limited separately; `0` disables |
@@ -100,7 +101,20 @@ See [`.env.example`](.env.example). The important ones:
 | `harness.mcp.v1.McpService` | Registry (`List/Get/Create/Update/DeleteServer`), OAuth (`StartOAuth`, `GetOAuthFlow`, `GetAuthStatus`, `RevokeAuth`), devices (`ReportDeviceStatus`, `ListDeviceStatus`, `IssueStdioLaunch`), proxy (`ListTools`, `ListPrompts`, `ListResources`, `CallTool` (server streaming), `GetPrompt`, `ReadResource`), `GetToolCatalog` (see MCP), `RespondToElicitation`, `GetServerInfo`, `ListAudit` (admins) |
 | `harness.vcs.v1.VcsService` | Connections (admin: `ListConnections`, `GetGitHubAppManifest`, `CompleteGitHubAppManifest`, `PutConnection`, `DeleteConnection`), user auth (`StartUserAuth`, `GetUserAuthStatus`, `RevokeUserAuth`), PRs / CI (`ListRepositories`, `List/Get/Create/MergePullRequest`, `SetAutoMerge`, `ListReviewComments`, `PostComment`, `ListChecks`, `GetCheckLog`), sessions (`LinkSession`, `SetAutoFix`), `WatchEvents` (server streaming), device providers (`ReportDeviceProviders`, `ReportDeviceSnapshot`) (see Code hosts) |
 
-Mounted at `/<package>.<Service>/<Method>`. Authenticated calls use `Authorization: Bearer hat_…`. The web console also reaches the administration services with its session cookie, from its own origin only (`src/rpc/context.ts`). SCIM 2.0 is plain HTTP under `/scim/v2`, identity provider sign-in under `/api/sso/:id`.
+Mounted at `/<package>.<Service>/<Method>`. Authenticated calls use `Authorization: Bearer hat_…`. The web client uses a same-origin session cookie for the operations listed in `src/rpc/context.ts`. SCIM 2.0 is plain HTTP under `/scim/v2`, identity provider sign-in under `/api/sso/:id`.
+
+### Browser chat
+
+With `HARNESS_HOSTED_CLIENT` set, a browser chat turn starts `harness-client hosted` in a temporary directory. The child receives a turn credential over stdin and calls the same core process at `127.0.0.1:$PORT` (default 3000). Keep that listener reachable inside the container. The credential expires when the turn ends. Limits are two concurrent turns per account, sixteen per process and ten minutes per turn.
+
+The child runs as the core OS user. Its tool registry permits web search and read access to knowledge, issues and artifact listings. Keep shell commands, filesystem tools, hooks and local plugin execution disabled here. Use a connected machine for device operations. Without the binary configured, chat uses the model gateway directly.
+
+### Scheduled tasks
+
+The server image includes the runner. Set `HARNESS_HOSTED_CLIENT` to the bundled binary when running outside Docker. The server checks synced schedules every ten seconds and claims each run in the owner’s versioned history. Timers, manual requests and webhooks use the same read-only tools as browser chat. The server saves the result in a folderless session. Closing the desktop app does not stop a synced task.
+
+Update all desktop clients when upgrading the server. Older clients can still fire offline copies. Device-only tasks, session loops, wakeups, file watchers and tasks requiring a folder, worktree or local engine cannot run on the server. They stay paused with their settings intact. Tasks stored only on a device remain there. Without the runner, scheduled tasks wait for the server.
+
 Errors carry a `harness.common.v1.ErrorInfo` detail.
 
 **Transport.** The main HTTP port (Nitro) serves the **Connect** and **gRPC-Web** protocols (HTTP/1.1, or HTTP/2

@@ -73,10 +73,6 @@ type scheduleHost struct {
 	prefAt    time.Time
 	prefValue bool
 
-	// machines is the last look at the user's machines, on an always-on host (schedules_host.go); machinesAt is when.
-	machines   machineSeen
-	machinesAt time.Time
-
 	stop func()
 	done chan struct{}
 }
@@ -100,13 +96,32 @@ func (s *Server) now() time.Time {
 	return time.Now()
 }
 
-// scheduler returns the host, created once. It runs nothing until serveHandler starts it.
+// Only schedule operations need to wait for remote changes such as deletions.
 func (s *Server) scheduler() *scheduleHost {
+	if s.ScheduleSync != nil {
+		s.ScheduleSync.WaitInitial(s.ctx)
+	}
+	return s.scheduleHost()
+}
+
+func (s *Server) scheduleHost() *scheduleHost {
 	s.schedOnce.Do(func() {
 		host, _ := os.Hostname()
 		h := &scheduleHost{s: s, store: schedule.Open(filepath.Join(config.Home(), "schedules")), active: map[string]*activeRun{}}
 		h.done = make(chan struct{})
-		h.runner = &schedule.Runner{Store: h.store, DeviceID: s.DeviceID, DeviceName: host, Start: h.start, Enabled: h.enabled, Every: s.ScheduleEvery, FilePoll: s.ScheduleFilePoll, Logger: s.log(), Clock: s.now, OnTick: h.onTick, Adopt: h.adopts, Claim: h.claimRun}
+		h.runner = &schedule.Runner{ServerSchedules: s.ServerSchedules, Store: h.store, DeviceID: s.DeviceID, DeviceName: host, Start: h.start, Enabled: h.enabled, Every: s.ScheduleEvery, FilePoll: s.ScheduleFilePoll, Logger: s.log(), Clock: s.now, OnTick: h.onTick}
+		if s.ServerSchedules {
+			if err := h.store.Update(func(st *schedule.State) error {
+				for _, rec := range st.Records {
+					if rec.Task.DeviceLocal {
+						rec.Task.Paused = true
+					}
+				}
+				return nil
+			}); err != nil {
+				s.log().Warn("schedules: pausing device-only tasks", "err", err)
+			}
+		}
 		s.sched.Store(h)
 	})
 	return s.sched.Load()
@@ -115,7 +130,7 @@ func (s *Server) scheduler() *scheduleHost {
 // startScheduler runs the host until the server stops.
 func (s *Server) startScheduler() {
 	s.schedStart.Do(func() {
-		h := s.scheduler()
+		h := s.scheduleHost()
 		ctx, cancel := context.WithCancel(s.ctx)
 		h.mu.Lock()
 		h.stop = cancel
@@ -129,6 +144,12 @@ func (s *Server) startScheduler() {
 		}
 		go func() {
 			defer close(h.done)
+			if s.ScheduleSync != nil {
+				s.ScheduleSync.WaitInitial(ctx)
+				if ctx.Err() != nil {
+					return
+				}
+			}
 			h.runner.Run(ctx)
 		}()
 	})
@@ -179,7 +200,7 @@ func (h *scheduleHost) forgetPreference() {
 }
 
 func (h *scheduleHost) onTick(now time.Time) {
-	if !h.staleSettled && h.runner.Holding() {
+	if !h.s.ServerSchedules && !h.staleSettled && h.runner.Holding() {
 		h.staleSettled = true
 		h.mu.Lock()
 		mine := make(map[string]bool, len(h.active))
@@ -193,10 +214,6 @@ func (h *scheduleHost) onTick(now time.Time) {
 	}
 	h.sweep(now)
 	h.syncDocs(now)
-	if h.s.HostMode != nil && now.Sub(h.machinesAt) >= scheduleMachinesEvery {
-		h.machinesAt = now
-		go h.refreshMachines(h.s.ctx)
-	}
 }
 
 // ---- runs ----
@@ -238,14 +255,6 @@ func (h *scheduleHost) execute(f schedule.Fire) {
 		return
 	}
 	s := h.s
-	tracked, cwd, err := h.hostCheckout(f.Task)
-	if err != nil {
-		h.fail(f, err.Error())
-		return
-	}
-	if tracked != nil {
-		f.Task.Cwd, f.Task.Worktree = cwd, false
-	}
 	if f.Task.Cwd != "" {
 		if _, err := os.Stat(f.Task.Cwd); err != nil {
 			h.fail(f, "The folder isn't there: "+f.Task.Cwd)
@@ -261,16 +270,13 @@ func (h *scheduleHost) execute(f schedule.Fire) {
 	if f.Task.Worktree {
 		req.Worktree = &agentv1.WorktreeOptions{}
 	}
-	router := acpRouted{routed{s}}
+	router := s.sessionRoutes()
 	res, err := router.CreateSession(ctx, connect.NewRequest(req))
 	if err != nil {
 		h.fail(f, connectMessage(err))
 		return
 	}
 	id := res.Msg.GetSession().GetId()
-	if tracked != nil {
-		tracked(s.ctx, id)
-	}
 	title := "Scheduled: " + scheduleLabel(f.Task)
 	if _, err := router.UpdateSession(ctx, connect.NewRequest(&agentv1.UpdateSessionRequest{SessionId: id, Title: &title})); err != nil {
 		s.log().Debug("schedules: naming the session failed", "err", err)
@@ -514,7 +520,9 @@ func (h *scheduleHost) syncDocs(now time.Time) {
 		return
 	}
 	h.pushAfter = time.Time{}
-	h.runTriggers(ctx, sc, now)
+	if !h.s.ServerSchedules {
+		h.runTriggers(ctx, sc, now)
+	}
 }
 
 // applyFeed takes what the feed says into the store.
@@ -533,7 +541,6 @@ func (h *scheduleHost) applyFeed(cache *syncclient.Cache, now time.Time) {
 			t.DeviceLocal = false
 			seen[t.ID] = true
 			rec := st.Records[t.ID]
-			defer h.allowOnHost(st, t.ID)
 			switch {
 			case rec == nil:
 				st.Records[t.ID] = &schedule.Record{Task: t, DocID: d.GetId(), DocVersion: d.GetVersion()}
@@ -559,10 +566,6 @@ func (h *scheduleHost) applyFeed(cache *syncclient.Cache, now time.Time) {
 			rec.HistoryDocID, rec.HistoryVersion = d.GetId(), d.GetVersion()
 			var hd scheduleHistoryDoc
 			if h.runner.Mine(rec.Task) {
-				// Ours: this machine knows better, except of what its away host ran meanwhile.
-				if rec.Task.AwayHostID != "" && json.Unmarshal([]byte(d.GetContent()), &hd) == nil {
-					rec.MergeHistory(hd.Runs)
-				}
 				continue
 			}
 			if json.Unmarshal([]byte(d.GetContent()), &hd) == nil {
@@ -762,15 +765,26 @@ func (h *scheduleHost) toProto(rec *schedule.Record) *agentv1.Schedule {
 	mine := h.runner.Mine(t)
 	out := &agentv1.Schedule{
 		Id: t.ID, Name: t.Name, Prompt: t.Prompt, Cwd: t.Cwd, Model: t.Model, Effort: t.Effort, PermissionMode: t.Mode, Engine: t.Engine, Worktree: t.Worktree, CatchUp: t.CatchUp, Paused: t.Paused,
-		MaxRuns: int32(t.MaxRuns), ExpiresAt: t.ExpiresAt, SessionId: t.SessionID, DeviceId: t.DeviceID, DeviceName: t.DeviceName, DeviceLocal: t.DeviceLocal, AwayHostId: t.AwayHostID, RepositoryKey: t.RepositoryKey,
+		MaxRuns: int32(t.MaxRuns), ExpiresAt: t.ExpiresAt, SessionId: t.SessionID, DeviceId: t.DeviceID, DeviceName: t.DeviceName, DeviceLocal: t.DeviceLocal,
 		Origin: scheduleOrigins[t.Origin], ThisDevice: mine, Runs: int32(rec.Runs), Done: t.Done, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
 		Trigger: &agentv1.ScheduleTrigger{Kind: triggerKinds[t.Trigger.Kind], At: t.Trigger.At, EverySeconds: t.Trigger.EverySeconds, Cron: t.Trigger.Cron, Timezone: t.Trigger.Timezone, Paths: t.Trigger.Paths, CooldownSeconds: t.Trigger.CooldownSeconds},
 	}
-	if next, ok := rec.NextAt(); ok {
+	if h.s.ServerSchedules {
+		out.DeviceId, out.DeviceName, out.PermissionMode = "server", "Server", "dontAsk"
+		out.Problem = t.ServerProblem
+		if why := ScheduleProblem(t); why != "" {
+			out.Paused = true
+			out.Problem = why
+		}
+	}
+	if next, ok := rec.NextAt(); ok && !out.Paused && !out.Done {
 		out.NextRunAt = next.UTC().Format(time.RFC3339)
 	}
 	if last, ok := rec.LastRun(); ok {
 		out.LastRun = h.runProto(last)
+	}
+	if h.s.ServerSchedules && t.Trigger.Kind == schedule.KindWebhook && rec.WebhookSecret != "" && rec.DocID != "" && h.s.CoreURL != "" {
+		out.Trigger.WebhookUrl = strings.TrimRight(h.s.CoreURL, "/") + "/api/schedules/webhook/" + rec.DocID + "." + rec.WebhookSecret
 	}
 	if mine {
 		if why := schedule.Blocked(rec); why != "" {
@@ -791,7 +805,7 @@ func (h *scheduleHost) toProto(rec *schedule.Record) *agentv1.Schedule {
 func taskFromProto(m *agentv1.Schedule) schedule.Task {
 	tr := m.GetTrigger()
 	t := schedule.Task{Name: strings.TrimSpace(m.GetName()), Prompt: m.GetPrompt(), Cwd: m.GetCwd(), Model: m.GetModel(), Effort: m.GetEffort(), Mode: m.GetPermissionMode(), Engine: m.GetEngine(),
-		Worktree: m.GetWorktree(), CatchUp: m.GetCatchUp(), Paused: m.GetPaused(), MaxRuns: int(m.GetMaxRuns()), ExpiresAt: m.GetExpiresAt(), AwayHostID: m.GetAwayHostId(), RepositoryKey: m.GetRepositoryKey(),
+		Worktree: m.GetWorktree(), CatchUp: m.GetCatchUp(), Paused: m.GetPaused(), MaxRuns: int(m.GetMaxRuns()), ExpiresAt: m.GetExpiresAt(),
 		Trigger: schedule.Trigger{At: tr.GetAt(), EverySeconds: tr.GetEverySeconds(), Cron: tr.GetCron(), Timezone: tr.GetTimezone(), Paths: tr.GetPaths(), CooldownSeconds: tr.GetCooldownSeconds()}}
 	for k, v := range triggerKinds {
 		if v == tr.GetKind() {
@@ -815,17 +829,19 @@ func (s *Server) checkTask(t schedule.Task) error {
 	if err := t.Validate(); err != nil {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	if t.AwayHostID != "" && t.RepositoryKey == "" {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("a schedule with an away host needs a repository for the host to check out"))
-	}
 	return nil
+}
+
+// ScheduleProblem identifies tasks that cannot be executed by the folderless read-only server.
+func ScheduleProblem(t schedule.Task) string {
+	if t.DeviceLocal || t.Cwd != "" || t.Worktree || t.SessionID != "" || t.Engine != "" || localmodels.IsLocal(t.Model) || t.Trigger.Kind == schedule.KindFile || (t.Origin != "" && t.Origin != schedule.OriginUser) {
+		return "Requires a device. Server schedules run read-only without a folder."
+	}
+	return ""
 }
 
 // isDeviceLocal: a schedule stays on this machine when nothing else could run it, or there's nowhere to sync it to.
 func (s *Server) isDeviceLocal(t schedule.Task) bool {
-	if t.AwayHostID != "" {
-		return false // another machine runs it too
-	}
 	return s.ScheduleSync == nil || s.DeviceID == "" || t.SessionID != "" || t.Engine != "" || localmodels.IsLocal(t.Model)
 }
 
@@ -847,11 +863,20 @@ func (h *scheduleHost) addTask(t schedule.Task, runFirst bool) (*schedule.Record
 	t.CreatedAt, t.UpdatedAt = now, now
 	t.DeviceID, t.DeviceName = s.DeviceID, h.runner.DeviceName
 	t.DeviceLocal = s.isDeviceLocal(t)
+	if s.ServerSchedules && (t.SessionID != "" || s.ScheduleSync == nil || s.DeviceID == "") {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("scheduled tasks require a connected server and cannot target a device session"))
+	}
 	if t.Origin == "" {
 		t.Origin = schedule.OriginUser
 	}
 	if t.Trigger.Kind == schedule.KindCron && t.Trigger.Timezone == "" {
 		t.Trigger.Timezone = localZoneName()
+	}
+	if s.ServerSchedules && t.Origin == schedule.OriginUser {
+		t.DeviceID, t.DeviceName, t.Mode = "server", "Server", "dontAsk"
+		if ScheduleProblem(t) != "" {
+			t.Paused = true
+		}
 	}
 	rec := &schedule.Record{Task: t, RunFirst: runFirst, Dirty: !t.DeviceLocal}
 	if t.Trigger.Kind == schedule.KindWebhook {
@@ -914,7 +939,6 @@ func (s *Server) ListSchedules(context.Context, *connect.Request[agentv1.ListSch
 func (s *Server) CreateSchedule(_ context.Context, req *connect.Request[agentv1.CreateScheduleRequest]) (*connect.Response[agentv1.CreateScheduleResponse], error) {
 	h := s.scheduler()
 	t := taskFromProto(req.Msg.GetSchedule())
-	fillRepositoryKey(&t)
 	if err := s.checkTask(t); err != nil {
 		return nil, err
 	}
@@ -960,7 +984,6 @@ func (s *Server) UpdateSchedule(_ context.Context, req *connect.Request[agentv1.
 	h := s.scheduler()
 	m := req.Msg.GetSchedule()
 	t := taskFromProto(m)
-	fillRepositoryKey(&t)
 	if err := s.checkTask(t); err != nil {
 		return nil, err
 	}
@@ -978,11 +1001,17 @@ func (s *Server) UpdateSchedule(_ context.Context, req *connect.Request[agentv1.
 		if t.Trigger.Kind == schedule.KindCron && t.Trigger.Timezone == "" {
 			t.Trigger.Timezone = localZoneName()
 		}
+		if s.ServerSchedules && t.Origin == schedule.OriginUser {
+			t.DeviceID, t.DeviceName, t.Mode = "server", "Server", "dontAsk"
+			if ScheduleProblem(t) != "" {
+				t.Paused = true
+			}
+		}
 		mine := h.runner.Mine(t)
 		switch {
 		case t.Trigger.Kind != schedule.KindWebhook:
 			t.WebhookSecretSHA256, rec.WebhookSecret = "", ""
-		case mine && (rec.WebhookSecret == "" || t.WebhookSecretSHA256 == ""):
+		case (mine && rec.WebhookSecret == "") || ((mine || s.ServerSchedules) && t.WebhookSecretSHA256 == ""):
 			if t.DeviceLocal {
 				return connect.NewError(connect.CodeFailedPrecondition, errors.New("a webhook arrives through the server, and this schedule stays on this machine"))
 			}
@@ -1046,6 +1075,12 @@ func (s *Server) DeleteSchedule(_ context.Context, req *connect.Request[agentv1.
 func (s *Server) SetSchedulePaused(_ context.Context, req *connect.Request[agentv1.SetSchedulePausedRequest]) (*connect.Response[agentv1.SetSchedulePausedResponse], error) {
 	h := s.scheduler()
 	rec, err := h.editTask(req.Msg.GetId(), func(rec *schedule.Record) error {
+		if s.ServerSchedules && !req.Msg.GetPaused() {
+			if why := ScheduleProblem(rec.Task); why != "" {
+				return connect.NewError(connect.CodeFailedPrecondition, errors.New(why))
+			}
+			rec.Task.ServerProblem = ""
+		}
 		if rec.Task.Paused && !req.Msg.GetPaused() {
 			// What came due while paused doesn't all run on the way back.
 			rec.LastFired = s.now().UTC().Format(time.RFC3339)
@@ -1070,6 +1105,14 @@ func (s *Server) RunScheduleNow(ctx context.Context, req *connect.Request[agentv
 	rec := st.Records[id]
 	if rec == nil || rec.PendingDelete {
 		return nil, scheduleNotFound(id)
+	}
+	if s.ServerSchedules {
+		if why := ScheduleProblem(rec.Task); why != "" {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(why))
+		}
+		if rec.Task.ServerProblem != "" {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(rec.Task.ServerProblem))
+		}
 	}
 	queued := false
 	if h.runner.Mine(rec.Task) {
@@ -1153,7 +1196,7 @@ func (s *Server) RotateScheduleWebhook(_ context.Context, req *connect.Request[a
 		if rec.Task.Trigger.Kind != schedule.KindWebhook {
 			return connect.NewError(connect.CodeFailedPrecondition, errors.New("this schedule has no webhook"))
 		}
-		if !h.runner.Mine(rec.Task) {
+		if !s.ServerSchedules && !h.runner.Mine(rec.Task) {
 			return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("it runs on %s: rotate it there", rec.Task.DeviceName))
 		}
 		secret, hash, err := newWebhookSecret()
@@ -1191,6 +1234,8 @@ func runLoop(ctx context.Context, s *Server, ls *liveSession, args string) slash
 			return slashOutcome{text: "No loop is running in this session."}
 		}
 		return slashOutcome{text: "Loop stopped."}
+	case s.ServerSchedules:
+		return slashError("Session loops cannot run on the read-only server. Use /schedule for a folderless task.")
 	}
 	prompt := args
 	var every time.Duration

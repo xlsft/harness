@@ -7,6 +7,7 @@ import type { FileDiffInfo } from '../client/rpc.ts'
  * @returns Session accessors and updates shared by the panel, bridge and review commands.
  */
 export function createSessionStatus(host: {
+  unavailable: string
   status: Pick<StatusBarItem, 'command' | 'text' | 'tooltip' | 'show' | 'hide'>
   readChanges(sessionId: string): Promise<FileDiffInfo[]>
   log(line: string): void
@@ -30,6 +31,11 @@ export function createSessionStatus(host: {
       if (request !== revision) return
       changed = changes.length
     } catch (err) {
+      if (request !== revision) return
+      changed = 0
+      status.text = `$(warning) ${host.unavailable}`
+      status.tooltip = host.unavailable
+      status.show()
       host.log(`could not read the session's changes: ${String(err)}`)
       return
     }
@@ -41,6 +47,10 @@ export function createSessionStatus(host: {
 
   return {
     select(id: string) {
+      if (id && id !== current) {
+        changed = 0
+        status.hide()
+      }
       current = id
       if (id) for (const resolve of waiters.splice(0)) resolve(id)
       return refreshChanges()

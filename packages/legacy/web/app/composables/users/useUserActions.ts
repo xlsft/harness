@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { ResetPasswordRequestSchema, type ResetPasswordRequest } from '~/gen/harness/auth/v1/admin_pb'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useDirectorySelection } from './useDirectorySelection'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
@@ -34,6 +34,16 @@ export function useUserActions(directory: Pick<ReturnType<typeof useUserDirector
   const busy = computed<boolean>(() => pending.value.has(open.value))
 
   const writable = computed<boolean>(() => access.can('users.write'))
+  let permissionVersion = 0
+  watch(writable, (allowed) => {
+    if (allowed) return
+    permissionVersion++
+    form.value = undefined
+    revealed.value = undefined
+    confirming.value = ''
+    reset.value = create(ResetPasswordRequestSchema, { userId: open.value })
+  }, { flush: 'sync' })
+
   const permissions = computed(() => ({
     sessions: writable.value || access.can('sign_in.read'),
     quotas: access.can('quotas.read'),
@@ -67,14 +77,16 @@ export function useUserActions(directory: Pick<ReturnType<typeof useUserDirector
   const actions = {
     toggle,
     add() {
+      if (!writable.value) return
       form.value = { name: '', username: '', email: '', password: '', generatePassword: true, role: 'user', ldap: false }
     },
     create() {
+      const version = permissionVersion
       const draft = form.value
-      if (!draft || !writable.value) return
+      if (!draft || !writable.value || (draft.generatePassword && !draft.ldap && revealed.value)) return
       return submit(() => run(async () => {
         const { user, generatedPassword } = await users.create({ ...draft })
-        if (generatedPassword) revealed.value = { email: user.email, password: generatedPassword }
+        if (version === permissionVersion && generatedPassword) revealed.value = { email: user.email, password: generatedPassword }
         if (form.value === draft) form.value = undefined
         await directory.refresh()
       }))
@@ -85,12 +97,17 @@ export function useUserActions(directory: Pick<ReturnType<typeof useUserDirector
     },
     resetPassword(user: UserView, generate: boolean) {
       // A pending reset belongs to this draft even if the same account is reopened.
+      const version = permissionVersion
       const submitted = reset.value
-      return change(user, async () => {
+      if (generate && revealed.value) return
+      const update = () => change(user, async () => {
         const { generatedPassword } = await users.resetPassword(generate ? { userId: submitted.userId, generate } : submitted)
         submitted.password = ''
-        revealed.value = generate ? { email: user.email, password: generatedPassword } : undefined
+        if (version !== permissionVersion) return
+        if (generate) revealed.value = { email: user.email, password: generatedPassword }
+        else if (revealed.value?.email === user.email) revealed.value = undefined
       })
+      return generate ? submit(update) : update()
     },
     resolveActions(user: UserView) {
       function createAction(id: 'enable' | 'disable' | 'delete' | 'mfa', label: string, action: () => Promise<void>, confirmation?: string) {

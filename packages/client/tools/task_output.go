@@ -78,7 +78,7 @@ func (s *outputScan) feed(final bool) {
 		}
 	}
 	if final && !s.matched && len(s.partial) > 0 && s.re != nil && s.re.Match(s.partial) {
-		s.matched, s.line = true, string(s.partial)
+		s.matched, s.line = true, strings.ToValidUTF8(string(s.partial), "�")
 	}
 }
 
@@ -106,7 +106,7 @@ func (s *outputScan) consume(b []byte) {
 		s.store(seg)
 		b = b[i+1:]
 		if s.re.Match(line) {
-			s.matched, s.line = true, strings.TrimRight(string(line), "\r")
+			s.matched, s.line = true, strings.ToValidUTF8(strings.TrimRight(string(line), "\r"), "�")
 			return
 		}
 	}
@@ -143,7 +143,7 @@ func (s *outputScan) text() (string, int64) {
 		dropped += int64(len(out) - len(trimmed))
 		out = trimmed
 	}
-	return out, dropped
+	return strings.ToValidUTF8(out, "�"), dropped
 }
 
 // taskWait is the outcome of watching a task.
@@ -153,13 +153,43 @@ type taskWait struct {
 	line     string
 	finished bool
 	timedOut bool
+	skipped  bool
 	elapsed  time.Duration
+}
+
+// SkipOutputWaits releases active TaskOutput reads for a queued message without stopping their tasks.
+func (m *TaskManager) SkipOutputWaits() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for ch := range m.outputWaits {
+		select {
+		case <-ch:
+		default:
+			close(ch)
+		}
+	}
+	return len(m.outputWaits) > 0
+}
+
+func (m *TaskManager) registerOutputWait() (<-chan struct{}, func()) {
+	ch := make(chan struct{})
+	m.mu.Lock()
+	if m.outputWaits == nil {
+		m.outputWaits = make(map[chan struct{}]struct{})
+	}
+	m.outputWaits[ch] = struct{}{}
+	m.mu.Unlock()
+	return ch, func() {
+		m.mu.Lock()
+		delete(m.outputWaits, ch)
+		m.mu.Unlock()
+	}
 }
 
 // watchTask feeds scan until the pattern matches (when scan has one), the
 // task finishes (always ends the wait), the timeout passes or ctx ends.
 // A zero timeout reads once without waiting.
-func watchTask(ctx context.Context, m *TaskManager, id string, scan *outputScan, timeout time.Duration) (taskWait, error) {
+func watchTask(ctx context.Context, m *TaskManager, id string, scan *outputScan, timeout time.Duration, skip <-chan struct{}) (taskWait, error) {
 	begin := time.Now()
 	done, ok := m.Done(id)
 	if !ok {
@@ -191,6 +221,11 @@ func watchTask(ctx context.Context, m *TaskManager, id string, scan *outputScan,
 		select {
 		case <-ctx.Done():
 			return res(false, false), ctx.Err()
+		case <-skip:
+			scan.feed(false)
+			w := res(false, false)
+			w.skipped = w.info.Running && !w.matched
+			return w, nil
 		case <-deadline:
 			scan.feed(false)
 			return res(false, !scan.matched), nil
@@ -282,9 +317,20 @@ func (*TaskOutput) Run(ctx context.Context, env *Env, call Call) Result {
 		timeout = waitTimeout(in.Timeout, TaskOutputDefaultWait)
 	}
 	scan := newOutputScan(info.OutputPath, from, re, TaskOutputMaxChars)
-	w, err := watchTask(ctx, env.Tasks, in.TaskID, scan, timeout)
+	var skip <-chan struct{}
+	if timeout > 0 {
+		var unregister func()
+		skip, unregister = env.Tasks.registerOutputWait()
+		defer unregister()
+	}
+	w, err := watchTask(ctx, env.Tasks, in.TaskID, scan, timeout, skip)
 	if err != nil {
 		return ErrorResult("%v", err)
+	}
+	if w.info.Running && !w.matched {
+		complete := completeOutput(scan.kept)
+		scan.off -= int64(len(scan.kept) - len(complete))
+		scan.kept = complete
 	}
 	env.Tasks.SetReadOffset(in.TaskID, scan.off)
 	if !w.info.Running {
@@ -300,18 +346,25 @@ func (*TaskOutput) Run(ctx context.Context, env *Env, call Call) Result {
 		switch {
 		case w.matched:
 			met = true
-			fmt.Fprintf(&sb, "Matched after %s: %s\n", seconds(w.elapsed), w.line)
+			line := StripTerminalCodes(w.line)
+			if line != "" && strings.HasSuffix(strings.TrimRight(out, "\r\n"), line) {
+				fmt.Fprintf(&sb, "Matched after %s (last line).\n", seconds(w.elapsed))
+			} else {
+				fmt.Fprintf(&sb, "Matched after %s: %s\n", seconds(w.elapsed), line)
+			}
 		case w.finished && re != nil:
 			fmt.Fprintf(&sb, "The task finished after %s without a line matching the pattern.\n", seconds(w.elapsed))
 		case w.finished || !w.info.Running:
 			met = re == nil
 			fmt.Fprintf(&sb, "Finished after %s of waiting.\n", seconds(w.elapsed))
+		case w.skipped:
+			sb.WriteString("TaskOutput waiting stopped for a new user message.\n")
 		case w.timedOut:
-			fmt.Fprintf(&sb, "Timed out after %s; the task is still running.\n", seconds(w.elapsed))
+			fmt.Fprintf(&sb, "Timed out after %s.\n", seconds(w.elapsed))
 		}
 	}
 	if out == "" {
-		fmt.Fprintf(&sb, "No new output since byte %d.\n", from)
+		fmt.Fprintf(&sb, "No new output since byte %d.\n", scan.off)
 	} else {
 		fmt.Fprintf(&sb, "Output from byte %d to %d:\n", from, scan.off)
 		if dropped > 0 {
@@ -320,9 +373,7 @@ func (*TaskOutput) Run(ctx context.Context, env *Env, call Call) Result {
 		sb.WriteString(strings.TrimRight(out, "\n"))
 		sb.WriteString("\n")
 	}
-	if w.info.Running {
-		fmt.Fprintf(&sb, "The next TaskOutput call continues from byte %d.", scan.off)
-	}
+
 	structured := map[string]any{
 		"task_id": w.info.ID, "command": w.info.Command, "status": TaskState(w.info), "reason": string(w.info.Reason),
 		"stdout": out, "offset": from, "next_offset": scan.off, "truncated": dropped > 0, "output_file": info.OutputPath,

@@ -3,7 +3,8 @@
 //! the UI says above it. Every part of a link is checked here, before the UI hears of it; a link that doesn't pass is
 //! dropped whole.
 //!
-//!   harness://session/<id>                          open a session
+//!   harness://focus                                 foreground the current window without navigation
+//!   harness://session/<id>?prompt=<text>            open a session with an optional draft
 //!   harness://new?prompt=<text>&folder=<abs path>   the new-session screen with a draft (both optional)
 //!   harness://settings/<section>                    a section of Settings
 //!
@@ -52,6 +53,7 @@ pub const SECTIONS: &[&str] = &[
 pub enum DeepLink {
     Session {
         id: String,
+        prompt: String,
     },
     /// folder is an absolute path to a directory that exists; "" when the link named none, or one that isn't.
     New {
@@ -87,9 +89,14 @@ pub fn parse(raw: &str, is_dir: impl Fn(&Path) -> bool) -> Option<DeepLink> {
         None => (path, None),
     };
     match (head, tail) {
-        ("session", Some(id)) if params.is_empty() => {
+        ("session", Some(id)) => {
             let id = percent_decode(id)?;
-            valid_id(&id).then_some(DeepLink::Session { id })
+            let prompt = match params.as_slice() {
+                [] => String::new(),
+                [(key, value)] if key == "prompt" && valid_prompt(value) => value.clone(),
+                _ => return None,
+            };
+            valid_id(&id).then_some(DeepLink::Session { id, prompt })
         }
         ("settings", Some(section)) if params.is_empty() => {
             SECTIONS.contains(&section).then(|| DeepLink::Settings {
@@ -107,11 +114,7 @@ pub fn parse(raw: &str, is_dir: impl Fn(&Path) -> bool) -> Option<DeepLink> {
                     _ => return None,
                 }
             }
-            if prompt.chars().count() > MAX_PROMPT
-                || prompt
-                    .chars()
-                    .any(|c| c.is_control() && c != '\n' && c != '\t')
-            {
+            if !valid_prompt(&prompt) {
                 return None;
             }
             let mut folder_dropped = false;
@@ -127,6 +130,11 @@ pub fn parse(raw: &str, is_dir: impl Fn(&Path) -> bool) -> Option<DeepLink> {
         }
         _ => None,
     }
+}
+
+fn valid_prompt(prompt: &str) -> bool {
+    prompt.chars().count() <= MAX_PROMPT
+        && !prompt.chars().any(|c| c.is_control() && c != '\n' && c != '\t')
 }
 
 fn valid_id(id: &str) -> bool {
@@ -183,12 +191,22 @@ fn percent_decode(s: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-/// Queues the links that pass and tells the UI there is something to take.
+// OAuth returns must not navigate away from the in-flight subscription dialog.
+fn is_focus_link(url: &str) -> bool {
+    matches!(url, "harness://focus" | "harness://focus/")
+}
+
+/// Queues navigation links and handles focus-only requests in the shell.
 pub fn receive(app: &AppHandle, urls: impl IntoIterator<Item = String>) {
     let links = app.state::<Links>();
     let mut queue = links.0.lock().unwrap();
     let before = queue.len();
+    let mut focus = false;
     for url in urls {
+        if is_focus_link(&url) {
+            focus = true;
+            continue;
+        }
         if let Some(link) = parse(&url, |p| p.is_dir()) {
             if queue.len() < MAX_QUEUE {
                 queue.push(link);
@@ -199,7 +217,10 @@ pub fn receive(app: &AppHandle, urls: impl IntoIterator<Item = String>) {
     drop(queue);
     if added {
         let _ = app.emit("deep-link", ());
+    }
+    if added || focus {
         if let Some(w) = app.get_webview_window("main") {
+            let _ = w.show();
             let _ = w.unminimize();
             let _ = w.set_focus();
         }
@@ -229,18 +250,42 @@ mod tests {
     }
 
     #[test]
+    fn focus_only() {
+        for url in ["harness://focus", "harness://focus/"] {
+            assert!(is_focus_link(url));
+            assert_eq!(parse(url, dirs), None);
+        }
+        for url in [
+            "harness://focus?code=test",
+            "harness://focus#token",
+            "harness://focus/path",
+            "https://focus",
+        ] {
+            assert!(!is_focus_link(url));
+        }
+    }
+
+    #[test]
     fn sessions() {
         assert_eq!(
             parse("harness://session/0b9f-AB_12", dirs),
             Some(DeepLink::Session {
-                id: "0b9f-AB_12".into()
+                id: "0b9f-AB_12".into(),
+                prompt: String::new()
             })
         );
         assert_eq!(
             parse("harness://session/abc/", dirs),
-            Some(DeepLink::Session { id: "abc".into() })
+            Some(DeepLink::Session { id: "abc".into(), prompt: String::new() })
+        );
+        assert_eq!(
+            parse("harness://session/abc?prompt=%3E%20v2%0A", dirs),
+            Some(DeepLink::Session { id: "abc".into(), prompt: "> v2\n".into() })
         );
         for bad in [
+            "harness://session/abc?prompt=a&prompt=b",
+            "harness://session/abc?prompt=x&autosend=true",
+            "harness://session/abc?prompt=bad%00",
             "harness://session/",
             "harness://session/a/b",
             "harness://session/..%2Fx",

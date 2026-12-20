@@ -492,13 +492,19 @@ func (s *Server) SetAutoContinue(ctx context.Context, req *connect.Request[agent
 // provider come from the server's ProviderLimitsService with the user's credentials, so the server's
 // visibility policies apply (hidden blocks never reach the monitor). Without a harness server only REACHED
 // (from the provider's errors) is reported.
-func (s *Server) newUsageMonitor() *usagelimit.Monitor {
+func (s *Server) newUsageMonitor(ls *liveSession) *usagelimit.Monitor {
 	return &usagelimit.Monitor{Fetch: func(ctx context.Context, model string) (*usagelimit.Snapshot, error) {
 		res, err := s.providerLimits(ctx, nil, model)
 		if err != nil {
 			return nil, err
 		}
-		return pbconv.LimitsSnapshot(res.GetModel()), nil
+		snap := pbconv.LimitsSnapshot(res.GetModel())
+		if snap != nil && snap.Balance != nil {
+			if m, ok := ls.sess.CatalogSnapshot().Find(model); ok && m.Pricing != nil {
+				snap.Balance.USDPerMillion = max(m.Pricing.Input, m.Pricing.Output)
+			}
+		}
+		return snap, nil
 	}}
 }
 

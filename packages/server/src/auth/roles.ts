@@ -38,7 +38,7 @@ const AREAS: Record<string, string> = {
   providers: "Providers and models",
   limits: "Provider limits",
   mcp: "MCP servers",
-  hosts: "Always-on hosts",
+  cloud: "Cloud machines",
   projects: "Projects",
   connections: "Code host connections",
 };
@@ -68,10 +68,12 @@ export const PERMISSION_CATALOG: readonly PermissionInfo[] = [
   P("limits.write", "limits", "Set provider limit policies", "Change who sees each global provider's balance and limits"),
   P("mcp.write", "mcp", "Manage organization MCP servers", "Add, change and remove organization MCP servers, see every one, allow private networks"),
   P("mcp.audit", "mcp", "Read the MCP audit log", "Every MCP call made through the server's proxy"),
-  P("hosts.read", "hosts", "See every host", "Every always-on host and the work on it"),
-  P("hosts.write", "hosts", "Manage hosts", "Create team hosts, change and remove any host"),
+  P("cloud.instances.create", "cloud", "Create instances", "Create cloud instances and select software and resources"),
+  P("cloud.instances.edit", "cloud", "Edit instances", "Change resource limits, reinstall systems, install software and grant access"),
+  P("cloud.instances.delete", "cloud", "Delete instances", "Permanently delete cloud instances and their data"),
+  P("cloud.hosts.manage", "cloud", "Manage hosts", "Connect hosts, change capacity limits and move instances when disabling a host"),
   P("projects.write", "projects", "Manage global projects", "Create global projects and manage every global project"),
-  P("connections.write", "connections", "Manage connections", "Connect GitHub and GitLab, company issue trackers, knowledge sources and chat apps; see every repository event"),
+  P("connections.write", "connections", "Manage connections", "Connect GitHub and GitLab, company issue trackers and knowledge sources; see every repository event"),
 ];
 
 export const CAPABILITIES: readonly string[] = PERMISSION_CATALOG.map((p) => p.id);
@@ -98,8 +100,10 @@ export type Capability =
   | "limits.write"
   | "mcp.write"
   | "mcp.audit"
-  | "hosts.read"
-  | "hosts.write"
+  | "cloud.instances.create"
+  | "cloud.instances.edit"
+  | "cloud.instances.delete"
+  | "cloud.hosts.manage"
   | "projects.write"
   | "connections.write";
 
@@ -111,7 +115,7 @@ const ALL = CAPABILITIES as readonly Capability[];
  */
 const BUILTIN_TABLE: Record<BuiltinRole, readonly Capability[]> = {
   admin: ALL,
-  auditor: ["users.read", "roles.read", "directory.read", "usage.read", "quotas.read", "audit.read", "policy.read", "sign_in.read", "limits.read", "hosts.read"],
+  auditor: ["users.read", "roles.read", "directory.read", "usage.read", "quotas.read", "audit.read", "policy.read", "sign_in.read", "limits.read"],
   // Who the usage is of, and the group names quotas are set on, come with the job; nothing about their accounts' sign-in.
   billing: ["usage.read", "quotas.read", "quotas.write", "users.read", "directory.read", "limits.read"],
   user: [],

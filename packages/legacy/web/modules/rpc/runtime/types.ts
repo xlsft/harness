@@ -18,9 +18,7 @@ import type { CreatePullRequestResponse, DraftPullRequestResponse } from '~/gen/
 import type { GetSandboxStatusResponse, SandboxPreferences as SandboxPreferencesMessage } from '~/gen/harness/agent/v1/sandbox_pb'
 import type { createServiceResolver } from './client'
 import type { AgentCommands } from '~/gen/harness/agent/v1/agent_commands'
-import type { HostsApi } from '~/lib/hosts/types'
 import type { DoctorReport } from '~/lib/doctor'
-import type { RemoteApi } from '~/lib/remote/types'
 import type { OutgoingAttachment } from '~/lib/session/attachments'
 import type { ObjectTicket } from '~/lib/session/objects'
 import type { ComputerPermissionVM, ComputerProfileVM, ComputerTierName, QuestionReply } from '~/lib/session/types'
@@ -173,17 +171,6 @@ export interface UserPreferences {
   modelTuning: ModelTuningPreferences
   // The image model of the ImageGeneration tool on every device ('' the server default); Settings > Images.
   imageModel: string
-  // Where sessions a chat app starts run (synced; the server reads it). Empty fields: the server picks.
-  chatDefaults: ChatDefaults
-}
-
-export interface ChatDefaults {
-  deviceId: string
-  folder: string
-  mode: string
-  // An always-on host (its id) instead of a machine, and the repository it checks out (host/owner/name).
-  agentHostId?: string
-  repositoryKey?: string
 }
 
 /** Saved speed, cache and advisor choices for the model. */
@@ -258,6 +245,7 @@ type OptionalCommands = 'closeSession' | 'startDemoRecording' | 'stopDemoRecordi
 
 /** Domain operations and generated commands supported by the connected and mock clients. */
 export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>, Partial<Pick<AgentCommands, OptionalCommands>> {
+  readonly serverOnly?: boolean
   readonly kind: 'mock' | 'connect'
   monitorServer?(report: (offline: boolean) => void): () => void
   readonly rpc: ReturnType<typeof createServiceResolver>
@@ -270,6 +258,7 @@ export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>,
   // Replays events after `afterSeq`, then streams live ones. Returns an unsubscribe function.
   subscribe(sessionId: string, afterSeq: number, handlers: SubscribeHandlers): () => void
 
+  sendReaction(sessionId: string, uuid: string, reactionTurn: bigint, reactionEmoji: string, reactionName: string): Promise<void>
   sendUserMessage(sessionId: string, uuid: string, text: string, delivery: SendUserMessageRequest_Delivery, attachments?: OutgoingAttachment[]): Promise<void>
   // Takes back a message still in the client's queue; false when it was already injected into the turn.
   removeQueuedMessage(sessionId: string, uuid: string): Promise<boolean>
@@ -357,10 +346,7 @@ export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>,
 
   // User administration and LDAP for admins (harness.auth.v1.AdminService, forwarded to the server by the client).
   users(): UsersApi
-  // Start on a machine (phone), Settings > Remote and Chat apps.
-  remote(): RemoteApi
   enterprise(): EnterpriseApi
-  hosts(): HostsApi
 
   // LLM usage reports for the Usage tab (harness.llm.v1.UsageService, forwarded to the server by the client).
   usage(): UsageApi

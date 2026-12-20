@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { changeSessionEffort } from '~/lib/session/recovery'
 import { resolveSessionContext } from '~/lib/session/context'
 import { useProviderLimits } from '~/composables/settings/useProviderLimits'
 import { formatPercent, usageTone, type UsageTone } from '~/lib/limits/format'
@@ -33,7 +34,7 @@ const effortChoice = computed(() => sessionEffort({
 }))
 function pickEffort(level: string) {
   if (onAgent.value) void store.setAcpEffort(id.value, level)
-  else void store.setEffort(id.value, level as EffortName)
+  else void changeSessionEffort(id.value, level as EffortName)
 }
 // Money is shown as remaining funds in the popover. The ring tracks a plan or context.
 const providerLimits = useProviderLimits(() => props.session, () => onAgent.value)
@@ -136,7 +137,7 @@ const BTN = 'flex shrink-0 items-center gap-[5px] px-2 py-1 text-[11.5px] whites
             v-else
             class="m-0 text-muted"
           >
-            {{ tt('{0}{1} tokens', [context.used.toLocaleString(), context.ringWindow ? ` of ${context.ringWindow.toLocaleString()}` : '']) }}
+            {{ context.ringWindow ? tt('{0} of {1} tokens', [context.used.toLocaleString(), context.ringWindow.toLocaleString()]) : tt('{0} tokens', [context.used.toLocaleString()]) }}
           </p>
           <LimitsBlock :session="session" />
         </div>

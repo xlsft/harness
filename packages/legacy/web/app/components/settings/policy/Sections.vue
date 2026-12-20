@@ -41,30 +41,6 @@ const POLICY_SECTIONS = {
       }
     ]
   },
-  machines: {
-    title: tt('Always-on machines'),
-    description: tt('Choose who can connect machines for background work.'),
-    switches: [
-      {
-        key: 'personalHostsDisabled', label: tt('Only machines an admin added'),
-        description: tt('Nobody adds an always-on machine of their own. When the sandbox is required, these machines need one too.')
-      }
-    ]
-  },
-  cloud: {
-    title: tt('Cloud sessions'),
-    description: tt('Decide whether sessions can run in the cloud and when to ask for approval.'),
-    switches: [
-      {
-        key: 'cloudDisabled', label: tt('No cloud sessions'),
-        description: tt('Nobody these rules apply to can start a session in the cloud.')
-      },
-      {
-        key: 'cloudBypassPermissionsAllowed', label: tt('Allow skipping permission checks in the cloud'),
-        description: tt('Off: a cloud session never runs without asking, whatever is chosen when it starts.')
-      }
-    ]
-  },
   extensions: {
     title: tt('MCP servers'),
     description: tt('Control which external tools are available through MCP.'),
@@ -76,18 +52,6 @@ const POLICY_SECTIONS = {
       {
         key: 'pluginUiDisabled', label: tt('Turn off plugin panes'),
         description: tt('Plugins show no panes or status-bar items on any device. The rest of a plugin still runs as approved.')
-      },
-      {
-        key: 'remoteStartsDisabled', label: tt('Turn off remote starts'),
-        description: tt('No session starts on a machine from the phone, a chat app or another device, even where its owner allows it. Sessions already running stay.')
-      },
-      {
-        key: 'chatAppsDisabled', label: tt('Turn off chat apps'),
-        description: tt('Mentions and messages to the Slack app or the Telegram bots start and steer nothing; people get a short notice.')
-      },
-      {
-        key: 'personalChatBotsDisabled', label: tt('Turn off personal chat bots'),
-        description: tt('Nobody connects a Telegram bot of their own; the organization\'s bot still works.')
       },
       {
         key: 'pluginUiNetworkDisabled', label: tt('Keep plugin panes offline'),
@@ -128,10 +92,6 @@ const POLICY_SECTIONS = {
       :description="field.description"
       :toggle-label="'toggleLabel' in field ? field.toggleLabel : undefined"
       :disabled="!writable"
-    />
-    <slot
-      v-if="key === 'cloud'"
-      name="limits"
     />
   </template>
 </template>

@@ -88,6 +88,7 @@ export type BrowserMouseButton = 'left' | 'middle' | 'right' | 'none'
 
 /** Mouse input in CSS pixels relative to the active viewport. */
 export interface BrowserMouseInput {
+  tab?: string
   event: 'move' | 'down' | 'up' | 'wheel'
   x: number
   y: number
@@ -101,6 +102,7 @@ export interface BrowserMouseInput {
 
 /** Keyboard input for the focused browser tab. */
 export interface BrowserKeyInput {
+  tab?: string
   event: 'down' | 'up' | 'char'
   // KeyboardEvent.key / .code; text is what a printable key types.
   key: string

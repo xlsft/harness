@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { create } from '@bufbuild/protobuf'
-import { UpdateMeRequestSchema } from '~/gen/harness/auth/v1/auth_pb'
+import { UpdateMeRequestSchema, UserSource } from '~/gen/harness/auth/v1/auth_pb'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { computed, markRaw, onMounted, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import * as desktop from '~~/modules/platform/desktop'
+import { useRecoveryStore } from '~/stores/recovery.store'
 import AccountMenu from '~/components/account/Menu.vue'
 import Profile from '~/components/settings/account/Profile.vue'
 import { useAccountStore } from '~/stores/account.store'
@@ -38,13 +40,14 @@ async function mountProfile() {
       components: { UiInput, UiButton },
       stubs: {
         UiMenu: { template: '<div><slot name="trigger" /></div>' },
+        UiSettingsSelect: { name: 'Language', props: ['options', 'modelValue'], emits: ['update:modelValue'], template: '<div />' },
         UiMenuItem: true, UiAvatar: true, UiIcon: true, UiGroupChip: true,
-        UiSettingsRow: true, SettingsAccountMfa: true, SettingsAccountPassword: { name: 'Password', emits: ['changed'], template: '<div />' }
+        UiSettingsRow: { template: '<div><slot /></div>' }, SettingsAccountMfa: true, SettingsAccountPassword: { name: 'Password', emits: ['changed'], template: '<div />' }
       }
     }
   })
   await flushPromises()
-  return { wrapper, api, me }
+  return { wrapper, api, me, client }
 }
 
 it('shares the menu request on first open and refreshes both views when settings reopens', async () => {
@@ -59,7 +62,14 @@ it('shares the menu request on first open and refreshes both views when settings
   expect(wrapper.getComponent(Profile).text()).toContain('Renamed elsewhere')
 })
 
-it('refreshes the menu across a direct server switch and leaves the editor mounted', async () => {
+it.each([UserSource.LDAP, UserSource.SSO])('hides rename for a directory-managed name (%s)', async (source) => {
+  const { wrapper, api, me } = await mountProfile()
+  me.mockResolvedValueOnce({ ...await api.me(), source })
+  await useAccountStore().load({ force: true })
+  expect(wrapper.find('[aria-label="Edit name"]').exists()).toBe(false)
+})
+
+it('refreshes the menu across a direct server switch and retires the previous name draft', async () => {
   const { wrapper, api, me } = await mountProfile()
   await wrapper.get('[aria-label="Edit name"]').trigger('click')
   await wrapper.get('input[aria-label="Display name"]').setValue('Local draft')
@@ -75,7 +85,9 @@ it('refreshes the menu across a direct server switch and leaves the editor mount
   await pending
   expect(read).toHaveBeenCalledOnce()
   expect(wrapper.get('[aria-label="Account menu"]').text()).toContain('Next account')
-  expect(wrapper.get<HTMLInputElement>('input[aria-label="Display name"]').element.value).toBe('Local draft')
+  expect(wrapper.find('input[aria-label="Display name"]').exists()).toBe(false)
+  await wrapper.get('[aria-label="Edit name"]').trigger('click')
+  expect(wrapper.get<HTMLInputElement>('input[aria-label="Display name"]').element.value).toBe('Next account')
 })
 
 it('does not send an avatar prepared for a previous connection to the next account', async () => {
@@ -193,4 +205,57 @@ it('reloads a standalone profile when the connection store was initialized befor
   await flushPromises()
   expect(read).toHaveBeenCalledOnce()
   expect(wrapper.text()).toBe('Next account')
+})
+
+it('recovers a failed desktop sign-out after confirmation', async () => {
+  const mode = vi.spyOn(desktop, 'isDesktop').mockReturnValue(true)
+  const logout = vi.spyOn(desktop, 'logout').mockRejectedValue(new Error('offline'))
+  try {
+    const { wrapper } = await mountProfile()
+    const button = wrapper.getComponent(Profile).findAll('button').filter(row => row.text() === 'Sign out').at(-1)!
+    await button.trigger('click')
+    await flushPromises()
+    const recovery = useRecoveryStore()
+    expect(recovery.active?.title).toBe('Could not sign out')
+    expect(logout).toHaveBeenCalledOnce()
+    await recovery.confirm()
+    expect(logout).toHaveBeenCalledTimes(2)
+    recovery.cancel()
+  } finally {
+    mode.mockRestore()
+    logout.mockRestore()
+  }
+})
+
+it('offers the device language in the desktop account only', async () => {
+  const mode = vi.spyOn(desktop, 'isDesktop').mockReturnValue(false)
+  try {
+    const { wrapper, client } = await mountProfile()
+    expect(wrapper.findComponent({ name: 'Language' }).exists()).toBe(false)
+    await wrapper.setData({ open: false })
+    mode.mockReturnValue(true)
+    await wrapper.setData({ open: true })
+    const language = wrapper.getComponent({ name: 'Language' })
+    expect(language.props('modelValue')).toBe('en')
+    expect(language.props('options')).toEqual([
+      { value: 'en', label: 'English' },
+      { value: 'ru', label: 'Русский' },
+      { value: 'zh-Hans', label: '简体中文' }
+    ])
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+    try {
+      language.vm.$emit('update:modelValue', 'en')
+      expect(reload).not.toHaveBeenCalled()
+      language.vm.$emit('update:modelValue', 'ru')
+      expect(localStorage.getItem('harness-locale')).toBe('ru')
+      await flushPromises()
+      expect(client.accountLocale).toBe('ru')
+      expect(reload).toHaveBeenCalledOnce()
+    } finally {
+      localStorage.removeItem('harness-locale')
+      reload.mockRestore()
+    }
+  } finally {
+    mode.mockRestore()
+  }
 })

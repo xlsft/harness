@@ -186,7 +186,7 @@ const (
 	CommandAck_OUTCOME_OK          CommandAck_Outcome = 1
 	// Permission / question / plan was already answered by another client (first answer wins).
 	CommandAck_OUTCOME_ALREADY_RESOLVED CommandAck_Outcome = 2
-	// Rejected by the host (e.g. bypass mode requested, spawn outside allowed roots); see error.
+	// Rejected by the host (e.g. bypass mode requested); see error.
 	CommandAck_OUTCOME_REJECTED CommandAck_Outcome = 3
 	CommandAck_OUTCOME_FAILED   CommandAck_Outcome = 4
 )
@@ -243,14 +243,20 @@ type RegisterHostRequest struct {
 	InstanceId    string `protobuf:"bytes,1,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
 	ClientVersion string `protobuf:"bytes,2,opt,name=client_version,json=clientVersion,proto3" json:"client_version,omitempty"`
 	// `harness daemon`: accepts SpawnSession.
+	//
+	// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 	Daemon bool `protobuf:"varint,3,opt,name=daemon,proto3" json:"daemon,omitempty"`
 	// Absolute directories under which spawn is allowed (daemon only). Empty -> spawn disabled.
+	//
+	// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 	AllowedRoots []string `protobuf:"bytes,4,rep,name=allowed_roots,json=allowedRoots,proto3" json:"allowed_roots,omitempty"`
 	// The host can open preview tunnels / PTYs.
 	Tunnels bool `protobuf:"varint,5,opt,name=tunnels,proto3" json:"tunnels,omitempty"`
 	Pty     bool `protobuf:"varint,6,opt,name=pty,proto3" json:"pty,omitempty"`
 	// The machine takes remote starts in its recent folders (device setting allow_remote_starts, and the managed policy
 	// does not turn them off). Re-registering with the same instance id updates it.
+	//
+	// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 	RemoteStarts  bool `protobuf:"varint,280,opt,name=remote_starts,json=remoteStarts,proto3" json:"remote_starts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -300,6 +306,7 @@ func (x *RegisterHostRequest) GetClientVersion() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 func (x *RegisterHostRequest) GetDaemon() bool {
 	if x != nil {
 		return x.Daemon
@@ -307,6 +314,7 @@ func (x *RegisterHostRequest) GetDaemon() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 func (x *RegisterHostRequest) GetAllowedRoots() []string {
 	if x != nil {
 		return x.AllowedRoots
@@ -328,6 +336,7 @@ func (x *RegisterHostRequest) GetPty() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 func (x *RegisterHostRequest) GetRemoteStarts() bool {
 	if x != nil {
 		return x.RemoteStarts
@@ -536,7 +545,7 @@ type Command struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// cmd_...; server-assigned, unique.
 	CommandId string `protobuf:"bytes,1,opt,name=command_id,json=commandId,proto3" json:"command_id,omitempty"`
-	// Empty for host-level commands (spawn, tunnel without session).
+	// Empty for host-level commands (tunnel without session).
 	SessionId string `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	// The epoch the command was routed to; ignore commands for an epoch the host no longer owns.
 	Epoch int64 `protobuf:"varint,3,opt,name=epoch,proto3" json:"epoch,omitempty"`
@@ -738,6 +747,7 @@ func (x *Command) GetSuggestFiles() *v1.SuggestFilesRequest {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 func (x *Command) GetSpawnSession() *SpawnSessionCommand {
 	if x != nil {
 		if x, ok := x.Payload.(*Command_SpawnSession); ok {
@@ -927,6 +937,7 @@ func (x *Command) GetDeliverAutoFixJob() *v1.DeliverAutoFixJobRequest {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 func (x *Command) GetListRecentFolders() *v1.ListRecentFoldersRequest {
 	if x != nil {
 		if x, ok := x.Payload.(*Command_ListRecentFolders); ok {
@@ -954,6 +965,7 @@ func (x *Command) GetGetSessionFileDiff() *v1.GetSessionFileDiffRequest {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 func (x *Command) GetProjectRunControl() *v1.ControlProjectRunRequest {
 	if x != nil {
 		if x, ok := x.Payload.(*Command_ProjectRunControl); ok {
@@ -1007,6 +1019,7 @@ type Command_SuggestFiles struct {
 }
 
 type Command_SpawnSession struct {
+	// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 	SpawnSession *SpawnSessionCommand `protobuf:"bytes,18,opt,name=spawn_session,json=spawnSession,proto3,oneof"`
 }
 
@@ -1095,6 +1108,8 @@ type Command_DeliverAutoFixJob struct {
 type Command_ListRecentFolders struct {
 	// Host-level query (no session): the machine's recent folders, for a remote start. Answered only while the host
 	// takes remote starts.
+	//
+	// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 	ListRecentFolders *v1.ListRecentFoldersRequest `protobuf:"bytes,280,opt,name=list_recent_folders,json=listRecentFolders,proto3,oneof"`
 }
 
@@ -1109,6 +1124,8 @@ type Command_GetSessionFileDiff struct {
 
 type Command_ProjectRunControl struct {
 	// Project runs (project_runs.proto); numbered apart like the others.
+	//
+	// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 	ProjectRunControl *v1.ControlProjectRunRequest `protobuf:"bytes,310,opt,name=project_run_control,json=projectRunControl,proto3,oneof"`
 }
 
@@ -1919,6 +1936,7 @@ func (x *CommandAck) GetSuggestFiles() *v1.SuggestFilesResponse {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 func (x *CommandAck) GetSpawnSession() *v1.CreateSessionResponse {
 	if x != nil {
 		if x, ok := x.Result.(*CommandAck_SpawnSession); ok {
@@ -2018,6 +2036,7 @@ func (x *CommandAck) GetStopWorkflow() *v1.StopWorkflowResponse {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 func (x *CommandAck) GetProjectRunControl() *v1.ControlProjectRunResponse {
 	if x != nil {
 		if x, ok := x.Result.(*CommandAck_ProjectRunControl); ok {
@@ -2036,6 +2055,7 @@ func (x *CommandAck) GetListSlashCommands() *v1.ListSlashCommandsResponse {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 func (x *CommandAck) GetListRecentFolders() *v1.ListRecentFoldersResponse {
 	if x != nil {
 		if x, ok := x.Result.(*CommandAck_ListRecentFolders); ok {
@@ -2072,6 +2092,7 @@ type CommandAck_SuggestFiles struct {
 }
 
 type CommandAck_SpawnSession struct {
+	// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 	SpawnSession *v1.CreateSessionResponse `protobuf:"bytes,11,opt,name=spawn_session,json=spawnSession,proto3,oneof"`
 }
 
@@ -2116,6 +2137,7 @@ type CommandAck_StopWorkflow struct {
 }
 
 type CommandAck_ProjectRunControl struct {
+	// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 	ProjectRunControl *v1.ControlProjectRunResponse `protobuf:"bytes,310,opt,name=project_run_control,json=projectRunControl,proto3,oneof"`
 }
 
@@ -2124,6 +2146,7 @@ type CommandAck_ListSlashCommands struct {
 }
 
 type CommandAck_ListRecentFolders struct {
+	// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 	ListRecentFolders *v1.ListRecentFoldersResponse `protobuf:"bytes,280,opt,name=list_recent_folders,json=listRecentFolders,proto3,oneof"`
 }
 
@@ -2848,21 +2871,27 @@ func (x *ListHostsResponse) GetHosts() []*Host {
 }
 
 type Host struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	HostId       string                 `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
-	DeviceId     string                 `protobuf:"bytes,2,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
-	DeviceName   string                 `protobuf:"bytes,3,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
-	Online       bool                   `protobuf:"varint,4,opt,name=online,proto3" json:"online,omitempty"`
-	Daemon       bool                   `protobuf:"varint,5,opt,name=daemon,proto3" json:"daemon,omitempty"`
-	AllowedRoots []string               `protobuf:"bytes,6,rep,name=allowed_roots,json=allowedRoots,proto3" json:"allowed_roots,omitempty"`
-	Tunnels      bool                   `protobuf:"varint,7,opt,name=tunnels,proto3" json:"tunnels,omitempty"`
-	Pty          bool                   `protobuf:"varint,8,opt,name=pty,proto3" json:"pty,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	HostId     string                 `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	DeviceId   string                 `protobuf:"bytes,2,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	DeviceName string                 `protobuf:"bytes,3,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
+	Online     bool                   `protobuf:"varint,4,opt,name=online,proto3" json:"online,omitempty"`
+	// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
+	Daemon bool `protobuf:"varint,5,opt,name=daemon,proto3" json:"daemon,omitempty"`
+	// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
+	AllowedRoots []string `protobuf:"bytes,6,rep,name=allowed_roots,json=allowedRoots,proto3" json:"allowed_roots,omitempty"`
+	Tunnels      bool     `protobuf:"varint,7,opt,name=tunnels,proto3" json:"tunnels,omitempty"`
+	Pty          bool     `protobuf:"varint,8,opt,name=pty,proto3" json:"pty,omitempty"`
 	// RegisterHostRequest.remote_starts of the host's latest registration.
+	//
+	// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 	RemoteStarts bool              `protobuf:"varint,280,opt,name=remote_starts,json=remoteStarts,proto3" json:"remote_starts,omitempty"`
 	Sessions     []*v1.SessionInfo `protobuf:"bytes,9,rep,name=sessions,proto3" json:"sessions,omitempty"`
 	// RFC 3339, UTC.
 	LastSeenAt string `protobuf:"bytes,10,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
 	// The device of a cloud session: the state of its container (docs/design/cloud-sessions.md). Unspecified otherwise.
+	//
+	// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 	CloudEnvironment v1.CloudEnvironmentState `protobuf:"varint,450,opt,name=cloud_environment,json=cloudEnvironment,proto3,enum=harness.agent.v1.CloudEnvironmentState" json:"cloud_environment,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -2926,6 +2955,7 @@ func (x *Host) GetOnline() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 func (x *Host) GetDaemon() bool {
 	if x != nil {
 		return x.Daemon
@@ -2933,6 +2963,7 @@ func (x *Host) GetDaemon() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 func (x *Host) GetAllowedRoots() []string {
 	if x != nil {
 		return x.AllowedRoots
@@ -2954,6 +2985,7 @@ func (x *Host) GetPty() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 func (x *Host) GetRemoteStarts() bool {
 	if x != nil {
 		return x.RemoteStarts
@@ -2975,6 +3007,7 @@ func (x *Host) GetLastSeenAt() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in harness/relay/v1/relay.proto.
 func (x *Host) GetCloudEnvironment() v1.CloudEnvironmentState {
 	if x != nil {
 		return x.CloudEnvironment
@@ -6651,16 +6684,16 @@ var File_harness_relay_v1_relay_proto protoreflect.FileDescriptor
 
 const file_harness_relay_v1_relay_proto_rawDesc = "" +
 	"\n" +
-	"\x1charness/relay/v1/relay.proto\x12\x10harness.relay.v1\x1a\x1charness/agent/v1/agent.proto\x1a\x1fharness/agent/v1/auto_fix.proto\x1a&harness/agent/v1/device_settings.proto\x1a#harness/agent/v1/project_runs.proto\x1a#harness/agent/v1/session_diff.proto\x1a$harness/agent/v1/session_links.proto\x1a%harness/agent/v1/slash_commands.proto\x1a harness/agent/v1/subagents.proto\x1a harness/agent/v1/workflows.proto\x1a\x1eharness/common/v1/errors.proto\x1a\x1charness/relay/v1/inbox.proto\x1a harness/relay/v1/workflows.proto\"\xec\x01\n" +
+	"\x1charness/relay/v1/relay.proto\x12\x10harness.relay.v1\x1a\x1charness/agent/v1/agent.proto\x1a\x1fharness/agent/v1/auto_fix.proto\x1a&harness/agent/v1/device_settings.proto\x1a#harness/agent/v1/project_runs.proto\x1a#harness/agent/v1/session_diff.proto\x1a$harness/agent/v1/session_links.proto\x1a%harness/agent/v1/slash_commands.proto\x1a harness/agent/v1/subagents.proto\x1a harness/agent/v1/workflows.proto\x1a\x1eharness/common/v1/errors.proto\x1a\x1charness/relay/v1/inbox.proto\x1a harness/relay/v1/workflows.proto\"\xf8\x01\n" +
 	"\x13RegisterHostRequest\x12\x1f\n" +
 	"\vinstance_id\x18\x01 \x01(\tR\n" +
 	"instanceId\x12%\n" +
-	"\x0eclient_version\x18\x02 \x01(\tR\rclientVersion\x12\x16\n" +
-	"\x06daemon\x18\x03 \x01(\bR\x06daemon\x12#\n" +
-	"\rallowed_roots\x18\x04 \x03(\tR\fallowedRoots\x12\x18\n" +
+	"\x0eclient_version\x18\x02 \x01(\tR\rclientVersion\x12\x1a\n" +
+	"\x06daemon\x18\x03 \x01(\bB\x02\x18\x01R\x06daemon\x12'\n" +
+	"\rallowed_roots\x18\x04 \x03(\tB\x02\x18\x01R\fallowedRoots\x12\x18\n" +
 	"\atunnels\x18\x05 \x01(\bR\atunnels\x12\x10\n" +
-	"\x03pty\x18\x06 \x01(\bR\x03pty\x12$\n" +
-	"\rremote_starts\x18\x98\x02 \x01(\bR\fremoteStarts\"m\n" +
+	"\x03pty\x18\x06 \x01(\bR\x03pty\x12(\n" +
+	"\rremote_starts\x18\x98\x02 \x01(\bB\x02\x18\x01R\fremoteStarts\"m\n" +
 	"\x14RegisterHostResponse\x12\x17\n" +
 	"\ahost_id\x18\x01 \x01(\tR\x06hostId\x12<\n" +
 	"\x1aheartbeat_interval_seconds\x18\x02 \x01(\x05R\x18heartbeatIntervalSeconds\"0\n" +
@@ -6670,7 +6703,7 @@ const file_harness_relay_v1_relay_proto_rawDesc = "" +
 	"\acommand\x18\x01 \x01(\v2\x19.harness.relay.v1.CommandH\x00R\acommand\x12T\n" +
 	"\x12session_superseded\x18\x02 \x01(\v2#.harness.relay.v1.SessionSupersededH\x00R\x11sessionSuperseded\x12;\n" +
 	"\theartbeat\x18\x03 \x01(\v2\x1b.harness.relay.v1.HeartbeatH\x00R\theartbeatB\a\n" +
-	"\x05event\"\xcd\x17\n" +
+	"\x05event\"\xd9\x17\n" +
 	"\aCommand\x12\x1d\n" +
 	"\n" +
 	"command_id\x18\x01 \x01(\tR\tcommandId\x12\x1d\n" +
@@ -6690,8 +6723,8 @@ const file_harness_relay_v1_relay_proto_rawDesc = "" +
 	"\n" +
 	"set_effort\x18\x0f \x01(\v2\".harness.agent.v1.SetEffortRequestH\x00R\tsetEffort\x12\\\n" +
 	"\x13set_permission_mode\x18\x10 \x01(\v2*.harness.agent.v1.SetPermissionModeRequestH\x00R\x11setPermissionMode\x12L\n" +
-	"\rsuggest_files\x18\x11 \x01(\v2%.harness.agent.v1.SuggestFilesRequestH\x00R\fsuggestFiles\x12L\n" +
-	"\rspawn_session\x18\x12 \x01(\v2%.harness.relay.v1.SpawnSessionCommandH\x00R\fspawnSession\x12F\n" +
+	"\rsuggest_files\x18\x11 \x01(\v2%.harness.agent.v1.SuggestFilesRequestH\x00R\fsuggestFiles\x12P\n" +
+	"\rspawn_session\x18\x12 \x01(\v2%.harness.relay.v1.SpawnSessionCommandB\x02\x18\x01H\x00R\fspawnSession\x12F\n" +
 	"\vopen_tunnel\x18\x13 \x01(\v2#.harness.relay.v1.OpenTunnelCommandH\x00R\n" +
 	"openTunnel\x12S\n" +
 	"\x10set_output_style\x18\x14 \x01(\v2'.harness.agent.v1.SetOutputStyleRequestH\x00R\x0esetOutputStyle\x12b\n" +
@@ -6713,11 +6746,11 @@ const file_harness_relay_v1_relay_proto_rawDesc = "" +
 	"\x18resolve_session_proposal\x18L \x01(\v2/.harness.agent.v1.ResolveSessionProposalRequestH\x00R\x16resolveSessionProposal\x12L\n" +
 	"\rstop_workflow\x18Z \x01(\v2%.harness.agent.v1.StopWorkflowRequestH\x00R\fstopWorkflow\x12\\\n" +
 	"\x13list_slash_commands\x18n \x01(\v2*.harness.agent.v1.ListSlashCommandsRequestH\x00R\x11listSlashCommands\x12^\n" +
-	"\x14deliver_auto_fix_job\x18\x96\x01 \x01(\v2*.harness.agent.v1.DeliverAutoFixJobRequestH\x00R\x11deliverAutoFixJob\x12]\n" +
-	"\x13list_recent_folders\x18\x98\x02 \x01(\v2*.harness.agent.v1.ListRecentFoldersRequestH\x00R\x11listRecentFolders\x12T\n" +
+	"\x14deliver_auto_fix_job\x18\x96\x01 \x01(\v2*.harness.agent.v1.DeliverAutoFixJobRequestH\x00R\x11deliverAutoFixJob\x12a\n" +
+	"\x13list_recent_folders\x18\x98\x02 \x01(\v2*.harness.agent.v1.ListRecentFoldersRequestB\x02\x18\x01H\x00R\x11listRecentFolders\x12T\n" +
 	"\x10get_session_diff\x18\xe8\x02 \x01(\v2'.harness.agent.v1.GetSessionDiffRequestH\x00R\x0egetSessionDiff\x12a\n" +
-	"\x15get_session_file_diff\x18\xe9\x02 \x01(\v2+.harness.agent.v1.GetSessionFileDiffRequestH\x00R\x12getSessionFileDiff\x12]\n" +
-	"\x13project_run_control\x18\xb6\x02 \x01(\v2*.harness.agent.v1.ControlProjectRunRequestH\x00R\x11projectRunControl\x12\x1d\n" +
+	"\x15get_session_file_diff\x18\xe9\x02 \x01(\v2+.harness.agent.v1.GetSessionFileDiffRequestH\x00R\x12getSessionFileDiff\x12a\n" +
+	"\x13project_run_control\x18\xb6\x02 \x01(\v2*.harness.agent.v1.ControlProjectRunRequestB\x02\x18\x01H\x00R\x11projectRunControl\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\a \x01(\tR\texpiresAtB\t\n" +
 	"\apayload\"\xc4\x01\n" +
@@ -6765,7 +6798,7 @@ const file_harness_relay_v1_relay_proto_rawDesc = "" +
 	"\tacked_seq\x18\x01 \x01(\x03R\backedSeq\x12\x1e\n" +
 	"\n" +
 	"duplicates\x18\x02 \x01(\x05R\n" +
-	"duplicates\"\xe3\r\n" +
+	"duplicates\"\xef\r\n" +
 	"\n" +
 	"CommandAck\x12\x1d\n" +
 	"\n" +
@@ -6774,8 +6807,8 @@ const file_harness_relay_v1_relay_proto_rawDesc = "" +
 	"\rerror_message\x18\x03 \x01(\tR\ferrorMessage\x122\n" +
 	"\x05error\x18\x04 \x01(\v2\x1c.harness.common.v1.ErrorInfoR\x05error\x12M\n" +
 	"\rsuggest_files\x18\n" +
-	" \x01(\v2&.harness.agent.v1.SuggestFilesResponseH\x00R\fsuggestFiles\x12N\n" +
-	"\rspawn_session\x18\v \x01(\v2'.harness.agent.v1.CreateSessionResponseH\x00R\fspawnSession\x12;\n" +
+	" \x01(\v2&.harness.agent.v1.SuggestFilesResponseH\x00R\fsuggestFiles\x12R\n" +
+	"\rspawn_session\x18\v \x01(\v2'.harness.agent.v1.CreateSessionResponseB\x02\x18\x01H\x00R\fspawnSession\x12;\n" +
 	"\vopen_tunnel\x18\f \x01(\v2\x18.harness.relay.v1.TunnelH\x00R\n" +
 	"openTunnel\x12c\n" +
 	"\x15remove_queued_message\x18\r \x01(\v2-.harness.agent.v1.RemoveQueuedMessageResponseH\x00R\x13removeQueuedMessage\x12=\n" +
@@ -6787,10 +6820,10 @@ const file_harness_relay_v1_relay_proto_rawDesc = "" +
 	"\x12list_output_styles\x18\x12 \x01(\v2*.harness.agent.v1.ListOutputStylesResponseH\x00R\x10listOutputStyles\x12M\n" +
 	"\rstop_subagent\x18\x1e \x01(\v2&.harness.agent.v1.StopSubagentResponseH\x00R\fstopSubagent\x12i\n" +
 	"\x17get_subagent_transcript\x18\x1f \x01(\v2/.harness.agent.v1.GetSubagentTranscriptResponseH\x00R\x15getSubagentTranscript\x12M\n" +
-	"\rstop_workflow\x18( \x01(\v2&.harness.agent.v1.StopWorkflowResponseH\x00R\fstopWorkflow\x12^\n" +
-	"\x13project_run_control\x18\xb6\x02 \x01(\v2+.harness.agent.v1.ControlProjectRunResponseH\x00R\x11projectRunControl\x12]\n" +
-	"\x13list_slash_commands\x18n \x01(\v2+.harness.agent.v1.ListSlashCommandsResponseH\x00R\x11listSlashCommands\x12^\n" +
-	"\x13list_recent_folders\x18\x98\x02 \x01(\v2+.harness.agent.v1.ListRecentFoldersResponseH\x00R\x11listRecentFolders\x12U\n" +
+	"\rstop_workflow\x18( \x01(\v2&.harness.agent.v1.StopWorkflowResponseH\x00R\fstopWorkflow\x12b\n" +
+	"\x13project_run_control\x18\xb6\x02 \x01(\v2+.harness.agent.v1.ControlProjectRunResponseB\x02\x18\x01H\x00R\x11projectRunControl\x12]\n" +
+	"\x13list_slash_commands\x18n \x01(\v2+.harness.agent.v1.ListSlashCommandsResponseH\x00R\x11listSlashCommands\x12b\n" +
+	"\x13list_recent_folders\x18\x98\x02 \x01(\v2+.harness.agent.v1.ListRecentFoldersResponseB\x02\x18\x01H\x00R\x11listRecentFolders\x12U\n" +
 	"\x10get_session_diff\x18\xe8\x02 \x01(\v2(.harness.agent.v1.GetSessionDiffResponseH\x00R\x0egetSessionDiff\x12b\n" +
 	"\x15get_session_file_diff\x18\xe9\x02 \x01(\v2,.harness.agent.v1.GetSessionFileDiffResponseH\x00R\x12getSessionFileDiff\"z\n" +
 	"\aOutcome\x12\x17\n" +
@@ -6850,23 +6883,23 @@ const file_harness_relay_v1_relay_proto_rawDesc = "" +
 	"\x13CloseTunnelResponse\"\x12\n" +
 	"\x10ListHostsRequest\"A\n" +
 	"\x11ListHostsResponse\x12,\n" +
-	"\x05hosts\x18\x01 \x03(\v2\x16.harness.relay.v1.HostR\x05hosts\"\xb8\x03\n" +
+	"\x05hosts\x18\x01 \x03(\v2\x16.harness.relay.v1.HostR\x05hosts\"\xc8\x03\n" +
 	"\x04Host\x12\x17\n" +
 	"\ahost_id\x18\x01 \x01(\tR\x06hostId\x12\x1b\n" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12\x1f\n" +
 	"\vdevice_name\x18\x03 \x01(\tR\n" +
 	"deviceName\x12\x16\n" +
-	"\x06online\x18\x04 \x01(\bR\x06online\x12\x16\n" +
-	"\x06daemon\x18\x05 \x01(\bR\x06daemon\x12#\n" +
-	"\rallowed_roots\x18\x06 \x03(\tR\fallowedRoots\x12\x18\n" +
+	"\x06online\x18\x04 \x01(\bR\x06online\x12\x1a\n" +
+	"\x06daemon\x18\x05 \x01(\bB\x02\x18\x01R\x06daemon\x12'\n" +
+	"\rallowed_roots\x18\x06 \x03(\tB\x02\x18\x01R\fallowedRoots\x12\x18\n" +
 	"\atunnels\x18\a \x01(\bR\atunnels\x12\x10\n" +
-	"\x03pty\x18\b \x01(\bR\x03pty\x12$\n" +
-	"\rremote_starts\x18\x98\x02 \x01(\bR\fremoteStarts\x129\n" +
+	"\x03pty\x18\b \x01(\bR\x03pty\x12(\n" +
+	"\rremote_starts\x18\x98\x02 \x01(\bB\x02\x18\x01R\fremoteStarts\x129\n" +
 	"\bsessions\x18\t \x03(\v2\x1d.harness.agent.v1.SessionInfoR\bsessions\x12 \n" +
 	"\flast_seen_at\x18\n" +
 	" \x01(\tR\n" +
-	"lastSeenAt\x12U\n" +
-	"\x11cloud_environment\x18\xc2\x03 \x01(\x0e2'.harness.agent.v1.CloudEnvironmentStateR\x10cloudEnvironment\"r\n" +
+	"lastSeenAt\x12Y\n" +
+	"\x11cloud_environment\x18\xc2\x03 \x01(\x0e2'.harness.agent.v1.CloudEnvironmentStateB\x02\x18\x01R\x10cloudEnvironment\"r\n" +
 	"\x17SubscribeSessionRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1b\n" +
@@ -7082,7 +7115,7 @@ const file_harness_relay_v1_relay_proto_rawDesc = "" +
 	"\x1aDELIVERY_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15DELIVERY_STATE_QUEUED\x10\x01\x12\x18\n" +
 	"\x14DELIVERY_STATE_ACKED\x10\x02\x12\x1a\n" +
-	"\x16DELIVERY_STATE_EXPIRED\x10\x032\xea#\n" +
+	"\x16DELIVERY_STATE_EXPIRED\x10\x032\xf9#\n" +
 	"\fRelayService\x12]\n" +
 	"\fRegisterHost\x12%.harness.relay.v1.RegisterHostRequest\x1a&.harness.relay.v1.RegisterHostResponse\x12e\n" +
 	"\x0eOpenHostStream\x12'.harness.relay.v1.OpenHostStreamRequest\x1a(.harness.relay.v1.OpenHostStreamResponse0\x01\x12f\n" +
@@ -7117,9 +7150,9 @@ const file_harness_relay_v1_relay_proto_rawDesc = "" +
 	"\x10ListOutputStyles\x12).harness.relay.v1.ListOutputStylesRequest\x1a*.harness.relay.v1.ListOutputStylesResponse\x12l\n" +
 	"\x11ListSlashCommands\x12*.harness.relay.v1.ListSlashCommandsRequest\x1a+.harness.relay.v1.ListSlashCommandsResponse\x12c\n" +
 	"\x0eGetSessionDiff\x12'.harness.relay.v1.GetSessionDiffRequest\x1a(.harness.relay.v1.GetSessionDiffResponse\x12o\n" +
-	"\x12GetSessionFileDiff\x12+.harness.relay.v1.GetSessionFileDiffRequest\x1a,.harness.relay.v1.GetSessionFileDiffResponse\x12]\n" +
-	"\fSpawnSession\x12%.harness.relay.v1.SpawnSessionRequest\x1a&.harness.relay.v1.SpawnSessionResponse\x12f\n" +
-	"\x0fListHostFolders\x12(.harness.relay.v1.ListHostFoldersRequest\x1a).harness.relay.v1.ListHostFoldersResponse\x12`\n" +
+	"\x12GetSessionFileDiff\x12+.harness.relay.v1.GetSessionFileDiffRequest\x1a,.harness.relay.v1.GetSessionFileDiffResponse\x12b\n" +
+	"\fSpawnSession\x12%.harness.relay.v1.SpawnSessionRequest\x1a&.harness.relay.v1.SpawnSessionResponse\"\x03\x88\x02\x01\x12k\n" +
+	"\x0fListHostFolders\x12(.harness.relay.v1.ListHostFoldersRequest\x1a).harness.relay.v1.ListHostFoldersResponse\"\x03\x88\x02\x01\x12`\n" +
 	"\rRequestTunnel\x12&.harness.relay.v1.RequestTunnelRequest\x1a'.harness.relay.v1.RequestTunnelResponse\x12Z\n" +
 	"\vListTunnels\x12$.harness.relay.v1.ListTunnelsRequest\x1a%.harness.relay.v1.ListTunnelsResponse\x12f\n" +
 	"\x0fAuthorizeTunnel\x12(.harness.relay.v1.AuthorizeTunnelRequest\x1a).harness.relay.v1.AuthorizeTunnelResponse\x12]\n" +
@@ -7128,8 +7161,8 @@ const file_harness_relay_v1_relay_proto_rawDesc = "" +
 	"\x15GetSubagentTranscript\x12..harness.relay.v1.GetSubagentTranscriptRequest\x1a/.harness.relay.v1.GetSubagentTranscriptResponse\x12f\n" +
 	"\x0fSendSessionNote\x12(.harness.relay.v1.SendSessionNoteRequest\x1a).harness.relay.v1.SendSessionNoteResponse\x12{\n" +
 	"\x16ResolveSessionProposal\x12/.harness.relay.v1.ResolveSessionProposalRequest\x1a0.harness.relay.v1.ResolveSessionProposalResponse\x12]\n" +
-	"\fStopWorkflow\x12%.harness.relay.v1.StopWorkflowRequest\x1a&.harness.relay.v1.StopWorkflowResponse\x12l\n" +
-	"\x11ControlProjectRun\x12*.harness.relay.v1.ControlProjectRunRequest\x1a+.harness.relay.v1.ControlProjectRunResponseB\xcb\x01\n" +
+	"\fStopWorkflow\x12%.harness.relay.v1.StopWorkflowRequest\x1a&.harness.relay.v1.StopWorkflowResponse\x12q\n" +
+	"\x11ControlProjectRun\x12*.harness.relay.v1.ControlProjectRunRequest\x1a+.harness.relay.v1.ControlProjectRunResponse\"\x03\x88\x02\x01B\xcb\x01\n" +
 	"\x14com.harness.relay.v1B\n" +
 	"RelayProtoP\x01ZEgithub.com/xlsft/harness/packages/client/gen/harness/relay/v1;relayv1\xa2\x02\x03HRX\xaa\x02\x10Harness.Relay.V1\xca\x02\x10Harness\\Relay\\V1\xe2\x02\x1cHarness\\Relay\\V1\\GPBMetadata\xea\x02\x12Harness::Relay::V1b\x06proto3"
 

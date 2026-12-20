@@ -32,7 +32,11 @@ const (
 
 // viewer is one socket watching a browser.
 type viewer struct {
+	wheels  chan struct{}
+	scroll  sync.WaitGroup
+	cursor  chan command
 	frame   chan []byte
+	tools   chan []byte
 	msgs    chan []byte
 	state   chan struct{}
 	done    chan struct{}
@@ -42,23 +46,33 @@ type viewer struct {
 }
 
 func newViewer() *viewer {
-	return &viewer{frame: make(chan []byte, 1), msgs: make(chan []byte, 64), state: make(chan struct{}, 1), done: make(chan struct{})}
+	// Allow one display interval of 120 Hz trackpad input plus the next event.
+	const wheelLimit = 3
+	return &viewer{
+		wheels: make(chan struct{}, wheelLimit),
+		cursor: make(chan command, 1),
+		frame:  make(chan []byte, 1),
+		tools:  make(chan []byte, 1),
+		msgs:   make(chan []byte, 64),
+		state:  make(chan struct{}, 1),
+		done:   make(chan struct{}),
+	}
 }
 
-// offerFrame replaces a frame the viewer has not sent yet; it reports whether one was dropped.
-func (v *viewer) offerFrame(f []byte) (dropped bool) {
+// offerLatest replaces a frame the viewer has not sent yet; it reports whether one was dropped.
+func offerLatest(queue chan []byte, f []byte) (dropped bool) {
 	select {
-	case v.frame <- f:
+	case queue <- f:
 		return false
 	default:
 	}
 	select {
-	case <-v.frame:
+	case <-queue:
 		dropped = true
 	default:
 	}
 	select {
-	case v.frame <- f:
+	case queue <- f:
 	default:
 	}
 	return dropped
@@ -159,7 +173,10 @@ func (b *Browser) addViewer(ctx context.Context) (*viewer, error) {
 	}
 	b.viewers[v] = struct{}{}
 	if b.lastFrame != nil {
-		v.offerFrame(b.lastFrame)
+		offerLatest(v.frame, b.lastFrame)
+	}
+	if b.sc.toolsFrame != nil {
+		offerLatest(v.tools, b.sc.toolsFrame)
 	}
 	b.mu.Unlock()
 	v.signalState()
@@ -199,6 +216,41 @@ type command struct {
 	On         bool    `json:"on"`
 }
 
+// dispatchCommands drains only the backlog already waiting for Chromium. Never
+// delay the first wheel event or merge across a click, tab change or modifier.
+func dispatchCommands(ctx context.Context, input <-chan command, dispatch func(command)) {
+	for {
+		var cmd command
+		select {
+		case <-ctx.Done():
+			return
+		case cmd = <-input:
+		}
+		for range len(input) {
+			if ctx.Err() != nil {
+				return
+			}
+			next := <-input
+			// Only the last pane size matters. Keep input and preset changes ordered.
+			if cmd.Type == "viewport" && cmd.Preset == "custom" && next.Type == cmd.Type && next.Preset == cmd.Preset {
+				cmd = next
+				continue
+			}
+			if cmd.Type == "mouse" && cmd.Event == "wheel" && next.Type == cmd.Type && next.Event == cmd.Event &&
+				cmd.Tab == next.Tab && cmd.Modifiers == next.Modifiers && cmd.X == next.X && cmd.Y == next.Y {
+				cmd.DeltaX += next.DeltaX
+				cmd.DeltaY += next.DeltaY
+				continue
+			}
+			dispatch(cmd)
+			cmd = next
+		}
+		if ctx.Err() == nil {
+			dispatch(cmd)
+		}
+	}
+}
+
 func (b *Browser) serveSocket(c *websocket.Conn) {
 	defer c.CloseNow()
 	c.SetReadLimit(maxCommandMessage)
@@ -210,6 +262,20 @@ func (b *Browser) serveSocket(c *websocket.Conn) {
 		return
 	}
 	defer b.removeViewer(v)
+	go b.watchCursor(ctx, v)
+
+	// Keep reading while Chromium acknowledges the previous input. Bound the
+	// queue so slow navigation still applies backpressure to the socket.
+	const inputLimit = 16
+	input := make(chan command, inputLimit)
+	go dispatchCommands(ctx, input, func(cmd command) {
+		b.mu.Lock()
+		b.lastUse = time.Now()
+		b.mu.Unlock()
+		if err := b.userCommand(ctx, v, cmd); err != nil && ctx.Err() == nil {
+			v.send(map[string]any{"type": "error", "message": err.Error()})
+		}
+	})
 
 	go func() {
 		defer cancel()
@@ -225,14 +291,11 @@ func (b *Browser) serveSocket(c *websocket.Conn) {
 			if json.Unmarshal(data, &cmd) != nil {
 				continue
 			}
-			b.mu.Lock()
-			b.lastUse = time.Now()
-			b.mu.Unlock()
-			cctx, ccancel := context.WithTimeout(ctx, 30*time.Second)
-			if err := b.userCommand(cctx, v, cmd); err != nil && ctx.Err() == nil {
-				v.send(map[string]any{"type": "error", "message": err.Error()})
+			select {
+			case input <- cmd:
+			case <-ctx.Done():
+				return
 			}
-			ccancel()
 		}
 	}()
 	go func() {
@@ -259,6 +322,7 @@ func (b *Browser) serveSocket(c *websocket.Conn) {
 		defer wc()
 		return c.Write(wctx, typ, p)
 	}
+	var shownPage, shownTools string
 	for {
 		select {
 		case <-ctx.Done():
@@ -269,12 +333,35 @@ func (b *Browser) serveSocket(c *websocket.Conn) {
 			_ = c.Close(websocket.StatusNormalClosure, "browser closed")
 			return
 		case <-v.state:
-			msg, _ := json.Marshal(map[string]any{"type": "state", "state": protoJSON(b.State())})
+			b.mu.Lock()
+			dock, state, sites := b.dockLocked(), b.stateLocked(), b.sites
+			// A static surface can emit its only frame before its first state.
+			if shownPage != b.active && b.lastFrame != nil && b.sc.tab == b.active {
+				offerLatest(v.frame, b.lastFrame)
+			}
+			shownPage = b.active
+			if dock == nil {
+				shownTools = ""
+			} else if shownTools != dock.ID {
+				shownTools = dock.ID
+				if b.sc.toolsFrame != nil && b.tabs[dock.ID].session == b.sc.toolsSession {
+					offerLatest(v.tools, b.sc.toolsFrame)
+				}
+			}
+			b.mu.Unlock()
+			if sites != nil {
+				state.AllowedSites = sites()
+			}
+			msg, _ := json.Marshal(map[string]any{"type": "state", "state": protoJSON(state), "dock": dock})
 			if write(websocket.MessageText, msg) != nil {
 				return
 			}
 		case m := <-v.msgs:
 			if write(websocket.MessageText, m) != nil {
+				return
+			}
+		case f := <-v.tools:
+			if write(websocket.MessageBinary, f) != nil {
 				return
 			}
 		case f := <-v.frame:
@@ -294,6 +381,15 @@ func truncate(s string, n int) string {
 
 // userCommand runs a command of the Browser pane.
 func (b *Browser) userCommand(ctx context.Context, v *viewer, cmd command) error {
+	if cmd.Type == "mouse" && cmd.Event == "wheel" {
+		return b.userMouse(ctx, v, cmd)
+	}
+	v.scroll.Wait()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	switch cmd.Type {
 	case "navigate":
 		u, err := NormalizeURL(cmd.URL)
@@ -319,6 +415,8 @@ func (b *Browser) userCommand(ctx context.Context, v *viewer, cmd command) error
 			return err
 		}
 		return c.Call(ctx, t.session, "Page.stopLoading", nil, nil)
+	case "devTools":
+		return b.toggleDevTools(ctx)
 	case "newTab":
 		u := strings.TrimSpace(cmd.URL)
 		if u == "" {
@@ -347,7 +445,7 @@ func (b *Browser) userCommand(ctx context.Context, v *viewer, cmd command) error
 	case "key":
 		return b.userKey(ctx, cmd)
 	case "paste":
-		t, c, err := b.activeTab(ctx)
+		t, c, err := b.inputTab(ctx, cmd)
 		if err != nil {
 			return err
 		}
@@ -375,7 +473,7 @@ func (b *Browser) SetTakenOver(on bool) {
 var mouseButtons = map[string]int{"left": 1, "right": 2, "middle": 4}
 
 func (b *Browser) userMouse(ctx context.Context, v *viewer, cmd command) error {
-	t, c, err := b.activeTab(ctx)
+	t, c, err := b.inputTab(ctx, cmd)
 	if err != nil {
 		return err
 	}
@@ -408,11 +506,25 @@ func (b *Browser) userMouse(ctx context.Context, v *viewer, cmd command) error {
 		return nil
 	}
 	p["buttons"] = v.buttons
-	return c.Call(ctx, t.session, "Input.dispatchMouseEvent", p, nil)
+	if cmd.Event == "wheel" {
+		if err := v.sendWheel(ctx, c, t.session, p); err != nil {
+			return err
+		}
+	} else if err := c.Call(ctx, t.session, "Input.dispatchMouseEvent", p, nil); err != nil {
+		return err
+	}
+	// One input dispatcher per viewer. Replace pending lookups without delaying clicks.
+	cmd.Tab = t.id
+	select {
+	case <-v.cursor:
+	default:
+	}
+	v.cursor <- cmd
+	return nil
 }
 
 func (b *Browser) userKey(ctx context.Context, cmd command) error {
-	t, c, err := b.activeTab(ctx)
+	t, c, err := b.inputTab(ctx, cmd)
 	if err != nil {
 		return err
 	}
@@ -440,4 +552,32 @@ func (b *Browser) userKey(ctx context.Context, cmd command) error {
 		return nil
 	}
 	return c.Call(ctx, t.session, "Input.dispatchKeyEvent", p, nil)
+}
+
+// Chromium acknowledges scrolling at compositor speed. Keep writes ordered while
+// awaiting a bounded number of replies, then drain them before any other input.
+func (v *viewer) sendWheel(ctx context.Context, c *conn, session string, params map[string]any) error {
+	select {
+	case v.wheels <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		<-v.wheels
+		return err
+	}
+	wait, err := c.startCall(session, "Input.dispatchMouseEvent", params)
+	if err != nil {
+		<-v.wheels
+		return err
+	}
+	v.scroll.Go(func() {
+		defer func() { <-v.wheels }()
+		reply, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		if err := wait(reply, nil); err != nil && ctx.Err() == nil {
+			v.send(map[string]any{"type": "error", "message": err.Error()})
+		}
+	})
+	return nil
 }

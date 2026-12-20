@@ -16,7 +16,7 @@ const { options } = useRoles()
     />
     <UiField
       v-model="form.username"
-      :label="tt('Username{0}', [form.ldap ? ' (directory)' : ' (optional)'])"
+      :label="form.ldap ? tt('Username (directory)') : tt('Username (optional)')"
       :required="form.ldap"
       autocomplete="off"
       autocapitalize="none"

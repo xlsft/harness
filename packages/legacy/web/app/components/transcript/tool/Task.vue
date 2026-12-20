@@ -29,7 +29,7 @@ const failed = computed(() => !started.value && !['running', 'done', 'stopped'].
       />
       <span
         class="min-w-0 truncate"
-        :class="failed && 'text-bad'"
+        :class="{ 'h-shimmer': task.state === 'running', 'text-bad': failed }"
       >{{ label }}</span>
       <button
         type="button"

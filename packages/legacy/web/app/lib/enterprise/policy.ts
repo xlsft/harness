@@ -16,11 +16,11 @@ export const POLICY_PLUGIN_LISTS = [
   { key: 'blockedPlugins', label: tt('Blocked plugins'), example: 'name@marketplace', description: tt(', one per line.') }
 ] as const
 
-/** Cloud limits with numeric wire values and editable text drafts. */
-export const POLICY_CLOUD_LIMITS = [
-  { key: 'cloudMaxSessionsPerUser', label: tt('Per user') },
-  { key: 'cloudMaxSessionsPerGroup', label: tt('Per group') }
-] as const
+/** Update channels shared by the policy editor and effective summary. */
+export const POLICY_RELEASE_CHANNELS = [
+  { value: 'stable', label: tt('Stable') },
+  { value: 'prerelease', label: tt('Prerelease') }
+]
 
 function resolveVersionBounds({ minClientVersion: min, maxClientVersion: max }: ManagedPolicyView) {
   if (min && max) return tt('{0} to {1}', [min, max])
@@ -42,28 +42,25 @@ export function resolvePolicyRows(policy: ManagedPolicyView) {
   if (policy.managedRulesOnly) add(tt('Your rules'), tt('Ignored: only these rules count.'))
   add(tt('Modes off'), policy.disabledModes.join(', '))
   add(tt('Sandbox'), [
-    policy.sandboxRequired && 'required',
-    policy.sandboxOutsideRefused && 'no running outside it'
+    policy.sandboxRequired && tt('required'),
+    policy.sandboxOutsideRefused && tt('no running outside it')
   ].filter(Boolean).join(', '))
-  if (policy.restrictProviders) add(tt('Providers'), policy.allowedProviders.join(', ') || 'none')
+  if (policy.restrictProviders) add(tt('Providers'), policy.allowedProviders.join(', ') || tt('none'))
   if (policy.personalProvidersDisabled) add(tt('Personal providers'), tt('Not allowed.'))
   add(tt('Skills'), [
-    policy.restrictSkills && tt('Only {0}.', [policy.allowedSkills.join(', ') || 'none']),
+    policy.restrictSkills && (policy.allowedSkills.length ? tt('Only {0}.', [policy.allowedSkills.join(', ')]) : tt('No skills are allowed.')),
     policy.blockedSkills.length > 0 && tt('Blocked: {0}.', [policy.blockedSkills.join(', ')]),
     policy.externalSkillSearchDisabled && tt('External skill search is off.')
   ].filter(Boolean).join(' '))
   if (policy.pluginUiDisabled || policy.pluginUiNetworkDisabled) {
     add(tt('Plugin panes'), policy.pluginUiDisabled ? tt('Off.') : tt('No network.'))
   }
-  add(tt('Remote starts'), [
-    policy.remoteStartsDisabled && tt('Remote starts are off.'),
-    policy.chatAppsDisabled && tt('Chat apps are off.')
-  ].filter(Boolean).join(' '))
   if (policy.localModelsDisabled) add(tt('Local models'), tt('Not allowed.'))
-  if (policy.restrictMcpServers) add(tt('MCP servers'), policy.allowedMcpServers.join(', ') || 'none')
+  if (policy.restrictMcpServers) add(tt('MCP servers'), policy.allowedMcpServers.join(', ') || tt('none'))
   if (policy.deferBuiltinTools !== undefined) {
     add(tt('Rarely used tools'), policy.deferBuiltinTools ? tt('Loaded on demand.') : tt('Always loaded.'))
   }
   add(tt('Client versions'), resolveVersionBounds(policy), 'version')
+  add(tt('Release channel'), POLICY_RELEASE_CHANNELS.find(channel => channel.value === policy.releaseChannel)?.label ?? policy.releaseChannel)
   return rows
 }

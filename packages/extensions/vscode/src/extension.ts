@@ -60,6 +60,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   })
 
   const session = createSessionStatus({
+    unavailable: vscode.l10n.t('Changes unavailable'),
     status,
     log,
     readChanges: async id => sessionChanges(await endpoint(), id)

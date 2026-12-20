@@ -86,7 +86,7 @@ async function copyShareLink() {
         <span
           v-if="artifact && !artifact.mine"
           class="ml-1 text-[11.5px] text-muted"
-        >{{ tt('by {0}', [artifact.ownerName || 'someone else']) }}</span>
+        >{{ tt('by {0}', [artifact.ownerName || tt('someone else')]) }}</span>
       </span>
     </template>
     <template #actions>
@@ -170,7 +170,7 @@ async function copyShareLink() {
       :title="artifact.title"
       sandbox="allow-scripts"
       referrerpolicy="no-referrer"
-      class="min-h-0 w-full flex-1 border-0 bg-white"
+      class="min-h-0 w-full flex-1 border-0 bg-surface"
     />
     <div
       v-else-if="kind === ArtifactKind.IMAGE && url"

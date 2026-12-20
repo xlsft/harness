@@ -42,6 +42,7 @@ const (
 
 // TaskInfo describes a background task.
 type TaskInfo struct {
+	PID         int
 	ID          string
 	ToolUseID   string
 	Command     string
@@ -89,8 +90,9 @@ type TaskManager struct {
 	// OnEvent receives task events (may be nil).
 	OnEvent func(TaskEvent)
 
-	mu    sync.Mutex
-	tasks map[string]*task
+	mu          sync.Mutex
+	tasks       map[string]*task
+	outputWaits map[chan struct{}]struct{}
 }
 
 type task struct {
@@ -198,7 +200,7 @@ func (m *TaskManager) startWith(sh *Shell, command, description, toolUseID strin
 
 // adopt takes over a running command whose output now goes to path.
 func (m *TaskManager) adopt(id, path string, f *os.File, cmd *exec.Cmd, done <-chan error, command, description, toolUseID string, timeout time.Duration, cleanup func()) TaskInfo {
-	info := TaskInfo{ID: id, ToolUseID: toolUseID, Command: command, Description: description, OutputPath: path}
+	info := TaskInfo{PID: cmd.Process.Pid, ID: id, ToolUseID: toolUseID, Command: command, Description: description, OutputPath: path}
 	return m.track(info, f, func() { _ = killProcessGroup(cmd) }, done, timeout, cleanup)
 }
 
@@ -291,7 +293,7 @@ func (m *TaskManager) tail(t *task) {
 	tick := time.NewTicker(TaskOutputInterval)
 	defer tick.Stop()
 	var off int64
-	flush := func() {
+	flush := func(final bool) {
 		st, err := f.Stat()
 		if err != nil || st.Size() <= off {
 			return
@@ -302,18 +304,26 @@ func (m *TaskManager) tail(t *task) {
 		}
 		buf := make([]byte, st.Size()-start)
 		n, _ := f.ReadAt(buf, start)
-		off = start + int64(n)
-		if n > 0 {
-			m.emit(TaskEvent{Kind: TaskEventOutput, Task: t.Info(m), Text: string(buf[:n])})
+		buf = buf[:n]
+		if !final {
+			buf = completeOutput(buf)
+		}
+		text := string(buf)
+		if start > off {
+			text = trimRuneStart(text)
+		}
+		off = start + int64(len(buf))
+		if text != "" {
+			m.emit(TaskEvent{Kind: TaskEventOutput, Task: t.Info(m), Text: strings.ToValidUTF8(text, "�")})
 		}
 	}
 	for {
 		select {
 		case <-t.exited:
-			flush()
+			flush(true)
 			return
 		case <-tick.C:
-			flush()
+			flush(false)
 		}
 	}
 }
@@ -504,7 +514,20 @@ func TailLines(s string, n, maxBytes int) string {
 	if len(lines) > n {
 		lines = lines[len(lines)-n:]
 	}
-	return strings.Join(lines, "\n")
+	return strings.ToValidUTF8(strings.Join(lines, "\n"), "�")
+}
+
+// completeOutput leaves a partial final rune for the next read at the same byte offset.
+func completeOutput(b []byte) []byte {
+	for i := len(b) - 1; i >= 0 && i >= len(b)-utf8.UTFMax; i-- {
+		if utf8.RuneStart(b[i]) {
+			if !utf8.FullRune(b[i:]) {
+				return b[:i]
+			}
+			break
+		}
+	}
+	return b
 }
 
 // trimRuneStart drops the bytes of a UTF-8 sequence cut at the start of s.

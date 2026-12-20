@@ -1,85 +1,69 @@
 <script setup lang="ts">
 import { errorText } from '~/lib/error'
-// Inline Best-of-N comparison. Creation belongs to /bestof; this page only reads a group and keeps or discards attempts.
-import type { AttemptGroupView, AttemptView } from '~/lib/hosts/types'
-import { attemptCheckText, attemptStateText } from '~/lib/hosts/types'
+import { AttemptState, type AttemptGroup } from '~/gen/harness/agent/v1/agent_pb'
+import { attemptCheckText, attemptStateText } from '~/lib/session/attempts'
+import { useAttemptsStore } from '~/stores/attempts.store'
+import { useConnectionStore } from '~/stores/connection.store'
 
-const view = useAttemptsView()
 const store = useSessionStore()
-const hostStore = useHostsStore()
+const attempts = useAttemptsStore()
+const connection = useConnectionStore()
 const route = useRoute()
-const toast = useToast()
-const error = ref('')
-const group = ref<AttemptGroupView | null>(null)
-const confirmDiscard = ref(false)
-const ATTEMPT_POLL_MS = 3000
-let active: symbol | undefined
+const view = computed(() => typeof route.query.group === 'string' ? route.query.group : '')
+const state = ref<{ error?: string, busy?: boolean, confirmDiscard?: boolean, retry: number }>({ retry: 0 })
+const group = shallowRef<AttemptGroup>()
+const shown = computed(() => (group.value?.attempts ?? []).filter(a => a.state !== AttemptState.DISCARDED))
+const going = computed(() => shown.value.filter(a => !a.kept))
+const unfinished = computed(() => shown.value.some(a => [AttemptState.PENDING, AttemptState.RUNNING, AttemptState.DISCARDING].includes(a.state)))
 let opening: AbortController | undefined
+let active: AbortSignal | undefined
 
-// A mutation supersedes any outstanding poll. Only its owner can release the next poll.
-async function updateGroup(
-  request: (id: string) => Promise<AttemptGroupView>,
-  accepted?: (result: AttemptGroupView) => Promise<void> | void
-) {
-  if (!view.value) return
-  const token = Symbol()
-  active = token
-  try {
-    const result = await request(view.value)
-    if (token !== active) return
-    group.value = result
-    await accepted?.(result)
-    if (token === active) error.value = ''
-  } catch (cause) {
-    if (token === active) error.value = errorText(cause)
-  } finally {
-    if (token === active) active = undefined
-  }
-}
-
-function loadGroup() {
-  if (active) return
-  void updateGroup(hostStore.getGroup, async (result) => {
-    if (result.attempts.some(a => a.sessionId && store.isSessionMissing(a.sessionId))) await store.refreshList()
-  })
-}
-
-if (typeof route.query.group === 'string') view.value = route.query.group
-watch(() => route.query.group, (id) => {
-  if (typeof id === 'string') view.value = id
-})
-watch(view, (id, _, onCleanup) => {
-  error.value = ''
-  confirmDiscard.value = false
-  group.value = null
+watch([view, () => connection.version, () => state.value.retry], async ([id], _, cleanup) => {
+  group.value = undefined
+  state.value.error = undefined
+  state.value.busy = undefined
+  state.value.confirmDiscard = undefined
   if (!id) return
-  loadGroup()
-  const timer = setInterval(loadGroup, ATTEMPT_POLL_MS)
-  onCleanup(() => {
-    active = undefined
+  const controller = new AbortController()
+  const { signal } = controller
+  active = signal
+  cleanup(() => {
+    controller.abort()
     opening?.abort()
-    opening = undefined
-    clearInterval(timer)
   })
+  try {
+    for await (const { group: result } of attempts.watchGroup(id, signal)) {
+      if (signal.aborted) return
+      if (!result) continue
+      if (result.keptIndex !== group.value?.keptIndex) state.value.confirmDiscard = undefined
+      group.value = result
+      if (result.attempts.some(a => a.sessionId && store.isSessionMissing(a.sessionId))) await store.refreshList()
+    }
+    if (!signal.aborted) state.value.error = tt('Disconnected')
+  } catch (cause) {
+    if (!signal.aborted) state.value.error = errorText(cause)
+  }
 }, { immediate: true, flush: 'sync' })
 
-const shown = computed(() => (group.value?.attempts ?? []).filter(a => a.state !== 'discarded'))
-const going = computed(() => (group.value?.attempts ?? []).filter(a => !a.kept && a.state !== 'discarded'))
-function keep(a: AttemptView) {
-  error.value = ''
-  return updateGroup(id => hostStore.keepAttempt(id, a.index))
+async function mutate(index?: number) {
+  const signal = active
+  if (!signal || signal.aborted || state.value.busy || !group.value) return
+  state.value.busy = true
+  state.value.confirmDiscard = undefined
+  state.value.error = undefined
+  try {
+    if (index === undefined) await attempts.discard(group.value.id, signal)
+    else await attempts.keep(group.value.id, index, signal)
+  } catch (cause) {
+    if (!signal.aborted) state.value.error = errorText(cause)
+  } finally {
+    if (!signal.aborted) state.value.busy = undefined
+  }
 }
 
 function discard() {
-  if (!confirmDiscard.value) {
-    confirmDiscard.value = true
-    return
-  }
-  error.value = ''
-  return updateGroup(hostStore.discardAttempts, () => {
-    confirmDiscard.value = false
-    toast.add({ title: tt('The other attempts are being removed') })
-  })
+  if (state.value.confirmDiscard) return mutate()
+  state.value.confirmDiscard = true
 }
 
 async function openSession(id: string) {
@@ -87,9 +71,7 @@ async function openSession(id: string) {
   opening = new AbortController()
   const { signal } = opening
   const current = await store.openLinked(id, 'work', signal)
-  if (!current || signal.aborted) return
-  view.value = ''
-  await navigateTo('/')
+  if (current && !signal.aborted) await navigateTo('/')
 }
 </script>
 
@@ -109,11 +91,14 @@ async function openSession(id: string) {
       </UiButton>
     </header>
     <p
-      v-if="error"
+      v-if="state.error"
       role="alert"
       class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
     >
-      {{ error }}
+      {{ state.error }}
+      <UiButton @click="state.retry++">
+        {{ tt('Retry') }}
+      </UiButton>
     </p>
     <p
       v-if="!view"
@@ -163,8 +148,9 @@ async function openSession(id: string) {
               {{ tt('Open') }}
             </UiButton>
             <UiButton
-              v-if="!a.kept && a.state !== 'discarding'"
-              @click="keep(a)"
+              v-if="!a.kept && a.state !== AttemptState.DISCARDING && a.sessionId"
+              :disabled="state.busy"
+              @click="mutate(a.index)"
             >
               {{ tt('Keep this one') }}
             </UiButton>
@@ -185,7 +171,7 @@ async function openSession(id: string) {
       </section>
     </div>
     <p
-      v-else-if="view"
+      v-else-if="view && !state.error"
       class="m-0 flex items-center gap-2 text-[12px] text-muted"
     >
       <UiLoader variant="inline" /> {{ tt('Loading the attempts') }}
@@ -195,18 +181,19 @@ async function openSession(id: string) {
       class="mt-4 flex items-center justify-end gap-2 border-t border-default pt-4"
     >
       <span
-        v-if="confirmDiscard"
+        v-if="state.confirmDiscard"
         class="mr-auto truncate text-[12px] text-bad"
       >
         {{ tt('Removes {0} attempts, their checkouts and the branches {1}', [going.length, going.map(a => a.branch).filter(Boolean).join(', ')]) }}
       </span>
       <UiButton
         v-if="group.keptIndex >= 0 && going.length"
+        :disabled="state.busy || unfinished"
         size="md"
-        :tone="confirmDiscard ? 'danger' : 'muted'"
+        :tone="state.confirmDiscard ? 'danger' : 'muted'"
         @click="discard"
       >
-        {{ confirmDiscard ? tt('Discard them for good') : tt('Discard the others…') }}
+        {{ state.confirmDiscard ? tt('Discard them for good') : tt('Discard the others…') }}
       </UiButton>
       <UiButton
         size="md"

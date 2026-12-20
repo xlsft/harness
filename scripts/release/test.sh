@@ -14,6 +14,15 @@ parse="$root/scripts/release/parse-version.sh"
 for good in v0.1.0 v1.20.3 v0.2.0-rc.1 v1.0.0-beta.2.x; do expect "accepts $good" "$parse $good"; done
 for bad in 0.1.0 v1 v1.2 v1.2.3.4 v01.2.3 v1.2.3- v1.2.3-rc..1 vX.Y.Z 'v1.2.3 x' v1.2.3+build; do refuse "refuses '$bad'" "$parse '$bad'"; done
 [[ "$($parse v0.2.0-rc.1)" == version=0.2.0-rc.1 ]] && ok "a tag with a suffix is a normal release" || no "a tag with a suffix is a normal release"
+compatibility="node '$root/scripts/release/compatibility.mjs'"
+table="$work/compatibility.json"
+echo '{"1.0.0":{"desktop":""},"1.1.0":{"desktop":"1.0.0-rc.1"},"1.2.0":{"desktop":"oops"},"1.3.0":{}}' > "$table"
+expect "explicitly unrestricted desktop" "$compatibility 1.0.0 '$table'"
+expect "desktop minimum version" "$compatibility 1.1.0 '$table'"
+refuse "malformed minimum" "$compatibility 1.2.0 '$table'"
+refuse "missing platform" "$compatibility 1.3.0 '$table'"
+refuse "missing release" "$compatibility 1.4.0 '$table'"
+
 newest="$root/scripts/release/is-newest.sh"
 for pair in "v0.1.0 '' true" "v0.1.0-rc.2 v0.1.0-rc.1 true" "v0.1.0 v0.1.0-rc.2 true" "v0.1.0-rc.3 v0.1.0 false" "v0.1.5 v0.2.0 false" "v0.2.0 v0.1.9 true" "v0.1.0-rc.10 v0.1.0-rc.9 true"; do
   eval "set -- $pair"
@@ -102,6 +111,9 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 git init -q --bare "$work/origin.git"
 g() { git -C "$repo" -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
 git init -q -b main "$repo"
+mkdir "$repo/releases"
+printf '## Improvements\n\n- Open a session.\n' >"$repo/releases/v0.1.0.md"
+printf '## Bug fixes\n\n- Restore drafts.\n' >"$repo/releases/v0.2.0.md"
 g add . && g commit -qm "First"
 g remote add origin "$work/origin.git" && g push -q origin main
 g tag -a v0.1.0 -m v0.1.0
@@ -109,10 +121,18 @@ g commit -q --allow-empty -m "Second" && g tag -a v0.2.0-rc.1 -m rc
 g commit -q --allow-empty -m "Merge third thing" && g tag -a v0.2.0 -m v0.2.0
 notes="$repo/scripts/release/notes.sh"
 (cd "$repo" && $notes changes v0.2.0) >"$work/changes"
-expect "notes list what came since the previous release tag" "grep -q '^- third thing$' '$work/changes' && ! grep -q '^- Second$' '$work/changes' && ! grep -q First '$work/changes'"
-(cd "$repo" && $notes changes v0.1.0) >"$work/first"
-expect "the first release lists from the beginning" "grep -q '^- First$' '$work/first'"
+expect "updater notes match the version file exactly" "cmp '$repo/releases/v0.2.0.md' '$work/changes'"
+refuse "an RC cannot borrow the stable release notes" "'$notes' changes v0.2.0-rc.1"
+rc="$repo/releases/v0.2.0-rc.1.md"
+touch "$rc"
+refuse "empty notes stop assembly" "'$notes' full v0.2.0-rc.1"
+printf '## Improvements\n\n-   \n' >"$rc"
+refuse "headings and empty bullets are insufficient" "'$notes' changes v0.2.0-rc.1"
+echo '- Preview a session.' >>"$rc"
+expect "published RCs have their own notes" "'$notes' changes v0.2.0-rc.1 | grep -q Preview"
+rm "$rc"
 (cd "$repo" && $notes full v0.2.0 unsigned) >"$work/unsigned"
+expect "GitHub starts with the same notes" "head -n 3 '$work/unsigned' | cmp '$work/changes' -"
 expect "unsigned notes say how to open it" "grep -q 'Open' '$work/unsigned' && grep -q 'com.apple.quarantine' '$work/unsigned' && grep -q 'Accessibility' '$work/unsigned'"
 (cd "$repo" && $notes full v0.2.0 notarized) >"$work/notarized"
 refuse "notarized notes don't" "grep -q 'com.apple.quarantine' '$work/notarized'"
@@ -124,6 +144,7 @@ release() { (cd "$repo" && PATH="$stub:$PATH" scripts/release.sh "$@"); }
 g tag -d v0.1.0 v0.2.0-rc.1 v0.2.0 >/dev/null
 g push -q origin main
 refuse "release.sh refuses a bad tag" "release 0.1.0"
+refuse "release.sh refuses missing notes before tagging" "release v0.2.0-rc.1 --create-tag"
 expect "release.sh prints the commands" "release v0.1.0 | grep -q 'git push origin v0.1.0'"
 refuse "...and creates no tag by itself" "g rev-parse -q --verify refs/tags/v0.1.0"
 g checkout -qb other

@@ -11,9 +11,10 @@ const adding = ref(false)
 
 // Quota watches the limits object to distinguish an incoming value from a local edit.
 const EMPTY_LIMITS: QuotaLimits = {}
+const changingMembers = ref(new Set<string>())
 const groups = ref<GroupView[]>([])
 const quotas = ref<Quotas>({ users: {}, groups: {}, roles: {} })
-const { open, confirming, pending, error, toggle, save, remove, update } = useDirectoryEditor({
+const { open, pending, error, toggle, save, remove, update } = useDirectoryEditor({
   read: () => Promise.all([enterpriseStore.listGroups(), enterpriseStore.getQuotas()]),
   apply([directory, limits]) {
     if (sessionBudget.value === limitText(quotas.value.sessionUsd)) sessionBudget.value = limitText(limits.sessionUsd)
@@ -46,7 +47,17 @@ function create() {
 
 async function toggleMember({ id, memberIds }: GroupView, userId: string) {
   const next = memberIds.includes(userId) ? memberIds.filter(member => member !== userId) : [...memberIds, userId]
-  if (await update(() => enterpriseStore.setGroupMembers(id, next))) emit('changed')
+  if (changingMembers.value.has(id) || !canGroups.value) return
+  changingMembers.value.add(id)
+  try {
+    if (await update(async () => {
+      const saved = await enterpriseStore.setGroupMembers(id, next)
+      const index = groups.value.findIndex(group => group.id === id)
+      if (index >= 0) groups.value[index] = saved
+    })) emit('changed')
+  } finally {
+    changingMembers.value.delete(id)
+  }
 }
 
 function saveQuota(groupId: string, limits: QuotaLimits) {
@@ -192,6 +203,7 @@ function saveBudget() {
             <input
               type="checkbox"
               :checked="g.memberIds.includes(u.id)"
+              :disabled="changingMembers.has(g.id)"
               @change="toggleMember(g, u.id)"
             >{{ u.name }} <span class="text-dimmed select-all">{{ u.email }}</span>
           </label>
@@ -205,14 +217,14 @@ function saveBudget() {
           </template>
         </p>
         <div v-if="g.source === 'local' && canGroups">
-          <UiButton
-            size="md"
-            tone="danger"
-            :disabled="pending"
-            @click="remove(g.id)"
-          >
-            {{ confirming === g.id ? tt('Confirm delete {0}', [g.name]) : tt('Delete group') }}
-          </UiButton>
+          <SettingsProviderRemove
+            v-if="open === g.id"
+            :target="g.name"
+            :action="tt('Delete group')"
+            :warning="tt('Confirm delete {0}', [g.name])"
+            :disabled="pending || changingMembers.has(g.id)"
+            :remove="() => remove(g.id)"
+          />
         </div>
       </UiDisclosureRow>
     </div>

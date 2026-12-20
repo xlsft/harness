@@ -14,8 +14,8 @@ export function useConnectorChanges(selection: () => unknown, changed: () => voi
   const actions = useConnectionActions(() => [connection.version, selection()], (_, message) => failed(message))
   const pending = computed<boolean>(() => actions.busy('connector'))
 
-  function change(action: () => Promise<unknown>) {
-    if (pending.value) return
+  async function change(action: () => Promise<unknown>) {
+    if (pending.value) return false
     return actions.run('connector', async (signal) => {
       await action()
       if (!signal.aborted) changed()

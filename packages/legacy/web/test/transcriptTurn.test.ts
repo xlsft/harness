@@ -1,3 +1,6 @@
+import { create } from '@bufbuild/protobuf'
+import { SessionEventSchema } from '~/gen/harness/agent/v1/agent_pb'
+import { createSessionState, reduce } from '~/lib/session/reducer'
 import { describe, expect, it } from 'vitest'
 import { resolveTurn } from '~/lib/session/turn'
 import type { AssistantItem, TurnItem, UserItem } from '~/lib/session/types'
@@ -42,4 +45,16 @@ describe('transcript turn actions', () => {
     expect(turn.prompt?.text).toBe('')
     expect(turn.answer).toBe('')
   })
+})
+
+it('applies a reaction notice once on the original footer without a user message', () => {
+  const session = createSessionState('s1')
+  reduce(session, create(SessionEventSchema, { seq: 17n, event: { case: 'turnFinished', value: {} } }))
+  for (const [index, emoji] of ['😢', '🔥'].entries()) {
+    reduce(session, create(SessionEventSchema, {
+      seq: BigInt(18 + index),
+      event: { case: 'notice', value: { kind: 'reaction', text: JSON.stringify({ turn: 'turn17', emoji }) } }
+    }))
+  }
+  expect(session.items).toEqual([expect.objectContaining({ kind: 'turn', reaction: '😢' })])
 })

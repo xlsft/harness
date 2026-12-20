@@ -2,6 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import AppExternalLink from '~~/modules/platform/components/AppExternalLink.vue'
 import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import Ldap from '~/components/settings/identity/Ldap.vue'
 import SettingsIdentityLdapFields from '~/components/settings/identity/LdapFields.vue'
@@ -38,7 +39,7 @@ function setup(store: object, writable = true) {
   })) vi.stubGlobal(name, value)
   const global = {
     mocks: { tt },
-    components: { SettingsProviderTile, SettingsProviderEntry, SettingsAddButton, SettingsAddDialog, SettingsIdentityLdapFields, SettingsIdentityProviderFields, UiField, UiButton, UiInput, UiTextarea, UiToggle, UiSettingsRow, UiSettingsToggle },
+    components: { AppExternalLink, SettingsProviderTile, SettingsProviderEntry, SettingsAddButton, SettingsAddDialog, SettingsIdentityLdapFields, SettingsIdentityProviderFields, UiField, UiButton, UiInput, UiTextarea, UiToggle, UiSettingsRow, UiSettingsToggle },
     stubs: {
       UiMonogram: true, UiModal: slot, UiIconButton: true, UiSettingsSection: slot, UiNotice: slot, UiSelect: true,
       SettingsIdentityMappings: true, SettingsIdentityAttributes: true, UiIcon: true, SettingsSecret: true
@@ -93,6 +94,28 @@ it('keeps LDAP draft parsing and save independent of the two mutually exclusive 
   expect(wrapper.text()).toContain('Invalid login')
   expect(wrapper.text()).toContain('Bad config')
   expect(wrapper.text()).not.toContain('[invalid]')
+})
+
+it('ignores a stale LDAP check and retains a replacement password during save', async () => {
+  const saved = Promise.withResolvers<LdapSettings>()
+  const check = Promise.withResolvers<never>()
+  const { global } = setup({ getLdap: emptyLdapSettings, setLdap: () => saved.promise, testLdapUser: () => check.promise })
+  const wrapper = mount(Ldap, { global })
+  await flushPromises()
+  const login = wrapper.get('input[aria-label="Login to look up"]')
+  const password = wrapper.get<HTMLInputElement>('input[aria-label="Bind password"]')
+  await login.setValue('first')
+  await login.trigger('keydown', { key: 'Enter' })
+  await login.setValue('second')
+  check.reject(new Error('First login failed'))
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('First login failed')
+  await password.setValue('submitted')
+  await wrapper.get('form').trigger('submit')
+  await password.setValue('later')
+  saved.resolve(emptyLdapSettings())
+  await flushPromises()
+  expect(password.element.value).toBe('later')
 })
 
 it('isolates each LDAP check and save and reloads the accepted form without its password', async () => {
@@ -258,7 +281,8 @@ it('preserves a rejected sign-in requirement draft and its error until a success
 
 it('updates MFA immediately and restores a refused switch independently of the SSO draft', async () => {
   const policy = { required: true, roles: [], exemptSso: false }
-  const setMfaPolicy = vi.fn().mockResolvedValueOnce(policy).mockRejectedValueOnce(new Error('Denied'))
+  const request = Promise.withResolvers<typeof policy>()
+  const setMfaPolicy = vi.fn().mockReturnValueOnce(request.promise).mockRejectedValueOnce(new Error('Denied'))
   const { global } = setup({
     listSso: async () => [],
     getSsoSettings: async () => ({ requireSso: false, breakGlassLogins: [] }),
@@ -269,6 +293,11 @@ it('updates MFA immediately and restores a refused switch independently of the S
   await flushPromises()
   await wrapper.get('[aria-label="Require SSO"]').trigger('click')
   await wrapper.get('[aria-label="Require a second factor"]').trigger('click')
+  const other = wrapper.get('[aria-label="Do not ask people signing in through SSO"]')
+  expect(other.attributes('disabled')).toBeDefined()
+  await other.trigger('click')
+  expect(setMfaPolicy).toHaveBeenCalledOnce()
+  request.resolve(policy)
   await flushPromises()
   expect(setMfaPolicy).toHaveBeenCalledWith(policy)
   const trust = wrapper.get('[aria-label="Do not ask people signing in through SSO"]')
@@ -357,14 +386,14 @@ async function setupProviders(overrides: object) {
 it('tests and saves separate provider snapshots, keeping later edits and clearing only submitted secrets', async () => {
   const pending = Promise.withResolvers<ReturnType<typeof emptySsoProvider>>()
   const saveSso = vi.fn((_provider: ReturnType<typeof emptySsoProvider>) => pending.promise)
-  const testSso = vi.fn(async (_provider: ReturnType<typeof emptySsoProvider>) => ({ ok: true, checks: [], signInTestUrl: '/test' }))
+  const testSso = vi.fn(async (_provider: ReturnType<typeof emptySsoProvider>) => ({ ok: true, checks: [], signInTestUrl: 'https://server.test/test' }))
   const { wrapper, click, name, first } = await setupProviders({ testSso, saveSso })
   await click('First')
   await wrapper.get('input[type="password"]').setValue('test-only')
   await wrapper.get('[placeholder="groups"]').setValue(' groups   teams ')
   await click('Test')
   await flushPromises()
-  expect(wrapper.get('[role="status"] a').attributes('href')).toBe('/test')
+  expect(wrapper.get('[role="status"] a').attributes()).toMatchObject({ href: 'https://server.test/test', rel: 'noopener noreferrer' })
   await wrapper.get('form').trigger('submit')
   await wrapper.get('form').trigger('submit')
   expect(saveSso).toHaveBeenCalledOnce()

@@ -14,9 +14,10 @@ type Recognition = { lang: string, continuous: boolean, interimResults: boolean,
 
 /**
  * Capture microphone audio for the mounted composer and release it when the composer closes.
+ * @param onEnd Finish a browser recording when recognition ends before the user presses stop.
  * @returns Recording state, waveform samples, start time and the start and stop controls.
  */
-export function useDictation() {
+export function useDictation(onEnd?: () => void) {
   const speech = useSpeechStore()
   const state = ref<'idle' | 'starting' | 'recording' | 'transcribing'>('idle')
   const levels = ref<number[]>(Array(BARS).fill(0))
@@ -31,6 +32,7 @@ export function useDictation() {
   let pcm: Float32Array[] = []
   let recognition: Recognition | null = null
   let recognized = ''
+  let ended = false
   let provider: SpeechProviderView | undefined
   let mimeType = ''
   let language = ''
@@ -116,7 +118,14 @@ export function useDictation() {
       throw new Error('This browser has no built-in dictation; pick another provider in Settings › Speech to text.')
     }
     recognized = ''
-    recognition = new Ctor()
+    ended = false
+    const current = new Ctor()
+    recognition = current
+    current.onend = () => {
+      if (disposed || recognition !== current) return
+      ended = true
+      onEnd?.()
+    }
     recognition.lang = language || navigator.language
     recognition.continuous = true
     recognition.interimResults = false
@@ -138,14 +147,19 @@ export function useDictation() {
     }
     if (recognition) {
       const r = recognition
-      await new Promise<void>((resolve) => {
-        r.onend = () => resolve()
-        if (keep) r.stop()
-        else r.abort()
-      })
-      cleanup()
-      state.value = 'idle'
-      return keep && !disposed ? recognized.trim() : ''
+      try {
+        if (!ended) {
+          await new Promise<void>((resolve) => {
+            r.onend = resolve
+            if (keep) r.stop()
+            else r.abort()
+          })
+        }
+        return keep && !disposed ? recognized.trim() : ''
+      } finally {
+        cleanup()
+        state.value = 'idle'
+      }
     }
     const audio = await new Promise<Blob>((resolve) => {
       if (recorder && recorder.state !== 'inactive') {

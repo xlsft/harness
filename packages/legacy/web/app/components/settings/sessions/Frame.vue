@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
-defineProps<{ managed?: ManagedPolicyView }>()
+defineProps<{ managed?: ManagedPolicyView, serverOnly?: boolean }>()
 
 const session = useSessionStore()
 const { prefs, save } = useSessionDefaults()
@@ -16,8 +16,9 @@ const { prefs, save } = useSessionDefaults()
   >
     <SettingsPolicyNotice :policy="managed" />
   </UiSettingsSection>
-  <SettingsSessionsModes />
+  <SettingsSessionsModes v-if="!serverOnly" />
   <UiSettingsSection
+    v-if="!serverOnly"
     :title="tt('New sessions')"
     :description="tt('Choose how each session starts. Changes you make when starting a session also update these defaults.')"
   >
@@ -38,7 +39,7 @@ const { prefs, save } = useSessionDefaults()
     </div>
   </UiSettingsSection>
   <SettingsSessionsCompaction />
-  <SettingsSessionsTools />
-  <SettingsSessionsPullRequests />
-  <SettingsSessionsAgents />
+  <SettingsSessionsTools v-if="!serverOnly" />
+  <SettingsSessionsPullRequests v-if="!serverOnly" />
+  <SettingsSessionsAgents v-if="!serverOnly" />
 </template>

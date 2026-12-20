@@ -56,6 +56,7 @@ export class SideChatController {
   error = ''
   private unassignedDraft = ''
   private listing = 0
+  private disposed = false
   private first?: Promise<SideChatView | undefined>
   private handles = new Map<string, AskHandle>()
 
@@ -129,7 +130,14 @@ export class SideChatController {
     if (!this.chats.some(c => c.info.id === id)) return
     this.selectedId = id
     const c = this.selected!
+    this.assignDraft(c)
     if (!c.loaded) await this.fetch(id)
+  }
+
+  private assignDraft(chat: SideChatView) {
+    if (!this.unassignedDraft) return
+    chat.draft = [chat.draft, this.unassignedDraft].filter(Boolean).join('\n')
+    this.unassignedDraft = ''
   }
 
   private async fetch(id: string) {
@@ -153,9 +161,11 @@ export class SideChatController {
     try {
       const d = this.defaults()
       const info = await this.api.create(this.sessionId, { model: d.model || undefined, effort: d.effort })
+      if (this.disposed) return
       const v = this.view(info)
       v.loaded = true
       v.quote = quote
+      this.assignDraft(v)
       this.chats.push(v)
       this.selectedId = info.id
       return this.selected
@@ -175,13 +185,8 @@ export class SideChatController {
 
   // Sends the selected chat's draft (with its quote); creates a chat first when there is none.
   async ask() {
-    const selected = this.selected
-    const c = selected ?? await this.firstChat()
-    if (!c || c.streamingId) return
-    if (!selected) {
-      c.draft = this.unassignedDraft
-      this.unassignedDraft = ''
-    }
+    const c = this.selected ?? await this.firstChat()
+    if (this.disposed || !c || c.streamingId) return
     const text = c.draft.trim()
     if (!text) return
     const id = c.info.id
@@ -246,9 +251,17 @@ export class SideChatController {
     }
   }
 
+  /** Stop all active answers when the pane closes, including background tabs. */
+  dispose() {
+    this.disposed = true
+    this.listing++
+    for (const chat of this.chats) {
+      if (chat.streamingId) void this.stop(chat)
+    }
+  }
+
   // Stops the selected chat's answer; the text so far stays.
-  async stop() {
-    const c = this.selected
+  async stop(c = this.selected) {
     if (!c?.streamingId) return
     const id = c.info.id
     const handle = this.handles.get(id)

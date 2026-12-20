@@ -80,7 +80,6 @@ func builtinCommands() []builtinCommand {
 		{name: "delegate", description: "Hand what you agreed here to helpers that work in parallel in the background", hint: "[--workers N] [--budget USD] [what to add] | status | pause | resume | stop", needsSession: true, run: runDelegate},
 		{name: "loop", description: "Repeat a prompt or command here, on an interval or at the model's pace", hint: "[interval] <prompt or /command> | stop | list", needsSession: true, run: runLoop},
 		{name: "schedule", description: "Open Scheduled: tasks that run by themselves", run: runScheduleCommand},
-		{name: "move", description: "Move this session to one of your always-on hosts (asks first)", needsSession: true, run: runMoveCommand},
 		{name: "context", description: "Show how much of the context window is in use", needsSession: true, run: runContext},
 		{name: "usage", description: "Show the tokens and cost of this session and its agents", needsSession: true, run: runUsageCommand},
 		{name: "insights", description: "Report how the agent was used on this machine", hint: "[days]", needsSession: true, run: runInsightsCommand},
@@ -150,6 +149,9 @@ func (s *Server) runSlash(ctx context.Context, ls *liveSession, req *connect.Req
 		}
 		if !localPeer(req.Peer().Addr) {
 			ctx = WithRemoteOrigin(ctx)
+		}
+		if remote, _ := ctx.Value(remoteOriginKey{}).(bool); remote && (name == "delegate" || name == "bestof") {
+			return finish(slashError("/%s can only run on the local client", name))
 		}
 		if b.async {
 			ctx := context.WithoutCancel(ctx)

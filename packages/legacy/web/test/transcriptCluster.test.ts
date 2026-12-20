@@ -10,6 +10,8 @@ import TranscriptMessageThinking from '~/components/transcript/message/Thinking.
 import TranscriptFrame from '~/components/transcript/Frame.vue'
 import { createSessionState } from '~/lib/session/reducer'
 import type { AssistantItem, SessionState, ToolItem, TurnItem } from '~/lib/session/types'
+import { resolveContext } from '~/lib/context'
+import { useReaction } from '~/composables/account/useReaction'
 import { tt } from '~~/modules/locales/runtime'
 
 const ToolClusterStub = defineComponent({
@@ -29,10 +31,12 @@ beforeEach(() => {
   vi.stubGlobal('tt', tt)
   vi.stubGlobal('useNow', () => ref(Date.now()))
   vi.stubGlobal('useState', (key: string, init: () => unknown) => ref(init()))
+  vi.stubGlobal('usePickerRequest', () => ref(''))
+  vi.stubGlobal('useSlashMenu', () => ref([]))
   vi.stubGlobal('useRoute', () => ({ query: {}, path: '/' }))
   vi.stubGlobal('usePanes', () => ({ openPane: vi.fn() }))
   vi.stubGlobal('useToast', () => ({ add: vi.fn() }))
-  vi.stubGlobal('useReadAloud', () => ({ speaking: ref(''), loading: ref(''), toggle: vi.fn(), stop: vi.fn() }))
+  vi.stubGlobal('useReadAloud', () => ({ available: ref(true), speaking: ref(''), loading: ref(''), toggle: vi.fn(), stop: vi.fn() }))
   vi.stubGlobal('useAutoReadAloud', () => ref(false))
   vi.stubGlobal('useSessionStore', () => ({
     outbox: {},
@@ -42,6 +46,7 @@ beforeEach(() => {
     isSessionMissing: () => true,
     refreshList: vi.fn(async () => {}),
     send: vi.fn(),
+    react: vi.fn(),
     rewind: vi.fn(),
     fork: vi.fn(),
     removeQueued: vi.fn(),
@@ -174,11 +179,129 @@ describe('turn commands', () => {
     expect(page.findComponent(UiButton).exists()).toBe(false)
   })
 
+  it('resends the bytes of an attachment-only prompt on retry', async () => {
+    const store = useSessionStore()
+    vi.stubGlobal('useSessionStore', () => store)
+    const page = mountTranscript(sessionWith([
+      { kind: 'user', id: 'u1', text: '', attachments: [
+        { name: 'one.pdf', kind: 'document', mediaType: 'application/pdf', size: 2, url: 'data:application/pdf;base64,AQI=' },
+        { name: 'notes', kind: 'document', mediaType: 'text/plain', size: 1, url: 'data:text/plain;base64,QQ==' }
+      ] },
+      {
+        kind: 'turn', id: 't1', model: 'm', result: 'success', durationMs: 1, costUsd: 0, errorMessage: '',
+        usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
+      }
+    ]))
+    page.getComponent({ name: 'TranscriptSessionEvent' }).vm.$emit('retry')
+    await vi.waitFor(() => expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', '', [
+      expect.objectContaining({ name: 'one.pdf', kind: 'document', data: new Uint8Array([1, 2]) }),
+      expect.objectContaining({ name: 'notes', kind: 'text', data: new Uint8Array([65]) })
+    ], expect.any(String)))
+  })
+
+  it('retries the prompt before an error notice and opens the model menu', async () => {
+    const store = useSessionStore()
+    const picker = ref('')
+    vi.stubGlobal('usePickerRequest', () => picker)
+    vi.stubGlobal('useSessionStore', () => store)
+    const page = mountTranscript(sessionWith([
+      { kind: 'user', id: 'u1', text: 'first', attachments: [] },
+      { kind: 'notice', id: 'n1', level: 'error', noticeKind: 'provider', text: 'Overloaded' },
+      { kind: 'user', id: 'u2', text: 'next', attachments: [] }
+    ]))
+    const row = page.getComponent({ name: 'TranscriptSessionEvent' })
+    row.vm.$emit('retry')
+    row.vm.$emit('retry')
+    row.vm.$emit('switchModel')
+    await flushPromises()
+    expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', 'first')
+    expect(picker.value).toBe('model')
+  })
+
+  it('explains why an image-only answer cannot be read aloud', () => {
+    const page = mountTranscript(sessionWith([
+      assistant('a1', [{ type: 'text', text: '![chart](chart.png)' }]),
+      {
+        kind: 'turn', id: 't1', model: 'm', result: 'success', durationMs: 1, costUsd: 0, errorMessage: '',
+        usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
+      }
+    ]))
+    expect(page.getComponent({ name: 'TranscriptSessionEvent' }).attributes('read-hint')).toBe('No text to read aloud')
+  })
+
+  it('reacts to the clicked answer with the account default and ignores nested controls', async () => {
+    const store = useSessionStore()
+    vi.stubGlobal('useSessionStore', () => store)
+    const saved = ref<Record<string, string>>({})
+    vi.stubGlobal('useState', (key: string, init: () => unknown) => key === 'account-reactions' ? saved : ref(init()))
+    const preference = useReaction()
+    expect(preference.current.value).toBe('👍')
+    preference.select('🎉')
+    const turn: TurnItem = {
+      kind: 'turn', id: 't1', model: 'm', result: 'success', durationMs: 1, costUsd: 0, errorMessage: '',
+      usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
+    }
+    const session = sessionWith([
+      assistant('a1', [{ type: 'text', text: 'First' }]), turn,
+      assistant('a2', [{ type: 'text', text: 'Second' }]), { ...turn, id: 't2' }
+    ])
+    const page = mountTranscript(session)
+    const first = page.findAllComponents(MarkdownBlockStub)[0]!
+    const button = document.createElement('button')
+    first.element.appendChild(button)
+    button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    expect(store.send).not.toHaveBeenCalled()
+    await first.trigger('dblclick', { button: 0 })
+    expect(store.react).toHaveBeenCalledExactlyOnceWith('s1', 't1', '🎉')
+    page.findAllComponents({ name: 'TranscriptSessionEvent' })[1]!.vm.$emit('react', '🔥')
+    expect(store.react).toHaveBeenLastCalledWith('s1', 't2', '🔥')
+    turn.reaction = '🎉'
+    await first.trigger('dblclick', { button: 0 })
+    expect(store.react).toHaveBeenCalledTimes(2)
+    session.meta.remote = true
+    await page.setProps({ session: { ...session } })
+    await first.trigger('dblclick', { button: 0 })
+    expect(store.react).toHaveBeenCalledTimes(2)
+    expect(store.send).not.toHaveBeenCalled()
+    expect(preference.current.value).toBe('🎉')
+    preference.select('👍')
+  })
+
+  it('keeps a retry at its original position and switches without another send', async () => {
+    const store = useSessionStore()
+    vi.stubGlobal('useSessionStore', () => store)
+    const turn: TurnItem = {
+      kind: 'turn', id: 't1', model: 'm', result: 'success', durationMs: 1, costUsd: 0, errorMessage: '',
+      usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
+    }
+    const items: SessionState['items'] = [
+      { kind: 'user', id: 'u1', text: 'first', attachments: [] },
+      assistant('a1', [{ type: 'text', text: 'original' }]), turn,
+      { kind: 'user', id: 'u2', text: 'first', attachments: [] },
+      assistant('a2', [{ type: 'text', text: 'later' }]), { ...turn, id: 't2' }
+    ]
+    const page = mountTranscript(sessionWith(items))
+    const rows = () => page.findAllComponents({ name: 'TranscriptSessionEvent' })
+    rows()[0]!.vm.$emit('retry')
+    await flushPromises()
+    const uuid = vi.mocked(store.send).mock.calls[0]![3]!
+    await page.setProps({ session: sessionWith([...items,
+      { kind: 'user', id: 'u3', text: 'first', attachments: [], clientIds: [uuid] },
+      assistant('a3', [{ type: 'text', text: 'replacement' }]), { ...turn, id: 't3' }
+    ]) })
+    const texts = () => page.findAllComponents(MarkdownBlockStub).map(block => block.props('text'))
+    expect(texts()).toEqual(['replacement', 'later'])
+    rows()[0]!.vm.$emit('select', 0)
+    await nextTick()
+    expect(texts()).toEqual(['original', 'later'])
+    expect(store.send).toHaveBeenCalledTimes(1)
+  })
+
   it('uses the preceding prompt for retry and the following prompt as the fork boundary', async () => {
     const store = useSessionStore()
     vi.stubGlobal('useSessionStore', () => store)
     const toggle = vi.fn()
-    vi.stubGlobal('useReadAloud', () => ({ speaking: ref(''), loading: ref(''), toggle, stop: vi.fn() }))
+    vi.stubGlobal('useReadAloud', () => ({ available: ref(true), speaking: ref(''), loading: ref(''), toggle, stop: vi.fn() }))
     const page = mountTranscript(sessionWith([
       { kind: 'user', id: 'u1', text: 'first', attachments: [] },
       assistant('a1', [{ type: 'text', text: 'answer' }]),
@@ -193,7 +316,7 @@ describe('turn commands', () => {
     row.vm.$emit('fork')
     row.vm.$emit('read-aloud')
     await flushPromises()
-    expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', 'first')
+    expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', 'first', undefined, expect.any(String))
     expect(store.fork).toHaveBeenCalledExactlyOnceWith('s1', { at: 'u2', draft: '' })
     expect(toggle).toHaveBeenCalledExactlyOnceWith('t1', 'answer')
   })
@@ -204,7 +327,7 @@ describe('automatic speech in the transcript', () => {
     const stop = vi.fn()
     const toggle = vi.fn()
     vi.stubGlobal('useAutoReadAloud', () => ref(true))
-    vi.stubGlobal('useReadAloud', () => ({ speaking: ref(''), loading: ref(''), toggle, stop }))
+    vi.stubGlobal('useReadAloud', () => ({ available: ref(true), speaking: ref(''), loading: ref(''), toggle, stop }))
     const turn: TurnItem = {
       kind: 'turn', id: 't1', model: 'm', result: 'success', durationMs: 1, costUsd: 0, errorMessage: '',
       usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
@@ -228,6 +351,38 @@ describe('automatic speech in the transcript', () => {
 })
 
 describe('transcript viewport', () => {
+  it('holds the reading position while streaming and leaves prepended history anchored', async () => {
+    vi.stubGlobal('CSS', { supports: () => false })
+    let resize: () => void
+    let column: HTMLElement
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) {
+        resize = callback
+      }
+
+      observe(element: HTMLElement) {
+        column = element
+      }
+
+      disconnect() {}
+    })
+    const w = mountTranscript(sessionWith([assistant('a', [{ type: 'text', text: 'First' }])]))
+    await nextTick()
+    const viewport = w.get<HTMLElement>('[role="log"]').element
+    let height = 1000
+    Object.defineProperty(column!, 'offsetHeight', { get: () => height })
+    resize!()
+    expect(viewport.scrollTop).toBe(0)
+    viewport.scrollTop = -40
+    height += 80
+    resize!()
+    expect(viewport.scrollTop).toBe(-120)
+    column!.prepend(document.createElement('div'))
+    height += 200
+    resize!()
+    expect(viewport.scrollTop).toBe(-120)
+  })
+
   it('distinguishes sessions and queued messages even when ids contain colons', async () => {
     const first = createSessionState('host:one')
     first.items.push(assistant('assistant:1', [{ type: 'text', text: 'First' }]))
@@ -273,4 +428,41 @@ describe('transcript viewport', () => {
       scroll.mockRestore()
     }
   })
+})
+
+it('switches detail levels without losing answers or failed calls', async () => {
+  const page = mountTranscript(sessionWith([
+    tool('first', 'a'),
+    assistant('b', [{ type: 'thinking', text: 'note' }]),
+    { ...tool('second', 'b'), status: 'error' },
+    assistant('c', [{ type: 'text', text: 'answer' }])
+  ]))
+  expect(page.getComponent(ToolClusterStub).props('entries')).toHaveLength(3)
+  await page.setProps({ view: 'focus' })
+  expect(page.getComponent(ToolClusterStub).props('entries')).toMatchObject([{ key: 'second' }])
+  expect(page.getComponent(MarkdownBlockStub).props('text')).toBe('answer')
+  await page.setProps({ view: 'thinking' })
+  expect(page.getComponent(TranscriptMessageThinking).props('text')).toBe('note')
+  await page.setProps({ view: 'verbose' })
+  expect(page.findComponent(ToolClusterStub).exists()).toBe(false)
+  expect(page.getComponent(MarkdownBlockStub).props('text')).toBe('answer')
+})
+
+it('binds resend to the clicked prompt and keeps read-only history immutable', async () => {
+  const store = useSessionStore()
+  vi.stubGlobal('useSessionStore', () => store)
+  const session = sessionWith([
+    { kind: 'user', id: 'first', text: 'original', attachments: [] },
+    { kind: 'user', id: 'last', text: 'latest', attachments: [] }
+  ])
+  const page = mountTranscript(session)
+  function commands() {
+    const event = new MouseEvent('contextmenu', { bubbles: true })
+    page.get('[data-passage]').element.dispatchEvent(event)
+    return resolveContext(event)!
+  }
+  await commands().find(item => item.label === 'Send again')!.run!()
+  expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', 'original', undefined)
+  await page.setProps({ session: { ...session, meta: { ...session.meta, remote: true } } })
+  expect(commands().map(item => item.label)).toEqual(['Copy message'])
 })

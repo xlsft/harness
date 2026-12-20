@@ -6,7 +6,7 @@ import { CardOutputStatus, externalNote, outputNote, PRIORITIES, relationLabel, 
 const props = defineProps<{ id: string, projectScope: ProjectScope }>()
 const emit = defineEmits<{ close: [], changed: [] }>()
 const {
-  ready, state, board, detail, members, card, canEdit, comment, relation, relKind, actions, deleting, linkedSessions
+  ready, state, board, detail, members, card, canEdit, comment, relation, relKind, actions, deleting, linkedSessions, confirmingComment, removingComment
 } = useIssueDetail(props.id, { changed: () => emit('changed'), close: () => emit('close') })
 
 const dueDate = computed(() => card.value?.dueAt.slice(0, 10) ?? '')
@@ -262,12 +262,20 @@ await ready
         >
           <span class="flex items-center gap-2 text-[11.5px] text-muted">
             {{ c.authorName }} · {{ timeAgo(c.createdAt) }}
-            <button
-              type="button"
-              class="hover:text-strong"
-              :aria-label="tt('Remove this comment')"
-              @click="actions.deleteComment(c.id)"
-            >×</button>
+            <template v-if="actions.canRemoveComment(c.authorId)">
+              <button
+                type="button"
+                class="hover:text-strong"
+                :disabled="removingComment"
+                :aria-label="confirmingComment === c.id ? tt('Confirm delete') : tt('Remove this comment')"
+                @click="actions.deleteComment(c.id)"
+              >{{ confirmingComment === c.id ? tt('Confirm delete') : '×' }}</button>
+              <button
+                v-if="confirmingComment === c.id"
+                type="button"
+                @click="confirmingComment = undefined"
+              >{{ tt('Cancel') }}</button>
+            </template>
           </span>
           <p class="m-0 whitespace-pre-wrap text-[12.5px] text-toned select-text">
             {{ c.text }}

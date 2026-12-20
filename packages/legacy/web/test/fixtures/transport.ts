@@ -1,3 +1,4 @@
+import { ChatAppService } from '~/gen/harness/apps/v1/apps_pb'
 // MockTransport: replays scripted harness.agent.v1 histories (./session/scenario.ts) and answers commands with
 // scripted live turns, so every screen and card of the design can be reached without a client.
 //
@@ -13,14 +14,13 @@
 // - sessions on ACP agents (engine 'acp:<id>', ./settings/acp.ts) stream a reply with an Edit tool call behind a
 //   permission request; a claude-acp session waits for a sign-in first, codex reports subscription limits.
 
+import { AttemptFixtures } from './session/attempts'
 import { createRouterTransport } from '@connectrpc/connect'
 import { createServiceResolver } from '~~/modules/rpc/runtime/client'
 import { diffVersion } from '~~/test/fixtures/workspace/diff'
-import { MockHostsApi, registerHosts } from '~~/test/fixtures/settings/hosts'
 import type { DoctorCheckVM, DoctorReport } from '~/lib/doctor'
 import { registerSsh } from '~~/test/fixtures/settings/ssh'
 import { registerVcs } from '~~/test/fixtures/settings/vcs'
-import { MockRemoteApi, registerRemote } from '~~/test/fixtures/settings/remote'
 import { SlashCommandResult_Action } from '~/gen/harness/agent/v1/slash_commands_pb'
 import type { SlashCatalog, SlashTarget } from '~/lib/session/slashCommands'
 import { mockSlashCatalog } from '~~/test/fixtures/session/slash'
@@ -168,6 +168,7 @@ export function mockBackgroundNote(reason: BackgroundReasonName, taskId: string,
 
 export interface MockOptions {
   // Delay between streamed deltas (ms); 0 makes live turns synchronous-ish (tests).
+  subscriptionOAuth?: boolean
   tick?: number
   now?: () => number
 }
@@ -185,7 +186,19 @@ const MOCK_BRANCHES = [
 
 export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
+  private subscriptionOAuth?: boolean
+  private subscription?: boolean
+  private plan?: string
+  readonly attempts = new AttemptFixtures()
+  accountLocale = 'en'
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
+    router.rpc(AgentService.method.watchAttemptGroup, (req, ctx) => this.attempts.watch(req.id, ctx.signal))
+    router.rpc(AgentService.method.keepAttempt, req => this.attempts.update(req.groupId, req.index))
+    router.rpc(AgentService.method.discardAttempts, req => this.attempts.update(req.groupId))
+    router.rpc(ChatAppService.method.setLanguage, ({ locale }) => {
+      this.accountLocale = locale
+      return {}
+    })
     registerAccount(router, () => this.account())
     registerFiles(router, () => this.files())
     registerProject(router, () => this.projectImport())
@@ -197,8 +210,6 @@ export class MockTransport implements SessionTransport {
     registerSpeech(router, () => this.speech())
     registerPlugins(router, () => this.plugins())
     registerProviders(router, () => this.providers())
-    registerRemote(router, () => this.remote())
-    registerHosts(router, () => this.hosts())
     registerEnterprise(router, () => this.enterprise())
     registerIssues(router, () => this.issues())
     registerUsers(router, () => this.users())
@@ -208,6 +219,35 @@ export class MockTransport implements SessionTransport {
     registerMcp(router, () => this.mcp())
     registerEnvironment(router, () => this.environment())
     registerExtensions(router, () => this.extensions())
+    router.rpc(AgentService.method.listSubscriptions, () => ({
+      providers: ['kimi-code-global', 'kimi-code', 'zai-coding', 'huggingface', 'minimax-plan', 'ollama-cloud'].map(id => ({
+        id, name: id, connected: this.plan === id, oauth: id === 'huggingface', keyUrl: 'https://example.com/keys'
+      }))
+    }))
+    router.rpc(AgentService.method.connectSubscription, ({ providerId, apiKey }) => {
+      if (!apiKey) throw new Error('Missing key')
+      this.plan = providerId
+      return (async function* () {
+        yield { connected: true }
+      })()
+    })
+    router.rpc(AgentService.method.disconnectSubscription, () => {
+      this.plan = undefined
+      return {}
+    })
+    router.rpc(AgentService.method.getChatGptSubscription, () => ({ connected: this.subscription }))
+    router.rpc(AgentService.method.connectChatGpt, () => {
+      const authorize = this.subscriptionOAuth
+      this.subscription = true
+      return (async function* () {
+        if (authorize) yield { authorizationUrl: 'https://auth.openai.com/api/accounts/authorize?state=test' }
+        yield { connected: true }
+      })()
+    })
+    router.rpc(AgentService.method.disconnectChatGpt, () => {
+      this.subscription = undefined
+      return {}
+    })
     router.rpc(AgentService.method.listRecentFolders, async () => ({ folders: await this.listRecentFolders() }))
     router.rpc(AgentService.method.listDirectory, ({ path }) => this.listDirectory(path))
     router.rpc(AgentService.method.listBranches, ({ cwd }) => this.listBranches(cwd))
@@ -217,13 +257,14 @@ export class MockTransport implements SessionTransport {
   private disabledSkills = new Set<string>()
   // Message tokens per session for the context breakdown (a compaction shrinks them).
   private messageTokens = new Map<string, number>()
-  private preferences: UserPreferences = { autoMemoryEnabled: true, compactIdleSessions: true, contribution: true, autoCompactPct: 95, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox: { enabled: true, allowedWritePaths: [], allowedHosts: [], allowLocalhost: true, autoAllowBash: false, outsideWithoutPrompt: false }, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' }, imageModel: '' }
+  private preferences: UserPreferences = { autoMemoryEnabled: true, compactIdleSessions: true, contribution: true, autoCompactPct: 95, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox: { enabled: true, allowedWritePaths: [], allowedHosts: [], allowLocalhost: true, autoAllowBash: false, outsideWithoutPrompt: false }, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, imageModel: '' }
   private hookTrusted = false
-  private deviceSettings: DeviceSettings = { theme: '', notifications: true, imageModel: '', allowRemoteStarts: false }
+  private deviceSettings: DeviceSettings = { allowRemoteStarts: false, theme: '', notifications: true, imageModel: '' }
   private tick: number
   private now: () => number
 
   constructor(opts: MockOptions = {}) {
+    this.subscriptionOAuth = opts.subscriptionOAuth
     this.tick = opts.tick ?? 28
     this.now = opts.now ?? (() => Date.now())
     const now = this.now()
@@ -433,7 +474,10 @@ export class MockTransport implements SessionTransport {
   }
 
   async listModels() {
-    return [...MODELS, ...this.localModels().pickerModels()]
+    const models = [...MODELS, ...this.localModels().pickerModels()]
+    if (this.plan) models.push({ id: `local:${this.plan}/test`, provider: this.plan, contextWindow: 8192, price: '', local: true })
+    if (this.subscription) models.push({ id: 'local:chatgpt/test', provider: 'ChatGPT', contextWindow: 8192, price: '', local: true })
+    return models
   }
 
   // Local providers of this (mock) machine; their models join listModels() marked local.
@@ -463,10 +507,6 @@ export class MockTransport implements SessionTransport {
   }
 
   private enterpriseApi = new MockEnterpriseApi()
-  private hostsApi = new MockHostsApi()
-  hosts() {
-    return this.hostsApi
-  }
 
   enterprise() {
     return this.enterpriseApi
@@ -1430,6 +1470,14 @@ export class MockTransport implements SessionTransport {
       this.emit(s, b => b.slashResult(uuid, m[1]!, o))
     const arg = m[2]?.trim() ?? ''
     switch (m[1]) {
+      case 'bestof': {
+        if (!arg) result({ text: 'usage: /bestof <task>', isError: true })
+        else {
+          const group = this.attempts.start(uuid, arg)
+          result({ text: 'Started 2 attempts.', action: SlashCommandResult_Action.OPEN_ATTEMPTS, attemptGroupId: group.id })
+        }
+        return true
+      }
       case 'compact':
         if (s.working) result({ text: '/compact runs when the session is idle; wait for the current turn to finish', isError: true })
         else {
@@ -1440,15 +1488,6 @@ export class MockTransport implements SessionTransport {
       case 'clear': {
         const next = await this.createSession({ cwd: s.info.cwd, model: s.info.model })
         result({ text: 'Started a new session; this one stays in the list.', action: SlashCommandResult_Action.OPEN_SESSION, newSessionId: next.id })
-        return true
-      }
-      case 'bestof': {
-        if (!arg) {
-          result({ text: 'usage: /bestof <task>', isError: true })
-          return true
-        }
-        const group = await this.hostsApi.startAttempts({ hostId: '', count: 2, prompt: arg, title: '', repositoryKey: '', baseRef: '', model: s.info.model, testCommand: '', parallel: 0, budgetUsd: 0, cwd: s.info.cwd, idempotencyKey: uuid })
-        result({ text: 'Started 2 attempts.', action: SlashCommandResult_Action.OPEN_ATTEMPTS, attemptGroupId: group.id })
         return true
       }
       case 'model':
@@ -1774,11 +1813,6 @@ export class MockTransport implements SessionTransport {
 
   library() {
     return this.libraryApi
-  }
-
-  private remoteApi = new MockRemoteApi()
-  remote() {
-    return this.remoteApi
   }
 
   private prSeq = 0

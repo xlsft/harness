@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import SettingsScope from '~/components/settings/Scope.vue'
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import SettingsAddButton from '~/components/settings/AddButton.vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, ref } from 'vue'
@@ -36,13 +38,13 @@ function setup(images: MockImagesApi, device?: { imageModel: string }) {
   const wrapper = mount(Images, {
     props: { serverOnly: !device },
     global: {
-      components: { SettingsModelsResults, SettingsAddButton, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, UiButton, UiField, UiInput },
+      components: { SettingsScope, SettingsProviderRemove, SettingsModelsResults, SettingsAddButton, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, UiButton, UiField, UiInput },
       mocks: { tt },
       stubs: {
-        SettingsImagesProviders: { props: ['groups'], template: '<div><div v-for="group in groups" :key="group.key"><slot :group="group" /></div></div>' },
+        SettingsImagesProviders: { name: 'SettingsImagesProviders', props: ['groups'], template: '<div><div v-for="group in groups" :key="group.key"><slot :group="group" /></div></div>' },
         UiModal: { template: '<div role="dialog"><slot /></div>' },
         UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' },
-        UiSettingsRow: { template: '<div><slot /></div>' }, UiIcon: true, UiSelect: true,
+        UiSettingsRow: { template: '<div><slot /></div>' }, UiTabs: true, UiIcon: true, UiSelect: true,
         UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
         UiMenu: { template: '<div><slot name="trigger"/><slot/></div>' },
         UiMenuItem: { template: '<button><slot/></button>' },
@@ -62,12 +64,16 @@ it('keeps an image price draft when a competing role update holds the form lock'
   const click = (label: string) => wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
   await click('Edit pricing')
   const price = 'input[inputmode=decimal]'
-  await wrapper.get('input[inputmode=decimal]').setValue('0.12')
+  await wrapper.get(price).setValue('-2')
+  await click('Save price')
+  await flushPromises()
+  expect(update).not.toHaveBeenCalled()
+  await wrapper.get(price).setValue('0,12')
   await Promise.all([wrapper.get('[aria-label="Who may use it"] button').trigger('click'), click('Save price')])
   expect(update).toHaveBeenCalledExactlyOnceWith('gpt-image', { roles: ['user'] })
   pending.resolve({ ...(await images.settings()).models[0]!, roles: ['user'] })
   await flushPromises()
-  expect(wrapper.get<HTMLInputElement>(price).element.value).toBe('0.12')
+  expect(wrapper.get<HTMLInputElement>(price).element.value).toBe('0,12')
   await click('Save price')
   await flushPromises()
   expect(update).toHaveBeenLastCalledWith('gpt-image', { pricing: { perImage: 0.12, input: 5, output: 40 } })
@@ -84,6 +90,8 @@ it('keeps a device model draft when removing a server model and refreshes only a
   await wrapper.get(selector).setValue(' team/changed ')
   expect(updateDeviceSettings).toHaveBeenCalledExactlyOnceWith({ imageModel: 'local:host/team/changed' })
   await wrapper.get('[aria-label="Remove GPT Image"]').trigger('click')
+  await wrapper.get('[aria-label="Confirm name"]').setValue('GPT Image')
+  await wrapper.findAll('button').find(item => item.text() === 'Confirm')!.trigger('click')
   await flushPromises()
   expect(wrapper.get<HTMLInputElement>(selector).element.value).toBe(' team/changed ')
   expect(settings).toHaveBeenCalledTimes(2)
@@ -95,11 +103,12 @@ it('keeps a device model draft when removing a server model and refreshes only a
   expect(updateDeviceSettings).toHaveBeenCalledExactlyOnceWith({ imageModel: 'local:host/team/changed' })
 })
 
-it('loads server model rows without querying user or device preferences in server-only settings', async () => {
+it('loads personal image preferences without querying device settings or local providers on the web', async () => {
   const { wrapper, refreshDeviceSettings, list, read } = setup(new MockImagesApi())
   await flushPromises()
   expect(wrapper.text()).toContain('GPT Image')
-  expect(read).not.toHaveBeenCalled()
+  expect(read).toHaveBeenCalledOnce()
+  expect(wrapper.find('[aria-label="Local provider"]').exists()).toBe(false)
   expect(refreshDeviceSettings).not.toHaveBeenCalled()
   expect(list).not.toHaveBeenCalled()
 })
@@ -138,12 +147,30 @@ it('discards the previous creation draft and omits access roles for personal pro
   expect(form.find('[aria-pressed]').exists()).toBe(false)
   expect(form.get<HTMLInputElement>('input').element.value).toBe('')
   await form.get('input').setValue(' mine ')
+  await form.get('input[inputmode=decimal]').setValue('invalid')
+  await form.trigger('submit')
+  expect(add).not.toHaveBeenCalled()
   await form.get('input[inputmode=decimal]').setValue('0')
   await form.trigger('submit')
   await flushPromises()
   expect(add).toHaveBeenCalledExactlyOnceWith({
     providerId: 'gemini', upstreamModel: 'mine', name: undefined, roles: undefined, pricing: { perImage: 0, input: 0, output: 0 }
   })
+})
+
+it('keeps separate names and groups for two removed providers', async () => {
+  const images = new MockImagesApi()
+  const catalog = await images.settings()
+  for (const name of ['North', 'South']) {
+    catalog.models.push({ ...catalog.models[0]!, id: name, providerId: name, providerName: name })
+  }
+  vi.spyOn(images, 'settings').mockResolvedValue(catalog)
+  const { wrapper } = setup(images)
+  await flushPromises()
+  expect(wrapper.getComponent({ name: 'SettingsImagesProviders' }).props('groups')).toEqual(expect.arrayContaining([
+    expect.objectContaining({ key: 'North', name: 'North', models: [expect.objectContaining({ id: 'North' })] }),
+    expect.objectContaining({ key: 'South', name: 'South', models: [expect.objectContaining({ id: 'South' })] })
+  ]))
 })
 
 it('keeps a single price editor across providers including rows whose provider was removed', async () => {
@@ -203,6 +230,9 @@ it('applies confirmed role and default changes without writing into the catalog 
   await flushPromises()
   expect(wrapper.get(role).attributes('aria-pressed')).toBe('true')
   expect(catalog.models[0]!.roles).toEqual([])
+  expect(wrapper.find('[aria-label="Your image model"]').exists()).toBe(true)
+  wrapper.getComponent(SettingsScope).getComponent('ui-tabs-stub').vm.$emit('update:modelValue', 'server')
+  await flushPromises()
   wrapper.getComponent('[aria-label="Server default image model"]').vm.$emit('update:modelValue', '')
   await flushPromises()
   expect(catalog.defaultModel).toBe('gpt-image')
@@ -216,6 +246,8 @@ it('retires an image price draft when a removed model id is reused', async () =>
   const price = 'input[inputmode=decimal]'
   await wrapper.get(price).setValue('7')
   await wrapper.get('[aria-label="Remove GPT Image"]').trigger('click')
+  await wrapper.get('[aria-label="Confirm name"]').setValue('GPT Image')
+  await wrapper.findAll('button').find(item => item.text() === 'Confirm')!.trigger('click')
   await flushPromises()
   await click('Add model')
   await click('Add by model ID')

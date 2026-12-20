@@ -25,7 +25,7 @@ async function setup(writable = true, initialError?: Error) {
     ...emptyManagedPolicy(),
     restrictProviders: true, allowedProviders: ['existing'],
     restrictMcpServers: true, allowedMcpServers: ['one'],
-    blockedPlugins: ['preserved'], cloudMaxSessionsPerUser: 4
+    blockedPlugins: ['preserved']
   }
   const state = { policy, updatedAt: '', providers: [{ id: 'new', label: 'New' }], mcpServers: [{ id: 'two', label: 'Two' }] }
   const save = vi.fn(async (draft: ManagedPolicy): Promise<ManagedPolicyState> => ({ ...state, policy: draft }))
@@ -57,7 +57,6 @@ it('normalizes one policy snapshot while preserving the draft through a refused 
     await button.trigger('click')
     await button.trigger('click')
   }
-  await wrapper.get('input[aria-label="Per user"]').setValue('')
   await wrapper.get('input[placeholder="0.2.0"]').setValue(' 0.3.2 ')
   await wrapper.get('button[aria-label="Turn off external skill search"]').trigger('click')
   await wrapper.get('textarea[aria-label="Blocked skills"]').setValue(' foo \nfoo\nbar')
@@ -66,7 +65,7 @@ it('normalizes one policy snapshot while preserving the draft through a refused 
   expect(save).toHaveBeenCalledTimes(1)
   expect(save).toHaveBeenCalledWith({
     ...policy, allowedProviders: ['existing', 'new'], allowedMcpServers: ['one', 'two'],
-    blockedSkills: ['foo', 'bar'], cloudMaxSessionsPerUser: 0, minClientVersion: '0.3.2', externalSkillSearchDisabled: true
+    blockedSkills: ['foo', 'bar'], minClientVersion: '0.3.2', externalSkillSearchDisabled: true
   })
   expect(policy.allowedProviders).toEqual(['existing'])
   expect(wrapper.get('[type="submit"]').attributes('disabled')).toBeDefined()
@@ -86,7 +85,7 @@ it('keeps later edits while applying the server response to untouched fields', a
   const pending = Promise.withResolvers<ManagedPolicyState>()
   save.mockReturnValueOnce(pending.promise)
   const providers = wrapper.get('textarea[aria-label="Allowed providers"]')
-  const limit = wrapper.get('input[aria-label="Per user"]')
+  const limit = wrapper.get('input[placeholder="0.2.0"]')
   const toggle = wrapper.get('[aria-label="Only allowed MCP servers"]')
   await providers.setValue('first')
   await wrapper.get('form').trigger('submit')
@@ -95,19 +94,19 @@ it('keeps later edits while applying the server response to untouched fields', a
   const submitted = save.mock.calls[0]![0]
   expect(submitted.allowedProviders).toEqual(['first'])
   pending.resolve({
-    policy: { ...submitted, cloudMaxSessionsPerUser: 7 },
+    policy: { ...submitted, minClientVersion: '0.7.0' },
     updatedAt: '', providers: [{ id: 'added', label: 'Added' }], mcpServers: []
   })
   await flushPromises()
   expect((providers.element as HTMLTextAreaElement).value).toBe(' second ')
   expect(toggle.attributes('aria-checked')).toBe('false')
-  expect((limit.element as HTMLInputElement).value).toBe('7')
+  expect((limit.element as HTMLInputElement).value).toBe('0.7.0')
   expect(wrapper.get('[aria-label="Add Added"]').text()).toBe('Added')
   expect(wrapper.find('[role="status"]').exists()).toBe(false)
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(save).toHaveBeenLastCalledWith({
-    ...submitted, allowedProviders: ['second'], restrictMcpServers: false, cloudMaxSessionsPerUser: 7
+    ...submitted, allowedProviders: ['second'], restrictMcpServers: false, minClientVersion: '0.7.0'
   })
   expect((providers.element as HTMLTextAreaElement).value).toBe('second')
   expect(wrapper.get('[role="status"]').text()).toContain('Saved')
@@ -151,7 +150,7 @@ it('displays the effective policy already loaded by Settings without another pre
     ...emptyManagedPolicy(), active: true, deferBuiltinTools: undefined, disabledModes: [], localModelsDisabled: false,
     denyRules: ['Write'], askRules: ['Read'], allowRules: ['List'], restrictProviders: true, restrictMcpServers: true,
     restrictSkills: true, blockedSkills: ['build'], externalSkillSearchDisabled: true,
-    pluginUiDisabled: true, pluginUiNetworkDisabled: true, maxClientVersion: '0.9.0'
+    pluginUiDisabled: true, pluginUiNetworkDisabled: true, maxClientVersion: '0.9.0', releaseChannel: 'prerelease'
   }
   const wrapper = mount(Frame, {
     props: { managed },
@@ -164,11 +163,11 @@ it('displays the effective policy already loaded by Settings without another pre
   const rows = () => wrapper.findAll('dt').map(term => [term.text(), term.element.nextElementSibling?.textContent?.trim()])
   expect(rows()).toEqual([
     ['Denied', 'Write'], ['Always asks', 'Read'], ['Allowed', 'List'],
-    ['Providers', 'none'], ['Skills', 'Only none. Blocked: build. External skill search is off.'],
-    ['Plugin panes', 'Off.'], ['MCP servers', 'none'], ['Client versions', 'Up to 0.9.0']
+    ['Providers', 'none'], ['Skills', 'No skills are allowed. Blocked: build. External skill search is off.'],
+    ['Plugin panes', 'Off.'], ['MCP servers', 'none'], ['Client versions', 'Up to 0.9.0'], ['Release channel', 'Prerelease']
   ])
   await wrapper.setProps({ managed: { ...managed, deferBuiltinTools: false, minClientVersion: '0.2.0' } })
-  expect(rows().slice(-2)).toEqual([['Rarely used tools', 'Always loaded.'], ['Client versions', '0.2.0 to 0.9.0']])
+  expect(rows().slice(-3)).toEqual([['Rarely used tools', 'Always loaded.'], ['Client versions', '0.2.0 to 0.9.0'], ['Release channel', 'Prerelease']])
   await wrapper.setProps({ managed: { ...managed, active: false } })
   expect(rows()).toEqual([])
   expect(wrapper.text()).toContain('Your administrator has set nothing here.')
@@ -224,7 +223,7 @@ it('round trips each plugin list through the matching policy field', async () =>
 it('keeps organization switches in their original sections and submits each independent choice', async () => {
   const { wrapper, policy, save } = await setup()
   expect(wrapper.findAll('form h3').map(heading => heading.text())).toEqual([
-    'Permission rules', 'Sandbox', 'Providers', 'Always-on machines', 'Cloud sessions',
+    'Permission rules', 'Sandbox', 'Providers',
     'MCP servers', 'Tool definitions', 'Client versions'
   ])
   const switches = [
@@ -232,14 +231,8 @@ it('keeps organization switches in their original sections and submits each inde
     ['Require the sandbox', 'sandboxRequired'],
     ['Refuse running outside the sandbox', 'sandboxOutsideRefused'],
     ['No personal providers', 'personalProvidersDisabled'],
-    ['Only machines an admin added', 'personalHostsDisabled'],
-    ['No cloud sessions', 'cloudDisabled'],
-    ['Allow skipping permission checks in the cloud', 'cloudBypassPermissionsAllowed'],
     ['Turn off external skill search', 'externalSkillSearchDisabled'],
     ['Turn off plugin panes', 'pluginUiDisabled'],
-    ['Turn off remote starts', 'remoteStartsDisabled'],
-    ['Turn off chat apps', 'chatAppsDisabled'],
-    ['Turn off personal chat bots', 'personalChatBotsDisabled'],
     ['Keep plugin panes offline', 'pluginUiNetworkDisabled']
   ] as const
   const expected = { ...policy }
@@ -250,17 +243,4 @@ it('keeps organization switches in their original sections and submits each inde
     await flushPromises()
     expect(save).toHaveBeenLastCalledWith(expected)
   }
-})
-
-it('rounds and clamps the separate cloud limits and displays the accepted values', async () => {
-  const { wrapper, policy, save } = await setup()
-  const user = wrapper.get<HTMLInputElement>('input[aria-label="Per user"]')
-  const group = wrapper.get<HTMLInputElement>('input[aria-label="Per group"]')
-  await user.setValue('-1')
-  await group.setValue('5.7')
-  await wrapper.get('form').trigger('submit')
-  await flushPromises()
-  expect(save).toHaveBeenCalledExactlyOnceWith({ ...policy, cloudMaxSessionsPerUser: 0, cloudMaxSessionsPerGroup: 6 })
-  expect(user.element.value).toBe('0')
-  expect(group.element.value).toBe('6')
 })

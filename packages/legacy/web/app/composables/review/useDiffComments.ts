@@ -35,6 +35,10 @@ export function useDiffComments(
   reply: (comment: DiffComment, text: string) => void
 ) {
   const draft = ref<{ anchor: Anchor, text: string, id?: string }>()
+  const drafts = new Map<string, string>()
+  function draftKey(anchor: Anchor, id?: string) {
+    return id ?? JSON.stringify([anchor.hunk, anchor.side, anchor.line, anchor.sign, anchor.code])
+  }
   const replies = ref<Record<string, string>>({})
   const entries = computed<DiffComment[]>(() => comments.value.filter(comment => comment.path === file.path))
   const lines = computed(() => groupMatches(rows.value.filter(row => row.kind === 'line'), row => row.code))
@@ -53,12 +57,18 @@ export function useDiffComments(
         actions.cancel()
         return
       }
-      draft.value = { anchor: coordinates(comment ?? row), text: comment?.text ?? '', id: comment?.id }
+      const current = draft.value
+      const anchor = coordinates(comment ?? row)
+      const key = draftKey(anchor, comment?.id)
+      if (current) drafts.set(draftKey(current.anchor, current.id), current.text)
+      draft.value = { anchor, text: drafts.get(key) ?? comment?.text ?? '', id: comment?.id }
+      drafts.delete(key)
     },
     cancel() {
       draft.value = undefined
     },
     remove(id: string) {
+      drafts.delete(id)
       comments.value = comments.value.filter(comment => comment.id !== id)
     },
     save() {
@@ -85,6 +95,7 @@ export function useDiffComments(
 
   watch(() => file.path, () => {
     actions.cancel()
+    drafts.clear()
     replies.value = {}
   })
 

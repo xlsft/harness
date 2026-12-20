@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -26,6 +27,9 @@ func (s *Server) browsers() *browser.Manager {
 		if s.Browsers == nil {
 			s.Browsers = &browser.Manager{Dir: filepath.Join(config.Home(), "browser"), Logger: s.log()}
 		}
+		if s.Core != nil && s.Core.Tokens != nil && s.Browsers.Cloud == nil {
+			s.Browsers.Cloud = s.Core
+		}
 		if s.Browsers.OnAction == nil {
 			s.Browsers.OnAction = s.onBrowserAction
 		}
@@ -34,6 +38,12 @@ func (s *Server) browsers() *browser.Manager {
 		}
 	})
 	return s.Browsers
+}
+
+// SetCloudBrowser configures a guest agent before it starts serving requests.
+// The reverse token stays out of the environment inherited by child processes.
+func (s *Server) SetCloudBrowser(endpoint, token string) {
+	s.browsers().Guest = &browser.GuestBridge{Endpoint: endpoint, Token: token}
 }
 
 // registerBrowserSocket serves the browser WebSocket on mux; requests with an Origin header must come from
@@ -74,6 +84,30 @@ func (s *Server) sessionBrowser(id string) (*browser.Browser, error) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("session %s has no browser (HARNESS_NO_BROWSER is set)", id))
 	}
 	return b, nil
+}
+
+// Only embedded browser RPCs can use cloud sessions. Real Chrome stays local.
+func (s *Server) embeddedBrowser(ctx context.Context, id string) (*browser.Browser, error) {
+	b, err := s.sessionBrowser(id)
+	if err == nil || id == "" || s.Core == nil || s.Core.Tokens == nil || os.Getenv("HARNESS_NO_BROWSER") == "1" {
+		return b, err
+	}
+	binding, checkErr := s.Core.previewBinding(ctx, id)
+	if checkErr != nil || binding.GetInstanceId() == "" {
+		return nil, err
+	}
+	return s.browsers().CloudSession(id)
+}
+
+// cloudBrowser is mounted behind the per-tunnel authentication check.
+func (s *Server) cloudBrowser(instanceID string) http.Handler {
+	return s.browsers().CloudHandler(func(ctx context.Context, id string) bool {
+		if instanceID == "" || s.Core == nil || s.Core.Tokens == nil || os.Getenv("HARNESS_NO_BROWSER") == "1" {
+			return false
+		}
+		binding, err := s.Core.previewBinding(ctx, id)
+		return err == nil && binding.GetInstanceId() == instanceID
+	})
 }
 
 func browserError(err error) error {
@@ -125,7 +159,7 @@ func (s *Server) InstallBrowser(ctx context.Context, _ *connect.Request[agentv1.
 
 func (s *Server) OpenBrowser(ctx context.Context, req *connect.Request[agentv1.OpenBrowserRequest]) (*connect.Response[agentv1.OpenBrowserResponse], error) {
 	m := req.Msg
-	b, err := s.sessionBrowser(m.GetSessionId())
+	b, err := s.embeddedBrowser(ctx, m.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +198,7 @@ func (s *Server) OpenBrowser(ctx context.Context, req *connect.Request[agentv1.O
 }
 
 func (s *Server) ListBrowserTabs(ctx context.Context, req *connect.Request[agentv1.ListBrowserTabsRequest]) (*connect.Response[agentv1.ListBrowserTabsResponse], error) {
-	b, err := s.sessionBrowser(req.Msg.GetSessionId())
+	b, err := s.embeddedBrowser(ctx, req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +206,7 @@ func (s *Server) ListBrowserTabs(ctx context.Context, req *connect.Request[agent
 }
 
 func (s *Server) CloseBrowser(ctx context.Context, req *connect.Request[agentv1.CloseBrowserRequest]) (*connect.Response[agentv1.CloseBrowserResponse], error) {
-	b, err := s.sessionBrowser(req.Msg.GetSessionId())
+	b, err := s.embeddedBrowser(ctx, req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +215,7 @@ func (s *Server) CloseBrowser(ctx context.Context, req *connect.Request[agentv1.
 }
 
 func (s *Server) ClearBrowserData(ctx context.Context, req *connect.Request[agentv1.ClearBrowserDataRequest]) (*connect.Response[agentv1.ClearBrowserDataResponse], error) {
-	b, err := s.sessionBrowser(req.Msg.GetSessionId())
+	b, err := s.embeddedBrowser(ctx, req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}

@@ -112,7 +112,7 @@ function submit() {
       <span
         v-else-if="search && (!shared || !canManageGlobal)"
         class="text-[11.5px] text-muted"
-      >{{ tt('Only you will see and use it{0}.', [!preset || preset.local ? '; it must be reachable from the internet' : '']) }}</span>
+      >{{ !preset || preset.local ? tt('Only you will see and use it. It must be reachable from the internet.') : tt('Only you will see and use it.') }}</span>
       <span
         v-else-if="forcedGlobal"
         class="text-[11.5px] text-muted"

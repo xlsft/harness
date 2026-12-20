@@ -9,7 +9,44 @@ export interface HarnessConfig {
 
 // A function expression; `harnessScript` calls it with the config. No template literals or regex flags it cannot
 // carry through the response.
-const RUNTIME = `function (cfg) {
+const ASK = `  function notify(type, text, rect) {
+    if (parent === window) return false;
+    var message = { type: type, text: text.slice(0, 4000) };
+    if (rect) message.rect = rect;
+    parent.postMessage(message, new URL(base).origin);
+    return true;
+  }
+  function askAgent(text) {
+    if (typeof text !== 'string' || !text.trim()) throw new TypeError('harness.askAgent requires text');
+    return notify('harness:ask', text);
+  }
+  var frame, hasSelection = false;
+  function updateSelection() {
+    if (frame) return;
+    frame = requestAnimationFrame(function () {
+      frame = 0;
+      var el = document.activeElement;
+      var editing = el && (el.matches('input, textarea') || el.isContentEditable);
+      var selection = window.getSelection();
+      if (editing || !selection || selection.isCollapsed || !selection.rangeCount) {
+        if (hasSelection) notify('harness:selection', '');
+        hasSelection = false;
+        return;
+      }
+      hasSelection = true;
+      var rect = selection.getRangeAt(0).getBoundingClientRect();
+      notify('harness:selection', String(selection), {
+        left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom
+      });
+    });
+  }
+  document.addEventListener('selectionchange', updateSelection);
+  document.addEventListener('scroll', updateSelection, true);
+  window.addEventListener('resize', updateSelection);
+  window.harness.askAgent = askAgent;
+`;
+
+const renderRuntime = (canAsk: boolean) => `function (cfg) {
   var id = cfg.id, mode = cfg.mode, token = cfg.token, base = cfg.base;
   function enc(v) { return encodeURIComponent(String(v)); }
   function checkKey(k) {
@@ -45,26 +82,7 @@ const RUNTIME = `function (cfg) {
   function remoteList(prefix) {
     return call('?prefix=' + enc(prefix || '')).then(function (b) { return b.items || []; });
   }
-  function notify(type, text) {
-    if (parent === window) return false;
-    parent.postMessage({ type: type, text: text.slice(0, 4000) }, new URL(base).origin);
-    return true;
-  }
-  function askAgent(text) {
-    if (typeof text !== 'string' || !text.trim()) throw new TypeError('harness.askAgent requires text');
-    return notify('harness:ask', text);
-  }
-  var timer;
-  document.addEventListener('selectionchange', function () {
-    clearTimeout(timer);
-    timer = setTimeout(function () {
-      var el = document.activeElement;
-      var editing = el && (el.matches('input, textarea') || el.isContentEditable);
-      notify('harness:selection', editing ? '' : String(window.getSelection() || ''));
-    }, 100);
-  });
   window.harness = {
-    askAgent: askAgent,
     version: 1, artifactId: id, mode: mode, visibility: cfg.visibility,
     db: {
       get: function(k) { return remoteGet(checkKey(k)); },
@@ -73,10 +91,11 @@ const RUNTIME = `function (cfg) {
       list: remoteList
     }
   };
+  ${canAsk ? ASK : ""}
 }`;
 
 function harnessScript(cfg: HarnessConfig): string {
-  return `<script>(${RUNTIME})(${JSON.stringify(cfg)})</script>`;
+  return `<script>(${renderRuntime(cfg.visibility !== "public")})(${JSON.stringify(cfg)})</script>`;
 }
 
 /**

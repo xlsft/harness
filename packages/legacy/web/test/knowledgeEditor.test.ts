@@ -19,6 +19,22 @@ function setup() {
   return { session, api: client.library(), error, refresh, editor, scope }
 }
 
+it('recovers separate unsaved documents and creation drafts only on the original connection', async () => {
+  const { editor, api, session, scope } = setup()
+  const document = await api.createDocument({ scope: Scope.USER, title: 'Original', content: 'Initial' })
+  editor.editing.value!.title = 'New note'
+  await editor.openDocument(document.id)
+  editor.editing.value!.content = 'Unsaved'
+  editor.create(Scope.USER)
+  expect(editor.editing.value!.title).toBe('New note')
+  await editor.openDocument(document.id)
+  expect(editor.editing.value!.content).toBe('Unsaved')
+  session.transport = markRaw(new MockTransport())
+  editor.create(Scope.USER)
+  expect(editor.editing.value!.title).toBe('')
+  scope.stop()
+})
+
 it('keeps file results with the original draft and respects selection order', async () => {
   const { editor, scope } = setup()
   const slow = new File(['old'], 'old.md')

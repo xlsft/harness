@@ -28,7 +28,6 @@ export function useConnectionCatalog(variant: 'tracker' | 'knowledge') {
   const trackers = ref<Awaited<ReturnType<IssuesApi['listConnections']>>>({ connections: [], providers: [] })
   const sources = ref<Awaited<ReturnType<IssuesApi['listKnowledgeConnections']>>>()
   const isAdmin = ref<boolean>(false)
-  const confirming = ref<string>()
   const knowledge = variant === 'knowledge'
   const directory = useConnectionDirectory(() => store.connection, load, reset)
 
@@ -36,7 +35,6 @@ export function useConnectionCatalog(variant: 'tracker' | 'knowledge') {
     trackers.value = { connections: [], providers: [] }
     sources.value = undefined
     isAdmin.value = false
-    confirming.value = undefined
   }
 
   async function load(force: boolean) {
@@ -70,14 +68,9 @@ export function useConnectionCatalog(variant: 'tracker' | 'knowledge') {
   }
 
   function remove({ id, scope }: Connection) {
-    if (confirming.value !== id) {
-      confirming.value = id
-      return
-    }
-    return directory.change(id, async (signal) => {
+    return directory.change(id, async () => {
       if (knowledge) await store.deleteKnowledgeConnection(scope, id)
       else await store.deleteConnection(scope, id)
-      if (!signal.aborted && confirming.value === id) confirming.value = undefined
     })
   }
 
@@ -95,5 +88,5 @@ export function useConnectionCatalog(variant: 'tracker' | 'knowledge') {
   })
 
   const { error, refresh, pending } = directory
-  return { groups, trackers, confirming, error, refresh, pending, toggle, remove }
+  return { groups, trackers, error, refresh, pending, toggle, remove }
 }

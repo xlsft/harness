@@ -23,11 +23,19 @@ defineProps<{ name: string, logo?: string, mask?: string, icon?: 'box' | 'server
       :text="logo"
       :icon="icon ?? 'box'"
     />
-    <span class="min-w-0 flex-1 truncate text-sm text-strong">{{ name }}</span>
+    <span class="min-w-0 flex-1">
+      <span class="block truncate text-sm text-strong">{{ name }}</span>
+      <span
+        v-if="$slots.description"
+        class="block text-xs wrap-break-word text-muted empty:hidden"
+        aria-live="polite"
+      ><slot name="description" /></span>
+    </span>
     <span
       v-if="status"
       class="flex items-center gap-1.5 text-xs text-muted"
     ><span class="size-2 rounded-chip bg-accent" />{{ status }}</span>
+    <slot />
     <UiIcon
       name="right"
       :size="14"

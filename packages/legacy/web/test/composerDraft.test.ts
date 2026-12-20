@@ -97,3 +97,11 @@ it('recovers from malformed records and blocked storage without reusing another 
     scope.stop()
   }
 })
+
+it('keeps editor inserts after stored text without running them as a shell command', () => {
+  localStorage.setItem('harness-draft:first', JSON.stringify({ text: 'pwd', mode: 'shell' }))
+  const { scope, text, mode } = setup('review this file')
+  expect(text.value).toBe('pwd\n\nreview this file')
+  expect(mode.value).toBe('normal')
+  scope.stop()
+})

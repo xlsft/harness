@@ -10,7 +10,6 @@ Two features that sit on top of what already exists: the **inbox**, one place th
 | `SessionInfo.unread`, `SessionStatus` | The sidebar's unread flag and the status stay what they are. The inbox has its own read marker (below), and marking an item read also clears `unread` on the session's server copy. |
 | Session links (`server/sessionlinks.go`, `SessionStart`) | Workers are started sessions: linked to the coordinator, the coordinator's permission mode and rules, turn reports as `SessionNote`s. No second channel between sessions. |
 | Task graph (`tools/taskgraph.go`) | The coordinator's plan is its session's task graph. A worker's task has the worker's session name as owner. |
-| `SpawnSession` (relay) | Starting a worker on an always-on host (a daemon host with allowed roots). The spawn now takes `worktree`. |
 | Subagents (`SubagentUpdated`) | Background agents show in the inbox as rows under their session. |
 
 Nothing new reads `.claude/` or `CLAUDE.md`.
@@ -32,7 +31,7 @@ Idle sessions that the user has read and that have no report do not show; the si
 
 - **The server** (`packages/server/src/relay/inbox.ts`) folds the relay events of each mirrored session into one `relay_inbox` row: group, pending requests (permission: tool, a one-line summary of the input, suggested rules; question: the questions and options; plan: the first lines), subagents (id, name, state, report), last report, usage of the last turn, title, folder, device, parent. It is updated in `PublishEvents`, `RegisterSession`, `UnregisterSession` and `Heartbeat`. Host presence is read at list time, so an item of a machine that went away says so.
 - **The local client** (`packages/client/server/inboxfold.go`, `inbox.go`) folds the events of its own live sessions with the same rules (the Go and TypeScript folds are tested on the same scenarios: `inboxfold_test.go`, `packages/server/test/inbox.test.ts`; packages stay self-contained, so no shared fixture file). This covers sessions that are not mirrored (no server, remote control off by policy or switch) and is fresher for the ones that are.
-- `AgentService.ListInbox` merges the two: local items win for local sessions; server items cover the user's other machines and always-on hosts. Without a server it is local only.
+- `AgentService.ListInbox` merges the two: local items win for local sessions; server items cover the user's other machines. Without a server it is local only.
 
 **Decision: fold events, do not query hosts.** Asking every host for its pending prompts at list time would make the inbox as slow as the slowest machine and empty for a machine that is asleep. Folding the events the relay already stores costs one row update per batch and lists in one query.
 
@@ -76,7 +75,7 @@ States: `planning` → `running` ⇄ `waiting_for_user` → `merging` → `done`
 
 | Tool | What |
 |---|---|
-| `ProjectWorkerStart` | Start a worker for a task of the graph: `task_id`, `prompt`, `target` (`worktree` default, `here`, or a host id from `ProjectStatus`). Refused over the limits. |
+| `ProjectWorkerStart` | Start a worker for a task of the graph: `task_id`, `prompt`, `target` (`worktree` default or `here`). Refused over the limits. |
 | `ProjectStatus` | The run: workers with state and usage, budget used and left, available targets. |
 | `ProjectWorkerMerge` | Merge a finished local worktree worker's branch into the coordinator's branch (`git merge --no-ff`); a conflict is aborted and reported. Asks permission like a command. |
 | `ProjectFinish` | Ends the run with a summary (`done`) or a reason (`failed`). |
@@ -85,26 +84,26 @@ Decision points use `AskUserQuestion`. Queued questions appear under Needs you w
 
 ### Workers
 
-A worker is a session started with the existing `StartSession` path (local, `here` or in a worktree) or with relay `SpawnSession` on a host (always-on hosts and other machines that accept new sessions). It is linked to the coordinator, so its turn reports come back as notes and wake the coordinator. The graph task it works on is set `in_progress` with the worker's name as owner; its report closes the task (`done`, or `failed` for a failed turn), and the coordinator decides what comes next.
+A worker is a session started with the existing `StartSession` path (local, `here` or in a worktree). It is linked to the coordinator, so its turn reports come back as notes and wake the coordinator. The graph task it works on is set `in_progress` with the worker's name as owner; its report closes the task (`done`, or `failed` for a failed turn), and the coordinator decides what comes next.
 
-**Decision: workers are sessions, not subagents.** Sessions survive the coordinator's turn, can run on other machines, have their own transcript, inbox row and permission prompts, and the user can open and steer one. Subagents are the right tool inside one session; project runs are about many.
+**Decision: workers are sessions, not subagents.** Sessions survive the coordinator's turn, have their own transcript, inbox row and permission prompts, and the user can open and steer one. Subagents are the right tool inside one session; project runs are about many.
 
 ### Limits
 
 - **Parallel workers**: `max_workers` of the run (default the `projectMaxWorkers` preference, 4; 1 to 32). A start over it is refused with the count.
-- **Budget**: `budget_usd` and `budget_tokens` (0: none; default the `projectBudgetUsd` preference). Usage is the coordinator's own plus every worker's, from their inbox items (the local fold for local sessions, the server's for remote ones). At the limit no worker starts and the run is `paused` with a notice; workers that run finish their turn (interrupting them mid-edit would leave half-done work), and the user raises the limit or stops. **Decision**: a budget is checked between turns, not inside a model request, so a run can go over it by the last turns that were already running.
+- **Budget**: `budget_usd` and `budget_tokens` (0: none; default the `projectBudgetUsd` preference). Usage is the coordinator's own plus every worker's, from their inbox items. At the limit no worker starts and the run is `paused` with a notice; workers that run finish their turn (interrupting them mid-edit would leave half-done work), and the user raises the limit or stops. **Decision**: a budget is checked between turns, not inside a model request, so a run can go over it by the last turns that were already running.
 - **Managed policy**: a policy document can set `disableProjectRuns`, and `projectMaxWorkers` / `projectBudgetUsd` as ceilings: the run takes the lower of the policy and the user's value. Worker sessions load settings like any session, so every other rule of the policy applies to them.
 - **Permissions**: a worker gets the coordinator's permission mode and rules, never more. The coordinator's mode is the one the user chose. `bypassPermissions` is never passed to a worker on another machine (the relay refuses it anyway); it becomes `default` there. Disabled modes of the policy fall back to `default`. The coordinator cannot set a worker's mode.
 
 ### Restart
 
-The record is written on every change. At start the client reads the records: a run that was `running` or `waiting_for_user` becomes `paused` with the reason "the client restarted", and local workers that were running are marked `interrupted`. `ResumeProjectRun` reopens the coordinator session and gives it a note with the state; remote workers kept running and report as usual. The task graph frees what was in progress on its own (`NewTaskGraph`).
+The record is written on every change. At start the client reads the records: a run that was `running` or `waiting_for_user` becomes `paused` with the reason "the client restarted", and local workers that were running are marked `interrupted`. `ResumeProjectRun` reopens the coordinator session and gives it a note with the state. The task graph frees what was in progress on its own (`NewTaskGraph`).
 
 **Decision: no automatic resume.** A restart can follow a crash in the middle of something the user wants to look at first, and resuming spends money. The inbox lists paused runs under Needs you.
 
 ### Seen from other devices
 
-`SessionEvent.project_run_updated` (310) carries the run on the coordinator session, so a viewer through the relay sees it like a local one. `Command.project_run_control` (relay 310) pauses, resumes, stops and changes limits from another device; like every relay command it cannot widen permissions.
+`SessionEvent.project_run_updated` (310) carries the run on the coordinator session, so a viewer through the relay sees it like a local one. Only the local client can control the run.
 
 ### `/delegate` and lead sessions: how people start one
 
@@ -136,15 +135,8 @@ the agent already understood, and its words (coordinator, worker, target) descri
 
 All logic is in the client and the server; the screens show and send.
 
-### Workers on other machines
-
-A remote worker is spawned with relay `SpawnSession` on a daemon host (the spawn now honours `worktree`: a new worktree of the repository at `cwd`, which stays under the host's allowed roots). It is not a linked child: the coordinator's machine follows it through the server's inbox, every 30 seconds while some remote worker works (and on every `ProjectStatus`), closes its graph task when it settles and hands the coordinator its report as a `SessionNote`, the same channel local workers use.
-
 ## What is not done
 
-- Controlling a run from another device reaches it only while its coordinator session is open on its machine (relay commands are routed to open sessions). After a restart the run is paused there until resumed on that machine.
-- Other machines of the user that are not daemon hosts don't accept workers; they show as unavailable targets with the reason.
 - The Settings screen has no fields for `projectMaxWorkers` and `projectBudgetUsd` yet; `UpdateUserPreferences` and the settings files take them.
 
 - A team across sessions in the subagent sense (shared `SendMessage` namespace) is not a thing; workers talk to the coordinator through notes.
-- Merging remote workers' branches: the coordinator gets their branch names and pushes are up to them; `ProjectWorkerMerge` works for local worktrees only.

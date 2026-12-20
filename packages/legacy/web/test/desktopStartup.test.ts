@@ -15,7 +15,7 @@ vi.mock('~~/modules/platform/desktop', () => ({
 }))
 vi.mock('~/stores/preferences.store', () => ({ usePreferencesStore: () => ({ read: async () => ({}) }) }))
 
-const sessions = { account: {}, connectionLost: false, connect: vi.fn() }
+const sessions = { ready: true, error: '', account: {}, connectionLost: false, connect: vi.fn() }
 const stop = vi.fn()
 const startDeepLinks = vi.fn()
 const monitor = vi.fn<typeof fetch>()
@@ -28,6 +28,8 @@ beforeEach(() => {
   vi.mocked(authStatus).mockResolvedValue({ signed_in: true, name: 'Sam', server: 'https://example.org' })
   vi.mocked(agentEndpoint).mockResolvedValue({ url: 'http://localhost:8080', token: 'local' })
   vi.mocked(updateCheck).mockResolvedValue({ state: 'up_to_date', current: '1.0.0' })
+  sessions.ready = true
+  sessions.error = ''
   sessions.account = {}
   vi.stubGlobal('useSessionStore', () => sessions)
   vi.stubGlobal('useRunningWork', () => ({ runningWork: (message: string) => message }))
@@ -144,4 +146,32 @@ it('releases the update interval and never starts links for a closed window', as
   mountRoot()
   await flushPromises()
   expect(updateCheck).toHaveBeenCalledTimes(2)
+})
+
+it('waits for a ready store before taking queued links and monitoring the client', async () => {
+  sessions.ready = false
+  sessions.error = 'Not connected'
+  const { startup, wrapper } = mountRoot()
+  await flushPromises()
+  expect(startup?.state.value).toEqual({ phase: 'signin', error: 'Not connected' })
+  expect(startDeepLinks).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(monitor).not.toHaveBeenCalled()
+  sessions.ready = true
+  const unsubscribe = vi.fn()
+  startDeepLinks.mockReturnValueOnce(unsubscribe)
+  await startup?.connect()
+  expect(startup?.state.value).toEqual({ phase: 'ready' })
+  wrapper.unmount()
+  expect(unsubscribe).toHaveBeenCalledOnce()
+})
+
+it('does not start the sidecar or open queued links for an incompatible desktop', async () => {
+  const incompatible = { current: '1.0.0', minimum: '1.1.0', serverVersion: '1.2.0', saved: true }
+  vi.mocked(authStatus).mockResolvedValueOnce({ signed_in: false, incompatible })
+  const { startup } = mountRoot()
+  await flushPromises()
+  expect(startup?.state.value).toEqual({ phase: 'signin', incompatible })
+  expect(agentEndpoint).not.toHaveBeenCalled()
+  expect(startDeepLinks).not.toHaveBeenCalled()
 })

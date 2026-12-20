@@ -36,6 +36,12 @@ it('refreshes the mounted catalog and ignores late sources from the previous con
     await flushPromises()
     expect(page.text()).not.toContain(previous.sources[0]!.name)
     expect(page.text()).toContain(current.sources[0]!.name)
+    await page.get('button').trigger('click')
+    expect(page.find('settings-import-source-stub,settings-import-claude-stub,settings-import-project-stub').exists()).toBe(true)
+    session.transport = markRaw(new MockTransport())
+    await flushPromises()
+    expect(page.find('settings-import-source-stub,settings-import-claude-stub,settings-import-project-stub').exists()).toBe(false)
+    expect(page.text()).toContain(current.sources[0]!.name)
   } finally {
     page.unmount()
   }

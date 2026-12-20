@@ -28,6 +28,22 @@ afterEach(() => {
 })
 
 describe('read aloud cancellation', () => {
+  it('keeps previews from interrupting a loading or speaking message', async () => {
+    const reader = useReadAloud()
+    speech.getSettings.mockResolvedValue({ tts: { providerId: 'browser' } })
+    const reading = reader.toggle('turn', 'Answer')
+    expect(reader.previewBlocked.value).toBe(true)
+    await reader.preview('Preview')
+    await reading
+    await reader.preview('Preview')
+    expect(speak).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: 'Answer' }))
+    reader.stop()
+    await reader.preview('Preview')
+    expect(reader.previewing.value).toBe(true)
+    await reader.preview('Preview')
+    expect(reader.previewing.value).toBe(false)
+  })
+
   it('does not start synthesis if stopped while provider settings were loading', async () => {
     const reader = useReadAloud()
     const settings = Promise.withResolvers<unknown>()
@@ -124,4 +140,15 @@ it('releases a rejected playback URL once and reports the error', async () => {
   expect(reader.speaking.value).toBe('')
   expect(reader.loading.value).toBe('')
   expect(toast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ description: 'blocked' }))
+})
+
+it('requires a configured voice if browser speech is unavailable', async () => {
+  vi.stubGlobal('speechSynthesis', undefined)
+  speech.getSettings.mockResolvedValueOnce({ tts: { providerId: '' } })
+  const reader = useReadAloud()
+  await Promise.resolve()
+  expect(reader.available.value).toBe(false)
+  speech.getSettings.mockResolvedValueOnce({ tts: { providerId: 'piper' } })
+  const local = useReadAloud()
+  await vi.waitFor(() => expect(local.available.value).toBe(true))
 })

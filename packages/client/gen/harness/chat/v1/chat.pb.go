@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.12
 // 	protoc        (unknown)
-// source: harness/chat/v1/chat.proto
+// harness/chat/v1/chat.proto is a deprecated file.
 
 package chatv1
 
@@ -21,13 +21,19 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type ChatProvider int32
 
 const (
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	ChatProvider_CHAT_PROVIDER_UNSPECIFIED ChatProvider = 0
-	ChatProvider_CHAT_PROVIDER_SLACK       ChatProvider = 1
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	ChatProvider_CHAT_PROVIDER_SLACK ChatProvider = 1
 	// Reserved for a later Teams provider; not implemented.
-	ChatProvider_CHAT_PROVIDER_TEAMS    ChatProvider = 2
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	ChatProvider_CHAT_PROVIDER_TEAMS ChatProvider = 2
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	ChatProvider_CHAT_PROVIDER_TELEGRAM ChatProvider = 3
 )
 
@@ -75,14 +81,22 @@ func (ChatProvider) EnumDescriptor() ([]byte, []int) {
 }
 
 // How a Telegram bot's updates reach the server.
+//
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type ChatDelivery int32
 
 const (
 	// A webhook when the server's public URL is HTTPS, long polling otherwise.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	ChatDelivery_CHAT_DELIVERY_UNSPECIFIED ChatDelivery = 0
 	// setWebhook with a secret token the server checks on every request.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	ChatDelivery_CHAT_DELIVERY_WEBHOOK ChatDelivery = 1
 	// getUpdates from the server (no public URL needed; one server replica).
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	ChatDelivery_CHAT_DELIVERY_POLLING ChatDelivery = 2
 )
 
@@ -127,29 +141,51 @@ func (ChatDelivery) EnumDescriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{1}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type ChatApp struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Provider ChatProvider           `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Provider ChatProvider `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
 	// Credentials are stored.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	Configured bool `protobuf:"varint,2,opt,name=configured,proto3" json:"configured,omitempty"`
 	// Turned on by the admin (the managed policy can still turn every chat app off).
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	Enabled bool `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	// The workspace of the token (Slack team id and name) and the bot's own user id.
-	TeamId    string `protobuf:"bytes,4,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	TeamName  string `protobuf:"bytes,5,opt,name=team_name,json=teamName,proto3" json:"team_name,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	TeamId string `protobuf:"bytes,4,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	TeamName string `protobuf:"bytes,5,opt,name=team_name,json=teamName,proto3" json:"team_name,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	BotUserId string `protobuf:"bytes,6,opt,name=bot_user_id,json=botUserId,proto3" json:"bot_user_id,omitempty"`
 	// Where the chat app sends events and button presses.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	RequestUrl string `protobuf:"bytes,7,opt,name=request_url,json=requestUrl,proto3" json:"request_url,omitempty"`
 	// Link an unlinked chat user to the account with the same email when that account comes from the directory or has
 	// a verified email.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	MatchByEmail bool `protobuf:"varint,8,opt,name=match_by_email,json=matchByEmail,proto3" json:"match_by_email,omitempty"`
 	// RFC 3339, UTC; empty: none yet.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	LastEventAt string `protobuf:"bytes,9,opt,name=last_event_at,json=lastEventAt,proto3" json:"last_event_at,omitempty"`
-	LastError   string `protobuf:"bytes,10,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	LastError string `protobuf:"bytes,10,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
 	// The organization's managed policy turns chat apps off.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	DisabledByPolicy bool `protobuf:"varint,11,opt,name=disabled_by_policy,json=disabledByPolicy,proto3" json:"disabled_by_policy,omitempty"`
 	// Telegram: what the admin chose, and what is in use (never UNSPECIFIED once configured).
-	Delivery       ChatDelivery `protobuf:"varint,12,opt,name=delivery,proto3,enum=harness.chat.v1.ChatDelivery" json:"delivery,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Delivery ChatDelivery `protobuf:"varint,12,opt,name=delivery,proto3,enum=harness.chat.v1.ChatDelivery" json:"delivery,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	ActiveDelivery ChatDelivery `protobuf:"varint,13,opt,name=active_delivery,json=activeDelivery,proto3,enum=harness.chat.v1.ChatDelivery" json:"active_delivery,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -185,6 +221,7 @@ func (*ChatApp) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{0}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatApp) GetProvider() ChatProvider {
 	if x != nil {
 		return x.Provider
@@ -192,6 +229,7 @@ func (x *ChatApp) GetProvider() ChatProvider {
 	return ChatProvider_CHAT_PROVIDER_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatApp) GetConfigured() bool {
 	if x != nil {
 		return x.Configured
@@ -199,6 +237,7 @@ func (x *ChatApp) GetConfigured() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatApp) GetEnabled() bool {
 	if x != nil {
 		return x.Enabled
@@ -206,6 +245,7 @@ func (x *ChatApp) GetEnabled() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatApp) GetTeamId() string {
 	if x != nil {
 		return x.TeamId
@@ -213,6 +253,7 @@ func (x *ChatApp) GetTeamId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatApp) GetTeamName() string {
 	if x != nil {
 		return x.TeamName
@@ -220,6 +261,7 @@ func (x *ChatApp) GetTeamName() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatApp) GetBotUserId() string {
 	if x != nil {
 		return x.BotUserId
@@ -227,6 +269,7 @@ func (x *ChatApp) GetBotUserId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatApp) GetRequestUrl() string {
 	if x != nil {
 		return x.RequestUrl
@@ -234,6 +277,7 @@ func (x *ChatApp) GetRequestUrl() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatApp) GetMatchByEmail() bool {
 	if x != nil {
 		return x.MatchByEmail
@@ -241,6 +285,7 @@ func (x *ChatApp) GetMatchByEmail() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatApp) GetLastEventAt() string {
 	if x != nil {
 		return x.LastEventAt
@@ -248,6 +293,7 @@ func (x *ChatApp) GetLastEventAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatApp) GetLastError() string {
 	if x != nil {
 		return x.LastError
@@ -255,6 +301,7 @@ func (x *ChatApp) GetLastError() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatApp) GetDisabledByPolicy() bool {
 	if x != nil {
 		return x.DisabledByPolicy
@@ -262,6 +309,7 @@ func (x *ChatApp) GetDisabledByPolicy() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatApp) GetDelivery() ChatDelivery {
 	if x != nil {
 		return x.Delivery
@@ -269,6 +317,7 @@ func (x *ChatApp) GetDelivery() ChatDelivery {
 	return ChatDelivery_CHAT_DELIVERY_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatApp) GetActiveDelivery() ChatDelivery {
 	if x != nil {
 		return x.ActiveDelivery
@@ -276,9 +325,11 @@ func (x *ChatApp) GetActiveDelivery() ChatDelivery {
 	return ChatDelivery_CHAT_DELIVERY_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type GetChatAppRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Provider      ChatProvider           `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Provider      ChatProvider `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -313,6 +364,7 @@ func (*GetChatAppRequest) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{1}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *GetChatAppRequest) GetProvider() ChatProvider {
 	if x != nil {
 		return x.Provider
@@ -320,9 +372,11 @@ func (x *GetChatAppRequest) GetProvider() ChatProvider {
 	return ChatProvider_CHAT_PROVIDER_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type GetChatAppResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	App           *ChatApp               `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	App           *ChatApp `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -357,6 +411,7 @@ func (*GetChatAppResponse) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{2}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *GetChatAppResponse) GetApp() *ChatApp {
 	if x != nil {
 		return x.App
@@ -364,16 +419,26 @@ func (x *GetChatAppResponse) GetApp() *ChatApp {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type PutChatAppRequest struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Provider ChatProvider           `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Provider ChatProvider `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
 	// Slack: xoxb-... Empty keeps the stored token.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	BotToken string `protobuf:"bytes,2,opt,name=bot_token,json=botToken,proto3" json:"bot_token,omitempty"`
 	// Slack: the app's signing secret. Empty keeps the stored one.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	SigningSecret string `protobuf:"bytes,3,opt,name=signing_secret,json=signingSecret,proto3" json:"signing_secret,omitempty"`
-	Enabled       bool   `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	MatchByEmail  bool   `protobuf:"varint,5,opt,name=match_by_email,json=matchByEmail,proto3" json:"match_by_email,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Enabled bool `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	MatchByEmail bool `protobuf:"varint,5,opt,name=match_by_email,json=matchByEmail,proto3" json:"match_by_email,omitempty"`
 	// Telegram only.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	Delivery      ChatDelivery `protobuf:"varint,6,opt,name=delivery,proto3,enum=harness.chat.v1.ChatDelivery" json:"delivery,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -409,6 +474,7 @@ func (*PutChatAppRequest) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{3}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *PutChatAppRequest) GetProvider() ChatProvider {
 	if x != nil {
 		return x.Provider
@@ -416,6 +482,7 @@ func (x *PutChatAppRequest) GetProvider() ChatProvider {
 	return ChatProvider_CHAT_PROVIDER_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *PutChatAppRequest) GetBotToken() string {
 	if x != nil {
 		return x.BotToken
@@ -423,6 +490,7 @@ func (x *PutChatAppRequest) GetBotToken() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *PutChatAppRequest) GetSigningSecret() string {
 	if x != nil {
 		return x.SigningSecret
@@ -430,6 +498,7 @@ func (x *PutChatAppRequest) GetSigningSecret() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *PutChatAppRequest) GetEnabled() bool {
 	if x != nil {
 		return x.Enabled
@@ -437,6 +506,7 @@ func (x *PutChatAppRequest) GetEnabled() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *PutChatAppRequest) GetMatchByEmail() bool {
 	if x != nil {
 		return x.MatchByEmail
@@ -444,6 +514,7 @@ func (x *PutChatAppRequest) GetMatchByEmail() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *PutChatAppRequest) GetDelivery() ChatDelivery {
 	if x != nil {
 		return x.Delivery
@@ -451,9 +522,11 @@ func (x *PutChatAppRequest) GetDelivery() ChatDelivery {
 	return ChatDelivery_CHAT_DELIVERY_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type PutChatAppResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	App           *ChatApp               `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	App           *ChatApp `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -488,6 +561,7 @@ func (*PutChatAppResponse) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{4}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *PutChatAppResponse) GetApp() *ChatApp {
 	if x != nil {
 		return x.App
@@ -495,9 +569,11 @@ func (x *PutChatAppResponse) GetApp() *ChatApp {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type DeleteChatAppRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Provider      ChatProvider           `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Provider      ChatProvider `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -532,6 +608,7 @@ func (*DeleteChatAppRequest) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{5}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *DeleteChatAppRequest) GetProvider() ChatProvider {
 	if x != nil {
 		return x.Provider
@@ -539,6 +616,7 @@ func (x *DeleteChatAppRequest) GetProvider() ChatProvider {
 	return ChatProvider_CHAT_PROVIDER_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type DeleteChatAppResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -575,16 +653,26 @@ func (*DeleteChatAppResponse) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{6}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type ChatIdentity struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Provider       ChatProvider           `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
-	TeamId         string                 `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	ExternalUserId string                 `protobuf:"bytes,3,opt,name=external_user_id,json=externalUserId,proto3" json:"external_user_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Provider ChatProvider `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	TeamId string `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	ExternalUserId string `protobuf:"bytes,3,opt,name=external_user_id,json=externalUserId,proto3" json:"external_user_id,omitempty"`
 	// The chat user's name as the provider showed it when linking.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	DisplayName string `protobuf:"bytes,4,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	// "directory" or "code".
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	LinkedVia string `protobuf:"bytes,5,opt,name=linked_via,json=linkedVia,proto3" json:"linked_via,omitempty"`
 	// RFC 3339, UTC.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	LinkedAt      string `protobuf:"bytes,6,opt,name=linked_at,json=linkedAt,proto3" json:"linked_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -620,6 +708,7 @@ func (*ChatIdentity) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{7}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatIdentity) GetProvider() ChatProvider {
 	if x != nil {
 		return x.Provider
@@ -627,6 +716,7 @@ func (x *ChatIdentity) GetProvider() ChatProvider {
 	return ChatProvider_CHAT_PROVIDER_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatIdentity) GetTeamId() string {
 	if x != nil {
 		return x.TeamId
@@ -634,6 +724,7 @@ func (x *ChatIdentity) GetTeamId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatIdentity) GetExternalUserId() string {
 	if x != nil {
 		return x.ExternalUserId
@@ -641,6 +732,7 @@ func (x *ChatIdentity) GetExternalUserId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatIdentity) GetDisplayName() string {
 	if x != nil {
 		return x.DisplayName
@@ -648,6 +740,7 @@ func (x *ChatIdentity) GetDisplayName() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatIdentity) GetLinkedVia() string {
 	if x != nil {
 		return x.LinkedVia
@@ -655,6 +748,7 @@ func (x *ChatIdentity) GetLinkedVia() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatIdentity) GetLinkedAt() string {
 	if x != nil {
 		return x.LinkedAt
@@ -662,6 +756,7 @@ func (x *ChatIdentity) GetLinkedAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type ListMyChatIdentitiesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -698,14 +793,22 @@ func (*ListMyChatIdentitiesRequest) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{8}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type ListMyChatIdentitiesResponse struct {
-	state      protoimpl.MessageState `protogen:"open.v1"`
-	Identities []*ChatIdentity        `protobuf:"bytes,1,rep,name=identities,proto3" json:"identities,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Identities []*ChatIdentity `protobuf:"bytes,1,rep,name=identities,proto3" json:"identities,omitempty"`
 	// Whether an app is connected and on (and not off by policy): the settings screen says so instead of offering links.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	Available bool `protobuf:"varint,2,opt,name=available,proto3" json:"available,omitempty"`
 	// Each provider the caller can use: the organization's app, or for Telegram also the caller's own bot.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	AvailableProviders []ChatProvider `protobuf:"varint,3,rep,packed,name=available_providers,json=availableProviders,proto3,enum=harness.chat.v1.ChatProvider" json:"available_providers,omitempty"`
 	// Telegram: the organization bot's username (without @), for a t.me link. Empty when there is none.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	TelegramBotUsername string `protobuf:"bytes,4,opt,name=telegram_bot_username,json=telegramBotUsername,proto3" json:"telegram_bot_username,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
@@ -741,6 +844,7 @@ func (*ListMyChatIdentitiesResponse) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{9}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ListMyChatIdentitiesResponse) GetIdentities() []*ChatIdentity {
 	if x != nil {
 		return x.Identities
@@ -748,6 +852,7 @@ func (x *ListMyChatIdentitiesResponse) GetIdentities() []*ChatIdentity {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ListMyChatIdentitiesResponse) GetAvailable() bool {
 	if x != nil {
 		return x.Available
@@ -755,6 +860,7 @@ func (x *ListMyChatIdentitiesResponse) GetAvailable() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ListMyChatIdentitiesResponse) GetAvailableProviders() []ChatProvider {
 	if x != nil {
 		return x.AvailableProviders
@@ -762,6 +868,7 @@ func (x *ListMyChatIdentitiesResponse) GetAvailableProviders() []ChatProvider {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ListMyChatIdentitiesResponse) GetTelegramBotUsername() string {
 	if x != nil {
 		return x.TelegramBotUsername
@@ -769,10 +876,14 @@ func (x *ListMyChatIdentitiesResponse) GetTelegramBotUsername() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type StartChatLinkRequest struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Provider ChatProvider           `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Provider ChatProvider `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
 	// Telegram: the deep link opens the caller's own bot instead of the organization's.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	PersonalBot   bool `protobuf:"varint,2,opt,name=personal_bot,json=personalBot,proto3" json:"personal_bot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -808,6 +919,7 @@ func (*StartChatLinkRequest) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{10}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *StartChatLinkRequest) GetProvider() ChatProvider {
 	if x != nil {
 		return x.Provider
@@ -815,6 +927,7 @@ func (x *StartChatLinkRequest) GetProvider() ChatProvider {
 	return ChatProvider_CHAT_PROVIDER_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *StartChatLinkRequest) GetPersonalBot() bool {
 	if x != nil {
 		return x.PersonalBot
@@ -822,13 +935,20 @@ func (x *StartChatLinkRequest) GetPersonalBot() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type StartChatLinkResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Shown once; only a hash is stored.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	Code string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	// RFC 3339, UTC.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	ExpiresAt string `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// Telegram: https://t.me/<bot>?start=<code>, which sends the code to the bot when opened. Empty for Slack.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	DeepLink      string `protobuf:"bytes,3,opt,name=deep_link,json=deepLink,proto3" json:"deep_link,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -864,6 +984,7 @@ func (*StartChatLinkResponse) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{11}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *StartChatLinkResponse) GetCode() string {
 	if x != nil {
 		return x.Code
@@ -871,6 +992,7 @@ func (x *StartChatLinkResponse) GetCode() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *StartChatLinkResponse) GetExpiresAt() string {
 	if x != nil {
 		return x.ExpiresAt
@@ -878,6 +1000,7 @@ func (x *StartChatLinkResponse) GetExpiresAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *StartChatLinkResponse) GetDeepLink() string {
 	if x != nil {
 		return x.DeepLink
@@ -885,11 +1008,15 @@ func (x *StartChatLinkResponse) GetDeepLink() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type UnlinkChatIdentityRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Provider       ChatProvider           `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
-	TeamId         string                 `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	ExternalUserId string                 `protobuf:"bytes,3,opt,name=external_user_id,json=externalUserId,proto3" json:"external_user_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Provider ChatProvider `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	TeamId string `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	ExternalUserId string `protobuf:"bytes,3,opt,name=external_user_id,json=externalUserId,proto3" json:"external_user_id,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -924,6 +1051,7 @@ func (*UnlinkChatIdentityRequest) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{12}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *UnlinkChatIdentityRequest) GetProvider() ChatProvider {
 	if x != nil {
 		return x.Provider
@@ -931,6 +1059,7 @@ func (x *UnlinkChatIdentityRequest) GetProvider() ChatProvider {
 	return ChatProvider_CHAT_PROVIDER_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *UnlinkChatIdentityRequest) GetTeamId() string {
 	if x != nil {
 		return x.TeamId
@@ -938,6 +1067,7 @@ func (x *UnlinkChatIdentityRequest) GetTeamId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *UnlinkChatIdentityRequest) GetExternalUserId() string {
 	if x != nil {
 		return x.ExternalUserId
@@ -945,6 +1075,7 @@ func (x *UnlinkChatIdentityRequest) GetExternalUserId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type UnlinkChatIdentityResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -982,20 +1113,35 @@ func (*UnlinkChatIdentityResponse) Descriptor() ([]byte, []int) {
 }
 
 // A bot the caller brought (Telegram). Never carries the token.
+//
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type ChatBot struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Provider ChatProvider           `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
-	Id       string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
-	Enabled  bool                   `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Provider ChatProvider `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Id string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Enabled bool `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	// The bot's Telegram user id and username (without @).
-	BotUserId      string       `protobuf:"bytes,4,opt,name=bot_user_id,json=botUserId,proto3" json:"bot_user_id,omitempty"`
-	BotUsername    string       `protobuf:"bytes,5,opt,name=bot_username,json=botUsername,proto3" json:"bot_username,omitempty"`
-	Delivery       ChatDelivery `protobuf:"varint,6,opt,name=delivery,proto3,enum=harness.chat.v1.ChatDelivery" json:"delivery,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	BotUserId string `protobuf:"bytes,4,opt,name=bot_user_id,json=botUserId,proto3" json:"bot_user_id,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	BotUsername string `protobuf:"bytes,5,opt,name=bot_username,json=botUsername,proto3" json:"bot_username,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Delivery ChatDelivery `protobuf:"varint,6,opt,name=delivery,proto3,enum=harness.chat.v1.ChatDelivery" json:"delivery,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	ActiveDelivery ChatDelivery `protobuf:"varint,7,opt,name=active_delivery,json=activeDelivery,proto3,enum=harness.chat.v1.ChatDelivery" json:"active_delivery,omitempty"`
 	// Where Telegram sends updates when the delivery is a webhook.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	RequestUrl string `protobuf:"bytes,8,opt,name=request_url,json=requestUrl,proto3" json:"request_url,omitempty"`
 	// RFC 3339, UTC; empty: none yet.
-	LastEventAt   string `protobuf:"bytes,9,opt,name=last_event_at,json=lastEventAt,proto3" json:"last_event_at,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	LastEventAt string `protobuf:"bytes,9,opt,name=last_event_at,json=lastEventAt,proto3" json:"last_event_at,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	LastError     string `protobuf:"bytes,10,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1031,6 +1177,7 @@ func (*ChatBot) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{14}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatBot) GetProvider() ChatProvider {
 	if x != nil {
 		return x.Provider
@@ -1038,6 +1185,7 @@ func (x *ChatBot) GetProvider() ChatProvider {
 	return ChatProvider_CHAT_PROVIDER_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatBot) GetId() string {
 	if x != nil {
 		return x.Id
@@ -1045,6 +1193,7 @@ func (x *ChatBot) GetId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatBot) GetEnabled() bool {
 	if x != nil {
 		return x.Enabled
@@ -1052,6 +1201,7 @@ func (x *ChatBot) GetEnabled() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatBot) GetBotUserId() string {
 	if x != nil {
 		return x.BotUserId
@@ -1059,6 +1209,7 @@ func (x *ChatBot) GetBotUserId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatBot) GetBotUsername() string {
 	if x != nil {
 		return x.BotUsername
@@ -1066,6 +1217,7 @@ func (x *ChatBot) GetBotUsername() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatBot) GetDelivery() ChatDelivery {
 	if x != nil {
 		return x.Delivery
@@ -1073,6 +1225,7 @@ func (x *ChatBot) GetDelivery() ChatDelivery {
 	return ChatDelivery_CHAT_DELIVERY_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatBot) GetActiveDelivery() ChatDelivery {
 	if x != nil {
 		return x.ActiveDelivery
@@ -1080,6 +1233,7 @@ func (x *ChatBot) GetActiveDelivery() ChatDelivery {
 	return ChatDelivery_CHAT_DELIVERY_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatBot) GetRequestUrl() string {
 	if x != nil {
 		return x.RequestUrl
@@ -1087,6 +1241,7 @@ func (x *ChatBot) GetRequestUrl() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatBot) GetLastEventAt() string {
 	if x != nil {
 		return x.LastEventAt
@@ -1094,6 +1249,7 @@ func (x *ChatBot) GetLastEventAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *ChatBot) GetLastError() string {
 	if x != nil {
 		return x.LastError
@@ -1101,9 +1257,11 @@ func (x *ChatBot) GetLastError() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type GetMyChatBotRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Provider      ChatProvider           `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Provider      ChatProvider `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1138,6 +1296,7 @@ func (*GetMyChatBotRequest) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{15}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *GetMyChatBotRequest) GetProvider() ChatProvider {
 	if x != nil {
 		return x.Provider
@@ -1145,11 +1304,16 @@ func (x *GetMyChatBotRequest) GetProvider() ChatProvider {
 	return ChatProvider_CHAT_PROVIDER_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type GetMyChatBotResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unset when the caller has none.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	Bot *ChatBot `protobuf:"bytes,1,opt,name=bot,proto3" json:"bot,omitempty"`
 	// False when the managed policy turns personal bots or chat apps off.
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	Allowed       bool `protobuf:"varint,2,opt,name=allowed,proto3" json:"allowed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1185,6 +1349,7 @@ func (*GetMyChatBotResponse) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{16}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *GetMyChatBotResponse) GetBot() *ChatBot {
 	if x != nil {
 		return x.Bot
@@ -1192,6 +1357,7 @@ func (x *GetMyChatBotResponse) GetBot() *ChatBot {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *GetMyChatBotResponse) GetAllowed() bool {
 	if x != nil {
 		return x.Allowed
@@ -1199,12 +1365,18 @@ func (x *GetMyChatBotResponse) GetAllowed() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type PutMyChatBotRequest struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Provider ChatProvider           `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Provider ChatProvider `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
 	// From @BotFather. Empty keeps the stored token.
-	BotToken      string       `protobuf:"bytes,2,opt,name=bot_token,json=botToken,proto3" json:"bot_token,omitempty"`
-	Enabled       bool         `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	BotToken string `protobuf:"bytes,2,opt,name=bot_token,json=botToken,proto3" json:"bot_token,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Enabled bool `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 	Delivery      ChatDelivery `protobuf:"varint,4,opt,name=delivery,proto3,enum=harness.chat.v1.ChatDelivery" json:"delivery,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1240,6 +1412,7 @@ func (*PutMyChatBotRequest) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{17}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *PutMyChatBotRequest) GetProvider() ChatProvider {
 	if x != nil {
 		return x.Provider
@@ -1247,6 +1420,7 @@ func (x *PutMyChatBotRequest) GetProvider() ChatProvider {
 	return ChatProvider_CHAT_PROVIDER_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *PutMyChatBotRequest) GetBotToken() string {
 	if x != nil {
 		return x.BotToken
@@ -1254,6 +1428,7 @@ func (x *PutMyChatBotRequest) GetBotToken() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *PutMyChatBotRequest) GetEnabled() bool {
 	if x != nil {
 		return x.Enabled
@@ -1261,6 +1436,7 @@ func (x *PutMyChatBotRequest) GetEnabled() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *PutMyChatBotRequest) GetDelivery() ChatDelivery {
 	if x != nil {
 		return x.Delivery
@@ -1268,9 +1444,11 @@ func (x *PutMyChatBotRequest) GetDelivery() ChatDelivery {
 	return ChatDelivery_CHAT_DELIVERY_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type PutMyChatBotResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Bot           *ChatBot               `protobuf:"bytes,1,opt,name=bot,proto3" json:"bot,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Bot           *ChatBot `protobuf:"bytes,1,opt,name=bot,proto3" json:"bot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1305,6 +1483,7 @@ func (*PutMyChatBotResponse) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{18}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *PutMyChatBotResponse) GetBot() *ChatBot {
 	if x != nil {
 		return x.Bot
@@ -1312,9 +1491,11 @@ func (x *PutMyChatBotResponse) GetBot() *ChatBot {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type DeleteMyChatBotRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Provider      ChatProvider           `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
+	Provider      ChatProvider `protobuf:"varint,1,opt,name=provider,proto3,enum=harness.chat.v1.ChatProvider" json:"provider,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1349,6 +1530,7 @@ func (*DeleteMyChatBotRequest) Descriptor() ([]byte, []int) {
 	return file_harness_chat_v1_chat_proto_rawDescGZIP(), []int{19}
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 func (x *DeleteMyChatBotRequest) GetProvider() ChatProvider {
 	if x != nil {
 		return x.Provider
@@ -1356,6 +1538,7 @@ func (x *DeleteMyChatBotRequest) GetProvider() ChatProvider {
 	return ChatProvider_CHAT_PROVIDER_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/chat/v1/chat.proto is marked as deprecated.
 type DeleteMyChatBotResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1510,8 +1693,8 @@ const file_harness_chat_v1_chat_proto_rawDesc = "" +
 	"\x12UnlinkChatIdentity\x12*.harness.chat.v1.UnlinkChatIdentityRequest\x1a+.harness.chat.v1.UnlinkChatIdentityResponse\x12[\n" +
 	"\fGetMyChatBot\x12$.harness.chat.v1.GetMyChatBotRequest\x1a%.harness.chat.v1.GetMyChatBotResponse\x12[\n" +
 	"\fPutMyChatBot\x12$.harness.chat.v1.PutMyChatBotRequest\x1a%.harness.chat.v1.PutMyChatBotResponse\x12d\n" +
-	"\x0fDeleteMyChatBot\x12'.harness.chat.v1.DeleteMyChatBotRequest\x1a(.harness.chat.v1.DeleteMyChatBotResponseB\xc3\x01\n" +
-	"\x13com.harness.chat.v1B\tChatProtoP\x01ZCgithub.com/xlsft/harness/packages/client/gen/harness/chat/v1;chatv1\xa2\x02\x03HCX\xaa\x02\x0fHarness.Chat.V1\xca\x02\x0fHarness\\Chat\\V1\xe2\x02\x1bHarness\\Chat\\V1\\GPBMetadata\xea\x02\x11Harness::Chat::V1b\x06proto3"
+	"\x0fDeleteMyChatBot\x12'.harness.chat.v1.DeleteMyChatBotRequest\x1a(.harness.chat.v1.DeleteMyChatBotResponseB\xc6\x01\n" +
+	"\x13com.harness.chat.v1B\tChatProtoP\x01ZCgithub.com/xlsft/harness/packages/client/gen/harness/chat/v1;chatv1\xb8\x01\x01\xa2\x02\x03HCX\xaa\x02\x0fHarness.Chat.V1\xca\x02\x0fHarness\\Chat\\V1\xe2\x02\x1bHarness\\Chat\\V1\\GPBMetadata\xea\x02\x11Harness::Chat::V1b\x06proto3"
 
 var (
 	file_harness_chat_v1_chat_proto_rawDescOnce sync.Once

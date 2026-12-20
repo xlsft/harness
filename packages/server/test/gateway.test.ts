@@ -3,8 +3,14 @@
  * OpenAI translation (text, parallel tool calls), DeepSeek reasoning_content, retries,
  * capability negotiation, fallback, keep-alive pings, usage/cost accounting.
  */
+import { createScheduler } from "../src/services/schedules.ts";
+import { Scope } from "../src/gen/harness/common/v1/scope_pb.ts";
+import { DocumentKind } from "../src/gen/harness/sync/v1/sync_pb.ts";
 import { create } from "@bufbuild/protobuf";
-import { Code, ConnectError } from "@connectrpc/connect";
+import { createConnectTransport } from "@connectrpc/connect-node";
+import { AgentService } from "../src/gen/harness/agent/v1/agent_pb.ts";
+import { LibraryService } from "../src/gen/harness/agent/v1/library_pb.ts";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ErrorInfoSchema, ErrorType } from "../src/gen/harness/common/v1/errors_pb.ts";
 import { Effort, Role, StopReason, Thinking_Mode, ToolChoice_Mode } from "../src/gen/harness/llm/v1/content_pb.ts";
@@ -596,4 +602,114 @@ describe("accounting and misc", () => {
     expect(raw).not.toContain("test-beta");
     expect(rows.find((p) => p.id === "anthropic-mock")!.apiKeyEnc).toMatch(/^v1\./);
   });
+});
+
+it("restricts browser preferences and keeps web memory separate from repositories", async () => {
+  const { cookie } = await deviceLogin(ts);
+  const opts = { headers: { cookie, origin: ts.url } };
+  const transport = createConnectTransport({ baseUrl: ts.url, httpVersion: "1.1" });
+  const agent = createClient(AgentService, transport);
+  const library = createClient(LibraryService, transport);
+  await expect(agent.getUserPreferences({}, { headers: { cookie } })).rejects.toMatchObject({ code: Code.Unauthenticated });
+  await agent.updateUserPreferences({ autoCompactPct: 75, autoMemoryEnabled: false }, opts);
+  await expect(agent.updateUserPreferences({ autoCompactPct: 2 }, opts)).rejects.toMatchObject({ code: Code.InvalidArgument });
+  expect((await agent.getUserPreferences({}, opts)).preferences).toMatchObject({ autoCompactPct: 75, autoMemoryEnabled: false });
+  await agent.updateUserPreferences({ autoCompactPct: 95, autoMemoryEnabled: true }, opts);
+  const projectKey = (await library.listAutoMemory({}, opts)).projects[0]!.projectKey;
+  const note = { projectKey, name: "sample.md", content: "test note" };
+  await expect(library.saveAutoMemoryFile({ ...note, projectKey: "other/project" }, opts)).rejects.toMatchObject({ code: Code.InvalidArgument });
+  await library.saveAutoMemoryFile(note, opts);
+  expect((await library.listAutoMemory({}, opts)).projects[0]?.files[0]?.content).toBe(note.content);
+  expect((await library.deleteAutoMemoryFile({ projectKey, name: note.name }, opts)).project?.files).toHaveLength(0);
+});
+
+it.runIf(process.env.HARNESS_TEST_CLIENT)("runs browser tools through the bundled client with one final reply", async () => {
+  const { cookie } = await deviceLogin(ts);
+  const oldPort = process.env.PORT;
+  process.env.PORT = new URL(ts.url).port;
+  process.env.HARNESS_HOSTED_CLIENT = process.env.HARNESS_TEST_CLIENT;
+  try {
+    const publication = anthropicToolUse.replace('"Read"', '"ArtifactPublish"')
+      .replace("file_path", "title")
+      .replace("/a.txt", 'Web report' + JSON.stringify('","name":"report.html","content":"<p>Report</p>').slice(1, -1));
+    up.enqueue({ sse: publication });
+    up.enqueue({ sse: anthropicThinkingText });
+    const events: Ev[] = [];
+    for await (const response of ts.gateway.streamMessage({
+      model: "claude-t", maxTokens: 1000, metadata: { sessionId: "browser-test" },
+      messages: [{ role: Role.USER, content: [{ block: { case: "text", value: { text: "Publish a report" } } }] }],
+    }, { headers: { cookie, origin: ts.url, "x-harness-turn": "hosted" } })) events.push(response.event);
+    expect(events.filter(e => e.case === "messageStop")).toHaveLength(1);
+    expect(up.requests).toHaveLength(2);
+    const names = up.requests[0]!.body.tools.map((tool: { name: string }) => tool.name);
+    expect(names).toContain("ArtifactList");
+    expect(names).toContain("ArtifactPublish");
+    expect(names).not.toContain("Bash");
+    expect(names).not.toContain("Read");
+    expect(JSON.stringify(up.requests[1]!.body.messages)).toContain("tool_result");
+    expect(JSON.stringify(up.requests[1]!.body.messages)).not.toContain('"is_error":true');
+    const catalog = await ts.as(token).artifacts.listArtifacts({});
+    expect(catalog.artifacts.some(a => a.title === "Web report" && a.mine && !a.indexable)).toBe(true);
+  } finally {
+    delete process.env.HARNESS_HOSTED_CLIENT;
+    if (oldPort === undefined) delete process.env.PORT;
+    else process.env.PORT = oldPort;
+  }
+});
+
+it.runIf(process.env.HARNESS_TEST_CLIENT)("claims a synced schedule once, runs read-only and pauses device tasks", async () => {
+  const sync = ts.as(token).sync;
+  const oldPort = process.env.PORT;
+  process.env.PORT = new URL(ts.url).port;
+  const scheduler = createScheduler(process.env.HARNESS_TEST_CLIENT!);
+  const now = new Date();
+  const ref = (key: string, kind = DocumentKind.SCHEDULE) => ({ scope: Scope.USER, kind, key });
+  async function read(key: string, kind = DocumentKind.SCHEDULE) {
+    const result = await sync.getDocument({ selector: { case: "ref", value: ref(key, kind) } });
+    return JSON.parse(result.document!.content);
+  }
+  try {
+    for (const id of ["daily", "folder", "late", "missing"]) {
+      const task = {
+        id, origin: "user", deviceId: "desktop", name: id, prompt: "Say hello", model: id === "missing" ? "unknown" : "claude-t",
+        cwd: id === "folder" ? "/private/project" : "", createdAt: new Date(now.getTime() - 600000).toISOString(),
+        trigger: { kind: "once", at: new Date(now.getTime() - (id === "late" ? 300000 : 0)).toISOString() },
+      };
+      await sync.putDocument({ ref: ref(id), content: JSON.stringify(task) });
+    }
+    await sync.putDocument({ ref: ref("user", DocumentKind.SETTINGS), content: JSON.stringify({ schedulesEnabled: false }) });
+    await scheduler.tick(now);
+    await scheduler.idle();
+    expect(up.requests).toHaveLength(0);
+    await sync.putDocument({ ref: ref("user", DocumentKind.SETTINGS), content: JSON.stringify({ schedulesEnabled: true }) });
+    up.enqueue({ sse: anthropicThinkingText });
+    for (let i = 0; i < 2; i++) {
+      await scheduler.tick(now);
+      await scheduler.idle();
+    }
+    expect(await read("folder")).toMatchObject({ paused: true, cwd: "/private/project", serverProblem: expect.any(String) });
+    expect(await read("daily")).toMatchObject({ done: true, deviceId: "server", permissionMode: "dontAsk" });
+    expect((await read("late", DocumentKind.SCHEDULE_HISTORY)).runs[0].status).toBe("missed");
+    expect((await read("daily", DocumentKind.SCHEDULE_HISTORY)).runs).toEqual([
+      expect.objectContaining({ status: "succeeded", sessionId: expect.any(String) }),
+    ]);
+    expect(up.requests).toHaveLength(1);
+    const tools = up.requests[0]!.body.tools.map((tool: { name: string }) => tool.name);
+    expect(tools).not.toContain("ArtifactPublish");
+    expect(tools).not.toContain("Bash");
+    expect(tools).not.toContain("Read");
+    expect(await read("missing")).toMatchObject({ paused: true, serverProblem: "Server model unavailable" });
+    await sync.putDocument({ ref: ref("trg_manual", DocumentKind.SCHEDULE_TRIGGER), content: JSON.stringify({ scheduleId: "daily", source: "manual" }) });
+    up.enqueue({ sse: anthropicThinkingText });
+    await scheduler.tick(now);
+    await scheduler.idle();
+    await scheduler.tick(now);
+    await scheduler.idle();
+    expect(up.requests).toHaveLength(2);
+    expect((await read("daily", DocumentKind.SCHEDULE_HISTORY)).runs[0]).toMatchObject({ status: "succeeded", source: "manual" });
+  } finally {
+    await scheduler.stop();
+    if (oldPort === undefined) delete process.env.PORT;
+    else process.env.PORT = oldPort;
+  }
 });

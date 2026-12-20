@@ -19,6 +19,9 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 use tauri_plugin_opener::OpenerExt;
 
 mod deeplink;
+mod folder;
+#[cfg(target_os = "macos")]
+mod permissions;
 mod update;
 
 /// Origins the webview loads the UI from (macOS/Linux, Windows, dev server); the sidecar allows them.
@@ -75,8 +78,12 @@ fn free_port() -> Result<u16, String> {
 
 /// Signed-in state from `harness-client whoami --json`: {signed_in, email, server, ...}.
 #[tauri::command]
-fn auth_status() -> Result<Value, String> {
-    let out = Command::new(sidecar()?).args(["whoami", "--json"]).output().map_err(|e| e.to_string())?;
+fn auth_status(app: AppHandle) -> Result<Value, String> {
+    let out = Command::new(sidecar()?)
+        .env("HARNESS_DESKTOP_VERSION", app.package_info().version.to_string())
+        .args(["whoami", "--json"])
+        .output()
+        .map_err(|e| e.to_string())?;
     let line = String::from_utf8_lossy(&out.stdout);
     serde_json::from_str(line.trim()).map_err(|e| format!("whoami: {e}: {line}"))
 }
@@ -107,16 +114,41 @@ fn machine_config() -> Machine {
     machine()
 }
 
+// Carry presentation tokens only to the selected Harness server, never an identity provider.
+fn verification_url(uri: &str, server: &str, theme: Option<&str>) -> String {
+    let (Ok(mut url), Ok(base), Some(theme)) = (tauri::Url::parse(uri), tauri::Url::parse(server), theme) else {
+        return uri.to_owned();
+    };
+    if url.origin() != base.origin() || !url.path().ends_with("/device") || url.fragment().is_some()
+        || theme.is_empty() || theme.len() > 2048 {
+        return uri.to_owned();
+    }
+    url.set_fragment(Some(&format!("harness-theme={theme}")));
+    url.to_string()
+}
+
+#[test]
+fn verification_theme_stays_on_the_device_page() {
+    let base = "https://example.org";
+    let theme = Some("scheme=dark&accent=%23ffff00");
+    assert_eq!(verification_url("https://example.org/device?code=abc", base, theme),
+        "https://example.org/device?code=abc#harness-theme=scheme=dark&accent=%23ffff00");
+    for url in ["https://other.org/device", "https://example.org/oauth", "https://example.org/device#existing"] {
+        assert_eq!(verification_url(url, base, theme), url);
+    }
+}
+
 /// Starts the device-flow sign-in. Each JSON line of `login --json` is emitted as `login-event`
 /// ({event: code | signed_in | error, ...}); the verification page opens in the default browser.
 /// A login process that ends without a terminal event (a crash, a refusal on stderr) still gets one,
 /// so the UI never waits on a spinner forever.
 #[tauri::command]
-fn login(app: AppHandle, shell: State<'_, Shell>, server: String) -> Result<(), String> {
+fn login(app: AppHandle, shell: State<'_, Shell>, server: String, theme: Option<String>) -> Result<(), String> {
     if let Some(mut old) = shell.login.lock().unwrap().take() {
         let _ = old.kill();
     }
     let mut child = Command::new(sidecar()?)
+        .env("HARNESS_DESKTOP_VERSION", app.package_info().version.to_string())
         .args(["login", "--json", server.trim()])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -138,10 +170,12 @@ fn login(app: AppHandle, shell: State<'_, Shell>, server: String) -> Result<(), 
     std::thread::spawn(move || {
         let mut terminal = false;
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-            let Ok(ev) = serde_json::from_str::<Value>(&line) else { continue };
+            let Ok(mut ev) = serde_json::from_str::<Value>(&line) else { continue };
             if ev["event"] == "code" {
                 if let Some(uri) = ev["verification_uri"].as_str() {
-                    let _ = app.opener().open_url(uri, None::<&str>);
+                    let target = verification_url(uri, &server, theme.as_deref());
+                    let _ = app.opener().open_url(&target, None::<&str>);
+                    ev["verification_uri"] = Value::String(target);
                 }
             }
             if ev["event"] == "signed_in" || ev["event"] == "error" {
@@ -239,8 +273,8 @@ fn agent_endpoint(shell: State<'_, Shell>) -> Result<Endpoint, String> {
     Ok(endpoint)
 }
 
-/// The client's log folder: $HARNESS_HOME/logs, by default ~/.harness/logs (config.Home in packages/client).
-fn logs_dir() -> Option<PathBuf> {
+/// Match config.Home in packages/client.
+fn client_home() -> Option<PathBuf> {
     let home = match std::env::var_os("HARNESS_HOME") {
         Some(h) if !h.is_empty() => PathBuf::from(h),
         _ => {
@@ -248,7 +282,7 @@ fn logs_dir() -> Option<PathBuf> {
             PathBuf::from(user).join(".harness")
         }
     };
-    Some(home.join("logs"))
+    Some(home)
 }
 
 /// Size at which sidecar.log moves to sidecar.log.1 when the sidecar starts; SIDECAR_LOG_KEEP older files stay.
@@ -258,7 +292,8 @@ const SIDECAR_LOG_KEEP: u32 = 3;
 /// The sidecar's stdout and stderr (startup errors, panics; its log lines go to client.log beside it): appended to
 /// sidecar.log, which rotates when the sidecar starts once it has grown past SIDECAR_LOG_MAX.
 fn sidecar_output() -> std::io::Result<std::fs::File> {
-    let dir = logs_dir().ok_or_else(|| std::io::Error::other("no home folder"))?;
+    let home = client_home().ok_or_else(|| std::io::Error::other("no home folder"))?;
+    let dir = home.join("logs");
     std::fs::create_dir_all(&dir)?;
     let path = dir.join("sidecar.log");
     rotate_log(&path, SIDECAR_LOG_MAX, SIDECAR_LOG_KEEP);
@@ -397,6 +432,17 @@ pub fn run() {
         .manage(Shell::default())
         .manage(deeplink::Links::default())
         .setup(|app| {
+            let saved = ground_file(app.handle()).and_then(|f| std::fs::read_to_string(f).ok()).and_then(|s| parse_hex(&s));
+            #[cfg(target_os = "macos")]
+            if !cfg!(debug_assertions) {
+                let handle = app.handle().clone();
+                let previous_install = saved.is_some();
+                tauri::async_runtime::spawn_blocking(move || {
+                    if let Err(e) = permissions::on_launch(&handle, previous_install) {
+                        eprintln!("Could not restore Computer Use permissions: {e}");
+                    }
+                });
+            }
             // harness:// links (deeplink.rs): the one the app was started with, and those that come while it runs.
             use tauri_plugin_deep_link::DeepLinkExt;
             let handle = app.handle().clone();
@@ -406,7 +452,6 @@ pub fn run() {
             if let Ok(Some(urls)) = app.deep_link().get_current() {
                 deeplink::receive(app.handle(), urls.into_iter().map(|u| u.to_string()));
             }
-            let saved = ground_file(app.handle()).and_then(|f| std::fs::read_to_string(f).ok()).and_then(|s| parse_hex(&s));
             for w in app.webview_windows().values() {
                 if let Some(c) = saved {
                     let _ = w.set_background_color(Some(c));
@@ -440,6 +485,8 @@ pub fn run() {
             confirm_quit,
             set_ground,
             save_file,
+            folder::folder_targets,
+            folder::open_folder,
             deeplink::take_deep_links,
             update::update_check,
             update::update_install,

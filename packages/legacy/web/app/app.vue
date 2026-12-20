@@ -10,12 +10,14 @@ useSeoMeta({
 })
 
 const store = useSessionStore()
+const ssh = useSshStore()
 const desktop = useDesktopStartup()
 const desktopState = desktop?.state
 const dev = import.meta.dev
 useTurnNotifications()
 useUserNotifications()
 useDeviceSettings()
+useBrandingStore()
 // Browsers keep audio locked until the user interacts: decode the notification sounds on the first gesture.
 onMounted(primeSounds)
 useScreenReader().start()
@@ -24,18 +26,17 @@ const config = useRuntimeConfig()
 // Served by the server itself: a client to connect to, or the console for what needs none (components/web/Console.vue).
 const ide = desktop ? null : ideHost()
 const web = !desktop && !ide && (config.public.transport === 'web' || !config.public.agentUrl)
-const webConsole = ref<{ error?: string }>()
+const webConsole = ref<boolean>()
 
 if (web) {
   if (import.meta.client) {
     const endpoint = browserClientEndpoint()
     if (!endpoint) {
-      webConsole.value = {}
+      webConsole.value = true
     } else {
       await store.connect(endpoint.url, endpoint.token)
-      if (!store.ready) {
-        // Forgotten, so a reload is not stuck on it; the form offers it again.
-        webConsole.value = { error: store.error || 'no answer' }
+      if (!store.ready && !ssh.unavailable) {
+        webConsole.value = true
         forgetClientEndpoint()
       }
     }
@@ -51,14 +52,17 @@ if (web) {
 
 <template>
   <UApp :tooltip="{ delayDuration: 500 }">
+    <AppContext />
     <div
       v-if="desktop && dev"
       aria-hidden="true"
       class="pointer-events-none fixed inset-0 z-[100] rounded-[14px] shadow-[inset_0_0_18px_var(--color-warn)] opacity-35"
     />
+    <SshHostBar v-if="ssh.unavailable" />
     <DesktopSignIn
-      v-if="desktopState?.phase === 'signin'"
+      v-else-if="desktopState?.phase === 'signin'"
       :error="desktopState.error"
+      :incompatible="desktopState.incompatible"
       @signed-in="desktop?.connect()"
     />
     <!-- The whole screen drags the window while the client is checked; the mark lets the drag through. -->
@@ -69,18 +73,15 @@ if (web) {
     >
       <UiLoader class="pointer-events-none" />
     </div>
-    <WebConsole
-      v-else-if="webConsole"
-      :error="webConsole.error"
-    />
+    <WebConsole v-else-if="webConsole" />
     <template v-else>
       <AppReconnect :web="web" />
       <NuxtPage />
       <AppRegions />
       <SshHostBar />
       <SettingsModal />
+      <AppRecovery />
       <SearchModal />
-      <SessionMove />
     </template>
   </UApp>
 </template>

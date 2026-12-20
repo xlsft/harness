@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Return to Harness</title>
+  <style nonce="{{.Nonce}}">
+    :root {
+      color-scheme: light dark;
+      --ground: #ffffff; --surface: #fafafa; --line: #e3e3e3;
+      --strong: #000000; --text: #2b2b2b; --accent: #1f6feb; --accent-hover: #0b4fc2;
+    }
+    .light { display: flex }
+    .dark { display: none }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ground: #000000; --surface: #0a0a0a; --line: #2b2b2b;
+        --strong: #ffffff; --text: #d4d4d4; --accent: #2b7fff; --accent-hover: #8ec5ff;
+      }
+      .light { display: none }
+      .dark { display: flex }
+    }
+    :root[data-scheme="dark"] .light, :root[data-scheme="light"] .dark { display: none }
+    :root[data-scheme="dark"] .dark, :root[data-scheme="light"] .light { display: flex }
+    * { box-sizing: border-box }
+    body {
+      margin: 0; padding: 20px; min-height: 100svh; display: grid; place-items: center;
+      color: var(--text); background: var(--ground);
+      font: 14px/1.5 var(--font, 'Cascadia Mono', 'Cascadia Code', 'JetBrains Mono', ui-monospace, monospace);
+      -webkit-font-smoothing: antialiased;
+    }
+    main { width: min(100%, 380px); min-width: 0; text-align: center; overflow-wrap: anywhere }
+    header { display: flex; justify-content: center; color: var(--strong); font-weight: 600 }
+    header div { max-width: 100%; align-items: center; gap: 8px }
+    img { height: {{.Height}}px; max-width: 100%; object-fit: contain }
+    header svg { flex: none; fill: var(--accent) }
+    h1 { margin: 24px 0 8px; color: var(--strong); font-size: 18px; font-weight: 600 }
+    p { margin: 0 0 24px; font-size: 13px }
+    a {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 14px; border-radius: var(--control, 0); border: 1px solid var(--line); background: var(--surface);
+      color: var(--strong); text-decoration: none; font-size: 13px;
+    }
+    a:hover { color: var(--accent); border-color: var(--accent) }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px }
+  </style>
+  <script nonce="{{.Nonce}}">
+    const theme = new URLSearchParams({{.Theme}})
+    const root = document.documentElement
+    const scheme = theme.get('scheme')
+    if (scheme === 'light' || scheme === 'dark') {
+      root.dataset.scheme = scheme
+      root.style.colorScheme = scheme
+    }
+    for (const key of ['ground', 'surface', 'line', 'strong', 'text', 'accent']) {
+      const value = theme.get(key)
+      if (/^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(value)) root.style.setProperty('--' + key, value)
+    }
+    const radius = theme.get('control')
+    if (/^\d{1,2}(?:\.\d+)?px$/.test(radius)) root.style.setProperty('--control', radius)
+    const font = theme.get('font')
+    if (font && /^[a-z0-9 ,.'"_-]{1,256}$/i.test(font)) root.style.setProperty('--font', font)
+  </script>
+</head>
+<body>
+  {{define "mark"}}
+    <svg width="24" height="16" aria-hidden="true" viewBox="0 0 232 155">
+      <path d="M38.6667 155L116.001 77.5L38.6682 0H0.00151042V38.75L38.6682 77.5L0 116.25V155H38.6667Z"/>
+      <path d="M232 116.25L193.333 155L77.3331 155L154.666 77.4999L232 77.5V116.25Z"/>
+      <path d="M116 38.75L154.667 6.77526e-06L232 2.03258e-05L154.666 77.4999L116 77.5L116 38.75Z"/>
+    </svg>
+  {{end}}
+  <main>
+    <header>
+      {{range $mode, $logo := .Logos}}
+      <div class="{{$mode}}">
+        {{if $logo.Image}}<img src="{{$logo.Image}}" alt="{{if $logo.Long}}{{$.Name}}{{end}}">{{else}}{{template "mark"}}{{end}}
+        {{if not $logo.Long}}{{if $.Name}}{{$.Name}}{{else if not $logo.Image}}Harness{{end}}{{end}}
+      </div>
+      {{end}}
+    </header>
+    {{if .Declined}}
+    <h1>Sign-in incomplete</h1>
+    <p>Return to Harness to try signing in again.</p>
+    {{else}}
+    <h1>Returning to Harness…</h1>
+    <p>You can close this tab once the app opens.</p>
+    {{end}}
+    <a id="open" href="harness://focus">
+      Open Harness
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+        <path d="M4 12 12 4M4 4h8v8"/>
+      </svg>
+    </a>
+  </main>
+  <script nonce="{{.Nonce}}">
+    history.replaceState(null, '', location.pathname)
+    document.getElementById('open').click()
+  </script>
+</body>
+</html>

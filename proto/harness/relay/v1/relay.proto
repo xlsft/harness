@@ -18,7 +18,7 @@ import "harness/relay/v1/workflows.proto";
 // RelayService is served by core and implements remote control without bidirectional streaming
 // (docs/PLAN.md §1.6, decision A6). Two kinds of callers:
 //
-//   host   - the client on a machine (a running session, `harness-client serve`, or `harness daemon`).
+//   host   - the client on a machine (a running session or `harness-client serve`).
 //            It connects outbound: one server stream (OpenHostStream) for downstream commands and unary
 //            RPCs (PublishEvents, AckCommands, Heartbeat) for upstream data. Works behind NAT.
 //   viewer - web / mobile / another desktop. It reads a session with SubscribeSession and sends unary
@@ -71,9 +71,9 @@ import "harness/relay/v1/workflows.proto";
 service RelayService {
   // --- Host side --------------------------------------------------------------------------------------
   // Registers the calling device process as a host. Returns a host id used by the other host RPCs.
-  // One host per client process; `harness daemon` registers with daemon = true and its allowed roots.
+  // One host per client process.
   rpc RegisterHost(RegisterHostRequest) returns (RegisterHostResponse);
-  // Downstream channel for a host: commands for its registered sessions, spawn requests, tunnel requests and
+  // Downstream channel for a host: commands for its registered sessions, tunnel requests and
   // heartbeats. One stream per host id: opening a new one closes the previous (ABORTED). On open, the server
   // first redelivers all unacked commands of the host's sessions (in command order), then live ones.
   rpc OpenHostStream(OpenHostStreamRequest) returns (stream OpenHostStreamResponse);
@@ -129,17 +129,21 @@ service RelayService {
   rpc ListTasks(ListTasksRequest) returns (ListTasksResponse);
   rpc ListOutputStyles(ListOutputStylesRequest) returns (ListOutputStylesResponse);
   rpc ListSlashCommands(ListSlashCommandsRequest) returns (ListSlashCommandsResponse);
-  // The Changes pane of a session of another machine: what is on its disk (docs/design/hosts.md, decision 31).
+  // The Changes pane of a session of another machine: what is on its disk.
   rpc GetSessionDiff(GetSessionDiffRequest) returns (GetSessionDiffResponse);
   rpc GetSessionFileDiff(GetSessionFileDiffRequest) returns (GetSessionFileDiffResponse);
   // "New session on machine X in folder Y" (a remote start, docs/design/chat.md). To daemon hosts under their allowed
   // roots, and to hosts that take remote starts in one of their recent folders (checked by the host). The server checks
   // what it can (roots, the host's switch, the managed policy) and audits every attempt. Held until the host acks with
   // the created session (max ~30 s).
-  rpc SpawnSession(SpawnSessionRequest) returns (SpawnSessionResponse);
+  rpc SpawnSession(SpawnSessionRequest) returns (SpawnSessionResponse) {
+    option deprecated = true;
+  }
   // The recent folders of a host that takes remote starts, asked live (a query command, max ~10 s): where a remote start
   // may run. FAILED_PRECONDITION when the host does not take remote starts, UNAVAILABLE when it is offline or slow.
-  rpc ListHostFolders(ListHostFoldersRequest) returns (ListHostFoldersResponse);
+  rpc ListHostFolders(ListHostFoldersRequest) returns (ListHostFoldersResponse) {
+    option deprecated = true;
+  }
 
   // Tunnels from the viewer's side.
   // Asks a host to open a tunnel (preview port or PTY); held until the host registered it (max ~10 s).
@@ -170,7 +174,9 @@ service RelayService {
 
   // Pauses, resumes, stops or limits a project run on the machine of its coordinator session (inbox.proto): a query
   // command like StopWorkflow, routed by the request's session_id.
-  rpc ControlProjectRun(ControlProjectRunRequest) returns (ControlProjectRunResponse);
+  rpc ControlProjectRun(ControlProjectRunRequest) returns (ControlProjectRunResponse) {
+    option deprecated = true;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -183,15 +189,15 @@ message RegisterHostRequest {
   string instance_id = 1;
   string client_version = 2;
   // `harness daemon`: accepts SpawnSession.
-  bool daemon = 3;
+  bool daemon = 3 [deprecated = true];
   // Absolute directories under which spawn is allowed (daemon only). Empty -> spawn disabled.
-  repeated string allowed_roots = 4;
+  repeated string allowed_roots = 4 [deprecated = true];
   // The host can open preview tunnels / PTYs.
   bool tunnels = 5;
   bool pty = 6;
   // The machine takes remote starts in its recent folders (device setting allow_remote_starts, and the managed policy
   // does not turn them off). Re-registering with the same instance id updates it.
-  bool remote_starts = 280;
+  bool remote_starts = 280 [deprecated = true];
 }
 
 message RegisterHostResponse {
@@ -217,7 +223,7 @@ message OpenHostStreamResponse {
 message Command {
   // cmd_...; server-assigned, unique.
   string command_id = 1;
-  // Empty for host-level commands (spawn, tunnel without session).
+  // Empty for host-level commands (tunnel without session).
   string session_id = 2;
   // The epoch the command was routed to; ignore commands for an epoch the host no longer owns.
   int64 epoch = 3;
@@ -235,7 +241,7 @@ message Command {
     harness.agent.v1.SetEffortRequest set_effort = 15;
     harness.agent.v1.SetPermissionModeRequest set_permission_mode = 16;
     harness.agent.v1.SuggestFilesRequest suggest_files = 17;
-    SpawnSessionCommand spawn_session = 18;
+    SpawnSessionCommand spawn_session = 18 [deprecated = true];
     OpenTunnelCommand open_tunnel = 19;
     harness.agent.v1.SetOutputStyleRequest set_output_style = 20;
     harness.agent.v1.RemoveQueuedMessageRequest remove_queued_message = 21;
@@ -260,12 +266,12 @@ message Command {
     harness.agent.v1.DeliverAutoFixJobRequest deliver_auto_fix_job = 150;
     // Host-level query (no session): the machine's recent folders, for a remote start. Answered only while the host
     // takes remote starts.
-    harness.agent.v1.ListRecentFoldersRequest list_recent_folders = 280;
+    harness.agent.v1.ListRecentFoldersRequest list_recent_folders = 280 [deprecated = true];
     // Queries of the Changes pane.
     harness.agent.v1.GetSessionDiffRequest get_session_diff = 360;
     harness.agent.v1.GetSessionFileDiffRequest get_session_file_diff = 361;
     // Project runs (project_runs.proto); numbered apart like the others.
-    harness.agent.v1.ControlProjectRunRequest project_run_control = 310;
+    harness.agent.v1.ControlProjectRunRequest project_run_control = 310 [deprecated = true];
   }
   // RFC 3339, UTC. The host ignores (acks OUTCOME_REJECTED) a command received after this time.
   string expires_at = 7;
@@ -352,7 +358,7 @@ message CommandAck {
     OUTCOME_OK = 1;
     // Permission / question / plan was already answered by another client (first answer wins).
     OUTCOME_ALREADY_RESOLVED = 2;
-    // Rejected by the host (e.g. bypass mode requested, spawn outside allowed roots); see error.
+    // Rejected by the host (e.g. bypass mode requested); see error.
     OUTCOME_REJECTED = 3;
     OUTCOME_FAILED = 4;
   }
@@ -363,7 +369,7 @@ message CommandAck {
   // Results of query-style commands.
   oneof result {
     harness.agent.v1.SuggestFilesResponse suggest_files = 10;
-    harness.agent.v1.CreateSessionResponse spawn_session = 11;
+    harness.agent.v1.CreateSessionResponse spawn_session = 11 [deprecated = true];
     Tunnel open_tunnel = 12;
     harness.agent.v1.RemoveQueuedMessageResponse remove_queued_message = 13;
     harness.agent.v1.CompactResponse compact = 14;
@@ -374,9 +380,9 @@ message CommandAck {
     harness.agent.v1.StopSubagentResponse stop_subagent = 30;
     harness.agent.v1.GetSubagentTranscriptResponse get_subagent_transcript = 31;
     harness.agent.v1.StopWorkflowResponse stop_workflow = 40;
-    harness.agent.v1.ControlProjectRunResponse project_run_control = 310;
+    harness.agent.v1.ControlProjectRunResponse project_run_control = 310 [deprecated = true];
     harness.agent.v1.ListSlashCommandsResponse list_slash_commands = 110;
-    harness.agent.v1.ListRecentFoldersResponse list_recent_folders = 280;
+    harness.agent.v1.ListRecentFoldersResponse list_recent_folders = 280 [deprecated = true];
     harness.agent.v1.GetSessionDiffResponse get_session_diff = 360;
     harness.agent.v1.GetSessionFileDiffResponse get_session_file_diff = 361;
   }
@@ -479,17 +485,17 @@ message Host {
   string device_id = 2;
   string device_name = 3;
   bool online = 4;
-  bool daemon = 5;
-  repeated string allowed_roots = 6;
+  bool daemon = 5 [deprecated = true];
+  repeated string allowed_roots = 6 [deprecated = true];
   bool tunnels = 7;
   bool pty = 8;
   // RegisterHostRequest.remote_starts of the host's latest registration.
-  bool remote_starts = 280;
+  bool remote_starts = 280 [deprecated = true];
   repeated harness.agent.v1.SessionInfo sessions = 9;
   // RFC 3339, UTC.
   string last_seen_at = 10;
   // The device of a cloud session: the state of its container (docs/design/cloud-sessions.md). Unspecified otherwise.
-  harness.agent.v1.CloudEnvironmentState cloud_environment = 450;
+  harness.agent.v1.CloudEnvironmentState cloud_environment = 450 [deprecated = true];
 }
 
 message SubscribeSessionRequest {

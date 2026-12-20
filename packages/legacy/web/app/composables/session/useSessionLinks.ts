@@ -1,18 +1,12 @@
-import { useConnectionStore } from '~/stores/connection.store'
+import { httpLink } from '~/lib/http'
+import { resolveArtifactLinkId } from '~/lib/library/artifactAsk'
 import { useBrowserStore } from '~/stores/browser.store'
 import { openExternal } from '~~/modules/platform/desktop'
 
 export type SessionLinkEvent = { metaKey?: boolean, ctrlKey?: boolean, preventDefault: () => void }
 export type SessionLinkOutcome = 'internal' | 'blocked' | 'external' | 'embedded'
 
-export function httpLink(raw = ''): string {
-  try {
-    const url = new URL(raw)
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : ''
-  } catch {
-    return ''
-  }
-}
+export { httpLink }
 
 export function systemLinkModifier(event: Pick<SessionLinkEvent, 'metaKey' | 'ctrlKey'>, platform = navigator.platform): boolean {
   return !!event.metaKey || (!/mac/i.test(platform) && !!event.ctrlKey)
@@ -53,15 +47,19 @@ export async function followSessionLink(event: SessionLinkEvent, raw: string | u
 
 export function useSessionLinks() {
   const store = useSessionStore()
-  const connection = useConnectionStore()
   const browser = useBrowserStore()
   const { openPane } = usePanes()
+  const { openArtifact, embedded } = useArtifactOpen()
 
   return (event: MouseEvent, href?: string) => {
+    const id = href && resolveArtifactLinkId(href, store.account.server)
+    if (id) {
+      event.preventDefault()
+      return openArtifact(id, systemLinkModifier(event) ? 'external' : 'auto')
+    }
     const session = store.current
-    const embedded = !!session && !session.meta.remote && session.meta.engine === 'harness' && !!connection.version
     return followSessionLink(event, href, {
-      embedded,
+      embedded: embedded.value,
       platform: navigator.platform,
       openEmbedded: () => browser.openBrowser({ sessionId: session!.meta.id, url: httpLink(href) }),
       openExternal: () => openExternal(httpLink(href)),

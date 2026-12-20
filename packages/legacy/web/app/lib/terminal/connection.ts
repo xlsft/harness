@@ -198,6 +198,18 @@ export class TerminalConnection {
       }
       if (this.over()) return
     }
+    try {
+      this.openSocket(ticket)
+    } catch {
+      // The browser rejected the URL, protocol or security context before any network request.
+      // Constructor errors may include a one-time protocol ticket, so keep them out of the UI.
+      const error = new Error('Unable to open terminal socket')
+      this.error = error
+      this.stop('closed', error)
+    }
+  }
+
+  private openSocket(ticket: string) {
     const sock: TerminalSocket = this.link.open(this.terminalId, ticket, {
       onOpen: () => {
         if (this.socket !== sock) return

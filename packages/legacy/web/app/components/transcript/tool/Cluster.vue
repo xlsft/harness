@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { workMenu } from '~/composables/files/useWorkMenu'
+import TranscriptToolDescription from './Description.vue'
 // Tool calls in a row (one or more), with what the model said between them, folded into one line: the current action and
 // the time while it runs, what was done once it is over. Open, a list: a row per call (expands into its card) and a
 // line per remark (expands in place). Ctrl+O (verbose) opens them all.
@@ -8,9 +10,7 @@ import type { ClusterEntry } from '~/lib/session/transcript'
 
 const props = defineProps<{ entries: ClusterEntry[], sessionId: string }>()
 const now = useNow()
-const verbose = useState('transcript-verbose', () => false)
-const opened = ref(false)
-const open = computed(() => opened.value || verbose.value)
+const open = ref<boolean>(false)
 const notes = ref<Record<string, boolean>>({})
 
 const tools = computed(() => props.entries.flatMap(e => e.kind === 'tool' ? [e.tool] : []))
@@ -64,18 +64,22 @@ const time = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
+  <div
+    class="flex flex-col gap-2"
+    @contextmenu="workMenu.tool($event, tools)"
+  >
     <div class="flex min-w-0 items-center gap-3">
       <button
         type="button"
         class="flex min-w-0 items-center gap-[9px] rounded-none text-left text-[12.5px] text-muted hover:text-toned"
         :aria-expanded="open"
-        @click="opened = !opened"
+        @click="open = !open"
       >
-        <span
-          class="min-w-0 truncate"
-          :class="!current && failed > 0 && tools.length === 1 && 'text-bad'"
-        >{{ current ? action(current) : summary }}</span>
+        <TranscriptToolDescription
+          :class="{ 'text-bad': !current && failed > 0 && tools.length === 1 }"
+          :text="current ? action(current) : summary"
+          :running="!!current"
+        />
         <span
           v-if="!current && failed && tools.length > 1"
           class="shrink-0 text-bad"
@@ -140,6 +144,7 @@ const time = computed(() => {
             class="border-t border-default bg-surface px-3 py-2 text-[13px]"
           >
             <MarkdownBlock
+              chat
               :text="e.text"
               :class="e.thinking && 'whitespace-pre-wrap wrap-anywhere'"
             />

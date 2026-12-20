@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.12
 // 	protoc        (unknown)
-// source: harness/relay/v1/hosts.proto
+// harness/relay/v1/hosts.proto is a deprecated file.
 
 package relayv1
 
@@ -23,15 +23,23 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type AgentHostScope int32
 
 const (
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AgentHostScope_AGENT_HOST_SCOPE_UNSPECIFIED AgentHostScope = 0
 	// Runs the work of one user.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AgentHostScope_AGENT_HOST_SCOPE_USER AgentHostScope = 1
 	// Registered by an admin for the members of a group.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AgentHostScope_AGENT_HOST_SCOPE_TEAM AgentHostScope = 2
 	// A runner node of cloud sessions, registered by an admin for a group (or everyone): it runs each session in a container.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AgentHostScope_AGENT_HOST_SCOPE_CLOUD AgentHostScope = 450
 )
 
@@ -78,15 +86,23 @@ func (AgentHostScope) EnumDescriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{0}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type AgentHostIsolation int32
 
 const (
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AgentHostIsolation_AGENT_HOST_ISOLATION_UNSPECIFIED AgentHostIsolation = 0
 	// All sessions run as one OS user. Fine for one person; a team host like this takes no work.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AgentHostIsolation_AGENT_HOST_ISOLATION_NONE AgentHostIsolation = 1
 	// Each member's worker runs under a Unix user of its own.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AgentHostIsolation_AGENT_HOST_ISOLATION_UID AgentHostIsolation = 2
 	// A runner: each session in a container of its own.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AgentHostIsolation_AGENT_HOST_ISOLATION_CONTAINER AgentHostIsolation = 450
 )
 
@@ -133,18 +149,29 @@ func (AgentHostIsolation) EnumDescriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{1}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type HostWorkKind int32
 
 const (
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostWorkKind_HOST_WORK_KIND_UNSPECIFIED HostWorkKind = 0
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostWorkKind_HOST_WORK_KIND_NEW_SESSION HostWorkKind = 1
 	// An auto-fix job whose session's machine is away, or an @mention of it.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostWorkKind_HOST_WORK_KIND_AUTO_FIX HostWorkKind = 2
 	// An @mention on a pull request with no session.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostWorkKind_HOST_WORK_KIND_MENTION HostWorkKind = 3
 	// A session the user moved here from another machine: its branch and its transcript (decisions 21 to 27).
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostWorkKind_HOST_WORK_KIND_MOVE HostWorkKind = 4
 	// One attempt of a best-of-N group.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostWorkKind_HOST_WORK_KIND_ATTEMPT HostWorkKind = 5
 )
 
@@ -195,21 +222,35 @@ func (HostWorkKind) EnumDescriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{2}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type HostWorkState int32
 
 const (
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostWorkState_HOST_WORK_STATE_UNSPECIFIED HostWorkState = 0
 	// Waiting for the host: offline, full or busy.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostWorkState_HOST_WORK_STATE_QUEUED HostWorkState = 1
 	// A daemon has it and is making the checkout.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostWorkState_HOST_WORK_STATE_CLAIMED HostWorkState = 2
 	// The session exists (session_id).
-	HostWorkState_HOST_WORK_STATE_RUNNING   HostWorkState = 3
-	HostWorkState_HOST_WORK_STATE_DONE      HostWorkState = 4
-	HostWorkState_HOST_WORK_STATE_FAILED    HostWorkState = 5
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostWorkState_HOST_WORK_STATE_RUNNING HostWorkState = 3
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostWorkState_HOST_WORK_STATE_DONE HostWorkState = 4
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostWorkState_HOST_WORK_STATE_FAILED HostWorkState = 5
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostWorkState_HOST_WORK_STATE_CANCELLED HostWorkState = 6
-	HostWorkState_HOST_WORK_STATE_EXPIRED   HostWorkState = 7
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostWorkState_HOST_WORK_STATE_EXPIRED HostWorkState = 7
 	// A move whose branch the other machine is still pushing; no daemon claims it yet.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostWorkState_HOST_WORK_STATE_AWAITING_PUSH HostWorkState = 8
 )
 
@@ -267,14 +308,22 @@ func (HostWorkState) EnumDescriptor() ([]byte, []int) {
 }
 
 // How a session's work leaves the host.
+//
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type HostWorkLanding int32
 
 const (
 	// The default: a pull request.
-	HostWorkLanding_HOST_WORK_LANDING_UNSPECIFIED  HostWorkLanding = 0
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostWorkLanding_HOST_WORK_LANDING_UNSPECIFIED HostWorkLanding = 0
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostWorkLanding_HOST_WORK_LANDING_PULL_REQUEST HostWorkLanding = 1
-	HostWorkLanding_HOST_WORK_LANDING_BRANCH       HostWorkLanding = 2
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostWorkLanding_HOST_WORK_LANDING_BRANCH HostWorkLanding = 2
 	// Stays in the host's checkout.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostWorkLanding_HOST_WORK_LANDING_NONE HostWorkLanding = 3
 )
 
@@ -321,19 +370,30 @@ func (HostWorkLanding) EnumDescriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{4}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type AttemptState int32
 
 const (
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AttemptState_ATTEMPT_STATE_UNSPECIFIED AttemptState = 0
 	// Not started: waiting for its place (parallelism) or its host.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AttemptState_ATTEMPT_STATE_PENDING AttemptState = 1
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AttemptState_ATTEMPT_STATE_RUNNING AttemptState = 2
 	// Its turn ended; it waits for the user, like any session.
-	AttemptState_ATTEMPT_STATE_IDLE   AttemptState = 3
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	AttemptState_ATTEMPT_STATE_IDLE AttemptState = 3
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AttemptState_ATTEMPT_STATE_FAILED AttemptState = 4
 	// The user discarded it; its checkout and branch are on their way out.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AttemptState_ATTEMPT_STATE_DISCARDING AttemptState = 5
-	AttemptState_ATTEMPT_STATE_DISCARDED  AttemptState = 6
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	AttemptState_ATTEMPT_STATE_DISCARDED AttemptState = 6
 )
 
 // Enum value maps for AttemptState.
@@ -385,49 +445,90 @@ func (AttemptState) EnumDescriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{5}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type AgentHost struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// ahs_...
-	Id          string         `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name        string         `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Scope       AgentHostScope `protobuf:"varint,3,opt,name=scope,proto3,enum=harness.relay.v1.AgentHostScope" json:"scope,omitempty"`
-	OwnerUserId string         `protobuf:"bytes,4,opt,name=owner_user_id,json=ownerUserId,proto3" json:"owner_user_id,omitempty"`
-	OwnerName   string         `protobuf:"bytes,5,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Scope AgentHostScope `protobuf:"varint,3,opt,name=scope,proto3,enum=harness.relay.v1.AgentHostScope" json:"scope,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	OwnerUserId string `protobuf:"bytes,4,opt,name=owner_user_id,json=ownerUserId,proto3" json:"owner_user_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	OwnerName string `protobuf:"bytes,5,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
 	// Team hosts.
-	GroupId   string `protobuf:"bytes,6,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	GroupId string `protobuf:"bytes,6,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	GroupName string `protobuf:"bytes,7,opt,name=group_name,json=groupName,proto3" json:"group_name,omitempty"`
-	Online    bool   `protobuf:"varint,8,opt,name=online,proto3" json:"online,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Online bool `protobuf:"varint,8,opt,name=online,proto3" json:"online,omitempty"`
 	// Takes no new work. What runs goes on.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Draining bool `protobuf:"varint,9,opt,name=draining,proto3" json:"draining,omitempty"`
 	// Why the host can't take the caller's work right now, for the menu. Empty: it can.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	UnavailableReason string `protobuf:"bytes,10,opt,name=unavailable_reason,json=unavailableReason,proto3" json:"unavailable_reason,omitempty"`
-	MaxSessions       int32  `protobuf:"varint,11,opt,name=max_sessions,json=maxSessions,proto3" json:"max_sessions,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	MaxSessions int32 `protobuf:"varint,11,opt,name=max_sessions,json=maxSessions,proto3" json:"max_sessions,omitempty"`
 	// 0: no limit per user.
-	MaxSessionsPerUser int32              `protobuf:"varint,12,opt,name=max_sessions_per_user,json=maxSessionsPerUser,proto3" json:"max_sessions_per_user,omitempty"`
-	WorkingSessions    int32              `protobuf:"varint,13,opt,name=working_sessions,json=workingSessions,proto3" json:"working_sessions,omitempty"`
-	QueuedWork         int32              `protobuf:"varint,14,opt,name=queued_work,json=queuedWork,proto3" json:"queued_work,omitempty"`
-	Isolation          AgentHostIsolation `protobuf:"varint,15,opt,name=isolation,proto3,enum=harness.relay.v1.AgentHostIsolation" json:"isolation,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	MaxSessionsPerUser int32 `protobuf:"varint,12,opt,name=max_sessions_per_user,json=maxSessionsPerUser,proto3" json:"max_sessions_per_user,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	WorkingSessions int32 `protobuf:"varint,13,opt,name=working_sessions,json=workingSessions,proto3" json:"working_sessions,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	QueuedWork int32 `protobuf:"varint,14,opt,name=queued_work,json=queuedWork,proto3" json:"queued_work,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Isolation AgentHostIsolation `protobuf:"varint,15,opt,name=isolation,proto3,enum=harness.relay.v1.AgentHostIsolation" json:"isolation,omitempty"`
 	// The platform of the OS sandbox on this host, "macos" or "linux", "" when it has no driver.
-	SandboxDriver string  `protobuf:"bytes,16,opt,name=sandbox_driver,json=sandboxDriver,proto3" json:"sandbox_driver,omitempty"`
-	Os            string  `protobuf:"bytes,17,opt,name=os,proto3" json:"os,omitempty"`
-	Arch          string  `protobuf:"bytes,18,opt,name=arch,proto3" json:"arch,omitempty"`
-	ClientVersion string  `protobuf:"bytes,19,opt,name=client_version,json=clientVersion,proto3" json:"client_version,omitempty"`
-	CpuCount      int32   `protobuf:"varint,20,opt,name=cpu_count,json=cpuCount,proto3" json:"cpu_count,omitempty"`
-	LoadAverage   float64 `protobuf:"fixed64,21,opt,name=load_average,json=loadAverage,proto3" json:"load_average,omitempty"`
-	DiskFreeBytes int64   `protobuf:"varint,22,opt,name=disk_free_bytes,json=diskFreeBytes,proto3" json:"disk_free_bytes,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	SandboxDriver string `protobuf:"bytes,16,opt,name=sandbox_driver,json=sandboxDriver,proto3" json:"sandbox_driver,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Os string `protobuf:"bytes,17,opt,name=os,proto3" json:"os,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Arch string `protobuf:"bytes,18,opt,name=arch,proto3" json:"arch,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	ClientVersion string `protobuf:"bytes,19,opt,name=client_version,json=clientVersion,proto3" json:"client_version,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	CpuCount int32 `protobuf:"varint,20,opt,name=cpu_count,json=cpuCount,proto3" json:"cpu_count,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	LoadAverage float64 `protobuf:"fixed64,21,opt,name=load_average,json=loadAverage,proto3" json:"load_average,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	DiskFreeBytes int64 `protobuf:"varint,22,opt,name=disk_free_bytes,json=diskFreeBytes,proto3" json:"disk_free_bytes,omitempty"`
 	// Team hosts: repositories the connection's own identity may be used on for members, as patterns like
 	// "github.com/acme/*". Empty: every member needs their own account connected.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AllowedRepositories []string `protobuf:"bytes,23,rep,name=allowed_repositories,json=allowedRepositories,proto3" json:"allowed_repositories,omitempty"`
 	// The caller's machines being away, this host takes their jobs.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AwayHost bool `protobuf:"varint,24,opt,name=away_host,json=awayHost,proto3" json:"away_host,omitempty"`
 	// RFC 3339, UTC.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	LastSeenAt string `protobuf:"bytes,25,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
-	CreatedAt  string `protobuf:"bytes,26,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	CreatedAt string `protobuf:"bytes,26,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// With ListAgentHostsRequest.all.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Workers []*AgentHostWorker `protobuf:"bytes,27,rep,name=workers,proto3" json:"workers,omitempty"`
 	// Runners (scope CLOUD).
-	Cloud         *CloudRunnerConfig `protobuf:"bytes,450,opt,name=cloud,proto3" json:"cloud,omitempty"`
-	CloudStats    *CloudRunnerStats  `protobuf:"bytes,451,opt,name=cloud_stats,json=cloudStats,proto3" json:"cloud_stats,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Cloud *CloudRunnerConfig `protobuf:"bytes,450,opt,name=cloud,proto3" json:"cloud,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	CloudStats    *CloudRunnerStats `protobuf:"bytes,451,opt,name=cloud_stats,json=cloudStats,proto3" json:"cloud_stats,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -462,6 +563,7 @@ func (*AgentHost) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{0}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetId() string {
 	if x != nil {
 		return x.Id
@@ -469,6 +571,7 @@ func (x *AgentHost) GetId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetName() string {
 	if x != nil {
 		return x.Name
@@ -476,6 +579,7 @@ func (x *AgentHost) GetName() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetScope() AgentHostScope {
 	if x != nil {
 		return x.Scope
@@ -483,6 +587,7 @@ func (x *AgentHost) GetScope() AgentHostScope {
 	return AgentHostScope_AGENT_HOST_SCOPE_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetOwnerUserId() string {
 	if x != nil {
 		return x.OwnerUserId
@@ -490,6 +595,7 @@ func (x *AgentHost) GetOwnerUserId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetOwnerName() string {
 	if x != nil {
 		return x.OwnerName
@@ -497,6 +603,7 @@ func (x *AgentHost) GetOwnerName() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetGroupId() string {
 	if x != nil {
 		return x.GroupId
@@ -504,6 +611,7 @@ func (x *AgentHost) GetGroupId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetGroupName() string {
 	if x != nil {
 		return x.GroupName
@@ -511,6 +619,7 @@ func (x *AgentHost) GetGroupName() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetOnline() bool {
 	if x != nil {
 		return x.Online
@@ -518,6 +627,7 @@ func (x *AgentHost) GetOnline() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetDraining() bool {
 	if x != nil {
 		return x.Draining
@@ -525,6 +635,7 @@ func (x *AgentHost) GetDraining() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetUnavailableReason() string {
 	if x != nil {
 		return x.UnavailableReason
@@ -532,6 +643,7 @@ func (x *AgentHost) GetUnavailableReason() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetMaxSessions() int32 {
 	if x != nil {
 		return x.MaxSessions
@@ -539,6 +651,7 @@ func (x *AgentHost) GetMaxSessions() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetMaxSessionsPerUser() int32 {
 	if x != nil {
 		return x.MaxSessionsPerUser
@@ -546,6 +659,7 @@ func (x *AgentHost) GetMaxSessionsPerUser() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetWorkingSessions() int32 {
 	if x != nil {
 		return x.WorkingSessions
@@ -553,6 +667,7 @@ func (x *AgentHost) GetWorkingSessions() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetQueuedWork() int32 {
 	if x != nil {
 		return x.QueuedWork
@@ -560,6 +675,7 @@ func (x *AgentHost) GetQueuedWork() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetIsolation() AgentHostIsolation {
 	if x != nil {
 		return x.Isolation
@@ -567,6 +683,7 @@ func (x *AgentHost) GetIsolation() AgentHostIsolation {
 	return AgentHostIsolation_AGENT_HOST_ISOLATION_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetSandboxDriver() string {
 	if x != nil {
 		return x.SandboxDriver
@@ -574,6 +691,7 @@ func (x *AgentHost) GetSandboxDriver() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetOs() string {
 	if x != nil {
 		return x.Os
@@ -581,6 +699,7 @@ func (x *AgentHost) GetOs() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetArch() string {
 	if x != nil {
 		return x.Arch
@@ -588,6 +707,7 @@ func (x *AgentHost) GetArch() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetClientVersion() string {
 	if x != nil {
 		return x.ClientVersion
@@ -595,6 +715,7 @@ func (x *AgentHost) GetClientVersion() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetCpuCount() int32 {
 	if x != nil {
 		return x.CpuCount
@@ -602,6 +723,7 @@ func (x *AgentHost) GetCpuCount() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetLoadAverage() float64 {
 	if x != nil {
 		return x.LoadAverage
@@ -609,6 +731,7 @@ func (x *AgentHost) GetLoadAverage() float64 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetDiskFreeBytes() int64 {
 	if x != nil {
 		return x.DiskFreeBytes
@@ -616,6 +739,7 @@ func (x *AgentHost) GetDiskFreeBytes() int64 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetAllowedRepositories() []string {
 	if x != nil {
 		return x.AllowedRepositories
@@ -623,6 +747,7 @@ func (x *AgentHost) GetAllowedRepositories() []string {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetAwayHost() bool {
 	if x != nil {
 		return x.AwayHost
@@ -630,6 +755,7 @@ func (x *AgentHost) GetAwayHost() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetLastSeenAt() string {
 	if x != nil {
 		return x.LastSeenAt
@@ -637,6 +763,7 @@ func (x *AgentHost) GetLastSeenAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetCreatedAt() string {
 	if x != nil {
 		return x.CreatedAt
@@ -644,6 +771,7 @@ func (x *AgentHost) GetCreatedAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetWorkers() []*AgentHostWorker {
 	if x != nil {
 		return x.Workers
@@ -651,6 +779,7 @@ func (x *AgentHost) GetWorkers() []*AgentHostWorker {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetCloud() *CloudRunnerConfig {
 	if x != nil {
 		return x.Cloud
@@ -658,6 +787,7 @@ func (x *AgentHost) GetCloud() *CloudRunnerConfig {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHost) GetCloudStats() *CloudRunnerStats {
 	if x != nil {
 		return x.CloudStats
@@ -665,13 +795,19 @@ func (x *AgentHost) GetCloudStats() *CloudRunnerStats {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type AgentHostWorker struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	UserId          string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	UserName        string                 `protobuf:"bytes,2,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
-	DeviceId        string                 `protobuf:"bytes,3,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
-	Online          bool                   `protobuf:"varint,4,opt,name=online,proto3" json:"online,omitempty"`
-	WorkingSessions int32                  `protobuf:"varint,5,opt,name=working_sessions,json=workingSessions,proto3" json:"working_sessions,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	UserId string `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	UserName string `protobuf:"bytes,2,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	DeviceId string `protobuf:"bytes,3,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Online bool `protobuf:"varint,4,opt,name=online,proto3" json:"online,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	WorkingSessions int32 `protobuf:"varint,5,opt,name=working_sessions,json=workingSessions,proto3" json:"working_sessions,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -706,6 +842,7 @@ func (*AgentHostWorker) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{1}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHostWorker) GetUserId() string {
 	if x != nil {
 		return x.UserId
@@ -713,6 +850,7 @@ func (x *AgentHostWorker) GetUserId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHostWorker) GetUserName() string {
 	if x != nil {
 		return x.UserName
@@ -720,6 +858,7 @@ func (x *AgentHostWorker) GetUserName() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHostWorker) GetDeviceId() string {
 	if x != nil {
 		return x.DeviceId
@@ -727,6 +866,7 @@ func (x *AgentHostWorker) GetDeviceId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHostWorker) GetOnline() bool {
 	if x != nil {
 		return x.Online
@@ -734,6 +874,7 @@ func (x *AgentHostWorker) GetOnline() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AgentHostWorker) GetWorkingSessions() int32 {
 	if x != nil {
 		return x.WorkingSessions
@@ -741,9 +882,11 @@ func (x *AgentHostWorker) GetWorkingSessions() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ListAgentHostsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	All           bool                   `protobuf:"varint,1,opt,name=all,proto3" json:"all,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	All           bool `protobuf:"varint,1,opt,name=all,proto3" json:"all,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -778,6 +921,7 @@ func (*ListAgentHostsRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{2}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ListAgentHostsRequest) GetAll() bool {
 	if x != nil {
 		return x.All
@@ -785,9 +929,11 @@ func (x *ListAgentHostsRequest) GetAll() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ListAgentHostsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Hosts         []*AgentHost           `protobuf:"bytes,1,rep,name=hosts,proto3" json:"hosts,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Hosts         []*AgentHost `protobuf:"bytes,1,rep,name=hosts,proto3" json:"hosts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -822,6 +968,7 @@ func (*ListAgentHostsResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{3}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ListAgentHostsResponse) GetHosts() []*AgentHost {
 	if x != nil {
 		return x.Hosts
@@ -829,15 +976,24 @@ func (x *ListAgentHostsResponse) GetHosts() []*AgentHost {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type CreateAgentHostRequest struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	Name                string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Scope               AgentHostScope         `protobuf:"varint,2,opt,name=scope,proto3,enum=harness.relay.v1.AgentHostScope" json:"scope,omitempty"`
-	GroupId             string                 `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	MaxSessions         int32                  `protobuf:"varint,4,opt,name=max_sessions,json=maxSessions,proto3" json:"max_sessions,omitempty"`
-	MaxSessionsPerUser  int32                  `protobuf:"varint,5,opt,name=max_sessions_per_user,json=maxSessionsPerUser,proto3" json:"max_sessions_per_user,omitempty"`
-	AllowedRepositories []string               `protobuf:"bytes,6,rep,name=allowed_repositories,json=allowedRepositories,proto3" json:"allowed_repositories,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Scope AgentHostScope `protobuf:"varint,2,opt,name=scope,proto3,enum=harness.relay.v1.AgentHostScope" json:"scope,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	GroupId string `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	MaxSessions int32 `protobuf:"varint,4,opt,name=max_sessions,json=maxSessions,proto3" json:"max_sessions,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	MaxSessionsPerUser int32 `protobuf:"varint,5,opt,name=max_sessions_per_user,json=maxSessionsPerUser,proto3" json:"max_sessions_per_user,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	AllowedRepositories []string `protobuf:"bytes,6,rep,name=allowed_repositories,json=allowedRepositories,proto3" json:"allowed_repositories,omitempty"`
 	// A runner (scope CLOUD): its configuration. Admins only.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Cloud         *CloudRunnerConfig `protobuf:"bytes,450,opt,name=cloud,proto3" json:"cloud,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -873,6 +1029,7 @@ func (*CreateAgentHostRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{4}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CreateAgentHostRequest) GetName() string {
 	if x != nil {
 		return x.Name
@@ -880,6 +1037,7 @@ func (x *CreateAgentHostRequest) GetName() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CreateAgentHostRequest) GetScope() AgentHostScope {
 	if x != nil {
 		return x.Scope
@@ -887,6 +1045,7 @@ func (x *CreateAgentHostRequest) GetScope() AgentHostScope {
 	return AgentHostScope_AGENT_HOST_SCOPE_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CreateAgentHostRequest) GetGroupId() string {
 	if x != nil {
 		return x.GroupId
@@ -894,6 +1053,7 @@ func (x *CreateAgentHostRequest) GetGroupId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CreateAgentHostRequest) GetMaxSessions() int32 {
 	if x != nil {
 		return x.MaxSessions
@@ -901,6 +1061,7 @@ func (x *CreateAgentHostRequest) GetMaxSessions() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CreateAgentHostRequest) GetMaxSessionsPerUser() int32 {
 	if x != nil {
 		return x.MaxSessionsPerUser
@@ -908,6 +1069,7 @@ func (x *CreateAgentHostRequest) GetMaxSessionsPerUser() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CreateAgentHostRequest) GetAllowedRepositories() []string {
 	if x != nil {
 		return x.AllowedRepositories
@@ -915,6 +1077,7 @@ func (x *CreateAgentHostRequest) GetAllowedRepositories() []string {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CreateAgentHostRequest) GetCloud() *CloudRunnerConfig {
 	if x != nil {
 		return x.Cloud
@@ -922,10 +1085,14 @@ func (x *CreateAgentHostRequest) GetCloud() *CloudRunnerConfig {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type CreateAgentHostResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Host  *AgentHost             `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Host *AgentHost `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
 	// Shown once. HARNESS_DEVICE_TOKEN for the daemon.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	DeviceToken   string `protobuf:"bytes,2,opt,name=device_token,json=deviceToken,proto3" json:"device_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -961,6 +1128,7 @@ func (*CreateAgentHostResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{5}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CreateAgentHostResponse) GetHost() *AgentHost {
 	if x != nil {
 		return x.Host
@@ -968,6 +1136,7 @@ func (x *CreateAgentHostResponse) GetHost() *AgentHost {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CreateAgentHostResponse) GetDeviceToken() string {
 	if x != nil {
 		return x.DeviceToken
@@ -975,18 +1144,30 @@ func (x *CreateAgentHostResponse) GetDeviceToken() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type UpdateAgentHostRequest struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name               *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	Draining           *bool                  `protobuf:"varint,3,opt,name=draining,proto3,oneof" json:"draining,omitempty"`
-	MaxSessions        *int32                 `protobuf:"varint,4,opt,name=max_sessions,json=maxSessions,proto3,oneof" json:"max_sessions,omitempty"`
-	MaxSessionsPerUser *int32                 `protobuf:"varint,5,opt,name=max_sessions_per_user,json=maxSessionsPerUser,proto3,oneof" json:"max_sessions_per_user,omitempty"`
-	GroupId            *string                `protobuf:"bytes,6,opt,name=group_id,json=groupId,proto3,oneof" json:"group_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Name *string `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Draining *bool `protobuf:"varint,3,opt,name=draining,proto3,oneof" json:"draining,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	MaxSessions *int32 `protobuf:"varint,4,opt,name=max_sessions,json=maxSessions,proto3,oneof" json:"max_sessions,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	MaxSessionsPerUser *int32 `protobuf:"varint,5,opt,name=max_sessions_per_user,json=maxSessionsPerUser,proto3,oneof" json:"max_sessions_per_user,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	GroupId *string `protobuf:"bytes,6,opt,name=group_id,json=groupId,proto3,oneof" json:"group_id,omitempty"`
 	// Replaces the list when set_allowed_repositories.
-	SetAllowedRepositories bool     `protobuf:"varint,7,opt,name=set_allowed_repositories,json=setAllowedRepositories,proto3" json:"set_allowed_repositories,omitempty"`
-	AllowedRepositories    []string `protobuf:"bytes,8,rep,name=allowed_repositories,json=allowedRepositories,proto3" json:"allowed_repositories,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	SetAllowedRepositories bool `protobuf:"varint,7,opt,name=set_allowed_repositories,json=setAllowedRepositories,proto3" json:"set_allowed_repositories,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	AllowedRepositories []string `protobuf:"bytes,8,rep,name=allowed_repositories,json=allowedRepositories,proto3" json:"allowed_repositories,omitempty"`
 	// A runner's configuration, replaced as a whole when present. Admins only.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Cloud         *CloudRunnerConfig `protobuf:"bytes,450,opt,name=cloud,proto3" json:"cloud,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1022,6 +1203,7 @@ func (*UpdateAgentHostRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{6}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateAgentHostRequest) GetId() string {
 	if x != nil {
 		return x.Id
@@ -1029,6 +1211,7 @@ func (x *UpdateAgentHostRequest) GetId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateAgentHostRequest) GetName() string {
 	if x != nil && x.Name != nil {
 		return *x.Name
@@ -1036,6 +1219,7 @@ func (x *UpdateAgentHostRequest) GetName() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateAgentHostRequest) GetDraining() bool {
 	if x != nil && x.Draining != nil {
 		return *x.Draining
@@ -1043,6 +1227,7 @@ func (x *UpdateAgentHostRequest) GetDraining() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateAgentHostRequest) GetMaxSessions() int32 {
 	if x != nil && x.MaxSessions != nil {
 		return *x.MaxSessions
@@ -1050,6 +1235,7 @@ func (x *UpdateAgentHostRequest) GetMaxSessions() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateAgentHostRequest) GetMaxSessionsPerUser() int32 {
 	if x != nil && x.MaxSessionsPerUser != nil {
 		return *x.MaxSessionsPerUser
@@ -1057,6 +1243,7 @@ func (x *UpdateAgentHostRequest) GetMaxSessionsPerUser() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateAgentHostRequest) GetGroupId() string {
 	if x != nil && x.GroupId != nil {
 		return *x.GroupId
@@ -1064,6 +1251,7 @@ func (x *UpdateAgentHostRequest) GetGroupId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateAgentHostRequest) GetSetAllowedRepositories() bool {
 	if x != nil {
 		return x.SetAllowedRepositories
@@ -1071,6 +1259,7 @@ func (x *UpdateAgentHostRequest) GetSetAllowedRepositories() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateAgentHostRequest) GetAllowedRepositories() []string {
 	if x != nil {
 		return x.AllowedRepositories
@@ -1078,6 +1267,7 @@ func (x *UpdateAgentHostRequest) GetAllowedRepositories() []string {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateAgentHostRequest) GetCloud() *CloudRunnerConfig {
 	if x != nil {
 		return x.Cloud
@@ -1085,9 +1275,11 @@ func (x *UpdateAgentHostRequest) GetCloud() *CloudRunnerConfig {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type UpdateAgentHostResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Host          *AgentHost             `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Host          *AgentHost `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1122,6 +1314,7 @@ func (*UpdateAgentHostResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{7}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateAgentHostResponse) GetHost() *AgentHost {
 	if x != nil {
 		return x.Host
@@ -1129,9 +1322,11 @@ func (x *UpdateAgentHostResponse) GetHost() *AgentHost {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type DeleteAgentHostRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1166,6 +1361,7 @@ func (*DeleteAgentHostRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{8}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *DeleteAgentHostRequest) GetId() string {
 	if x != nil {
 		return x.Id
@@ -1173,6 +1369,7 @@ func (x *DeleteAgentHostRequest) GetId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type DeleteAgentHostResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1209,53 +1406,99 @@ func (*DeleteAgentHostResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{9}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type HostWork struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// hwk_...
-	Id       string        `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	HostId   string        `protobuf:"bytes,2,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
-	HostName string        `protobuf:"bytes,3,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
-	UserId   string        `protobuf:"bytes,4,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Kind     HostWorkKind  `protobuf:"varint,5,opt,name=kind,proto3,enum=harness.relay.v1.HostWorkKind" json:"kind,omitempty"`
-	State    HostWorkState `protobuf:"varint,6,opt,name=state,proto3,enum=harness.relay.v1.HostWorkState" json:"state,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostId string `protobuf:"bytes,2,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostName string `protobuf:"bytes,3,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	UserId string `protobuf:"bytes,4,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Kind HostWorkKind `protobuf:"varint,5,opt,name=kind,proto3,enum=harness.relay.v1.HostWorkKind" json:"kind,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	State HostWorkState `protobuf:"varint,6,opt,name=state,proto3,enum=harness.relay.v1.HostWorkState" json:"state,omitempty"`
 	// host/owner/name.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	RepositoryKey string `protobuf:"bytes,7,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
 	// What the new branch starts from; empty: the repository's default branch.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	BaseRef string `protobuf:"bytes,8,opt,name=base_ref,json=baseRef,proto3" json:"base_ref,omitempty"`
 	// The branch the work is on. For a job, the pull request's head branch.
-	Branch  string          `protobuf:"bytes,9,opt,name=branch,proto3" json:"branch,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Branch string `protobuf:"bytes,9,opt,name=branch,proto3" json:"branch,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Landing HostWorkLanding `protobuf:"varint,10,opt,name=landing,proto3,enum=harness.relay.v1.HostWorkLanding" json:"landing,omitempty"`
 	// A fresh clone rather than a worktree of the host's cache.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	FreshClone bool `protobuf:"varint,11,opt,name=fresh_clone,json=freshClone,proto3" json:"fresh_clone,omitempty"`
 	// The first message. Empty in other people's listings.
-	Prompt         string             `protobuf:"bytes,12,opt,name=prompt,proto3" json:"prompt,omitempty"`
-	Title          string             `protobuf:"bytes,13,opt,name=title,proto3" json:"title,omitempty"`
-	Model          string             `protobuf:"bytes,14,opt,name=model,proto3" json:"model,omitempty"`
-	Effort         v1.Effort          `protobuf:"varint,15,opt,name=effort,proto3,enum=harness.llm.v1.Effort" json:"effort,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Prompt string `protobuf:"bytes,12,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Title string `protobuf:"bytes,13,opt,name=title,proto3" json:"title,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Model string `protobuf:"bytes,14,opt,name=model,proto3" json:"model,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Effort v1.Effort `protobuf:"varint,15,opt,name=effort,proto3,enum=harness.llm.v1.Effort" json:"effort,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	PermissionMode v11.PermissionMode `protobuf:"varint,16,opt,name=permission_mode,json=permissionMode,proto3,enum=harness.agent.v1.PermissionMode" json:"permission_mode,omitempty"`
 	// A job to give the new session. Its text is external data, as in any job.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Job *v11.AutoFixJob `protobuf:"bytes,17,opt,name=job,proto3" json:"job,omitempty"`
 	// The session whose transcript this continues, when the server has it.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	ForkSessionId string `protobuf:"bytes,18,opt,name=fork_session_id,json=forkSessionId,proto3" json:"fork_session_id,omitempty"`
 	// Set when the session exists, and when work landed.
-	SessionId      string `protobuf:"bytes,19,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	SessionId string `protobuf:"bytes,19,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	PullRequestUrl string `protobuf:"bytes,20,opt,name=pull_request_url,json=pullRequestUrl,proto3" json:"pull_request_url,omitempty"`
-	Error          string `protobuf:"bytes,21,opt,name=error,proto3" json:"error,omitempty"`
-	Attempts       int32  `protobuf:"varint,22,opt,name=attempts,proto3" json:"attempts,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Error string `protobuf:"bytes,21,opt,name=error,proto3" json:"error,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Attempts int32 `protobuf:"varint,22,opt,name=attempts,proto3" json:"attempts,omitempty"`
 	// RFC 3339, UTC.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	CreatedAt string `protobuf:"bytes,23,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	UpdatedAt string `protobuf:"bytes,24,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// An attempt's group and its number in it, from 0.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AttemptGroupId string `protobuf:"bytes,25,opt,name=attempt_group_id,json=attemptGroupId,proto3" json:"attempt_group_id,omitempty"`
-	AttemptIndex   int32  `protobuf:"varint,26,opt,name=attempt_index,json=attemptIndex,proto3" json:"attempt_index,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	AttemptIndex int32 `protobuf:"varint,26,opt,name=attempt_index,json=attemptIndex,proto3" json:"attempt_index,omitempty"`
 	// Attempts: what runs in the checkout when a turn ends. Empty in other people's listings.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	TestCommand string `protobuf:"bytes,27,opt,name=test_command,json=testCommand,proto3" json:"test_command,omitempty"`
 	// Attempts: what the session may spend; 0, no limit.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	BudgetUsd float64 `protobuf:"fixed64,28,opt,name=budget_usd,json=budgetUsd,proto3" json:"budget_usd,omitempty"`
 	// Work of a cloud session: its container's state.
-	Cloud          bool                      `protobuf:"varint,450,opt,name=cloud,proto3" json:"cloud,omitempty"`
-	CloudState     v11.CloudEnvironmentState `protobuf:"varint,451,opt,name=cloud_state,json=cloudState,proto3,enum=harness.agent.v1.CloudEnvironmentState" json:"cloud_state,omitempty"`
-	CloudSessionId string                    `protobuf:"bytes,452,opt,name=cloud_session_id,json=cloudSessionId,proto3" json:"cloud_session_id,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Cloud bool `protobuf:"varint,450,opt,name=cloud,proto3" json:"cloud,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	CloudState v11.CloudEnvironmentState `protobuf:"varint,451,opt,name=cloud_state,json=cloudState,proto3,enum=harness.agent.v1.CloudEnvironmentState" json:"cloud_state,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	CloudSessionId string `protobuf:"bytes,452,opt,name=cloud_session_id,json=cloudSessionId,proto3" json:"cloud_session_id,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1290,6 +1533,7 @@ func (*HostWork) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{10}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetId() string {
 	if x != nil {
 		return x.Id
@@ -1297,6 +1541,7 @@ func (x *HostWork) GetId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetHostId() string {
 	if x != nil {
 		return x.HostId
@@ -1304,6 +1549,7 @@ func (x *HostWork) GetHostId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetHostName() string {
 	if x != nil {
 		return x.HostName
@@ -1311,6 +1557,7 @@ func (x *HostWork) GetHostName() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetUserId() string {
 	if x != nil {
 		return x.UserId
@@ -1318,6 +1565,7 @@ func (x *HostWork) GetUserId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetKind() HostWorkKind {
 	if x != nil {
 		return x.Kind
@@ -1325,6 +1573,7 @@ func (x *HostWork) GetKind() HostWorkKind {
 	return HostWorkKind_HOST_WORK_KIND_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetState() HostWorkState {
 	if x != nil {
 		return x.State
@@ -1332,6 +1581,7 @@ func (x *HostWork) GetState() HostWorkState {
 	return HostWorkState_HOST_WORK_STATE_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetRepositoryKey() string {
 	if x != nil {
 		return x.RepositoryKey
@@ -1339,6 +1589,7 @@ func (x *HostWork) GetRepositoryKey() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetBaseRef() string {
 	if x != nil {
 		return x.BaseRef
@@ -1346,6 +1597,7 @@ func (x *HostWork) GetBaseRef() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetBranch() string {
 	if x != nil {
 		return x.Branch
@@ -1353,6 +1605,7 @@ func (x *HostWork) GetBranch() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetLanding() HostWorkLanding {
 	if x != nil {
 		return x.Landing
@@ -1360,6 +1613,7 @@ func (x *HostWork) GetLanding() HostWorkLanding {
 	return HostWorkLanding_HOST_WORK_LANDING_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetFreshClone() bool {
 	if x != nil {
 		return x.FreshClone
@@ -1367,6 +1621,7 @@ func (x *HostWork) GetFreshClone() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetPrompt() string {
 	if x != nil {
 		return x.Prompt
@@ -1374,6 +1629,7 @@ func (x *HostWork) GetPrompt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetTitle() string {
 	if x != nil {
 		return x.Title
@@ -1381,6 +1637,7 @@ func (x *HostWork) GetTitle() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetModel() string {
 	if x != nil {
 		return x.Model
@@ -1388,6 +1645,7 @@ func (x *HostWork) GetModel() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetEffort() v1.Effort {
 	if x != nil {
 		return x.Effort
@@ -1395,6 +1653,7 @@ func (x *HostWork) GetEffort() v1.Effort {
 	return v1.Effort(0)
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetPermissionMode() v11.PermissionMode {
 	if x != nil {
 		return x.PermissionMode
@@ -1402,6 +1661,7 @@ func (x *HostWork) GetPermissionMode() v11.PermissionMode {
 	return v11.PermissionMode(0)
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetJob() *v11.AutoFixJob {
 	if x != nil {
 		return x.Job
@@ -1409,6 +1669,7 @@ func (x *HostWork) GetJob() *v11.AutoFixJob {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetForkSessionId() string {
 	if x != nil {
 		return x.ForkSessionId
@@ -1416,6 +1677,7 @@ func (x *HostWork) GetForkSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetSessionId() string {
 	if x != nil {
 		return x.SessionId
@@ -1423,6 +1685,7 @@ func (x *HostWork) GetSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetPullRequestUrl() string {
 	if x != nil {
 		return x.PullRequestUrl
@@ -1430,6 +1693,7 @@ func (x *HostWork) GetPullRequestUrl() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetError() string {
 	if x != nil {
 		return x.Error
@@ -1437,6 +1701,7 @@ func (x *HostWork) GetError() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetAttempts() int32 {
 	if x != nil {
 		return x.Attempts
@@ -1444,6 +1709,7 @@ func (x *HostWork) GetAttempts() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetCreatedAt() string {
 	if x != nil {
 		return x.CreatedAt
@@ -1451,6 +1717,7 @@ func (x *HostWork) GetCreatedAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetUpdatedAt() string {
 	if x != nil {
 		return x.UpdatedAt
@@ -1458,6 +1725,7 @@ func (x *HostWork) GetUpdatedAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetAttemptGroupId() string {
 	if x != nil {
 		return x.AttemptGroupId
@@ -1465,6 +1733,7 @@ func (x *HostWork) GetAttemptGroupId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetAttemptIndex() int32 {
 	if x != nil {
 		return x.AttemptIndex
@@ -1472,6 +1741,7 @@ func (x *HostWork) GetAttemptIndex() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetTestCommand() string {
 	if x != nil {
 		return x.TestCommand
@@ -1479,6 +1749,7 @@ func (x *HostWork) GetTestCommand() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetBudgetUsd() float64 {
 	if x != nil {
 		return x.BudgetUsd
@@ -1486,6 +1757,7 @@ func (x *HostWork) GetBudgetUsd() float64 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetCloud() bool {
 	if x != nil {
 		return x.Cloud
@@ -1493,6 +1765,7 @@ func (x *HostWork) GetCloud() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetCloudState() v11.CloudEnvironmentState {
 	if x != nil {
 		return x.CloudState
@@ -1500,6 +1773,7 @@ func (x *HostWork) GetCloudState() v11.CloudEnvironmentState {
 	return v11.CloudEnvironmentState(0)
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *HostWork) GetCloudSessionId() string {
 	if x != nil {
 		return x.CloudSessionId
@@ -1507,29 +1781,51 @@ func (x *HostWork) GetCloudSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type StartHostWorkRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	HostId        string                 `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
-	RepositoryKey string                 `protobuf:"bytes,2,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
-	BaseRef       string                 `protobuf:"bytes,3,opt,name=base_ref,json=baseRef,proto3" json:"base_ref,omitempty"`
-	Prompt        string                 `protobuf:"bytes,4,opt,name=prompt,proto3" json:"prompt,omitempty"`
-	Title         string                 `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
-	Model         string                 `protobuf:"bytes,6,opt,name=model,proto3" json:"model,omitempty"`
-	Effort        v1.Effort              `protobuf:"varint,7,opt,name=effort,proto3,enum=harness.llm.v1.Effort" json:"effort,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostId string `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	RepositoryKey string `protobuf:"bytes,2,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	BaseRef string `protobuf:"bytes,3,opt,name=base_ref,json=baseRef,proto3" json:"base_ref,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Prompt string `protobuf:"bytes,4,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Title string `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Model string `protobuf:"bytes,6,opt,name=model,proto3" json:"model,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Effort v1.Effort `protobuf:"varint,7,opt,name=effort,proto3,enum=harness.llm.v1.Effort" json:"effort,omitempty"`
 	// PERMISSION_MODE_BYPASS_PERMISSIONS is refused. Unspecified: the host's default, auto.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	PermissionMode v11.PermissionMode `protobuf:"varint,8,opt,name=permission_mode,json=permissionMode,proto3,enum=harness.agent.v1.PermissionMode" json:"permission_mode,omitempty"`
-	Landing        HostWorkLanding    `protobuf:"varint,9,opt,name=landing,proto3,enum=harness.relay.v1.HostWorkLanding" json:"landing,omitempty"`
-	FreshClone     bool               `protobuf:"varint,10,opt,name=fresh_clone,json=freshClone,proto3" json:"fresh_clone,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Landing HostWorkLanding `protobuf:"varint,9,opt,name=landing,proto3,enum=harness.relay.v1.HostWorkLanding" json:"landing,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	FreshClone bool `protobuf:"varint,10,opt,name=fresh_clone,json=freshClone,proto3" json:"fresh_clone,omitempty"`
 	// Retrying with the same key returns the same work.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	IdempotencyKey string `protobuf:"bytes,11,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// NEW_SESSION (unspecified) or MOVE. A move needs branch (harness/...) and fork_session_id, a session of the caller's, and
 	// starts AWAITING_PUSH.
-	Kind          HostWorkKind `protobuf:"varint,12,opt,name=kind,proto3,enum=harness.relay.v1.HostWorkKind" json:"kind,omitempty"`
-	Branch        string       `protobuf:"bytes,13,opt,name=branch,proto3" json:"branch,omitempty"`
-	ForkSessionId string       `protobuf:"bytes,14,opt,name=fork_session_id,json=forkSessionId,proto3" json:"fork_session_id,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Kind HostWorkKind `protobuf:"varint,12,opt,name=kind,proto3,enum=harness.relay.v1.HostWorkKind" json:"kind,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Branch string `protobuf:"bytes,13,opt,name=branch,proto3" json:"branch,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	ForkSessionId string `protobuf:"bytes,14,opt,name=fork_session_id,json=forkSessionId,proto3" json:"fork_session_id,omitempty"`
 	// A cloud session: host_id may be empty (the server picks a runner the caller may use), or name a runner.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Cloud bool `protobuf:"varint,450,opt,name=cloud,proto3" json:"cloud,omitempty"`
 	// One of the runner's images; empty: its default.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Image         string `protobuf:"bytes,451,opt,name=image,proto3" json:"image,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1565,6 +1861,7 @@ func (*StartHostWorkRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{11}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetHostId() string {
 	if x != nil {
 		return x.HostId
@@ -1572,6 +1869,7 @@ func (x *StartHostWorkRequest) GetHostId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetRepositoryKey() string {
 	if x != nil {
 		return x.RepositoryKey
@@ -1579,6 +1877,7 @@ func (x *StartHostWorkRequest) GetRepositoryKey() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetBaseRef() string {
 	if x != nil {
 		return x.BaseRef
@@ -1586,6 +1885,7 @@ func (x *StartHostWorkRequest) GetBaseRef() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetPrompt() string {
 	if x != nil {
 		return x.Prompt
@@ -1593,6 +1893,7 @@ func (x *StartHostWorkRequest) GetPrompt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetTitle() string {
 	if x != nil {
 		return x.Title
@@ -1600,6 +1901,7 @@ func (x *StartHostWorkRequest) GetTitle() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetModel() string {
 	if x != nil {
 		return x.Model
@@ -1607,6 +1909,7 @@ func (x *StartHostWorkRequest) GetModel() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetEffort() v1.Effort {
 	if x != nil {
 		return x.Effort
@@ -1614,6 +1917,7 @@ func (x *StartHostWorkRequest) GetEffort() v1.Effort {
 	return v1.Effort(0)
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetPermissionMode() v11.PermissionMode {
 	if x != nil {
 		return x.PermissionMode
@@ -1621,6 +1925,7 @@ func (x *StartHostWorkRequest) GetPermissionMode() v11.PermissionMode {
 	return v11.PermissionMode(0)
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetLanding() HostWorkLanding {
 	if x != nil {
 		return x.Landing
@@ -1628,6 +1933,7 @@ func (x *StartHostWorkRequest) GetLanding() HostWorkLanding {
 	return HostWorkLanding_HOST_WORK_LANDING_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetFreshClone() bool {
 	if x != nil {
 		return x.FreshClone
@@ -1635,6 +1941,7 @@ func (x *StartHostWorkRequest) GetFreshClone() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetIdempotencyKey() string {
 	if x != nil {
 		return x.IdempotencyKey
@@ -1642,6 +1949,7 @@ func (x *StartHostWorkRequest) GetIdempotencyKey() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetKind() HostWorkKind {
 	if x != nil {
 		return x.Kind
@@ -1649,6 +1957,7 @@ func (x *StartHostWorkRequest) GetKind() HostWorkKind {
 	return HostWorkKind_HOST_WORK_KIND_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetBranch() string {
 	if x != nil {
 		return x.Branch
@@ -1656,6 +1965,7 @@ func (x *StartHostWorkRequest) GetBranch() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetForkSessionId() string {
 	if x != nil {
 		return x.ForkSessionId
@@ -1663,6 +1973,7 @@ func (x *StartHostWorkRequest) GetForkSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetCloud() bool {
 	if x != nil {
 		return x.Cloud
@@ -1670,6 +1981,7 @@ func (x *StartHostWorkRequest) GetCloud() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkRequest) GetImage() string {
 	if x != nil {
 		return x.Image
@@ -1677,9 +1989,11 @@ func (x *StartHostWorkRequest) GetImage() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type StartHostWorkResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Work          *HostWork              `protobuf:"bytes,1,opt,name=work,proto3" json:"work,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Work          *HostWork `protobuf:"bytes,1,opt,name=work,proto3" json:"work,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1714,6 +2028,7 @@ func (*StartHostWorkResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{12}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartHostWorkResponse) GetWork() *HostWork {
 	if x != nil {
 		return x.Work
@@ -1721,9 +2036,11 @@ func (x *StartHostWorkResponse) GetWork() *HostWork {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type GetHostWorkRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1758,6 +2075,7 @@ func (*GetHostWorkRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{13}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *GetHostWorkRequest) GetId() string {
 	if x != nil {
 		return x.Id
@@ -1765,9 +2083,11 @@ func (x *GetHostWorkRequest) GetId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type GetHostWorkResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Work          *HostWork              `protobuf:"bytes,1,opt,name=work,proto3" json:"work,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Work          *HostWork `protobuf:"bytes,1,opt,name=work,proto3" json:"work,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1802,6 +2122,7 @@ func (*GetHostWorkResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{14}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *GetHostWorkResponse) GetWork() *HostWork {
 	if x != nil {
 		return x.Work
@@ -1809,10 +2130,13 @@ func (x *GetHostWorkResponse) GetWork() *HostWork {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ListHostWorkRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	HostId        string                 `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
-	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostId string `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Limit         int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1847,6 +2171,7 @@ func (*ListHostWorkRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{15}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ListHostWorkRequest) GetHostId() string {
 	if x != nil {
 		return x.HostId
@@ -1854,6 +2179,7 @@ func (x *ListHostWorkRequest) GetHostId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ListHostWorkRequest) GetLimit() int32 {
 	if x != nil {
 		return x.Limit
@@ -1861,9 +2187,11 @@ func (x *ListHostWorkRequest) GetLimit() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ListHostWorkResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Work          []*HostWork            `protobuf:"bytes,1,rep,name=work,proto3" json:"work,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Work          []*HostWork `protobuf:"bytes,1,rep,name=work,proto3" json:"work,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1898,6 +2226,7 @@ func (*ListHostWorkResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{16}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ListHostWorkResponse) GetWork() []*HostWork {
 	if x != nil {
 		return x.Work
@@ -1905,9 +2234,11 @@ func (x *ListHostWorkResponse) GetWork() []*HostWork {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type CancelHostWorkRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1942,6 +2273,7 @@ func (*CancelHostWorkRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{17}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CancelHostWorkRequest) GetId() string {
 	if x != nil {
 		return x.Id
@@ -1949,9 +2281,11 @@ func (x *CancelHostWorkRequest) GetId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type CancelHostWorkResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Work          *HostWork              `protobuf:"bytes,1,opt,name=work,proto3" json:"work,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Work          *HostWork `protobuf:"bytes,1,opt,name=work,proto3" json:"work,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1986,6 +2320,7 @@ func (*CancelHostWorkResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{18}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CancelHostWorkResponse) GetWork() *HostWork {
 	if x != nil {
 		return x.Work
@@ -1993,9 +2328,11 @@ func (x *CancelHostWorkResponse) GetWork() *HostWork {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type SetAwayHostRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	HostId        string                 `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostId        string `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2030,6 +2367,7 @@ func (*SetAwayHostRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{19}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *SetAwayHostRequest) GetHostId() string {
 	if x != nil {
 		return x.HostId
@@ -2037,6 +2375,7 @@ func (x *SetAwayHostRequest) GetHostId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type SetAwayHostResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2073,10 +2412,14 @@ func (*SetAwayHostResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{20}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ClaimScheduleRunRequest struct {
-	state      protoimpl.MessageState `protogen:"open.v1"`
-	ScheduleId string                 `protobuf:"bytes,1,opt,name=schedule_id,json=scheduleId,proto3" json:"schedule_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	ScheduleId string `protobuf:"bytes,1,opt,name=schedule_id,json=scheduleId,proto3" json:"schedule_id,omitempty"`
 	// The time it was due, RFC 3339, UTC.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	DueAt         string `protobuf:"bytes,2,opt,name=due_at,json=dueAt,proto3" json:"due_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2112,6 +2455,7 @@ func (*ClaimScheduleRunRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{21}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ClaimScheduleRunRequest) GetScheduleId() string {
 	if x != nil {
 		return x.ScheduleId
@@ -2119,6 +2463,7 @@ func (x *ClaimScheduleRunRequest) GetScheduleId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ClaimScheduleRunRequest) GetDueAt() string {
 	if x != nil {
 		return x.DueAt
@@ -2126,9 +2471,11 @@ func (x *ClaimScheduleRunRequest) GetDueAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ClaimScheduleRunResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Granted       bool                   `protobuf:"varint,1,opt,name=granted,proto3" json:"granted,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Granted       bool `protobuf:"varint,1,opt,name=granted,proto3" json:"granted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2163,6 +2510,7 @@ func (*ClaimScheduleRunResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{22}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ClaimScheduleRunResponse) GetGranted() bool {
 	if x != nil {
 		return x.Granted
@@ -2170,16 +2518,26 @@ func (x *ClaimScheduleRunResponse) GetGranted() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type RegisterAgentHostRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Isolation     AgentHostIsolation     `protobuf:"varint,2,opt,name=isolation,proto3,enum=harness.relay.v1.AgentHostIsolation" json:"isolation,omitempty"`
-	SandboxDriver string                 `protobuf:"bytes,3,opt,name=sandbox_driver,json=sandboxDriver,proto3" json:"sandbox_driver,omitempty"`
-	Os            string                 `protobuf:"bytes,4,opt,name=os,proto3" json:"os,omitempty"`
-	Arch          string                 `protobuf:"bytes,5,opt,name=arch,proto3" json:"arch,omitempty"`
-	ClientVersion string                 `protobuf:"bytes,6,opt,name=client_version,json=clientVersion,proto3" json:"client_version,omitempty"`
-	CpuCount      int32                  `protobuf:"varint,7,opt,name=cpu_count,json=cpuCount,proto3" json:"cpu_count,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Isolation AgentHostIsolation `protobuf:"varint,2,opt,name=isolation,proto3,enum=harness.relay.v1.AgentHostIsolation" json:"isolation,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	SandboxDriver string `protobuf:"bytes,3,opt,name=sandbox_driver,json=sandboxDriver,proto3" json:"sandbox_driver,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Os string `protobuf:"bytes,4,opt,name=os,proto3" json:"os,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Arch string `protobuf:"bytes,5,opt,name=arch,proto3" json:"arch,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	ClientVersion string `protobuf:"bytes,6,opt,name=client_version,json=clientVersion,proto3" json:"client_version,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	CpuCount int32 `protobuf:"varint,7,opt,name=cpu_count,json=cpuCount,proto3" json:"cpu_count,omitempty"`
 	// The daemon's --max-sessions. 0 leaves the host's limit as it is.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	MaxSessions   int32 `protobuf:"varint,8,opt,name=max_sessions,json=maxSessions,proto3" json:"max_sessions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2215,6 +2573,7 @@ func (*RegisterAgentHostRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{23}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *RegisterAgentHostRequest) GetName() string {
 	if x != nil {
 		return x.Name
@@ -2222,6 +2581,7 @@ func (x *RegisterAgentHostRequest) GetName() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *RegisterAgentHostRequest) GetIsolation() AgentHostIsolation {
 	if x != nil {
 		return x.Isolation
@@ -2229,6 +2589,7 @@ func (x *RegisterAgentHostRequest) GetIsolation() AgentHostIsolation {
 	return AgentHostIsolation_AGENT_HOST_ISOLATION_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *RegisterAgentHostRequest) GetSandboxDriver() string {
 	if x != nil {
 		return x.SandboxDriver
@@ -2236,6 +2597,7 @@ func (x *RegisterAgentHostRequest) GetSandboxDriver() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *RegisterAgentHostRequest) GetOs() string {
 	if x != nil {
 		return x.Os
@@ -2243,6 +2605,7 @@ func (x *RegisterAgentHostRequest) GetOs() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *RegisterAgentHostRequest) GetArch() string {
 	if x != nil {
 		return x.Arch
@@ -2250,6 +2613,7 @@ func (x *RegisterAgentHostRequest) GetArch() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *RegisterAgentHostRequest) GetClientVersion() string {
 	if x != nil {
 		return x.ClientVersion
@@ -2257,6 +2621,7 @@ func (x *RegisterAgentHostRequest) GetClientVersion() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *RegisterAgentHostRequest) GetCpuCount() int32 {
 	if x != nil {
 		return x.CpuCount
@@ -2264,6 +2629,7 @@ func (x *RegisterAgentHostRequest) GetCpuCount() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *RegisterAgentHostRequest) GetMaxSessions() int32 {
 	if x != nil {
 		return x.MaxSessions
@@ -2271,16 +2637,26 @@ func (x *RegisterAgentHostRequest) GetMaxSessions() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type RegisterAgentHostResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Host  *AgentHost             `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Host *AgentHost `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
 	// This device runs members' workers and takes no work itself.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Supervisor bool `protobuf:"varint,2,opt,name=supervisor,proto3" json:"supervisor,omitempty"`
 	// A runner's device: `harness-client runner`, which takes no work itself either.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Runner bool `protobuf:"varint,450,opt,name=runner,proto3" json:"runner,omitempty"`
 	// A cloud session's device: `harness-client daemon --cloud` in its container, which takes only that session's work.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Cloud bool `protobuf:"varint,451,opt,name=cloud,proto3" json:"cloud,omitempty"`
 	// Cloud: the policy lets this session run in bypassPermissions.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	BypassPermissionsAllowed bool `protobuf:"varint,452,opt,name=bypass_permissions_allowed,json=bypassPermissionsAllowed,proto3" json:"bypass_permissions_allowed,omitempty"`
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
@@ -2316,6 +2692,7 @@ func (*RegisterAgentHostResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{24}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *RegisterAgentHostResponse) GetHost() *AgentHost {
 	if x != nil {
 		return x.Host
@@ -2323,6 +2700,7 @@ func (x *RegisterAgentHostResponse) GetHost() *AgentHost {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *RegisterAgentHostResponse) GetSupervisor() bool {
 	if x != nil {
 		return x.Supervisor
@@ -2330,6 +2708,7 @@ func (x *RegisterAgentHostResponse) GetSupervisor() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *RegisterAgentHostResponse) GetRunner() bool {
 	if x != nil {
 		return x.Runner
@@ -2337,6 +2716,7 @@ func (x *RegisterAgentHostResponse) GetRunner() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *RegisterAgentHostResponse) GetCloud() bool {
 	if x != nil {
 		return x.Cloud
@@ -2344,6 +2724,7 @@ func (x *RegisterAgentHostResponse) GetCloud() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *RegisterAgentHostResponse) GetBypassPermissionsAllowed() bool {
 	if x != nil {
 		return x.BypassPermissionsAllowed
@@ -2351,13 +2732,17 @@ func (x *RegisterAgentHostResponse) GetBypassPermissionsAllowed() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ReportAgentHostRequest struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	WorkingSessions int32                  `protobuf:"varint,1,opt,name=working_sessions,json=workingSessions,proto3" json:"working_sessions,omitempty"`
-	LoadAverage     float64                `protobuf:"fixed64,2,opt,name=load_average,json=loadAverage,proto3" json:"load_average,omitempty"`
-	DiskFreeBytes   int64                  `protobuf:"varint,3,opt,name=disk_free_bytes,json=diskFreeBytes,proto3" json:"disk_free_bytes,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	WorkingSessions int32 `protobuf:"varint,1,opt,name=working_sessions,json=workingSessions,proto3" json:"working_sessions,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	LoadAverage float64 `protobuf:"fixed64,2,opt,name=load_average,json=loadAverage,proto3" json:"load_average,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	DiskFreeBytes int64 `protobuf:"varint,3,opt,name=disk_free_bytes,json=diskFreeBytes,proto3" json:"disk_free_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReportAgentHostRequest) Reset() {
@@ -2390,6 +2775,7 @@ func (*ReportAgentHostRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{25}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ReportAgentHostRequest) GetWorkingSessions() int32 {
 	if x != nil {
 		return x.WorkingSessions
@@ -2397,6 +2783,7 @@ func (x *ReportAgentHostRequest) GetWorkingSessions() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ReportAgentHostRequest) GetLoadAverage() float64 {
 	if x != nil {
 		return x.LoadAverage
@@ -2404,6 +2791,7 @@ func (x *ReportAgentHostRequest) GetLoadAverage() float64 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ReportAgentHostRequest) GetDiskFreeBytes() int64 {
 	if x != nil {
 		return x.DiskFreeBytes
@@ -2411,12 +2799,17 @@ func (x *ReportAgentHostRequest) GetDiskFreeBytes() int64 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ReportAgentHostResponse struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	Draining    bool                   `protobuf:"varint,1,opt,name=draining,proto3" json:"draining,omitempty"`
-	MaxSessions int32                  `protobuf:"varint,2,opt,name=max_sessions,json=maxSessions,proto3" json:"max_sessions,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Draining bool `protobuf:"varint,1,opt,name=draining,proto3" json:"draining,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	MaxSessions int32 `protobuf:"varint,2,opt,name=max_sessions,json=maxSessions,proto3" json:"max_sessions,omitempty"`
 	// Attempts the user discarded (decision 32): close the session, remove the checkout, delete the work's harness/ branch, then
 	// UpdateHostWork with discarded.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	DiscardWorkIds []string `protobuf:"bytes,3,rep,name=discard_work_ids,json=discardWorkIds,proto3" json:"discard_work_ids,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -2452,6 +2845,7 @@ func (*ReportAgentHostResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{26}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ReportAgentHostResponse) GetDraining() bool {
 	if x != nil {
 		return x.Draining
@@ -2459,6 +2853,7 @@ func (x *ReportAgentHostResponse) GetDraining() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ReportAgentHostResponse) GetMaxSessions() int32 {
 	if x != nil {
 		return x.MaxSessions
@@ -2466,6 +2861,7 @@ func (x *ReportAgentHostResponse) GetMaxSessions() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ReportAgentHostResponse) GetDiscardWorkIds() []string {
 	if x != nil {
 		return x.DiscardWorkIds
@@ -2473,9 +2869,12 @@ func (x *ReportAgentHostResponse) GetDiscardWorkIds() []string {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ClaimHostWorkRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// At most 25.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	WaitSeconds   int32 `protobuf:"varint,1,opt,name=wait_seconds,json=waitSeconds,proto3" json:"wait_seconds,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2511,6 +2910,7 @@ func (*ClaimHostWorkRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{27}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ClaimHostWorkRequest) GetWaitSeconds() int32 {
 	if x != nil {
 		return x.WaitSeconds
@@ -2518,12 +2918,18 @@ func (x *ClaimHostWorkRequest) GetWaitSeconds() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ClaimHostWorkResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Absent: nothing for now.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Work *HostWork `protobuf:"bytes,1,opt,name=work,proto3" json:"work,omitempty"`
 	// For commits on the host, the user's name and address.
-	GitName       string `protobuf:"bytes,2,opt,name=git_name,json=gitName,proto3" json:"git_name,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	GitName string `protobuf:"bytes,2,opt,name=git_name,json=gitName,proto3" json:"git_name,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	GitEmail      string `protobuf:"bytes,3,opt,name=git_email,json=gitEmail,proto3" json:"git_email,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2559,6 +2965,7 @@ func (*ClaimHostWorkResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{28}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ClaimHostWorkResponse) GetWork() *HostWork {
 	if x != nil {
 		return x.Work
@@ -2566,6 +2973,7 @@ func (x *ClaimHostWorkResponse) GetWork() *HostWork {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ClaimHostWorkResponse) GetGitName() string {
 	if x != nil {
 		return x.GitName
@@ -2573,6 +2981,7 @@ func (x *ClaimHostWorkResponse) GetGitName() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ClaimHostWorkResponse) GetGitEmail() string {
 	if x != nil {
 		return x.GitEmail
@@ -2580,16 +2989,26 @@ func (x *ClaimHostWorkResponse) GetGitEmail() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type UpdateHostWorkRequest struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	WorkId string                 `protobuf:"bytes,1,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	WorkId string `protobuf:"bytes,1,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
 	// CLAIMED (a lease renewal), RUNNING, DONE or FAILED.
-	State          HostWorkState `protobuf:"varint,2,opt,name=state,proto3,enum=harness.relay.v1.HostWorkState" json:"state,omitempty"`
-	SessionId      string        `protobuf:"bytes,3,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	Branch         string        `protobuf:"bytes,4,opt,name=branch,proto3" json:"branch,omitempty"`
-	PullRequestUrl string        `protobuf:"bytes,5,opt,name=pull_request_url,json=pullRequestUrl,proto3" json:"pull_request_url,omitempty"`
-	Error          string        `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	State HostWorkState `protobuf:"varint,2,opt,name=state,proto3,enum=harness.relay.v1.HostWorkState" json:"state,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	SessionId string `protobuf:"bytes,3,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Branch string `protobuf:"bytes,4,opt,name=branch,proto3" json:"branch,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	PullRequestUrl string `protobuf:"bytes,5,opt,name=pull_request_url,json=pullRequestUrl,proto3" json:"pull_request_url,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Error string `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
 	// The work was discarded as asked: its session, checkout and branch are gone.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Discarded     bool `protobuf:"varint,7,opt,name=discarded,proto3" json:"discarded,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2625,6 +3044,7 @@ func (*UpdateHostWorkRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{29}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateHostWorkRequest) GetWorkId() string {
 	if x != nil {
 		return x.WorkId
@@ -2632,6 +3052,7 @@ func (x *UpdateHostWorkRequest) GetWorkId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateHostWorkRequest) GetState() HostWorkState {
 	if x != nil {
 		return x.State
@@ -2639,6 +3060,7 @@ func (x *UpdateHostWorkRequest) GetState() HostWorkState {
 	return HostWorkState_HOST_WORK_STATE_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateHostWorkRequest) GetSessionId() string {
 	if x != nil {
 		return x.SessionId
@@ -2646,6 +3068,7 @@ func (x *UpdateHostWorkRequest) GetSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateHostWorkRequest) GetBranch() string {
 	if x != nil {
 		return x.Branch
@@ -2653,6 +3076,7 @@ func (x *UpdateHostWorkRequest) GetBranch() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateHostWorkRequest) GetPullRequestUrl() string {
 	if x != nil {
 		return x.PullRequestUrl
@@ -2660,6 +3084,7 @@ func (x *UpdateHostWorkRequest) GetPullRequestUrl() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateHostWorkRequest) GetError() string {
 	if x != nil {
 		return x.Error
@@ -2667,6 +3092,7 @@ func (x *UpdateHostWorkRequest) GetError() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateHostWorkRequest) GetDiscarded() bool {
 	if x != nil {
 		return x.Discarded
@@ -2674,9 +3100,12 @@ func (x *UpdateHostWorkRequest) GetDiscarded() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type UpdateHostWorkResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Someone cancelled it: drop what's in progress.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Cancelled     bool `protobuf:"varint,1,opt,name=cancelled,proto3" json:"cancelled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2712,6 +3141,7 @@ func (*UpdateHostWorkResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{30}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateHostWorkResponse) GetCancelled() bool {
 	if x != nil {
 		return x.Cancelled
@@ -2719,9 +3149,11 @@ func (x *UpdateHostWorkResponse) GetCancelled() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type IssueGitCredentialsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RepositoryKey string                 `protobuf:"bytes,1,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	RepositoryKey string `protobuf:"bytes,1,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2756,6 +3188,7 @@ func (*IssueGitCredentialsRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{31}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *IssueGitCredentialsRequest) GetRepositoryKey() string {
 	if x != nil {
 		return x.RepositoryKey
@@ -2763,15 +3196,24 @@ func (x *IssueGitCredentialsRequest) GetRepositoryKey() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type IssueGitCredentialsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// No credentials in it.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	CloneUrl string `protobuf:"bytes,1,opt,name=clone_url,json=cloneUrl,proto3" json:"clone_url,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Username string `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Password string `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`
 	// RFC 3339, UTC. Ask again after this.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	ExpiresAt string `protobuf:"bytes,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// The user's own account, rather than the connection's identity.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AsUser        bool `protobuf:"varint,5,opt,name=as_user,json=asUser,proto3" json:"as_user,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2807,6 +3249,7 @@ func (*IssueGitCredentialsResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{32}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *IssueGitCredentialsResponse) GetCloneUrl() string {
 	if x != nil {
 		return x.CloneUrl
@@ -2814,6 +3257,7 @@ func (x *IssueGitCredentialsResponse) GetCloneUrl() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *IssueGitCredentialsResponse) GetUsername() string {
 	if x != nil {
 		return x.Username
@@ -2821,6 +3265,7 @@ func (x *IssueGitCredentialsResponse) GetUsername() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *IssueGitCredentialsResponse) GetPassword() string {
 	if x != nil {
 		return x.Password
@@ -2828,6 +3273,7 @@ func (x *IssueGitCredentialsResponse) GetPassword() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *IssueGitCredentialsResponse) GetExpiresAt() string {
 	if x != nil {
 		return x.ExpiresAt
@@ -2835,6 +3281,7 @@ func (x *IssueGitCredentialsResponse) GetExpiresAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *IssueGitCredentialsResponse) GetAsUser() bool {
 	if x != nil {
 		return x.AsUser
@@ -2842,15 +3289,24 @@ func (x *IssueGitCredentialsResponse) GetAsUser() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type OpenHostPullRequestRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RepositoryKey string                 `protobuf:"bytes,1,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
-	HeadBranch    string                 `protobuf:"bytes,2,opt,name=head_branch,json=headBranch,proto3" json:"head_branch,omitempty"`
-	BaseBranch    string                 `protobuf:"bytes,3,opt,name=base_branch,json=baseBranch,proto3" json:"base_branch,omitempty"`
-	Title         string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
-	Body          string                 `protobuf:"bytes,5,opt,name=body,proto3" json:"body,omitempty"`
-	Draft         bool                   `protobuf:"varint,6,opt,name=draft,proto3" json:"draft,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	RepositoryKey string `protobuf:"bytes,1,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HeadBranch string `protobuf:"bytes,2,opt,name=head_branch,json=headBranch,proto3" json:"head_branch,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	BaseBranch string `protobuf:"bytes,3,opt,name=base_branch,json=baseBranch,proto3" json:"base_branch,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Title string `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Body string `protobuf:"bytes,5,opt,name=body,proto3" json:"body,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Draft bool `protobuf:"varint,6,opt,name=draft,proto3" json:"draft,omitempty"`
 	// Linked to the pull request when the server knows the session by then.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	SessionId     string `protobuf:"bytes,7,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2886,6 +3342,7 @@ func (*OpenHostPullRequestRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{33}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *OpenHostPullRequestRequest) GetRepositoryKey() string {
 	if x != nil {
 		return x.RepositoryKey
@@ -2893,6 +3350,7 @@ func (x *OpenHostPullRequestRequest) GetRepositoryKey() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *OpenHostPullRequestRequest) GetHeadBranch() string {
 	if x != nil {
 		return x.HeadBranch
@@ -2900,6 +3358,7 @@ func (x *OpenHostPullRequestRequest) GetHeadBranch() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *OpenHostPullRequestRequest) GetBaseBranch() string {
 	if x != nil {
 		return x.BaseBranch
@@ -2907,6 +3366,7 @@ func (x *OpenHostPullRequestRequest) GetBaseBranch() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *OpenHostPullRequestRequest) GetTitle() string {
 	if x != nil {
 		return x.Title
@@ -2914,6 +3374,7 @@ func (x *OpenHostPullRequestRequest) GetTitle() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *OpenHostPullRequestRequest) GetBody() string {
 	if x != nil {
 		return x.Body
@@ -2921,6 +3382,7 @@ func (x *OpenHostPullRequestRequest) GetBody() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *OpenHostPullRequestRequest) GetDraft() bool {
 	if x != nil {
 		return x.Draft
@@ -2928,6 +3390,7 @@ func (x *OpenHostPullRequestRequest) GetDraft() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *OpenHostPullRequestRequest) GetSessionId() string {
 	if x != nil {
 		return x.SessionId
@@ -2935,10 +3398,13 @@ func (x *OpenHostPullRequestRequest) GetSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type OpenHostPullRequestResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
-	Number        int64                  `protobuf:"varint,2,opt,name=number,proto3" json:"number,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Number        int64 `protobuf:"varint,2,opt,name=number,proto3" json:"number,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2973,6 +3439,7 @@ func (*OpenHostPullRequestResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{34}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *OpenHostPullRequestResponse) GetUrl() string {
 	if x != nil {
 		return x.Url
@@ -2980,6 +3447,7 @@ func (x *OpenHostPullRequestResponse) GetUrl() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *OpenHostPullRequestResponse) GetNumber() int64 {
 	if x != nil {
 		return x.Number
@@ -2987,9 +3455,12 @@ func (x *OpenHostPullRequestResponse) GetNumber() int64 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ListWantedWorkersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// At most 25.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	WaitSeconds   int32 `protobuf:"varint,1,opt,name=wait_seconds,json=waitSeconds,proto3" json:"wait_seconds,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3025,6 +3496,7 @@ func (*ListWantedWorkersRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{35}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ListWantedWorkersRequest) GetWaitSeconds() int32 {
 	if x != nil {
 		return x.WaitSeconds
@@ -3032,10 +3504,14 @@ func (x *ListWantedWorkersRequest) GetWaitSeconds() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type WantedWorker struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	UserId string `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	// Stable: names the worker's home on the host.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	DeviceId      string `protobuf:"bytes,2,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3071,6 +3547,7 @@ func (*WantedWorker) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{36}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *WantedWorker) GetUserId() string {
 	if x != nil {
 		return x.UserId
@@ -3078,6 +3555,7 @@ func (x *WantedWorker) GetUserId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *WantedWorker) GetDeviceId() string {
 	if x != nil {
 		return x.DeviceId
@@ -3085,10 +3563,14 @@ func (x *WantedWorker) GetDeviceId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ListWantedWorkersResponse struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Workers []*WantedWorker        `protobuf:"bytes,1,rep,name=workers,proto3" json:"workers,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Workers []*WantedWorker `protobuf:"bytes,1,rep,name=workers,proto3" json:"workers,omitempty"`
 	// Workers to stop, by user: access was removed.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	StopUserIds   []string `protobuf:"bytes,2,rep,name=stop_user_ids,json=stopUserIds,proto3" json:"stop_user_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3124,6 +3606,7 @@ func (*ListWantedWorkersResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{37}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ListWantedWorkersResponse) GetWorkers() []*WantedWorker {
 	if x != nil {
 		return x.Workers
@@ -3131,6 +3614,7 @@ func (x *ListWantedWorkersResponse) GetWorkers() []*WantedWorker {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ListWantedWorkersResponse) GetStopUserIds() []string {
 	if x != nil {
 		return x.StopUserIds
@@ -3138,9 +3622,11 @@ func (x *ListWantedWorkersResponse) GetStopUserIds() []string {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type IssueWorkerTokenRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	UserId        string `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3175,6 +3661,7 @@ func (*IssueWorkerTokenRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{38}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *IssueWorkerTokenRequest) GetUserId() string {
 	if x != nil {
 		return x.UserId
@@ -3182,10 +3669,13 @@ func (x *IssueWorkerTokenRequest) GetUserId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type IssueWorkerTokenResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DeviceId      string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
-	DeviceToken   string                 `protobuf:"bytes,2,opt,name=device_token,json=deviceToken,proto3" json:"device_token,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	DeviceId string `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	DeviceToken   string `protobuf:"bytes,2,opt,name=device_token,json=deviceToken,proto3" json:"device_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3220,6 +3710,7 @@ func (*IssueWorkerTokenResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{39}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *IssueWorkerTokenResponse) GetDeviceId() string {
 	if x != nil {
 		return x.DeviceId
@@ -3227,6 +3718,7 @@ func (x *IssueWorkerTokenResponse) GetDeviceId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *IssueWorkerTokenResponse) GetDeviceToken() string {
 	if x != nil {
 		return x.DeviceToken
@@ -3234,9 +3726,11 @@ func (x *IssueWorkerTokenResponse) GetDeviceToken() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type IssueMoveCredentialsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkId        string                 `protobuf:"bytes,1,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	WorkId        string `protobuf:"bytes,1,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3271,6 +3765,7 @@ func (*IssueMoveCredentialsRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{40}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *IssueMoveCredentialsRequest) GetWorkId() string {
 	if x != nil {
 		return x.WorkId
@@ -3278,9 +3773,12 @@ func (x *IssueMoveCredentialsRequest) GetWorkId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type IssueMoveCredentialsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// As IssueGitCredentialsResponse.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Credentials   *IssueGitCredentialsResponse `protobuf:"bytes,1,opt,name=credentials,proto3" json:"credentials,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3316,6 +3814,7 @@ func (*IssueMoveCredentialsResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{41}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *IssueMoveCredentialsResponse) GetCredentials() *IssueGitCredentialsResponse {
 	if x != nil {
 		return x.Credentials
@@ -3323,10 +3822,14 @@ func (x *IssueMoveCredentialsResponse) GetCredentials() *IssueGitCredentialsResp
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type QueueMovedWorkRequest struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	WorkId string                 `protobuf:"bytes,1,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	WorkId string `protobuf:"bytes,1,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
 	// The commit the branch is at now.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Head          string `protobuf:"bytes,2,opt,name=head,proto3" json:"head,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3362,6 +3865,7 @@ func (*QueueMovedWorkRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{42}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *QueueMovedWorkRequest) GetWorkId() string {
 	if x != nil {
 		return x.WorkId
@@ -3369,6 +3873,7 @@ func (x *QueueMovedWorkRequest) GetWorkId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *QueueMovedWorkRequest) GetHead() string {
 	if x != nil {
 		return x.Head
@@ -3376,9 +3881,11 @@ func (x *QueueMovedWorkRequest) GetHead() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type QueueMovedWorkResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Work          *HostWork              `protobuf:"bytes,1,opt,name=work,proto3" json:"work,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Work          *HostWork `protobuf:"bytes,1,opt,name=work,proto3" json:"work,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3413,6 +3920,7 @@ func (*QueueMovedWorkResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{43}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *QueueMovedWorkResponse) GetWork() *HostWork {
 	if x != nil {
 		return x.Work
@@ -3420,20 +3928,34 @@ func (x *QueueMovedWorkResponse) GetWork() *HostWork {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type Attempt struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// From 0.
-	Index int32        `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Index int32 `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	State AttemptState `protobuf:"varint,2,opt,name=state,proto3,enum=harness.relay.v1.AttemptState" json:"state,omitempty"`
 	// A host's attempts.
-	WorkId    string `protobuf:"bytes,3,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	WorkId string `protobuf:"bytes,3,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	SessionId string `protobuf:"bytes,4,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	Branch    string `protobuf:"bytes,5,opt,name=branch,proto3" json:"branch,omitempty"`
-	Error     string `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Branch string `protobuf:"bytes,5,opt,name=branch,proto3" json:"branch,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Error string `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
 	// The last test result.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Check *v11.AttemptCheck `protobuf:"bytes,7,opt,name=check,proto3" json:"check,omitempty"`
-	Kept  bool              `protobuf:"varint,8,opt,name=kept,proto3" json:"kept,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Kept bool `protobuf:"varint,8,opt,name=kept,proto3" json:"kept,omitempty"`
 	// RFC 3339, UTC.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	UpdatedAt     string `protobuf:"bytes,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3469,6 +3991,7 @@ func (*Attempt) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{44}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *Attempt) GetIndex() int32 {
 	if x != nil {
 		return x.Index
@@ -3476,6 +3999,7 @@ func (x *Attempt) GetIndex() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *Attempt) GetState() AttemptState {
 	if x != nil {
 		return x.State
@@ -3483,6 +4007,7 @@ func (x *Attempt) GetState() AttemptState {
 	return AttemptState_ATTEMPT_STATE_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *Attempt) GetWorkId() string {
 	if x != nil {
 		return x.WorkId
@@ -3490,6 +4015,7 @@ func (x *Attempt) GetWorkId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *Attempt) GetSessionId() string {
 	if x != nil {
 		return x.SessionId
@@ -3497,6 +4023,7 @@ func (x *Attempt) GetSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *Attempt) GetBranch() string {
 	if x != nil {
 		return x.Branch
@@ -3504,6 +4031,7 @@ func (x *Attempt) GetBranch() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *Attempt) GetError() string {
 	if x != nil {
 		return x.Error
@@ -3511,6 +4039,7 @@ func (x *Attempt) GetError() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *Attempt) GetCheck() *v11.AttemptCheck {
 	if x != nil {
 		return x.Check
@@ -3518,6 +4047,7 @@ func (x *Attempt) GetCheck() *v11.AttemptCheck {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *Attempt) GetKept() bool {
 	if x != nil {
 		return x.Kept
@@ -3525,6 +4055,7 @@ func (x *Attempt) GetKept() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *Attempt) GetUpdatedAt() string {
 	if x != nil {
 		return x.UpdatedAt
@@ -3532,34 +4063,62 @@ func (x *Attempt) GetUpdatedAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type AttemptGroup struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// atg_...
-	Id     string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Prompt string `protobuf:"bytes,2,opt,name=prompt,proto3" json:"prompt,omitempty"`
-	Title  string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Title string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
 	// Empty: local worktrees of device_id.
-	HostId   string `protobuf:"bytes,4,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostId string `protobuf:"bytes,4,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostName string `protobuf:"bytes,5,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	DeviceId string `protobuf:"bytes,6,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
 	// Local groups: the folder the worktrees come from.
-	Cwd            string             `protobuf:"bytes,7,opt,name=cwd,proto3" json:"cwd,omitempty"`
-	RepositoryKey  string             `protobuf:"bytes,8,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
-	BaseRef        string             `protobuf:"bytes,9,opt,name=base_ref,json=baseRef,proto3" json:"base_ref,omitempty"`
-	Model          string             `protobuf:"bytes,10,opt,name=model,proto3" json:"model,omitempty"`
-	Effort         v1.Effort          `protobuf:"varint,11,opt,name=effort,proto3,enum=harness.llm.v1.Effort" json:"effort,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Cwd string `protobuf:"bytes,7,opt,name=cwd,proto3" json:"cwd,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	RepositoryKey string `protobuf:"bytes,8,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	BaseRef string `protobuf:"bytes,9,opt,name=base_ref,json=baseRef,proto3" json:"base_ref,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Model string `protobuf:"bytes,10,opt,name=model,proto3" json:"model,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Effort v1.Effort `protobuf:"varint,11,opt,name=effort,proto3,enum=harness.llm.v1.Effort" json:"effort,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	PermissionMode v11.PermissionMode `protobuf:"varint,12,opt,name=permission_mode,json=permissionMode,proto3,enum=harness.agent.v1.PermissionMode" json:"permission_mode,omitempty"`
-	TestCommand    string             `protobuf:"bytes,13,opt,name=test_command,json=testCommand,proto3" json:"test_command,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	TestCommand string `protobuf:"bytes,13,opt,name=test_command,json=testCommand,proto3" json:"test_command,omitempty"`
 	// What applies, after the policy: how many work at once, and what one may spend (0: no limit).
-	Parallel  int32   `protobuf:"varint,14,opt,name=parallel,proto3" json:"parallel,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Parallel int32 `protobuf:"varint,14,opt,name=parallel,proto3" json:"parallel,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	BudgetUsd float64 `protobuf:"fixed64,15,opt,name=budget_usd,json=budgetUsd,proto3" json:"budget_usd,omitempty"`
 	// -1: none kept yet.
-	KeptIndex int32      `protobuf:"varint,16,opt,name=kept_index,json=keptIndex,proto3" json:"kept_index,omitempty"`
-	Attempts  []*Attempt `protobuf:"bytes,17,rep,name=attempts,proto3" json:"attempts,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	KeptIndex int32 `protobuf:"varint,16,opt,name=kept_index,json=keptIndex,proto3" json:"kept_index,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Attempts []*Attempt `protobuf:"bytes,17,rep,name=attempts,proto3" json:"attempts,omitempty"`
 	// RFC 3339, UTC.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	CreatedAt string `protobuf:"bytes,18,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	UpdatedAt string `protobuf:"bytes,19,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// One optimized prompt per attempt index; legacy groups use prompt for every attempt.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Prompts       []string `protobuf:"bytes,20,rep,name=prompts,proto3" json:"prompts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3595,6 +4154,7 @@ func (*AttemptGroup) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{45}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetId() string {
 	if x != nil {
 		return x.Id
@@ -3602,6 +4162,7 @@ func (x *AttemptGroup) GetId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetPrompt() string {
 	if x != nil {
 		return x.Prompt
@@ -3609,6 +4170,7 @@ func (x *AttemptGroup) GetPrompt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetTitle() string {
 	if x != nil {
 		return x.Title
@@ -3616,6 +4178,7 @@ func (x *AttemptGroup) GetTitle() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetHostId() string {
 	if x != nil {
 		return x.HostId
@@ -3623,6 +4186,7 @@ func (x *AttemptGroup) GetHostId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetHostName() string {
 	if x != nil {
 		return x.HostName
@@ -3630,6 +4194,7 @@ func (x *AttemptGroup) GetHostName() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetDeviceId() string {
 	if x != nil {
 		return x.DeviceId
@@ -3637,6 +4202,7 @@ func (x *AttemptGroup) GetDeviceId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetCwd() string {
 	if x != nil {
 		return x.Cwd
@@ -3644,6 +4210,7 @@ func (x *AttemptGroup) GetCwd() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetRepositoryKey() string {
 	if x != nil {
 		return x.RepositoryKey
@@ -3651,6 +4218,7 @@ func (x *AttemptGroup) GetRepositoryKey() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetBaseRef() string {
 	if x != nil {
 		return x.BaseRef
@@ -3658,6 +4226,7 @@ func (x *AttemptGroup) GetBaseRef() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetModel() string {
 	if x != nil {
 		return x.Model
@@ -3665,6 +4234,7 @@ func (x *AttemptGroup) GetModel() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetEffort() v1.Effort {
 	if x != nil {
 		return x.Effort
@@ -3672,6 +4242,7 @@ func (x *AttemptGroup) GetEffort() v1.Effort {
 	return v1.Effort(0)
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetPermissionMode() v11.PermissionMode {
 	if x != nil {
 		return x.PermissionMode
@@ -3679,6 +4250,7 @@ func (x *AttemptGroup) GetPermissionMode() v11.PermissionMode {
 	return v11.PermissionMode(0)
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetTestCommand() string {
 	if x != nil {
 		return x.TestCommand
@@ -3686,6 +4258,7 @@ func (x *AttemptGroup) GetTestCommand() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetParallel() int32 {
 	if x != nil {
 		return x.Parallel
@@ -3693,6 +4266,7 @@ func (x *AttemptGroup) GetParallel() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetBudgetUsd() float64 {
 	if x != nil {
 		return x.BudgetUsd
@@ -3700,6 +4274,7 @@ func (x *AttemptGroup) GetBudgetUsd() float64 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetKeptIndex() int32 {
 	if x != nil {
 		return x.KeptIndex
@@ -3707,6 +4282,7 @@ func (x *AttemptGroup) GetKeptIndex() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetAttempts() []*Attempt {
 	if x != nil {
 		return x.Attempts
@@ -3714,6 +4290,7 @@ func (x *AttemptGroup) GetAttempts() []*Attempt {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetCreatedAt() string {
 	if x != nil {
 		return x.CreatedAt
@@ -3721,6 +4298,7 @@ func (x *AttemptGroup) GetCreatedAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetUpdatedAt() string {
 	if x != nil {
 		return x.UpdatedAt
@@ -3728,6 +4306,7 @@ func (x *AttemptGroup) GetUpdatedAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *AttemptGroup) GetPrompts() []string {
 	if x != nil {
 		return x.Prompts
@@ -3735,29 +4314,52 @@ func (x *AttemptGroup) GetPrompts() []string {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type StartAttemptsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Empty: local worktrees of the calling client.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	HostId string `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
 	// 2 to 5, or less where the policy says so.
-	Count  int32  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Count int32 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Prompt string `protobuf:"bytes,3,opt,name=prompt,proto3" json:"prompt,omitempty"`
-	Title  string `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Title string `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
 	// Host groups: host/owner/name. Local groups: the client fills it from cwd when it can.
-	RepositoryKey string    `protobuf:"bytes,5,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
-	BaseRef       string    `protobuf:"bytes,6,opt,name=base_ref,json=baseRef,proto3" json:"base_ref,omitempty"`
-	Model         string    `protobuf:"bytes,7,opt,name=model,proto3" json:"model,omitempty"`
-	Effort        v1.Effort `protobuf:"varint,8,opt,name=effort,proto3,enum=harness.llm.v1.Effort" json:"effort,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	RepositoryKey string `protobuf:"bytes,5,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	BaseRef string `protobuf:"bytes,6,opt,name=base_ref,json=baseRef,proto3" json:"base_ref,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Model string `protobuf:"bytes,7,opt,name=model,proto3" json:"model,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Effort v1.Effort `protobuf:"varint,8,opt,name=effort,proto3,enum=harness.llm.v1.Effort" json:"effort,omitempty"`
 	// PERMISSION_MODE_BYPASS_PERMISSIONS is refused.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	PermissionMode v11.PermissionMode `protobuf:"varint,9,opt,name=permission_mode,json=permissionMode,proto3,enum=harness.agent.v1.PermissionMode" json:"permission_mode,omitempty"`
-	TestCommand    string             `protobuf:"bytes,10,opt,name=test_command,json=testCommand,proto3" json:"test_command,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	TestCommand string `protobuf:"bytes,10,opt,name=test_command,json=testCommand,proto3" json:"test_command,omitempty"`
 	// The user's choices; the policy caps them. 0: the client's settings, else all at once and no budget.
-	Parallel  int32   `protobuf:"varint,11,opt,name=parallel,proto3" json:"parallel,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Parallel int32 `protobuf:"varint,11,opt,name=parallel,proto3" json:"parallel,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	BudgetUsd float64 `protobuf:"fixed64,12,opt,name=budget_usd,json=budgetUsd,proto3" json:"budget_usd,omitempty"`
 	// Local groups: the folder.
-	Cwd            string `protobuf:"bytes,13,opt,name=cwd,proto3" json:"cwd,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Cwd string `protobuf:"bytes,13,opt,name=cwd,proto3" json:"cwd,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	IdempotencyKey string `protobuf:"bytes,14,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Optional optimized variants, exactly count entries. Empty: repeat prompt.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Prompts       []string `protobuf:"bytes,15,rep,name=prompts,proto3" json:"prompts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3793,6 +4395,7 @@ func (*StartAttemptsRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{46}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetHostId() string {
 	if x != nil {
 		return x.HostId
@@ -3800,6 +4403,7 @@ func (x *StartAttemptsRequest) GetHostId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetCount() int32 {
 	if x != nil {
 		return x.Count
@@ -3807,6 +4411,7 @@ func (x *StartAttemptsRequest) GetCount() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetPrompt() string {
 	if x != nil {
 		return x.Prompt
@@ -3814,6 +4419,7 @@ func (x *StartAttemptsRequest) GetPrompt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetTitle() string {
 	if x != nil {
 		return x.Title
@@ -3821,6 +4427,7 @@ func (x *StartAttemptsRequest) GetTitle() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetRepositoryKey() string {
 	if x != nil {
 		return x.RepositoryKey
@@ -3828,6 +4435,7 @@ func (x *StartAttemptsRequest) GetRepositoryKey() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetBaseRef() string {
 	if x != nil {
 		return x.BaseRef
@@ -3835,6 +4443,7 @@ func (x *StartAttemptsRequest) GetBaseRef() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetModel() string {
 	if x != nil {
 		return x.Model
@@ -3842,6 +4451,7 @@ func (x *StartAttemptsRequest) GetModel() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetEffort() v1.Effort {
 	if x != nil {
 		return x.Effort
@@ -3849,6 +4459,7 @@ func (x *StartAttemptsRequest) GetEffort() v1.Effort {
 	return v1.Effort(0)
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetPermissionMode() v11.PermissionMode {
 	if x != nil {
 		return x.PermissionMode
@@ -3856,6 +4467,7 @@ func (x *StartAttemptsRequest) GetPermissionMode() v11.PermissionMode {
 	return v11.PermissionMode(0)
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetTestCommand() string {
 	if x != nil {
 		return x.TestCommand
@@ -3863,6 +4475,7 @@ func (x *StartAttemptsRequest) GetTestCommand() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetParallel() int32 {
 	if x != nil {
 		return x.Parallel
@@ -3870,6 +4483,7 @@ func (x *StartAttemptsRequest) GetParallel() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetBudgetUsd() float64 {
 	if x != nil {
 		return x.BudgetUsd
@@ -3877,6 +4491,7 @@ func (x *StartAttemptsRequest) GetBudgetUsd() float64 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetCwd() string {
 	if x != nil {
 		return x.Cwd
@@ -3884,6 +4499,7 @@ func (x *StartAttemptsRequest) GetCwd() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetIdempotencyKey() string {
 	if x != nil {
 		return x.IdempotencyKey
@@ -3891,6 +4507,7 @@ func (x *StartAttemptsRequest) GetIdempotencyKey() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsRequest) GetPrompts() []string {
 	if x != nil {
 		return x.Prompts
@@ -3898,9 +4515,11 @@ func (x *StartAttemptsRequest) GetPrompts() []string {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type StartAttemptsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Group         *AttemptGroup          `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Group         *AttemptGroup `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3935,6 +4554,7 @@ func (*StartAttemptsResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{47}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartAttemptsResponse) GetGroup() *AttemptGroup {
 	if x != nil {
 		return x.Group
@@ -3942,9 +4562,11 @@ func (x *StartAttemptsResponse) GetGroup() *AttemptGroup {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type GetAttemptGroupRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3979,6 +4601,7 @@ func (*GetAttemptGroupRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{48}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *GetAttemptGroupRequest) GetId() string {
 	if x != nil {
 		return x.Id
@@ -3986,9 +4609,11 @@ func (x *GetAttemptGroupRequest) GetId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type GetAttemptGroupResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Group         *AttemptGroup          `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Group         *AttemptGroup `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4023,6 +4648,7 @@ func (*GetAttemptGroupResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{49}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *GetAttemptGroupResponse) GetGroup() *AttemptGroup {
 	if x != nil {
 		return x.Group
@@ -4030,9 +4656,11 @@ func (x *GetAttemptGroupResponse) GetGroup() *AttemptGroup {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ListAttemptGroupsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Limit         int32                  `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Limit         int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4067,6 +4695,7 @@ func (*ListAttemptGroupsRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{50}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ListAttemptGroupsRequest) GetLimit() int32 {
 	if x != nil {
 		return x.Limit
@@ -4074,9 +4703,12 @@ func (x *ListAttemptGroupsRequest) GetLimit() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ListAttemptGroupsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Newest first.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Groups        []*AttemptGroup `protobuf:"bytes,1,rep,name=groups,proto3" json:"groups,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4112,6 +4744,7 @@ func (*ListAttemptGroupsResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{51}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ListAttemptGroupsResponse) GetGroups() []*AttemptGroup {
 	if x != nil {
 		return x.Groups
@@ -4119,15 +4752,24 @@ func (x *ListAttemptGroupsResponse) GetGroups() []*AttemptGroup {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ReportAttemptRequest struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	GroupId string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	Index   int32                  `protobuf:"varint,2,opt,name=index,proto3" json:"index,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	GroupId string `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Index int32 `protobuf:"varint,2,opt,name=index,proto3" json:"index,omitempty"`
 	// UNSPECIFIED leaves it.
-	State         AttemptState      `protobuf:"varint,3,opt,name=state,proto3,enum=harness.relay.v1.AttemptState" json:"state,omitempty"`
-	SessionId     string            `protobuf:"bytes,4,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	Branch        string            `protobuf:"bytes,5,opt,name=branch,proto3" json:"branch,omitempty"`
-	Error         string            `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	State AttemptState `protobuf:"varint,3,opt,name=state,proto3,enum=harness.relay.v1.AttemptState" json:"state,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	SessionId string `protobuf:"bytes,4,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Branch string `protobuf:"bytes,5,opt,name=branch,proto3" json:"branch,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Error string `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Check         *v11.AttemptCheck `protobuf:"bytes,7,opt,name=check,proto3" json:"check,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4163,6 +4805,7 @@ func (*ReportAttemptRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{52}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ReportAttemptRequest) GetGroupId() string {
 	if x != nil {
 		return x.GroupId
@@ -4170,6 +4813,7 @@ func (x *ReportAttemptRequest) GetGroupId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ReportAttemptRequest) GetIndex() int32 {
 	if x != nil {
 		return x.Index
@@ -4177,6 +4821,7 @@ func (x *ReportAttemptRequest) GetIndex() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ReportAttemptRequest) GetState() AttemptState {
 	if x != nil {
 		return x.State
@@ -4184,6 +4829,7 @@ func (x *ReportAttemptRequest) GetState() AttemptState {
 	return AttemptState_ATTEMPT_STATE_UNSPECIFIED
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ReportAttemptRequest) GetSessionId() string {
 	if x != nil {
 		return x.SessionId
@@ -4191,6 +4837,7 @@ func (x *ReportAttemptRequest) GetSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ReportAttemptRequest) GetBranch() string {
 	if x != nil {
 		return x.Branch
@@ -4198,6 +4845,7 @@ func (x *ReportAttemptRequest) GetBranch() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ReportAttemptRequest) GetError() string {
 	if x != nil {
 		return x.Error
@@ -4205,6 +4853,7 @@ func (x *ReportAttemptRequest) GetError() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ReportAttemptRequest) GetCheck() *v11.AttemptCheck {
 	if x != nil {
 		return x.Check
@@ -4212,6 +4861,7 @@ func (x *ReportAttemptRequest) GetCheck() *v11.AttemptCheck {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ReportAttemptResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -4248,10 +4898,13 @@ func (*ReportAttemptResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{53}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type KeepAttemptRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	Index         int32                  `protobuf:"varint,2,opt,name=index,proto3" json:"index,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	GroupId string `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Index         int32 `protobuf:"varint,2,opt,name=index,proto3" json:"index,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4286,6 +4939,7 @@ func (*KeepAttemptRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{54}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *KeepAttemptRequest) GetGroupId() string {
 	if x != nil {
 		return x.GroupId
@@ -4293,6 +4947,7 @@ func (x *KeepAttemptRequest) GetGroupId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *KeepAttemptRequest) GetIndex() int32 {
 	if x != nil {
 		return x.Index
@@ -4300,9 +4955,11 @@ func (x *KeepAttemptRequest) GetIndex() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type KeepAttemptResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Group         *AttemptGroup          `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Group         *AttemptGroup `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4337,6 +4994,7 @@ func (*KeepAttemptResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{55}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *KeepAttemptResponse) GetGroup() *AttemptGroup {
 	if x != nil {
 		return x.Group
@@ -4344,9 +5002,11 @@ func (x *KeepAttemptResponse) GetGroup() *AttemptGroup {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type DiscardAttemptsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	GroupId       string `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4381,6 +5041,7 @@ func (*DiscardAttemptsRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{56}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *DiscardAttemptsRequest) GetGroupId() string {
 	if x != nil {
 		return x.GroupId
@@ -4388,9 +5049,11 @@ func (x *DiscardAttemptsRequest) GetGroupId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type DiscardAttemptsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Group         *AttemptGroup          `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Group         *AttemptGroup `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4425,6 +5088,7 @@ func (*DiscardAttemptsResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{57}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *DiscardAttemptsResponse) GetGroup() *AttemptGroup {
 	if x != nil {
 		return x.Group
@@ -4432,9 +5096,11 @@ func (x *DiscardAttemptsResponse) GetGroup() *AttemptGroup {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type StartLocalAttemptsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Request       *StartAttemptsRequest  `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Request       *StartAttemptsRequest `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4469,6 +5135,7 @@ func (*StartLocalAttemptsRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{58}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartLocalAttemptsRequest) GetRequest() *StartAttemptsRequest {
 	if x != nil {
 		return x.Request
@@ -4476,9 +5143,11 @@ func (x *StartLocalAttemptsRequest) GetRequest() *StartAttemptsRequest {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type StartLocalAttemptsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Group         *AttemptGroup          `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Group         *AttemptGroup `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4513,6 +5182,7 @@ func (*StartLocalAttemptsResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{59}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StartLocalAttemptsResponse) GetGroup() *AttemptGroup {
 	if x != nil {
 		return x.Group
@@ -4520,9 +5190,11 @@ func (x *StartLocalAttemptsResponse) GetGroup() *AttemptGroup {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type DiscardLocalAttemptsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	GroupId       string `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4557,6 +5229,7 @@ func (*DiscardLocalAttemptsRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{60}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *DiscardLocalAttemptsRequest) GetGroupId() string {
 	if x != nil {
 		return x.GroupId
@@ -4564,9 +5237,11 @@ func (x *DiscardLocalAttemptsRequest) GetGroupId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type DiscardLocalAttemptsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Group         *AttemptGroup          `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Group         *AttemptGroup `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4601,6 +5276,7 @@ func (*DiscardLocalAttemptsResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{61}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *DiscardLocalAttemptsResponse) GetGroup() *AttemptGroup {
 	if x != nil {
 		return x.Group
@@ -4609,28 +5285,50 @@ func (x *DiscardLocalAttemptsResponse) GetGroup() *AttemptGroup {
 }
 
 // What a runner does with its containers. Zero values take the defaults named.
+//
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type CloudRunnerConfig struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The default image, e.g. "ghcr.io/acme/harness-agent:1". Empty: "harness-agent".
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Image string `protobuf:"bytes,1,opt,name=image,proto3" json:"image,omitempty"`
 	// Other images a session may ask for (StartHostWorkRequest.image).
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	AllowedImages []string `protobuf:"bytes,2,rep,name=allowed_images,json=allowedImages,proto3" json:"allowed_images,omitempty"`
 	// The engine's runtime: "" (its default, runc) or "runsc" (gVisor).
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Runtime string `protobuf:"bytes,3,opt,name=runtime,proto3" json:"runtime,omitempty"`
 	// Per container. Defaults: 2 CPUs, 4 GiB, 20 GiB of disk, 1024 processes.
-	CpuMillis   int32 `protobuf:"varint,4,opt,name=cpu_millis,json=cpuMillis,proto3" json:"cpu_millis,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	CpuMillis int32 `protobuf:"varint,4,opt,name=cpu_millis,json=cpuMillis,proto3" json:"cpu_millis,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	MemoryBytes int64 `protobuf:"varint,5,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
-	DiskBytes   int64 `protobuf:"varint,6,opt,name=disk_bytes,json=diskBytes,proto3" json:"disk_bytes,omitempty"`
-	Pids        int32 `protobuf:"varint,7,opt,name=pids,proto3" json:"pids,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	DiskBytes int64 `protobuf:"varint,6,opt,name=disk_bytes,json=diskBytes,proto3" json:"disk_bytes,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Pids int32 `protobuf:"varint,7,opt,name=pids,proto3" json:"pids,omitempty"`
 	// Defaults: an hour idle, a day in all.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	IdleTimeoutSeconds int32 `protobuf:"varint,8,opt,name=idle_timeout_seconds,json=idleTimeoutSeconds,proto3" json:"idle_timeout_seconds,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	MaxLifetimeSeconds int32 `protobuf:"varint,9,opt,name=max_lifetime_seconds,json=maxLifetimeSeconds,proto3" json:"max_lifetime_seconds,omitempty"`
 	// Per cache scope. Default 10 GiB.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	CacheMaxBytes int64 `protobuf:"varint,10,opt,name=cache_max_bytes,json=cacheMaxBytes,proto3" json:"cache_max_bytes,omitempty"`
 	// "user" (the default): caches shared by one user's sessions. "runner": by everyone's on this runner.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	CacheScope string `protobuf:"bytes,11,opt,name=cache_scope,json=cacheScope,proto3" json:"cache_scope,omitempty"`
 	// The engine enforces disk_bytes on the writable layer (overlay2 on xfs with pquota, btrfs, zfs). Otherwise the runner
 	// measures it and removes a container that is over.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	StorageOptSize bool `protobuf:"varint,12,opt,name=storage_opt_size,json=storageOptSize,proto3" json:"storage_opt_size,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -4666,6 +5364,7 @@ func (*CloudRunnerConfig) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{62}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerConfig) GetImage() string {
 	if x != nil {
 		return x.Image
@@ -4673,6 +5372,7 @@ func (x *CloudRunnerConfig) GetImage() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerConfig) GetAllowedImages() []string {
 	if x != nil {
 		return x.AllowedImages
@@ -4680,6 +5380,7 @@ func (x *CloudRunnerConfig) GetAllowedImages() []string {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerConfig) GetRuntime() string {
 	if x != nil {
 		return x.Runtime
@@ -4687,6 +5388,7 @@ func (x *CloudRunnerConfig) GetRuntime() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerConfig) GetCpuMillis() int32 {
 	if x != nil {
 		return x.CpuMillis
@@ -4694,6 +5396,7 @@ func (x *CloudRunnerConfig) GetCpuMillis() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerConfig) GetMemoryBytes() int64 {
 	if x != nil {
 		return x.MemoryBytes
@@ -4701,6 +5404,7 @@ func (x *CloudRunnerConfig) GetMemoryBytes() int64 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerConfig) GetDiskBytes() int64 {
 	if x != nil {
 		return x.DiskBytes
@@ -4708,6 +5412,7 @@ func (x *CloudRunnerConfig) GetDiskBytes() int64 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerConfig) GetPids() int32 {
 	if x != nil {
 		return x.Pids
@@ -4715,6 +5420,7 @@ func (x *CloudRunnerConfig) GetPids() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerConfig) GetIdleTimeoutSeconds() int32 {
 	if x != nil {
 		return x.IdleTimeoutSeconds
@@ -4722,6 +5428,7 @@ func (x *CloudRunnerConfig) GetIdleTimeoutSeconds() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerConfig) GetMaxLifetimeSeconds() int32 {
 	if x != nil {
 		return x.MaxLifetimeSeconds
@@ -4729,6 +5436,7 @@ func (x *CloudRunnerConfig) GetMaxLifetimeSeconds() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerConfig) GetCacheMaxBytes() int64 {
 	if x != nil {
 		return x.CacheMaxBytes
@@ -4736,6 +5444,7 @@ func (x *CloudRunnerConfig) GetCacheMaxBytes() int64 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerConfig) GetCacheScope() string {
 	if x != nil {
 		return x.CacheScope
@@ -4743,6 +5452,7 @@ func (x *CloudRunnerConfig) GetCacheScope() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerConfig) GetStorageOptSize() bool {
 	if x != nil {
 		return x.StorageOptSize
@@ -4750,13 +5460,20 @@ func (x *CloudRunnerConfig) GetStorageOptSize() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type CloudRunnerStats struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Starting int32                  `protobuf:"varint,1,opt,name=starting,proto3" json:"starting,omitempty"`
-	Running  int32                  `protobuf:"varint,2,opt,name=running,proto3" json:"running,omitempty"`
-	Idle     int32                  `protobuf:"varint,3,opt,name=idle,proto3" json:"idle,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Starting int32 `protobuf:"varint,1,opt,name=starting,proto3" json:"starting,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Running int32 `protobuf:"varint,2,opt,name=running,proto3" json:"running,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Idle int32 `protobuf:"varint,3,opt,name=idle,proto3" json:"idle,omitempty"`
 	// Over the last 24 hours.
-	Removed       int32 `protobuf:"varint,4,opt,name=removed,proto3" json:"removed,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Removed int32 `protobuf:"varint,4,opt,name=removed,proto3" json:"removed,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Failed        int32 `protobuf:"varint,5,opt,name=failed,proto3" json:"failed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4792,6 +5509,7 @@ func (*CloudRunnerStats) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{63}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerStats) GetStarting() int32 {
 	if x != nil {
 		return x.Starting
@@ -4799,6 +5517,7 @@ func (x *CloudRunnerStats) GetStarting() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerStats) GetRunning() int32 {
 	if x != nil {
 		return x.Running
@@ -4806,6 +5525,7 @@ func (x *CloudRunnerStats) GetRunning() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerStats) GetIdle() int32 {
 	if x != nil {
 		return x.Idle
@@ -4813,6 +5533,7 @@ func (x *CloudRunnerStats) GetIdle() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerStats) GetRemoved() int32 {
 	if x != nil {
 		return x.Removed
@@ -4820,6 +5541,7 @@ func (x *CloudRunnerStats) GetRemoved() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudRunnerStats) GetFailed() int32 {
 	if x != nil {
 		return x.Failed
@@ -4827,29 +5549,52 @@ func (x *CloudRunnerStats) GetFailed() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type CloudSession struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// cls_...
-	Id            string                    `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	HostId        string                    `protobuf:"bytes,2,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
-	HostName      string                    `protobuf:"bytes,3,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
-	UserId        string                    `protobuf:"bytes,4,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	UserName      string                    `protobuf:"bytes,5,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
-	WorkId        string                    `protobuf:"bytes,6,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
-	SessionId     string                    `protobuf:"bytes,7,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	State         v11.CloudEnvironmentState `protobuf:"varint,8,opt,name=state,proto3,enum=harness.agent.v1.CloudEnvironmentState" json:"state,omitempty"`
-	ContainerId   string                    `protobuf:"bytes,9,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
-	Image         string                    `protobuf:"bytes,10,opt,name=image,proto3" json:"image,omitempty"`
-	RepositoryKey string                    `protobuf:"bytes,11,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
-	Error         string                    `protobuf:"bytes,12,opt,name=error,proto3" json:"error,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostId string `protobuf:"bytes,2,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostName string `protobuf:"bytes,3,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	UserId string `protobuf:"bytes,4,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	UserName string `protobuf:"bytes,5,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	WorkId string `protobuf:"bytes,6,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	SessionId string `protobuf:"bytes,7,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	State v11.CloudEnvironmentState `protobuf:"varint,8,opt,name=state,proto3,enum=harness.agent.v1.CloudEnvironmentState" json:"state,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	ContainerId string `protobuf:"bytes,9,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Image string `protobuf:"bytes,10,opt,name=image,proto3" json:"image,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	RepositoryKey string `protobuf:"bytes,11,opt,name=repository_key,json=repositoryKey,proto3" json:"repository_key,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Error string `protobuf:"bytes,12,opt,name=error,proto3" json:"error,omitempty"`
 	// The writable layer, as the runner last measured it; 0 unknown.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	DiskBytes int64 `protobuf:"varint,13,opt,name=disk_bytes,json=diskBytes,proto3" json:"disk_bytes,omitempty"`
 	// How many containers it has had.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Starts int32 `protobuf:"varint,14,opt,name=starts,proto3" json:"starts,omitempty"`
 	// RFC 3339, UTC.
-	StartedAt     string `protobuf:"bytes,15,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
-	LastActiveAt  string `protobuf:"bytes,16,opt,name=last_active_at,json=lastActiveAt,proto3" json:"last_active_at,omitempty"`
-	CreatedAt     string `protobuf:"bytes,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	StartedAt string `protobuf:"bytes,15,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	LastActiveAt string `protobuf:"bytes,16,opt,name=last_active_at,json=lastActiveAt,proto3" json:"last_active_at,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	CreatedAt string `protobuf:"bytes,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	UpdatedAt     string `protobuf:"bytes,18,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4885,6 +5630,7 @@ func (*CloudSession) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{64}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetId() string {
 	if x != nil {
 		return x.Id
@@ -4892,6 +5638,7 @@ func (x *CloudSession) GetId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetHostId() string {
 	if x != nil {
 		return x.HostId
@@ -4899,6 +5646,7 @@ func (x *CloudSession) GetHostId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetHostName() string {
 	if x != nil {
 		return x.HostName
@@ -4906,6 +5654,7 @@ func (x *CloudSession) GetHostName() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetUserId() string {
 	if x != nil {
 		return x.UserId
@@ -4913,6 +5662,7 @@ func (x *CloudSession) GetUserId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetUserName() string {
 	if x != nil {
 		return x.UserName
@@ -4920,6 +5670,7 @@ func (x *CloudSession) GetUserName() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetWorkId() string {
 	if x != nil {
 		return x.WorkId
@@ -4927,6 +5678,7 @@ func (x *CloudSession) GetWorkId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetSessionId() string {
 	if x != nil {
 		return x.SessionId
@@ -4934,6 +5686,7 @@ func (x *CloudSession) GetSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetState() v11.CloudEnvironmentState {
 	if x != nil {
 		return x.State
@@ -4941,6 +5694,7 @@ func (x *CloudSession) GetState() v11.CloudEnvironmentState {
 	return v11.CloudEnvironmentState(0)
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetContainerId() string {
 	if x != nil {
 		return x.ContainerId
@@ -4948,6 +5702,7 @@ func (x *CloudSession) GetContainerId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetImage() string {
 	if x != nil {
 		return x.Image
@@ -4955,6 +5710,7 @@ func (x *CloudSession) GetImage() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetRepositoryKey() string {
 	if x != nil {
 		return x.RepositoryKey
@@ -4962,6 +5718,7 @@ func (x *CloudSession) GetRepositoryKey() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetError() string {
 	if x != nil {
 		return x.Error
@@ -4969,6 +5726,7 @@ func (x *CloudSession) GetError() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetDiskBytes() int64 {
 	if x != nil {
 		return x.DiskBytes
@@ -4976,6 +5734,7 @@ func (x *CloudSession) GetDiskBytes() int64 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetStarts() int32 {
 	if x != nil {
 		return x.Starts
@@ -4983,6 +5742,7 @@ func (x *CloudSession) GetStarts() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetStartedAt() string {
 	if x != nil {
 		return x.StartedAt
@@ -4990,6 +5750,7 @@ func (x *CloudSession) GetStartedAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetLastActiveAt() string {
 	if x != nil {
 		return x.LastActiveAt
@@ -4997,6 +5758,7 @@ func (x *CloudSession) GetLastActiveAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetCreatedAt() string {
 	if x != nil {
 		return x.CreatedAt
@@ -5004,6 +5766,7 @@ func (x *CloudSession) GetCreatedAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudSession) GetUpdatedAt() string {
 	if x != nil {
 		return x.UpdatedAt
@@ -5011,10 +5774,13 @@ func (x *CloudSession) GetUpdatedAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ListCloudSessionsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	HostId        string                 `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
-	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	HostId string `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Limit         int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5049,6 +5815,7 @@ func (*ListCloudSessionsRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{65}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ListCloudSessionsRequest) GetHostId() string {
 	if x != nil {
 		return x.HostId
@@ -5056,6 +5823,7 @@ func (x *ListCloudSessionsRequest) GetHostId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ListCloudSessionsRequest) GetLimit() int32 {
 	if x != nil {
 		return x.Limit
@@ -5063,9 +5831,11 @@ func (x *ListCloudSessionsRequest) GetLimit() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type ListCloudSessionsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Sessions      []*CloudSession        `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Sessions      []*CloudSession `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5100,6 +5870,7 @@ func (*ListCloudSessionsResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{66}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *ListCloudSessionsResponse) GetSessions() []*CloudSession {
 	if x != nil {
 		return x.Sessions
@@ -5107,10 +5878,14 @@ func (x *ListCloudSessionsResponse) GetSessions() []*CloudSession {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type StopCloudSessionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// It never starts again: its work is done.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	End           bool `protobuf:"varint,2,opt,name=end,proto3" json:"end,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5146,6 +5921,7 @@ func (*StopCloudSessionRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{67}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StopCloudSessionRequest) GetId() string {
 	if x != nil {
 		return x.Id
@@ -5153,6 +5929,7 @@ func (x *StopCloudSessionRequest) GetId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StopCloudSessionRequest) GetEnd() bool {
 	if x != nil {
 		return x.End
@@ -5160,9 +5937,11 @@ func (x *StopCloudSessionRequest) GetEnd() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type StopCloudSessionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Session       *CloudSession          `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Session       *CloudSession `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5197,6 +5976,7 @@ func (*StopCloudSessionResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{68}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *StopCloudSessionResponse) GetSession() *CloudSession {
 	if x != nil {
 		return x.Session
@@ -5205,14 +5985,23 @@ func (x *StopCloudSessionResponse) GetSession() *CloudSession {
 }
 
 // A container of the runner, as the engine lists it by label.
+//
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type CloudContainer struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	CloudSessionId string                 `protobuf:"bytes,1,opt,name=cloud_session_id,json=cloudSessionId,proto3" json:"cloud_session_id,omitempty"`
-	ContainerId    string                 `protobuf:"bytes,2,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
-	Running        bool                   `protobuf:"varint,3,opt,name=running,proto3" json:"running,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	CloudSessionId string `protobuf:"bytes,1,opt,name=cloud_session_id,json=cloudSessionId,proto3" json:"cloud_session_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	ContainerId string `protobuf:"bytes,2,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Running bool `protobuf:"varint,3,opt,name=running,proto3" json:"running,omitempty"`
 	// RFC 3339, UTC.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	CreatedAt string `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// The writable layer when the runner measured it this time; 0 not measured.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	DiskBytes     int64 `protobuf:"varint,5,opt,name=disk_bytes,json=diskBytes,proto3" json:"disk_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5248,6 +6037,7 @@ func (*CloudContainer) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{69}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudContainer) GetCloudSessionId() string {
 	if x != nil {
 		return x.CloudSessionId
@@ -5255,6 +6045,7 @@ func (x *CloudContainer) GetCloudSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudContainer) GetContainerId() string {
 	if x != nil {
 		return x.ContainerId
@@ -5262,6 +6053,7 @@ func (x *CloudContainer) GetContainerId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudContainer) GetRunning() bool {
 	if x != nil {
 		return x.Running
@@ -5269,6 +6061,7 @@ func (x *CloudContainer) GetRunning() bool {
 	return false
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudContainer) GetCreatedAt() string {
 	if x != nil {
 		return x.CreatedAt
@@ -5276,6 +6069,7 @@ func (x *CloudContainer) GetCreatedAt() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudContainer) GetDiskBytes() int64 {
 	if x != nil {
 		return x.DiskBytes
@@ -5283,13 +6077,20 @@ func (x *CloudContainer) GetDiskBytes() int64 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type PollCloudRunnerRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// At most 25.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	WaitSeconds int32 `protobuf:"varint,1,opt,name=wait_seconds,json=waitSeconds,proto3" json:"wait_seconds,omitempty"`
 	// All of the runner's containers.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Containers []*CloudContainer `protobuf:"bytes,2,rep,name=containers,proto3" json:"containers,omitempty"`
 	// Cloud sessions whose containers the runner is creating right now.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Creating      []string `protobuf:"bytes,3,rep,name=creating,proto3" json:"creating,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5325,6 +6126,7 @@ func (*PollCloudRunnerRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{70}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *PollCloudRunnerRequest) GetWaitSeconds() int32 {
 	if x != nil {
 		return x.WaitSeconds
@@ -5332,6 +6134,7 @@ func (x *PollCloudRunnerRequest) GetWaitSeconds() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *PollCloudRunnerRequest) GetContainers() []*CloudContainer {
 	if x != nil {
 		return x.Containers
@@ -5339,6 +6142,7 @@ func (x *PollCloudRunnerRequest) GetContainers() []*CloudContainer {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *PollCloudRunnerRequest) GetCreating() []string {
 	if x != nil {
 		return x.Creating
@@ -5347,11 +6151,17 @@ func (x *PollCloudRunnerRequest) GetCreating() []string {
 }
 
 // A container to create.
+//
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type CloudContainerSpec struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	CloudSessionId string                 `protobuf:"bytes,1,opt,name=cloud_session_id,json=cloudSessionId,proto3" json:"cloud_session_id,omitempty"`
-	Image          string                 `protobuf:"bytes,2,opt,name=image,proto3" json:"image,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	CloudSessionId string `protobuf:"bytes,1,opt,name=cloud_session_id,json=cloudSessionId,proto3" json:"cloud_session_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Image string `protobuf:"bytes,2,opt,name=image,proto3" json:"image,omitempty"`
 	// Names the cache directories of this session (decision 15): a hash of the user, or "runner".
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	CacheKey      string `protobuf:"bytes,3,opt,name=cache_key,json=cacheKey,proto3" json:"cache_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5387,6 +6197,7 @@ func (*CloudContainerSpec) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{71}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudContainerSpec) GetCloudSessionId() string {
 	if x != nil {
 		return x.CloudSessionId
@@ -5394,6 +6205,7 @@ func (x *CloudContainerSpec) GetCloudSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudContainerSpec) GetImage() string {
 	if x != nil {
 		return x.Image
@@ -5401,6 +6213,7 @@ func (x *CloudContainerSpec) GetImage() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudContainerSpec) GetCacheKey() string {
 	if x != nil {
 		return x.CacheKey
@@ -5408,13 +6221,17 @@ func (x *CloudContainerSpec) GetCacheKey() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type CloudContainerRemoval struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	CloudSessionId string                 `protobuf:"bytes,1,opt,name=cloud_session_id,json=cloudSessionId,proto3" json:"cloud_session_id,omitempty"`
-	ContainerId    string                 `protobuf:"bytes,2,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
-	Reason         string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	CloudSessionId string `protobuf:"bytes,1,opt,name=cloud_session_id,json=cloudSessionId,proto3" json:"cloud_session_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	ContainerId string `protobuf:"bytes,2,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CloudContainerRemoval) Reset() {
@@ -5447,6 +6264,7 @@ func (*CloudContainerRemoval) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{72}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudContainerRemoval) GetCloudSessionId() string {
 	if x != nil {
 		return x.CloudSessionId
@@ -5454,6 +6272,7 @@ func (x *CloudContainerRemoval) GetCloudSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudContainerRemoval) GetContainerId() string {
 	if x != nil {
 		return x.ContainerId
@@ -5461,6 +6280,7 @@ func (x *CloudContainerRemoval) GetContainerId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudContainerRemoval) GetReason() string {
 	if x != nil {
 		return x.Reason
@@ -5469,12 +6289,16 @@ func (x *CloudContainerRemoval) GetReason() string {
 }
 
 // What the egress proxy lets one session's container reach.
+//
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type CloudEgress struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	CloudSessionId string                 `protobuf:"bytes,1,opt,name=cloud_session_id,json=cloudSessionId,proto3" json:"cloud_session_id,omitempty"`
-	Allow          []string               `protobuf:"bytes,2,rep,name=allow,proto3" json:"allow,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	CloudSessionId string `protobuf:"bytes,1,opt,name=cloud_session_id,json=cloudSessionId,proto3" json:"cloud_session_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Allow         []string `protobuf:"bytes,2,rep,name=allow,proto3" json:"allow,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CloudEgress) Reset() {
@@ -5507,6 +6331,7 @@ func (*CloudEgress) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{73}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudEgress) GetCloudSessionId() string {
 	if x != nil {
 		return x.CloudSessionId
@@ -5514,6 +6339,7 @@ func (x *CloudEgress) GetCloudSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *CloudEgress) GetAllow() []string {
 	if x != nil {
 		return x.Allow
@@ -5521,14 +6347,22 @@ func (x *CloudEgress) GetAllow() []string {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type PollCloudRunnerResponse struct {
-	state  protoimpl.MessageState   `protogen:"open.v1"`
-	Config *CloudRunnerConfig       `protobuf:"bytes,1,opt,name=config,proto3" json:"config,omitempty"`
-	Start  []*CloudContainerSpec    `protobuf:"bytes,2,rep,name=start,proto3" json:"start,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Config *CloudRunnerConfig `protobuf:"bytes,1,opt,name=config,proto3" json:"config,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Start []*CloudContainerSpec `protobuf:"bytes,2,rep,name=start,proto3" json:"start,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Remove []*CloudContainerRemoval `protobuf:"bytes,3,rep,name=remove,proto3" json:"remove,omitempty"`
 	// For every session the runner should have a container of.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Egress []*CloudEgress `protobuf:"bytes,4,rep,name=egress,proto3" json:"egress,omitempty"`
 	// Containers at once.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	MaxSessions   int32 `protobuf:"varint,5,opt,name=max_sessions,json=maxSessions,proto3" json:"max_sessions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5564,6 +6398,7 @@ func (*PollCloudRunnerResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{74}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *PollCloudRunnerResponse) GetConfig() *CloudRunnerConfig {
 	if x != nil {
 		return x.Config
@@ -5571,6 +6406,7 @@ func (x *PollCloudRunnerResponse) GetConfig() *CloudRunnerConfig {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *PollCloudRunnerResponse) GetStart() []*CloudContainerSpec {
 	if x != nil {
 		return x.Start
@@ -5578,6 +6414,7 @@ func (x *PollCloudRunnerResponse) GetStart() []*CloudContainerSpec {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *PollCloudRunnerResponse) GetRemove() []*CloudContainerRemoval {
 	if x != nil {
 		return x.Remove
@@ -5585,6 +6422,7 @@ func (x *PollCloudRunnerResponse) GetRemove() []*CloudContainerRemoval {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *PollCloudRunnerResponse) GetEgress() []*CloudEgress {
 	if x != nil {
 		return x.Egress
@@ -5592,6 +6430,7 @@ func (x *PollCloudRunnerResponse) GetEgress() []*CloudEgress {
 	return nil
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *PollCloudRunnerResponse) GetMaxSessions() int32 {
 	if x != nil {
 		return x.MaxSessions
@@ -5599,9 +6438,11 @@ func (x *PollCloudRunnerResponse) GetMaxSessions() int32 {
 	return 0
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type IssueCloudSessionTokenRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	CloudSessionId string                 `protobuf:"bytes,1,opt,name=cloud_session_id,json=cloudSessionId,proto3" json:"cloud_session_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	CloudSessionId string `protobuf:"bytes,1,opt,name=cloud_session_id,json=cloudSessionId,proto3" json:"cloud_session_id,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -5636,6 +6477,7 @@ func (*IssueCloudSessionTokenRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{75}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *IssueCloudSessionTokenRequest) GetCloudSessionId() string {
 	if x != nil {
 		return x.CloudSessionId
@@ -5643,10 +6485,13 @@ func (x *IssueCloudSessionTokenRequest) GetCloudSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type IssueCloudSessionTokenResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DeviceId      string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
-	DeviceToken   string                 `protobuf:"bytes,2,opt,name=device_token,json=deviceToken,proto3" json:"device_token,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	DeviceId string `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	DeviceToken   string `protobuf:"bytes,2,opt,name=device_token,json=deviceToken,proto3" json:"device_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5681,6 +6526,7 @@ func (*IssueCloudSessionTokenResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{76}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *IssueCloudSessionTokenResponse) GetDeviceId() string {
 	if x != nil {
 		return x.DeviceId
@@ -5688,6 +6534,7 @@ func (x *IssueCloudSessionTokenResponse) GetDeviceId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *IssueCloudSessionTokenResponse) GetDeviceToken() string {
 	if x != nil {
 		return x.DeviceToken
@@ -5695,13 +6542,19 @@ func (x *IssueCloudSessionTokenResponse) GetDeviceToken() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type UpdateCloudSessionRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	CloudSessionId string                 `protobuf:"bytes,1,opt,name=cloud_session_id,json=cloudSessionId,proto3" json:"cloud_session_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	CloudSessionId string `protobuf:"bytes,1,opt,name=cloud_session_id,json=cloudSessionId,proto3" json:"cloud_session_id,omitempty"`
 	// STARTING with container_id: created and started. FAILED: could not. REMOVED: gone.
-	State         v11.CloudEnvironmentState `protobuf:"varint,2,opt,name=state,proto3,enum=harness.agent.v1.CloudEnvironmentState" json:"state,omitempty"`
-	ContainerId   string                    `protobuf:"bytes,3,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
-	Error         string                    `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	State v11.CloudEnvironmentState `protobuf:"varint,2,opt,name=state,proto3,enum=harness.agent.v1.CloudEnvironmentState" json:"state,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	ContainerId string `protobuf:"bytes,3,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
+	Error         string `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5736,6 +6589,7 @@ func (*UpdateCloudSessionRequest) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{77}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateCloudSessionRequest) GetCloudSessionId() string {
 	if x != nil {
 		return x.CloudSessionId
@@ -5743,6 +6597,7 @@ func (x *UpdateCloudSessionRequest) GetCloudSessionId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateCloudSessionRequest) GetState() v11.CloudEnvironmentState {
 	if x != nil {
 		return x.State
@@ -5750,6 +6605,7 @@ func (x *UpdateCloudSessionRequest) GetState() v11.CloudEnvironmentState {
 	return v11.CloudEnvironmentState(0)
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateCloudSessionRequest) GetContainerId() string {
 	if x != nil {
 		return x.ContainerId
@@ -5757,6 +6613,7 @@ func (x *UpdateCloudSessionRequest) GetContainerId() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateCloudSessionRequest) GetError() string {
 	if x != nil {
 		return x.Error
@@ -5764,9 +6621,12 @@ func (x *UpdateCloudSessionRequest) GetError() string {
 	return ""
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 type UpdateCloudSessionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The session is no longer wanted: remove its container.
+	//
+	// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 	Remove        bool `protobuf:"varint,1,opt,name=remove,proto3" json:"remove,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5802,6 +6662,7 @@ func (*UpdateCloudSessionResponse) Descriptor() ([]byte, []int) {
 	return file_harness_relay_v1_hosts_proto_rawDescGZIP(), []int{78}
 }
 
+// Deprecated: The entire proto file harness/relay/v1/hosts.proto is marked as deprecated.
 func (x *UpdateCloudSessionResponse) GetRemove() bool {
 	if x != nil {
 		return x.Remove
@@ -6330,9 +7191,9 @@ const file_harness_relay_v1_hosts_proto_rawDesc = "" +
 	"\x0eQueueMovedWork\x12'.harness.relay.v1.QueueMovedWorkRequest\x1a(.harness.relay.v1.QueueMovedWorkResponse\x12f\n" +
 	"\x0fPollCloudRunner\x12(.harness.relay.v1.PollCloudRunnerRequest\x1a).harness.relay.v1.PollCloudRunnerResponse\x12{\n" +
 	"\x16IssueCloudSessionToken\x12/.harness.relay.v1.IssueCloudSessionTokenRequest\x1a0.harness.relay.v1.IssueCloudSessionTokenResponse\x12o\n" +
-	"\x12UpdateCloudSession\x12+.harness.relay.v1.UpdateCloudSessionRequest\x1a,.harness.relay.v1.UpdateCloudSessionResponseB\xcb\x01\n" +
+	"\x12UpdateCloudSession\x12+.harness.relay.v1.UpdateCloudSessionRequest\x1a,.harness.relay.v1.UpdateCloudSessionResponseB\xce\x01\n" +
 	"\x14com.harness.relay.v1B\n" +
-	"HostsProtoP\x01ZEgithub.com/xlsft/harness/packages/client/gen/harness/relay/v1;relayv1\xa2\x02\x03HRX\xaa\x02\x10Harness.Relay.V1\xca\x02\x10Harness\\Relay\\V1\xe2\x02\x1cHarness\\Relay\\V1\\GPBMetadata\xea\x02\x12Harness::Relay::V1b\x06proto3"
+	"HostsProtoP\x01ZEgithub.com/xlsft/harness/packages/client/gen/harness/relay/v1;relayv1\xb8\x01\x01\xa2\x02\x03HRX\xaa\x02\x10Harness.Relay.V1\xca\x02\x10Harness\\Relay\\V1\xe2\x02\x1cHarness\\Relay\\V1\\GPBMetadata\xea\x02\x12Harness::Relay::V1b\x06proto3"
 
 var (
 	file_harness_relay_v1_hosts_proto_rawDescOnce sync.Once

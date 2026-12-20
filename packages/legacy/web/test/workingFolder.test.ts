@@ -1,5 +1,6 @@
 import { effectScope, reactive } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { SessionMeta } from '~/lib/session/types'
 import { useWorkingFolder } from '~/composables/session/useWorkingFolder'
 
 const environment = { changeFolder: vi.fn(), addDirectory: vi.fn() }
@@ -28,7 +29,7 @@ afterEach(() => {
 })
 
 function createFolder() {
-  const meta = reactive({ id: 'one', cwd: '/first', remote: false })
+  const meta = reactive({ id: 'one', cwd: '/first', remote: false, status: 'idle' as SessionMeta['status'] })
   const folder = scope.run(() => useWorkingFolder(() => meta))!
   return { meta, ...folder }
 }
@@ -106,4 +107,20 @@ it('releases the pending state on native cancellation or failure', async () => {
   await pick('change')
   expect(pending.value).toBe(false)
   expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not change the folder', color: 'error' }))
+})
+
+it('prevents folder changes during a turn even if the picker opened before it began', async () => {
+  const { meta, pick, changeDisabled } = createFolder()
+  const dialog = Promise.withResolvers<string>()
+  picker.mockReturnValueOnce(dialog.promise)
+  const choosing = pick('change')
+  meta.status = 'working'
+  expect(changeDisabled.value).toBe(true)
+  await pick('change', '/second')
+  dialog.resolve('/stale')
+  await choosing
+  expect(environment.changeFolder).not.toHaveBeenCalled()
+  meta.status = 'idle'
+  await pick('change', '/second')
+  expect(environment.changeFolder).toHaveBeenCalledExactlyOnceWith('one', '/second')
 })

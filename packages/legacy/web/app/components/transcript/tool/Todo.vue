@@ -50,9 +50,10 @@ function openWork(work: TodoWork) {
           class="text-muted"
         />
         <s v-if="t.status === 'completed'">{{ t.content }}</s>
-        <template v-else>
-          {{ t.content }}
-        </template>
+        <span
+          v-else
+          :class="{ 'h-shimmer': t.status === 'in_progress' }"
+        >{{ t.content }}</span>
       </div>
       <!-- Indented to the item's text: the icon's 15px and the row's 9px gap. -->
       <button

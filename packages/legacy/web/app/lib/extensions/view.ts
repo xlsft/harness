@@ -1,5 +1,6 @@
 // How the Extensions screen narrows and words what the client sent. Nothing here decides what exists or what may run.
 
+import { statusLabel, type PluginVM } from '~/lib/plugins/types'
 import { tt } from '~~/modules/locales/runtime'
 import type { SkillAudit } from '~/gen/harness/skills/v1/search_pb'
 import { SlashCommandKind } from '~/gen/harness/agent/v1/slash_commands_pb'
@@ -26,6 +27,21 @@ export type Tone = 'ok' | 'warn' | 'bad' | 'muted'
 export interface StatusView {
   label: string
   tone: Tone
+}
+
+/**
+ * @param p Installed plugin from the catalog or its detail sheet.
+ * @returns Shared status text and tone for the current installation.
+ */
+export function pluginStatus(p: PluginVM): StatusView {
+  switch (p.status) {
+    case 'active': return { label: statusLabel(p.status), tone: 'ok' }
+    case 'disabled': return { label: statusLabel(p.status), tone: 'muted' }
+    case 'blocked_by_policy': return { label: tt('Blocked by your administrator'), tone: 'muted' }
+    case 'broken':
+    case 'changed_on_disk': return { label: statusLabel(p.status), tone: 'bad' }
+    default: return { label: statusLabel(p.status), tone: 'warn' }
+  }
 }
 
 const STATUS: Record<ConnectorStatus, StatusView> = {

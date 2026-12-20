@@ -15,7 +15,7 @@ const canReadLimits = computed(() => access.can('quotas.read'))
 const canReadRoles = computed(() => access.can('roles.read'))
 const roles = ref<RoleView[]>([])
 const permissions = ref<PermissionView[]>([])
-const { save, remove, select, toggle, update, loading, error, pending: busy, open, confirming } = useDirectoryEditor({
+const { save, remove, select, toggle, update, loading, error, pending: busy, open } = useDirectoryEditor({
   prepare: access.load,
   async read() {
     if (!enterpriseStore.connected) return
@@ -132,7 +132,7 @@ const grantable = (id: string) => access.can(id) || draft.value.permissions.incl
               class="text-xs font-normal text-muted"
             >{{ tt('Built-in') }}</span>
           </span>
-          <span class="set-desc">{{ tt('{0} permissions', [role.permissions.length]) }} · {{ role.memberCount }} {{ role.memberCount === 1 ? tt('member') : tt('members') }}</span>
+          <span class="set-desc">{{ tt('{0} permissions', [role.permissions.length]) }} · {{ tt('Members: {0}', [role.memberCount]) }}</span>
         </span>
         <span
           v-if="canReadLimits && limits[role.id]?.dailyUsd == null && limits[role.id]?.monthlyUsd == null"
@@ -228,15 +228,15 @@ const grantable = (id: string) => access.can(id) || draft.value.permissions.incl
         v-if="editable"
         #footer
       >
-        <UiButton
+        <SettingsProviderRemove
           v-if="current"
-          size="md"
-          tone="danger"
+          :key="current.id"
+          :target="current.name"
+          :action="tt('Delete role')"
+          :warning="current.memberCount ? tt('Confirm: {0} members become users', [current.memberCount]) : tt('Confirm delete {0}', [current.name])"
           :disabled="busy"
-          @click="remove(current.id)"
-        >
-          {{ confirming === current.id ? (current.memberCount ? tt('Confirm: {0} members become users', [current.memberCount]) : tt('Confirm delete {0}', [current.name])) : tt('Delete role') }}
-        </UiButton>
+          :remove="() => remove(current!.id)"
+        />
         <span class="flex-1" />
         <UiButton
           size="md"

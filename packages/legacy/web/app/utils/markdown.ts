@@ -1,44 +1,23 @@
-// Math in assistant replies. KaTeX only reads $...$ and $$...$$, while people write \[...\], \(...\), and in
-// practice also [ ... ] and ( ... ). Normalize those to dollars before MDC parses the text; code spans and
-// fences, existing math and ordinary prose pass through untouched. rehypeMath then renders every math node with
-// KaTeX or Temml, according to the font the theme (or Settings > Appearance) chose.
 import { fromHtml } from 'hast-util-from-html'
 import katex from 'katex'
 import temml from 'temml'
 import { DEFAULT_MATH_FONT, type MathFont } from '~/themes'
 
-const COMMAND = /\\[a-zA-Z]+/
 const KATEX_FONTS: readonly MathFont[] = ['computer-modern', 'katex-sans', 'katex-typewriter']
 
-// A bracket expression is display math when it reads like an equation rather than a link label: `[^1]` is a
-// footnote, `[see note]` is prose, `[x^2 - 5x + 6 = 0]` is math.
-function isDisplayMath(source: string): boolean {
-  const text = source.trim()
-  if (!text || text.startsWith('^') || text.includes('://')) return false
-  if (!/[A-Za-z0-9]/.test(text)) return false
-  return COMMAND.test(text) || /[=<>^]/.test(text)
-}
-
-// Parentheses are math only when they hold an expression: `(x = 12)`, `(a_{10})`, `(x \in \mathbb{R})`.
-// `(see below)`, `(src/foo.ts)` and `(foo_bar)` stay prose.
-function isInlineMath(source: string): boolean {
-  const text = source.trim()
-  if (!text || text.length > 300 || /[\r\n]/.test(text)) return false
-  if (text.includes('://') || !/[A-Za-z0-9]/.test(text)) return false
-  return COMMAND.test(text) || /[=<>^]/.test(text) || /_\{?\d/.test(text)
-}
-
-// The index of the bracket that closes the one at `start`, counting nested pairs and skipping escaped ones.
-function closingBracket(source: string, start: number, open: string, close: string): number {
-  let depth = 0
-  for (let i = start; i < source.length; i++) {
+// Single dollars in prices and shell variables must not span the text up to the next amount or variable.
+function inlineEnd(source: string, start: number) {
+  if (/\s/.test(source[start + 1] ?? '')) return -1
+  for (let i = start + 1; i < source.length; i++) {
     const char = source[i]
+    if (char === '\n' || char === '`') return -1
     if (char === '\\') {
       i++
       continue
     }
-    if (char === open) depth++
-    else if (char === close && --depth === 0) return i
+    if (char !== '$') continue
+    if (source[i + 1] === '$' || /\s/.test(source[i - 1]!) || /[\p{L}\p{N}_]/u.test(source[i + 1] ?? '')) return -1
+    return i
   }
   return -1
 }
@@ -56,8 +35,10 @@ function oneLine(source: string): string {
   return source.replace(/\s*\n\s*/g, ' ')
 }
 
-// `\[ ... \]` and `[ ... ]` become `$$ ... $$`; `\( ... \)` and `( ... )` become `$ ... $`. Display math
-// gets `\displaystyle`, because `$$` used mid-line renders in text style with tiny fractions.
+/**
+ * @param source Markdown message, possibly still streaming.
+ * @returns Explicit math normalized for remark-math. Ordinary brackets and parentheses stay literal.
+ */
 export function prepareMath(source: string): string {
   let out = ''
   let i = 0
@@ -100,15 +81,24 @@ export function prepareMath(source: string): string {
       }
     }
 
-    // Existing $...$ / $$...$$ math is already what remark-math wants.
+    if (char === '\\' && (source[i + 1] === '$' || source[i + 1] === '\\')) {
+      out += source.slice(i, i + 2)
+      i += 2
+      continue
+    }
+
     if (char === '$') {
-      const run = source.startsWith('$$', i) ? '$$' : '$'
-      const close = source.indexOf(run, i + run.length)
-      if (close !== -1) {
-        out += source.slice(i, close + run.length)
-        i = close + run.length
-        continue
+      const display = source[i + 1] === '$'
+      const close = display ? source.indexOf('$$', i + 2) : inlineEnd(source, i)
+      if (close === -1) {
+        out += display ? '$$' : '\\$'
+        i += display ? 2 : 1
+      } else {
+        const end = close + (display ? 2 : 1)
+        out += source.slice(i, end)
+        i = end
       }
+      continue
     }
 
     if (source.startsWith('\\[', i)) {
@@ -125,26 +115,6 @@ export function prepareMath(source: string): string {
       if (close !== -1) {
         out += `$${source.slice(i + 2, close)}$`
         i = close + 2
-        continue
-      }
-    }
-
-    if (char === '[') {
-      const close = closingBracket(source, i, '[', ']')
-      const after = close === -1 ? '' : source[close + 1]
-      if (close !== -1 && source[i - 1] !== '!' && source[i - 1] !== '\\' && after !== '(' && after !== '[' && after !== ':' && isDisplayMath(source.slice(i + 1, close))) {
-        out += `$$\\displaystyle ${oneLine(source.slice(i + 1, close))}$$`
-        i = close + 1
-        continue
-      }
-    }
-
-    // `](` starts a link destination, not math.
-    if (char === '(' && source[i - 1] !== '\\' && source[i - 1] !== ']') {
-      const close = closingBracket(source, i, '(', ')')
-      if (close !== -1 && isInlineMath(source.slice(i + 1, close))) {
-        out += `$${source.slice(i + 1, close)}$`
-        i = close + 1
         continue
       }
     }

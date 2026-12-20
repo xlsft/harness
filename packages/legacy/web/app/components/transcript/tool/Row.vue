@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { workMenu } from '~/composables/files/useWorkMenu'
+import TranscriptToolDescription from './Description.vue'
 // One tool call as a collapsed row that expands into its full card (ToolGroup, ToolCluster).
 import { useToolHeader } from '~/composables/transcript/useToolHeader'
 import type { ToolItem } from '~/lib/session/types'
@@ -12,6 +14,7 @@ const open = ref<boolean>(false)
   <div
     class="flex items-center gap-[9px] pr-3 text-[12.5px] text-muted hover:bg-hover"
     :class="first ? '' : 'border-t border-default'"
+    @contextmenu="workMenu.tool($event, [tool])"
   >
     <button
       type="button"
@@ -23,16 +26,14 @@ const open = ref<boolean>(false)
         :name="agent ? 'agent' : toolIcon(tool)"
         :spin="tool.status === 'running' && !agent"
       />
-      {{ tool.name === 'Task' ? tt('Agent') : tool.name }} <span
-        v-if="isBash"
-        class="min-w-0 truncate"
-      ><span
-        v-if="label.verb"
-        :class="tool.status === 'error' ? 'mr-1 text-bad' : 'mr-1'"
-      >{{ label.verb }}</span><span class="text-strong">{{ label.text }}</span></span><span
-        v-else
-        class="min-w-0 truncate text-strong"
-      >{{ toolLabel(tool) }}</span>
+      <span :class="{ 'h-shimmer': tool.status === 'running' }">{{ tool.name === 'Task' ? tt('Agent') : tool.name }}</span>
+      <TranscriptToolDescription
+        :class="{ 'text-strong': !isBash }"
+        :text="isBash ? label.text : toolLabel(tool)"
+        :verb="isBash ? label.verb : undefined"
+        :failed="tool.status === 'error'"
+        :running="tool.status === 'running'"
+      />
     </button>
     <UiButton
       v-if="canBackground"

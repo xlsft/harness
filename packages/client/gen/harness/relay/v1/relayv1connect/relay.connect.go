@@ -168,9 +168,9 @@ const (
 type RelayServiceClient interface {
 	// --- Host side --------------------------------------------------------------------------------------
 	// Registers the calling device process as a host. Returns a host id used by the other host RPCs.
-	// One host per client process; `harness daemon` registers with daemon = true and its allowed roots.
+	// One host per client process.
 	RegisterHost(context.Context, *connect.Request[v1.RegisterHostRequest]) (*connect.Response[v1.RegisterHostResponse], error)
-	// Downstream channel for a host: commands for its registered sessions, spawn requests, tunnel requests and
+	// Downstream channel for a host: commands for its registered sessions, tunnel requests and
 	// heartbeats. One stream per host id: opening a new one closes the previous (ABORTED). On open, the server
 	// first redelivers all unacked commands of the host's sessions (in command order), then live ones.
 	OpenHostStream(context.Context, *connect.Request[v1.OpenHostStreamRequest]) (*connect.ServerStreamForClient[v1.OpenHostStreamResponse], error)
@@ -224,16 +224,20 @@ type RelayServiceClient interface {
 	ListTasks(context.Context, *connect.Request[v1.ListTasksRequest]) (*connect.Response[v1.ListTasksResponse], error)
 	ListOutputStyles(context.Context, *connect.Request[v1.ListOutputStylesRequest]) (*connect.Response[v1.ListOutputStylesResponse], error)
 	ListSlashCommands(context.Context, *connect.Request[v1.ListSlashCommandsRequest]) (*connect.Response[v1.ListSlashCommandsResponse], error)
-	// The Changes pane of a session of another machine: what is on its disk (docs/design/hosts.md, decision 31).
+	// The Changes pane of a session of another machine: what is on its disk.
 	GetSessionDiff(context.Context, *connect.Request[v1.GetSessionDiffRequest]) (*connect.Response[v1.GetSessionDiffResponse], error)
 	GetSessionFileDiff(context.Context, *connect.Request[v1.GetSessionFileDiffRequest]) (*connect.Response[v1.GetSessionFileDiffResponse], error)
 	// "New session on machine X in folder Y" (a remote start, docs/design/chat.md). To daemon hosts under their allowed
 	// roots, and to hosts that take remote starts in one of their recent folders (checked by the host). The server checks
 	// what it can (roots, the host's switch, the managed policy) and audits every attempt. Held until the host acks with
 	// the created session (max ~30 s).
+	//
+	// Deprecated: do not use.
 	SpawnSession(context.Context, *connect.Request[v1.SpawnSessionRequest]) (*connect.Response[v1.SpawnSessionResponse], error)
 	// The recent folders of a host that takes remote starts, asked live (a query command, max ~10 s): where a remote start
 	// may run. FAILED_PRECONDITION when the host does not take remote starts, UNAVAILABLE when it is offline or slow.
+	//
+	// Deprecated: do not use.
 	ListHostFolders(context.Context, *connect.Request[v1.ListHostFoldersRequest]) (*connect.Response[v1.ListHostFoldersResponse], error)
 	// Tunnels from the viewer's side.
 	// Asks a host to open a tunnel (preview port or PTY); held until the host registered it (max ~10 s).
@@ -260,6 +264,8 @@ type RelayServiceClient interface {
 	StopWorkflow(context.Context, *connect.Request[v1.StopWorkflowRequest]) (*connect.Response[v1.StopWorkflowResponse], error)
 	// Pauses, resumes, stops or limits a project run on the machine of its coordinator session (inbox.proto): a query
 	// command like StopWorkflow, routed by the request's session_id.
+	//
+	// Deprecated: do not use.
 	ControlProjectRun(context.Context, *connect.Request[v1.ControlProjectRunRequest]) (*connect.Response[v1.ControlProjectRunResponse], error)
 }
 
@@ -774,11 +780,15 @@ func (c *relayServiceClient) GetSessionFileDiff(ctx context.Context, req *connec
 }
 
 // SpawnSession calls harness.relay.v1.RelayService.SpawnSession.
+//
+// Deprecated: do not use.
 func (c *relayServiceClient) SpawnSession(ctx context.Context, req *connect.Request[v1.SpawnSessionRequest]) (*connect.Response[v1.SpawnSessionResponse], error) {
 	return c.spawnSession.CallUnary(ctx, req)
 }
 
 // ListHostFolders calls harness.relay.v1.RelayService.ListHostFolders.
+//
+// Deprecated: do not use.
 func (c *relayServiceClient) ListHostFolders(ctx context.Context, req *connect.Request[v1.ListHostFoldersRequest]) (*connect.Response[v1.ListHostFoldersResponse], error) {
 	return c.listHostFolders.CallUnary(ctx, req)
 }
@@ -829,6 +839,8 @@ func (c *relayServiceClient) StopWorkflow(ctx context.Context, req *connect.Requ
 }
 
 // ControlProjectRun calls harness.relay.v1.RelayService.ControlProjectRun.
+//
+// Deprecated: do not use.
 func (c *relayServiceClient) ControlProjectRun(ctx context.Context, req *connect.Request[v1.ControlProjectRunRequest]) (*connect.Response[v1.ControlProjectRunResponse], error) {
 	return c.controlProjectRun.CallUnary(ctx, req)
 }
@@ -837,9 +849,9 @@ func (c *relayServiceClient) ControlProjectRun(ctx context.Context, req *connect
 type RelayServiceHandler interface {
 	// --- Host side --------------------------------------------------------------------------------------
 	// Registers the calling device process as a host. Returns a host id used by the other host RPCs.
-	// One host per client process; `harness daemon` registers with daemon = true and its allowed roots.
+	// One host per client process.
 	RegisterHost(context.Context, *connect.Request[v1.RegisterHostRequest]) (*connect.Response[v1.RegisterHostResponse], error)
-	// Downstream channel for a host: commands for its registered sessions, spawn requests, tunnel requests and
+	// Downstream channel for a host: commands for its registered sessions, tunnel requests and
 	// heartbeats. One stream per host id: opening a new one closes the previous (ABORTED). On open, the server
 	// first redelivers all unacked commands of the host's sessions (in command order), then live ones.
 	OpenHostStream(context.Context, *connect.Request[v1.OpenHostStreamRequest], *connect.ServerStream[v1.OpenHostStreamResponse]) error
@@ -893,16 +905,20 @@ type RelayServiceHandler interface {
 	ListTasks(context.Context, *connect.Request[v1.ListTasksRequest]) (*connect.Response[v1.ListTasksResponse], error)
 	ListOutputStyles(context.Context, *connect.Request[v1.ListOutputStylesRequest]) (*connect.Response[v1.ListOutputStylesResponse], error)
 	ListSlashCommands(context.Context, *connect.Request[v1.ListSlashCommandsRequest]) (*connect.Response[v1.ListSlashCommandsResponse], error)
-	// The Changes pane of a session of another machine: what is on its disk (docs/design/hosts.md, decision 31).
+	// The Changes pane of a session of another machine: what is on its disk.
 	GetSessionDiff(context.Context, *connect.Request[v1.GetSessionDiffRequest]) (*connect.Response[v1.GetSessionDiffResponse], error)
 	GetSessionFileDiff(context.Context, *connect.Request[v1.GetSessionFileDiffRequest]) (*connect.Response[v1.GetSessionFileDiffResponse], error)
 	// "New session on machine X in folder Y" (a remote start, docs/design/chat.md). To daemon hosts under their allowed
 	// roots, and to hosts that take remote starts in one of their recent folders (checked by the host). The server checks
 	// what it can (roots, the host's switch, the managed policy) and audits every attempt. Held until the host acks with
 	// the created session (max ~30 s).
+	//
+	// Deprecated: do not use.
 	SpawnSession(context.Context, *connect.Request[v1.SpawnSessionRequest]) (*connect.Response[v1.SpawnSessionResponse], error)
 	// The recent folders of a host that takes remote starts, asked live (a query command, max ~10 s): where a remote start
 	// may run. FAILED_PRECONDITION when the host does not take remote starts, UNAVAILABLE when it is offline or slow.
+	//
+	// Deprecated: do not use.
 	ListHostFolders(context.Context, *connect.Request[v1.ListHostFoldersRequest]) (*connect.Response[v1.ListHostFoldersResponse], error)
 	// Tunnels from the viewer's side.
 	// Asks a host to open a tunnel (preview port or PTY); held until the host registered it (max ~10 s).
@@ -929,6 +945,8 @@ type RelayServiceHandler interface {
 	StopWorkflow(context.Context, *connect.Request[v1.StopWorkflowRequest]) (*connect.Response[v1.StopWorkflowResponse], error)
 	// Pauses, resumes, stops or limits a project run on the machine of its coordinator session (inbox.proto): a query
 	// command like StopWorkflow, routed by the request's session_id.
+	//
+	// Deprecated: do not use.
 	ControlProjectRun(context.Context, *connect.Request[v1.ControlProjectRunRequest]) (*connect.Response[v1.ControlProjectRunResponse], error)
 }
 

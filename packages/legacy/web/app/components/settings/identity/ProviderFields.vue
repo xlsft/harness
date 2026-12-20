@@ -43,7 +43,7 @@ const copyText = useCopyText()
       />
       <UiField
         v-model="form.clientSecret"
-        :label="tt('Client secret{0}', [form.clientSecretSet ? ' (set; empty keeps it)' : ''])"
+        :label="form.clientSecretSet ? tt('Client secret (set; leave blank to keep it)') : tt('Client secret')"
         type="password"
         :disabled="!writable"
         autocomplete="new-password"

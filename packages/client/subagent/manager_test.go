@@ -443,3 +443,33 @@ func TestStatesRecordedInTheSessionTranscript(t *testing.T) {
 		t.Fatalf("states %v", states)
 	}
 }
+
+func TestSubagentModelDefaultAndOverride(t *testing.T) {
+	var child atomic.Pointer[llm.Request]
+	s := open(t, func(_ int, r *llm.Request) fg.Reply {
+		child.Store(r)
+		return fg.Reply{Events: fg.Message("c", fg.Text("done"))}
+	}, nil)
+	s.Subagents.SetCatalog(&llm.Catalog{
+		Models: []llm.Model{{ID: "fake-model"}, {ID: "worker"}},
+		Slots:  map[string]string{"subagent": "worker"},
+	})
+	ctx := context.Background()
+	for _, tc := range []struct{ override, want string }{
+		{"", "worker"}, {"fake-model", "fake-model"}, {"", "worker"},
+	} {
+		h, err := s.Subagents.SpawnSubagent(ctx, subagent.Options{
+			AgentSpec: tools.AgentSpec{Description: "review", Prompt: "check", Model: tc.override},
+			Silent:    true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.Wait(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := child.Load().Model; got != tc.want {
+			t.Fatalf("override %q: got %q, want %q", tc.override, got, tc.want)
+		}
+	}
+}

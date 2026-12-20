@@ -22,7 +22,10 @@ func PolicyManaged(docs []*syncv1.Document) permissions.ManagedPolicy {
 			continue
 		}
 		var raw struct {
-			Permissions struct {
+			MaxAttempts         json.RawMessage `json:"maxAttempts"`
+			MaxParallelAttempts json.RawMessage `json:"maxParallelAttempts"`
+			AttemptBudgetUSD    json.RawMessage `json:"attemptBudgetUsd"`
+			Permissions         struct {
 				Allow []string `json:"allow"`
 				Ask   []string `json:"ask"`
 				Deny  []string `json:"deny"`
@@ -40,8 +43,6 @@ func PolicyManaged(docs []*syncv1.Document) permissions.ManagedPolicy {
 			BlockedSkills    []string        `json:"blockedSkills"`
 			NoSkillSearch    bool            `json:"disableExternalSkillSearch"`
 			DeferTools       *bool           `json:"deferBuiltinTools"`
-			NoChatApps       bool            `json:"disableChatApps"`
-			NoRemoteStarts   bool            `json:"disableRemoteStarts"`
 			MinClient        string          `json:"minimumClientVersion"`
 			MaxClient        string          `json:"maximumClientVersion"`
 			ReleaseChannel   string          `json:"releaseChannel"`
@@ -49,6 +50,9 @@ func PolicyManaged(docs []*syncv1.Document) permissions.ManagedPolicy {
 		if json.Unmarshal([]byte(d.GetContent()), &raw) != nil {
 			continue
 		}
+		m.MaxAttempts = policyLimit(m.MaxAttempts, raw.MaxAttempts)
+		m.MaxParallelAttempts = policyLimit(m.MaxParallelAttempts, raw.MaxParallelAttempts)
+		m.AttemptBudgetUSD = policyLimit(m.AttemptBudgetUSD, raw.AttemptBudgetUSD)
 		m.AllowRules = appendNew(m.AllowRules, raw.Permissions.Allow)
 		m.AskRules = appendNew(m.AskRules, raw.Permissions.Ask)
 		m.DenyRules = appendNew(m.DenyRules, raw.Permissions.Deny)
@@ -76,8 +80,6 @@ func PolicyManaged(docs []*syncv1.Document) permissions.ManagedPolicy {
 			v := *raw.DeferTools
 			m.DeferBuiltinTools = &v
 		}
-		m.ChatAppsDisabled = m.ChatAppsDisabled || raw.NoChatApps
-		m.RemoteStartsDisabled = m.RemoteStartsDisabled || raw.NoRemoteStarts
 		// The strictest bounds win: the highest minimum, the lowest maximum. A bound that isn't a version is ignored.
 		if v := normVersion(raw.MinClient); v != "" {
 			if c, _ := selfupdate.Compare(v, m.MinClientVersion); m.MinClientVersion == "" || c > 0 {
@@ -122,4 +124,15 @@ func intersect(restricted bool, have, other []string) []string {
 		}
 	}
 	return out
+}
+
+func policyLimit[T int32 | float64](a T, raw json.RawMessage) T {
+	var b T
+	if json.Unmarshal(raw, &b) != nil {
+		return a
+	}
+	if b > 0 && (a == 0 || b < a) {
+		return b
+	}
+	return a
 }

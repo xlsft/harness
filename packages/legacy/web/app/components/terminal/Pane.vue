@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { addContext, type Item } from '~/lib/context'
+import { useTerminalDraft } from '~/composables/terminal/useTerminalDraft'
+import { useTabMenu } from '~/composables/navigation/useTabMenu'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import type { PanelControls, UiTab } from '~~/modules/ui/types'
 import { useTerminalTabs } from '~/composables/terminal/useTerminalTabs'
@@ -15,17 +18,54 @@ async function killCurrent() {
   if (tab.value) await closeTab(tab.value.info.terminalId)
 }
 
-const views = ref<Record<string, { clear: () => void }>>({})
+const views = ref<Record<string, { clear: () => void, selection: () => string | undefined, paste: (text: string) => boolean | undefined }>>({})
+const draft = useTerminalDraft()
+const append = useState<string>('composer-append', () => '')
+const toast = useToast()
+const methods = {
+  paste(id: string, text: string) {
+    if (id !== selected.value || !text) return
+    if (views.value[id]?.paste(text)) {
+      if (draft.value?.session === props.session.meta.id && draft.value.text === text) draft.value = undefined
+      return
+    }
+    toast.add({ title: tt('Paste a single line without control characters in this terminal.'), color: 'error' })
+  },
+  context(event: MouseEvent, id: string) {
+    const screen = views.value[id]
+    if (!screen || selected.value !== id) return
+    const text = screen.selection()
+    const items: Item[] = []
+    if (text) {
+      items.push(
+        { label: tt('Copy selection'), icon: 'copy', run: () => copyText(text, tt('Copied')) },
+        {
+          label: tt('Add to prompt'), icon: 'plus',
+          run() {
+            append.value = text
+          }
+        }
+      )
+    }
+    if (tab.value?.exitCode === undefined) {
+      items.push({
+        label: tt('Paste'), icon: 'clipboard',
+        async run() {
+          const content = await navigator.clipboard.readText()
+          if (views.value[id] === screen) methods.paste(id, content)
+        }
+      })
+    }
+    items.push({ label: tt('Clear terminal'), icon: 'trash', divider: true, run: screen.clear })
+    addContext(event, items)
+  }
+}
 function clearCurrent() {
   menuOpen.value = false
   if (tab.value) views.value[tab.value.info.terminalId]?.clear()
 }
 
 const menuOpen = ref<boolean>(props.menu === 'settings')
-const cursorMenu = ref(false)
-watch(menuOpen, (v) => {
-  if (!v) cursorMenu.value = false
-})
 const cursorLabels = computed<Record<CursorStyle, string>>(() => ({
   block: tt('Block'),
   bar: tt('Bar'),
@@ -45,6 +85,7 @@ const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item 
   label: item.info.title || item.info.cwd.split('/').pop() || 'shell',
   status: resolveTabStatus(item)
 })))
+const tabMenu = useTabMenu(workspaceTabs, closeTab, entry => create(entry.title))
 </script>
 
 <template>
@@ -62,8 +103,9 @@ const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item 
       <UiTabs
         v-model="selected"
         :label="tt('Terminal tabs')"
-        :tabs="workspaceTabs"
+        :tabs="tabMenu.tabs.value"
         variant="workspace"
+        @context="tabMenu.context"
         @close="closeTab"
       >
         <template #leading>
@@ -75,20 +117,10 @@ const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item 
       </UiTabs>
     </template>
     <template #menu>
-      <UiMenuItem
-        :highlight="cursorMenu"
-        :value="cursorLabels[cursorStyle]"
-        :aria-expanded="cursorMenu"
-        sub
-        @click="cursorMenu = !cursorMenu"
-      >
-        {{ tt('Cursor style') }}
-      </UiMenuItem>
-      <div
-        v-if="cursorMenu"
-        role="group"
-        :aria-label="tt('Cursor style')"
-        class="pl-3"
+      <UiMenu
+        :label="tt('Cursor style')"
+        :submenu="{ value: cursorLabels[cursorStyle] }"
+        size="sm"
       >
         <UiMenuItem
           v-for="(label, style) in cursorLabels"
@@ -101,7 +133,7 @@ const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item 
         >
           {{ label }}
         </UiMenuItem>
-      </div>
+      </UiMenu>
       <UiMenuItem
         role="menuitemcheckbox"
         :checked="blink"
@@ -135,7 +167,7 @@ const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item 
       v-if="remote"
       variant="panel"
       tone="muted"
-      :title="tt('This session runs on {0}; terminals open on the computer a session runs on.', [session.meta.deviceName || 'another computer'])"
+      :title="tt('This session runs on {0}; terminals open on the computer a session runs on.', [session.meta.deviceName || tt('another computer')])"
     />
     <UiEmpty
       v-else-if="state.error && !state.tabs.length"
@@ -165,11 +197,33 @@ const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item 
         :cursor-style="cursorStyle"
         :cursor-blink="blink"
         class="absolute inset-0"
+        @contextmenu="methods.context($event, t.info.terminalId)"
         @exit="code => t.exitCode = code"
         @state="s => t.state = s"
       />
     </div>
 
+    <div
+      v-if="draft?.session === session.meta.id && tab && tab.exitCode === undefined"
+      class="flex items-center gap-2 border-t border-default p-2"
+    >
+      <textarea
+        v-model="draft.text"
+        :aria-label="tt('Review terminal input')"
+        class="min-w-0 flex-1 resize-y rounded-control bg-surface p-2 font-mono text-xs focus-visible:outline-accent"
+      />
+      <UiButton
+        :disabled="!draft.text"
+        @click="methods.paste(tab.info.terminalId, draft.text)"
+      >
+        {{ tt('Paste') }}
+      </UiButton>
+      <UiIconButton
+        icon="close"
+        :label="tt('Cancel')"
+        @click="draft = undefined"
+      />
+    </div>
     <div
       v-if="tab && tab.exitCode !== undefined"
       class="flex items-center gap-[9px] border-t border-l-2 border-t-line px-3 py-2 text-[12px] text-muted"

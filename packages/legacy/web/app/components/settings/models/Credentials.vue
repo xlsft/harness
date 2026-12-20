@@ -6,6 +6,7 @@ type KeyDraft = KeyTarget & { providerId: string, apiKey: string, label: string,
 
 const props = defineProps<{
   provider: ProviderView
+  testing: boolean
   preset?: PresetView
   commit: (request: () => Promise<ProviderView>, target: 'primary' | 'credential') => Promise<boolean>
 }>()
@@ -37,7 +38,7 @@ const keys = {
 
   async submit() {
     const draft = keyForm.value
-    if (!draft || draft.pending || draft.providerId !== props.provider.id || !canEditKey(draft)) return
+    if (props.testing || !draft || draft.pending || draft.providerId !== props.provider.id || !canEditKey(draft)) return
     const apiKey = draft.apiKey.trim()
     if (!apiKey) return
     draft.pending = true
@@ -86,7 +87,7 @@ const primaryListed = computed<boolean>(() => !!props.provider.keyHint && !!prop
       <UiButton
         v-if="provider.editable && preset && (!primaryListed || preset.cloud)"
         size="md"
-        :disabled="keyForm?.pending"
+        :disabled="testing || keyForm?.pending"
         @click="keys.edit({ kind: 'primary' })"
       >
         {{ provider.keySet ? tt('Replace key') : tt('Set key') }}
@@ -94,7 +95,7 @@ const primaryListed = computed<boolean>(() => !!props.provider.keyHint && !!prop
       <UiButton
         v-if="provider.editable && !preset?.cloud"
         size="md"
-        :disabled="keyForm?.pending"
+        :disabled="testing || keyForm?.pending"
         @click="keys.edit({ kind: 'add' })"
       >
         <UiIcon
@@ -135,6 +136,7 @@ const primaryListed = computed<boolean>(() => !!props.provider.keyHint && !!prop
         <span class="flex-1" />
         <template v-if="provider.editable">
           <UiToggle
+            :disabled="testing"
             :model-value="c.enabled"
             :label="tt('Enable {0}', [c.label || c.hint])"
             @update:model-value="keys.toggle(c)"
@@ -143,7 +145,7 @@ const primaryListed = computed<boolean>(() => !!props.provider.keyHint && !!prop
             icon="edit"
             :size="30"
             :label="tt('Replace {0}', [c.label || c.hint])"
-            :disabled="keyForm?.pending"
+            :disabled="testing || keyForm?.pending"
             @click="keys.edit({ kind: 'replace', id: c.id })"
           />
           <SettingsProviderRemove
@@ -151,6 +153,7 @@ const primaryListed = computed<boolean>(() => !!props.provider.keyHint && !!prop
             :target="c.label || c.hint || tt('API key')"
             :action="tt('Delete {0}', [c.label || c.hint])"
             :warning="provider.scope === 'global' ? tt('This key will stop working for everyone on this server.') : tt('This removes this key from your provider.')"
+            :disabled="testing"
             :remove="() => keys.remove(c)"
           />
         </template>
@@ -174,7 +177,7 @@ const primaryListed = computed<boolean>(() => !!props.provider.keyHint && !!prop
           size="regular"
           type="password"
           autocomplete="off"
-          :disabled="keyForm.pending"
+          :disabled="testing || keyForm.pending"
           :aria-label="keyLabel"
           :placeholder="tt('Paste API key')"
           class="w-full bg-default"
@@ -190,7 +193,7 @@ const primaryListed = computed<boolean>(() => !!props.provider.keyHint && !!prop
           v-model="keyForm.label"
           size="regular"
           maxlength="64"
-          :disabled="keyForm.pending"
+          :disabled="testing || keyForm.pending"
           :aria-label="tt('Key label')"
           :placeholder="tt('e.g. Backup')"
           class="w-full bg-default"
@@ -200,7 +203,7 @@ const primaryListed = computed<boolean>(() => !!props.provider.keyHint && !!prop
         <UiButton
           size="md"
           variant="ghost"
-          :disabled="keyForm.pending"
+          :disabled="testing || keyForm.pending"
           @click="keyForm = undefined"
         >
           {{ tt('Cancel') }}
@@ -209,7 +212,7 @@ const primaryListed = computed<boolean>(() => !!props.provider.keyHint && !!prop
           size="md"
           type="submit"
           variant="primary"
-          :disabled="!keyForm.apiKey.trim() || keyForm.pending"
+          :disabled="testing || !keyForm.apiKey.trim() || keyForm.pending"
         >
           {{ keyForm.kind === 'add' ? tt('Add key') : tt('Save') }}
         </UiButton>

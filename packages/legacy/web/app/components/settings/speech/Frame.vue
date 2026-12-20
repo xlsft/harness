@@ -3,7 +3,7 @@ import { errorText } from '~/lib/error'
 
 import type { LocalSpeechModelView, SpeechProvidersList, SpeechSettings, SpeechSettingsPatch } from '~/lib/speech/types'
 
-defineProps<{ kind: 'stt' | 'tts' }>()
+const props = defineProps<{ serverOnly?: boolean, kind: 'stt' | 'tts' }>()
 
 const speechStore = useSpeechStore()
 const list = ref<SpeechProvidersList>({ providers: [], serverError: '', canManageGlobal: false })
@@ -17,6 +17,13 @@ async function load() {
   const current = ++catalogRevision
   const previous = settings.value
   try {
+    if (props.serverOnly) {
+      const [providers, preferences] = await Promise.all([speechStore.listProviders(props.kind), speechStore.getSettings()])
+      if (current !== catalogRevision) return
+      list.value = providers
+      if (settings.value === previous) settings.value = preferences
+      return
+    }
     const [providers, preferences, local] = await Promise.all([speechStore.listProviders(), speechStore.getSettings(), speechStore.listLocalModels()])
     if (current !== catalogRevision) return
     list.value = providers
@@ -64,6 +71,7 @@ async function update(patch: SpeechSettingsPatch) {
     <template v-if="!loading && settings">
       <SettingsSpeechKind
         :key="kind"
+        :server-only="serverOnly"
         :kind="kind"
         :providers="list.providers.filter(p => p.kind === kind)"
         :settings="settings"

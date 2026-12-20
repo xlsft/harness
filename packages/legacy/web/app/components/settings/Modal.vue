@@ -1,4 +1,5 @@
 <script setup lang="ts">
+defineProps<{ serverOnly?: boolean }>()
 const modal = useSettingsModal()
 </script>
 
@@ -33,6 +34,6 @@ const modal = useSettingsModal()
         @click="modal.close()"
       />
     </div>
-    <SettingsPage />
+    <SettingsPage :server-only="serverOnly" />
   </UiModal>
 </template>

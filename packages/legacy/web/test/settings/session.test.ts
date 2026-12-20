@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { Code, ConnectError } from '@connectrpc/connect'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { computed, markRaw, onMounted, ref } from 'vue'
@@ -10,6 +11,7 @@ import type { AutoMemoryProject } from '~/lib/library/types'
 import Memory from '~/components/settings/sessions/Memory.vue'
 import Modes from '~/components/settings/sessions/Modes.vue'
 import Hooks from '~/components/settings/sessions/Hooks.vue'
+import { useRecoveryStore } from '~/stores/recovery.store'
 import { useMemoryStore } from '~/stores/memory.store'
 import { useUsersStore } from '~/stores/users.store'
 import { DONT_ASK_MODE, fitMode, MODE_ORDER, MODES } from '~/utils/composer'
@@ -258,6 +260,13 @@ it('shows the optimistic memory switch and restores it on refusal without reload
   expect(list).toHaveBeenCalledOnce()
 })
 
+it('refuses offline memory edits instead of reporting a successful write', () => {
+  const memory = useMemoryStore()
+  useSessionStore().transport = null
+  expect(() => memory.saveMemory('project', 'note', 'draft')).toThrow('Not connected')
+  expect(() => memory.deleteMemory('project', 'note')).toThrow('Not connected')
+})
+
 it('keeps a rejected note draft open and applies a confirmed deletion to its project', async () => {
   const remove = vi.spyOn(useMemoryStore(), 'deleteMemory')
   const view = mountMemory()
@@ -343,7 +352,19 @@ it('rolls back refused hook changes without refreshing the device list', async (
   expect(read).toHaveBeenCalledTimes(2)
   expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   expect(toggle.attributes('aria-checked')).toBe('false')
-  read.mockRejectedValueOnce(new Error('[unavailable] List unavailable'))
+  const update = vi.spyOn(usePreferencesStore(), 'update').mockClear()
+  const recovery = useRecoveryStore()
+  read.mockRejectedValueOnce(new Error('offline'))
+  await toggle.trigger('click')
+  await flushPromises()
+  expect(toggle.attributes('aria-checked')).toBe('true')
+  expect(recovery.active?.title).toBe('Refresh hooks?')
+  await recovery.confirm()
+  await flushPromises()
+  expect(read).toHaveBeenCalledTimes(4)
+  expect(update).toHaveBeenCalledOnce()
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  read.mockRejectedValueOnce(new ConnectError('List unavailable', Code.PermissionDenied))
   await toggle.trigger('click')
   await flushPromises()
   expect(toggle.attributes('aria-checked')).toBe('false')

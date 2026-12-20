@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Computer from '~/components/transcript/request/Computer.vue'
 import TranscriptRequestDevice from '~/components/transcript/request/Device.vue'
@@ -114,5 +114,24 @@ it('keeps edits on replay but starts a clean review for another session with the
   await card.setProps({ item: { ...item, content: 'new' }, sessionId: 'other' })
   expect(card.get('textarea').element.value).toBe('new')
   expect(card.get('input').element.value).toBe('')
+  card.unmount()
+})
+
+it('waits for local session details before enabling device decisions', async () => {
+  const item: ComputerAccessItem = {
+    kind: 'computerAccess', state: 'pending', id: 'a', toolUseId: 't', profileName: '', reason: '', approved: [], missing: [],
+    apps: [{ id: 'notes', name: 'Notes', tier: 'read', note: '' }]
+  }
+  const respondToComputerAccess = vi.fn()
+  const global = setup({ respondToComputerAccess })
+  const meta = reactive<{ remote?: boolean }>({})
+  vi.stubGlobal('useSessionStore', () => ({ sessions: { s: { meta } } }))
+  const card = mount(Computer, { props: { item, sessionId: 's' }, global })
+  expect(card.find('button').exists()).toBe(false)
+  expect(card.get('input').element.disabled).toBe(true)
+  meta.remote = false
+  await flushPromises()
+  await card.get('button').trigger('click')
+  expect(respondToComputerAccess).toHaveBeenCalledOnce()
   card.unmount()
 })

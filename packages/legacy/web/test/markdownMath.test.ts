@@ -6,17 +6,17 @@ import { prepareMath, rehypeMath } from '~/utils/markdown'
 
 // The math the issue asks the renderer to draw, as people write it in a message.
 const EXAMPLES = [
-  '[ \\sqrt{144} + 2^5 - 3^3 = 12 + 32 - 27 = 17 ]',
-  '[ \\frac{2}{3} : \\frac{4}{9} = \\frac{2}{3} \\cdot \\frac{9}{4} = \\frac{18}{12} = \\frac{3}{2} = 1{,}5 ]',
-  '(x = 12)',
-  '[ x^2 - 5x + 6 = 0 ]',
-  '(x_1 = 2)',
-  '[ 2x^2 + 3x - 2 = 0 ]',
-  '[ D = 9 + 16 = 25,\\quad x = \\frac{-3 \\pm 5}{4} ]',
-  '(a_{10} = 3 + 9 \\cdot 4 = 39)',
-  '(S_{10} = \\frac{(3 + 39) \\cdot 10}{2} = 210)',
-  '[ c = \\sqrt{6^2 + 8^2} = \\sqrt{100} = 10 ]',
-  '(x \\in (-\\infty;, -3))'
+  '\\[ \\sqrt{144} + 2^5 - 3^3 = 12 + 32 - 27 = 17 \\]',
+  '\\[ \\frac{2}{3} : \\frac{4}{9} = \\frac{2}{3} \\cdot \\frac{9}{4} = \\frac{18}{12} = \\frac{3}{2} = 1{,}5 \\]',
+  '\\(x = 12\\)',
+  '\\[ x^2 - 5x + 6 = 0 \\]',
+  '\\(x_1 = 2\\)',
+  '\\[ 2x^2 + 3x - 2 = 0 \\]',
+  '\\[ D = 9 + 16 = 25,\\quad x = \\frac{-3 \\pm 5}{4} \\]',
+  '\\(a_{10} = 3 + 9 \\cdot 4 = 39\\)',
+  '\\(S_{10} = \\frac{(3 + 39) \\cdot 10}{2} = 210\\)',
+  '\\[ c = \\sqrt{6^2 + 8^2} = \\sqrt{100} = 10 \\]',
+  '\\(x \\in (-\\infty;, -3)\\)'
 ]
 
 const mdc = (font: MathFont) => ({
@@ -32,9 +32,9 @@ const render = async (source: string, font: MathFont = 'computer-modern') => {
 describe('math in Markdown', () => {
   it('turns the delimiters people write into dollars', () => {
     expect(prepareMath('\\(x = 12\\)')).toBe('$x = 12$')
-    expect(prepareMath('(x = 12)')).toBe('$x = 12$')
+    expect(prepareMath('(x = 12)')).toBe('(x = 12)')
     expect(prepareMath('\\[\\sqrt{144}\\]')).toContain('$$\\displaystyle \\sqrt{144}$$')
-    expect(prepareMath('[ \\sqrt{144} ]')).toContain('$$\\displaystyle  \\sqrt{144} $$')
+    expect(prepareMath('[ \\sqrt{144} ]')).toBe('[ \\sqrt{144} ]')
   })
 
   it('keeps existing math, code and ordinary prose alone', () => {
@@ -57,9 +57,30 @@ describe('math in Markdown', () => {
   })
 
   it('counts nested brackets and parentheses', () => {
-    expect(prepareMath('(x \\in (-\\infty;, -3))')).toBe('$x \\in (-\\infty;, -3)$')
+    expect(prepareMath('\\(x \\in (-\\infty;, -3)\\)')).toBe('$x \\in (-\\infty;, -3)$')
     expect(prepareMath('[ S = \\frac{(3 + 39) \\cdot 10}{2} ]')).toContain('\\frac{(3 + 39) \\cdot 10}{2}')
-    expect(prepareMath('[ a = b\nc = d ]')).toBe('$$\\displaystyle  a = b c = d $$')
+    expect(prepareMath('\\[ a = b\nc = d \\]')).toBe('$$\\displaystyle  a = b c = d $$')
+  })
+
+  it.each([
+    'Результат (status=ok, count_1 > 0) [id=42]',
+    'Путь (C:\\Users\\demo) и (foo_123)',
+    'Цены $5 и $10, затем $15–$20',
+    'Echo $HOME/$USER and $PATH',
+    'Сравнение (a < b) и (a => b)',
+    'См. [a=b](https://example.org/?a=b) и `$x$`'
+  ])('does not typeset ordinary text: %s', async (text) => {
+    const body = await render(text)
+    expect(body).not.toContain('katex')
+    expect(body).not.toContain('"tag":"math"')
+  })
+
+  it('keeps explicit math between prices and leaves code unchanged', async () => {
+    expect(prepareMath('`$5, $10`')).toBe('`$5, $10`')
+    const body = await render('$5 and $x^2$ and $10')
+    expect(body).toContain('katex')
+    expect(body).toContain('$5 and ')
+    expect(body).toContain(' and $10')
   })
 
   it('renders every example with every formula font', async () => {
@@ -72,11 +93,11 @@ describe('math in Markdown', () => {
   })
 
   it('uses KaTeX for its families and MathML for the OpenType fonts', async () => {
-    expect(await render('(x = 12)', 'computer-modern')).toContain('"className":["katex"]')
-    expect(await render('(x = 12)', 'katex-sans')).toContain('"className":["katex"]')
-    expect(await render('(x = 12)', 'katex-typewriter')).toContain('"className":["katex"]')
+    expect(await render('$x = 12$', 'computer-modern')).toContain('"className":["katex"]')
+    expect(await render('$x = 12$', 'katex-sans')).toContain('"className":["katex"]')
+    expect(await render('$x = 12$', 'katex-typewriter')).toContain('"className":["katex"]')
     for (const font of ['stix-two', 'libertinus', 'latin-modern', 'fira'] as const) {
-      const body = await render('(x = 12)', font)
+      const body = await render('$x = 12$', font)
       expect(body).toContain('"tag":"math"')
       expect(body).toContain(`"data-math-font":"${font}"`)
       expect(body).not.toContain('"className":["katex"]')

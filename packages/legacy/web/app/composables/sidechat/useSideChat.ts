@@ -1,4 +1,4 @@
-import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { quoteLine, useQuoteRequests } from '~/composables/composer/useQuoteRequests'
 import { usePanes } from '~/composables/panes/usePanes'
 import type { SessionState } from '~/lib/session/types'
@@ -54,13 +54,14 @@ export function useSideChat(session: () => SessionState) {
     if (current === ctl.value && !current.chats.length) closePane('sidechat')
   }
 
-  watch([sessionId, remote, () => connection.version], ([id, elsewhere], previous, cleanup) => {
+  onScopeDispose(() => {
+    ctl.value?.dispose()
+    ctl.value = undefined
+  })
+
+  watch([sessionId, remote, () => connection.version], ([id, elsewhere], previous) => {
     if (id !== previous[0] || elsewhere) waitingDraft.value = ''
-    cleanup(() => {
-      ctl.value = undefined
-    })
-    if (elsewhere) return
-    ctl.value = create(id)
+    ctl.value = elsewhere ? undefined : create(id)
     if (!ctl.value) return
     ctl.value.inputText = waitingDraft.value
     waitingDraft.value = ''

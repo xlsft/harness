@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import type { DesktopUpgrade } from '~~/modules/platform/desktop'
+import DesktopUpgradeRequired from './UpgradeRequired.vue'
 import { useDesktopSignIn } from '~/composables/account/useDesktopSignIn'
 
-const props = defineProps<{ error?: string }>()
+const props = defineProps<{ error?: string, incompatible?: DesktopUpgrade }>()
 const emit = defineEmits<{ signedIn: [] }>()
 
 const LINKS = [
@@ -10,11 +12,19 @@ const LINKS = [
   { label: tt('Self-host the server'), url: 'https://github.com/xlsft/harness/tree/main/deploy' }
 ]
 
-const { server, managed, state, start, cancel } = useDesktopSignIn(() => props.error, () => emit('signedIn'))
+const { server, checking, managed, state, start, cancel, upgrade, disconnected } = useDesktopSignIn(() => props.error, () => emit('signedIn'), props.incompatible)
 </script>
 
 <template>
-  <div class="flex h-svh flex-col bg-default px-5">
+  <DesktopUpgradeRequired
+    v-if="upgrade"
+    :upgrade="upgrade"
+    @disconnected="disconnected"
+  />
+  <div
+    v-else
+    class="flex h-svh flex-col bg-default px-5"
+  >
     <div class="flex flex-1 items-center justify-center">
       <div class="flex w-full max-w-[420px] flex-col gap-6">
         <div class="flex flex-col gap-4">
@@ -41,10 +51,11 @@ const { server, managed, state, start, cancel } = useDesktopSignIn(() => props.e
               type="url"
               spellcheck="false"
               autocomplete="url"
+              :disabled="checking"
               :readonly="managed"
               :aria-label="tt('Server URL')"
               placeholder="https://harness.example.com"
-              class="h-9 border border-accented bg-surface px-2.5 text-[12.5px] text-strong outline-none placeholder:text-dimmed focus:border-accent read-only:text-toned"
+              class="h-9 rounded-control border border-accented bg-surface px-2.5 text-[12.5px] text-strong outline-none placeholder:text-dimmed focus:border-accent read-only:text-toned"
             >
             <span
               v-if="managed"
@@ -53,8 +64,8 @@ const { server, managed, state, start, cancel } = useDesktopSignIn(() => props.e
           </label>
           <button
             type="submit"
-            :disabled="state.busy || !server.trim()"
-            class="h-9 bg-accent text-[12.5px] text-on-accent disabled:opacity-50"
+            :disabled="checking || state.busy || !server.trim()"
+            class="h-9 rounded-control bg-accent text-[12.5px] text-on-accent disabled:opacity-50"
           >
             {{ state.busy ? tt('Connecting…') : tt('Sign in') }}
           </button>
@@ -62,7 +73,7 @@ const { server, managed, state, start, cancel } = useDesktopSignIn(() => props.e
 
         <div
           v-else
-          class="flex flex-col gap-3 border border-accented bg-surface p-4"
+          class="flex flex-col gap-3 rounded-box border border-accented bg-surface p-4"
         >
           <span class="text-[12px] text-muted">{{ tt('Confirm this code in your browser') }}</span>
           <span class="text-center text-[24px] tracking-[0.2em] text-strong">{{ state.code.value }}</span>
@@ -77,14 +88,14 @@ const { server, managed, state, start, cancel } = useDesktopSignIn(() => props.e
           <div class="flex gap-2">
             <AppExternalLink
               as="button"
-              class="h-8 flex-1 border border-default text-[12px] text-toned hover:text-strong"
+              class="h-8 flex-1 rounded-control border border-default text-[12px] text-toned hover:text-strong"
               :href="state.code.uri"
             >
               {{ tt('Open the page again') }}
             </AppExternalLink>
             <button
               type="button"
-              class="h-8 flex-1 border border-default text-[12px] text-toned hover:text-strong"
+              class="h-8 flex-1 rounded-control border border-default text-[12px] text-toned hover:text-strong"
               @click="cancel"
             >
               {{ tt('Cancel') }}

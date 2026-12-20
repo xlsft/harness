@@ -15,17 +15,10 @@ const errors = computed(() => importErrors(props.run))
 const items = computed(() => props.statuses ? props.run.items : errors.value)
 const summary = computed<string>(() => {
   const c = importCounts(props.run)
-  if (!props.statuses) return [
-    [c.imported, 'imported'],
-    [c.exists, 'already there'],
-    [c.queued, 'waiting to upload'],
-    [c.skipped, 'skipped'],
-    [c.manual, 'to set up by hand'],
-    [c.errors, c.errors === 1 ? 'error' : 'errors']
-  ].filter(([n]) => n).map(([n, label]) => `${n} ${label}`).join(', ') || 'Nothing was imported.'
   const parts: string[] = []
   if (c.imported) parts.push(tt('{0} imported', [c.imported]))
   if (c.exists) parts.push(tt('{0} already there', [c.exists]))
+  if (!props.statuses && c.queued) parts.push(tt('{0} waiting to upload', [c.queued]))
   if (c.skipped) parts.push(tt('{0} skipped', [c.skipped]))
   if (c.manual) parts.push(tt('{0} to set up by hand', [c.manual]))
   if (c.errors) parts.push(tt('{0} failed', [c.errors]))

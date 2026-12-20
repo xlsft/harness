@@ -54,6 +54,11 @@ message ServerBranding {
   string light_long_logo = 6;
   // Shared by all variants in CSS pixels. Zero uses the default (16 px).
   uint32 logo_height = 7;
+  // Defaults for users without a personal selection in the corresponding mode.
+  string light_theme = 8;
+  string dark_theme = 9;
+  // Harness JSON theme files, normalized before publication.
+  repeated string custom_themes = 10;
 }
 
 message GetMyAccessRequest {}
@@ -73,14 +78,14 @@ message Group {
   // "local", "scim", "sso" or "ldap".
   string source = 3;
   repeated string member_ids = 4;
-  // Where the group is used: whether it has a spend limit, the projects shared with it and the team hosts it owns.
+  // Where the group is used: whether it has a spend limit, the projects shared with it.
   GroupUsage usage = 5;
 }
 
 message GroupUsage {
   bool has_quota = 1;
   repeated GroupUsageItem projects = 2;
-  repeated GroupUsageItem hosts = 3;
+  repeated GroupUsageItem hosts = 3 [deprecated = true];
 }
 
 message GroupUsageItem {

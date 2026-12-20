@@ -29,8 +29,8 @@ export function useSessionDetails(session: () => SessionState) {
   const switches = computed(() => {
     const { relayAvailable, remote, relayReason, deviceName, relayEnabled, pullRequest } = meta.value
     const reason = remote
-      ? tt('Switched on {0}', [deviceName || 'its own machine'])
-      : relayReason || 'Remote control is not available'
+      ? tt('Switched on {0}', [deviceName || tt('the session host')])
+      : relayReason || tt('Remote control is not available')
     return [
       {
         key: 'relay', icon: 'relay', label: tt('Remote control'), value: relayEnabled,

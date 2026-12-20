@@ -22,8 +22,6 @@ export interface GroupUsage {
   has_quota: boolean;
   /** Global projects shared with the group; personal ones stay their owners' business. */
   projects: { id: string; name: string }[];
-  /** Team hosts of the group. */
-  hosts: { id: string; name: string }[];
 }
 
 const g = schema.directoryGroup;
@@ -49,7 +47,7 @@ export async function listGroups(opts: { usage?: boolean } = {}): Promise<GroupV
   const ids = groups.map((x) => x.id);
   const db = getDb();
   const { getQuotaConfig } = await import("./quotas.ts");
-  const [quotas, projects, hosts] = await Promise.all([
+  const [quotas, projects] = await Promise.all([
     getQuotaConfig(),
     db
       .select({ groupId: schema.projectShare.subjectId, id: schema.project.id, name: schema.project.name })
@@ -57,11 +55,6 @@ export async function listGroups(opts: { usage?: boolean } = {}): Promise<GroupV
       .innerJoin(schema.project, eq(schema.project.id, schema.projectShare.projectId))
       .where(and(eq(schema.projectShare.subject, "group"), inArray(schema.projectShare.subjectId, ids), eq(schema.project.scope, "global")))
       .orderBy(asc(schema.project.name)),
-    db
-      .select({ groupId: schema.agentHost.groupId, id: schema.agentHost.id, name: schema.agentHost.name })
-      .from(schema.agentHost)
-      .where(and(eq(schema.agentHost.scope, "team"), inArray(schema.agentHost.groupId, ids)))
-      .orderBy(asc(schema.agentHost.name)),
   ]);
   return groups.map((x) => {
     const q = quotas.groups?.[x.id];
@@ -70,7 +63,6 @@ export async function listGroups(opts: { usage?: boolean } = {}): Promise<GroupV
       usage: {
         has_quota: !!q && Object.keys(q).length > 0,
         projects: projects.filter((p) => p.groupId === x.id).map(({ id, name }) => ({ id, name: name ?? id })),
-        hosts: hosts.filter((h) => h.groupId === x.id).map(({ id, name }) => ({ id, name })),
       },
     };
   });

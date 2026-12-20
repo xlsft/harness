@@ -5,7 +5,7 @@ import { openExternal } from '~~/modules/platform/desktop'
 import { errorText } from '~/lib/library/types'
 import { useAppearance } from '~/composables/settings/useAppearance'
 import { resolveArtifactThemeUrl } from '~/lib/library/artifactTheme'
-import { httpLink } from '~/composables/session/useSessionLinks'
+import { httpLink } from '~/lib/http'
 
 /** @returns Browser availability and a server-authorized launch action for the current account. */
 export function useArtifactOpen() {
@@ -47,7 +47,7 @@ export function useArtifactOpen() {
           url = await launch()
         }
       }
-      if (current()) await openExternal(url)
+      if (current()) await openExternal(resolveArtifactThemeUrl(url, theme.value))
     } catch (cause) {
       if (current()) toast.add({ title: errorText(cause), color: 'error' })
     }

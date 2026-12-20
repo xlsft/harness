@@ -1,18 +1,27 @@
 <script setup lang="ts">
-const props = defineProps<{ target: string, icon?: boolean, external?: boolean, action: string, warning: string, remove: () => Promise<boolean> }>()
+import { watch } from 'vue'
+
+const props = defineProps<{ target: string, disabled?: boolean, label?: string, icon?: boolean, external?: boolean, action: string, warning: string, remove: () => Promise<boolean> }>()
 const open = defineModel<boolean>('open', { default: false })
 const pending = ref(false)
 const confirmation = ref<string>()
+watch(() => props.target, () => {
+  confirmation.value = undefined
+})
 function cancel() {
   if (pending.value) return
   confirmation.value = undefined
   open.value = false
 }
 async function confirmRemoval() {
-  if (pending.value || confirmation.value !== props.target) return
+  if (props.disabled || !props.target || pending.value || confirmation.value !== props.target) return
   pending.value = true
-  const removed = await props.remove()
-  pending.value = false
+  let removed = false
+  try {
+    removed = await props.remove()
+  } finally {
+    pending.value = false
+  }
   if (removed) cancel()
 }
 </script>
@@ -22,12 +31,15 @@ async function confirmRemoval() {
     v-if="icon"
     icon="trash"
     :label="action"
+    :disabled="disabled || pending"
     :size="30"
     class="hover:text-bad!"
     @click="open = true"
   />
   <UiButton
     v-else-if="!external"
+    :aria-label="label"
+    :disabled="disabled || pending"
     variant="ghost"
     size="md"
     tone="danger"
@@ -84,7 +96,7 @@ async function confirmRemoval() {
       <UiButton
         size="md"
         tone="danger"
-        :disabled="pending || confirmation !== target"
+        :disabled="disabled || !target || pending || confirmation !== target"
         @click="confirmRemoval"
       >
         {{ tt('Confirm') }}

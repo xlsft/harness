@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { resolveTileName } from '~/lib/extensions/view'
+import { ExtensionKind } from '~/lib/extensions/types'
 import type { DetailTarget, DiscoverItem, ExtensionConnector, ExtensionPluginGroupVM, ExtensionSkillGroup, ExtensionType } from '~/lib/extensions/types'
 
 const props = defineProps<{
+  serverItems?: DiscoverItem[]
   selected: ExtensionType | 'all' | 'added'
   skills: ExtensionSkillGroup[]
   plugins: ExtensionPluginGroupVM[]
@@ -21,7 +23,7 @@ const limit = ref<number>(pageSize)
 watch([() => props.query, () => props.selected, () => props.hideInstalled, () => props.sort], () => {
   limit.value = pageSize
 })
-const nextPage = computed(() => store.listings.connectors?.sections.find(section => section.nextCursor))
+const nextPage = computed(() => props.serverItems ? undefined : store.listings.connectors?.sections.find(section => section.nextCursor))
 const state = reactive({ loading: false, failed: false })
 watch(nextPage, () => {
   state.loading = false
@@ -68,6 +70,15 @@ function resolveInstalls(target: Tile) {
 }
 
 const rows = computed<Tile[]>(() => {
+  if (props.serverItems) {
+    const kind = { connectors: ExtensionKind.CONNECTOR, skills: ExtensionKind.SKILL, plugins: ExtensionKind.PLUGIN }
+    const query = props.query.trim().toLowerCase()
+    const matches = props.serverItems.filter(item => !(props.hideInstalled && item.installed) && (props.selected === 'all' || (props.selected === 'added' ? item.installed : item.kind === kind[props.selected]))
+      && [item.name, item.description, item.publisher].join(' ').toLowerCase().includes(query))
+      .map(item => ({ kind: 'discover', item } as const))
+    if (props.sort === 'name') matches.sort((a, b) => a.item.name.localeCompare(b.item.name))
+    return matches
+  }
   const installed = {
     connectors: props.connectors.map(row => ({ kind: 'connector', row } as const)),
     skills: props.skills.flatMap(group => group.skills.map(row => ({ kind: 'skill', row } as const))),
@@ -120,7 +131,7 @@ const rows = computed<Tile[]>(() => {
       </UiButton>
     </div>
     <div
-      v-if="selected === 'added'"
+      v-if="!serverItems && selected === 'added'"
       class="flex flex-wrap items-center gap-2 text-xs text-muted"
     >
       {{ tt('Manage by type') }}
@@ -143,6 +154,7 @@ const rows = computed<Tile[]>(() => {
         v-for="target in rows.slice(0, limit)"
         :key="resolveKey(target)"
         :target="target"
+        :server-only="!!serverItems"
         @open="emit('open', target)"
         @add="emit('add', $event)"
       />

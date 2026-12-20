@@ -27,7 +27,7 @@ defineProps<{
         <slot />
         <UiButton
           size="md"
-          :disabled="actions.testing"
+          :disabled="actions.testDisabled"
           @click="actions.check"
         >
           {{ actions.testing ? tt('Testing…') : tt('Test connection') }}

@@ -86,10 +86,11 @@ describe('issues', () => {
     const { board } = await api.getBoard('brd_flow')
     const init = stagesToInit(board.stages)
     expect(init[0]!.inputs![0]!.query).toBe('Stage: Backlog')
+    await expect(api.updateBoard(board.id, 'New', init.slice(1))).rejects.toThrow('Move all issues')
+    await api.moveCard('crd_1', { stageId: 'stg_progress' })
     const up = await api.updateBoard(board.id, 'New', [init[1]!, init[2]!, { name: 'Extra' }])
     expect(up.stages.map(s => s.name)).toEqual(['In progress', 'Done', 'Extra'])
     expect(up.stages[0]!.id).toBe('stg_progress')
-    // A stage that went took its cards to the first one.
     expect((await api.getBoard(board.id)).cards.every(c => up.stages.some(s => s.id === c.stageId))).toBe(true)
   })
 

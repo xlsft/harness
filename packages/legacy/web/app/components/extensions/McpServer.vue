@@ -40,7 +40,7 @@ const RULES: { value: string, label: string }[] = [
           <span
             v-else-if="inspection?.connected"
             class="text-[11px] text-muted"
-          >{{ tt('{0} tool{1}', [toolCount, toolCount === 1 ? '' : 's']) }}</span>
+          >{{ toolCount === 1 ? tt('1 tool') : tt('{0} tools', [toolCount]) }}</span>
           <span
             v-else-if="failed"
             class="text-[11px] text-bad"
@@ -225,15 +225,15 @@ const RULES: { value: string, label: string }[] = [
         >
           {{ tt('Stop allowing') }}
         </UiButton>
-        <UiButton
+        <SettingsProviderRemove
           v-if="entry.canRemove"
-          size="sm"
-          tone="danger"
+          :key="server.id"
           :disabled="busy"
-          @click="actions.remove"
-        >
-          {{ tt('Remove') }}
-        </UiButton>
+          :target="server.name"
+          :action="tt('Remove')"
+          :warning="tt('Remove the connector {0}?', [server.name])"
+          :remove="actions.remove"
+        />
       </div>
     </div>
   </div>

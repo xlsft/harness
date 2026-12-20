@@ -60,38 +60,47 @@ function setMyClassifier(v: string) {
       :title="tt('Model as classifier')"
       @close="open = false"
     >
-      <div class="set-list">
-        <div class="set-tile flex min-w-0 flex-col gap-2 p-4">
-          <h3 class="text-[13px] font-semibold text-strong">
-            {{ tt('My classifier') }}
-          </h3>
-          <p class="set-desc">
-            {{ tt('Choose who reviews actions in Auto mode before the fallback model steps in.') }}
-          </p>
-          <UiSelect
-            :model-value="myClassifier"
-            :aria-label="tt('My classifier')"
-            :options="classifierOptions"
-            @update:model-value="setMyClassifier"
-          />
-        </div>
-        <div class="set-tile flex min-w-0 flex-col gap-2 p-4">
-          <h3 class="text-[13px] font-semibold text-strong">
-            {{ tt('My fallback model') }}
-          </h3>
-          <p class="set-desc">
-            {{ tt('Reviews actions when the classifier is off or unsure. Server default is {0}.', [modelLabel(defaultModel)]) }}
-          </p>
-          <SettingsModelsPicker
-            :providers="providers"
-            :model-value="my.mine.llmModel"
-            :label="tt('My classifier model')"
-            :fallback="tt('Server default')"
-            @update:model-value="state.setMine({ llmModel: $event })"
-          />
+      <SettingsScope
+        v-slot="{ server }"
+        :editable="canManageGlobal && !!state.settings"
+        :label="tt('Model as classifier')"
+      >
+        <div
+          v-if="!server"
+          class="set-list"
+        >
+          <div class="set-tile flex min-w-0 flex-col gap-2 p-4">
+            <h3 class="text-[13px] font-semibold text-strong">
+              {{ tt('My classifier') }}
+            </h3>
+            <p class="set-desc">
+              {{ tt('Choose who reviews actions in Auto mode before the fallback model steps in.') }}
+            </p>
+            <UiSelect
+              :model-value="myClassifier"
+              :aria-label="tt('My classifier')"
+              :options="classifierOptions"
+              @update:model-value="setMyClassifier"
+            />
+          </div>
+          <div class="set-tile flex min-w-0 flex-col gap-2 p-4">
+            <h3 class="text-[13px] font-semibold text-strong">
+              {{ tt('My fallback model') }}
+            </h3>
+            <p class="set-desc">
+              {{ tt('Reviews actions when the classifier is off or unsure. Server default is {0}.', [modelLabel(defaultModel)]) }}
+            </p>
+            <SettingsModelsPicker
+              :providers="providers"
+              :model-value="my.mine.llmModel"
+              :label="tt('My classifier model')"
+              :fallback="tt('Server default')"
+              @update:model-value="state.setMine({ llmModel: $event })"
+            />
+          </div>
         </div>
         <div
-          v-if="canManageGlobal && state.settings"
+          v-else-if="state.settings"
           class="set-tile flex min-w-0 flex-col gap-2 p-4"
         >
           <h3 class="text-[13px] font-semibold text-strong">
@@ -108,7 +117,7 @@ function setMyClassifier(v: string) {
             @update:model-value="state.setDefaultModel"
           />
         </div>
-      </div>
+      </SettingsScope>
     </SettingsAddDialog>
   </div>
 </template>

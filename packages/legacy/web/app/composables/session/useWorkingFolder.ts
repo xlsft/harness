@@ -1,4 +1,5 @@
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
+import { isBusyStatus } from '~/lib/session/turnState'
 import { errorText } from '~/lib/error'
 import type { SessionMeta } from '~/lib/session/types'
 import { useConnectionStore } from '~/stores/connection.store'
@@ -13,18 +14,19 @@ type Action = 'change' | 'add'
  * @param meta Current session identity and working directory.
  * @returns Folder commands, pending state and visibility of the in-app browser.
  */
-export function useWorkingFolder(meta: () => Pick<SessionMeta, 'id' | 'cwd' | 'remote'>) {
+export function useWorkingFolder(meta: () => Pick<SessionMeta, 'id' | 'cwd' | 'remote' | 'status'>) {
   const environment = useEnvironmentStore()
   const connection = useConnectionStore()
   const toast = useToast()
   const request = shallowRef<{ id: string, action: Action, phase: 'native' | 'browse' | 'saving' }>()
 
+  const busy = computed(() => isBusyStatus(meta().status))
   const methods = {
     cancel() {
       request.value = undefined
     },
     async pick(action: Action, path?: string) {
-      if (request.value || !connection.version || meta().remote) return
+      if (request.value || !connection.version || meta().remote || (action === 'change' && busy.value)) return
       const intent = { id: meta().id, action }
       if (path) return methods.save(intent, path)
       if (!isDesktop()) {
@@ -92,5 +94,9 @@ export function useWorkingFolder(meta: () => Pick<SessionMeta, 'id' | 'cwd' | 'r
   }, { flush: 'sync' })
   onScopeDispose(methods.cancel)
 
-  return { browsing, pending, pick: methods.pick, choose: methods.choose }
+  watch(busy, (working) => {
+    if (working && request.value?.action === 'change' && request.value.phase !== 'saving') methods.cancel()
+  }, { flush: 'sync' })
+  const changeDisabled = computed(() => pending.value || busy.value)
+  return { browsing, pending, changeDisabled, pick: methods.pick, choose: methods.choose }
 }

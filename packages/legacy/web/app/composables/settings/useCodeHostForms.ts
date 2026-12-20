@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { tt } from '~~/modules/locales/runtime'
 import { create } from '@bufbuild/protobuf'
 import { ProviderType, PutConnectionRequestSchema, GetGitHubAppManifestRequestSchema, type GetGitHubAppManifestRequest, type PutConnectionRequest } from '~/gen/harness/vcs/v1/vcs_pb'
@@ -19,6 +19,19 @@ export function useCodeHostForms(directory: ReturnType<typeof useConnectionDirec
   const open = ref<Partial<Record<'github' | 'gitlab', boolean>>>({})
   const gitlab = ref<PutConnectionRequest>(createGitLabDraft('https://gitlab.com'))
   const github = ref<GetGitHubAppManifestRequest>(create(GetGitHubAppManifestRequestSchema, { baseUrl: 'https://github.com' }))
+  watch(() => open.value.gitlab, (active) => {
+    if (active) return
+    gitlab.value.clientSecret = undefined
+    gitlab.value.accessToken = undefined
+    gitlab.value.webhookSecret = undefined
+  }, { flush: 'sync' })
+
+  function resetForms() {
+    open.value = {}
+    gitlab.value = createGitLabDraft('https://gitlab.com')
+    github.value = create(GetGitHubAppManifestRequestSchema, { baseUrl: 'https://github.com' })
+  }
+
   const methods = {
     async registerGitHubApp() {
       const submitted = { ...github.value }
@@ -26,8 +39,8 @@ export function useCodeHostForms(directory: ReturnType<typeof useConnectionDirec
       const { appName, organization, baseUrl } = github.value
       if (appName === submitted.appName && organization === submitted.organization && baseUrl === submitted.baseUrl) open.value.github = undefined
     },
-    saveGitLab() {
-      return directory.change('global', async (signal) => {
+    async saveGitLab() {
+      await directory.change('global', async (signal) => {
         const optional = (value?: string) => value?.trim() || undefined
         const draft = { ...gitlab.value }
         const { connection } = await vcs.putConnection({
@@ -80,5 +93,5 @@ export function useCodeHostForms(directory: ReturnType<typeof useConnectionDirec
     }
   ])
 
-  return { presets, open, gitlab, github }
+  return { presets, open, gitlab, github, resetForms }
 }

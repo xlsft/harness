@@ -4,7 +4,7 @@ import { useAccountSwitcher } from '~/composables/account/useAccountSession'
 
 const open = ref(false)
 const server = ref<string>()
-const { desktop, host, choices, managed, state: switching, switchTo, openServer } = useAccountSwitcher(open)
+const { desktop, host, canOpen, choices, managed, state: switching, switchTo, openServer } = useAccountSwitcher(open)
 
 watch(open, () => {
   server.value = undefined
@@ -30,7 +30,7 @@ watch(open, () => {
       {{ host || tt('Server') }}
     </div>
     <UiMenuItem
-      v-if="host"
+      v-if="canOpen"
       icon="arrow-up-right"
       @click="openServer"
     >
@@ -53,12 +53,22 @@ watch(open, () => {
           @click="switchTo(a.server)"
         >
           <UiAvatar
-            :name="a.name || a.email"
+            :name="a.alias || a.name || a.email"
             :seed="a.email"
           />
           <span class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate text-strong">{{ a.name || a.email }}</span>
-            <span class="truncate text-[11px] text-muted">{{ a.name ? `${a.email} · ${a.host}` : a.host }}</span>
+            <span
+              class="truncate text-strong"
+              :title="a.alias || a.name || a.email"
+            >{{ a.alias || a.name || a.email }}</span>
+            <span
+              v-if="a.alias"
+              class="truncate text-xs text-muted"
+            >{{ a.email }}</span>
+            <span
+              v-else
+              class="truncate text-xs text-muted"
+            >{{ a.name ? `${a.email} · ${a.host}` : a.host }}</span>
           </span>
           <UiIcon
             v-if="a.current"

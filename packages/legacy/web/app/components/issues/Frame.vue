@@ -11,7 +11,6 @@ import {
   outputNote,
   priorityLabel,
   PRIORITIES,
-  ProjectLevel,
   ProjectScope,
   type Card
 } from '~/lib/issues/types'
@@ -26,10 +25,27 @@ const state = ref<{
 const route = useRoute()
 const { projects, boards, board, cards, list, views } = storeToRefs(issues)
 const {
-  projectId, boardId, project, loaded, loadingBoards, error, shared, syncing,
+  projectId, boardId, project, loaded, loadingBoards, error, shared, canManage, syncing,
   loadProjects, selectProject, selectBoard, drafts, commands,
-  mode, fields, applyView, removeView, removing
+  mode, fields, applyView, removeView, confirmingView, removing
 } = useIssueWorkspace()
+
+const extraFilters = computed(() => {
+  const { labels, priorities, assignees, extra } = fields.value
+  const items: { label: string, remove: () => void }[] = [
+    ...labels.map((label, index) => ({ label, remove: () => labels.splice(index, 1) })),
+    ...priorities.map((value, index) => ({ label: priorityLabel(value), remove: () => priorities.splice(index, 1) })),
+    ...assignees.map((id, index) => ({ label: '@' + id, remove: () => assignees.splice(index, 1) }))
+  ]
+  const names = { boardId: tt('Board'), stageId: tt('Stage'), sessionId: tt('Session'), dueBefore: tt('Due before'), unassigned: tt('Unassigned'), blocked: tt('Blocked') }
+  for (const key of Object.keys(names) as (keyof typeof names)[]) {
+    const value = extra[key]
+    if (value) items.push({ label: value === true ? names[key] : names[key] + ' · ' + value, remove: () => {
+      fields.value.extra = Object.fromEntries(Object.entries(extra).filter(([name]) => name !== key))
+    } })
+  }
+  return items
+})
 
 function openCreatedProject(id: string) {
   projectId.value = id
@@ -48,7 +64,6 @@ watch(() => issues.connection, () => {
   state.value.editing = undefined
 })
 
-const canManage = computed(() => project.value?.level === ProjectLevel.MANAGE)
 const columns = computed(() => {
   const current = board.value
   if (!current) return []
@@ -295,6 +310,21 @@ await loadProjects()
         </form>
       </div>
       <div
+        v-if="mode === 'list' && extraFilters.length"
+        class="flex flex-wrap gap-2 text-[12px]"
+      >
+        <button
+          v-for="(item, index) in extraFilters"
+          :key="index"
+          type="button"
+          class="border border-line px-2"
+          :aria-label="tt('Remove {0}', [item.label])"
+          @click="item.remove()"
+        >
+          {{ item.label }} ×
+        </button>
+      </div>
+      <div
         v-if="mode === 'list' && views.length"
         class="flex flex-wrap items-center gap-1.5"
       >
@@ -309,12 +339,27 @@ await loadProjects()
             @click="applyView(v)"
           >{{ v.name }}</button>
           <button
+            v-if="confirmingView !== v.id"
             type="button"
             class="text-muted hover:text-strong"
             :aria-label="tt('Remove {0}', [v.name])"
             :disabled="removing.has(v.id)"
-            @click="removeView(v)"
+            @click="confirmingView = v.id"
           >×</button>
+          <template v-else>
+            <button
+              type="button"
+              class="text-bad"
+              :aria-label="tt('Confirm delete')"
+              :disabled="removing.has(v.id)"
+              @click="removeView(v)"
+            >{{ tt('Confirm delete') }}</button>
+            <button
+              type="button"
+              :disabled="removing.has(v.id)"
+              @click="confirmingView = ''"
+            >{{ tt('Cancel') }}</button>
+          </template>
         </span>
       </div>
 
@@ -355,7 +400,7 @@ await loadProjects()
             class="truncate text-[11px]"
             :class="i.lastError ? 'text-bad' : 'text-muted'"
             :title="i.lastError || i.query"
-          >{{ i.lastError ? tt('Input failing: {0}', [i.lastError]) : tt('From {0}', [i.query]) }}</span>
+          >{{ i.lastError ? tt('Input failing: {0}', [i.lastError]) : tt('Source: {0}', [i.query]) }}</span>
           <span
             v-for="o in s.outputs"
             :key="o.id"

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/auth/v1/managed_policy.proto.
  */
 export const file_harness_auth_v1_managed_policy: GenFile = /*@__PURE__*/
-  fileDesc("CiRoYXJuZXNzL2F1dGgvdjEvbWFuYWdlZF9wb2xpY3kucHJvdG8SD2hhcm5lc3MuYXV0aC52MSK8CQoNTWFuYWdlZFBvbGljeRITCgthbGxvd19ydWxlcxgBIAMoCRIRCglhc2tfcnVsZXMYAiADKAkSEgoKZGVueV9ydWxlcxgDIAMoCRIaChJtYW5hZ2VkX3J1bGVzX29ubHkYBCABKAgSGAoQc2FuZGJveF9yZXF1aXJlZBgFIAEoCBIfChdzYW5kYm94X291dHNpZGVfcmVmdXNlZBgGIAEoCBIaChJyZXN0cmljdF9wcm92aWRlcnMYByABKAgSGQoRYWxsb3dlZF9wcm92aWRlcnMYCCADKAkSIwobcGVyc29uYWxfcHJvdmlkZXJzX2Rpc2FibGVkGAkgASgIEhwKFHJlc3RyaWN0X21jcF9zZXJ2ZXJzGAogASgIEhsKE2FsbG93ZWRfbWNwX3NlcnZlcnMYCyADKAkSHwoXcmVzdHJpY3RfcGx1Z2luX3NvdXJjZXMYDCABKAgSHgoWYWxsb3dlZF9wbHVnaW5fc291cmNlcxgNIAMoCRIeChZibG9ja2VkX3BsdWdpbl9zb3VyY2VzGA4gAygJEiAKGGRpc3RyaWJ1dGVkX21hcmtldHBsYWNlcxgPIAMoCRIbChNkaXN0cmlidXRlZF9wbHVnaW5zGBAgAygJEhcKD2Jsb2NrZWRfcGx1Z2lucxgRIAMoCRIXCg9yZXN0cmljdF9za2lsbHMYEiABKAgSFgoOYWxsb3dlZF9za2lsbHMYEyADKAkSFgoOYmxvY2tlZF9za2lsbHMYFCADKAkSJgoeZXh0ZXJuYWxfc2tpbGxfc2VhcmNoX2Rpc2FibGVkGBUgASgIEiAKF3BlcnNvbmFsX2hvc3RzX2Rpc2FibGVkGOYBIAEoCBIhChNkZWZlcl9idWlsdGluX3Rvb2xzGKQDIAEoCEgAiAEBEhsKEnBsdWdpbl91aV9kaXNhYmxlZBiQAyABKAgSIwoacGx1Z2luX3VpX25ldHdvcmtfZGlzYWJsZWQYkQMgASgIEhsKEmNoYXRfYXBwc19kaXNhYmxlZBiYAiABKAgSHwoWcmVtb3RlX3N0YXJ0c19kaXNhYmxlZBiZAiABKAgSJAobcGVyc29uYWxfY2hhdF9ib3RzX2Rpc2FibGVkGPwCIAEoCBIVCgxtYXhfYXR0ZW1wdHMY6AIgASgFEh4KFW1heF9wYXJhbGxlbF9hdHRlbXB0cxjpAiABKAUSGwoSYXR0ZW1wdF9idWRnZXRfdXNkGOoCIAEoARIXCg5jbG91ZF9kaXNhYmxlZBjCAyABKAgSKQogY2xvdWRfYnlwYXNzX3Blcm1pc3Npb25zX2FsbG93ZWQYwwMgASgIEhsKEmNsb3VkX2VncmVzc19hbGxvdxjEAyADKAkSJAobY2xvdWRfbWF4X3Nlc3Npb25zX3Blcl91c2VyGMUDIAEoBRIlChxjbG91ZF9tYXhfc2Vzc2lvbnNfcGVyX2dyb3VwGMYDIAEoBRIbChJtaW5fY2xpZW50X3ZlcnNpb24YjgIgASgJEhsKEm1heF9jbGllbnRfdmVyc2lvbhiPAiABKAkSGAoPcmVsZWFzZV9jaGFubmVsGJACIAEoCUIWChRfZGVmZXJfYnVpbHRpbl90b29scyIZChdHZXRNYW5hZ2VkUG9saWN5UmVxdWVzdCLEAQoYR2V0TWFuYWdlZFBvbGljeVJlc3BvbnNlEi4KBnBvbGljeRgBIAEoCzIeLmhhcm5lc3MuYXV0aC52MS5NYW5hZ2VkUG9saWN5EhIKCnVwZGF0ZWRfYXQYAiABKAkSMAoJcHJvdmlkZXJzGAMgAygLMh0uaGFybmVzcy5hdXRoLnYxLlBvbGljeUNob2ljZRIyCgttY3Bfc2VydmVycxgEIAMoCzIdLmhhcm5lc3MuYXV0aC52MS5Qb2xpY3lDaG9pY2UiKQoMUG9saWN5Q2hvaWNlEgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJIkkKF1NldE1hbmFnZWRQb2xpY3lSZXF1ZXN0Ei4KBnBvbGljeRgBIAEoCzIeLmhhcm5lc3MuYXV0aC52MS5NYW5hZ2VkUG9saWN5Il4KGFNldE1hbmFnZWRQb2xpY3lSZXNwb25zZRIuCgZwb2xpY3kYASABKAsyHi5oYXJuZXNzLmF1dGgudjEuTWFuYWdlZFBvbGljeRISCgp1cGRhdGVkX2F0GAIgASgJMuEBCg1Qb2xpY3lTZXJ2aWNlEmcKEEdldE1hbmFnZWRQb2xpY3kSKC5oYXJuZXNzLmF1dGgudjEuR2V0TWFuYWdlZFBvbGljeVJlcXVlc3QaKS5oYXJuZXNzLmF1dGgudjEuR2V0TWFuYWdlZFBvbGljeVJlc3BvbnNlEmcKEFNldE1hbmFnZWRQb2xpY3kSKC5oYXJuZXNzLmF1dGgudjEuU2V0TWFuYWdlZFBvbGljeVJlcXVlc3QaKS5oYXJuZXNzLmF1dGgudjEuU2V0TWFuYWdlZFBvbGljeVJlc3BvbnNlQswBChNjb20uaGFybmVzcy5hdXRoLnYxQhJNYW5hZ2VkUG9saWN5UHJvdG9QAVpDZ2l0aHViLmNvbS94bHNmdC9oYXJuZXNzL3BhY2thZ2VzL2NsaWVudC9nZW4vaGFybmVzcy9hdXRoL3YxO2F1dGh2MaICA0hBWKoCD0hhcm5lc3MuQXV0aC5WMcoCD0hhcm5lc3NcQXV0aFxWMeICG0hhcm5lc3NcQXV0aFxWMVxHUEJNZXRhZGF0YeoCEUhhcm5lc3M6OkF1dGg6OlYxYgZwcm90bzM");
+  fileDesc("CiRoYXJuZXNzL2F1dGgvdjEvbWFuYWdlZF9wb2xpY3kucHJvdG8SD2hhcm5lc3MuYXV0aC52MSLgCQoNTWFuYWdlZFBvbGljeRITCgthbGxvd19ydWxlcxgBIAMoCRIRCglhc2tfcnVsZXMYAiADKAkSEgoKZGVueV9ydWxlcxgDIAMoCRIaChJtYW5hZ2VkX3J1bGVzX29ubHkYBCABKAgSGAoQc2FuZGJveF9yZXF1aXJlZBgFIAEoCBIfChdzYW5kYm94X291dHNpZGVfcmVmdXNlZBgGIAEoCBIaChJyZXN0cmljdF9wcm92aWRlcnMYByABKAgSGQoRYWxsb3dlZF9wcm92aWRlcnMYCCADKAkSIwobcGVyc29uYWxfcHJvdmlkZXJzX2Rpc2FibGVkGAkgASgIEhwKFHJlc3RyaWN0X21jcF9zZXJ2ZXJzGAogASgIEhsKE2FsbG93ZWRfbWNwX3NlcnZlcnMYCyADKAkSHwoXcmVzdHJpY3RfcGx1Z2luX3NvdXJjZXMYDCABKAgSHgoWYWxsb3dlZF9wbHVnaW5fc291cmNlcxgNIAMoCRIeChZibG9ja2VkX3BsdWdpbl9zb3VyY2VzGA4gAygJEiAKGGRpc3RyaWJ1dGVkX21hcmtldHBsYWNlcxgPIAMoCRIbChNkaXN0cmlidXRlZF9wbHVnaW5zGBAgAygJEhcKD2Jsb2NrZWRfcGx1Z2lucxgRIAMoCRIXCg9yZXN0cmljdF9za2lsbHMYEiABKAgSFgoOYWxsb3dlZF9za2lsbHMYEyADKAkSFgoOYmxvY2tlZF9za2lsbHMYFCADKAkSJgoeZXh0ZXJuYWxfc2tpbGxfc2VhcmNoX2Rpc2FibGVkGBUgASgIEiQKF3BlcnNvbmFsX2hvc3RzX2Rpc2FibGVkGOYBIAEoCEICGAESIQoTZGVmZXJfYnVpbHRpbl90b29scxikAyABKAhIAIgBARIbChJwbHVnaW5fdWlfZGlzYWJsZWQYkAMgASgIEiMKGnBsdWdpbl91aV9uZXR3b3JrX2Rpc2FibGVkGJEDIAEoCBIfChJjaGF0X2FwcHNfZGlzYWJsZWQYmAIgASgIQgIYARIjChZyZW1vdGVfc3RhcnRzX2Rpc2FibGVkGJkCIAEoCEICGAESKAobcGVyc29uYWxfY2hhdF9ib3RzX2Rpc2FibGVkGPwCIAEoCEICGAESFQoMbWF4X2F0dGVtcHRzGOgCIAEoBRIeChVtYXhfcGFyYWxsZWxfYXR0ZW1wdHMY6QIgASgFEhsKEmF0dGVtcHRfYnVkZ2V0X3VzZBjqAiABKAESGwoOY2xvdWRfZGlzYWJsZWQYwgMgASgIQgIYARItCiBjbG91ZF9ieXBhc3NfcGVybWlzc2lvbnNfYWxsb3dlZBjDAyABKAhCAhgBEh8KEmNsb3VkX2VncmVzc19hbGxvdxjEAyADKAlCAhgBEigKG2Nsb3VkX21heF9zZXNzaW9uc19wZXJfdXNlchjFAyABKAVCAhgBEikKHGNsb3VkX21heF9zZXNzaW9uc19wZXJfZ3JvdXAYxgMgASgFQgIYARIbChJtaW5fY2xpZW50X3ZlcnNpb24YjgIgASgJEhsKEm1heF9jbGllbnRfdmVyc2lvbhiPAiABKAkSGAoPcmVsZWFzZV9jaGFubmVsGJACIAEoCUIWChRfZGVmZXJfYnVpbHRpbl90b29scyIZChdHZXRNYW5hZ2VkUG9saWN5UmVxdWVzdCLEAQoYR2V0TWFuYWdlZFBvbGljeVJlc3BvbnNlEi4KBnBvbGljeRgBIAEoCzIeLmhhcm5lc3MuYXV0aC52MS5NYW5hZ2VkUG9saWN5EhIKCnVwZGF0ZWRfYXQYAiABKAkSMAoJcHJvdmlkZXJzGAMgAygLMh0uaGFybmVzcy5hdXRoLnYxLlBvbGljeUNob2ljZRIyCgttY3Bfc2VydmVycxgEIAMoCzIdLmhhcm5lc3MuYXV0aC52MS5Qb2xpY3lDaG9pY2UiKQoMUG9saWN5Q2hvaWNlEgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJIkkKF1NldE1hbmFnZWRQb2xpY3lSZXF1ZXN0Ei4KBnBvbGljeRgBIAEoCzIeLmhhcm5lc3MuYXV0aC52MS5NYW5hZ2VkUG9saWN5Il4KGFNldE1hbmFnZWRQb2xpY3lSZXNwb25zZRIuCgZwb2xpY3kYASABKAsyHi5oYXJuZXNzLmF1dGgudjEuTWFuYWdlZFBvbGljeRISCgp1cGRhdGVkX2F0GAIgASgJMuEBCg1Qb2xpY3lTZXJ2aWNlEmcKEEdldE1hbmFnZWRQb2xpY3kSKC5oYXJuZXNzLmF1dGgudjEuR2V0TWFuYWdlZFBvbGljeVJlcXVlc3QaKS5oYXJuZXNzLmF1dGgudjEuR2V0TWFuYWdlZFBvbGljeVJlc3BvbnNlEmcKEFNldE1hbmFnZWRQb2xpY3kSKC5oYXJuZXNzLmF1dGgudjEuU2V0TWFuYWdlZFBvbGljeVJlcXVlc3QaKS5oYXJuZXNzLmF1dGgudjEuU2V0TWFuYWdlZFBvbGljeVJlc3BvbnNlQswBChNjb20uaGFybmVzcy5hdXRoLnYxQhJNYW5hZ2VkUG9saWN5UHJvdG9QAVpDZ2l0aHViLmNvbS94bHNmdC9oYXJuZXNzL3BhY2thZ2VzL2NsaWVudC9nZW4vaGFybmVzcy9hdXRoL3YxO2F1dGh2MaICA0hBWKoCD0hhcm5lc3MuQXV0aC5WMcoCD0hhcm5lc3NcQXV0aFxWMeICG0hhcm5lc3NcQXV0aFxWMVxHUEJNZXRhZGF0YeoCEUhhcm5lc3M6OkF1dGg6OlYxYgZwcm90bzM");
 
 /**
  * @generated from message harness.auth.v1.ManagedPolicy
@@ -157,7 +157,8 @@ export type ManagedPolicy = Message<"harness.auth.v1.ManagedPolicy"> & {
   /**
    * Only always-on hosts registered by an admin may be used: nobody registers or runs a host of their own.
    *
-   * @generated from field: bool personal_hosts_disabled = 230;
+   * @generated from field: bool personal_hosts_disabled = 230 [deprecated = true];
+   * @deprecated
    */
   personalHostsDisabled: boolean;
 
@@ -186,7 +187,8 @@ export type ManagedPolicy = Message<"harness.auth.v1.ManagedPolicy"> & {
   /**
    * disableChatApps: chat apps (Slack) start and steer no sessions; inbound requests get a short notice.
    *
-   * @generated from field: bool chat_apps_disabled = 280;
+   * @generated from field: bool chat_apps_disabled = 280 [deprecated = true];
+   * @deprecated
    */
   chatAppsDisabled: boolean;
 
@@ -194,14 +196,16 @@ export type ManagedPolicy = Message<"harness.auth.v1.ManagedPolicy"> & {
    * disableRemoteStarts: no session starts through the relay (phone, chat apps, daemon hosts); the server refuses and
    * clients stop offering it.
    *
-   * @generated from field: bool remote_starts_disabled = 281;
+   * @generated from field: bool remote_starts_disabled = 281 [deprecated = true];
+   * @deprecated
    */
   remoteStartsDisabled: boolean;
 
   /**
    * disablePersonalChatBots: nobody connects a chat bot of their own (Telegram); the organization's bot still works.
    *
-   * @generated from field: bool personal_chat_bots_disabled = 380;
+   * @generated from field: bool personal_chat_bots_disabled = 380 [deprecated = true];
+   * @deprecated
    */
   personalChatBotsDisabled: boolean;
 
@@ -229,14 +233,16 @@ export type ManagedPolicy = Message<"harness.auth.v1.ManagedPolicy"> & {
   /**
    * Cloud sessions (docs/design/cloud-sessions.md), key "cloud" of the document. disabled: none for whom this targets.
    *
-   * @generated from field: bool cloud_disabled = 450;
+   * @generated from field: bool cloud_disabled = 450 [deprecated = true];
+   * @deprecated
    */
   cloudDisabled: boolean;
 
   /**
    * allowBypassPermissions: a cloud session may run in bypassPermissions. Off by default.
    *
-   * @generated from field: bool cloud_bypass_permissions_allowed = 451;
+   * @generated from field: bool cloud_bypass_permissions_allowed = 451 [deprecated = true];
+   * @deprecated
    */
   cloudBypassPermissionsAllowed: boolean;
 
@@ -244,19 +250,22 @@ export type ManagedPolicy = Message<"harness.auth.v1.ManagedPolicy"> & {
    * egressAllow: the hosts a cloud session's container may reach, like the sandbox's allowed hosts ("*.example.com",
    * "host:port"). Empty: the package registries and the code hosts of the server's connections.
    *
-   * @generated from field: repeated string cloud_egress_allow = 452;
+   * @generated from field: repeated string cloud_egress_allow = 452 [deprecated = true];
+   * @deprecated
    */
   cloudEgressAllow: string[];
 
   /**
    * maxSessionsPerUser / maxSessionsPerGroup: containers that exist at once, per user and per directory group. 0: no limit.
    *
-   * @generated from field: int32 cloud_max_sessions_per_user = 453;
+   * @generated from field: int32 cloud_max_sessions_per_user = 453 [deprecated = true];
+   * @deprecated
    */
   cloudMaxSessionsPerUser: number;
 
   /**
-   * @generated from field: int32 cloud_max_sessions_per_group = 454;
+   * @generated from field: int32 cloud_max_sessions_per_group = 454 [deprecated = true];
+   * @deprecated
    */
   cloudMaxSessionsPerGroup: number;
 

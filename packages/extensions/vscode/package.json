@@ -13,6 +13,7 @@
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "main": "./dist/extension.cjs",
+  "l10n": "./l10n",
   "engines": {
     "vscode": "^1.93.0",
     "node": ">=24"

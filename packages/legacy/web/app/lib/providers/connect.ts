@@ -127,7 +127,7 @@ export function myClassifierView(r: Pick<GetMyClassifierResponse, 'mine' | 'defa
 const CHOICE_PROTO = { default: ClassifierChoice.UNSPECIFIED, none: ClassifierChoice.NONE, provider: ClassifierChoice.PROVIDER } as const
 
 export function slotsView(s: Slots | undefined): ModelSlots {
-  return { main: s?.main ?? '', small: s?.small ?? '', plan: s?.plan ?? '', title: s?.title ?? '' }
+  return { main: s?.main ?? '', small: s?.small ?? '', subagent: s?.subagent ?? '', plan: s?.plan ?? '', title: s?.title ?? '' }
 }
 
 export class ConnectProvidersApi implements ProvidersApi {

@@ -11,6 +11,7 @@ const props = defineProps<{
   // Place among the waiting messages and how many wait (the place shows when more than one does).
   position?: number
   waiting?: number
+  emptyText?: boolean
   busy: boolean
   readOnly: boolean
   visible: boolean
@@ -36,7 +37,7 @@ const title = computed(() => props.at ? new Date(props.at).toLocaleString() : un
 const buttons = computed(() => [
   { key: 'sendNow', run: () => emit('sendNow'), icon: 'arrow-right' as const, label: tt('Send now'), state: actions.value.sendNow, hint: tt('Stop the turn and send this now') },
   { key: 'cancel', run: () => emit('cancel'), icon: 'close' as const, label: tt('Cancel'), state: actions.value.cancel, hint: tt('Remove from the queue') },
-  { key: 'copy', run: () => emit('copy'), icon: 'copy' as const, label: tt('Copy'), state: actions.value.copy, hint: tt('Copy the message') },
+  { key: 'copy', run: () => emit('copy'), icon: 'copy' as const, label: tt('Copy'), state: props.emptyText ? 'disabled' : actions.value.copy, hint: props.emptyText ? tt('No text to copy') : tt('Copy the message') },
   { key: 'rewind', run: () => emit('rewind'), icon: 'history' as const, label: tt('Rewind'), state: actions.value.rewind, hint: actions.value.rewindHint || 'Rewind code and conversation to before this message' },
   { key: 'fork', run: () => emit('fork'), icon: 'branch' as const, label: tt('Fork'), state: actions.value.fork, hint: tt('Fork into a sub-session from here') }
 ].filter(b => b.state !== 'hidden'))
@@ -85,17 +86,21 @@ const buttons = computed(() => [
       <span v-else>{{ label }}</span>
       <span v-if="ago">{{ delivery !== 'read' && delivery !== 'sent' ? '·' : '' }} {{ ago }}</span>
     </span>
-    <UiIconButton
+    <span
       v-for="b in buttons"
       :key="b.key"
-      :icon="b.icon"
-      :label="b.label"
-      :size="24"
-      :icon-size="13"
-      :tooltip="b.hint"
-      :disabled="b.state === 'disabled'"
-      :data-action="b.key"
-      @click="b.run"
-    />
+      :title="b.state === 'disabled' ? b.hint : undefined"
+    >
+      <UiIconButton
+        :icon="b.icon"
+        :label="b.label"
+        :size="24"
+        :icon-size="13"
+        :tooltip="b.hint"
+        :disabled="b.state === 'disabled'"
+        :data-action="b.key"
+        @click="b.run"
+      />
+    </span>
   </div>
 </template>

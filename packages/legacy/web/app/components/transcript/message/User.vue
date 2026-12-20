@@ -2,14 +2,20 @@
 // User message (User.dc.html): right-aligned bubble. Slash commands and @mentions are highlighted,
 // a leading "> quote" line renders as a reply-to fragment, `queued` uses the dashed waiting style (a click takes it
 // back into the composer: `edit`), `pending` (handed to the client, not read yet) a plain muted one.
+import { resolveAnnotations } from '~/lib/session/annotations'
+import TranscriptMessageAnnotations from './Annotations.vue'
+import { resolveArtifactContext } from '~/lib/library/artifactContext'
+import { resolveSlashCommand } from '~/lib/session/slashCommands'
 import type { Attachment } from '~/lib/session/types'
 import { imageSrc } from '~/lib/session/objects'
 import { FROM_VISUAL } from '~/lib/visual'
 import { FROM_PLUGIN } from '~/lib/plugins/ui'
-import { isInterruptMarker, RAN_PREFIX } from '~/lib/session/delivery'
+import { highlightOutput } from '~/utils/highlight'
+import { isInterruptMarker, RAN_PREFIX, taskMessage } from '~/lib/session/delivery'
 
 const props = withDefaults(defineProps<{
   text: string
+  commands?: ReadonlySet<string>
   attachments?: Attachment[]
   queued?: boolean
   pending?: boolean
@@ -25,6 +31,7 @@ const others = computed(() => props.attachments.filter(a => a.kind !== 'image' |
 const { open: openImage } = useImageViewer()
 
 // Review comments from the diff pane get their own card.
+const task = computed<ReturnType<typeof taskMessage.resolve>>(() => props.attachments.length ? undefined : taskMessage.resolve(props.text))
 const review = computed(() => parseReview(props.text))
 
 // Sent by a code block's Run once its command finished: a quiet line, the output is in the block above.
@@ -43,12 +50,15 @@ const fromPlugin = computed(() => fromVisual.value ? '' : props.text.match(FROM_
 type Part = { t: string, kind: 'text' | 'command' | 'mention' }
 function partsOf(body: string): Part[] {
   const parts: Part[] = []
-  const re = /(^\/[\w-]+)|(@[\w./-]+)/g
-  let last = 0
+  const token = resolveSlashCommand(body)
+  const command = token && props.commands?.has(token) ? token : ''
+  if (command) parts.push({ t: command, kind: 'command' })
+  const re = /@[\w./-]+/g
+  let last = command.length
   let m: RegExpExecArray | null
   while ((m = re.exec(body))) {
     if (m.index > last) parts.push({ t: body.slice(last, m.index), kind: 'text' })
-    parts.push({ t: m[0], kind: m[1] ? 'command' : 'mention' })
+    parts.push({ t: m[0], kind: 'mention' })
     last = m.index + m[0].length
   }
   if (last < body.length) parts.push({ t: body.slice(last), kind: 'text' })
@@ -56,6 +66,8 @@ function partsOf(body: string): Part[] {
 }
 const parsed = computed(() => {
   const text = fromVisual.value ? props.text.replace(FROM_VISUAL, '') : fromPlugin.value ? props.text.replace(FROM_PLUGIN, '') : props.text
+  const { notes, body: draft } = resolveAnnotations(text)
+  const { cards, body: message } = resolveArtifactContext(draft)
   const blocks: ({ kind: 'quote', text: string } | { kind: 'body', parts: Part[] })[] = []
   let quote: string[] = []
   let body: string[] = []
@@ -66,7 +78,7 @@ const parsed = computed(() => {
     quote = []
     body = []
   }
-  for (const line of text.split('\n')) {
+  for (const line of message.split('\n')) {
     const q = line.match(/^>\s?(.*)$/)
     if (q) {
       if (body.join('').trim()) flush()
@@ -81,7 +93,7 @@ const parsed = computed(() => {
     }
   }
   flush()
-  return { blocks, rich: blocks.some(b => b.kind === 'body' && b.parts.some(p => p.kind !== 'text')) }
+  return { notes, cards, blocks, rich: blocks.some(b => b.kind === 'body' && b.parts.some(p => p.kind !== 'text')) }
 })
 </script>
 
@@ -112,13 +124,36 @@ const parsed = computed(() => {
       :files="others"
       side="right"
     />
+    <div
+      v-if="task"
+      class="w-full min-w-0 border border-default"
+    >
+      <div class="flex items-center gap-2 px-3 py-2 text-xs text-muted">
+        <UiIcon name="term" />
+        {{ tt('Output') }} · {{ task.id }}
+      </div>
+      <TranscriptToolOutput
+        :lines="highlightOutput(task.output)"
+        :running="false"
+      />
+    </div>
     <button
-      v-if="queued && parsed.blocks.length"
+      v-else-if="queued && (parsed.notes.length || parsed.blocks.length || parsed.cards.length)"
       type="button"
       :title="tt('Edit: back to the composer')"
       class="flex max-w-[78%] cursor-text flex-col gap-[7px] self-end border border-dashed border-accented px-3 py-[9px] text-left leading-[1.55] text-toned hover:border-accent"
       @click="emit('edit')"
     >
+      <TranscriptMessageAnnotations
+        v-if="parsed.notes.length"
+        :notes="parsed.notes"
+        :queued="queued"
+      />
+      <ArtifactsContext
+        v-for="(card, index) in parsed.cards"
+        :key="index"
+        :card="card"
+      />
       <template
         v-for="(b, bi) in parsed.blocks"
         :key="bi"
@@ -142,11 +177,21 @@ const parsed = computed(() => {
         >{{ p.t }}</span><template v-else>{{ p.t }}</template></template></span>
       </template>
     </button>
-    <template v-else-if="!parsed.blocks.length && attachments.length" />
+    <template v-else-if="!parsed.notes.length && !parsed.blocks.length && !parsed.cards.length && attachments.length" />
     <div
       v-else-if="pending"
       class="flex max-w-[78%] flex-col gap-[7px] self-end border border-default px-3 py-[9px] leading-[1.55] text-toned"
     >
+      <TranscriptMessageAnnotations
+        v-if="parsed.notes.length"
+        :notes="parsed.notes"
+        :queued="queued"
+      />
+      <ArtifactsContext
+        v-for="(card, index) in parsed.cards"
+        :key="index"
+        :card="card"
+      />
       <template
         v-for="(b, bi) in parsed.blocks"
         :key="bi"
@@ -205,6 +250,16 @@ const parsed = computed(() => {
         v-else-if="fromPlugin"
         class="self-start border border-accented px-[5px] text-[11.5px] text-muted"
       >{{ tt('from plugin {0}', [fromPlugin]) }}</span>
+      <TranscriptMessageAnnotations
+        v-if="parsed.notes.length"
+        :notes="parsed.notes"
+        :queued="queued"
+      />
+      <ArtifactsContext
+        v-for="(card, index) in parsed.cards"
+        :key="index"
+        :card="card"
+      />
       <template
         v-for="(b, bi) in parsed.blocks"
         :key="bi"

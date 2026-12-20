@@ -1,4 +1,5 @@
 import { onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { tt } from '~~/modules/locales/runtime'
 import { errorText } from '~/lib/error'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import type { AdminUsageReport } from '~/lib/usage/types'
@@ -39,6 +40,7 @@ export function useUsageReport() {
   const readReport = createUsageReader()
   const enterprise = useEnterpriseStore()
   const account = useAccountStore()
+  const connection = useConnectionStore()
   const access = useAccess()
   const range = ref<string>('30')
   const scope = ref<string>('me')
@@ -75,7 +77,7 @@ export function useUsageReport() {
       const result = await readReport(selected, days)
       if (!current) return
       snapshot.value = result
-      if (selected === 'all') knownUsers.value = result.users
+      if (selected === 'all' && days === USAGE_DIRECTORY_DAYS) knownUsers.value = result.users
       error.value = ''
     } catch (cause) {
       if (current) error.value = errorText(cause)
@@ -97,21 +99,22 @@ export function useUsageReport() {
   async function resolveUserId(selected: string) {
     if (selected === 'all') return undefined
     if (selected !== 'me') return selected
-    try {
-      return (await account.me()).user?.id
-    } catch {
-      // The server narrows it to the caller for anyone who may not see more.
-      return undefined
-    }
+    if (!account.profile?.id) await account.load({ force: true })
+    const id = account.profile?.id.trim()
+    if (!id) throw new Error(tt('Could not verify your account. Try exporting again.'))
+    return id
   }
 
   const { pending: exporting, submit: exportCsv, error: exportError } = useFormSubmission(async () => {
     if (!enterprise.connected) return
     exportNote.value = undefined
     const input = resolveRange(range.value)
+    const version = connection.version
+    const current = () => !disposed && enterprise.connected && version === connection.version
     const userId = await resolveUserId(scope.value)
-    if (disposed) return
+    if (!current()) return
     const result = await enterprise.exportUsage({ ...input, userId })
+    if (!current()) return
     downloadCsv('harness-usage.csv', result.csv)
     if (result.truncated) exportNote.value = `Exported the newest ${result.rows} records: the export is limited. Pick a shorter range for the rest.`
   })

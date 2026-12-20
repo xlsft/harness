@@ -1,9 +1,11 @@
+import { CloudService } from '~/gen/harness/cloud/v1/cloud_pb'
 // ConnectTransport: AgentService over connect-web (server streaming for Subscribe, unary for commands).
 // The base URL comes from runtime config (NUXT_PUBLIC_AGENT_URL): `harness-client serve --listen 127.0.0.1:<port>`
 // serves it. Every call carries `Authorization: Bearer <token>` when a token is given (see token.ts).
 
 import { DeviceAuthService } from '~/gen/harness/auth/v1/auth_pb'
 import { createServerMonitor } from './server.monitor'
+import { formatModelPrice } from '~/lib/session/catalog'
 import { doctorReport } from '~/lib/doctor'
 import { ResolveSessionProposalRequest_Action } from '~/gen/harness/agent/v1/session_links_pb'
 import type { InboxApi, ProjectRunsApi } from '~/lib/inbox/types'
@@ -32,7 +34,6 @@ import { backgroundReasonPb } from '~/lib/session/protocol/backgroundReason'
 import { ConnectProvidersApi } from '~/lib/providers/connect'
 import { ConnectUsersApi } from '~/lib/users/connect'
 import { ConnectEnterpriseApi } from '~/lib/enterprise/connect'
-import { ConnectHostsApi } from '~/lib/hosts/connect'
 import { ConnectUsageApi } from '~/lib/usage/connect'
 import { ConnectTerminalsApi } from '~/lib/terminal/connect'
 import { ConnectSideChatsApi } from '~/lib/sidechat/connect'
@@ -45,9 +46,11 @@ import { ConnectProjectImportApi } from '~/lib/import/project'
 import { ConnectImportSourcesApi } from '~/lib/import/sources'
 import { ConnectLimitsApi } from '~/lib/limits/connect'
 import { ConnectPluginsApi } from '~/lib/plugins/connect'
+import { newUuid } from '~~/modules/platform/identity'
+import { CommandAck_Outcome, RelayService, type CommandResult } from '~/gen/harness/relay/v1/relay_pb'
+import { InboxService } from '~/gen/harness/relay/v1/inbox_pb'
 import { ConnectLibraryApi } from '~/lib/library/connect'
 import { ConnectIssuesApi } from '~/lib/issues/connect'
-import { ConnectRemoteApi } from '~/lib/remote/connect'
 import { ConnectBrowserApi } from '~/lib/browser/connect'
 
 const EFFORT_NAME: Partial<Record<Effort, EffortName>> = {
@@ -61,11 +64,10 @@ const EFFORT_NAME: Partial<Record<Effort, EffortName>> = {
 function preferencesVM(p: UserPreferences_pb | undefined): UserPreferences {
   const b = p?.sandbox
   const m = p?.managedPolicy
-  return { autoMemoryEnabled: p?.autoMemoryEnabled ?? true, managedPolicy: { active: m?.active ?? false, allowRules: m?.allowRules ?? [], askRules: m?.askRules ?? [], denyRules: m?.denyRules ?? [], managedRulesOnly: m?.managedRulesOnly ?? false, sandboxRequired: m?.sandboxRequired ?? false, sandboxOutsideRefused: m?.sandboxOutsideRefused ?? false, disabledModes: m?.disabledModes ?? [], restrictProviders: m?.restrictProviders ?? false, allowedProviders: m?.allowedProviders ?? [], personalProvidersDisabled: m?.personalProvidersDisabled ?? false, restrictMcpServers: m?.restrictMcpServers ?? false, allowedMcpServers: m?.allowedMcpServers ?? [], localModelsDisabled: m?.localModelsDisabled ?? false, restrictSkills: m?.restrictSkills ?? false, allowedSkills: m?.allowedSkills ?? [], blockedSkills: m?.blockedSkills ?? [], externalSkillSearchDisabled: m?.externalSkillSearchDisabled ?? false, minClientVersion: m?.minClientVersion ?? '', maxClientVersion: m?.maxClientVersion ?? '', releaseChannel: m?.releaseChannel || 'stable', deferBuiltinTools: m?.deferBuiltinTools, pluginUiDisabled: m?.pluginUiDisabled ?? false, pluginUiNetworkDisabled: m?.pluginUiNetworkDisabled ?? false, chatAppsDisabled: m?.chatAppsDisabled ?? false, remoteStartsDisabled: m?.remoteStartsDisabled ?? false }, compactIdleSessions: p?.compactIdleSessions ?? true, contribution: p?.contribution ?? true, autoCompactPct: p?.autoCompactPct || 95, deferBuiltinTools: p?.deferBuiltinTools ?? true, prMonitorWakesPerHour: p?.prMonitorWakesPerHour || 30, subagentMaxDepth: p?.subagentMaxDepth || 2, subagentMaxRunning: p?.subagentMaxRunning || 8, workflowMaxAgents: p?.workflowMaxAgents || 30, lspEnabled: p?.lspEnabled ?? true, lspDiagnostics: p?.lspDiagnostics ?? true, lspDiagnosticsStartServer: p?.lspDiagnosticsStartServer ?? false, ideDiffs: p?.ideDiffs ?? true, ideReviewAllEdits: p?.ideReviewAllEdits ?? false,
+  return { autoMemoryEnabled: p?.autoMemoryEnabled ?? true, managedPolicy: { chatAppsDisabled: m?.chatAppsDisabled ?? false, remoteStartsDisabled: m?.remoteStartsDisabled ?? false, active: m?.active ?? false, allowRules: m?.allowRules ?? [], askRules: m?.askRules ?? [], denyRules: m?.denyRules ?? [], managedRulesOnly: m?.managedRulesOnly ?? false, sandboxRequired: m?.sandboxRequired ?? false, sandboxOutsideRefused: m?.sandboxOutsideRefused ?? false, disabledModes: m?.disabledModes ?? [], restrictProviders: m?.restrictProviders ?? false, allowedProviders: m?.allowedProviders ?? [], personalProvidersDisabled: m?.personalProvidersDisabled ?? false, restrictMcpServers: m?.restrictMcpServers ?? false, allowedMcpServers: m?.allowedMcpServers ?? [], localModelsDisabled: m?.localModelsDisabled ?? false, restrictSkills: m?.restrictSkills ?? false, allowedSkills: m?.allowedSkills ?? [], blockedSkills: m?.blockedSkills ?? [], externalSkillSearchDisabled: m?.externalSkillSearchDisabled ?? false, minClientVersion: m?.minClientVersion ?? '', maxClientVersion: m?.maxClientVersion ?? '', releaseChannel: m?.releaseChannel || 'stable', deferBuiltinTools: m?.deferBuiltinTools, pluginUiDisabled: m?.pluginUiDisabled ?? false, pluginUiNetworkDisabled: m?.pluginUiNetworkDisabled ?? false }, compactIdleSessions: p?.compactIdleSessions ?? true, contribution: p?.contribution ?? true, autoCompactPct: p?.autoCompactPct || 95, deferBuiltinTools: p?.deferBuiltinTools ?? true, prMonitorWakesPerHour: p?.prMonitorWakesPerHour || 30, subagentMaxDepth: p?.subagentMaxDepth || 2, subagentMaxRunning: p?.subagentMaxRunning || 8, workflowMaxAgents: p?.workflowMaxAgents || 30, lspEnabled: p?.lspEnabled ?? true, lspDiagnostics: p?.lspDiagnostics ?? true, lspDiagnosticsStartServer: p?.lspDiagnosticsStartServer ?? false, ideDiffs: p?.ideDiffs ?? true, ideReviewAllEdits: p?.ideReviewAllEdits ?? false,
     sandbox: { enabled: b?.enabled ?? true, allowedWritePaths: b?.allowedWritePaths ?? [], allowedHosts: b?.allowedHosts ?? [], allowLocalhost: b?.allowLocalhost ?? true, autoAllowBash: b?.autoAllowBash ?? false, outsideWithoutPrompt: b?.outsideWithoutPrompt ?? false },
     hooksEnabled: p?.hooksEnabled ?? true, schedulesEnabled: p?.schedulesEnabled ?? true, goalMaxTurns: p?.goalMaxTurns || 20, bestOfNParallel: p?.bestOfNParallel ?? 0, bestOfNBudgetUsd: p?.bestOfNBudgetUsd ?? 0,
-    modelTuning: { speedTier: p?.modelTuning?.speedTier ?? '', cacheTtl: p?.modelTuning?.cacheTtl ?? '', advisorModel: p?.modelTuning?.advisorModel ?? '' }, imageModel: p?.imageModel ?? '',
-    chatDefaults: { deviceId: p?.chatDefaults?.deviceId ?? '', folder: p?.chatDefaults?.folder ?? '', mode: p?.chatDefaults?.permissionMode ?? '', agentHostId: p?.chatDefaults?.agentHostId ?? '', repositoryKey: p?.chatDefaults?.repositoryKey ?? '' } }
+    modelTuning: { speedTier: p?.modelTuning?.speedTier ?? '', cacheTtl: p?.modelTuning?.cacheTtl ?? '', advisorModel: p?.modelTuning?.advisorModel ?? '' }, imageModel: p?.imageModel ?? '' }
 }
 
 const CONFIGURED_HOOK_STATUS: Partial<Record<ConfiguredHook_Status, ConfiguredHookVM['status']>> = {
@@ -85,7 +87,7 @@ function computerStatusVM(s: ComputerUseStatus | undefined): ComputerUseStatusVM
 
 export class ConnectTransport extends AgentCommands implements SessionTransport {
   readonly kind = 'connect' as const
-  readonly rpc
+  readonly rpc: SessionTransport['rpc']
   private readonly monitor: ReturnType<typeof createServerMonitor>
 
   monitorServer(report: (offline: boolean) => void) {
@@ -97,11 +99,10 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
   private providersApi: ConnectProvidersApi
   private usersApi: ConnectUsersApi
   private enterpriseApi: ConnectEnterpriseApi
-  private hostsApi: ConnectHostsApi
   private usageApi: ConnectUsageApi
   private terminalsApi: ConnectTerminalsApi
 
-  constructor(private readonly baseUrl: string, token = '') {
+  constructor(private readonly baseUrl: string, token = '', private readonly cloud?: { instanceId: string, local: SessionTransport }, readonly serverOnly = false) {
     const interceptors: Interceptor[] = token ? [bearer(token)] : []
     const monitor = createServerMonitor()
     interceptors.push(monitor.intercept)
@@ -109,26 +110,24 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     const rpc = createServiceResolver(transport)
     super(rpc(AgentService))
     this.monitor = monitor
-    this.rpc = rpc
+    this.rpc = service => (cloud && service.typeName === CloudService.typeName ? cloud.local.rpc : rpc)(service)
     this.transport = transport
     this.providersApi = new ConnectProvidersApi(transport)
     this.usersApi = new ConnectUsersApi(transport)
     this.enterpriseApi = new ConnectEnterpriseApi(transport)
-    this.hostsApi = new ConnectHostsApi(transport)
     this.usageApi = new ConnectUsageApi(transport)
     this.terminalsApi = new ConnectTerminalsApi(transport, baseUrl)
     this.sideChatsApi = new ConnectSideChatsApi(transport)
     this.filesApi = new ConnectFilesApi(transport)
-    this.speechApi = new ConnectSpeechApi(transport)
+    this.speechApi = new ConnectSpeechApi(transport, serverOnly)
     this.limitsApi = new ConnectLimitsApi(transport)
     this.pluginsApi = new ConnectPluginsApi(transport)
-    this.libraryApi = new ConnectLibraryApi(transport, baseUrl)
-    this.issuesApi = new ConnectIssuesApi(transport)
-    this.remoteApi = new ConnectRemoteApi(transport)
-    this.browserApi = new ConnectBrowserApi(transport, baseUrl)
+    this.libraryApi = new ConnectLibraryApi(transport, baseUrl, serverOnly)
+    this.issuesApi = new ConnectIssuesApi(transport, serverOnly)
+    this.browserApi = cloud ? cloud.local.browser() : new ConnectBrowserApi(transport, baseUrl)
   }
 
-  private browserApi: ConnectBrowserApi
+  private browserApi: ReturnType<SessionTransport['browser']>
   browser() {
     return this.browserApi
   }
@@ -139,6 +138,29 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
   }
 
   inbox(): InboxApi {
+    if (this.serverOnly) {
+      const remote = this.rpc(InboxService)
+      return {
+        list: async (group, pageToken = '', pageSize = 50) => {
+          const { response } = await remote.listInbox({ request: { group, pageToken, pageSize } })
+          if (!response) throw new Error('Missing inbox response')
+          return response
+        },
+        watch: async (h, signal) => {
+          try {
+            for await (const { response } of remote.watchInbox({}, { signal })) {
+              if (response?.event.case === 'change') h.onChange(response.event.value, response.counts)
+              else if (response?.event.case === 'resync') h.onResync()
+            }
+          } catch (err) {
+            if (!signal.aborted) throw err
+          }
+        },
+        markRead: async (sessionIds, read) => {
+          await remote.markInboxRead({ request: { sessionIds, read } })
+        }
+      }
+    }
     const c = this.client
     return {
       list: async (group, pageToken = '', pageSize = 50) => c.listInbox({ group, pageToken, pageSize }),
@@ -164,7 +186,7 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
       list: async includeRemote => (await c.listProjectRuns({ includeRemote })).runs,
       get: async id => (await c.getProjectRun({ id })).run!,
       create: async req => (await c.createProjectRun(req)).run!,
-      control: async (id, action, limits, sessionId = '') => (await c.controlProjectRun({ id, action, limits, sessionId })).run!,
+      control: async (id, action, limits) => (await c.controlProjectRun({ id, action, limits })).run!,
       remove: async (id) => {
         await c.deleteProjectRun({ id })
       }
@@ -177,10 +199,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
 
   enterprise() {
     return this.enterpriseApi
-  }
-
-  hosts() {
-    return this.hostsApi
   }
 
   users() {
@@ -223,6 +241,11 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
       acpEffortId: opts.acpEffortId ?? ''
     })
     if (!res.session) throw new Error('the client returned no session')
+    if (this.cloud) {
+      const { instanceId } = this.cloud
+      const binding = await this.rpc(CloudService).bindSession({ sessionId: res.session.id, instanceId })
+      if (binding.instanceId !== instanceId) throw new Error('Unexpected cloud session binding')
+    }
     return res.session
   }
 
@@ -240,6 +263,10 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
       }
     })()
     return () => abort.abort()
+  }
+
+  async sendReaction(sessionId: string, uuid: string, reactionTurn: bigint, reactionEmoji: string, reactionName: string) {
+    await this.client.sendUserMessage({ sessionId, uuid, reactionTurn, reactionEmoji, reactionName })
   }
 
   async sendUserMessage(sessionId: string, uuid: string, text: string, delivery: SendUserMessageRequest_Delivery, attachments?: OutgoingAttachment[]) {
@@ -261,12 +288,57 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     return res.session
   }
 
+  private relayOptions() {
+    return { waitForAck: true, idempotencyKey: newUuid(), frontend: 'web' }
+  }
+
+  private checkReply(result?: CommandResult) {
+    if (result?.ack?.outcome !== CommandAck_Outcome.OK) throw new Error('Remote command not acknowledged')
+  }
+
+  override async respondToPermission(...args: Parameters<AgentCommands['respondToPermission']>) {
+    if (!this.serverOnly) return super.respondToPermission(...args)
+    const [sessionId, requestId, decision, rule, comment] = args
+    const { result } = await this.rpc(RelayService).respondToPermission({
+      request: { sessionId, requestId, decision, rule, comment }, options: this.relayOptions()
+    }, { headers: { 'X-Harness-Frontend': 'web' } })
+    this.checkReply(result)
+  }
+
+  override async respondToPlan(...args: Parameters<AgentCommands['respondToPlan']>) {
+    if (!this.serverOnly) return super.respondToPlan(...args)
+    const [sessionId, requestId, decision, feedback] = args
+    const { result } = await this.rpc(RelayService).respondToPlan({
+      request: { sessionId, requestId, decision, feedback }, options: this.relayOptions()
+    }, { headers: { 'X-Harness-Frontend': 'web' } })
+    this.checkReply(result)
+  }
+
   async interrupt(sessionId: string) {
+    if (this.serverOnly) {
+      const { result } = await this.rpc(RelayService).interrupt({
+        request: { sessionId }, options: this.relayOptions()
+      }, { headers: { 'X-Harness-Frontend': 'web' } })
+      this.checkReply(result)
+      return { idle: false }
+    }
     const res = await this.client.interrupt({ sessionId })
     return { idle: res.idle }
   }
 
   async answerQuestion(sessionId: string, requestId: string, reply: QuestionReply) {
+    if (this.serverOnly) {
+      const { result } = await this.rpc(RelayService).answerQuestion({
+        request: {
+          sessionId, requestId,
+          outcome: reply.outcome === 'answered' ? QuestionOutcome.ANSWERED : reply.outcome === 'skipped' ? QuestionOutcome.SKIPPED : QuestionOutcome.MESSAGE,
+          answers: reply.outcome === 'answered' ? reply.answers : undefined,
+          messageUuids: reply.outcome === 'message' ? reply.messageUuids : undefined
+        },
+        options: this.relayOptions()
+      }, { headers: { 'X-Harness-Frontend': 'web' } })
+      return this.checkReply(result)
+    }
     switch (reply.outcome) {
       case 'answered':
         await this.client.answerQuestion({ sessionId, requestId, outcome: QuestionOutcome.ANSWERED, answers: reply.answers })
@@ -364,12 +436,12 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
 
   async getDeviceSettings(): Promise<DeviceSettings> {
     const res = await this.client.getDeviceSettings({})
-    return { theme: res.settings?.theme ?? '', notifications: res.settings?.notifications ?? true, imageModel: res.settings?.imageModel ?? '', allowRemoteStarts: res.settings?.allowRemoteStarts ?? false }
+    return { allowRemoteStarts: false, theme: res.settings?.theme ?? '', notifications: res.settings?.notifications ?? true, imageModel: res.settings?.imageModel ?? '' }
   }
 
   async updateDeviceSettings(patch: Partial<DeviceSettings>): Promise<DeviceSettings> {
-    const res = await this.client.updateDeviceSettings({ theme: patch.theme, notifications: patch.notifications, imageModel: patch.imageModel, allowRemoteStarts: patch.allowRemoteStarts })
-    return { theme: res.settings?.theme ?? '', notifications: res.settings?.notifications ?? true, imageModel: res.settings?.imageModel ?? '', allowRemoteStarts: res.settings?.allowRemoteStarts ?? false }
+    const res = await this.client.updateDeviceSettings({ theme: patch.theme, notifications: patch.notifications, imageModel: patch.imageModel })
+    return { allowRemoteStarts: false, theme: res.settings?.theme ?? '', notifications: res.settings?.notifications ?? true, imageModel: res.settings?.imageModel ?? '' }
   }
 
   async setSessionRelay(sessionId: string, enabled: boolean) {
@@ -405,7 +477,7 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
   }
 
   async updateUserPreferences(patch: Partial<UserPreferences>): Promise<UserPreferences> {
-    const res = await this.client.updateUserPreferences({ autoMemoryEnabled: patch.autoMemoryEnabled, compactIdleSessions: patch.compactIdleSessions, contribution: patch.contribution, autoCompactPct: patch.autoCompactPct, deferBuiltinTools: patch.deferBuiltinTools, prMonitorWakesPerHour: patch.prMonitorWakesPerHour, subagentMaxDepth: patch.subagentMaxDepth, subagentMaxRunning: patch.subagentMaxRunning, workflowMaxAgents: patch.workflowMaxAgents, lspEnabled: patch.lspEnabled, lspDiagnostics: patch.lspDiagnostics, lspDiagnosticsStartServer: patch.lspDiagnosticsStartServer, ideDiffs: patch.ideDiffs, ideReviewAllEdits: patch.ideReviewAllEdits, sandbox: patch.sandbox, hooksEnabled: patch.hooksEnabled, schedulesEnabled: patch.schedulesEnabled, goalMaxTurns: patch.goalMaxTurns, bestOfNParallel: patch.bestOfNParallel, bestOfNBudgetUsd: patch.bestOfNBudgetUsd, modelTuning: patch.modelTuning && { speedTier: patch.modelTuning.speedTier, cacheTtl: patch.modelTuning.cacheTtl, advisorModel: patch.modelTuning.advisorModel }, imageModel: patch.imageModel, chatDefaults: patch.chatDefaults && { deviceId: patch.chatDefaults.deviceId, folder: patch.chatDefaults.folder, permissionMode: patch.chatDefaults.mode, agentHostId: patch.chatDefaults.agentHostId ?? '', repositoryKey: patch.chatDefaults.repositoryKey ?? '' } })
+    const res = await this.client.updateUserPreferences({ autoMemoryEnabled: patch.autoMemoryEnabled, compactIdleSessions: patch.compactIdleSessions, contribution: patch.contribution, autoCompactPct: patch.autoCompactPct, deferBuiltinTools: patch.deferBuiltinTools, prMonitorWakesPerHour: patch.prMonitorWakesPerHour, subagentMaxDepth: patch.subagentMaxDepth, subagentMaxRunning: patch.subagentMaxRunning, workflowMaxAgents: patch.workflowMaxAgents, lspEnabled: patch.lspEnabled, lspDiagnostics: patch.lspDiagnostics, lspDiagnosticsStartServer: patch.lspDiagnosticsStartServer, ideDiffs: patch.ideDiffs, ideReviewAllEdits: patch.ideReviewAllEdits, sandbox: patch.sandbox, hooksEnabled: patch.hooksEnabled, schedulesEnabled: patch.schedulesEnabled, goalMaxTurns: patch.goalMaxTurns, bestOfNParallel: patch.bestOfNParallel, bestOfNBudgetUsd: patch.bestOfNBudgetUsd, modelTuning: patch.modelTuning && { speedTier: patch.modelTuning.speedTier, cacheTtl: patch.modelTuning.cacheTtl, advisorModel: patch.modelTuning.advisorModel }, imageModel: patch.imageModel })
     return preferencesVM(res.preferences)
   }
 
@@ -442,7 +514,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     const init = initial ?? await this.initialize()
     // An older client sends ids only.
     if (!init.models.length) return init.modelIds.map(id => ({ id, provider: '', contextWindow: 0, price: '' }))
-    const fmt = (n: number) => `$${Number(n.toFixed(2))}`
     return init.models.map(m => ({
       id: m.id,
       provider: m.provider,
@@ -450,7 +521,7 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
       displayId: m.displayId,
       displayName: m.displayName,
       contextWindow: Number(m.contextWindow),
-      price: m.inputPrice === undefined || m.outputPrice === undefined ? '' : m.inputPrice === 0 && m.outputPrice === 0 ? 'Free' : `${fmt(m.inputPrice)} / ${fmt(m.outputPrice)}`,
+      price: formatModelPrice(m.inputPrice, m.outputPrice),
       efforts: m.efforts.map(e => EFFORT_NAME[e]).filter((e): e is EffortName => !!e),
       defaultEffort: EFFORT_NAME[m.defaultEffort],
       speedTiers: m.speedTiers,
@@ -528,11 +599,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
 
   library() {
     return this.libraryApi
-  }
-
-  private remoteApi!: ConnectRemoteApi
-  remote() {
-    return this.remoteApi
   }
 }
 

@@ -109,6 +109,16 @@ describe('composer menu navigation', () => {
     expect(box.emitted('submit')).toBeUndefined()
   })
 
+  it('submits the literal mention when Enter precedes suggestions', async () => {
+    const box = mountBox('see @alpha')
+    const pending = Promise.withResolvers<MenuOption[]>()
+    await box.setProps({ suggest: () => pending.promise })
+    await box.get('textarea').trigger('keydown', { key: 'Enter' })
+    expect(box.emitted('submit')).toHaveLength(1)
+    expect(box.emitted('update:text')).toBeUndefined()
+    pending.resolve([])
+  })
+
   it('discards old mention rows while the token or source changes', async () => {
     const box = mountBox('see @a')
     const input = box.get('textarea')
@@ -130,6 +140,14 @@ describe('composer menu navigation', () => {
     await flushPromises()
     await input.trigger('keydown', { key: 'Tab' })
     expect(box.emitted('update:text')?.at(-1)).toEqual(['see @src/beta '])
+  })
+
+  it.each(['/Users/xlsft/Projects', '/help/', '//comment', '/.config'])('submits %s literally on Enter', async (path) => {
+    const box = mountBox(path, [{ key: 'help', label: '/help', detail: '' }])
+    const input = box.get('textarea')
+    expect(input.classes()).not.toContain('text-accent')
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(box.emitted('submit')).toHaveLength(1)
   })
 
   it('keeps a selectable command after the slash list shrinks', async () => {
@@ -220,25 +238,26 @@ describe('composer field lifetime and submission', () => {
     expect(box.emitted('submit')).toHaveLength(1)
   })
 
-  it('reconnects size observation when a drop target replaces the field', async () => {
-    const observe = vi.fn()
-    const disconnect = vi.fn()
-    vi.stubGlobal('ResizeObserver', class {
-      observe = observe
-      disconnect = disconnect
-    })
-    const box = mountBox('draft')
+  it('restores the sizing mirror when a drop target replaces the field', async () => {
+    const box = mountBox('draft\nsecond line')
     await nextTick()
     const first = box.get('textarea').element
-    expect(observe).toHaveBeenCalledWith(first)
-    await box.trigger('dragenter')
-    expect(disconnect).toHaveBeenCalledOnce()
-    await box.get('.border-dashed').trigger('dragleave')
+    const mirror = first.parentElement!.querySelector('[aria-hidden="true"]')
+    expect(mirror?.textContent).toBe('draft\nsecond line\u200b')
+    const data = new DataTransfer()
+    data.items.add(new File(['note'], 'note.txt'))
+    const event = new DragEvent('dragenter')
+    Object.defineProperty(event, 'dataTransfer', { value: data })
+    window.dispatchEvent(event)
+    await nextTick()
+    expect(box.find('textarea').exists()).toBe(false)
+    expect(box.find('.border-dashed').exists()).toBe(true)
+    window.dispatchEvent(new DragEvent('dragleave'))
+    await nextTick()
     const next = box.get('textarea').element
     expect(next).not.toBe(first)
-    expect(observe).toHaveBeenLastCalledWith(next)
+    expect(next.parentElement!.querySelector('[aria-hidden="true"]')?.textContent).toBe(mirror?.textContent)
     box.unmount()
-    expect(disconnect).toHaveBeenCalledTimes(2)
   })
 
   it('does not activate an input mode on a partial composition', async () => {

@@ -8,7 +8,7 @@ const toast = useToast()
 const {
   stage, canvas, textInput, tool, color, stroke, size, fit, scale, textSize, textBox, dirty, saving, ...editor
 } = useAttachmentEditor(props)
-const state = ref<{ closing?: boolean, editing?: boolean, asking?: boolean, menu?: AnnotationMenu }>({})
+const state = ref<{ closing?: boolean, asking?: boolean, menu?: AnnotationMenu }>({})
 
 const methods = {
   onDown(event: PointerEvent) {
@@ -23,7 +23,7 @@ const methods = {
     editor.commitText()
   },
   closeBackground() {
-    if (!state.value.editing) state.value.closing = true
+    if (!editing.value) state.value.closing = true
   },
   requestClose() {
     editor.commitText()
@@ -44,7 +44,7 @@ const methods = {
     else methods.requestClose()
   },
   onKey(e: KeyboardEvent) {
-    if (!state.value.editing || state.value.asking || textBox.value || e.shiftKey) return
+    if (!editing.value || state.value.asking || textBox.value || e.shiftKey) return
     if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return
     e.preventDefault()
     e.stopPropagation()
@@ -52,6 +52,7 @@ const methods = {
   }
 }
 
+const editing = computed<boolean>(() => !!tool.value || dirty.value || !!textBox.value)
 const cursor = computed<string>(() => {
   if (!tool.value) return ''
   return tool.value === 'text' ? 'cursor-text' : 'cursor-crosshair'
@@ -60,7 +61,8 @@ const textRows = computed<string[]>(() => (textBox.value?.value ?? '').split('\n
 
 watch([() => props.file, () => props.url], () => {
   state.value = {}
-})
+  tool.value = null
+}, { immediate: true })
 </script>
 
 <template>
@@ -89,7 +91,7 @@ watch([() => props.file, () => props.url], () => {
           :style="{ width: `${fit.width}px`, height: `${fit.height}px` }"
         >
           <canvas
-            v-if="state.editing"
+            v-if="editing"
             ref="canvas"
             :width="size.width"
             :height="size.height"
@@ -124,7 +126,6 @@ watch([() => props.file, () => props.url], () => {
     </div>
 
     <ComposerAnnotationToolbar
-      v-if="state.editing"
       v-model:tool="tool"
       v-model:color="color"
       v-model:stroke="stroke"
@@ -153,15 +154,6 @@ watch([() => props.file, () => props.url], () => {
       class="absolute top-3 right-3"
       @click="methods.requestClose"
     />
-    <UiIconButton
-      v-if="!state.editing"
-      icon="edit"
-      :label="tt('Edit')"
-      :size="30"
-      class="absolute top-[50px] right-3"
-      @click="state.editing = true"
-    />
-
     <div
       v-if="state.asking"
       class="absolute inset-0 flex items-center justify-center bg-black/50"

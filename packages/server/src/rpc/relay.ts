@@ -13,15 +13,13 @@ import {
   registerHost,
   registerSession,
   sendSessionCommand,
-  spawnSession,
-  listHostFolders,
   subscribeSession,
   unregisterSession,
   updatePresence,
   type CommandPayload,
   type HoldMode,
 } from "../relay/service.ts";
-import { peerIpKey, requirePrincipal } from "./context.ts";
+import { requirePrincipal } from "./context.ts";
 import { guard, toConnectError } from "./errors.ts";
 
 /** Frontend label of a viewer ("web", "mobile", ...), from the x-harness-frontend header. */
@@ -44,7 +42,7 @@ function command<C extends NonNullable<CommandPayload["case"]>>(kind: C, hold: H
 }
 
 /** A query wrapper: { request } -> { response } taken from the ack result of the same name. */
-function query<C extends "suggestFiles" | "listCheckpoints" | "listTasks" | "listOutputStyles" | "listSlashCommands" | "stopSubagent" | "getSubagentTranscript" | "stopWorkflow" | "projectRunControl" | "getSessionDiff" | "getSessionFileDiff">(kind: C) {
+function query<C extends "suggestFiles" | "listCheckpoints" | "listTasks" | "listOutputStyles" | "listSlashCommands" | "stopSubagent" | "getSubagentTranscript" | "stopWorkflow" | "getSessionDiff" | "getSessionFileDiff">(kind: C) {
   return guard(async (req: { request?: Extract<CommandPayload, { case: C }>["value"] }, ctx: HandlerContext) => {
     const p = await requirePrincipal(ctx);
     if (!req.request) throw new ApiError("invalid_request", "request is required");
@@ -62,11 +60,8 @@ export function registerRelayService(router: ConnectRouter): void {
       return registerHost(p, {
         instanceId: req.instanceId,
         clientVersion: req.clientVersion,
-        daemon: req.daemon,
-        allowedRoots: req.allowedRoots,
         tunnels: req.tunnels,
         pty: req.pty,
-        remoteStarts: req.remoteStarts,
       });
     }),
 
@@ -159,17 +154,6 @@ export function registerRelayService(router: ConnectRouter): void {
     stopWorkflow: query("stopWorkflow"),
     getSessionDiff: query("getSessionDiff"),
     getSessionFileDiff: query("getSessionFileDiff"),
-    controlProjectRun: query("projectRunControl"),
-
-    spawnSession: guard(async (req, ctx: HandlerContext) => {
-      const p = await requirePrincipal(ctx);
-      return { session: await spawnSession(p, req.hostId, req.spawn, req.options, frontendOf(ctx), { ip: ctx.values.get(peerIpKey) }) };
-    }),
-
-    listHostFolders: guard(async (req, ctx: HandlerContext) => {
-      const p = await requirePrincipal(ctx);
-      return { folders: await listHostFolders(p, req.hostId, req.limit, frontendOf(ctx)) };
-    }),
 
     requestTunnel: tunnelsUnimplemented,
     listTunnels: tunnelsUnimplemented,

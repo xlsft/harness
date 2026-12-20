@@ -29,11 +29,11 @@ async function save(l: QuotaLimits) {
   }
 }
 
-const usd = (n: number | undefined) => n === undefined ? 'no limit' : `$${n.toFixed(2)}`
+const usd = (n: number | undefined) => n === undefined ? tt('no limit') : `$${n.toFixed(2)}`
 function from(source: string) {
-  if (source === 'user') return 'set here'
-  if (source === 'role') return 'from the role'
-  if (source.startsWith('group:')) return `from group ${source.slice(6)}`
+  if (source === 'user') return tt('set here')
+  if (source === 'role') return tt('from the role')
+  if (source.startsWith('group:')) return tt('from group {0}', [source.slice(6)])
   return ''
 }
 </script>

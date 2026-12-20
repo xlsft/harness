@@ -86,8 +86,6 @@ export const historyActions = defineHistory({
       if (!current()) return
     }
     const at = this.order.indexOf(id)
-    this.forget(id)
-    if (!current()) return
     const finish = getLifecycle(this).membership.beginDeletion(id)
     this.order = this.order.filter(other => other !== id)
     try {
@@ -98,6 +96,8 @@ export const historyActions = defineHistory({
     } finally {
       finish()
     }
+    if (!current()) return
+    this.forget(id)
     if (!current()) return
     Reflect.deleteProperty(this.sessions, id)
     Reflect.deleteProperty(this.outbox, id)

@@ -5,8 +5,8 @@
 // the ticket is one-time and short-lived, from OpenBrowser. Binary frames from the client are screencast frames:
 // [uint32 big-endian header length][header JSON][JPEG]. Text frames are JSON messages:
 //   received: {"type":"state","state":...}, {"type":"action","action":...}, {"type":"error","message":"..."},
-//             {"type":"closed","reason":"..."} (the browser stopped)
-//   sent:     navigate, back, forward, reload, stop, newTab, closeTab, switchTab, viewport, mouse, key, paste, takeover
+//             {"type":"cursor","tab":"t1","cursor":"pointer"}, {"type":"closed","reason":"..."} (the browser stopped)
+//   sent:     navigate, back, forward, reload, stop, devTools, newTab, closeTab, switchTab, viewport, mouse, key, paste, takeover
 //
 // When the socket drops (the client restarted its listener, the network blipped), the connection asks for a fresh
 // ticket and reconnects with backoff. It stops for good when the browser closes, on close(), or after too many
@@ -65,7 +65,7 @@ export function parseFrame(data: ArrayBuffer | Uint8Array): BrowserFrame | undef
     scrollY: h.scrollY ?? 0,
     timestamp: h.ts ?? 0,
     mime: h.mime ?? 'image/jpeg',
-    data: bytes.slice(4 + n)
+    data: bytes.buffer instanceof ArrayBuffer ? new Uint8Array(bytes.buffer, bytes.byteOffset + 4 + n, bytes.length - 4 - n) : bytes.slice(4 + n)
   }
 }
 
@@ -77,6 +77,7 @@ export class BrowserConnection {
   state: BrowserConnectionState = 'idle'
   // The browser's latest state (undefined until the first one arrives).
   browser?: BrowserStateVM
+  dock?: BrowserDock
   // Why the connection ended: the browser's close reason, or the error it gave up on.
   closedReason = ''
   error?: unknown
@@ -90,6 +91,7 @@ export class BrowserConnection {
   private ready?: Promise<void>
   private settle?: { resolve: () => void, reject: (err: unknown) => void }
 
+  private readonly cursorEvent = createSocketEvent<[cursor: string, tab: string]>()
   private readonly frameEvent = createSocketEvent<[frame: BrowserFrame]>()
   private readonly stateEvent = createSocketEvent<[state: BrowserStateVM]>()
   private readonly actionEvent = createSocketEvent<[action: BrowserActionVM]>()
@@ -101,6 +103,9 @@ export class BrowserConnection {
     this.sessionId = sessionId
     this.retries = createSocketRetry(() => this.dial(), opts)
   }
+
+  /** Subscribe to CSS cursor changes for the active tab. Returns an unsubscribe function. */
+  readonly onCursor = this.cursorEvent.subscribe
 
   /** A screencast frame of the active tab. Returns an unsubscribe function. */
   readonly onFrame = this.frameEvent.subscribe
@@ -149,6 +154,11 @@ export class BrowserConnection {
     this.command({ type: 'stop' })
   }
 
+  /** Show Chrome DevTools for the current page or close the active inspector. */
+  toggleDevTools() {
+    this.live({ type: 'devTools' })
+  }
+
   newTab(url = '') {
     this.command({ type: 'newTab', url })
   }
@@ -176,8 +186,8 @@ export class BrowserConnection {
     this.live({ type: 'key', ...input })
   }
 
-  paste(text: string) {
-    this.live({ type: 'paste', text })
+  paste(text: string, tab?: string) {
+    this.live({ type: 'paste', text, tab })
   }
 
   /** The user takes the browser over (the agent's action tools fail) or hands it back. */
@@ -235,12 +245,25 @@ export class BrowserConnection {
       if (this.over()) return
       this.opened = true
       ticket = res.ticket
+      this.dock = undefined
       this.setBrowser(res.state)
     } catch (err) {
       if (!this.over()) this.retry(err)
       return
     }
     if (this.over()) return
+    try {
+      this.openSocket(ticket)
+    } catch {
+      // The browser rejected the URL, protocol or security context before any network request.
+      // Constructor errors may include a one-time protocol ticket, so keep them out of the UI.
+      const error = new Error('Unable to open browser socket')
+      this.error = error
+      this.stop_('Unable to open browser socket', error)
+    }
+  }
+
+  private openSocket(ticket: string) {
     const sock: BrowserSocket = this.link.socket(ticket, {
       onOpen: () => {
         if (this.socket !== sock) return
@@ -285,14 +308,20 @@ export class BrowserConnection {
   }
 
   private message(text: string) {
-    let msg: { type?: string, state?: JsonValue, action?: JsonValue, message?: string, reason?: string }
+    let msg: { type?: string, cursor?: string, dock?: BrowserDock | null, tab?: string, state?: JsonValue, action?: JsonValue, message?: string, reason?: string }
     try {
       msg = JSON.parse(text)
     } catch {
       return
     }
     switch (msg.type) {
+      case 'cursor':
+        if (msg.tab && (msg.tab === this.browser?.activeTabId || msg.tab === this.dock?.id) && typeof msg.cursor === 'string' && /^[a-z-]+$/.test(msg.cursor)) {
+          this.cursorEvent.emit(msg.cursor, msg.tab)
+        }
+        break
       case 'state':
+        this.dock = msg.dock ?? undefined
         if (msg.state !== undefined) this.setBrowser(stateView(fromJson(BrowserStateSchema, msg.state, { ignoreUnknownFields: true })))
         break
       case 'action':
@@ -316,4 +345,15 @@ export function browserSocketUrl(agentUrl: string) {
 /** Opens browser sockets with the page's WebSocket (the ticket goes in a subprotocol entry, never the URL). */
 export function webSocketOpener(agentUrl: string, WS?: typeof WebSocket): BrowserLink['socket'] {
   return createAgentSocketOpener(browserSocketUrl(agentUrl), BROWSER_SUBPROTOCOL, WS)
+}
+
+/** Page rectangle in the native Chrome DevTools surface, in CSS pixels. */
+export interface BrowserDock {
+  id: string
+  x: number
+  y: number
+  width: number
+  height: number
+  outerWidth: number
+  outerHeight: number
 }

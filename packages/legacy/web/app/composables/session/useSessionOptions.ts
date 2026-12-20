@@ -10,9 +10,10 @@ import { useSessionDefaults } from './useSessionDefaults'
 /**
  * Keep a new session's model, effort and permission controls consistent with the current catalog.
  * @param forked Whether the draft continues another machine's transcript using server models only.
+ * @param cloud Whether sessions run inside a cloud instance without ACP access.
  * @returns Editable options, supported choices and persistence for this draft.
  */
-export function useSessionOptions(forked: () => boolean) {
+export function useSessionOptions(forked: () => boolean, cloud: () => boolean = () => false) {
   const store = useSessionStore()
   const defaults = useSessionDefaults()
   const model = ref<string>('')
@@ -26,7 +27,7 @@ export function useSessionOptions(forked: () => boolean) {
   let generalEffort: EffortName = 'medium'
 
   function fitChoice() {
-    if (forked() && engine.value) {
+    if ((forked() || cloud()) && engine.value) {
       engine.value = ''
       model.value = ''
     }
@@ -124,7 +125,7 @@ export function useSessionOptions(forked: () => boolean) {
     const choice = engine.value
       ? newSessionAgentEffort(current, acpEffort.value)
       : { levels: harnessEffortLevels(efforts.value), current: serverEffort.value, recommended: recommended.value }
-    const scope: ModelScope = { kind: forked() ? 'server' : 'new' }
+    const scope: ModelScope = cloud() ? { kind: 'server', cloud: true } : { kind: forked() ? 'server' : 'new' }
     return {
       model: modelId.value,
       modelEngine: engine.value,
@@ -143,7 +144,7 @@ export function useSessionOptions(forked: () => boolean) {
   watch(() => store.disabledModes, (disabled) => {
     mode.value = fitMode(mode.value, disabled)
   })
-  watch([() => store.acpLoaded, () => store.acpAgents, forked], fitChoice)
+  watch([() => store.acpLoaded, () => store.acpAgents, forked, cloud], fitChoice)
   watch(agent, (current) => {
     if (!current) return
     if (!current.modes.some(m => m.id === acpMode.value)) acpMode.value = ''

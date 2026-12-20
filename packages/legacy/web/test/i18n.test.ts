@@ -1,10 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
-import { availableLocales, currentLocale, tt, useTestPack } from '../modules/locales/runtime'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { availableLocales, chooseLocale, currentLocale, tt, useTestPack } from '../modules/locales/runtime'
 
-afterEach(() => useTestPack(null))
+afterEach(() => {
+  useTestPack(null)
+  vi.unstubAllGlobals()
+})
 
 describe('tt', () => {
   it('gives English back, filling its placeholders', () => {
@@ -52,5 +55,48 @@ describe('the catalog', () => {
     const catalog = JSON.parse(readFileSync(new URL('../app/i18n/catalog.json', import.meta.url), 'utf8')) as string[]
     expect(catalog.length).toBeGreaterThan(500)
     expect(new Set(catalog).size).toBe(catalog.length)
+  })
+})
+
+describe('desktop languages', () => {
+  it.each(['ru', 'zh-Hans'])('covers the catalog and preserves substitutions in %s', (locale) => {
+    const catalog = JSON.parse(readFileSync(new URL('../app/i18n/catalog.json', import.meta.url), 'utf8')) as string[]
+    const pack = JSON.parse(readFileSync(new URL(`../app/i18n/locales/${locale}.json`, import.meta.url), 'utf8')) as Record<string, string>
+    const literals = /\\n|\$\{secret:NAME\}|~\/\.ssh\/(?:config|known_hosts)|\/bestof|chrome:\/\/inspect\/#remote-debugging|NAME=value/g
+    for (const key of catalog) {
+      expect(pack[key]?.match(literals)?.sort(), key).toEqual(key.match(literals)?.sort())
+      expect(pack[key]?.trim(), key).toBeTruthy()
+      expect(pack[key]!.match(/\{\d+\}/g)?.sort(), key).toEqual(key.match(/\{\d+\}/g)?.sort())
+    }
+  })
+
+  it('restores the device choice on reload and clears it for English', async () => {
+    const storage = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key),
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key)
+    })
+    expect(availableLocales().map(item => item.label)).toEqual(['English', 'Русский', '简体中文'])
+    for (const [locale, label] of [['ru', 'Язык'], ['zh-Hans', '语言'], ['en', 'Language']] as const) {
+      expect(chooseLocale(locale)).toBe(true)
+      vi.resetModules()
+      const runtime = await import('../modules/locales/runtime')
+      expect(runtime.currentLocale()).toBe(locale)
+      expect(runtime.tt('Language')).toBe(label)
+    }
+    expect(storage.size).toBe(0)
+  })
+
+  it('keeps English when storage is blocked or the choice is unknown', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => 'constructor',
+      setItem: () => { throw new Error('blocked') }
+    })
+    vi.resetModules()
+    const runtime = await import('../modules/locales/runtime')
+    expect(runtime.currentLocale()).toBe('en')
+    expect(runtime.chooseLocale('constructor')).toBe(false)
+    expect(runtime.chooseLocale('ru')).toBe(false)
   })
 })

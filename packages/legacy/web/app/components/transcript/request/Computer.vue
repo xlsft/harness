@@ -8,9 +8,9 @@ const { chosen, desktop, decision } = useComputerAccess(props)
 
 const names = computed<string>(() => props.item.apps.map(a => a.name).join(', '))
 const summary = computed<string>(() => {
-  if (props.item.state === 'cancelled') return `Access to ${names.value} was not answered`
+  if (props.item.state === 'cancelled') return tt('Access to {0} was not answered', [names.value])
   const approved = props.item.apps.filter(a => props.item.approved.includes(a.id)).map(a => a.name)
-  return approved.length ? `Access granted to ${approved.join(', ')}` : `Access to ${names.value} denied`
+  return approved.length ? tt('Access granted to {0}', [approved.join(', ')]) : tt('Access to {0} denied', [names.value])
 })
 </script>
 
@@ -22,7 +22,7 @@ const summary = computed<string>(() => {
     :title="tt('Let the agent use these apps on this machine?')"
     :summary="summary"
     :summary-class="item.approved.length ? 'text-ok' : 'text-bad'"
-    :confirm-label="tt('Allow {0}', [chosen.size === item.apps.length ? '' : 'selected'])"
+    :confirm-label="chosen.size === item.apps.length ? tt('Allow') : tt('Allow selected')"
     :decline-label="tt('Deny')"
   >
     <span
@@ -64,6 +64,6 @@ const summary = computed<string>(() => {
         {{ tt('Open System Settings') }}
       </AppExternalLink>
     </div>
-    <span class="text-[11.5px] text-muted">{{ tt('Lasts for this session. You can stop it at any time. Tiers come from your {0} profile, in Settings > Computer use.', [item.profileName || 'security']) }}</span>
+    <span class="text-[11.5px] text-muted">{{ tt('Lasts for this session. You can stop it at any time. Tiers come from your {0} profile, in Settings > Computer use.', [item.profileName || tt('security')]) }}</span>
   </TranscriptRequestDevice>
 </template>

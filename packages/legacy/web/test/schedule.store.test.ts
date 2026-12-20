@@ -23,7 +23,7 @@ describe('schedule history', () => {
     useSessionStore().transport = markRaw(new MockTransport())
   })
 
-  it('invalidates pending preference reads when a visit enables scheduling', async () => {
+  it('keeps scheduling off until explicit activation invalidates pending preference reads', async () => {
     const client = useSessionStore().transport!
     const preferences = usePreferencesStore()
     await client.updateUserPreferences({ schedulesEnabled: false })
@@ -32,6 +32,8 @@ describe('schedule history', () => {
     vi.spyOn(client, 'getUserPreferences').mockReturnValueOnce(slow.promise)
     const pending = preferences.read()
     await useScheduleStore().load()
+    expect((await client.getUserPreferences()).schedulesEnabled).toBe(false)
+    await useScheduleStore().enable()
     const fresh = preferences.read()
     slow.resolve(previous)
     await pending

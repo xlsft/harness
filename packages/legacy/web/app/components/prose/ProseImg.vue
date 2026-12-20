@@ -8,9 +8,17 @@ const props = withDefaults(defineProps<{ src?: string, alt?: string }>(), { src:
 
 // Only a transcript may authorize local reads. Other Markdown views have no session.
 const sessionId = inject<Ref<string | null>>('md-session-id', ref<string | null>(null))
+const { open: openImage } = useImageViewer()
 const markdown = useMarkdownStore()
 const connection = useConnectionStore()
 const state = ref<{ shown?: string, failed?: boolean }>({})
+
+function preview(event: MouseEvent) {
+  if (!sessionId.value || !state.value.shown) return
+  event.preventDefault()
+  event.stopPropagation()
+  openImage(state.value.shown)
+}
 
 const path = computed<string | undefined>(() => {
   if (!props.src.startsWith('file://')) return props.src
@@ -55,11 +63,20 @@ watch([() => props.src, sessionId, () => connection.version], async ([src, id, v
     />
     <span>{{ alt || path?.split('/').filter(Boolean).pop() || src }}</span>
   </span>
-  <img
+  <component
+    :is="sessionId ? 'button' : 'span'"
     v-else-if="state.shown"
-    :src="state.shown"
-    :alt="alt"
-    :title="alt"
-    loading="lazy"
+    :type="sessionId ? 'button' : undefined"
+    :aria-label="sessionId ? tt('Open image') : undefined"
+    :class="sessionId ? 'block w-fit max-w-full cursor-zoom-in focus-visible:outline focus-visible:outline-accent' : 'contents'"
+    @click="preview"
   >
+    <img
+      :src="state.shown"
+      :data-filename="path?.startsWith('data:') || path?.startsWith('blob:') ? undefined : path?.split(/[?#]/)[0]?.split('/').pop()"
+      :alt="alt"
+      :title="alt"
+      loading="lazy"
+    >
+  </component>
 </template>

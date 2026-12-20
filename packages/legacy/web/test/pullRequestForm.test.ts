@@ -4,7 +4,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { usePullRequest } from '~/composables/review/usePullRequest'
 import type { PullRequestDraft } from '~~/modules/rpc/runtime/types'
 
-const store = { draftPullRequest: vi.fn(), createPullRequest: vi.fn() }
+const drafts = new Map()
+const connectionVersion = ref(1)
+vi.mock('~/stores/session.store', () => ({
+  useSessionStore: () => ({ sessions: {}, get connectionVersion() { return connectionVersion.value } })
+}))
+const store = { getPullRequestDraft: (key: string) => drafts.get(key), setPullRequestDraft: (key: string, value: unknown) => drafts.set(key, value), draftPullRequest: vi.fn(), createPullRequest: vi.fn() }
 const openExternal = vi.hoisted(() => vi.fn())
 const notify = vi.fn()
 vi.mock('~/stores/vcs.store', () => ({ useVcsStore: () => store }))
@@ -17,6 +22,7 @@ const branch: PullRequestDraft = {
 let scope: ReturnType<typeof effectScope>
 
 beforeEach(() => {
+  drafts.clear()
   scope = effectScope()
   vi.stubGlobal('useToast', () => ({ add: notify }))
   vi.stubGlobal('tt', (text: string) => text)
@@ -111,4 +117,32 @@ it('cannot close a reopened dialog when an earlier creation succeeds', async () 
   await first
   expect(open.value).toBe(true)
   expect(notify).toHaveBeenCalledTimes(1)
+})
+
+it('closes on navigation and restores edits only for the original session and branch', async () => {
+  const { session, open, form, create } = setup()
+  await flushPromises()
+  form.value.body = 'Private edits'
+  form.value.monitor = true
+  session.value = 'other'
+  expect(open.value).toBe(false)
+  await create()
+  expect(store.createPullRequest).not.toHaveBeenCalled()
+  open.value = true
+  await flushPromises()
+  expect(form.value.body).toBe(branch.body)
+  expect(form.value.monitor).toBe(false)
+  session.value = 'first'
+  store.draftPullRequest.mockResolvedValueOnce({ ...branch, headBranch: 'other' })
+  open.value = true
+  await flushPromises()
+  expect(form.value.body).toBe(branch.body)
+  open.value = false
+  open.value = true
+  await flushPromises()
+  expect(form.value.body).toBe('Private edits')
+  expect(form.value.monitor).toBe(true)
+  connectionVersion.value++
+  expect(open.value).toBe(false)
+  expect(form.value.body).toBe('')
 })

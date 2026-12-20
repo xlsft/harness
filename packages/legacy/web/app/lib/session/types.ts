@@ -1,6 +1,5 @@
 // View model of one session, built from harness.agent.v1 SessionEvents by the reducer (./reducer.ts).
-// It is plain data (no protobuf messages) so it can live in a Pinia store and be rendered directly.
-import type { QuestionAnswer, QuestionOption, SessionMoved } from '~/gen/harness/agent/v1/agent_pb'
+import type { AttemptCheck, SessionAttempt, QuestionAnswer, QuestionOption, TaskStarted } from '~/gen/harness/agent/v1/agent_pb'
 import type { ComputerUsePermission } from '~/gen/harness/agent/v1/computer_use_pb'
 import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import type { GoalVM, TaskNodeVM } from './teamwork'
@@ -436,6 +435,7 @@ export interface CompactItem {
 }
 
 export interface TurnItem {
+  reaction?: string
   kind: 'turn'
   id: string
   result: 'success' | 'interrupted' | 'max_turns' | 'error'
@@ -449,6 +449,7 @@ export interface TurnItem {
 export type TaskState = 'running' | 'done' | 'failed' | 'stopped'
 
 export interface TaskVM {
+  started?: TaskStarted
   id: string
   toolUseId: string
   command: string
@@ -533,11 +534,10 @@ export interface SessionMeta {
   deviceName: string
   // A session of another machine of the user (listed from the harness server): read-only here unless it is
   // remote-controllable (open on its machine, which is online). deviceOnline is null when presence is unknown.
+  attempt?: SessionAttempt
   remote: boolean
   deviceOnline: boolean | null
   remoteControllable: boolean
-  // A cloud session (docs/design/cloud-sessions.md): the state of its container; '' for any other session.
-  cloudEnvironment: CloudEnvironmentName
   additions: number
   deletions: number
   filesChanged: number
@@ -586,24 +586,6 @@ export interface SessionMeta {
   unsupported: string[]
   // An ACP session's agent state: modes, sign-in, context, subscription limits (local to this computer).
   acp: AcpSessionState | null
-  // The session moved to an always-on host and is read-only here (SessionInfo.moved).
-  moved: SessionMovedVM | null
-  // The session is one attempt of a best-of-N group (SessionInfo.attempt).
-  attempt: { groupId: string, index: number, count: number } | null
-}
-
-/** Destination details for a session handed to another host. */
-export type SessionMovedVM = MessageFields<SessionMoved>
-
-// The last run of an attempt's test command (AttemptChecked).
-export interface AttemptCheckVM {
-  command: string
-  exitCode: number
-  output: string
-  refused: boolean
-  timedOut: boolean
-  head: string
-  checkedAt: string
 }
 
 export interface QueuedMessage {
@@ -661,11 +643,8 @@ export interface SessionState {
   taskGraph: TaskNodeVM[]
   // The work this session delegated to helpers (/delegate; ProjectRunUpdated), with its tasks.
   delegation: ProjectRun | null
-  // What an always-on host did with the session's work (HostWorkUpdated).
-  hostWork: { branch: string, pullRequestUrl: string, error: string } | null
-  // The last run of the test command of a best-of-N attempt (AttemptChecked).
-  attemptCheck: AttemptCheckVM | null
   /** A file tool's change waiting in the user's editor (packages/extensions/vscode); not kept across a reload. */
+  attemptCheck?: AttemptCheck
   editorReview: { path: string, editor: string } | null
   // The session's runs of the Workflow tool (WorkflowUpdated), oldest first.
   workflows: Record<string, WorkflowVM>
@@ -727,5 +706,3 @@ export interface SessionState {
   // Grows when an MCP server's list changes, for what shows commands and mentions to read them again.
   mcpListVersion: number
 }
-
-export type CloudEnvironmentName = '' | 'starting' | 'running' | 'idle' | 'removed' | 'failed' | 'ended'

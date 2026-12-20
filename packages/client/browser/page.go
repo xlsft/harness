@@ -61,7 +61,7 @@ func NormalizeURL(raw string) (string, error) {
 		host = h
 	}
 	scheme := "https://"
-	if IsLocalHost(host) || net.ParseIP(strings.Trim(host, "[]")) != nil {
+	if previewHost(host) || IsLocalHost(host) || net.ParseIP(strings.Trim(host, "[]")) != nil {
 		scheme = "http://"
 	}
 	u, err := url.Parse(scheme + s)
@@ -279,22 +279,45 @@ const navigationTimeout = 30 * time.Second
 
 // Navigate loads u in the active tab; with wait it returns once the page loaded (or the timeout passed).
 func (b *Browser) Navigate(ctx context.Context, u string, wait bool) (NavResult, error) {
+	if b.cloud && !cloudURL(u) {
+		return NavResult{}, errCloudURL
+	}
 	t, c, err := b.activeTab(ctx)
 	if err != nil {
 		return NavResult{}, err
+	}
+	if b.Attached() && previewURL(u) {
+		return NavResult{}, errors.New("cloud previews require the embedded browser")
 	}
 	if b.Attached() && !b.siteAllowed(u) {
 		if err := b.askSite(ctx, u); err != nil {
 			return NavResult{}, err
 		}
 	}
-	s := b.seqsOf(t)
+	// During startup Chromium can retire a new HTTP/2 connection when its certificate
+	// verifier initializes. Only retry an explicit HTTPS navigation from a blank tab.
+	retry := !b.Attached() && strings.HasPrefix(u, "https://") && b.TabURL(t.id) == "about:blank"
+	var s seqs
 	var res struct {
 		LoaderID  string `json:"loaderId"`
 		ErrorText string `json:"errorText"`
 	}
-	if err := c.Call(ctx, t.session, "Page.navigate", map[string]any{"url": u}, &res); err != nil {
-		return NavResult{}, err
+	for {
+		s = b.seqsOf(t)
+		if err := c.Call(ctx, t.session, "Page.navigate", map[string]any{"url": u}, &res); err != nil {
+			return NavResult{}, err
+		}
+		if !retry || res.ErrorText != "net::ERR_CONNECTION_CLOSED" || ctx.Err() != nil {
+			break
+		}
+		b.mu.Lock()
+		current := b.conn == c && b.active == t.id && b.tabs[t.id] == t && t.navSeq == s.nav
+		b.mu.Unlock()
+		if !current {
+			break
+		}
+		retry = false
+		res.LoaderID, res.ErrorText = "", ""
 	}
 	if res.ErrorText != "" {
 		return b.result(t, false), fmt.Errorf("navigation to %s failed: %s", u, res.ErrorText)
@@ -395,6 +418,9 @@ func (b *Browser) HistoryURL(delta int) string {
 
 // NewTab opens u in a new tab, makes it active and returns its id.
 func (b *Browser) NewTab(ctx context.Context, u string) (string, error) {
+	if b.cloud && !cloudURL(u) {
+		return "", errCloudURL
+	}
 	if err := b.Ensure(ctx); err != nil {
 		return "", err
 	}
@@ -408,6 +434,9 @@ func (b *Browser) NewTab(ctx context.Context, u string) (string, error) {
 		TargetID string `json:"targetId"`
 	}
 	if b.Attached() {
+		if previewURL(u) {
+			return "", errors.New("cloud previews require the embedded browser")
+		}
 		// The tab opens blank: it is guarded before it goes anywhere.
 		if !b.siteAllowed(u) {
 			if err := b.askSite(ctx, u); err != nil {
@@ -431,8 +460,14 @@ func (b *Browser) NewTab(ctx context.Context, u string) (string, error) {
 				}
 			}()
 		}
-	} else if err := c.Call(ctx, "", "Target.createTarget", map[string]any{"url": u}, &res); err != nil {
-		return "", err
+	} else {
+		initial := u
+		if b.cloud {
+			initial = "about:blank"
+		}
+		if err := c.Call(ctx, "", "Target.createTarget", map[string]any{"url": initial}, &res); err != nil {
+			return "", err
+		}
 	}
 	var id string
 	wctx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -447,7 +482,22 @@ func (b *Browser) NewTab(ctx context.Context, u string) (string, error) {
 	if err != nil || id == "" {
 		return "", errors.New("the new tab did not open")
 	}
-	return id, b.SwitchTab(ctx, id)
+	if err := b.SwitchTab(ctx, id); err != nil {
+		return id, err
+	}
+	// Wait for the proxy authentication handler to be installed before the first request.
+	if b.cloud && u != "about:blank" {
+		b.mu.Lock()
+		target := b.byTarget[res.TargetID]
+		b.mu.Unlock()
+		if target == nil {
+			return "", errors.New("the new tab was closed")
+		}
+		if err := c.Call(ctx, target.session, "Page.navigate", map[string]any{"url": u}, nil); err != nil {
+			return id, err
+		}
+	}
+	return id, nil
 }
 
 // showPage brings up a page of u's origin: the active tab if it is there or blank, else a tab that is there, else a
@@ -503,7 +553,7 @@ func (b *Browser) CloseTab(ctx context.Context, id string) error {
 func (b *Browser) SwitchTab(ctx context.Context, id string) error {
 	b.mu.Lock()
 	t, c := b.tabs[id], b.conn
-	if t == nil || c == nil {
+	if t == nil || t.inspected != "" || c == nil {
 		b.mu.Unlock()
 		return fmt.Errorf("no tab %q", id)
 	}
@@ -527,13 +577,24 @@ func (b *Browser) SetViewport(ctx context.Context, vp Viewport) error {
 	b.viewport = vp
 	c, ua := b.conn, b.userAgent
 	var sessions []string
+	var inspected []*tab
 	for _, id := range b.order {
-		sessions = append(sessions, b.tabs[id].session)
+		page := b.tabs[id]
+		if page.tools != nil {
+			sessions = append(sessions, page.tools.session)
+			inspected = append(inspected, page)
+		} else {
+			sessions = append(sessions, page.session)
+		}
 	}
 	b.sc.needsStart = true
 	b.notifyLocked(true)
 	b.mu.Unlock()
 	if c != nil {
+		for _, page := range inspected {
+			sizeToolsWindow(ctx, c, page.target, vp)
+			b.resizeInspected(c, page, nil)
+		}
 		for _, s := range sessions {
 			if err := applyViewport(ctx, c, s, vp, ua); err != nil {
 				return err
@@ -574,7 +635,7 @@ func (b *Browser) ClearData(ctx context.Context) error {
 	running := b.running
 	b.mu.Unlock()
 	if !running || c == nil {
-		return removeProfileData(b.m.profileDir(b.sessionID))
+		return removeProfileData(b.profileDir())
 	}
 	if err := c.Call(ctx, "", "Storage.clearCookies", map[string]any{}, nil); err != nil {
 		return err

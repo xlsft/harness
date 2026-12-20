@@ -2,7 +2,7 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useIssueList } from './useIssueList'
 import { useIssueCreation } from './useIssueCreation'
 import { errorText } from '~/lib/error'
-import type { Card } from '~/lib/issues/types'
+import { ProjectLevel, type Card } from '~/lib/issues/types'
 import { useIssuesStore } from '~/stores/issues.store'
 
 /**
@@ -19,6 +19,10 @@ export function useIssueWorkspace() {
   const shared = ref<boolean>(false)
   const pending = ref<Set<string>>(new Set())
   const project = computed(() => issues.projects.find(row => row.id === projectId.value))
+  const canManage = computed(() => project.value?.level === ProjectLevel.MANAGE)
+  watch([projectId, canManage, () => issues.connection], () => {
+    shared.value = false
+  }, { flush: 'sync' })
   let workspaceRevision = 0
   let boardRevision = 0
 
@@ -26,7 +30,7 @@ export function useIssueWorkspace() {
   const drafts = useIssueCreation({
     act,
     projectId: () => projectId.value,
-    shared: () => shared.value,
+    shared: () => canManage.value && shared.value,
     filter: () => filter.value,
     loadBoards,
     refreshCards
@@ -144,7 +148,7 @@ export function useIssueWorkspace() {
   }, { flush: 'sync' })
 
   return {
-    projectId, boardId, project, loaded, loadingBoards, error, shared, syncing,
+    projectId, boardId, project, loaded, loadingBoards, error, shared, canManage, syncing,
     loadProjects, selectProject, selectBoard, drafts, commands, ...list
   }
 }

@@ -9,16 +9,21 @@ afterEach(() => {
 })
 
 it('leaves Escape and reverse tabbing to overlays before handling session commands', () => {
+  const navigateTo = vi.fn()
+  const defineShortcuts = vi.fn()
   const store = { current: { meta: { id: 's', status: 'working' } }, interrupt: vi.fn(), cycleMode: vi.fn() }
   for (const [name, value] of Object.entries({
     useSessionStore: () => store,
-    useRoute: () => ({}),
+    navigateTo,
+    useRoute: () => ({ query: { issue: 'card', fork: 'old' } }),
     usePanes: () => ({}),
     useState: vi.fn(),
     useSettingsModal: () => ({ isOpen: { value: false } }),
-    defineShortcuts: vi.fn()
+    defineShortcuts
   })) vi.stubGlobal(name, value)
   const wrapper = mount({ setup: useShortcuts, template: '<div />' })
+  defineShortcuts.mock.calls[0]![0].meta_n()
+  expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ path: '/', query: { new: '1' } })
   function press(key: string) {
     return window.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey: key === 'Tab', cancelable: true }))
   }

@@ -427,6 +427,29 @@ func TestLiveBrowser(t *testing.T) {
 			}
 			time.Sleep(100 * time.Millisecond)
 		}
+		// A wheel burst larger than the socket queue must reach Chromium in full.
+		if _, err := b.Eval(ctx, `document.body.style.height = '4000px'; window.scrollTo(0, 0); true`, time.Second, ""); err != nil {
+			t.Fatal(err)
+		}
+		for range 32 {
+			if err := c.Write(ctx, websocket.MessageText, []byte(`{"type":"mouse","event":"wheel","x":150,"y":150,"deltaY":20}`)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		deadline = time.Now().Add(5 * time.Second)
+		for {
+			v, err := b.Eval(ctx, `window.scrollY`, time.Second, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v.Value == "640" {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("wheel burst scrolled %s pixels, want 640", v.Value)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
 		// Taking over blocks the agent's actions.
 		if err := c.Write(ctx, websocket.MessageText, []byte(`{"type":"takeover","on":true}`)); err != nil {
 			t.Fatal(err)
@@ -601,5 +624,115 @@ func TestLiveViewportAndClear(t *testing.T) {
 	v, _ = b.Eval(ctx, `document.cookie + "|" + localStorage.getItem("x")`, 5*time.Second, "")
 	if v.Value != `"|null"` {
 		t.Fatalf("after clear: %s", v.Value)
+	}
+}
+
+func TestLaunchAllowsAudio(t *testing.T) {
+	for _, arg := range new(Browser).launchArgs("profile") {
+		if arg == "--mute-audio" {
+			t.Fatal("embedded browser must allow audio playback")
+		}
+	}
+}
+
+func TestMotionRestoresSharpness(t *testing.T) {
+	b := new(Browser)
+	start := time.Now()
+	b.mu.Lock()
+	for i := range 7 {
+		if b.observeMotionLocked(start.Add(time.Duration(i) * 40 * time.Millisecond)) {
+			t.Fatal("short burst changed the screencast")
+		}
+	}
+	if !b.observeMotionLocked(start.Add(280*time.Millisecond)) || b.observeMotionLocked(start.Add(320*time.Millisecond)) {
+		t.Fatal("expected one restart for continuous movement")
+	}
+	b.mu.Unlock()
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+		b.mu.Lock()
+		idle := b.sc.motion.timer == nil && b.sc.motion.frames == 0
+		b.mu.Unlock()
+		if idle {
+			return
+		}
+	}
+	t.Fatal("screencast stayed in motion mode after idle")
+}
+
+func TestLiveCursor(t *testing.T) {
+	m, _ := liveManager(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<style>body{margin:0}a,div{display:block;height:80px}</style><a href="/">link</a><div style="cursor:grab">drag</div>`)
+	}))
+	defer srv.Close()
+	b, err := m.Session("cursor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	if _, err := b.Navigate(ctx, srv.URL, true); err != nil {
+		t.Fatal(err)
+	}
+	v := newViewer()
+	go b.watchCursor(ctx, v)
+	for i, want := range []string{"pointer", "grab", "default"} {
+		if err := b.userMouse(ctx, v, command{Event: "move", X: 10, Y: float64(i*80 + 10)}); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case data := <-v.msgs:
+			var msg struct{ Type, Cursor, Tab string }
+			if json.Unmarshal(data, &msg) != nil || msg.Type != "cursor" || msg.Cursor != want || msg.Tab == "" {
+				t.Fatalf("expected %s, got %s", want, data)
+			}
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
+}
+
+func TestLiveMotionResolution(t *testing.T) {
+	m, _ := liveManager(t)
+	b, err := m.Session("motion")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	if _, err := b.Navigate(ctx, testServer(t).URL, true); err != nil {
+		t.Fatal(err)
+	}
+	vp := Viewport{Width: 640, Height: 480, Scale: 2}
+	if err := b.SetViewport(ctx, vp); err != nil {
+		t.Fatal(err)
+	}
+	v, err := b.addViewer(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.removeViewer(v)
+	if _, err := b.Eval(ctx, `let n=0; function tick(){ document.body.style.background = ++n % 2 ? "red" : "blue"; requestAnimationFrame(tick) }; tick()`, time.Second, ""); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 24; i++ {
+		select {
+		case frame := <-v.frame:
+			if i < 16 {
+				continue
+			}
+			var h frameHeader
+			if err := json.Unmarshal(frame[4:4+binary.BigEndian.Uint32(frame)], &h); err != nil {
+				t.Fatal(err)
+			}
+			if h.Scale != vp.Scale || h.Width != float64(vp.Width) || h.Height != float64(vp.Height) {
+				t.Fatalf("motion changed resolution: %+v", h)
+			}
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
 	}
 }

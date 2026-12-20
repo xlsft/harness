@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { usePinnedKeys } from '~/composables/settings/usePinnedKeys'
-import { canPickModel, firstPickable, modelKey, modelSections, type ModelScope } from '~/lib/acp/modelChoices'
-import type { ModelInfo } from '~/lib/session/catalog'
+import { canPickModel, firstPickable, modelKey, modelSections, type ModelScope, type ModelChoicesInput } from '~/lib/acp/modelChoices'
 import { contextLabel } from '~/lib/providers/types'
 
-const props = withDefaults(defineProps<{ selected: string, catalog?: ModelInfo[], selectedEngine?: string, scope?: ModelScope }>(), { selectedEngine: '', scope: () => ({ kind: 'new' }) })
+const props = withDefaults(defineProps<{ selected: string, catalog?: ModelChoicesInput['models'], selectedEngine?: string, scope?: ModelScope }>(), { selectedEngine: '', scope: () => ({ kind: 'new' }) })
 const emit = defineEmits<{ pick: [id: string, engine: string] }>()
 
 const store = useSessionStore()
@@ -36,6 +35,15 @@ function pickFirst() {
 
 <template>
   <div>
+    <div
+      v-if="!selectedEngine && selected.startsWith('local:chatgpt/')"
+      class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-muted"
+    >
+      {{ tt('Using ChatGPT plan') }}
+      <AppExternalLink href="https://chatgpt.com/settings/usage">
+        {{ tt('Manage usage') }}
+      </AppExternalLink>
+    </div>
     <UiInput
       ref="input"
       v-model="query"
@@ -49,6 +57,12 @@ function pickFirst() {
     />
     <div class="max-h-[min(340px,55dvh)] overflow-y-auto border-t border-line pt-1">
       <slot v-if="!query.trim()" />
+      <p
+        v-if="scope.kind === 'server' && scope.cloud && !query.trim()"
+        class="px-3 py-2 text-xs text-muted"
+      >
+        {{ tt('These ACP agents can access local files and terminals. Choose a Harness model for this cloud instance.') }}
+      </p>
       <template
         v-for="sec in sections"
         :key="sec.key"
@@ -74,7 +88,7 @@ function pickFirst() {
         <div
           v-for="m in sec.rows"
           :key="m.key"
-          class="group/model flex min-w-0 items-center"
+          class="group/model flex min-w-0 items-center rounded-control pr-1.5 focus-within:bg-raised hover:bg-raised"
         >
           <UiMenuItem
             role="menuitemradio"
@@ -94,8 +108,8 @@ function pickFirst() {
             type="button"
             :aria-label="sec.favorites ? tt('Remove {0} from favorites', [m.name]) : tt('Add {0} to favorites', [m.name])"
             :aria-pressed="!!sec.favorites"
-            class="flex h-6 shrink-0 items-center justify-center overflow-hidden transition-[width,margin] duration-150"
-            :class="sec.favorites ? 'w-6 text-warn' : 'w-0 text-muted group-hover/model:w-6 hover:text-strong focus-visible:w-6'"
+            class="flex size-6 shrink-0 items-center justify-center rounded-control transition-opacity duration-150 focus-visible:outline focus-visible:outline-accent"
+            :class="sec.favorites ? 'text-warn' : 'text-muted opacity-0 group-hover/model:opacity-100 hover:text-strong focus-visible:opacity-100 pointer-coarse:opacity-100'"
             @click.stop="toggleFavorite(m.key)"
           >
             <UiIcon

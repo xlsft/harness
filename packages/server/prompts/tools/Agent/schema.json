@@ -16,7 +16,7 @@
     },
     "model": {
       "type": "string",
-      "description": "Model id or slot name; default: your model"
+      "description": "Optional model ID or slot name. Set only when the user explicitly requests a specific model for this subagent. Otherwise omit it. Forks keep your model."
     },
     "isolation": {
       "type": "string",

@@ -1,9 +1,16 @@
-# The image (deploy/Dockerfile) needs only the core and UI sources and deploy/. Everything else stays out
+# The image (deploy/Dockerfile) needs the client, CloudHost, core and UI sources and deploy/. Everything else stays out
 # of the build context.
 *
 !packages/server/
 !packages/legacy/web/
 !deploy/
+!packages/client/
+!packages/shared/
+!packages/cloudhost/
+packages/client/harness-client
+packages/client/.cache
+packages/client/.data*
+packages/server/.data*
 
 packages/server/node_modules
 packages/server/.output

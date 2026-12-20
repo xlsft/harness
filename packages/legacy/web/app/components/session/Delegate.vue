@@ -115,7 +115,7 @@ function stop() {
         >
           {{ expanded ? tt('Hide tasks') : tt('Tasks') }}
         </button>
-        <template v-if="!ended">
+        <template v-if="!ended && !session.meta.remote">
           <button
             type="button"
             class="text-accent"
@@ -132,7 +132,7 @@ function stop() {
           </button>
         </template>
         <button
-          v-else
+          v-else-if="ended"
           type="button"
           class="text-muted hover:text-strong"
           @click="dismissed = run.id"
@@ -162,7 +162,7 @@ function stop() {
           :class="taskState(t).tone"
         >{{ taskState(t).text }}</span>
         <button
-          v-if="t.worker?.sessionId && !t.worker.remote"
+          v-if="t.worker?.sessionId && (t.worker.target === 'worktree' || t.worker.target === 'here')"
           type="button"
           class="shrink-0 text-accent"
           @click="store.openLinked(t.worker.sessionId, 'work')"

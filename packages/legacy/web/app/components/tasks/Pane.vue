@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 import { activityIcons } from '~/lib/panes/activity'
 import { sessionActivity } from '~/lib/session/activity'
 import { ref, watch } from 'vue'
@@ -7,7 +8,6 @@ import type { PanelControls } from '~~/modules/ui/types'
 // cards (the first one open, each toggles with its chevron), finished runs are rows with ✓ / ✕.
 import { usePanes } from '~/composables/panes/usePanes'
 import type { SessionState, TaskVM, WorkflowAgentVM, WorkflowVM } from '~/lib/session/types'
-import { taskPid } from '~/lib/fixtures/tasks'
 import { taskGraphCounts, taskNodeLine } from '~/lib/session/teamwork'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
@@ -23,7 +23,21 @@ const TASK_GRAPH_COLORS: Record<string, string> = {
   done: 'text-ok'
 }
 
+const state = ref<{ sending?: string, error?: string, failed?: string }>({})
 const methods = {
+  async sendOutput(task: TaskVM) {
+    if (state.value.sending) return
+    state.value = { sending: task.id }
+    const request = state.value
+    try {
+      await store.sendOutput(props.session.meta.id, task.id)
+    } catch (cause) {
+      request.failed = task.id
+      request.error = errorText(cause)
+    } finally {
+      request.sending = undefined
+    }
+  },
   clearFinishedWorkflows() {
     for (const { workflow } of workflows.value) {
       if (workflow.state !== 'running') clearedWorkflows.value.add(workflow.id)
@@ -57,7 +71,7 @@ const methods = {
 
   resolveMeta(t: TaskVM) {
     if (t.state !== 'running') return [methods.resolveHome(props.session.meta.cwd), t.outputPath].filter(Boolean).join(' · ')
-    return [methods.resolveHome(props.session.meta.cwd), `pid ${taskPid(t.id)}`, sessionActivity.resolvePort(t)].filter(Boolean).join(' · ')
+    return [methods.resolveHome(props.session.meta.cwd), t.started?.pid && `pid ${t.started.pid}`, sessionActivity.resolvePort(t)].filter(Boolean).join(' · ')
   },
 
   resolveTail(t: TaskVM) {
@@ -78,7 +92,10 @@ const workflows = computed(() => props.session.workflowOrder
   .filter((w): w is WorkflowVM => !!w && (w.state === 'running' || !clearedWorkflows.value.has(w.id)))
   .map(workflow => ({ workflow, groups: methods.resolvePhaseGroups(workflow) })))
 
-watch(() => props.session.meta.id, () => clearedWorkflows.value.clear())
+watch(() => props.session.meta.id, () => {
+  clearedWorkflows.value.clear()
+  state.value = {}
+})
 </script>
 
 <template>
@@ -194,10 +211,19 @@ watch(() => props.session.meta.id, () => clearedWorkflows.value.clear())
           <UiButton @click="openPane('terminal')">
             {{ tt('Open in terminal') }}
           </UiButton>
-          <UiButton>
-            {{ tt('Send output to chat') }}
+          <UiButton
+            v-if="t.tail.trim()"
+            :disabled="!!state.sending"
+            @click="methods.sendOutput(t)"
+          >
+            {{ state.sending === t.id ? tt('Loading') : tt('Send output to chat') }}
           </UiButton>
         </div>
+        <span
+          v-if="state.failed === t.id"
+          role="alert"
+          class="text-bad"
+        >{{ tt('Could not send the message') }} · {{ state.error }}</span>
       </div>
     </template>
     <template

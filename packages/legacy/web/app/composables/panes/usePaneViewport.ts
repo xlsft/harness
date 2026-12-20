@@ -3,6 +3,8 @@ import { isDesktop } from '~~/modules/platform/desktop'
 
 /** Measure the page's pane area and switch narrow browser windows to a single overlay pane. */
 export function usePaneViewport(width: Ref<number>) {
+  const workspace = ref<HTMLElement>()
+  const ready = ref<boolean>()
   const paneArea = ref<HTMLElement | null>(null)
   const wide = ref<boolean>(true)
   let media: MediaQueryList | undefined
@@ -10,6 +12,18 @@ export function usePaneViewport(width: Ref<number>) {
   function resize(event: MediaQueryListEvent) {
     wide.value = event.matches
   }
+
+  // A pixel splitter mounted at zero width never initializes its layout. Keep it mounted after the first measurement.
+  watch(workspace, (element, _, cleanup) => {
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry || entry.contentRect.width <= 0 || workspace.value !== element) return
+      ready.value = true
+      observer.disconnect()
+    })
+    observer.observe(element)
+    cleanup(() => observer.disconnect())
+  })
 
   watch(paneArea, (element, _, cleanup) => {
     if (!element) return
@@ -29,5 +43,5 @@ export function usePaneViewport(width: Ref<number>) {
   })
   onBeforeUnmount(() => media?.removeEventListener('change', resize))
 
-  return { paneArea, wide }
+  return { workspace, ready, paneArea, wide }
 }

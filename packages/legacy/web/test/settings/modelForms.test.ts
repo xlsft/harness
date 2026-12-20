@@ -1,5 +1,9 @@
 // @vitest-environment happy-dom
+import SettingsScope from '~/components/settings/Scope.vue'
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import { createPinia, setActivePinia } from 'pinia'
+import { useReadAloud } from '~/composables/speech/useReadAloud'
+import { useSpeechStore } from '~/stores/speech.store'
 import { markRaw } from 'vue'
 import { useProvidersStore } from '~/stores/providers.store'
 import { useSessionStore } from '~/stores/session.store'
@@ -35,9 +39,10 @@ import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/Se
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 
 const global = {
-  components: { SettingsModelsResults, SettingsProviderTile, SettingsAddButton, SettingsAddDialog, SettingsProviderEntry, SettingsProviderFilter, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, SettingsProviderForm, UiButton, UiField, UiInput, UiSettingsSelect, UiSettingsToggle },
+  components: { SettingsScope, SettingsProviderRemove, SettingsModelsResults, SettingsProviderTile, SettingsAddButton, SettingsAddDialog, SettingsProviderEntry, SettingsProviderFilter, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, SettingsProviderForm, UiButton, UiField, UiInput, UiSettingsSelect, UiSettingsToggle },
   mocks: { tt },
   stubs: {
+    UiTabs: true,
     SettingsImagesProviders: { props: ['groups'], template: '<div><div v-for="group in groups" :key="group.key"><slot :group="group" /></div></div>' },
     UiModal: { template: '<div role="dialog"><slot /></div>' },
     UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' },
@@ -176,8 +181,20 @@ it('refreshes local providers once after a custom endpoint is added', async () =
   expect(list.mock.calls).toEqual([[{ refresh: false }], [{ refresh: true }]])
 })
 
+function connectSpeech(speech: MockSpeechApi) {
+  setActivePinia(createPinia())
+  const transport = markRaw(new MockTransport())
+  vi.spyOn(transport, 'speech').mockReturnValue(speech)
+  useSessionStore().transport = transport
+  vi.stubGlobal('useState', () => ref(''))
+  vi.stubGlobal('useToast', () => ({ add: vi.fn() }))
+  vi.stubGlobal('useReadAloud', useReadAloud)
+  const store = useSpeechStore()
+  vi.stubGlobal('useSpeechStore', () => Object.assign(speech, { progress: store.progress, installModel: store.installModel }))
+}
+
 async function mountDictationSettings(speech: MockSpeechApi) {
-  vi.stubGlobal('useSpeechStore', () => speech)
+  connectSpeech(speech)
   const { providers } = await speech.listProviders('stt')
   const { models } = await speech.listLocalModels()
   return mount(Kind, {
@@ -240,6 +257,9 @@ it('locks each speech model independently and clears progress after a failed dow
   await wrapper.findAllComponents(SettingsProviderTile).find(row => row.props('name') === 'NVIDIA Parakeet')!.trigger('click')
   const deleteButton = button('Delete')
   await Promise.all([deleteButton.trigger('click'), deleteButton.trigger('click')])
+  expect(remove).not.toHaveBeenCalled()
+  await wrapper.get('[aria-label="Confirm name"]').setValue('Parakeet TDT 0.6B v3')
+  await Promise.all([button('Confirm').trigger('click'), button('Confirm').trigger('click')])
   expect(remove).toHaveBeenCalledOnce()
   expect(deleteButton.element.disabled).toBe(true)
   await button('Download').trigger('click')
@@ -256,7 +276,7 @@ it('locks each speech model independently and clears progress after a failed dow
 })
 
 async function mountChoiceSettings(speech: MockSpeechApi, kind: 'tts' | 'stt' = 'tts') {
-  vi.stubGlobal('useSpeechStore', () => speech)
+  connectSpeech(speech)
   const { providers } = await speech.listProviders(kind)
   const settings = await speech.getSettings()
   const wrapper = mount(Kind, {

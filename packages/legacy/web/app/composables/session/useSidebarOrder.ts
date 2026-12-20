@@ -7,12 +7,29 @@ import type { SessionState } from '~/lib/session/types'
  * @returns Ordering and drag handlers limited to siblings within a history section.
  */
 export function useSidebarOrder(scope: () => string, groups: () => { key: string, sessions: SessionState[] }[]) {
+  return useSidebarItemOrder(scope, () => groups().map(group => ({ key: group.key, items: group.sessions })), {
+    attribute: 'chat', id: session => session.meta.id, parent: session => session.meta.parentId
+  })
+}
+
+/**
+ * @param scope Storage namespace for the current view.
+ * @param groups Independent lists in their default order.
+ * @param item Row identifiers, optional tree parent and hit-test attribute.
+ * @returns Ordered lists and pointer handlers that only reorder siblings.
+ */
+export function useSidebarItemOrder<T>(
+  scope: () => string,
+  groups: () => { key: string, items: T[] }[],
+  item: { attribute: 'chat' | 'history-group', id: (row: T) => string, parent?: (row: T) => string | undefined }
+) {
+  const attribute = 'data-' + item.attribute
   const cache = shallowReactive(new Map<string, string[]>())
   let source: { key: string, id: string, pointer: number, x: number, y: number } | undefined
   const moving = shallowRef<string>()
   let suppressClick = false
   const marker = shallowRef<{ id: string, after: boolean }>()
-  const prefix = computed(() => 'harness.sidebarOrder.v1:' + scope())
+  const prefix = computed<string>(() => 'harness.sidebarOrder.v1:' + scope())
 
   function read(key: string) {
     const saved = cache.get(key)
@@ -28,28 +45,30 @@ export function useSidebarOrder(scope: () => string, groups: () => { key: string
     return ids
   }
 
-  const order = computed(() => {
-    const targets = new Map<string, { key: string, parent: string, sorted: SessionState[] }>()
-    const sections = new Map<string, SessionState[]>()
+  function resolveOrder() {
+    const targets = new Map<string, { key: string, parent: string, sorted: T[] }>()
+    const sections = new Map<string, T[]>()
     for (const group of groups()) {
       const key = JSON.stringify([prefix.value, group.key])
-      const ids = new Set(group.sessions.map(s => s.meta.id))
+      const ids = new Set(group.items.map(item.id))
       const ranks = new Map(read(key).map((id, i) => [id, i]))
-      const rank = (s: SessionState) => ranks.get(s.meta.id) ?? ranks.size
-      const sorted = [...group.sessions].sort((a, b) => rank(a) - rank(b))
+      const rank = (row: T) => ranks.get(item.id(row)) ?? ranks.size
+      const sorted = [...group.items].sort((a, b) => rank(a) - rank(b))
       sections.set(group.key, sorted)
-      for (const { meta } of sorted) {
-        const parent = meta.parentId && ids.has(meta.parentId) ? meta.parentId : ''
-        targets.set(meta.id, { key, parent, sorted })
+      for (const row of sorted) {
+        const parentId = item.parent?.(row)
+        const parent = parentId && ids.has(parentId) ? parentId : ''
+        targets.set(item.id(row), { key, parent, sorted })
       }
     }
     return { targets, sections }
-  })
+  }
+  const order = computed<ReturnType<typeof resolveOrder>>(resolveOrder)
 
   function start(event: PointerEvent, id: string) {
     if (event.button !== 0 || event.pointerType === 'touch' || source) return
     suppressClick = false
-    if ((event.target as Element)?.closest('button, input')) return
+    if (item.attribute === 'chat' && (event.target as Element)?.closest('button, input')) return
     const row = event.currentTarget as HTMLElement
     const target = order.value.targets.get(id)
     if (!target) return
@@ -68,8 +87,8 @@ export function useSidebarOrder(scope: () => string, groups: () => { key: string
     const bounds = list.getBoundingClientRect()
     if (y < bounds.top + 24) list.scrollTop -= 12
     if (y > bounds.bottom - 24) list.scrollTop += 12
-    const row = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-chat]')
-    const id = row?.dataset.chat
+    const row = document.elementFromPoint(x, y)?.closest<HTMLElement>(`[${attribute}]`)
+    const id = row?.getAttribute(attribute)
     const target = id && order.value.targets.get(id)
     const origin = order.value.targets.get(source.id)
     if (!row || !list.contains(row) || !id || !target || id === source.id || !origin
@@ -106,7 +125,7 @@ export function useSidebarOrder(scope: () => string, groups: () => { key: string
     const { id } = destination
     const { key, sorted, parent } = order.value.targets.get(id)!
     const saved = new Set(read(key))
-    const siblings = sorted.map(s => s.meta.id).filter(item => order.value.targets.get(item)?.parent === parent)
+    const siblings = sorted.map(item.id).filter(item => order.value.targets.get(item)?.parent === parent)
     const original = siblings.indexOf(from.id)
     siblings.splice(original, 1)
     const index = siblings.indexOf(id) + Number(destination.after)

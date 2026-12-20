@@ -58,3 +58,30 @@ it('scopes the first draft to a local session and retires the controller on disp
   scope.stop()
   expect(pane.ctl.value).toBeUndefined()
 })
+
+it('stops answers on all tabs when the pane closes without deleting the chats', async () => {
+  const { pane, scope } = setup('closing')
+  const ctl = pane.ctl.value!
+  const stop = vi.spyOn(api, 'stop')
+  const first = await ctl.newChat()
+  ctl.inputText = 'First'
+  const one = ctl.ask()
+  const second = await ctl.newChat()
+  ctl.inputText = 'Second'
+  const two = ctl.ask()
+  scope.stop()
+  await Promise.all([one, two])
+  expect(stop).toHaveBeenCalledWith('closing', first!.info.id)
+  expect(stop).toHaveBeenCalledWith('closing', second!.info.id)
+  expect(await api.list('closing')).toHaveLength(2)
+})
+
+it('does not start a first answer after the pane has closed', async () => {
+  const { pane, scope } = setup('creating')
+  const ask = vi.spyOn(api, 'ask')
+  pane.inputText.value = 'Question'
+  const pending = pane.send()
+  scope.stop()
+  await pending
+  expect(ask).not.toHaveBeenCalled()
+})

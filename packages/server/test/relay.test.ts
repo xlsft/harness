@@ -1,6 +1,6 @@
 /**
  * RelayService: epochs and supersede, seq dedup and gaps, FlushGate ordering, command redelivery / ack /
- * expiry, held calls and queries, spawn roots, bypass rejection, presence and access rules.
+ * expiry, held calls and queries, bypass rejection, presence and access rules.
  */
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -15,7 +15,6 @@ import {
   type SubscribeSessionResponse,
 } from "../src/gen/harness/relay/v1/relay_pb.ts";
 import { ResolveSessionProposalRequest_Action, SessionNote_Kind } from "../src/gen/harness/agent/v1/session_links_pb.ts";
-import { isUnderRoot } from "../src/relay/service.ts";
 import { createUserAndLogin, deviceLogin, startTestServer, type TestServer } from "./helpers/server.ts";
 
 type Relay = TestServer["relay"];
@@ -127,8 +126,8 @@ const viewerStream = (c: Relay, sessionId: string, afterSeq = 0n, viewerId = "")
 const isCommand = (r: OpenHostStreamResponse) => r.event.case === "command";
 
 let instances = 0;
-async function newHost(c: Relay, extra: { daemon?: boolean; allowedRoots?: string[] } = {}) {
-  const r = await c.registerHost({ instanceId: `inst-${++instances}-${randomUUID()}`, clientVersion: "test", ...extra });
+async function newHost(c: Relay) {
+  const r = await c.registerHost({ instanceId: `inst-${++instances}-${randomUUID()}`, clientVersion: "test" });
   return r.hostId;
 }
 
@@ -473,13 +472,9 @@ describe("commands", () => {
   });
 
   it("rejects bypassPermissions remotely", async () => {
-    const h = await newHost(A1, { daemon: true, allowedRoots: ["/work"] });
+    const h = await newHost(A1);
     const s = await newSession(A1, h);
     await expectError(A1.setPermissionMode({ request: { sessionId: s.id, mode: PermissionMode.BYPASS_PERMISSIONS } }), Code.PermissionDenied);
-    await expectError(
-      A1.spawnSession({ hostId: h, spawn: { create: { cwd: "/work/x", permissionMode: PermissionMode.BYPASS_PERMISSIONS } } }),
-      Code.PermissionDenied,
-    );
     // other modes go through
     expect((await A1.setPermissionMode({ request: { sessionId: s.id, mode: PermissionMode.ACCEPT_EDITS } })).result!.delivery).toBe(DeliveryState.QUEUED);
   });
@@ -490,41 +485,6 @@ describe("commands", () => {
     await A1.unregisterSession({ hostId: h, sessionId: s.id, epoch: s.epoch });
     await expectError(A1.interrupt({ request: { sessionId: s.id } }), Code.FailedPrecondition);
     await expectError(A1.interrupt({ request: { sessionId: "" } }), Code.InvalidArgument);
-  });
-});
-
-describe("spawn", () => {
-  it("spawns only on daemon hosts under allowed roots", async () => {
-    const plain = await newHost(A1);
-    await expectError(A1.spawnSession({ hostId: plain, spawn: { create: { cwd: "/work/a" } } }), Code.FailedPrecondition);
-
-    const d = await newHost(A1, { daemon: true, allowedRoots: ["/work"] });
-    await expectError(A1.spawnSession({ hostId: d, spawn: { create: { cwd: "/etc" } } }), Code.PermissionDenied);
-    await expectError(A1.spawnSession({ hostId: d, spawn: { create: { cwd: "/work/../etc" } } }), Code.PermissionDenied);
-    await expectError(A1.spawnSession({ hostId: d, spawn: { create: { cwd: "relative" } } }), Code.InvalidArgument);
-    await expectError(B.spawnSession({ hostId: d, spawn: { create: { cwd: "/work/a" } } }), Code.NotFound);
-
-    const st = hostStream(A1, d);
-    await st.next(); // heartbeat or nothing yet; make sure the stream is open
-    const sid = randomUUID();
-    const pending = A1.spawnSession({ hostId: d, spawn: { create: { cwd: "/work/a" } } });
-    const c = (await st.until(isCommand)).event.value as { commandId: string; sessionId: string; epoch: bigint; payload: { case: string } };
-    expect(c).toMatchObject({ sessionId: "", epoch: 0n });
-    expect(c.payload.case).toBe("spawnSession");
-    await A1.ackCommands({
-      hostId: d,
-      acks: [{ commandId: c.commandId, outcome: CommandAck_Outcome.OK, result: { case: "spawnSession", value: { session: { id: sid, cwd: "/work/a" } } } }],
-    });
-    expect((await pending).session!.id).toBe(sid);
-    st.close();
-  });
-
-  it("checks roots by path segments", () => {
-    expect(isUnderRoot("/work/a/b", "/work")).toBe(true);
-    expect(isUnderRoot("/work", "/work/")).toBe(true);
-    expect(isUnderRoot("/workshop", "/work")).toBe(false);
-    expect(isUnderRoot("C:\\src\\x", "C:\\src")).toBe(true);
-    expect(isUnderRoot("C:\\srcx", "C:\\src")).toBe(false);
   });
 });
 

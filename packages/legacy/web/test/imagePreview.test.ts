@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { createPinia, setActivePinia } from 'pinia'
+import { useDraftImagesStore } from '~/stores/draftImages.store'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -11,6 +13,7 @@ import UiModal from '~~/modules/ui/components/overlay/modal/Modal.vue'
 
 enableAutoUnmount(afterEach)
 beforeEach(() => {
+  setActivePinia(createPinia())
   for (const [name, value] of Object.entries({ computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, tt, useToast: () => ({}) })) vi.stubGlobal(name, value)
 })
 afterEach(() => {
@@ -20,12 +23,22 @@ afterEach(() => {
 
 const global = {
   mocks: { tt },
-  components: { UiModal, ComposerAnnotationToolbar },
+  components: { UiModal, ComposerAnnotationToolbar, ComposerAttachmentPreview: AttachmentPreview },
   stubs: {
     teleport: true, UiMenu: true, UiMenuItem: true, UiButton: true, ComposerAnnotateGlyph: true,
     UiIconButton: { props: ['label'], template: '<button :aria-label="label">{{ label }}</button>' }
   }
 }
+
+it('omits the whole footer for a single image while keeping the close button', async () => {
+  const url = ref('blob:single')
+  vi.stubGlobal('useImageViewer', () => ({ url, close: vi.fn() }))
+  const viewer = mount(ImageViewer, { attachTo: document.body, props: { session: createSessionState('s') }, global })
+  await flushPromises()
+  expect(viewer.get('img').attributes('src')).toBe(url.value)
+  expect(viewer.get('[role=dialog]').text()).toBe('Close')
+  expect(viewer.findAll('button')).toHaveLength(1)
+})
 
 it('focuses the gallery, keeps arrow navigation local and returns focus to the opener', async () => {
   const opener = document.createElement('button')
@@ -37,6 +50,7 @@ it('focuses the gallery, keeps arrow navigation local and returns focus to the o
   }
   vi.stubGlobal('useImageViewer', () => ({ url, close }))
   const session = createSessionState('s')
+  useDraftImagesStore().bind('s', vi.fn())
   session.items.push({
     kind: 'user', id: 'm', text: '', attachments: ['first', 'second'].map(name => ({
       name, url: `blob:${name}`, kind: 'image', mediaType: 'image/png', size: 1
@@ -44,6 +58,8 @@ it('focuses the gallery, keeps arrow navigation local and returns focus to the o
   })
   const viewer = mount(ImageViewer, { attachTo: document.body, props: { session }, global })
   await flushPromises()
+  expect(viewer.text()).toContain('1 of 2')
+  expect(viewer.find('[role=toolbar]').exists()).toBe(false)
   const dialog = viewer.get('[role=dialog]')
   expect(document.activeElement).toBe(dialog.element)
   await dialog.trigger('keydown', { key: 'ArrowRight' })
@@ -62,7 +78,10 @@ it('ignores clicks on the editing surface and dismisses a clean attachment on Es
   await flushPromises()
   const dialog = editor.get('[role=dialog]')
   expect(document.activeElement).toBe(dialog.element)
-  await editor.get('[aria-label=Edit]').trigger('click')
+  expect(editor.find('[aria-label=Edit]').exists()).toBe(false)
+  const toolbar = editor.getComponent(ComposerAnnotationToolbar)
+  expect(toolbar.props('tool')).toBeNull()
+  await toolbar.get('[aria-label=Text]').trigger('click')
   await dialog.trigger('click')
   expect(editor.find('[role=toolbar]').exists()).toBe(true)
   const undo = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true })
@@ -82,7 +101,6 @@ it('keeps tool selection in the editor and dismisses the menu before closing the
   const file = new File([''], 'chart.png', { type: 'image/png' })
   const editor = mount(AttachmentPreview, { attachTo: document.body, props: { file, url: 'blob:image' }, global })
   await flushPromises()
-  await editor.get('[aria-label=Edit]').trigger('click')
   const toolbar = editor.getComponent(ComposerAnnotationToolbar)
   await toolbar.get('[aria-label=Text]').trigger('click')
   expect(toolbar.props('tool')).toBe('text')
@@ -93,5 +111,5 @@ it('keeps tool selection in the editor and dismisses the menu before closing the
   expect(toolbar.props('menu')).toBeUndefined()
   expect(editor.find('[role=dialog]').exists()).toBe(true)
   await editor.setProps({ file: new File([''], 'other.png'), url: 'blob:other' })
-  expect(editor.find('[role=toolbar]').exists()).toBe(false)
+  expect(editor.getComponent(ComposerAnnotationToolbar).props('tool')).toBeNull()
 })

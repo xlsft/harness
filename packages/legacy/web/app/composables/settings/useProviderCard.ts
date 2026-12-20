@@ -2,6 +2,7 @@ import { computed, onScopeDispose, reactive, ref } from 'vue'
 import { useConnectionActions } from '~/composables/connections/useConnectionActions'
 import type { TestProviderResponse } from '~/gen/harness/llm/v1/providers_pb'
 import type { ProviderPatch, ProviderView } from '~/lib/providers/types'
+import { useProviderRemoval } from './useProviderRemoval'
 import { errorText } from '~/lib/error'
 
 /**
@@ -17,8 +18,11 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
 }, saved?: () => void) {
   const providersStore = useProvidersStore()
   const provider = computed<ProviderView>(() => props.provider)
+  const remove = useProviderRemoval(() => provider.value)
   const busy = reactive(new Set<string>())
   const editing = ref<boolean>(false)
+  const testing = computed(() => checks.busy(provider.value.id, 'test'))
+  const savingKeys = ref(0)
   const test = ref<TestProviderResponse>()
   const checks = useConnectionActions(() => provider.value.id, (_, message) => emit('error', message))
   let disposed = false
@@ -48,8 +52,18 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
   }
 
   async function commit(request: () => Promise<ProviderView>, target: 'primary' | 'credential') {
-    // The credential editor owns its submission lock. Separate keys can change independently.
-    if (target === 'credential') return mutate(undefined, request)
+    if (testing.value) return false
+    // Separate keys can change independently, but a test must wait for every write.
+    if (target === 'credential') {
+      savingKeys.value++
+      try {
+        return await mutate(undefined, request, () => {
+          test.value = undefined
+        })
+      } finally {
+        savingKeys.value--
+      }
+    }
     const ok = await mutate('save', request, () => {
       editing.value = false
       checks.cancel()
@@ -64,11 +78,12 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
   }
 
   const actions = reactive({
-    testing: computed(() => checks.busy(provider.value.id, 'test')),
+    testing,
+    testDisabled: computed(() => testing.value || editing.value || busy.has('save') || savingKeys.value > 0),
     test,
     async check() {
       const { id } = provider.value
-      if (disposed || checks.busy(id, 'test')) return
+      if (disposed || actions.testDisabled) return
       await checks.run(id, async (signal) => {
         const result = await providersStore.testProvider({ providerId: id }, { signal })
         if (!signal.aborted) test.value = result
@@ -79,8 +94,13 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
       await mutate('toggle', () => providersStore.update(id, { enabled: !enabled }))
     },
     async disconnect() {
-      const { id } = provider.value
-      return mutate('remove', () => providersStore.deleteProvider({ id }))
+      let removed = false
+      const ok = await run('remove', async () => {
+        removed = await remove()
+      })
+      if (!ok || !removed || disposed) return false
+      emit('changed')
+      return true
     }
   })
   return { provider, providersStore, actions, run, mutate, busy, editing, save, commit }

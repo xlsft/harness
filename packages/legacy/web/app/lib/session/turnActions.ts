@@ -34,22 +34,14 @@ export const turnActions = {
     return isBusyStatus(this.sessions[id]?.meta.status)
   },
 
-  async rewind(id: string, messageId: string) {
+  async rewind(id: string, messageId: string, mode = RewindMode.CODE_AND_CONVERSATION) {
     const scope = captureSession(this, id)
     if (!scope) return
-    // Injected messages and sessions without file history can lack a code checkpoint.
-    for (const mode of [RewindMode.CODE_AND_CONVERSATION, RewindMode.CONVERSATION]) {
-      let result: Awaited<ReturnType<SessionTransport['rewind']>>
-      try {
-        result = await scope.client.rewind(id, messageId, mode)
-      } catch (cause) {
-        if (!scope.current()) return
-        const message = cause instanceof Error ? cause.message : String(cause)
-        if (mode === RewindMode.CONVERSATION || /in progress|busy|not open|not found/i.test(message)) throw cause
-        continue
-      }
+    try {
+      const result = await scope.client.rewind(id, messageId, mode)
       if (scope.current() && result.restoredPrompt) this.drafts[id] = result.restoredPrompt
-      return
+    } catch (cause) {
+      if (scope.current()) throw cause
     }
   },
 

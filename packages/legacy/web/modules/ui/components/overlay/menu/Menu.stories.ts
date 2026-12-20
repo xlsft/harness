@@ -38,3 +38,18 @@ export const CustomTrigger: Story = {
     </UiMenu>`
   })
 }
+
+/** Hover or press ArrowRight to open commands beside their parent. */
+export const Submenu: Story = {
+  render: args => ({
+    components: { UiMenu, UiMenuItem },
+    setup: () => ({ args, open: ref(false) }),
+    template: `<UiMenu v-bind="args" v-model:open="open">
+      <UiMenuItem>Copy selection</UiMenuItem>
+      <UiMenu label="Message actions" :submenu="{ icon: 'more' }">
+        <UiMenuItem @click="open = false">Copy Markdown</UiMenuItem>
+        <UiMenuItem @click="open = false">Read aloud</UiMenuItem>
+      </UiMenu>
+    </UiMenu>`
+  })
+}

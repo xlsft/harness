@@ -164,3 +164,57 @@ it('groups linked folders and their descendants only in project mode, including 
   sidebar.grouping.value = 'directory'
   expect(sidebar.sections.value.map(group => group.cwd)).toEqual(['/api', '/web/app'])
 })
+
+it('moves whole groups by their headers, keeping pins, accounts and grouping modes separate', () => {
+  const projects = ['Team', 'Empty'].map(id => create(ProjectSchema, { id, metadata: { name: id } }))
+  const links = ['/web', '/empty'].map(folder => create(FolderProjectSchema, { folder, projectId: folder === '/empty' ? 'Empty' : 'Team' }))
+  const list = shallowRef(['/web', '/web/app'].map(cwd => createSessionState(cwd, { cwd })))
+  const history = (user: string) => useSidebarSections(() => list.value, () => user, () => ({ projects, links }))
+  const sidebar = history('alice')
+  const keys = (view = sidebar) => view.sections.value.map(group => group.key)
+  const drag = sidebar.groupDrag
+  function move(from: string, to: string) {
+    const container = document.createElement('div')
+    container.dataset.history = ''
+    const header = document.createElement('button')
+    header.setPointerCapture = vi.fn()
+    const target = document.createElement('section')
+    target.dataset.historyGroup = to
+    const chat = target.appendChild(document.createElement('a'))
+    container.append(header, target)
+    const hit = vi.spyOn(document, 'elementFromPoint').mockReturnValue(chat)
+    const pointer = (y: number) => {
+      const event = new PointerEvent('pointermove', { pointerId: 2, clientY: y })
+      Object.defineProperties(event, { currentTarget: { value: header }, target: { value: header } })
+      return event
+    }
+    drag.start(pointer(20), from)
+    drag.move(pointer(-10))
+    const accepted = drag.marker.value?.id === to
+    drag.drop(pointer(-10))
+    const click = new MouseEvent('click', { detail: 1, cancelable: true })
+    drag.click(click)
+    expect(click.defaultPrevented).toBe(true)
+    hit.mockRestore()
+    return accepted
+  }
+  sidebar.grouping.value = 'directory'
+  const original = keys()
+  expect(move(original[1]!, original[0]!)).toBe(true)
+  list.value = [...list.value]
+  expect(keys(history('alice'))).toEqual([...original].reverse())
+  expect(keys(history('bob'))).toEqual(original)
+  sidebar.grouping.value = 'project'
+  const team = '\0project:Team'
+  const empty = '\0project:Empty'
+  sidebar.toggleGroup(empty)
+  expect(move(empty, team)).toBe(true)
+  expect(keys()).toEqual([empty, team])
+  expect(sidebar.sections.value[0]?.closed).toBe(true)
+  expect(sidebar.sections.value[1]?.rows).toHaveLength(2)
+  sidebar.togglePinGroup(empty)
+  expect(move(team, empty)).toBe(false)
+  expect(keys()).toEqual([empty, team])
+  sidebar.grouping.value = 'directory'
+  expect(keys()).toEqual([...original].reverse())
+})

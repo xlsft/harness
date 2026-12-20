@@ -1,3 +1,4 @@
+import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { computed, ref } from 'vue'
 import { lines, type MfaPolicy, type SsoProviderView, type SsoSettings } from '~/lib/enterprise/types'
 import type { UserRole } from '~/lib/users/types'
@@ -16,6 +17,7 @@ export function useSsoSettings() {
   const enterprise = useEnterpriseStore()
   const providers = ref<SsoProviderView[]>([])
   const settings = ref<ReturnType<typeof createDraft>>({ requireSso: false, breakGlass: '' })
+  const mfa = useSubmissionLock()
   const mfaPolicy = ref<MfaPolicy>({ required: false, roles: [], exemptSso: false })
   let accepted = { ...settings.value }
   const { roles, writable, loading, error, run, useSubmission } = useIdentitySettings(() => load('initial'))
@@ -52,13 +54,16 @@ export function useSsoSettings() {
     await load('requirements')
   })
 
-  async function saveMfa(patch: Partial<MfaPolicy>) {
-    const before = mfaPolicy.value
-    mfaPolicy.value = { ...before, ...patch }
-    const ok = await run(async () => {
-      mfaPolicy.value = await enterprise.setMfaPolicy(mfaPolicy.value)
+  function saveMfa(patch: Partial<MfaPolicy>) {
+    if (!writable.value) return
+    return mfa.run(async () => {
+      const before = mfaPolicy.value
+      mfaPolicy.value = { ...before, ...patch }
+      const ok = await run(async () => {
+        mfaPolicy.value = await enterprise.setMfaPolicy(mfaPolicy.value)
+      })
+      if (!ok) mfaPolicy.value = before
     })
-    if (!ok) mfaPolicy.value = before
   }
 
   function toggleMfaRole(role: UserRole) {
@@ -68,6 +73,6 @@ export function useSsoSettings() {
 
   return {
     providers, ...editor, roles, roleIds, writable, loading, error,
-    settings, saveSettings, savingSettings, mfaPolicy, saveMfa, toggleMfaRole
+    settings, saveSettings, savingSettings, savingMfa: mfa.pending, mfaPolicy, saveMfa, toggleMfaRole
   }
 }

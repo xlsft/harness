@@ -60,7 +60,7 @@ async function stop() {
       <span class="flex-1" />
       <span
         class="shrink-0 text-[11px]"
-        :class="status.cls"
+        :class="running ? 'h-shimmer' : status.cls"
       >{{ status.text }}</span>
       <UiButton
         v-if="running"

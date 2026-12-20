@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { SubscriptionProvider } from '~/gen/harness/agent/v1/localmodels_pb'
+import { PLAN_LOGOS } from '~/lib/providers/subscriptions'
 import { errorText } from '~/lib/error'
 import { requiresGlobalScope, type PresetView, type ProviderDraft, type ProviderGroupName, type ProviderView } from '~/lib/providers/types'
 
@@ -25,11 +27,14 @@ defineSlots<{
 
 const store = useProvidersStore()
 const state = ref<{
-  tab?: 'api' | 'local' | 'acp'
+  agent?: string
+  tab?: 'api' | 'subscriptions' | 'local' | 'acp'
   error?: string
   adding?: boolean
   query?: string
   preset?: PresetView
+  plan?: SubscriptionProvider
+  shared?: boolean
   custom?: boolean
   busy?: boolean
   expanded?: string
@@ -62,6 +67,7 @@ function cancel() {
 
 const tabs = [
   { value: 'api', label: tt('API providers') },
+  { value: 'subscriptions', label: tt('Subscriptions') },
   { value: 'local', label: tt('Local providers') },
   { value: 'acp', label: tt('ACP providers') }
 ] as const
@@ -78,6 +84,7 @@ const showExtra = computed(() => props.extraLabel?.toLowerCase().includes(state.
 const available = computed<PresetView[]>(() => {
   const query = state.value.query?.trim().toLowerCase()
   return props.presets.filter((preset) => {
+    if (props.group === 'llm' && preset.billing === 'plan') return false
     if (query && ![preset.name, preset.description, preset.type].join(' ').toLowerCase().includes(query)) return false
     const used = props.providers.filter(provider => provider.presetId === preset.id)
     const personal = !requiresGlobalScope(preset) && !used.some(provider => provider.scope === 'personal')
@@ -117,16 +124,16 @@ const available = computed<PresetView[]>(() => {
       :label="tt('Add provider')"
       data-settings-controls
       class="max-h-full w-[min(560px,100%)] overflow-hidden bg-default"
-      :class="{ 'h-[min(620px,85vh)]': device && !state.preset && !state.custom }"
+      :class="{ 'h-[min(620px,85vh)]': group === 'llm' && !state.preset && !state.custom && !state.plan }"
       @dismiss="cancel"
     >
       <div class="dialog-head">
         <UiIconButton
-          v-if="state.preset || state.custom"
+          v-if="state.preset || state.custom || state.plan"
           icon="arrow-left"
           :label="tt('Back')"
           :disabled="state.busy"
-          @click="state = { adding: true, expanded: state.expanded, fresh: state.fresh, query: state.query }"
+          @click="state = { adding: true, tab: state.tab, expanded: state.expanded, fresh: state.fresh, query: state.query }"
         />
         <h3 class="dialog-title">
           {{ tt('Add provider') }}
@@ -147,18 +154,23 @@ const available = computed<PresetView[]>(() => {
         >
           {{ state.error }}
         </p>
-        <template v-if="state.preset || state.custom">
+        <template v-if="state.preset || state.custom || state.plan">
           <div class="flex items-center gap-3 px-5 py-4">
             <UiMonogram
-              :text="state.preset?.icon"
+              :text="state.plan ? PLAN_LOGOS[state.plan.id] : state.preset?.icon"
               :icon="state.custom ? 'plus' : 'box'"
             />
             <div class="min-w-0 flex-1">
               <h4 class="text-sm font-medium text-strong">
-                {{ state.preset?.name ?? tt('Custom provider') }}
+                {{ state.plan?.name ?? state.preset?.name ?? tt('Custom provider') }}
               </h4>
               <p class="set-desc">
-                {{ state.preset?.description ?? customDescription }}
+                <template v-if="state.plan">
+                  {{ state.shared ? tt('Share with everyone on this server') : device ? tt('Personal key · This device only') : tt('Only you') }}
+                </template>
+                <template v-else>
+                  {{ state.preset?.description ?? customDescription }}
+                </template>
               </p>
             </div>
             <AppExternalLink
@@ -168,8 +180,20 @@ const available = computed<PresetView[]>(() => {
               {{ tt('Docs') }}
             </AppExternalLink>
           </div>
+          <SettingsModelsPlanKey
+            v-if="state.plan"
+            v-model:shared="state.shared"
+            :plan="state.plan"
+            :server-only="!device"
+            :busy="!!state.busy"
+            :can-manage-global="canManageGlobal"
+            :presets="presets"
+            :providers="providers"
+            @create="create"
+            @cancel="state.plan = undefined; state.shared = undefined; state.error = undefined"
+          />
           <SettingsProviderConnect
-            v-if="state.preset"
+            v-else-if="state.preset"
             :preset="state.preset"
             :can-manage-global="canManageGlobal"
             :occupied="providers.find(provider => provider.presetId === state.preset?.id)?.scope"
@@ -194,15 +218,26 @@ const available = computed<PresetView[]>(() => {
         </template>
         <template v-else>
           <UiTabs
-            v-if="device"
+            v-if="group === 'llm'"
             :model-value="state.tab ?? 'api'"
-            :tabs="tabs"
+            :tabs="device ? tabs : tabs.slice(0, 2)"
             :label="tt('Provider type')"
-            class="px-5 pt-4"
-            @update:model-value="state.tab = $event"
+            class="overflow-x-auto px-5 pt-4"
+            @update:model-value="state.agent = undefined; state.tab = $event"
           />
-          <SettingsModelsLocal v-if="device && state.tab === 'local'" />
-          <SettingsModelsAcp v-else-if="device && state.tab === 'acp'" />
+          <SettingsModelsSubscriptions
+            v-if="state.tab === 'subscriptions'"
+            :server-only="!device"
+            :presets="presets"
+            :providers="providers"
+            @edit="state.plan = $event"
+            @copilot="state.agent = 'github-copilot-cli'; state.tab = 'acp'"
+          />
+          <SettingsModelsLocal v-else-if="device && state.tab === 'local'" />
+          <SettingsModelsAcp
+            v-else-if="device && state.tab === 'acp'"
+            :agent-id="state.agent"
+          />
           <template v-else>
             <SettingsProviderFilter
               v-model="state.query"

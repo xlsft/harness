@@ -27,6 +27,26 @@ func (s *Server) localCatalogModel(ctx context.Context, id string) (llm.Model, b
 	if !localmodels.IsLocal(id) {
 		return llm.Model{}, false, nil
 	}
+	// Subscriptions and device providers stay on the desktop. Refresh the
+	// broker catalog when a model appeared after this guest session opened.
+	if s.CloudGuest {
+		if s.Base.Gateway == nil {
+			return llm.Model{}, false, connect.NewError(connect.CodeUnavailable, errors.New("cloud model gateway unavailable"))
+		}
+		catalog, err := s.Base.Gateway.Models(ctx)
+		if err != nil {
+			return llm.Model{}, false, localErr(err)
+		}
+		model, found := catalog.Find(id)
+		return model, found, nil
+	}
+	if plan, ok := s.subscription().ForModel(id); ok {
+		m, err := plan.Lookup(id)
+		if err != nil {
+			return llm.Model{}, false, localErr(err)
+		}
+		return localmodels.CatalogEntry(m), true, nil
+	}
 	m, err := s.localModels().Lookup(ctx, id)
 	if err != nil {
 		return llm.Model{}, false, localErr(err)

@@ -10,6 +10,7 @@ const emit = defineEmits<{ close: [], changed: [] }>()
 const issues = useIssuesStore()
 const error = ref<string>()
 
+const occupied = computed<Set<string>>(() => new Set(issues.cards.filter(card => card.boardId === props.board.id).map(card => card.stageId)))
 const name = ref<string>(props.board.name)
 const stages = ref<StageInit[]>(stagesToInit(props.board.stages))
 const trackers = useTrackerChoices(props.board.scope)
@@ -68,6 +69,7 @@ try {
     class="max-h-[60svh] overflow-y-auto"
     :save="save"
     :remove="remove"
+    :target="board.name || board.id"
     @close="emit('close')"
   >
     <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-toned">
@@ -108,15 +110,17 @@ try {
         >
           →
         </UiButton>
-        <UiButton
-          size="sm"
-          variant="ghost"
-          :disabled="stages.length === 1"
-          :aria-label="tt('Remove {0}', [s.name])"
-          @click="stages.splice(i, 1)"
-        >
-          {{ tt('Remove') }}
-        </UiButton>
+        <span :title="s.id && occupied.has(s.id) ? tt('Move all issues out of this stage before removing it.') : undefined">
+          <UiButton
+            size="sm"
+            variant="ghost"
+            :disabled="stages.length === 1 || !!s.id && occupied.has(s.id)"
+            :aria-label="tt('Remove {0}', [s.name])"
+            @click="stages.splice(i, 1)"
+          >
+            {{ tt('Remove') }}
+          </UiButton>
+        </span>
       </div>
 
       <IssuesTrackerBinding

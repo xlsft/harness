@@ -290,6 +290,7 @@ func FromCatalog(r *llmv1.ListModelsResponse) *llm.Catalog {
 	}
 	if s := r.GetSlots(); s != nil {
 		c.Slots["main"], c.Slots["small"], c.Slots["plan"], c.Slots["title"] = s.GetMain(), s.GetSmall(), s.GetPlan(), s.GetTitle()
+		c.Slots["subagent"] = s.GetSubagent()
 		if img := s.GetImage(); img != "" {
 			c.Slots["image"] = img
 		}

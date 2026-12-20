@@ -160,8 +160,12 @@ async function readable(p: Principal | null, id: string, target: "metadata" | "c
 export async function artifactPage(p: Principal | null, id: string) {
   const row = await readable(p, id, "content");
   const v = schema.artifactVersion;
-  const versions = await getDb().select({ number: v.number }).from(v).where(eq(v.artifactId, id)).orderBy(desc(v.number));
-  return { row, versions, mine: row.ownerId === p?.user.id };
+  const versions = await getDb().select({ number: v.number, sessionId: v.sessionId }).from(v).where(eq(v.artifactId, id)).orderBy(desc(v.number));
+  const mine = row.ownerId === p?.user.id;
+  // Older versions predate per-version attribution. Only the owner may see session IDs.
+  return { row, mine, versions: versions.map(({ number, sessionId }) => ({
+    number, sessionId: mine && row.visibility !== "public" ? sessionId ?? row.sessionId : "",
+  })) };
 }
 
 async function owned(p: Principal, id: string): Promise<ArtifactRow> {
@@ -199,7 +203,7 @@ export async function publishArtifact(p: Principal, input: PublishInput): Promis
     const title = checkTitle(input.title);
     const id = newId("art");
     await record();
-    const version: VersionRow = { artifactId: id, number: 1, sha256: input.sha256, name, contentType, size: object.size, createdAt: now };
+    const version: VersionRow = { sessionId: input.session_id, artifactId: id, number: 1, sha256: input.sha256, name, contentType, size: object.size, createdAt: now };
     const row: ArtifactRow = { id, ownerId: owner, title, visibility: "private", sessionId: input.session_id, currentVersion: 1, indexable: false, thumbnailSha256: "", thumbnailOwnerId: null, thumbnailVersion: 0, createdAt: now, updatedAt: now };
     await db.transaction(async (tx) => {
       await tx.insert(a).values(row);
@@ -218,7 +222,7 @@ export async function publishArtifact(p: Principal, input: PublishInput): Promis
   }
   await record();
   const number = row.currentVersion + 1;
-  const version: VersionRow = { artifactId: row.id, number, sha256: input.sha256, name, contentType, size: object.size, createdAt: now };
+  const version: VersionRow = { sessionId: input.session_id, artifactId: row.id, number, sha256: input.sha256, name, contentType, size: object.size, createdAt: now };
   const updated = await db.transaction(async (tx) => {
     await tx.insert(v).values(version);
     const [r] = await tx.update(a).set({ title, currentVersion: number, updatedAt: now }).where(eq(a.id, row.id)).returning();
