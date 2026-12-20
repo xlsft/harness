@@ -20,6 +20,13 @@ ARG DEBIAN_TAG=trixie-slim
 
 # ---------------------------------------------------------------------------------------------
 # core: pnpm install + nitro build -> .output (self-contained: traced node_modules included)
+FROM golang:1.26-trixie AS chat-build
+WORKDIR /src
+COPY packages/client/go.mod packages/client/go.sum ./
+RUN go mod download
+COPY packages/client/ ./
+RUN CGO_ENABLED=0 go build -trimpath -o /harness-chat-agent ./cmd/chat-agent
+
 # Telegram Bot API 10.5, built with its pinned TDLib submodule.
 FROM debian:${DEBIAN_TAG} AS telegram-build
 ARG TELEGRAM_REVISION=5df614c91dab8662cfbb24a501ec89949fdcfebb
@@ -146,6 +153,7 @@ RUN set -eux; \
     useradd --system --uid 1000 --gid harness --home-dir /nonexistent --no-create-home \
       --shell /usr/sbin/nologin harness
 
+COPY --from=chat-build /harness-chat-agent /usr/local/bin/harness-chat-agent
 COPY --from=telegram-build /out/bin/telegram-bot-api /usr/local/bin/telegram-bot-api
 COPY --from=s6 /s6root/ /
 COPY --from=node /usr/local/bin/node /usr/local/bin/node

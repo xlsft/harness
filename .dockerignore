@@ -21,3 +21,4 @@ packages/legacy/web/testdata
 **/*.log
 **/.env
 **/.env.*
+!packages/client/
