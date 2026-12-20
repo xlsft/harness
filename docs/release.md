@@ -99,6 +99,14 @@ not by `sort -V`, which orders a suffix after the plain version.
    (`scripts/release/homebrew.sh`) and pushes them to the tap (`scripts/release/homebrew-publish.sh`). Without the
    `HOMEBREW_TAP_TOKEN` secret it does nothing. It runs after the release is public, so if it fails, re-run it alone.
 
+### Telegram Bot API updates
+
+Update the upstream commit in `scripts/telegram/Dockerfile` when upgrading Telegram Bot API. After merge,
+`telegram.yml` builds the pinned code and its TDLib submodule on native AMD64 and ARM64 runners.
+The workflow publishes the two binaries as a signed image index in GHCR under
+`ghcr.io/xlsft/harness:telegram-bot-api-<upstream-commit>`. Only the dependency tag changes.
+Use the digest printed in the job summary for the server image. A manual run on `main` can recover a failed publication.
+
 ### If it fails
 
 Nothing visible changes until the very end of `publish`. Until then:
