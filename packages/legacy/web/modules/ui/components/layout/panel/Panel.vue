@@ -68,7 +68,7 @@ const menuOpen = defineModel<boolean>('menuOpen', { default: false })
       </div>
       <div
         class="ml-auto flex shrink-0 items-center"
-        :class="wrapActions ? 'max-w-full flex-wrap justify-end gap-2 px-1.5' : 'gap-0.5 @max-xs/panel:min-h-10 @max-xs/panel:gap-0'"
+        :class="wrapActions ? 'max-w-full flex-wrap justify-end gap-2 px-1.5' : 'gap-0.5 @max-xs/panel:min-h-[calc(--spacing(11)-1px)] @max-xs/panel:gap-0'"
       >
         <UiIconButton
           v-if="refresh"
