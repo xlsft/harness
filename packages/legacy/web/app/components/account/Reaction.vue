@@ -6,6 +6,7 @@ const props = defineProps<{ variant: 'settings' | 'message', selected?: string }
 const emit = defineEmits<{ react: [emoji: string] }>()
 const { current, select } = useReaction()
 const state = ref<{ open?: boolean, burst?: boolean }>({})
+const REACTION_MESSAGE = 'size-[26px] rounded-control leading-none'
 const PARTICLE_COUNT = 8
 
 watch(() => props.selected, (emoji, previous) => {
@@ -18,13 +19,14 @@ watch(() => props.selected, (emoji, previous) => {
     v-if="selected"
     role="img"
     :aria-label="selected"
-    class="relative flex size-7 shrink-0 items-center justify-center bg-raised text-sm"
+    class="relative flex shrink-0 items-center justify-center bg-raised"
+    :class="REACTION_MESSAGE"
   >
-    {{ selected === '❤' ? '❤️' : selected }}
+    <span class="text-[11px]">{{ selected === '❤' ? '❤️' : selected }}</span>
     <span
       v-if="state.burst"
       aria-hidden="true"
-      class="pointer-events-none absolute inset-0 z-10"
+      class="pointer-events-none absolute inset-0 z-10 text-[11px]"
       @animationend="state.burst = undefined"
     >
       <span
@@ -45,10 +47,10 @@ watch(() => props.selected, (emoji, previous) => {
       type="button"
       :aria-label="variant === 'settings' ? tt('Default reaction') : tt('React')"
       :title="variant === 'settings' ? tt('Default reaction') : tt('React')"
-      class="flex shrink-0 items-center justify-center gap-2 border hover:bg-hover focus-visible:outline focus-visible:outline-accent active:bg-raised"
-      :class="[variant === 'settings' ? 'h-8 border-accented bg-default px-2' : 'size-7 border-transparent text-sm', state.open && 'bg-raised']"
+      class="group/reaction flex shrink-0 items-center justify-center gap-2 border hover:bg-hover focus-visible:outline focus-visible:outline-accent active:bg-raised"
+      :class="[variant === 'settings' ? 'h-8 border-accented bg-default px-2' : [REACTION_MESSAGE, 'border-transparent'], state.open && 'bg-raised']"
     >
-      <span :class="variant === 'message' && !state.open && 'opacity-75 grayscale hover:opacity-100 hover:grayscale-0'">{{ current === '❤' ? '❤️' : current }}</span>
+      <span :class="[variant === 'message' && 'text-[11px]', variant === 'message' && !state.open && 'opacity-75 grayscale group-hover/reaction:opacity-100 group-hover/reaction:grayscale-0']">{{ current === '❤' ? '❤️' : current }}</span>
       <UiIcon
         v-if="variant === 'settings'"
         name="down"
