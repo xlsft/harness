@@ -56,7 +56,10 @@ onBeforeUnmount(close)
           class="max-h-full max-w-full object-contain"
         >
       </div>
-      <div class="flex shrink-0 items-center gap-3 px-4 pb-3 text-[12.5px] text-toned">
+      <div
+        v-if="images.length > 1"
+        class="flex shrink-0 items-center gap-3 px-4 pb-3 text-[12.5px] text-toned"
+      >
         <span class="min-w-0 flex-1 truncate">{{ current.caption }}</span>
         <UiIconButton
           icon="arrow-left"

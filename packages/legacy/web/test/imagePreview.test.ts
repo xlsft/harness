@@ -30,6 +30,16 @@ const global = {
   }
 }
 
+it('omits the whole footer for a single image while keeping the close button', async () => {
+  const url = ref('blob:single')
+  vi.stubGlobal('useImageViewer', () => ({ url, close: vi.fn() }))
+  const viewer = mount(ImageViewer, { attachTo: document.body, props: { session: createSessionState('s') }, global })
+  await flushPromises()
+  expect(viewer.get('img').attributes('src')).toBe(url.value)
+  expect(viewer.get('[role=dialog]').text()).toBe('Close')
+  expect(viewer.findAll('button')).toHaveLength(1)
+})
+
 it('focuses the gallery, keeps arrow navigation local and returns focus to the opener', async () => {
   const opener = document.createElement('button')
   document.body.append(opener)
@@ -48,6 +58,7 @@ it('focuses the gallery, keeps arrow navigation local and returns focus to the o
   })
   const viewer = mount(ImageViewer, { attachTo: document.body, props: { session }, global })
   await flushPromises()
+  expect(viewer.text()).toContain('1 of 2')
   expect(viewer.find('[role=toolbar]').exists()).toBe(false)
   const dialog = viewer.get('[role=dialog]')
   expect(document.activeElement).toBe(dialog.element)
