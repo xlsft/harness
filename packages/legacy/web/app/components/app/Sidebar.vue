@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AppSidebarNav from './SidebarNav.vue'
+import AppSidebarFrame from './SidebarFrame.vue'
 import { useSidebarActions } from '~/composables/navigation/useSidebarActions'
 import { useSidebarSections } from '~/composables/session/useSidebarSections'
 import type { SessionState } from '~/lib/session/types'
@@ -11,7 +13,6 @@ const {
   actions, history, editor, choosing, row, selected, moreOpen, collapsed, open, desktop,
   onSettings, projects, links, resolveProject, refreshProjects
 } = useSidebarActions()
-const route = useRoute()
 const update = useAppUpdate()
 const searchKeys = /mac/i.test(navigator.platform) ? 'meta+f' : /win/i.test(navigator.platform) ? 'Win+F' : 'Super+F'
 const { grouping, sections, toggleGroup, toggleFold, togglePinGroup, showMore, drag, groupDrag } = useSidebarSections(
@@ -49,152 +50,23 @@ function deviceTitle(s: SessionState) {
   if (s.meta.deviceOnline === false) return `${where} · offline`
   return where
 }
-
-const NuxtLink = resolveComponent('NuxtLink')
-
-const nav = [
-  { label: tt('Artifacts'), icon: 'copy' as const, to: '/artifacts' },
-  { label: tt('Scheduled'), icon: 'clock' as const, to: '/scheduled' },
-  { label: tt('Extensions'), icon: 'sliders' as const, to: '/extensions' }
-]
-// Under More, a dropdown: pages people open less often. The row reads as current while one of them is open.
-const more = [
-  { label: tt('Inbox'), icon: 'chat' as const, to: '/inbox' },
-  { label: tt('Issues'), icon: 'tasks' as const, to: '/issues', beta: true },
-  { label: tt('Knowledge'), icon: 'page' as const, to: '/knowledge', beta: true }
-]
-const isCurrent = (to?: string) => !!to && route.path.startsWith(to)
-const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
 </script>
 
 <template>
-  <UDashboardSidebar
-    id="sessions"
+  <AppSidebarFrame
     v-model:collapsed="collapsed"
     v-model:open="open"
-    collapsible
-    resizable
-    :collapsed-size="0"
-    :default-size="240"
-    :min-size="220"
-    :max-size="440"
-    :toggle="false"
-    :ui="{
-      // The desktop app keeps the column at any window width (half a screen is still a desktop); a narrow browser
-      // tab gets the slide-over menu instead, without Nuxt UI's empty header row (ours is the top row below).
-      root: ['bg-default border-e border-(--ui-divider) min-w-0 data-[collapsed=true]:hidden', desktop && 'flex'],
-      header: 'hidden',
-      body: 'p-0 gap-0 overflow-hidden sm:px-0',
-      footer: 'h-[46px] gap-[9px] border-t border-default py-0 pr-2.5 pl-3.5 sm:px-3.5',
-      content: ['bg-default rounded-none max-w-[240px]', desktop && 'hidden'],
-      overlay: desktop ? 'hidden' : '',
-      // The border is the divider; the handle only widens the grab area and lights up while used.
-      handle: 'relative z-10 -ml-px w-px bg-transparent transition-colors hover:bg-primary data-[dragging=true]:bg-primary'
-    }"
-    :aria-label="tt('Sessions')"
+    :desktop="desktop"
+    :history="history"
+    :search-keys="searchKeys"
+    @search="actions.search"
+    @toggle="actions.toggle"
   >
-    <!-- Top row: drags the window in the desktop app, and leaves room for the macOS window buttons there. -->
-    <div
-      data-tauri-drag-region
-      class="flex h-11 shrink-0 items-center gap-0.5 border-b border-default pr-2"
-      :class="desktop ? 'pl-[84px]' : 'pl-3'"
-    >
-      <UiIconButton
-        icon="sidebar"
-        :label="tt('Toggle sidebar')"
-        kbd="meta+b"
-        @click="actions.toggle"
-      />
-      <AppBuild
-        v-if="desktop"
-        class="pointer-events-none"
-      />
-      <span
-        data-tauri-drag-region
-        class="flex-1 self-stretch"
-      />
-      <UiIconButton
-        v-for="direction in history"
-        :key="direction.label"
-        icon="right"
-        :size="26"
-        :icon-size="14"
-        :label="direction.label"
-        :class="direction.reverse && '[&_svg]:rotate-180'"
-        :disabled="direction.disabled"
-        @click="direction.go"
-      />
-    </div>
-
-    <div class="@container flex h-9 shrink-0 items-center gap-0.5 pr-3 pl-3.5">
-      <AppBrand sidebar>
-        <UiWordmark class="hidden h-3 w-auto shrink-0 text-strong @[164px]:block" />
-        <UiMark
-          :width="18"
-          class="shrink-0 @[164px]:hidden"
-        />
-      </AppBrand>
-      <span class="flex-1" />
-      <UiIconButton
-        icon="search"
-        :label="tt('Search')"
-        :kbd="searchKeys"
-        @click="actions.search"
-      />
-    </div>
-
-    <div class="flex flex-col border-b border-default px-[5px] pb-1.5">
-      <a
-        href="#"
-        class="nav-row px-[9px] hover:bg-hover text-strong"
-        @click.prevent="actions.create()"
-      >
-        <UiIcon name="plus" />{{ tt('New session') }}<span class="flex-1" /><UiKeys keys="meta+n" />
-      </a>
-      <component
-        :is="NuxtLink"
-        v-for="item in nav"
-        :key="item.label"
-        :to="item.to"
-        class="nav-row px-[9px] hover:bg-hover"
-        :class="isCurrent(item.to) ? 'nav-row-current' : ''"
-        :aria-current="isCurrent(item.to) ? 'page' : undefined"
-      >
-        <UiIcon :name="item.icon" />{{ item.label }}
-      </component>
-      <UiMenu
-        v-model:open="moreOpen"
-        :label="tt('More')"
-        side="right"
-        align="start"
-      >
-        <template #trigger>
-          <button
-            type="button"
-            class="nav-row px-[9px] text-left hover:bg-hover"
-            :class="[moreCurrent ? 'nav-row-current' : '', moreOpen ? 'bg-hover' : '']"
-            data-sidebar-more
-          >
-            <UiIcon name="more" />{{ tt('More') }}<span class="flex-1" /><UiIcon
-              name="right"
-              :size="11"
-              class="text-muted"
-            />
-          </button>
-        </template>
-        <UiMenuItem
-          v-for="item in more"
-          :key="item.to"
-          :icon="item.icon"
-          :active="isCurrent(item.to)"
-          :value="item.beta ? tt('Beta') : undefined"
-          value-class="rounded-chip border border-accent px-1 text-[10px] leading-[14px] text-accent"
-          @click="actions.navigate(item.to)"
-        >
-          {{ item.label }}
-        </UiMenuItem>
-      </UiMenu>
-    </div>
+    <AppSidebarNav
+      v-model:open="moreOpen"
+      @create="actions.create()"
+      @navigate="actions.navigate"
+    />
 
     <div
       data-history
@@ -493,7 +365,7 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
         @click="actions.settings()"
       />
     </template>
-  </UDashboardSidebar>
+  </AppSidebarFrame>
   <UiModal
     v-if="editor"
     open

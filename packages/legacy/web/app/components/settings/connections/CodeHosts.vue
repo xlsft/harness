@@ -2,9 +2,10 @@
 import { useCodeHosts } from '~/composables/settings/useCodeHosts'
 import { ProviderType, GetUserAuthStatusResponse_State as State, type UserConnection } from '~/gen/harness/vcs/v1/vcs_pb'
 
+const props = defineProps<{ serverOnly?: boolean }>()
 const {
   clis, presets, accounts, connections, isAdmin, error, loaded, open, gitlab, github, authorization, pending, removeConnection, refresh
-} = useCodeHosts()
+} = useCodeHosts(props.serverOnly)
 
 function describeProblem(problem: string) {
   if (/\b401\b|unauthorized/i.test(problem)) return tt('Sign in again')
@@ -82,6 +83,7 @@ function describeAccount(account: UserConnection) {
     </SettingsConnectionsGroup>
 
     <SettingsConnectionsGroup
+      v-if="!serverOnly"
       :title="tt('Local')"
       :description="tt('For repositories outside this server’s connections, the agent uses your accounts on this device.')"
     >

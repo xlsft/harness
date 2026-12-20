@@ -2,6 +2,7 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { computed, nextTick, reactive, ref, resolveComponent } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import SidebarNav from '~/components/app/SidebarNav.vue'
 import Sidebar from '~/components/app/Sidebar.vue'
 import { tt } from '~~/modules/locales/runtime'
 
@@ -70,6 +71,29 @@ function setup() {
   })
   return { wrapper, store, open, navigate, openSearch, router, refresh }
 }
+
+it('keeps the desktop More menu and hides only Scheduled on the server', async () => {
+  const { wrapper } = setup()
+  expect(wrapper.get('a[href="/scheduled"]').text()).toBe('Scheduled')
+  const nav = mount(SidebarNav, {
+    props: { serverOnly: true },
+    global: {
+      mocks: { tt },
+      stubs: {
+        NuxtLink: { template: '<a><slot /></a>' },
+        UiMenu: { template: '<div><slot name="trigger" /><slot /></div>' },
+        UiMenuItem: { template: '<button data-menu-item><slot /></button>' },
+        UiIcon: true, UiKeys: true
+      }
+    }
+  })
+  expect(nav.findAll('a').map(link => link.text())).toEqual(['Artifacts', 'Extensions'])
+  expect(nav.get('[data-sidebar-more]').text()).toBe('More')
+  const items = nav.findAll('[data-menu-item]')
+  expect(items.map(item => item.text())).toEqual(['Inbox', 'Issues', 'Knowledge'])
+  await items[0]!.trigger('click')
+  expect(nav.emitted('navigate')).toEqual([['inbox']])
+})
 
 it('shows Artifacts without a beta badge', () => {
   const { wrapper } = setup()

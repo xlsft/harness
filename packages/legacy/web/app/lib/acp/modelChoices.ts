@@ -6,7 +6,8 @@
 import { tt } from '~~/modules/locales/runtime'
 import { AcpModelsStatus, SessionFeature, type AcpAgent, type AcpSessionState } from '~/gen/harness/agent/v1/acp_pb'
 import type { EffortName } from '~/lib/session/types'
-import type { ModelInfo } from '~/lib/session/catalog'
+import type { Model } from '~/gen/harness/llm/v1/gateway_pb'
+import { formatModelPrice, type ModelInfo } from '~/lib/session/catalog'
 import { fitEffort, harnessEffortLevels, type EffortLevel } from '~/utils/composer'
 
 // What the list is for.
@@ -45,7 +46,7 @@ export interface ModelSection {
 }
 
 export interface ModelChoicesInput {
-  models: ModelInfo[]
+  models: readonly ModelInfo[] | readonly Model[]
   agents: AcpAgent[]
   refusal: string
   scope: ModelScope
@@ -55,16 +56,16 @@ export interface ModelChoicesInput {
 
 export const modelKey = (id: string, engine = '') => (engine ? `${engine}/${id}` : id)
 
-function serverRow(m: ModelInfo): ModelRow {
+function serverRow(m: ModelInfo | Model): ModelRow {
   return {
     key: m.id,
     id: m.id,
     name: m.displayName || m.id,
     detail: m.displayName && m.displayName !== m.id ? m.displayId || m.id : '',
     engine: '',
-    offline: !!m.offline,
-    contextWindow: m.contextWindow,
-    price: m.price,
+    offline: 'offline' in m && !!m.offline,
+    contextWindow: Number(m.contextWindow),
+    price: 'price' in m ? m.price : formatModelPrice(m.pricing?.input, m.pricing?.output),
     disabledReason: ''
   }
 }

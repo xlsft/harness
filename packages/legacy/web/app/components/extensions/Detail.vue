@@ -8,8 +8,8 @@ import ExtensionsSection from './Section.vue'
 
 export type { DetailTarget } from '~/lib/extensions/types'
 
-const props = defineProps<{ target: DetailTarget, cwd: string, canManageOrg: boolean }>()
-const emit = defineEmits<{ 'close': [], 'changed': [], 'open-plugin': [string], 'add-connector': [ConnectorOption], 'target': [DetailTarget] }>()
+const props = defineProps<{ editable?: boolean, serverOnly?: boolean, canUse?: boolean, target: DetailTarget, cwd: string, canManageOrg: boolean }>()
+const emit = defineEmits<{ 'use': [], 'close': [], 'changed': [], 'open-plugin': [string], 'add-connector': [ConnectorOption], 'target': [DetailTarget] }>()
 const { summary, detail, facts, busy, note, revokeUi } = useExtensionSheet(props, {
   changed: () => emit('changed'),
   close: closeSheet,
@@ -31,7 +31,7 @@ const entry = computed(() => (props.target.kind === 'connector' ? props.target.r
   <ExtensionsSheet
     ref="sheet"
     :label="summary.title"
-    :footer="!!summary.actions.length"
+    :footer="serverOnly ? canUse || editable : !!summary.actions.length"
     @close="emit('close')"
   >
     <template #header>
@@ -319,8 +319,15 @@ const entry = computed(() => (props.target.kind === 'connector' ? props.target.r
     </div>
 
     <template #actions>
+      <slot name="edit" />
       <UiButton
-        v-for="action in summary.actions"
+        v-if="serverOnly && canUse"
+        @click="emit('use')"
+      >
+        {{ tt('Use in chat') }}
+      </UiButton>
+      <UiButton
+        v-for="action in serverOnly ? [] : summary.actions"
         :key="action.key"
         size="md"
         :variant="action.primary ? 'primary' : 'outline'"

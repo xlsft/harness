@@ -38,11 +38,11 @@ export function createSettings() {
       keywords: 'providers llm keys slots default model title effort'
     },
     {
-      key: 'sessions', label: tt('Sessions'), icon: 'session', group: 'agent',
+      key: 'sessions', label: tt('Sessions'), icon: 'session', group: 'agent', web: true,
       keywords: 'permission modes ask auto plan bypass new sessions worktree defaults compact idle compaction context'
     },
     {
-      key: 'classifiers', label: tt('Classifiers'), icon: 'filter', group: 'agent',
+      key: 'classifiers', label: tt('Classifiers'), icon: 'filter', group: 'agent', web: true,
       keywords: 'auto mode checks classifier decision model rules safe tool call'
     },
     {
@@ -50,11 +50,11 @@ export function createSettings() {
       keywords: 'presets defaults'
     },
     {
-      key: 'memory', label: tt('Memory'), icon: 'doc', group: 'agent',
+      key: 'memory', label: tt('Memory'), icon: 'doc', group: 'agent', web: true,
       keywords: 'memory auto notes remember forget index project MEMORY.md'
     },
     {
-      key: 'search', label: tt('Search'), icon: 'search', group: 'agent',
+      key: 'search', label: tt('Search'), icon: 'search', group: 'agent', web: true,
       keywords: 'web search providers searxng brave tavily exa kagi perplexity'
     },
     {
@@ -62,11 +62,11 @@ export function createSettings() {
       keywords: 'image generation pictures picture model imagen gemini gpt-image dall-e openrouter draw icon illustration'
     },
     {
-      key: 'speech', label: tt('Speech to text'), icon: 'mic', group: 'agent',
+      key: 'speech', label: tt('Speech to text'), icon: 'mic', group: 'agent', web: true,
       keywords: 'voice dictation microphone stt parakeet whisper openai deepgram'
     },
     {
-      key: 'tts', label: tt('Text to speech'), icon: 'speaker', group: 'agent',
+      key: 'tts', label: tt('Text to speech'), icon: 'speaker', group: 'agent', web: true,
       keywords: 'voice read aloud tts piper macOS elevenlabs openai minimax'
     },
     {
@@ -74,15 +74,15 @@ export function createSettings() {
       keywords: 'computer use desktop apps control screen recording accessibility permissions click type your chrome real browser sites'
     },
     {
-      key: 'codehosts', label: tt('Code hosting'), icon: 'pull-request', group: 'integrations',
+      key: 'codehosts', label: tt('Code hosting'), icon: 'pull-request', group: 'integrations', web: true,
       keywords: 'code hosting github gitlab vcs code host pull request merge request pr connect app oauth gh glab webhook'
     },
     {
-      key: 'trackers', label: tt('Issue trackers'), icon: 'tasks', group: 'integrations',
+      key: 'trackers', label: tt('Issue trackers'), icon: 'tasks', group: 'integrations', web: true,
       keywords: 'youtrack jira linear github gitlab yandex kaiten issues issue tracker provider connection token oauth board'
     },
     {
-      key: 'knowledge', label: tt('Knowledge sources'), icon: 'page', group: 'integrations',
+      key: 'knowledge', label: tt('Knowledge sources'), icon: 'page', group: 'integrations', web: true,
       keywords: 'knowledge sources wiki confluence yandex wiki youtrack knowledge base articles documents linear github gitlab kaiten docs connection sign-in borrow'
     },
     {
@@ -138,7 +138,7 @@ export function createSettings() {
       keywords: 'user sync scim provisioning okta azure entra tokens groups'
     },
     {
-      key: 'about', label: tt('About'), icon: 'info', group: 'product',
+      key: 'about', label: tt('About'), icon: 'info', group: 'product', web: true,
       keywords: 'version about'
     }
   ] as const satisfies readonly Entry[]

@@ -132,3 +132,32 @@ it('connects and removes a device key, clears the draft and offers the ACP path'
   connected.unmount()
   wrapper.unmount()
 })
+
+it('uses the desktop picker and stores a web plan key in the personal server scope without an agent', async () => {
+  for (const [name, value] of Object.entries({ tt, computed, ref, watch, onScopeDispose })) vi.stubGlobal(name, value)
+  const pinia = createPinia()
+  const store = useProvidersStore(pinia)
+  vi.stubGlobal('useProvidersStore', () => store)
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ huggingface: true })))
+  const save = vi.spyOn(store, 'create').mockRejectedValue(new Error('offline'))
+  const wrapper = mount(SettingsProviderGroup, {
+    props: { group: 'llm', providers: [], presets: [], canManageGlobal: false, customDescription: '', refresh: vi.fn() },
+    global: {
+      plugins: [pinia],
+      mocks: { tt },
+      components: { SettingsModelsSubscriptions, SettingsProviderForm, SettingsProviderField, SettingsModelsPlanKey, UiToggle, SettingsProviderEntry, SettingsProviderFilter, SettingsModelsPlan, UiMonogram, UiButton, UiInput },
+      stubs: { UiTabs: true, UiModal: { template: '<div role="dialog"><slot /></div>' }, UiTextarea: true, UiIconButton: true, UiIcon: true, AppExternalLink: true, SettingsLoader: true }
+    }
+  })
+  await wrapper.get('button').trigger('click')
+  wrapper.getComponent({ name: 'UiTabs' }).vm.$emit('update:modelValue', 'subscriptions')
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('ChatGPT')
+  expect(wrapper.text()).toContain('Hugging Face')
+  expect(wrapper.text()).not.toContain('GitHub Copilot')
+  await wrapper.findAllComponents(SettingsProviderEntry).find(item => item.props('name') === 'Use a token instead')!.trigger('click')
+  await wrapper.get('input').setValue('test-key')
+  await wrapper.get('form').trigger('submit')
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({ scope: 'personal', apiKey: 'test-key', baseUrl: 'https://router.huggingface.co/v1' }))
+  wrapper.unmount()
+})

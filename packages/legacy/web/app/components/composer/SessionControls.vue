@@ -3,12 +3,14 @@
 // With an ACP agent's model (acpModes set) the mode chip follows what the agent reports, and goes away without modes;
 // the effort levels are whatever the caller was told, the agent's own included.
 import type { AcpMode } from '~/gen/harness/agent/v1/acp_pb'
-import type { ModelScope } from '~/lib/acp/modelChoices'
+import type { ModelScope, ModelChoicesInput } from '~/lib/acp/modelChoices'
 import type { PermissionModeName } from '~/lib/session/types'
 import { MODE_LABEL, type EffortLevel } from '~/utils/composer'
 
 const props = defineProps<{
   model: string
+  catalog?: ModelChoicesInput['models']
+  modelDisabled?: boolean
   // The engine of `model` when it is an agent's.
   modelEngine?: string
   label: string
@@ -43,7 +45,7 @@ const modeOptions = computed(() => props.acpModes
   : store.availableModes.map(m => ({ ...m, pick: () => emit('update:mode', m.key) })))
 const noModels = computed(() => props.scope?.kind === 'session' && props.scope.engine === 'harness' && !store.models.some(m => !m.offline))
 watch([menu, noModels], ([m, empty]) => {
-  if (m !== 'model') return
+  if (m !== 'model' || props.catalog) return
   if (empty) {
     menu.value = ''
     return
@@ -72,13 +74,14 @@ watch(picker, (p) => {
         type="button"
         :aria-label="tt('Model')"
         :title="provider"
-        :disabled="noModels"
+        :disabled="noModels || modelDisabled"
         class="truncate px-2 py-1 text-[11.5px] text-strong hover:bg-hover aria-expanded:bg-hover disabled:opacity-50"
       >
         {{ label }}
       </button>
     </template>
     <ComposerModels
+      :catalog="catalog"
       :selected="model"
       :selected-engine="modelEngine"
       :scope="scope"

@@ -84,7 +84,7 @@ const showExtra = computed(() => props.extraLabel?.toLowerCase().includes(state.
 const available = computed<PresetView[]>(() => {
   const query = state.value.query?.trim().toLowerCase()
   return props.presets.filter((preset) => {
-    if (props.device && preset.billing === 'plan') return false
+    if (props.group === 'llm' && preset.billing === 'plan') return false
     if (query && ![preset.name, preset.description, preset.type].join(' ').toLowerCase().includes(query)) return false
     const used = props.providers.filter(provider => provider.presetId === preset.id)
     const personal = !requiresGlobalScope(preset) && !used.some(provider => provider.scope === 'personal')
@@ -124,7 +124,7 @@ const available = computed<PresetView[]>(() => {
       :label="tt('Add provider')"
       data-settings-controls
       class="max-h-full w-[min(560px,100%)] overflow-hidden bg-default"
-      :class="{ 'h-[min(620px,85vh)]': device && !state.preset && !state.custom && !state.plan }"
+      :class="{ 'h-[min(620px,85vh)]': group === 'llm' && !state.preset && !state.custom && !state.plan }"
       @dismiss="cancel"
     >
       <div class="dialog-head">
@@ -166,7 +166,7 @@ const available = computed<PresetView[]>(() => {
               </h4>
               <p class="set-desc">
                 <template v-if="state.plan">
-                  {{ state.shared ? tt('Share with everyone on this server') : tt('Personal key · This device only') }}
+                  {{ state.shared ? tt('Share with everyone on this server') : device ? tt('Personal key · This device only') : tt('Only you') }}
                 </template>
                 <template v-else>
                   {{ state.preset?.description ?? customDescription }}
@@ -184,6 +184,7 @@ const available = computed<PresetView[]>(() => {
             v-if="state.plan"
             v-model:shared="state.shared"
             :plan="state.plan"
+            :server-only="!device"
             :busy="!!state.busy"
             :can-manage-global="canManageGlobal"
             :presets="presets"
@@ -217,15 +218,18 @@ const available = computed<PresetView[]>(() => {
         </template>
         <template v-else>
           <UiTabs
-            v-if="device"
+            v-if="group === 'llm'"
             :model-value="state.tab ?? 'api'"
-            :tabs="tabs"
+            :tabs="device ? tabs : tabs.slice(0, 2)"
             :label="tt('Provider type')"
             class="overflow-x-auto px-5 pt-4"
             @update:model-value="state.agent = undefined; state.tab = $event"
           />
           <SettingsModelsSubscriptions
-            v-if="device && state.tab === 'subscriptions'"
+            v-if="state.tab === 'subscriptions'"
+            :server-only="!device"
+            :presets="presets"
+            :providers="providers"
             @edit="state.plan = $event"
             @copilot="state.agent = 'github-copilot-cli'; state.tab = 'acp'"
           />

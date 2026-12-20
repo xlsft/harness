@@ -5,6 +5,8 @@ import { useSessionNavigation } from '~/composables/session/useSessionNavigation
 import { errorText } from '~/lib/error'
 import { CardRelationKind, type Card, type CardPatch } from '~/lib/issues/types'
 import { useAccountStore } from '~/stores/account.store'
+import { useWebChatStore } from '~/stores/webChat.store'
+import { useWebRelayStore } from '~/stores/webRelay.store'
 import { useIssuesStore } from '~/stores/issues.store'
 import { useIssueDrafts } from './useIssueDrafts'
 
@@ -17,6 +19,8 @@ import { useIssueDrafts } from './useIssueDrafts'
 export function useIssueDetail(selection: string, events: { changed: () => void, close: () => void }) {
   const issues = useIssuesStore()
   const sessions = useSessionStore()
+  const web = issues.serverOnly ? useWebChatStore() : undefined
+  const relay = web ? useWebRelayStore() : undefined
   const account = useAccountStore()
   const commentRemoval = useSubmissionLock()
   const confirmingComment = ref<string>()
@@ -112,14 +116,30 @@ export function useIssueDetail(selection: string, events: { changed: () => void,
       }))
     },
     startSession() {
-      if (current() && card.value) return navigateTo({ path: '/', query: { new: '1', issue: card.value.id } })
+      if (!current() || !card.value) return
+      if (!web) return navigateTo({ path: '/', query: { new: '1', issue: card.value.id } })
+      relay?.close()
+      web.start(card.value.id, [card.value.key, card.value.title, card.value.description].filter(Boolean).join('\n'))
+      return navigateTo('/')
     },
-    openSession
+    openSession(id: string) {
+      if (!web) return openSession(id)
+      const remote = relay?.hosts.flatMap(host => host.sessions).find(session => session.id === id)
+      if (remote) relay?.open(remote)
+      else {
+        relay?.close()
+        void web.select(id)
+      }
+      return navigateTo('/')
+    }
   }
 
-  const linkedSessions = computed(() => card.value?.sessionIds.map((id, index) => ({
-    id, title: sessions.sessions[id]?.meta.title || `session ${index + 1}`
-  })) ?? [])
+  const linkedSessions = computed(() => card.value?.sessionIds.flatMap((id, index) => {
+    const chat = web?.threads.find(item => item.id === id)
+    const remote = relay?.hosts.flatMap(host => host.sessions).find(session => session.id === id)
+    if (web && !chat && !remote) return []
+    return [{ id, title: chat?.saved?.info?.title || remote?.title || sessions.sessions[id]?.meta.title || `session ${index + 1}` }]
+  }) ?? [])
 
   return {
     confirmingComment, removingComment: commentRemoval.pending,

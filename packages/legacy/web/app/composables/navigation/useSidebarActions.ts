@@ -1,5 +1,6 @@
+import { useSidebarHistory } from './useSidebarHistory'
 import type { Project } from '~/lib/issues/types'
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useSidebarControls } from './useSidebarControls'
 import { useFolderProjects } from '~/composables/issues/useFolderProjects'
 import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
@@ -27,15 +28,7 @@ export function useSidebarActions() {
   const moreOpen = ref<boolean>(false)
   const selected = computed<string | undefined>(() => inTranscript.value ? store.currentId : undefined)
 
-  const router = useRouter()
-  const entry = shallowRef(router.options.history.state)
-  onScopeDispose(router.afterEach(() => {
-    entry.value = router.options.history.state
-  }))
-  const history = computed(() => [
-    { label: tt('Back'), reverse: true, disabled: !entry.value.back, go: () => router.back() },
-    { label: tt('Forward'), reverse: false, disabled: !entry.value.forward, go: () => router.forward() }
-  ])
+  const history = useSidebarHistory()
 
   function close() {
     moreOpen.value = false

@@ -103,11 +103,12 @@ it('keeps a device model draft when removing a server model and refreshes only a
   expect(updateDeviceSettings).toHaveBeenCalledExactlyOnceWith({ imageModel: 'local:host/team/changed' })
 })
 
-it('loads server model rows without querying user or device preferences in server-only settings', async () => {
+it('loads personal image preferences without querying device settings or local providers on the web', async () => {
   const { wrapper, refreshDeviceSettings, list, read } = setup(new MockImagesApi())
   await flushPromises()
   expect(wrapper.text()).toContain('GPT Image')
-  expect(read).not.toHaveBeenCalled()
+  expect(read).toHaveBeenCalledOnce()
+  expect(wrapper.find('[aria-label="Local provider"]').exists()).toBe(false)
   expect(refreshDeviceSettings).not.toHaveBeenCalled()
   expect(list).not.toHaveBeenCalled()
 })
@@ -229,6 +230,9 @@ it('applies confirmed role and default changes without writing into the catalog 
   await flushPromises()
   expect(wrapper.get(role).attributes('aria-pressed')).toBe('true')
   expect(catalog.models[0]!.roles).toEqual([])
+  expect(wrapper.find('[aria-label="Your image model"]').exists()).toBe(true)
+  wrapper.getComponent(SettingsScope).getComponent('ui-tabs-stub').vm.$emit('update:modelValue', 'server')
+  await flushPromises()
   wrapper.getComponent('[aria-label="Server default image model"]').vm.$emit('update:modelValue', '')
   await flushPromises()
   expect(catalog.defaultModel).toBe('gpt-image')

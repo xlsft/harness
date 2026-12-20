@@ -10,7 +10,7 @@ import { emptySlots, slotModelOptions } from '~/lib/providers/types'
 
 const providersStore = useProvidersStore()
 const deviceStore = useDeviceStore()
-const props = defineProps<{ providers: ProviderView[] }>()
+const props = defineProps<{ providers: ProviderView[], serverOnly?: boolean }>()
 
 const ROWS: { key: keyof ModelSlots, label: string, desc: string }[] = [
   { key: 'main', label: tt('Default model'), desc: tt('New sessions start with it.') },
@@ -52,7 +52,7 @@ function set(key: keyof ModelSlots, id: string) {
     slots.value = { ...previous, [key]: id }
     const saved = await run(async () => {
       slots.value = await providersStore.setSlots(slots.value)
-      if (providersStore.connected) await deviceStore.refreshModels()
+      if (!props.serverOnly && providersStore.connected) await deviceStore.refreshModels()
     })
     if (!saved) slots.value = previous
   })
@@ -68,14 +68,17 @@ function set(key: keyof ModelSlots, id: string) {
       <h3 class="text-sm font-semibold text-strong">
         {{ tt('Defaults') }}
       </h3>
-      <p class="set-desc mt-1">
+      <p
+        v-if="!serverOnly"
+        class="set-desc mt-1"
+      >
         {{ tt('Chat, subagent, title and background models apply to everyone. Choose your own advisor.') }}
       </p>
     </div>
     <SettingsScope
       v-slot="{ server }"
       :label="tt('Defaults')"
-      :editable="editable && !!$slots.default"
+      :editable="editable && !!$slots.default && !serverOnly"
     >
       <UiNotice
         v-if="error"
@@ -85,7 +88,7 @@ function set(key: keyof ModelSlots, id: string) {
       >
         {{ error }}
       </UiNotice>
-      <template v-if="loaded && (server || !editable || !$slots.default)">
+      <template v-if="loaded && (server || !editable || !$slots.default || serverOnly)">
         <UiSettingsRow
           v-for="row in ROWS"
           :key="row.key"

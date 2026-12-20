@@ -8,9 +8,10 @@ import { useEnvironmentStore } from '~/stores/environment.store'
 /**
  * Resolve optional destinations for the session details menu.
  * @param meta Current session, working directory and repository branch.
+ * @param serverOnly Use the current browser origin without querying a device.
  * @returns The session URL, repository metadata and recent folder menu.
  */
-export function useSessionDestinations(meta: () => Pick<SessionMeta, 'id' | 'cwd' | 'gitBranch' | 'remote'>) {
+export function useSessionDestinations(meta: () => Pick<SessionMeta, 'id' | 'cwd' | 'gitBranch' | 'remote'>, serverOnly = false) {
   const connection = useConnectionStore()
   const environment = useEnvironmentStore()
   const assigning = ref<boolean>(false)
@@ -20,6 +21,10 @@ export function useSessionDestinations(meta: () => Pick<SessionMeta, 'id' | 'cwd
   const session = () => meta().id
 
   watch(version, async (connected, _, cleanup) => {
+    if (serverOnly) {
+      webUrl.value = window.location.origin
+      return
+    }
     webUrl.value = ''
     if (!connected) return
     let current = true
@@ -33,7 +38,7 @@ export function useSessionDestinations(meta: () => Pick<SessionMeta, 'id' | 'cwd
 
   watch([version, session, () => meta().cwd, () => meta().remote, () => meta().gitBranch], async ([connected, , path, remote], _, cleanup) => {
     folder.value = undefined
-    if (!connected || remote) return
+    if (serverOnly || !connected || remote) return
     let current = true
     cleanup(() => {
       current = false

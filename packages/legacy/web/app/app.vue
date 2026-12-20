@@ -26,18 +26,17 @@ const config = useRuntimeConfig()
 // Served by the server itself: a client to connect to, or the console for what needs none (components/web/Console.vue).
 const ide = desktop ? null : ideHost()
 const web = !desktop && !ide && (config.public.transport === 'web' || !config.public.agentUrl)
-const webConsole = ref<{ error?: string }>()
+const webConsole = ref<boolean>()
 
 if (web) {
   if (import.meta.client) {
     const endpoint = browserClientEndpoint()
     if (!endpoint) {
-      webConsole.value = {}
+      webConsole.value = true
     } else {
       await store.connect(endpoint.url, endpoint.token)
       if (!store.ready && !ssh.unavailable) {
-        // Forgotten, so a reload is not stuck on it; the form offers it again.
-        webConsole.value = { error: store.error || 'no answer' }
+        webConsole.value = true
         forgetClientEndpoint()
       }
     }
@@ -74,10 +73,7 @@ if (web) {
     >
       <UiLoader class="pointer-events-none" />
     </div>
-    <WebConsole
-      v-else-if="webConsole"
-      :error="webConsole.error"
-    />
+    <WebConsole v-else-if="webConsole" />
     <template v-else>
       <AppReconnect :web="web" />
       <NuxtPage />

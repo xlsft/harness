@@ -3,6 +3,7 @@ import { LibraryService } from '~/gen/harness/agent/v1/library_pb'
 import { LocalTrackerService } from '~/gen/harness/agent/v1/trackers_pb'
 import { ArtifactService } from '~/gen/harness/library/v1/artifacts_pb'
 import { KnowledgeService } from '~/gen/harness/library/v1/knowledge_pb'
+import { computed } from 'vue'
 import { defineStore } from 'pinia'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
@@ -13,12 +14,13 @@ export const useLibraryStore = defineStore('library', () => {
   const client = () => transport().library()
 
   const methods = {
+    serverOnly: computed(() => session.transport?.serverOnly),
     ...bindOperations(client, [
       'listArtifacts', 'artifactUrl', 'setArtifactAccess', 'renameArtifact',
       'createDocument', 'updateDocument'
     ]),
     ...bindOperations(() => transport().rpc(ArtifactService), ['getArtifact', 'openArtifact', 'deleteArtifact']),
-    ...bindOperations(() => transport().rpc(KnowledgeService), ['deleteKnowledgeDocument']),
+    ...bindOperations(() => transport().rpc(KnowledgeService), ['deleteKnowledgeDocument', 'listKnowledgeSources', 'browseKnowledgeSource', 'searchKnowledge', 'getKnowledgeDocument']),
     ...bindOperations(() => transport().rpc(LocalTrackerService), [
       'listAllKnowledgeSources', 'searchAllKnowledge', 'browseKnowledge', 'readKnowledge'
     ]),

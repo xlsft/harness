@@ -1,5 +1,5 @@
-import type { MessageInitShape } from '@bufbuild/protobuf'
-import type { ConnectSubscriptionRequestSchema, SubscriptionProvider } from '~/gen/harness/agent/v1/localmodels_pb'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { SubscriptionProviderSchema, type ConnectSubscriptionRequestSchema, type SubscriptionProvider } from '~/gen/harness/agent/v1/localmodels_pb'
 import type { PresetView, ProviderDraft } from '~/lib/providers/types'
 import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
@@ -46,6 +46,30 @@ export const useSubscriptionStore = defineStore('subscription', () => {
   }
 
   const methods = {
+    async serverPlans(presets: PresetView[], signal: AbortSignal) {
+      const response = await fetch('/api/subscriptions', { signal })
+      if (!response.ok) throw new Error('Subscription discovery failed')
+      const options = await response.json()
+      const providers = [
+        ...presets.filter(preset => preset.billing === 'plan').map(({ id, name, keyUrl }) => ({ id, name, keyUrl })),
+        { id: 'huggingface', name: 'Hugging Face', keyUrl: 'https://huggingface.co/settings/tokens' },
+        { id: 'minimax-plan', name: 'MiniMax Token Plan', keyUrl: 'https://platform.minimax.io/subscribe/token-plan' },
+        { id: 'ollama-cloud', name: 'Ollama Cloud', keyUrl: 'https://ollama.com/settings/keys' }
+      ].map(plan => create(SubscriptionProviderSchema, {
+        ...plan, oauth: plan.id === 'huggingface' && !!options.huggingface, disabled: !!options.disabled
+      }))
+      return { providers }
+    },
+    async authorize(provider: 'huggingface', signal: AbortSignal) {
+      const response = await fetch('/api/subscriptions', {
+        signal, method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider })
+      })
+      if (!response.ok) throw new Error('Subscription authorization failed')
+      const url = new URL((await response.json()).url)
+      const endpoint = 'https://huggingface.co/oauth/authorize'
+      if (url.origin + url.pathname !== endpoint) throw new Error('Invalid authorization URL')
+      if (!signal.aborted) window.location.assign(url.href)
+    },
     resolveServer(plan: SubscriptionProvider, presets: PresetView[]): ProviderDraft | undefined {
       const preset = presets.find(item => item.id === plan.id && item.billing === 'plan')
       if (preset) return { scope: 'global', presetId: preset.id }

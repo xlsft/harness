@@ -23,6 +23,10 @@ const props = withDefaults(defineProps<{
   placeholder: string
   // Where "Add folder" starts and what its mentions are relative to; '' for none.
   cwd: string
+  textOnly?: boolean
+  queueable?: boolean
+  allowAttachments?: boolean
+  blocked?: boolean
   busy?: boolean
   sending?: boolean
   planMode?: boolean
@@ -44,12 +48,12 @@ const annotations = props.sessionId ? useAnnotationsStore() : undefined
 const selection = computed<ReturnType<typeof resolveAnnotations>>(() => annotations && mode.value === 'normal'
   ? resolveAnnotations(draft.value)
   : { notes: [], body: draft.value })
-const context = computed<ReturnType<typeof resolveArtifactContext>>(() => mode.value === 'normal'
+const context = computed<ReturnType<typeof resolveArtifactContext>>(() => (!props.textOnly || props.queueable) && mode.value === 'normal'
   ? resolveArtifactContext(selection.value.body)
   : { cards: [], body: selection.value.body })
 const text = computed<string>({
   get: () => context.value.body,
-  set: (body) => { draft.value = composeAnnotations(selection.value.notes, composeArtifactDraft(context.value.cards, body)) }
+  set: (body) => { draft.value = composeAnnotations(selection.value.notes, props.textOnly && !props.queueable ? body : composeArtifactDraft(context.value.cards, body)) }
 })
 function removeContext(index: number) {
   draft.value = composeAnnotations(selection.value.notes, composeArtifactDraft(context.value.cards.filter((_, i) => i !== index), text.value))
@@ -71,7 +75,7 @@ watch([() => props.sessionId, mode, input], ([session, current, field], _, clean
   }))
 }, { flush: 'post' })
 watch([() => props.sessionId, mode, input, () => props.sending], ([session, current, field, sending], _, cleanup) => {
-  if (!session || !images || !field || current !== 'normal' || sending) return
+  if ((props.textOnly && !props.allowAttachments) || !session || !images || !field || current !== 'normal' || sending) return
   cleanup(images.bind(session, (file) => {
     files.value = [...files.value, composerFile(file)]
     focusEnd()
@@ -88,7 +92,7 @@ const drop = {
     const data = event.dataTransfer
     if (!data || (!data.types.includes('Files') && !data.files.length)) return
     event.preventDefault()
-    if (slots.instead || props.sending || mode.value !== 'normal' || previewing.value) {
+    if ((props.textOnly && !props.allowAttachments) || slots.instead || props.sending || mode.value !== 'normal' || previewing.value) {
       data.dropEffect = 'none'
       drop.reset()
       return
@@ -134,7 +138,7 @@ async function plus(action: 'files' | 'folder' | 'slash' | 'shell') {
     focusEnd()
   }
 }
-defineShortcuts({ meta_u: () => previewing.value || plus('files') })
+defineShortcuts({ meta_u: () => (props.textOnly && !props.allowAttachments) || props.sending || previewing.value || plus('files') })
 const fileInput = ref<HTMLInputElement | null>(null)
 
 const multiline = computed(() => text.value.includes('\n'))
@@ -296,7 +300,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
           class="border border-cyan px-[5px] text-[11px] text-cyan"
         >{{ tt('plan') }}</span>
         <UiMenu
-          v-else
+          v-else-if="!textOnly || allowAttachments"
           v-model:open="plusOpen"
           :label="tt('Add')"
           side="top"
@@ -309,6 +313,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
             />
           </template>
           <UiMenuItem
+            :disabled="sending"
             icon="attach"
             kbd="meta+u"
             @click="plus('files')"
@@ -316,12 +321,14 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
             {{ tt('Add files or photos') }}
           </UiMenuItem>
           <UiMenuItem
+            v-if="!textOnly"
             icon="folder"
             @click="plus('folder')"
           >
             {{ tt('Add folder') }}
           </UiMenuItem>
           <UiMenuItem
+            v-if="!textOnly || commands.length"
             icon="slash"
             @click="plus('slash')"
           >
@@ -387,9 +394,10 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
             :aria-label="tt('Message')"
             class="col-start-1 row-start-1 min-h-0 min-w-0 resize-none self-stretch overflow-hidden bg-transparent py-[3px] leading-[1.6] outline-none placeholder:truncate placeholder:text-muted"
             :class="[hasQuotes ? 'text-transparent caret-(--color-strong) selection:bg-accent/40 selection:text-strong' : menu === 'slash' ? 'text-accent' : 'text-strong']"
+            :readonly="textOnly && sending"
             @input="onInput"
             @keydown="onKeydown"
-            @paste="attachments.paste"
+            @paste="(!textOnly || (allowAttachments && !sending)) && attachments.paste($event)"
             @focus="focused = true"
             @blur="focused = false"
           />
@@ -415,7 +423,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
             @click="voice.start"
           />
           <UiIconButton
-            v-if="!busy || hasContent"
+            v-if="!busy || ((!textOnly || queueable) && hasContent)"
             :icon="sending ? 'loading' : 'up'"
             :label="submitLabel"
             variant="primary"
@@ -428,7 +436,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
             v-if="busy"
             icon="stop"
             :label="tt('Stop')"
-            :tooltip="tt('Stop this turn. Agents keep running: stop them in the Agents pane')"
+            :tooltip="textOnly ? tt('Stop') : tt('Stop this turn. Agents keep running: stop them in the Agents pane')"
             :icon-size="13"
             white
             @click="emit('stop')"
@@ -440,6 +448,7 @@ const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.som
     <slot name="bottom" />
 
     <EnvironmentDirectoryPicker
+      v-if="!textOnly"
       v-model:open="browsingFolder"
       :start="cwd"
       @pick="mentionFolder"

@@ -245,6 +245,7 @@ type OptionalCommands = 'closeSession' | 'startDemoRecording' | 'stopDemoRecordi
 
 /** Domain operations and generated commands supported by the connected and mock clients. */
 export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>, Partial<Pick<AgentCommands, OptionalCommands>> {
+  readonly serverOnly?: boolean
   readonly kind: 'mock' | 'connect'
   monitorServer?(report: (offline: boolean) => void): () => void
   readonly rpc: ReturnType<typeof createServiceResolver>

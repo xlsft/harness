@@ -3,7 +3,7 @@ import { ExtensionKind, type DetailTarget, type DiscoverItem } from '~/lib/exten
 import { auditSummary, connectorStatus, installsLabel, providedBy, resolveTileName } from '~/lib/extensions/view'
 import { statusLabel } from '~/lib/plugins/types'
 
-const props = defineProps<{ target: Exclude<DetailTarget, { kind: 'marketplace' }> }>()
+const props = defineProps<{ serverOnly?: boolean, target: Exclude<DetailTarget, { kind: 'marketplace' }> }>()
 const emit = defineEmits<{ open: [], add: [DiscoverItem] }>()
 const listing = computed(() => props.target.kind === 'discover' ? props.target.item : undefined)
 const external = computed(() => props.target.kind === 'skill' ? props.target.row.external : undefined)
@@ -79,7 +79,7 @@ const status = computed(() => {
         <span v-if="external?.audits.length">{{ auditSummary(external.audits)?.label }}</span>
       </div>
       <UiButton
-        v-if="listing"
+        v-if="listing && (!serverOnly || (app && !listing.installed))"
         size="sm"
         class="bg-default"
         :disabled="!!listing.refusal"
@@ -92,10 +92,10 @@ const status = computed(() => {
         v-else
         size="sm"
         class="bg-default"
-        :aria-label="tt('Manage {0}', [name])"
+        :aria-label="serverOnly ? name : tt('Manage {0}', [name])"
         @click.stop="emit('open')"
       >
-        {{ tt('Manage') }}
+        {{ serverOnly ? tt('Details') : tt('Manage') }}
       </UiButton>
     </div>
   </article>

@@ -51,7 +51,7 @@ export function useKnowledgeEditor(error: Ref<string>, refresh: () => Promise<vo
     error.value = ''
     confirming.value = false
     try {
-      const { document, content } = await library.readKnowledge({ documentId: id })
+      const { document, content } = library.serverOnly ? await library.getKnowledgeDocument({ id }) : await library.readKnowledge({ documentId: id })
       if (request !== selection || !document) return
       const { title, scope, sourceName, editable, url, source } = document
       retain()

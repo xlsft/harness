@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { usePinnedKeys } from '~/composables/settings/usePinnedKeys'
-import { canPickModel, firstPickable, modelKey, modelSections, type ModelScope } from '~/lib/acp/modelChoices'
-import type { ModelInfo } from '~/lib/session/catalog'
+import { canPickModel, firstPickable, modelKey, modelSections, type ModelScope, type ModelChoicesInput } from '~/lib/acp/modelChoices'
 import { contextLabel } from '~/lib/providers/types'
 
-const props = withDefaults(defineProps<{ selected: string, catalog?: ModelInfo[], selectedEngine?: string, scope?: ModelScope }>(), { selectedEngine: '', scope: () => ({ kind: 'new' }) })
+const props = withDefaults(defineProps<{ selected: string, catalog?: ModelChoicesInput['models'], selectedEngine?: string, scope?: ModelScope }>(), { selectedEngine: '', scope: () => ({ kind: 'new' }) })
 const emit = defineEmits<{ pick: [id: string, engine: string] }>()
 
 const store = useSessionStore()

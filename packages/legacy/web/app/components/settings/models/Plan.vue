@@ -4,7 +4,7 @@ import type { SubscriptionProvider } from '~/gen/harness/agent/v1/localmodels_pb
 import { useSubscriptionStore } from '~/stores/subscription.store'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
-const props = defineProps<{ plan: SubscriptionProvider }>()
+const props = defineProps<{ serverOnly?: boolean, plan: SubscriptionProvider }>()
 const emit = defineEmits<{ changed: [], edit: [] }>()
 const subscription = useSubscriptionStore()
 const { run, error } = useSettingsAction()
@@ -28,6 +28,7 @@ const methods = {
     const { signal } = active
     state.value.pending = true
     const success = await run(async () => {
+      if (props.serverOnly) return subscription.authorize('huggingface', signal)
       await subscription.add({ providerId: props.plan.id }, signal, (url) => {
         if (!signal.aborted) state.value.authorization = url
       })
@@ -74,7 +75,7 @@ onScopeDispose(methods.cancel)
       {{ tt('Open sign-in page') }}
     </AppExternalLink>
     <SettingsProviderEntry
-      v-if="plan.oauth && !plan.disabled && (state.pending || error)"
+      v-if="plan.oauth && !plan.disabled && (serverOnly || state.pending || error)"
       :name="tt('Use a token instead')"
       :logo="PLAN_LOGOS[plan.id]"
       @click="methods.cancel(); emit('edit')"

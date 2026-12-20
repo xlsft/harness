@@ -9,13 +9,14 @@ import { isDesktop, listFolderTargets, openExternal, openFolder, openWithDefault
 /**
  * @param meta Selected session and local folder.
  * @param visible Whether the title menu is open.
+ * @param serverOnly Resolve browser destinations without a local agent.
  * @returns Launch actions supported by this host and the current session.
  */
-export function useSessionOpen(meta: () => SessionMeta, visible: () => boolean | undefined) {
+export function useSessionOpen(meta: () => SessionMeta, visible: () => boolean | undefined, serverOnly = false) {
   const ssh = useSshStore()
   const { openTerminal } = useTerminalRequests()
   const { openPane } = usePanes()
-  const { sessionLink, folder, repoHost } = useSessionDestinations(meta)
+  const { sessionLink, folder, repoHost } = useSessionDestinations(meta, serverOnly)
   const installed = shallowRef<string[]>()
   const targets = computed<RowMenuItem[]>(() => {
     const { remote, cwd, noFolder, relayEnabled } = meta()

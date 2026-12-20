@@ -6,11 +6,15 @@ describe('settings navigation', () => {
     const catalog = createSettings()
     const web = catalog.allowed({ serverOnly: true, can: () => true })
     expect(web.map(item => item.key)).toEqual([
-      'appearance', 'account', 'usage', 'models', 'styles', 'images', 'chat-apps', 'cloud',
-      'users', 'roles', 'policy', 'audit', 'sso', 'ldap', 'provisioning'
+      'appearance', 'account', 'usage', 'models', 'sessions', 'classifiers', 'styles', 'memory', 'search', 'images', 'speech', 'tts',
+      'codehosts', 'trackers', 'knowledge', 'chat-apps', 'cloud',
+      'users', 'roles', 'policy', 'audit', 'sso', 'ldap', 'provisioning', 'about'
     ])
     const limited = catalog.allowed({ serverOnly: true, can: permission => permission === 'roles.read' })
-    expect(limited.map(item => item.key)).toEqual(['appearance', 'account', 'usage', 'models', 'styles', 'images', 'cloud', 'roles'])
+    expect(limited.map(item => item.key)).toEqual([
+      'appearance', 'account', 'usage', 'models', 'sessions', 'classifiers', 'styles', 'memory', 'search', 'images', 'speech', 'tts',
+      'codehosts', 'trackers', 'knowledge', 'cloud', 'roles', 'about'
+    ])
   })
 
   it('keeps permissions independent of the navigation group', () => {

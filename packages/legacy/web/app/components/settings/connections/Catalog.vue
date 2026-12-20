@@ -6,7 +6,7 @@ import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 
 type Connection = TrackerConnection | KnowledgeConnection
 
-const props = defineProps<{ variant: 'tracker' | 'knowledge' }>()
+const props = defineProps<{ variant: 'tracker' | 'knowledge', serverOnly?: boolean }>()
 const { groups, trackers, pending, error, refresh, toggle, remove } = useConnectionCatalog(props.variant)
 const { notes, authorize, test } = useTrackerAuthorization(props.variant, refresh)
 const editor = ref<{ scope: TrackerConnectionScope, provider: string, connection?: Connection }>()
@@ -51,7 +51,7 @@ function describeScope(local: boolean) {
       : tt('Everyone on this server can use these trackers on their boards. Credentials stay on the server.')
 }
 
-const sections = computed(() => groups.value.map(({ scope, editable, providers }) => {
+const sections = computed(() => groups.value.filter(group => !props.serverOnly || group.scope !== TrackerConnectionScope.DEVICE).map(({ scope, editable, providers }) => {
   const local = scope === TrackerConnectionScope.DEVICE
   return {
     scope, editable, offered: providers.some(item => item.capability), title: local ? tt('Local') : tt('Global'), description: describeScope(local),

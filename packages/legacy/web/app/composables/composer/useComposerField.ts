@@ -11,7 +11,7 @@ import type { ComposerFile, ComposerMode } from '~/utils/composer'
  * @returns Field bindings, menu choices, attachment controls and the shared send action.
  */
 export function useComposerField(
-  source: Parameters<typeof useComposerSuggestions>[0] & { hasMemory?: boolean, hasShell?: boolean, sending?: boolean },
+  source: Parameters<typeof useComposerSuggestions>[0] & { blocked?: boolean, hasMemory?: boolean, hasShell?: boolean, sending?: boolean },
   draft: { text: Ref<string>, mode: Ref<ComposerMode>, files: Ref<ComposerFile[]>, suggestion: Ref<string>, hasContext?: () => boolean },
   submit: () => void
 ) {
@@ -21,7 +21,7 @@ export function useComposerField(
   const { handleKey, ...completion } = useComposerSuggestions(source, { text, mode, suggestion, input, focusEnd })
   const { dragging, previewing, uploading, rejected, ...attachments } = useComposerAttachments(files, mode, focusEnd, source.preset?.drop)
   const hasContent = computed<boolean>(() => completion.hasText.value || !!draft.hasContext?.() || (mode.value === 'normal' && files.value.length > 0))
-  const canSend = computed<boolean>(() => hasContent.value && !source.sending && !uploading.value && !rejected.value)
+  const canSend = computed<boolean>(() => hasContent.value && !source.blocked && !source.sending && !uploading.value && !rejected.value)
 
   function focusEnd() {
     nextTick(() => {

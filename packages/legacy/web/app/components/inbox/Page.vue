@@ -15,6 +15,8 @@ import {
   type InboxItem
 } from '~/lib/inbox/types'
 
+const props = defineProps<{ serverOnly?: boolean }>()
+const emit = defineEmits<{ select: [id: string] }>()
 const { openSession: select } = useSessionNavigation()
 const inbox = useInboxStore()
 const { view } = storeToRefs(inbox)
@@ -37,6 +39,7 @@ onUnmounted(inbox.stop)
 
 function openSession(item: InboxItem) {
   if (item.unread) void markRead(item).run()
+  if (props.serverOnly) return emit('select', item.sessionId)
   select(item.sessionId)
 }
 
@@ -203,7 +206,7 @@ watch(() => {
             <span class="truncate">{{ deviceText(row.item) }}</span>
           </span>
           <div
-            v-if="row.item.requests.length && replies(row.item).length"
+            v-if="(!serverOnly || !row.item.projectRun) && row.item.requests.length && replies(row.item).length"
             class="order-first flex w-full flex-wrap gap-1.5"
           >
             <UiButton
@@ -220,7 +223,7 @@ watch(() => {
             </UiButton>
           </div>
           <UiButton
-            v-if="!(row.item.remote && row.item.projectRun) && row.item.open && (row.item.working || row.item.requests.length)"
+            v-if="!((serverOnly || row.item.remote) && row.item.projectRun) && row.item.open && (row.item.working || row.item.requests.length)"
             size="sm"
             variant="ghost"
             tone="danger"

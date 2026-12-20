@@ -44,6 +44,7 @@ function installedOptions(provider: SpeechProviderView, items: (SpeechModelView 
  * @returns Fields, selection actions and playback for the active provider.
  */
 export function useSpeechChoices(props: {
+  serverOnly?: boolean
   kind: SpeechKindName
   providers: SpeechProviderView[]
   settings: SpeechSettings
@@ -98,9 +99,9 @@ export function useSpeechChoices(props: {
   }, { immediate: true })
 
   const deviceOptions = computed<UiSelectOption[]>(() => [
-    { value: '', label: tt('Same as all devices') },
+    { value: '', label: props.serverOnly ? tt('None') : tt('Same as all devices') },
     ...(browserOk.value ? [{ value: BROWSER_SPEECH_PROVIDER, label: stt.value ? tt('Browser dictation') : tt('Browser voice'), hint: 'built in' }] : []),
-    ...providerOptions(groups.value.local, device.value.providerId)
+    ...providerOptions(props.serverOnly ? groups.value.global : groups.value.local, device.value.providerId)
   ])
   const syncedOptions = computed<UiSelectOption[]>(() => [
     { value: '', label: tt('None') },
@@ -119,6 +120,9 @@ export function useSpeechChoices(props: {
         value: device.value.providerId, options: deviceOptions.value
       }
     ]
+    if (props.serverOnly) {
+      rows.splice(0, 2, { key: 'device', label: tt('This tab'), value: device.value.providerId, options: deviceOptions.value })
+    }
     const active = provider.value
     if (!active) return rows
     if (active.models.length) rows.push({

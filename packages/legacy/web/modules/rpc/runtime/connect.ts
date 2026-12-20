@@ -5,6 +5,7 @@ import { CloudService } from '~/gen/harness/cloud/v1/cloud_pb'
 
 import { DeviceAuthService } from '~/gen/harness/auth/v1/auth_pb'
 import { createServerMonitor } from './server.monitor'
+import { formatModelPrice } from '~/lib/session/catalog'
 import { doctorReport } from '~/lib/doctor'
 import { ResolveSessionProposalRequest_Action } from '~/gen/harness/agent/v1/session_links_pb'
 import type { InboxApi, ProjectRunsApi } from '~/lib/inbox/types'
@@ -45,6 +46,9 @@ import { ConnectProjectImportApi } from '~/lib/import/project'
 import { ConnectImportSourcesApi } from '~/lib/import/sources'
 import { ConnectLimitsApi } from '~/lib/limits/connect'
 import { ConnectPluginsApi } from '~/lib/plugins/connect'
+import { newUuid } from '~~/modules/platform/identity'
+import { CommandAck_Outcome, RelayService, type CommandResult } from '~/gen/harness/relay/v1/relay_pb'
+import { InboxService } from '~/gen/harness/relay/v1/inbox_pb'
 import { ConnectLibraryApi } from '~/lib/library/connect'
 import { ConnectIssuesApi } from '~/lib/issues/connect'
 import { ConnectBrowserApi } from '~/lib/browser/connect'
@@ -98,7 +102,7 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
   private usageApi: ConnectUsageApi
   private terminalsApi: ConnectTerminalsApi
 
-  constructor(private readonly baseUrl: string, token = '', private readonly cloud?: { instanceId: string, local: SessionTransport }) {
+  constructor(private readonly baseUrl: string, token = '', private readonly cloud?: { instanceId: string, local: SessionTransport }, readonly serverOnly = false) {
     const interceptors: Interceptor[] = token ? [bearer(token)] : []
     const monitor = createServerMonitor()
     interceptors.push(monitor.intercept)
@@ -115,11 +119,11 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     this.terminalsApi = new ConnectTerminalsApi(transport, baseUrl)
     this.sideChatsApi = new ConnectSideChatsApi(transport)
     this.filesApi = new ConnectFilesApi(transport)
-    this.speechApi = new ConnectSpeechApi(transport)
+    this.speechApi = new ConnectSpeechApi(transport, serverOnly)
     this.limitsApi = new ConnectLimitsApi(transport)
     this.pluginsApi = new ConnectPluginsApi(transport)
-    this.libraryApi = new ConnectLibraryApi(transport, baseUrl)
-    this.issuesApi = new ConnectIssuesApi(transport)
+    this.libraryApi = new ConnectLibraryApi(transport, baseUrl, serverOnly)
+    this.issuesApi = new ConnectIssuesApi(transport, serverOnly)
     this.browserApi = cloud ? cloud.local.browser() : new ConnectBrowserApi(transport, baseUrl)
   }
 
@@ -134,6 +138,29 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
   }
 
   inbox(): InboxApi {
+    if (this.serverOnly) {
+      const remote = this.rpc(InboxService)
+      return {
+        list: async (group, pageToken = '', pageSize = 50) => {
+          const { response } = await remote.listInbox({ request: { group, pageToken, pageSize } })
+          if (!response) throw new Error('Missing inbox response')
+          return response
+        },
+        watch: async (h, signal) => {
+          try {
+            for await (const { response } of remote.watchInbox({}, { signal })) {
+              if (response?.event.case === 'change') h.onChange(response.event.value, response.counts)
+              else if (response?.event.case === 'resync') h.onResync()
+            }
+          } catch (err) {
+            if (!signal.aborted) throw err
+          }
+        },
+        markRead: async (sessionIds, read) => {
+          await remote.markInboxRead({ request: { sessionIds, read } })
+        }
+      }
+    }
     const c = this.client
     return {
       list: async (group, pageToken = '', pageSize = 50) => c.listInbox({ group, pageToken, pageSize }),
@@ -261,12 +288,57 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     return res.session
   }
 
+  private relayOptions() {
+    return { waitForAck: true, idempotencyKey: newUuid(), frontend: 'web' }
+  }
+
+  private checkReply(result?: CommandResult) {
+    if (result?.ack?.outcome !== CommandAck_Outcome.OK) throw new Error('Remote command not acknowledged')
+  }
+
+  override async respondToPermission(...args: Parameters<AgentCommands['respondToPermission']>) {
+    if (!this.serverOnly) return super.respondToPermission(...args)
+    const [sessionId, requestId, decision, rule, comment] = args
+    const { result } = await this.rpc(RelayService).respondToPermission({
+      request: { sessionId, requestId, decision, rule, comment }, options: this.relayOptions()
+    }, { headers: { 'X-Harness-Frontend': 'web' } })
+    this.checkReply(result)
+  }
+
+  override async respondToPlan(...args: Parameters<AgentCommands['respondToPlan']>) {
+    if (!this.serverOnly) return super.respondToPlan(...args)
+    const [sessionId, requestId, decision, feedback] = args
+    const { result } = await this.rpc(RelayService).respondToPlan({
+      request: { sessionId, requestId, decision, feedback }, options: this.relayOptions()
+    }, { headers: { 'X-Harness-Frontend': 'web' } })
+    this.checkReply(result)
+  }
+
   async interrupt(sessionId: string) {
+    if (this.serverOnly) {
+      const { result } = await this.rpc(RelayService).interrupt({
+        request: { sessionId }, options: this.relayOptions()
+      }, { headers: { 'X-Harness-Frontend': 'web' } })
+      this.checkReply(result)
+      return { idle: false }
+    }
     const res = await this.client.interrupt({ sessionId })
     return { idle: res.idle }
   }
 
   async answerQuestion(sessionId: string, requestId: string, reply: QuestionReply) {
+    if (this.serverOnly) {
+      const { result } = await this.rpc(RelayService).answerQuestion({
+        request: {
+          sessionId, requestId,
+          outcome: reply.outcome === 'answered' ? QuestionOutcome.ANSWERED : reply.outcome === 'skipped' ? QuestionOutcome.SKIPPED : QuestionOutcome.MESSAGE,
+          answers: reply.outcome === 'answered' ? reply.answers : undefined,
+          messageUuids: reply.outcome === 'message' ? reply.messageUuids : undefined
+        },
+        options: this.relayOptions()
+      }, { headers: { 'X-Harness-Frontend': 'web' } })
+      return this.checkReply(result)
+    }
     switch (reply.outcome) {
       case 'answered':
         await this.client.answerQuestion({ sessionId, requestId, outcome: QuestionOutcome.ANSWERED, answers: reply.answers })
@@ -442,7 +514,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     const init = initial ?? await this.initialize()
     // An older client sends ids only.
     if (!init.models.length) return init.modelIds.map(id => ({ id, provider: '', contextWindow: 0, price: '' }))
-    const fmt = (n: number) => `$${Number(n.toFixed(2))}`
     return init.models.map(m => ({
       id: m.id,
       provider: m.provider,
@@ -450,7 +521,7 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
       displayId: m.displayId,
       displayName: m.displayName,
       contextWindow: Number(m.contextWindow),
-      price: m.inputPrice === undefined || m.outputPrice === undefined ? '' : m.inputPrice === 0 && m.outputPrice === 0 ? 'Free' : `${fmt(m.inputPrice)} / ${fmt(m.outputPrice)}`,
+      price: formatModelPrice(m.inputPrice, m.outputPrice),
       efforts: m.efforts.map(e => EFFORT_NAME[e]).filter((e): e is EffortName => !!e),
       defaultEffort: EFFORT_NAME[m.defaultEffort],
       speedTiers: m.speedTiers,

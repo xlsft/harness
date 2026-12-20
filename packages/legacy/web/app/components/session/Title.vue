@@ -2,7 +2,8 @@
 import { useSessionOpen } from '~/composables/session/useSessionOpen'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { ListOutputStylesResponse } from '~/gen/harness/agent/v1/agent_pb'
-import type { SessionState } from '~/lib/session/types'
+import { useWebChatStore } from '~/stores/webChat.store'
+import type { SessionMeta } from '~/lib/session/types'
 import type { RowMenuItem } from '~/lib/menu'
 import { useSessionCommands, type SidebarCommand } from '~/composables/session/useSidebarMenu'
 import { useCopyText } from '~/composables/platform/useCopyText'
@@ -10,7 +11,8 @@ import { useSettingsRead } from '~/composables/settings/useSettingsRead'
 import { resolveViews, STYLE_VIEWS } from '~/stores/styles.store'
 import { errorText } from '~/lib/error'
 
-const props = defineProps<{ session: SessionState }>()
+const props = defineProps<{ session: { meta: SessionMeta }, serverOnly?: boolean, row?: boolean, busy?: boolean }>()
+const web = props.serverOnly ? useWebChatStore() : undefined
 const store = useSessionStore()
 const styles = useStylesStore()
 const settings = useSettingsModal()
@@ -19,8 +21,9 @@ const copy = useCopyText()
 const views = resolveViews()
 const state = ref<{ open?: boolean, busy?: boolean, dialog?: 'rename' | 'delete', error?: string, retry: number }>({ retry: 0 })
 const input = ref<string>()
-const { targets, sessionLink, feedback } = useSessionOpen(() => props.session.meta, () => state.value.open)
-const { commands, exportTargets } = useSessionCommands({
+const { targets, sessionLink, feedback } = useSessionOpen(() => props.session.meta, () => state.value.open, props.serverOnly)
+const { commands, exportTargets, openTargets } = useSessionCommands({
+  serverOnly: props.serverOnly,
   get session() { return props.session },
   sub: false,
   get children() { return store.childrenOf(props.session.meta.id).length }
@@ -58,7 +61,7 @@ const methods = {
   },
   confirm() {
     if (!input.value?.trim()) return
-    if (state.value.dialog === 'rename') return methods.run(() => store.rename(props.session.meta.id, input.value!))
+    if (state.value.dialog === 'rename') return methods.run(() => web ? web.changeTitle(props.session.meta.id, 'rename', input.value!) : store.rename(props.session.meta.id, input.value!))
     if (input.value === props.session.meta.title) {
       const command = commands.value.find(item => item.key === 'delete')
       if (command) return methods.run(command.run)
@@ -90,6 +93,7 @@ const methods = {
 }
 
 const writable = computed<boolean>(() => {
+  if (web) return false
   const { id, remote, remoteControllable } = props.session.meta
   return !remote || (!!store.remoteControl[id] && remoteControllable)
 })
@@ -99,17 +103,21 @@ const { data: catalog, failure } = useSettingsRead<ListOutputStylesResponse>(
   computed<boolean>(() => !!state.value.open && supportsStyles.value), computed<number>(() => state.value.retry)
 )
 const mode = computed<string | undefined>(() => {
+  if (web) return
   const { engine, acp, permissionMode } = props.session.meta
   if (engine === 'harness') return store.availableModes.find(item => item.key === permissionMode)?.label
   return acp?.modes.find(item => item.id === acp.currentModeId)?.name
 })
 const items = computed<DropdownMenuItem[][]>(() => {
   const { id, engine, acp, permissionMode, keepAwake, relayEnabled } = props.session.meta
-  const options = engine === 'harness'
-    ? store.availableModes.map(mode => methods.choice(mode.label, mode.key === permissionMode, () => store.setPermissionMode(id, mode.key)))
-    : (acp?.modes ?? []).map(mode => methods.choice(mode.name, mode.id === acp?.currentModeId, () => store.setAcpMode(id, mode.id)))
+  const destinations = web ? openTargets.value.slice(1) : targets.value
+  const options = web
+    ? []
+    : engine === 'harness'
+      ? store.availableModes.map(mode => methods.choice(mode.label, mode.key === permissionMode, () => store.setPermissionMode(id, mode.key)))
+      : (acp?.modes ?? []).map(mode => methods.choice(mode.name, mode.id === acp?.currentModeId, () => store.setAcpMode(id, mode.id)))
   const share = exportTargets.value.map(methods.item)
-  if (relayEnabled && sessionLink.value) share.unshift(methods.item({ label: tt('Copy link'), run: () => copy(sessionLink.value, tt('Link copied')) }))
+  if ((web || relayEnabled) && sessionLink.value) share.unshift(methods.item({ label: tt('Copy link'), run: () => copy(sessionLink.value, tt('Link copied')) }))
   const preferences: DropdownMenuItem[] = [{
     label: tt('Transcript view'),
     children: [
@@ -142,7 +150,7 @@ const items = computed<DropdownMenuItem[][]>(() => {
     methods.item({ label: tt('Send feedback'), run: feedback })
   ], preferences] })
   return [
-    ...(targets.value.length ? [[{ label: tt('Open in'), children: targets.value.map(methods.item) }]] : []),
+    ...(destinations.length ? [[{ label: tt('Open in'), children: destinations.map(methods.item) }]] : []),
     commands.value.filter(item => ['pin', 'unread', 'rename'].includes(item.key)).map(methods.command),
     actions,
     commands.value.filter(item => ['archive', 'delete'].includes(item.key)).map(methods.command)
@@ -157,87 +165,16 @@ watch(() => state.value.open, (open, _, cleanup) => {
 </script>
 
 <template>
-  <h1 class="m-0 min-w-0 font-display text-sm font-semibold text-strong">
-    <UDropdownMenu
-      :open="!!state.open"
-      :items="items"
-      :content="{ align: 'start', sideOffset: 6 }"
-      :ui="{ content: 'min-w-52 max-w-72', item: 'py-1.5', itemLabel: 'truncate' }"
-      @update:open="state.open = $event || undefined"
-    >
-      <template #permission-trailing>
-        <span class="text-muted">{{ mode }}</span>
-        <UiIcon
-          name="right"
-          :size="12"
-        />
-      </template>
-      <button
-        type="button"
-        :title="session.meta.title"
-        :disabled="state.busy"
-        class="flex max-w-full items-center gap-2 rounded-md px-1 py-1 hover:bg-hover focus-visible:outline-accent aria-expanded:bg-hover"
-      >
-        <span class="truncate">{{ session.meta.title }}</span>
-        <UiIcon
-          :name="state.busy ? 'loading' : 'down'"
-          :spin="state.busy"
-          class="shrink-0 text-muted"
-        />
-      </button>
-    </UDropdownMenu>
-  </h1>
-  <UiModal
-    v-if="state.dialog"
-    open
-    :label="state.dialog === 'rename' ? tt('Rename') : tt('Delete session')"
-    class="w-full max-w-md bg-default"
-    @dismiss="!state.busy && (state.dialog = undefined)"
-  >
-    <header class="dialog-head">
-      <h2 class="dialog-title">
-        {{ state.dialog === 'rename' ? tt('Rename') : tt('Delete session') }}
-      </h2>
-    </header>
-    <div class="dialog-body">
-      <p
-        v-if="state.dialog === 'delete'"
-        role="alert"
-        class="mb-3 text-sm text-bad"
-      >
-        {{ tt('This permanently deletes the session. Sub-sessions stay.') }}
-      </p>
-      <label class="flex flex-col gap-2 text-sm">
-        {{ state.dialog === 'rename' ? tt('Name') : tt('Type {0} to confirm.', [session.meta.title]) }}
-        <UiInput
-          v-model="input"
-          autofocus
-          :disabled="state.busy"
-          @keydown.enter.prevent="state.dialog === 'rename' && methods.confirm()"
-        />
-      </label>
-      <p
-        v-if="state.error"
-        role="alert"
-        class="text-sm text-bad"
-      >
-        {{ state.error }}
-      </p>
-    </div>
-    <div class="dialog-actions">
-      <UiButton
-        :disabled="state.busy"
-        @click="state.dialog = undefined"
-      >
-        {{ tt('Cancel') }}
-      </UiButton>
-      <UiButton
-        :tone="state.dialog === 'delete' ? 'danger' : undefined"
-        :disabled="state.busy || !input?.trim() || (state.dialog === 'delete' && input !== session.meta.title)"
-        @click="methods.confirm"
-      >
-        {{ state.dialog === 'delete' ? tt('Delete') : tt('Rename') }}
-      </UiButton>
-    </div>
-  </UiModal>
+  <SessionTitleMenu
+    v-model:open="state.open"
+    v-model:input="input"
+    v-model:dialog="state.dialog"
+    :title="session.meta.title"
+    :row="row"
+    :items="items"
+    :mode="mode"
+    :busy="busy || state.busy"
+    :error="state.error"
+    @confirm="methods.confirm"
+  />
 </template>

@@ -1,5 +1,5 @@
 import { useCopyText } from './useCopyText'
-import { httpLink } from '~/lib/http'
+import { httpLink } from '~/composables/session/useSessionLinks'
 import { openExternal } from '~~/modules/platform/desktop'
 import type { IconName } from '~~/modules/ui/utils/icons'
 

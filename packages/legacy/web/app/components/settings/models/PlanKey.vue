@@ -7,6 +7,7 @@ import { useSubscriptionStore } from '~/stores/subscription.store'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 const props = defineProps<{
+  serverOnly?: boolean
   plan: SubscriptionProvider
   busy: boolean
   canManageGlobal: boolean
@@ -25,6 +26,10 @@ const state = ref<{ pending?: boolean }>({})
 async function submit() {
   const apiKey = request.value.apiKey?.trim()
   if (!apiKey || props.busy || state.value.pending || props.plan.disabled) return
+  if (props.serverOnly && !shared.value && server.value) {
+    emit('create', { ...server.value, scope: 'personal', apiKey })
+    return
+  }
   if (shared.value) {
     if (!canShare.value || !server.value) return
     emit('create', { ...server.value, apiKey })

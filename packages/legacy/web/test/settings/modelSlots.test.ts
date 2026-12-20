@@ -72,6 +72,17 @@ it('serializes default model changes through catalog refresh and retains hidden 
   wrapper.unmount()
 })
 
+it('saves server defaults without an agent in the web client', async () => {
+  const { wrapper, setSlots, refreshModels } = await setup()
+  await wrapper.setProps({ serverOnly: true })
+  await wrapper.get('button').trigger('click')
+  await flushPromises()
+  expect(setSlots).toHaveBeenCalledOnce()
+  expect(refreshModels).not.toHaveBeenCalled()
+  expect(wrapper.text()).not.toContain('advisor')
+  wrapper.unmount()
+})
+
 it('restores the previous selection on failure and allows retry', async () => {
   const { wrapper, setSlots, refreshModels } = await setup()
   setSlots.mockRejectedValueOnce(new Error('Unavailable'))

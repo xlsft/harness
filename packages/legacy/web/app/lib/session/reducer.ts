@@ -229,7 +229,8 @@ export function sessionMeta(info: SessionInfo): SessionMeta {
 
 export { usageLimitVM } from './protocol/usageLimit'
 
-function usageOf(u: PbUsage | undefined): Usage {
+/** @param u Gateway usage. @returns Transcript token counters. */
+export function usageOf(u: PbUsage | undefined): Usage {
   if (!u) return emptyUsage()
   return {
     inputTokens: Number(u.inputTokens),

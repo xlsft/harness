@@ -2,13 +2,13 @@
 import { SplitterGroup, SplitterPanel } from 'reka-ui'
 import { usePaneViewport } from '~/composables/panes/usePaneViewport'
 import { useArtifactCatalog } from '~/composables/artifacts/useArtifactCatalog'
-import { ArtifactFilter, ArtifactVisibility, ARTIFACT_VIEW, formatSize, timeAgo, type Artifact } from '~/lib/library/types'
+import { ArtifactKind, ArtifactFilter, ArtifactVisibility, ARTIFACT_VIEW, formatSize, timeAgo, type Artifact } from '~/lib/library/types'
 import { ARTIFACT_PRESETS, type ArtifactPreset } from '~/lib/library/presets'
 
-const props = defineProps<{ view: 'grid' | 'list' }>()
-const emit = defineEmits<{ 'update:view': [view: 'grid' | 'list'] }>()
+const props = defineProps<{ view: 'grid' | 'list', serverOnly?: boolean, query?: string }>()
+const emit = defineEmits<{ 'create': [prompt: string], 'update:view': [view: 'grid' | 'list'] }>()
 
-const { items, loaded, error, filter, thumbnail, discardThumbnail, canRetryPreview, retryPreview, load } = useArtifactCatalog()
+const { items, loaded, error, filter, thumbnail, discardThumbnail, canRetryPreview, retryPreview, load } = useArtifactCatalog(props.serverOnly, () => props.query ?? '')
 const store = useSessionStore()
 const { openSearch } = useSearch()
 const { embedded, openArtifact } = useArtifactOpen()
@@ -33,6 +33,7 @@ const paneSession = computed(() => embedded.value && isOpen('browser') ? store.c
 
 function make(p: ArtifactPreset) {
   if (p.soon || !p.prompt) return
+  if (props.serverOnly) return emit('create', p.prompt)
   void navigateTo({ path: '/', query: { new: '1', draft: p.prompt } })
 }
 
@@ -62,7 +63,9 @@ const subtitle = (a: Artifact) => {
         class="min-w-0 flex-1"
         :title="tt('Artifacts')"
       >
-        <div class="@container flex flex-col gap-3">
+        <div
+          class="@container flex flex-col gap-3"
+        >
           <h2 class="m-0 text-[11.5px] font-medium tracking-wide text-muted">
             {{ tt('Make something new') }}
           </h2>
@@ -116,12 +119,16 @@ const subtitle = (a: Artifact) => {
               class="relative flex min-w-0 items-center border-line"
               :class="grid ? 'overflow-hidden rounded-box border bg-surface hover:border-line-strong' : 'border-b hover:bg-hover'"
             >
-              <button
-                type="button"
+              <component
+                :is="serverOnly ? 'a' : 'button'"
+                :type="serverOnly ? undefined : 'button'"
+                :href="serverOnly ? '/artifact/' + encodeURIComponent(a.id) : undefined"
+                :target="serverOnly ? '_blank' : undefined"
+                rel="noopener noreferrer"
                 :data-artifact="a.id"
                 class="flex min-w-0 flex-1 text-left text-toned"
                 :class="grid ? 'flex-col' : 'items-center gap-3 px-1 py-2.5'"
-                @click="openArtifact(a.id)"
+                @click="!serverOnly && openArtifact(a.id)"
               >
                 <span
                   class="flex items-center justify-center overflow-hidden"
@@ -136,6 +143,16 @@ const subtitle = (a: Artifact) => {
                     class="size-full object-cover object-top"
                     @error="discardThumbnail(a, $event)"
                   >
+                  <iframe
+                    v-else-if="serverOnly && grid && a.kind === ArtifactKind.PAGE && a.current"
+                    sandbox=""
+                    tabindex="-1"
+                    aria-hidden="true"
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                    class="pointer-events-none size-full border-0"
+                    :src="'/api/artifacts/' + encodeURIComponent(a.id) + '/content?version=' + a.current.number"
+                  />
                   <UiIcon
                     v-else
                     :name="look(a).icon"
@@ -164,7 +181,7 @@ const subtitle = (a: Artifact) => {
                     :aria-label="tt('Shared')"
                   />
                 </span>
-              </button>
+              </component>
               <UiIconButton
                 v-if="canRetryPreview(a)"
                 icon="retry"
@@ -172,8 +189,11 @@ const subtitle = (a: Artifact) => {
                 :class="grid ? 'absolute top-2 right-2 bg-default' : 'shrink-0'"
                 @click="retryPreview(a)"
               />
-              <div :class="grid ? 'absolute right-2 bottom-4' : 'shrink-0'">
+              <div
+                :class="grid ? 'absolute right-2 bottom-4' : 'shrink-0'"
+              >
                 <ArtifactsActions
+                  :server-only="serverOnly"
                   :item="a"
                   @changed="load"
                 />

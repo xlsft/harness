@@ -4,7 +4,8 @@ import { resolveListIndex } from '~~/modules/ui/utils/navigation'
 import { useSearchPalette } from '~/composables/navigation/useSearchPalette'
 import { SEARCH_KINDS, type SearchKind } from '~/lib/search'
 
-const { open, query, kind, groups, active, selectedKey, actions } = useSearchPalette()
+const props = defineProps<{ host?: Parameters<typeof useSearchPalette>[0] }>()
+const { open, query, kind, groups, active, selectedKey, actions } = useSearchPalette(props.host)
 const field = useTemplateRef<{ focus: () => void }>('field')
 const list = useTemplateRef<HTMLElement>('list')
 const SEARCH_LABELS: Record<SearchKind, string> = {
@@ -14,7 +15,8 @@ const SEARCH_LABELS: Record<SearchKind, string> = {
   projects: tt('Projects'),
   artifacts: tt('Artifacts')
 }
-const tabs = SEARCH_KINDS.map(value => ({ value, label: SEARCH_LABELS[value] }))
+const kinds = SEARCH_KINDS.filter(value => !props.host || (value !== 'code' && value !== 'projects'))
+const tabs = kinds.map(value => ({ value, label: SEARCH_LABELS[value] }))
 
 function chooseKind(value: SearchKind) {
   actions.chooseKind(value)
@@ -29,9 +31,9 @@ function onKey(e: KeyboardEvent) {
     nextTick(() => list.value?.querySelector('[data-search-active="true"]')?.scrollIntoView({ block: 'nearest' }))
   } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (!query.value || e.altKey)) {
     e.preventDefault()
-    const i = SEARCH_KINDS.indexOf(kind.value)
-    const next = resolveListIndex(e.key, i, SEARCH_KINDS.length)
-    if (next !== undefined) chooseKind(SEARCH_KINDS[next]!)
+    const i = kinds.indexOf(kind.value)
+    const next = resolveListIndex(e.key, i, kinds.length)
+    if (next !== undefined) chooseKind(kinds[next]!)
   } else if (e.key === 'Enter') {
     e.preventDefault()
     actions.select()

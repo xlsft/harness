@@ -1,4 +1,16 @@
 import type { EffortName } from './types'
+import { tt } from '~~/modules/locales/runtime'
+
+/**
+ * @param input Input cost per million tokens.
+ * @param output Output cost per million tokens.
+ * @returns The shared picker label, empty for an unknown price.
+ */
+export function formatModelPrice(input?: number, output?: number) {
+  if (input === undefined || output === undefined) return ''
+  if (!input && !output) return tt('Free')
+  return `$${Number(input.toFixed(2))} / $${Number(output.toFixed(2))}`
+}
 
 /** A server or local model as presented by session controls, independent of the transport. */
 export interface ModelInfo {

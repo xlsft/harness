@@ -8,8 +8,10 @@ import { useCodeHostAuthorization } from './useConnectionAuthorization'
 
 type Group = 'clis' | 'accounts'
 
-/** @returns Independent CLI and account reads, browser authorization and shared connection editors. */
-export function useCodeHosts() {
+/**
+ * @param serverOnly Skip device CLI discovery in the browser.
+ * @returns Independent CLI and account reads, browser authorization and shared connection editors. */
+export function useCodeHosts(serverOnly = false) {
   const vcs = useVcsStore()
   const users = useUsersStore()
   const connection = useConnectionStore()
@@ -46,7 +48,7 @@ export function useCodeHosts() {
   async function refreshGroups() {
     if (!vcs.connected) return
     await Promise.all([
-      load('clis', async (signal) => {
+      !serverOnly && load('clis', async (signal) => {
         const { clis: tools } = await vcs.getVcsStatus({})
         if (!signal.aborted) clis.value = tools
       }),

@@ -41,7 +41,7 @@ export function useImageSettings(props: { serverOnly?: boolean }) {
 
   async function loadChoices() {
     await loadModels()
-    if (!props.serverOnly && images.connected) mine.value = (await preferences.read()).imageModel
+    if (images.connected) mine.value = (await preferences.read()).imageModel
   }
 
   async function initialize() {
@@ -85,7 +85,7 @@ export function useImageSettings(props: { serverOnly?: boolean }) {
       const current = device.value
       const model = current.model
       return deviceSave.run(async () => {
-        await session.updateDeviceSettings({ imageModel: '' })
+        if (!props.serverOnly) await session.updateDeviceSettings({ imageModel: '' })
         if (device.value === current && current.model === model) device.value = { provider: '', model: '' }
       })
     },

@@ -21,6 +21,7 @@ const discovery = useTemplateRef<InstanceType<typeof Discovery>>('discovery')
 const connection = useConnectionStore()
 const { provider: p, actions, busy, mutate, editing, save, commit } = useProviderCard(props, emit, () => discovery.value?.refresh())
 const classifier = computed<boolean>(() => p.value.group === 'classifier')
+const oauth = computed(() => p.value.presetId.startsWith('oauth-'))
 const needsKey = computed<boolean>(() => !!props.preset?.fields.some(field =>
   field.name === 'api_key' && field.required && (!field.modes?.length || field.modes.includes(p.value.options?.credential_mode ?? ''))
 ))
@@ -29,7 +30,8 @@ const meta = computed(() => {
   const parts: string[] = []
   if (!props.preset) parts.push(props.protocols.find(x => x.id === p.value.type)?.label ?? p.value.type)
   if (!props.preset || props.preset.local) parts.push(p.value.baseUrl)
-  if (!p.value.credentials?.length) parts.push(p.value.keySet ? `key ${p.value.keyHint}` : 'no key')
+  if (oauth.value) parts.push('OAuth')
+  else if (!p.value.credentials?.length) parts.push(p.value.keySet ? `key ${p.value.keyHint}` : 'no key')
   if (p.value.headerNames.length) parts.push(`${p.value.headerNames.length} header${p.value.headerNames.length > 1 ? 's' : ''}`)
   return parts.join(' · ')
 })
@@ -117,7 +119,7 @@ const activeKeys = computed(() => p.value.credentials?.length ? p.value.credenti
           {{ actions.testing ? tt('Testing…') : tt('Test connection') }}
         </UiMenuItem>
         <UiMenuItem
-          v-if="!preset"
+          v-if="!preset && !oauth"
           :disabled="actions.testing"
           @click="menu = false; editing = true"
         >
@@ -265,7 +267,7 @@ const activeKeys = computed(() => p.value.credentials?.length ? p.value.credenti
         </template>
       </template>
       <button
-        v-if="(p.editable || p.credentials?.length) && !enabled?.current"
+        v-if="!oauth && (p.editable || p.credentials?.length) && !enabled?.current"
         type="button"
         class="flex w-full items-center gap-2.5 border-t border-line px-5 py-4 text-[13px] font-medium text-strong hover:bg-hover"
         :aria-label="tt('API keys')"

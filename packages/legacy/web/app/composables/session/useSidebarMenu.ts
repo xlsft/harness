@@ -1,5 +1,6 @@
 import { computed, ref, watch, type Ref } from 'vue'
-import type { SessionState } from '~/lib/session/types'
+import { useWebChatStore } from '~/stores/webChat.store'
+import type { SessionMeta } from '~/lib/session/types'
 import type { IconName } from '~~/modules/ui/utils/icons'
 import { deleteSessionWithRecovery } from '~/lib/session/recovery'
 import { useSessionNavigation } from './useSessionNavigation'
@@ -40,9 +41,11 @@ export function useSidebarMenu(open: Ref<boolean>, kind: 'group' | 'session', fo
  * Bind session-specific navigation and downloads to the selected sidebar row.
  * @param id Current session ID.
  * @param openHere Select the session and return to the transcript.
+ * @param serverOnly Use the signed-in server for transcript downloads.
  * @returns Supported window targets and export formats.
  */
-export function useSessionTargets(id: Ref<string>, openHere: () => unknown) {
+export function useSessionTargets(id: Ref<string>, openHere: () => unknown, serverOnly = false) {
+  const web = serverOnly ? useWebChatStore() : undefined
   const library = useLibraryStore()
   const toast = useToast()
   const desktop = isDesktop()
@@ -55,7 +58,7 @@ export function useSessionTargets(id: Ref<string>, openHere: () => unknown) {
       return openExternal(url.href)
     },
     async exportAs(format: ExportFormat) {
-      const file = await library.exportSession({ sessionId: id.value, format })
+      const file = web ? await web.exportSession(id.value, format) : await library.exportSession({ sessionId: id.value, format })
       await saveFile(file.name, async () => file.content as Uint8Array<ArrayBuffer>, toast)
     }
   }
@@ -86,24 +89,29 @@ export interface SidebarCommand extends RowMenuItem {
  * @param rename Start inline title editing in the owning sidebar.
  * @returns Available commands and launch targets for this session.
  */
-export function useSessionCommands(props: { session: SessionState, sub: boolean, children: number }, rename: () => void) {
+export function useSessionCommands(props: { session: { meta: SessionMeta }, serverOnly?: boolean, sub: boolean, children: number }, rename: () => void) {
+  const web = props.serverOnly ? useWebChatStore() : undefined
   const store = useSessionStore()
   const route = useRoute()
   const { openSession } = useSessionNavigation()
   const id = computed<string>(() => props.session.meta.id)
-  const targets = useSessionTargets(id, () => openSession(id.value))
+  const targets = useSessionTargets(id, () => openSession(id.value), props.serverOnly)
 
   const commands = computed<SidebarCommand[]>(() => {
     const { id, remote, pinned, unread } = props.session.meta
     const rows: SidebarCommand[] = [
-      { key: 'pin', icon: 'pin', shortcut: 'P', label: pinned ? tt('Unpin') : tt('Pin'), run: () => store.setPinned(id, !pinned) },
-      { key: 'unread', icon: 'dot', shortcut: 'U', label: unread ? tt('Mark as read') : tt('Mark as unread'), run: () => store.setUnread(id, !unread) },
+      { key: 'pin', icon: 'pin', shortcut: 'P', label: pinned ? tt('Unpin') : tt('Pin'), run: () => web ? web.setFlag(id, 'pinned', !pinned) : store.setPinned(id, !pinned) },
+      { key: 'unread', icon: 'dot', shortcut: 'U', label: unread ? tt('Mark as read') : tt('Mark as unread'), run: () => web ? web.setFlag(id, 'unread', !unread) : store.setUnread(id, !unread) },
       { key: 'rename', icon: 'edit', shortcut: 'R', label: tt('Rename'), run: rename }
     ]
     if (!store.sessions[id]?.meta.unsupported.includes('fork')) {
       rows.push({
         key: 'fork', icon: 'branch', shortcut: 'F', label: remote ? tt('Continue here…') : tt('Fork'),
         async run() {
+          if (web) {
+            await web.fork(undefined, undefined, id)
+            return
+          }
           if (remote) return navigateTo({ path: '/', query: { new: '1', fork: id } })
           await store.fork(id)
           if (route.path !== '/') await navigateTo('/')
@@ -114,14 +122,14 @@ export function useSessionCommands(props: { session: SessionState, sub: boolean,
       rows.push({ key: 'detach', divider: true, icon: 'arrow-up-right', label: tt('Detach to top level'), run: () => store.detach(id) })
     }
     rows.push({
-      key: 'archive', divider: true, icon: 'archive', shortcut: 'A', label: tt('Archive'),
+      key: 'archive', divider: true, icon: 'archive', shortcut: 'A', label: web && props.session.meta.archived ? tt('Unarchive') : tt('Archive'),
       title: props.children ? tt('Sub-sessions that will also be archived: {0}', [props.children]) : undefined,
-      run: () => store.archive(id)
+      run: () => web ? web.setFlag(id, 'archived', !props.session.meta.archived) : store.archive(id)
     }, {
       key: 'delete', icon: 'trash', shortcut: 'D', label: tt('Delete'),
       title: props.children ? tt('Sub-sessions stay, moved to the top level') : undefined,
       confirmation: props.children ? tt('Delete? Sub-sessions stay') : tt('Delete for good?'),
-      run: () => deleteSessionWithRecovery(id)
+      run: () => web ? web.changeTitle(id, 'delete', props.session.meta.title) : deleteSessionWithRecovery(id)
     })
     return rows
   })

@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { PresetView, ProviderView } from '~/lib/providers/types'
 import type { GetChatGptSubscriptionResponse, SubscriptionProvider } from '~/gen/harness/agent/v1/localmodels_pb'
 import { useSubscriptionStore } from '~/stores/subscription.store'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
-const props = defineProps<{ variant?: 'connected', empty?: boolean }>()
+const props = defineProps<{ variant?: 'connected', empty?: boolean, serverOnly?: boolean, presets?: PresetView[], providers?: ProviderView[] }>()
 const emit = defineEmits<{ copilot: [], edit: [plan: SubscriptionProvider] }>()
 const subscription = useSubscriptionStore()
 const connection = useConnectionStore()
@@ -27,7 +28,7 @@ const methods = {
   },
   refresh() {
     void methods.list()
-    void methods.perform('read')
+    if (!props.serverOnly) void methods.perform('read')
   },
   select() {
     if (!state.value.status || state.value.pending === 'connect') return methods.perform('read')
@@ -39,6 +40,12 @@ const methods = {
     const { signal } = listing
     state.value.listing = true
     await catalog.run(async () => {
+      if (props.serverOnly) {
+        const result = await subscription.serverPlans(props.presets ?? [], signal)
+        if (signal.aborted) return
+        state.value.providers = result.providers
+        return
+      }
       const result = await subscription.list(signal)
       if (!signal.aborted) state.value.providers = result.providers
     })
@@ -52,6 +59,7 @@ const methods = {
     state.value.authorization = undefined
     if (action === 'read') state.value.status = undefined
     await run(async () => {
+      if (props.serverOnly) return
       if (action === 'connect') {
         await subscription.connect(signal, (url) => {
           if (!signal.aborted) state.value.authorization = url
@@ -69,6 +77,7 @@ const methods = {
   }
 }
 
+const showChat = computed(() => !props.serverOnly)
 const canConnect = computed<boolean>(() => !!state.value.status && !state.value.status.connected && !state.value.status.disabled && !state.value.pending)
 
 watch(() => subscription.revision, () => {
@@ -143,7 +152,10 @@ onScopeDispose(() => {
       @refresh="methods.refresh"
     />
     <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-2 text-xs text-muted">
-      <div v-show="methods.matches(tt('ChatGPT'))">
+      <div
+        v-if="showChat"
+        v-show="methods.matches(tt('ChatGPT'))"
+      >
         <SettingsModelsSubscription
           v-if="state.status?.connected"
           @removed="methods.perform('read')"
@@ -152,7 +164,7 @@ onScopeDispose(() => {
           v-else
           :name="tt('ChatGPT')"
           logo="openai"
-          :title="canConnect ? tt('Use your own ChatGPT plan on this device.') : undefined"
+          :title="canConnect && !serverOnly ? tt('Use your own ChatGPT plan on this device.') : undefined"
           :aria-label="canConnect ? tt('Continue with ChatGPT') : undefined"
           :disabled="state.pending === 'read' || state.status?.disabled"
           @click="methods.select"
@@ -216,12 +228,13 @@ onScopeDispose(() => {
         <SettingsModelsPlan
           v-else
           :plan="plan"
+          :server-only="serverOnly"
           @changed="methods.list"
           @edit="emit('edit', plan)"
         />
       </div>
       <SettingsProviderEntry
-        v-if="methods.matches(tt('GitHub Copilot'))"
+        v-if="!serverOnly && methods.matches(tt('GitHub Copilot'))"
         :name="tt('GitHub Copilot')"
         logo="githubcopilot"
         :aria-label="tt('GitHub Copilot') + ' · ' + tt('Set up in ACP')"
@@ -229,7 +242,7 @@ onScopeDispose(() => {
         @click="emit('copilot')"
       />
       <p
-        v-if="state.providers && !methods.matches(tt('ChatGPT')) && !methods.matches(tt('GitHub Copilot')) && !state.providers.some(plan => methods.matches(plan.name))"
+        v-if="state.providers && !(showChat && methods.matches(tt('ChatGPT'))) && (serverOnly || !methods.matches(tt('GitHub Copilot'))) && !state.providers.some(plan => methods.matches(plan.name))"
         class="p-3"
       >
         {{ tt('No available providers match.') }}

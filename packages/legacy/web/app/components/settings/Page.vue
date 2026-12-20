@@ -86,7 +86,10 @@ const { query, groups, options, section, select, managed, version } = useSetting
 
       <SettingsSessionsHooks v-else-if="section === 'hooks'" />
 
-      <SettingsConnectionsCodeHosts v-else-if="section === 'codehosts'" />
+      <SettingsConnectionsCodeHosts
+        v-else-if="section === 'codehosts'"
+        :server-only="serverOnly"
+      />
       <SettingsAppsFrame
         v-else-if="section === 'chat-apps'"
         :key="version"
@@ -99,15 +102,20 @@ const { query, groups, options, section, select, managed, version } = useSetting
       <SettingsConnectionsCatalog
         v-else-if="section === 'trackers' || section === 'knowledge'"
         :key="section"
+        :server-only="serverOnly"
         :variant="section === 'trackers' ? 'tracker' : 'knowledge'"
       />
 
       <SettingsSessionsFrame
         v-else-if="section === 'sessions'"
+        :server-only="serverOnly"
         :managed="managed"
       />
 
-      <SettingsSessionsMemory v-else-if="section === 'memory'" />
+      <SettingsSessionsMemory
+        v-else-if="section === 'memory'"
+        :server-only="serverOnly"
+      />
 
       <SettingsImportFrame v-else-if="section === 'import'" />
 
@@ -136,6 +144,7 @@ const { query, groups, options, section, select, managed, version } = useSetting
       <SettingsSpeechFrame
         v-else-if="section === 'speech' || section === 'tts'"
         :key="section"
+        :server-only="serverOnly"
         :kind="section === 'speech' ? 'stt' : 'tts'"
       />
       <SettingsModelsImages
@@ -168,7 +177,10 @@ const { query, groups, options, section, select, managed, version } = useSetting
 
       <SettingsAccountProfile v-else-if="section === 'account'" />
 
-      <SettingsAboutFrame v-else />
+      <SettingsAboutFrame
+        v-else
+        :server-only="serverOnly"
+      />
     </div>
   </div>
 </template>

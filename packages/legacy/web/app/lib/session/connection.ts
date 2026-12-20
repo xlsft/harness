@@ -53,7 +53,7 @@ type Owner = SessionOwner & Omit<ReturnType<typeof createConnectionState>, 'tran
 /** Select the local or tunneled client and initialize the session store for the active host. */
 export const connectionActions = {
   connectWeb(origin: string) {
-    this.transport = markRaw(new ConnectTransport(origin))
+    this.transport = markRaw(new ConnectTransport(origin, '', undefined, true))
   },
   async connect(url: string, token: string) {
     await this.init(new ConnectTransport(url, token))

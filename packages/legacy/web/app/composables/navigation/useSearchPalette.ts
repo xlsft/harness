@@ -1,3 +1,5 @@
+import type { SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
+import { openExternal } from '~~/modules/platform/desktop'
 import { computed, ref, watch } from 'vue'
 import { useSearchResults } from './useSearchResults'
 import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
@@ -30,9 +32,10 @@ function matches(text: string, needle: string) {
 
 /**
  * Merge local shortcuts and independent search sources while keeping the user's selection stable.
+ * @param host Browser sessions available for navigation.
  * @returns Search visibility, scope, grouped rows and shared keyboard and pointer commands.
  */
-export function useSearchPalette() {
+export function useSearchPalette(host?: { sessions: SessionInfo[], select: (id: string) => void, create: () => void }) {
   const { open, prefill } = useSearch()
   const store = useSessionStore()
   const { openSession, newSession } = useSessionNavigation('link')
@@ -67,7 +70,7 @@ export function useSearchPalette() {
   })
 
   const shortcuts = computed<Item[]>(() => [
-    { key: 'a:new', icon: 'plus', label: tt('New session'), run: () => newSession() },
+    { key: 'a:new', icon: 'plus', label: tt('New session'), run: () => host ? host.create() : newSession() },
     { key: 'a:settings', icon: 'settings', label: tt('Settings'), run: () => settings.open() }
   ])
 
@@ -85,6 +88,14 @@ export function useSearchPalette() {
     }
   }
 
+  function serverItem(info: SessionInfo): Item {
+    return {
+      key: 's:' + info.id, icon: info.noFolder ? 'chat' : 'monitor',
+      label: info.title || tt('Untitled session'), hint: info.deviceName,
+      run: () => host?.select(info.id)
+    }
+  }
+
   const groups = computed<Group[]>(() => {
     const all = kind.value === 'all'
     const needle = text.value.toLowerCase().replace(/\s+/g, '')
@@ -97,10 +108,16 @@ export function useSearchPalette() {
 
     if (all || kind.value === 'sessions') {
       const sessions = store.orderedSessions
-      if (needle) {
+      if (host) {
+        const listed = host.sessions.filter(item => !needle || matches(item.title, needle)).slice(0, all ? SEARCH_SESSION_PREVIEW : SEARCH_RECENT_LIMIT)
+        add(needle ? tt('Sessions') : tt('Recents'), listed.map(serverItem))
+        const ids = new Set(host.sessions.map(item => item.id))
+        const hits = transcripts.value.flatMap(hit => 'info' in hit && hit.info && ids.has(hit.info.id) && !listed.some(item => item.id === hit.info?.id) ? [serverItem(hit.info)] : [])
+        add(tt('In transcripts'), hits, undefined, 'sessions')
+      } else if (needle) {
         const hits = sessions.filter(({ meta }) => matches(`${meta.title} ${basename(meta.cwd)}`, needle))
         add(tt('Sessions'), hits.slice(0, all ? SEARCH_SESSION_PREVIEW : scopeLimit).map(createSessionItem))
-        add(tt('In transcripts'), transcripts.value.map(createSessionItem), undefined, 'sessions')
+        add(tt('In transcripts'), transcripts.value.flatMap(hit => 'sessionId' in hit ? [createSessionItem(hit)] : []), undefined, 'sessions')
       } else {
         const attention = sessions.filter(({ meta }) => meta.status === 'needs_input' || meta.status === 'error' || meta.unread).slice(0, SEARCH_ATTENTION_LIMIT)
         const seen = new Set(attention.map(({ meta }) => meta.id))
@@ -121,7 +138,7 @@ export function useSearchPalette() {
         return {
           key: `r:${artifact.id}`, icon: view.icon, label: artifact.title,
           hint: `${view.label}${artifact.mine ? '' : ` · ${artifact.ownerName || tt('Shared')}`}`,
-          run: () => openArtifact(artifact.id)
+          run: () => host ? openExternal(new URL('/artifact/' + encodeURIComponent(artifact.id), window.location.origin).href) : openArtifact(artifact.id)
         }
       }), needle ? undefined : tt('Nothing published yet.'), 'artifacts')
     }

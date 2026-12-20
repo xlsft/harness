@@ -12,6 +12,9 @@ const props = defineProps<{
   hook?: HookItem
   compact?: CompactItem
   turn?: TurnItem
+  // Server chats have an answer but no desktop turn accounting.
+  answer?: boolean
+  forkDisabled?: boolean
   // The turn footer's Read aloud is on (this turn's answer is being spoken).
   speaking?: boolean
   // Its audio is being made (before any sound).
@@ -58,6 +61,10 @@ const usageLine = computed(() => {
   const t = props.turn
   if (!t) return ''
   const input = resolveInputTokens(t.usage.inputTokens, t.usage.cacheReadTokens, t.usage.cacheCreationTokens)
+  if (props.answer) {
+    if (!input && !t.usage.outputTokens) return ''
+    return tt('{0} in · {1} out', [formatTokens(input), formatTokens(t.usage.outputTokens)])
+  }
   const model = store.models.find(m => m.id === t.model)?.displayName || t.model
   return [model, `${formatTokens(input)} in`, `${formatTokens(t.usage.outputTokens)} out`, formatCost(t.costUsd), formatDuration(t.durationMs)].filter(Boolean).join(' · ')
 })
@@ -183,7 +190,7 @@ const usageLine = computed(() => {
 
   <!-- turn usage footer -->
   <div
-    v-else-if="turn"
+    v-else-if="turn || answer"
     class="flex flex-wrap items-center gap-1 text-[11px] text-muted"
   >
     <UiIconButton
@@ -222,6 +229,7 @@ const usageLine = computed(() => {
     </template>
     <UiIconButton
       v-if="!noFork"
+      :disabled="forkDisabled"
       icon="branch"
       :label="tt('Fork from here')"
       :size="26"
@@ -242,14 +250,14 @@ const usageLine = computed(() => {
       />
     </span>
     <AccountReaction
-      v-if="!readOnly"
+      v-if="turn && !readOnly"
       variant="message"
       :selected="turn.reaction"
       @react="emit('react', $event)"
     />
     <span class="flex-1" />
     <span
-      v-if="turn.result === 'error' || turn.result === 'max_turns'"
+      v-if="turn && (turn.result === 'error' || turn.result === 'max_turns')"
       class="text-bad select-text"
     >{{ turn.errorMessage || 'turn failed' }} ·</span>
     {{ usageLine }}

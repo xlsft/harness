@@ -3,6 +3,7 @@ import { create } from '@bufbuild/protobuf'
 import { BrowseKnowledgeResponseSchema, type BrowseKnowledgeResponse, type SearchAllKnowledgeResponse } from '~/gen/harness/agent/v1/trackers_pb'
 import { errorText, KnowledgeSourceKind, Scope, type KnowledgeDocument, type KnowledgeSource } from '~/lib/library/types'
 import { useConnectionStore } from '~/stores/connection.store'
+import type { BrowseKnowledgeSourceResponse, SearchKnowledgeResponse } from '~/gen/harness/library/v1/knowledge_pb'
 import { useLibraryStore } from '~/stores/library.store'
 
 const KNOWLEDGE_SEARCH_DELAY_MS = 250
@@ -22,9 +23,9 @@ export function useKnowledgeBrowser(error: Ref<string>) {
   const defaultScope = computed<Scope>(() => isInternal.value && source.value?.writable ? source.value.ref?.scope ?? Scope.USER : Scope.USER)
   const canChooseScope = computed<boolean>(() => sources.value.filter(item => item.writable && item.ref?.kind === KnowledgeSourceKind.INTERNAL).length > 1)
   const crumbs = shallowRef<{ id: string, title: string }[]>([])
-  const directory = shallowRef<BrowseKnowledgeResponse>()
+  const directory = shallowRef<BrowseKnowledgeResponse | BrowseKnowledgeSourceResponse>()
   const search = ref<string>('')
-  const results = shallowRef<SearchAllKnowledgeResponse>()
+  const results = shallowRef<SearchAllKnowledgeResponse | SearchKnowledgeResponse>()
   const searchError = ref<string>('')
   const sourceRequest = ref<number>(0)
   let navigation = 0
@@ -41,7 +42,7 @@ export function useKnowledgeBrowser(error: Ref<string>) {
       return
     }
     try {
-      const page = await library.browseKnowledge({ sourceId: id, parentId: path.at(-1)?.id })
+      const page = await (library.serverOnly ? library.browseKnowledgeSource : library.browseKnowledge)({ sourceId: id, parentId: path.at(-1)?.id })
       if (request === navigation) directory.value = page
     } catch (cause) {
       if (request === navigation) error.value = errorText(cause)
@@ -53,7 +54,7 @@ export function useKnowledgeBrowser(error: Ref<string>) {
     const request = ++sourceRequest.value
     const before = navigation
     try {
-      const { sources: next } = await library.listAllKnowledgeSources({})
+      const { sources: next } = await (library.serverOnly ? library.listKnowledgeSources : library.listAllKnowledgeSources)({})
       if (request !== sourceRequest.value) return
       sources.value = next
       if (!source.value) return browse(next[0]?.ref?.id ?? '')
@@ -81,7 +82,7 @@ export function useKnowledgeBrowser(error: Ref<string>) {
     let active = true
     const timer = setTimeout(async () => {
       try {
-        const response = await library.searchAllKnowledge({ query, limit: KNOWLEDGE_SEARCH_LIMIT })
+        const response = await (library.serverOnly ? library.searchKnowledge : library.searchAllKnowledge)({ query, limit: KNOWLEDGE_SEARCH_LIMIT })
         if (active) results.value = response
       } catch (cause) {
         if (active) searchError.value = errorText(cause)

@@ -1,3 +1,5 @@
+import type { TranscriptHit } from '~/lib/library/types'
+import type { SessionMetadata } from '~/gen/harness/sync/v1/sync_pb'
 import { reactive, shallowRef, watch, type Ref } from 'vue'
 import { errorText } from '~/lib/error'
 import type { SearchKind } from '~/lib/search'
@@ -60,7 +62,7 @@ export function useSearchResults(open: Ref<boolean>, text: Ref<string>, kind: Re
     failures,
     scopeLimit: SEARCH_SCOPE_LIMIT,
     files: group('code', 6, (query, limit, id) => search.findFiles(id, query, limit)),
-    transcripts: group('sessions', 8, (query, limit) => search.findTranscripts(query, limit)),
+    transcripts: group<TranscriptHit | SessionMetadata>('sessions', 8, (query, limit) => search.findTranscripts(query, limit)),
     artifacts: group('artifacts', 4, (query, limit) => search.findArtifacts(query, limit))
   }
 }

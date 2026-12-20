@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
-import { computed, h, ref, watch } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import SettingsModelsSubscriptions from '~/components/settings/models/Subscriptions.vue'
+import { computed, h, onScopeDispose, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SettingsProviderTile from '~/components/settings/provider/Tile.vue'
 import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
@@ -35,7 +37,10 @@ describe('provider settings forms', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('only offers plans in subscriptions when the device tabs are available', async () => {
+  it('offers plans through subscriptions on the server without exposing device tabs', async () => {
+    setActivePinia(createPinia())
+    vi.stubGlobal('onScopeDispose', onScopeDispose)
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({})))
     vi.stubGlobal('useProvidersStore', () => ({}))
     const wrapper = mount(Group, {
       props: {
@@ -45,13 +50,18 @@ describe('provider settings forms', () => {
       },
       global: {
         ...global,
-        stubs: { ...global.stubs, UiTabs: true, UiMonogram: true, UiModal: { template: '<div><slot /></div>' }, UiIconButton: true }
+        components: { ...global.components, SettingsModelsSubscriptions },
+        stubs: { ...global.stubs, SettingsModelsPlan: { props: ['plan'], template: '<div>{{ plan.name }}</div>' }, UiTabs: { props: ['tabs'], template: '<button v-for="tab in tabs" @click="$emit(\'update:modelValue\', tab.value)">{{ tab.label }}</button>' }, UiMonogram: true, UiModal: { template: '<div><slot /></div>' }, UiIconButton: true }
       }
     })
     await wrapper.get('button').trigger('click')
     expect(wrapper.text()).toContain('Example')
     expect(wrapper.text()).not.toContain('Kimi Code')
     await wrapper.setProps({ device: false })
+    expect(wrapper.text()).not.toContain('Local providers')
+    expect(wrapper.text()).not.toContain('Kimi Code')
+    await wrapper.findAll('button').find(button => button.text() === 'Subscriptions')!.trigger('click')
+    await flushPromises()
     expect(wrapper.text()).toContain('Kimi Code')
     wrapper.unmount()
   })

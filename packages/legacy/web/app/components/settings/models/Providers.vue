@@ -11,11 +11,20 @@ const emit = defineEmits<{ changed: [list: ProviderList] }>()
 
 const { list, presets, loading, error, refresh } = useProviderCatalog(props.group, value => emit('changed', value))
 
+if (props.serverOnly && props.group === 'llm' && import.meta.client) {
+  const url = new URL(window.location.href)
+  if (url.searchParams.get('subscription') === 'failed') {
+    error.value = tt('Could not connect the subscription. Check your plan permissions and try again.')
+    url.searchParams.delete('subscription')
+    window.history.replaceState(window.history.state, '', url)
+  }
+}
+
 // Reloads the providers and the model catalog after a change.
 async function changed() {
   await refresh()
   try {
-    if (providersStore.connected) await deviceStore.refreshModels()
+    if (!props.serverOnly && providersStore.connected) await deviceStore.refreshModels()
   } catch {
     // The catalog refreshes on the next start.
   }
@@ -125,6 +134,7 @@ const page = computed(() => ({
       </SettingsProviderGroup>
       <template v-if="group === 'llm'">
         <SettingsModelsTuning
+          :server-only="serverOnly"
           :providers="page.providers"
         />
         <div

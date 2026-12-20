@@ -13,14 +13,14 @@ import { hasActions, isWaiting, pendingMessages } from '~/lib/session/delivery'
 import { linkedSessionIds, SESSION_CARD_TOOLS } from '~/lib/session/links'
 import { useTranscriptViewport } from '~/composables/transcript/useTranscriptViewport'
 
-const props = defineProps<{ session: SessionState, view?: TranscriptView, preview?: boolean }>()
+const props = defineProps<{ session: SessionState, view?: TranscriptView, preview?: boolean, source?: 'chat' | 'relay', pendingRequest?: string }>()
 const store = useSessionStore()
 // Markdown images of the transcript read local files through this session (ProseImg).
 provide('md-session-id', computed(() => props.session.meta.id))
 
 // Messages not read by the agent yet: handed to the client (sending, sent), in the client's queue, then in this
 // browser's queue (lib/session/delivery.ts).
-const queued = computed(() => props.preview ? [] : pendingMessages(props.session, store.outbox[props.session.meta.id]).filter(item => !turns?.isRetry(item.id)))
+const queued = computed(() => props.preview || props.source === 'relay' ? [] : pendingMessages(props.session, props.source ? [] : store.outbox[props.session.meta.id]).filter(item => !turns?.isRetry(item.id)))
 // A single folder such as /tmp is syntactically a command. Consult the
 // session catalog only for transcripts with a possible command.
 const commandCandidate = computed<string>(() => {
@@ -35,7 +35,7 @@ const commandCandidate = computed<string>(() => {
   }
   return ''
 })
-const menu = useSlashMenu(() => props.preview ? null : { sessionId: props.session.meta.id }, () => commandCandidate.value)
+const menu = useSlashMenu(() => props.preview || props.source ? null : { sessionId: props.session.meta.id }, () => commandCandidate.value)
 const commands = computed(() => new Set(menu.value.map(option => option.label)))
 const waiting = computed(() => queued.value.filter(q => isWaiting(q.delivery)).length)
 const working = computed(() => props.session.meta.status === 'working')
@@ -52,7 +52,7 @@ const activity = computed(() => {
 })
 const busy = computed(() => isBusyStatus(props.session.meta.status))
 // Another machine's session not driven from here offers Copy only.
-const readOnly = computed(() => props.session.meta.remote && !(store.remoteControl[props.session.meta.id] && props.session.meta.remoteControllable))
+const readOnly = computed(() => props.source === 'relay' || (props.session.meta.remote && !(store.remoteControl[props.session.meta.id] && props.session.meta.remoteControllable)))
 // The last user message keeps its actions row visible; the others show it on hover.
 const lastUser = computed(() => {
   const q = queued.value[queued.value.length - 1]
@@ -61,7 +61,7 @@ const lastUser = computed(() => {
   return u ? 'u:' + u.id : ''
 })
 
-const transcript = props.preview ? undefined : useTranscriptActions(() => props.session)
+const transcript = props.preview ? undefined : useTranscriptActions(() => props.session, props.source)
 const { messages, turns, speaking, speechLoading } = transcript ?? {}
 const { current } = useReaction()
 
@@ -85,7 +85,7 @@ function react(event: MouseEvent, id: string) {
 
 const picker = usePickerRequest()
 const { pending: retrying, run: submitRetry } = useSubmissionLock()
-const context = transcript && useMessageMenu(() => props.session, transcript, () => readOnly.value, submitRetry)
+const context = transcript && !props.source ? useMessageMenu(() => props.session, transcript, () => readOnly.value, submitRetry) : undefined
 const canTryAgain = computed(() => {
   const { meta, items } = props.session
   if (readOnly.value || queued.value.length || (meta.status !== 'error' && meta.status !== 'idle')) return false
@@ -96,12 +96,12 @@ const canTryAgain = computed(() => {
 // The agent opens a page: the Browser pane shows it.
 const { openPane } = usePanes()
 watch(() => props.session.browserAction, (a) => {
-  if (a?.phase === 'started' && a.kind === 'navigate') openPane('browser')
+  if (!props.source && a?.phase === 'started' && a.kind === 'navigate') openPane('browser')
 })
 // A session started from this one: the session list catches up.
 const linkedKey = computed(() => linkedSessionIds(props.session.items).filter(store.isSessionMissing).join())
 watch(linkedKey, (k) => {
-  if (k) void store.refreshList().catch(() => {})
+  if (!props.source && k) void store.refreshList().catch(() => {})
 })
 // The box of the last turn (WrapUp), once the turn is over and until the user moves on.
 const dismissedBoxes = useState<Record<string, boolean>>('next-step-dismissed', () => ({}))
@@ -124,9 +124,8 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
 <template>
   <div class="relative flex min-h-0 flex-col">
     <AppContext
-      v-if="!preview"
       :key="`menu-${session.meta.id}`"
-      :session="session.meta"
+      :session="source || preview ? undefined : session.meta"
       :bottom="toBottom"
       :root="scroller"
     />
@@ -135,7 +134,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
       :key="session.meta.id"
       :root="scroller"
       :session="session.meta.id"
-      :side-chat="!session.meta.unsupported.includes('side_chat')"
+      :side-chat="!source && !session.meta.unsupported.includes('side_chat')"
     />
     <div
       ref="scroller"
@@ -147,10 +146,9 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
       :class="preview ? 'py-4' : 'flex-1 overflow-y-auto overscroll-y-none pt-[21px] pb-[144px]'"
       @scroll="onScroll"
     >
-      <ImageViewer
-        v-if="!preview"
-        :session="session"
-      />
+      <template v-if="!preview">
+        <ImageViewer :session="session" />
+      </template>
       <!-- The history is being replayed (first open): shown at once when it is in -->
       <div
         v-if="session.loading"
@@ -291,12 +289,12 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
               :session-id="session.meta.id"
             />
             <TranscriptRequestPermission
-              v-else-if="b.item.kind === 'permission'"
+              v-else-if="b.item.kind === 'permission' && (source !== 'relay' || b.item.state !== 'pending' || b.item.id === pendingRequest)"
               :item="b.item"
               :session-id="session.meta.id"
             />
             <TranscriptRequestQuestion
-              v-else-if="b.item.kind === 'question'"
+              v-else-if="b.item.kind === 'question' && (source !== 'relay' || b.item.state !== 'pending' || b.item.id === pendingRequest)"
               :item="b.item"
               :session-id="session.meta.id"
             />
@@ -316,7 +314,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
               :session-id="session.meta.id"
             />
             <TranscriptRequestPlan
-              v-else-if="b.item.kind === 'plan'"
+              v-else-if="b.item.kind === 'plan' && (source !== 'relay' || b.item.state !== 'pending' || b.item.id === pendingRequest)"
               :item="b.item"
               :session-id="session.meta.id"
             />
@@ -340,9 +338,9 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
             <TranscriptSessionEvent
               v-else-if="turns && b.item.kind === 'notice'"
               :notice="b.item"
-              :retrying="retrying"
+              :retrying="retrying || turns.blocked(b.item.id)"
               :read-only="readOnly"
-              @retry="submitRetry(async () => turns?.retry(b.item.id))"
+              @retry="submitRetry(async () => { await turns?.retry(b.item.id) })"
               @switch-model="picker = 'model'"
             />
             <TranscriptSessionEvent
@@ -366,12 +364,14 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
               :speaking="speaking === b.item.id"
               :speech-loading="speechLoading === b.item.id"
               :read-hint="turns.readHint(b.item.id)"
-              :no-fork="session.meta.unsupported.includes('fork')"
-              :retrying="retrying || working"
+              :no-fork="source === 'relay' || (!source && session.meta.unsupported.includes('fork'))"
+              :answer="source === 'chat'"
+              :fork-disabled="source === 'chat' && turns.blocked(b.item.id)"
+              :retrying="retrying || turns.blocked(b.item.id)"
               @select="turns?.select(b.item.id, $event)"
               @react="turns.react(b.item.id, $event)"
               @copy="turns.copy(b.item.id)"
-              @retry="submitRetry(async () => turns?.retry(b.item.id))"
+              @retry="submitRetry(async () => { await turns?.retry(b.item.id) })"
               @fork="turns.fork(b.item.id)"
               @read-aloud="turns.read(b.item.id)"
             />
@@ -391,7 +391,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
             size="md"
             :disabled="retrying"
             :aria-busy="retrying"
-            @click="submitRetry(turns.tryAgain)"
+            @click="submitRetry(async () => { await turns?.tryAgain() })"
           >
             <UiIcon
               name="retry"
@@ -423,7 +423,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
             :waiting="waiting"
             :busy="busy"
             :read-only="readOnly"
-            :unsupported="session.meta.unsupported"
+            :unsupported="source === 'chat' ? ['fork', 'rewind'] : session.meta.unsupported"
             :visible="lastUser === 'p:' + q.id"
             @copy="messages?.copy(q.text)"
             @fork="messages?.fork(q.text)"

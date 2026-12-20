@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { create } from '@bufbuild/protobuf'
+import { ModelSchema } from '~/gen/harness/llm/v1/gateway_pb'
 import { AcpModeSchema } from '~/gen/harness/agent/v1/acp_pb'
 import { MODES } from '~/utils/composer'
 import ComposerEffort from '~/components/composer/Effort.vue'
@@ -277,4 +278,31 @@ it('filters model menu items and picks the matching server model', async () => {
   expect(choices).toHaveLength(1)
   await choices[0]!.trigger('click')
   expect(wrapper.emitted('update:model')).toEqual([['claude-sonnet-5-5', '']])
+})
+
+it('uses the gateway catalog in the shared picker without refreshing desktop models', async () => {
+  const desktop = makeStore(MODELS)
+  vi.stubGlobal('useSessionStore', () => desktop)
+  const model = create(ModelSchema, {
+    id: 'web-only', providerName: 'Hosted', displayName: 'Browser model',
+    contextWindow: 128000n, pricing: { input: 1, output: 3 }
+  })
+  wrapper = mount(ComposerSessionControls, {
+    props: { model: model.id, label: model.displayName, catalog: [model], scope: { kind: 'server' }, efforts: [] },
+    global: {
+      components: { ComposerEffort, UiMenu, UiMenuItem, ComposerModels, UiInput },
+      mocks: { tt },
+      stubs: { UiIcon: true, UPopover: { template: '<div><slot /><slot name="content" /></div>' } }
+    }
+  })
+  await wrapper.get('button[aria-label="Model"]').trigger('click')
+  expect(desktop.refreshModels).not.toHaveBeenCalled()
+  expect(wrapper.text()).toContain('Hosted')
+  expect(wrapper.findAll('[role="menuitemradio"]')).toHaveLength(1)
+  expect(wrapper.get('[aria-checked="true"]').text()).toContain('$1 / $3')
+  await wrapper.get('input').setValue('browser')
+  await wrapper.get('input').trigger('keydown.enter')
+  expect(wrapper.emitted('update:model')).toEqual([[model.id, '']])
+  await wrapper.setProps({ modelDisabled: true })
+  expect(wrapper.get('button[aria-label="Model"]').attributes('disabled')).toBeDefined()
 })

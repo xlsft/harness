@@ -6,8 +6,10 @@ import { usePreferenceFields } from '~/composables/settings/usePreferenceFields'
 import type { ProviderView } from '~/lib/providers/types'
 import type { ModelTuningPreferences } from '~~/modules/rpc/runtime/types'
 
-defineProps<{ providers: ProviderView[] }>()
+const props = defineProps<{ providers: ProviderView[], serverOnly?: boolean }>()
 const store = useSessionStore()
+const chat = props.serverOnly ? useWebChatStore() : undefined
+const models = computed(() => chat ? chat.catalog?.models.map(m => m.capabilities) ?? [] : store.models)
 const menu = ref<keyof ModelTuningPreferences>()
 
 const { form, loaded, pending, save, retry, error } = usePreferenceFields({
@@ -26,8 +28,8 @@ const TTLS = [
 ]
 
 // What the models here take, so a choice nothing has is not offered (unless it is already set).
-const speedOptions = computed(() => SPEEDS.filter(o => !o.value || o.value === form.modelTuning.speedTier || store.models.some(m => m.speedTiers?.includes(o.value))))
-const ttlOptions = computed(() => TTLS.filter(o => !o.value || o.value === form.modelTuning.cacheTtl || store.models.some(m => m.cacheTtls?.includes(o.value))))
+const speedOptions = computed(() => SPEEDS.filter(o => !o.value || o.value === form.modelTuning.speedTier || models.value.some(m => m?.speedTiers?.includes(o.value))))
+const ttlOptions = computed(() => TTLS.filter(o => !o.value || o.value === form.modelTuning.cacheTtl || models.value.some(m => m?.cacheTtls?.includes(o.value))))
 
 const fields = computed(() => [
   { key: 'speedTier', label: tt('Speed'), description: tt('Balance response time and cost for new sessions.'), options: speedOptions.value },
@@ -42,9 +44,12 @@ function update(key: keyof ModelTuningPreferences, value: string) {
 
 <template>
   <template v-if="loaded || error">
-    <SettingsModelsSlots :providers="providers">
+    <SettingsModelsSlots
+      :providers="providers"
+      :server-only="serverOnly"
+    >
       <UiSettingsRow
-        v-if="loaded"
+        v-if="loaded && !serverOnly"
         variant="wide"
         :label="tt('Advisor')"
         :description="tt('Only for you. A second model can read your conversation and offer advice at an extra cost.')"

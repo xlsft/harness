@@ -105,7 +105,7 @@ function backToModels() {
                 :key="model.id"
                 :model="model"
                 :details="selected === model"
-                :personal-default="serverOnly ? undefined : mine === model.id"
+                :personal-default="mine === model.id"
                 :is-default="model.id === (mine || view.defaultModel)"
                 :roles="view.roles"
                 :can-manage="view.canManage"
@@ -121,7 +121,7 @@ function backToModels() {
           </div>
         </template>
       </SettingsImagesProviders>
-      <template v-if="!serverOnly || view.canManage">
+      <div>
         <div class="mb-3">
           <h3 class="text-sm font-semibold text-strong">
             {{ tt('Defaults') }}
@@ -139,7 +139,6 @@ function backToModels() {
           v-slot="{ server }"
           :label="tt('Defaults')"
           :editable="view.canManage"
-          :server-only="serverOnly"
         >
           <UiSettingsRow
             v-if="!server"
@@ -159,7 +158,7 @@ function backToModels() {
           </UiSettingsRow>
 
           <UiSettingsRow
-            v-if="!server && !localOff"
+            v-if="!server && !serverOnly && !localOff"
             variant="wide"
             :label="tt('On this device')"
             :description="tt('A local OpenAI-compatible server with an images endpoint. Kept on this device only; it wins over your image model here.')"
@@ -214,7 +213,7 @@ function backToModels() {
             </div>
           </UiSettingsRow>
         </SettingsScope>
-      </template>
+      </div>
     </template>
   </UiSettingsSection>
 </template>

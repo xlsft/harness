@@ -6,13 +6,15 @@ import { useLibraryStore } from '~/stores/library.store'
 
 /**
  * Run one screenshot at a time for the visible catalog, sharing version tickets across filters.
+ * @param serverOnly Use the authenticated server thumbnail without local screenshot capture.
+ * @param search Current sidebar search.
  * @returns Filter, current list, versioned thumbnails and refresh actions.
  */
-export function useArtifactCatalog() {
+export function useArtifactCatalog(serverOnly = false, search = () => '') {
   const connection = useConnectionStore()
   const library = useLibraryStore()
   const filter = ref<ArtifactFilter>(ArtifactFilter.ALL)
-  const { items, loaded, error, load, reset } = useArtifactList(() => ({ filter: filter.value }), schedule)
+  const { items, loaded, error, load, reset } = useArtifactList(() => (serverOnly ? { filter: filter.value, query: search() } : { filter: filter.value }), schedule)
   const urls = ref<Record<string, string | undefined>>({})
   const failures = ref<Set<string>>(new Set())
   const pending = new Set<string>()
@@ -35,6 +37,7 @@ export function useArtifactCatalog() {
       const key = `${page.id}:${version}`
       if (urls.value[key] === src) urls.value[key] = undefined
     }
+    if (serverOnly) return
     // The catalog can still reference a missing blob. Capture at most once per version.
     const key = `${page.id}:${page.current.number}`
     if (attempted.has(key)) {
@@ -77,6 +80,10 @@ export function useArtifactCatalog() {
     queue = []
     for (const page of list) {
       if (page.kind !== ArtifactKind.PAGE || !page.current) continue
+      if (serverOnly) {
+        if (page.thumbnail) urls.value[`${page.id}:${page.thumbnailVersion}`] = '/api/artifacts/' + encodeURIComponent(page.id) + '/content?thumbnail=1'
+        continue
+      }
       if (page.thumbnail) void ticket(page.id, page.thumbnailVersion)
       if (page.thumbnailVersion !== page.current.number) queue.push({ id: page.id, version: page.current.number })
     }
@@ -107,7 +114,7 @@ export function useArtifactCatalog() {
   }
 
   onMounted(load)
-  watch([filter, () => connection.version], ([, source], [, previous]) => {
+  watch([filter, () => connection.version, search], ([, source], [, previous]) => {
     queue = []
     if (source === previous) return load()
     attempted.clear()
