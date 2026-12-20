@@ -35,7 +35,7 @@ onBeforeUnmount(close)
     @keydown.right.prevent.stop="go(1)"
   >
     <template v-if="current">
-      <TranscriptMenu
+      <AppContext
         :key="current.url"
         :root="preview"
         inline

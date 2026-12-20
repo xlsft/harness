@@ -53,6 +53,7 @@ if (web) {
 
 <template>
   <UApp :tooltip="{ delayDuration: 500 }">
+    <AppContext />
     <div
       v-if="desktop && dev"
       aria-hidden="true"

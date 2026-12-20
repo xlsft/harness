@@ -2,7 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { nextTick, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
-import Menu from '~/components/transcript/Menu.vue'
+import Menu from '~/components/app/Context.vue'
 import { openExternal } from '~~/modules/platform/desktop'
 import { saveFile } from '~/lib/download'
 import { tt } from '~~/modules/locales/runtime'
@@ -17,7 +17,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function createMenu(html: string) {
+function createMenu(html: string, scope: 'transcript' | 'app' = 'transcript') {
   const root = document.createElement('div')
   root.innerHTML = html
   document.body.append(root)
@@ -25,7 +25,7 @@ function createMenu(html: string) {
   const clipboard = { writeText: vi.fn(), write: vi.fn() }
   for (const [name, value] of Object.entries({ ref, watch, tt, useToast: () => ({ add }), navigator: { clipboard } })) vi.stubGlobal(name, value)
   const wrapper = mount(Menu, {
-    props: { root },
+    props: scope === 'app' ? {} : { root },
     global: {
       mocks: { tt },
       stubs: {
@@ -135,4 +135,40 @@ it('copies the displayed link text and only opens web destinations externally', 
   await flushPromises()
   await open('a:last-child')
   expect(wrapper.text()).not.toContain('Open in external browser')
+})
+
+it.each(['textarea', 'input'])('copies only the selection from a focused %s outside chat', async (tag) => {
+  const { wrapper, root, open, clipboard } = createMenu('<textarea></textarea><input>', 'app')
+  const field = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(tag)!
+  field.value = 'one two three'
+  field.focus()
+  field.setSelectionRange(4, 7)
+  expect(await open(tag)).toBe(true)
+  expect(wrapper.getComponent({ name: 'UiMenu' }).props('preserveFocus')).toBe(true)
+  await wrapper.get('button').trigger('click')
+  expect(clipboard.writeText).toHaveBeenCalledWith('two')
+  expect(document.activeElement).toBe(field)
+  expect(field.value).toBe('one two three')
+  expect([field.selectionStart, field.selectionEnd]).toEqual([4, 7])
+})
+
+it('leaves passwords and empty selections alone', async () => {
+  const { root, open } = createMenu('<input type="password" value="secret"><textarea></textarea>', 'app')
+  const password = root.querySelector('input')!
+  password.focus()
+  password.select()
+  expect(await open('input')).toBe(false)
+  root.querySelector('textarea')!.focus()
+  expect(await open('textarea')).toBe(false)
+})
+
+it('copies selected text outside the transcript without overriding ordinary clicks', async () => {
+  const { root, open, wrapper, clipboard } = createMenu('<section>Settings</section>', 'app')
+  expect(await open('section')).toBe(false)
+  const range = document.createRange()
+  range.selectNodeContents(root.firstElementChild!)
+  window.getSelection()!.addRange(range)
+  expect(await open('section')).toBe(true)
+  await wrapper.get('button').trigger('click')
+  expect(clipboard.writeText).toHaveBeenCalledWith('Settings')
 })

@@ -120,7 +120,7 @@ const { scroller, content, scrolledUp, blocks, pinnedPlan, chapters, jump, onScr
 
 <template>
   <div class="relative flex min-h-0 flex-col">
-    <TranscriptMenu
+    <AppContext
       :key="`menu-${session.meta.id}`"
       :root="scroller"
     />

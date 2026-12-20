@@ -4,44 +4,44 @@ import { useCopyText } from '~/composables/platform/useCopyText'
 import { useImageActions } from '~/composables/transcript/useImageActions'
 import type { IconName } from '~~/modules/ui/utils/icons'
 
-const props = defineProps<{ root: HTMLElement | null, inline?: boolean }>()
+const props = defineProps<{ root?: HTMLElement | null, inline?: boolean }>()
 const copy = useCopyText()
 const linkActions = useLinkActions()
 const images = useImageActions()
 const state = ref<{
   point?: { x: number, y: number }
   items: { label: string, icon: IconName, run: () => Promise<unknown> }[]
+  field?: boolean
   range?: Range
   busy?: string
 }>({ items: [] })
 
 const methods = {
   close() {
-    state.value.point = undefined
-    state.value.range = undefined
+    if (state.value.point) state.value = { items: [] }
   },
   restore() {
     const range = state.value.range
     const selection = window.getSelection()
-    if (!range || !selection?.isCollapsed || !props.root?.contains(range.commonAncestorContainer)) return
+    if (!range || !selection?.isCollapsed || !range.commonAncestorContainer.isConnected) return
     selection.removeAllRanges()
     selection.addRange(range.cloneRange())
   },
   open(event: MouseEvent) {
     const target = event.target
-    if (!(target instanceof Element) || target.closest('input, textarea, [contenteditable]')) return
+    if (!(target instanceof Element)) return
+    const field = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+    if (field && (target.type === 'password' || target !== document.activeElement)) return
     const items: typeof state.value.items = []
     const selection = window.getSelection()
     let range: Range | undefined
-    if (selection?.rangeCount && !selection.isCollapsed && selection.getRangeAt(0).intersectsNode(target)
-      && props.root?.contains(selection.getRangeAt(0).commonAncestorContainer)) {
-      const text = selection.toString()
-      if (text) {
-        range = selection.getRangeAt(0).cloneRange()
-        items.push({ label: tt('Copy selection'), icon: 'clipboard', run: () => copy(text, tt('Copied')) })
-      }
+    if (!field && selection?.rangeCount && !selection.isCollapsed && selection.getRangeAt(0).intersectsNode(target)
+      && (!props.root || props.root.contains(selection.getRangeAt(0).commonAncestorContainer))) {
+      range = selection.getRangeAt(0).cloneRange()
     }
-    const image = target.closest<HTMLImageElement>('img:not([data-favicon])')
+    const text = field ? target.value.slice(target.selectionStart ?? 0, target.selectionEnd ?? 0) : range && selection?.toString()
+    if (text) items.push({ label: tt('Copy selection'), icon: 'clipboard', run: () => copy(text, tt('Copied')) })
+    const image = props.root && target.closest<HTMLImageElement>('img:not([data-favicon])')
     const source = image?.currentSrc || image?.src
     if (image && source) {
       const name = image.dataset.filename || image.alt
@@ -52,7 +52,7 @@ const methods = {
     }
     const link = target.closest<HTMLAnchorElement>('a[href]')
     if (link) items.push(...linkActions(link))
-    if (!image && !link && !target.closest('button')) {
+    if (props.root && !image && !link && !target.closest('button, input, textarea, [contenteditable]')) {
       const code = target.closest('pre, code')
       if (code) {
         const block = code.cloneNode(true) as Element
@@ -66,28 +66,29 @@ const methods = {
     }
     if (!items.length) return
     event.preventDefault()
+    event.stopPropagation()
     if (state.value.busy) return
-    state.value = { items, range, point: { x: event.clientX, y: event.clientY } }
+    state.value = { items, range, field: field || undefined, point: { x: event.clientX, y: event.clientY } }
   },
   async run(item: typeof state.value.items[number]) {
     if (state.value.busy) return
-    state.value.busy = item.label
+    const menu = state.value
+    menu.busy = item.label
     try {
       await item.run()
     } finally {
-      state.value.busy = undefined
-      methods.close()
+      if (state.value === menu) methods.close()
     }
   }
 }
 
-watch(() => props.root, (root, _, cleanup) => {
+watch(() => props.root === undefined ? document.documentElement : props.root, (root, _, cleanup) => {
   if (!root) return
   root.addEventListener('contextmenu', methods.open)
-  root.addEventListener('scroll', methods.close)
+  root.addEventListener('scroll', methods.close, true)
   cleanup(() => {
     root.removeEventListener('contextmenu', methods.open)
-    root.removeEventListener('scroll', methods.close)
+    root.removeEventListener('scroll', methods.close, true)
     methods.close()
   })
 }, { immediate: true })
@@ -98,7 +99,7 @@ watch(() => props.root, (root, _, cleanup) => {
     v-if="state.point"
     :open="true"
     :point="state.point"
-    :preserve-focus="!!state.range"
+    :preserve-focus="!!state.range || !!state.field"
     :portal="!inline"
     :label="tt('Actions')"
     align="start"

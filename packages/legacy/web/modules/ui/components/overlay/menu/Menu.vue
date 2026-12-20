@@ -36,7 +36,7 @@ const methods = {
   },
   navigate(event: KeyboardEvent) {
     if (!panel.value || !(event.target instanceof Element)) return
-    if (event.target.closest('input, textarea, [contenteditable]')) return
+    if (event.target.closest('input, textarea, [contenteditable]') && (event.key !== 'Tab' || panel.value.contains(event.target))) return
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') return
     const items = Array.from(panel.value.querySelectorAll<HTMLElement>('button[role^="menuitem"]:not([disabled])'))
     const current = items.findIndex(item => item.contains(event.target as Node))
