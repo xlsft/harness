@@ -6,17 +6,27 @@ describe('settings navigation', () => {
     const catalog = createSettings()
     const web = catalog.allowed({ serverOnly: true, can: () => true })
     expect(web.map(item => item.key)).toEqual([
-      'account', 'usage', 'users', 'appearance', 'styles', 'chat-apps', 'cloud', 'models', 'images', 'roles',
-      'ldap', 'sso', 'provisioning', 'audit', 'policy'
+      'appearance', 'account', 'usage', 'models', 'styles', 'images', 'chat-apps', 'cloud',
+      'users', 'roles', 'policy', 'audit', 'sso', 'ldap', 'provisioning'
     ])
     const limited = catalog.allowed({ serverOnly: true, can: permission => permission === 'roles.read' })
-    expect(limited.map(item => item.key)).toEqual(['account', 'usage', 'appearance', 'styles', 'cloud', 'models', 'images', 'roles'])
+    expect(limited.map(item => item.key)).toEqual(['appearance', 'account', 'usage', 'models', 'styles', 'images', 'cloud', 'roles'])
   })
 
   it('keeps permissions independent of the navigation group', () => {
     const catalog = createSettings()
     const entries = catalog.allowed({ can: () => true })
-    expect(entries.filter(item => item.group === 'you').map(item => item.key)).toEqual(['account', 'usage', 'users'])
+    expect(entries.map(item => item.group).filter((group, index) => group !== entries[index - 1]?.group)).toEqual([
+      'general', 'agent', 'integrations', 'advanced', 'server', 'product'
+    ])
+    expect(entries.map(item => item.key)).toEqual([
+      'appearance', 'account', 'usage',
+      'models', 'sessions', 'classifiers', 'styles', 'memory', 'search', 'images', 'speech', 'tts', 'computer',
+      'codehosts', 'trackers', 'knowledge', 'chat-apps', 'cloud', 'ssh',
+      'sandbox', 'hooks', 'import',
+      'users', 'roles', 'policy', 'audit', 'sso', 'ldap', 'provisioning',
+      'about'
+    ])
     expect(entries.filter(item => ['chat', 'remote'].includes(item.key))).toEqual([])
     expect(catalog.allowed({ can: () => false }).filter(item => ['users', 'server'].includes(item.key))).toEqual([])
   })
