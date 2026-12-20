@@ -44,6 +44,33 @@ test("rich responses split on sentences, preserve Unicode and protect private co
   expect(row).toMatch(/📋.*🔄.*🔊.*🔀/s);
 });
 
+test("choices attach to the final answer and never send the placeholder as a message", async () => {
+  const ts = await startTestServer();
+  try {
+    const { accessToken } = await deviceLogin(ts);
+    const p = (await authenticateAccessToken(accessToken))!;
+    const bot = new Bot("123:" + "x".repeat(36), true);
+    const call = vi.spyOn(bot, "call").mockResolvedValue(true);
+    const options = {
+      target: { chat_id: 7 }, locale: "ru", answer: "Что открыть?\n```choices\nЗадачи\nДокументы\n```",
+      operations: [], seq: 1, sessionId: "thread", voice: false, sensitive: true, private: true,
+    };
+    const reply_markup = {
+      keyboard: [[{ text: "Задачи" }], [{ text: "Документы" }]],
+      input_field_placeholder: "Свой вариант", one_time_keyboard: true, resize_keyboard: true,
+    };
+    await render(bot, p, options);
+    expect(call).toHaveBeenCalledExactlyOnceWith("sendRichMessage", expect.objectContaining({ reply_markup }));
+    call.mockClear().mockResolvedValueOnce(true).mockRejectedValueOnce(new ApiError("upstream", "Rejected", { upstreamStatus: 400 }));
+    await render(bot, p, { ...options, answer: "A".repeat(3600) + "\n\n" + options.answer });
+    expect(call.mock.calls.map(([method]) => method)).toEqual(["sendRichMessage", "sendRichMessage", "sendMessage"]);
+    expect(call.mock.calls[0]?.[1]).not.toHaveProperty("reply_markup");
+    expect(call.mock.calls[2]?.[1]).toMatchObject({ text: "Что открыть?", reply_markup });
+  } finally {
+    await ts.close();
+  }
+});
+
 test("HTML uses a private artifact by default and on explicit widget rejection", async () => {
   const ts = await startTestServer();
   try {

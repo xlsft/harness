@@ -147,13 +147,28 @@ export async function render(
     }
   }
   if (choices && options.private) answer = answer.replace(choices[0], "");
+  const keyboard = options.private && choices?.[1]
+    ? choices[1].split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 8).map((text) => [{ text: text.slice(0, 120) }])
+    : [];
   const body = answer.trim() || t("open");
   const parts = splitAnswer(body);
   for (const [index, part] of parts.entries()) {
-    const fields = { ...target, protect_content: sensitive };
+    const last = index === parts.length - 1;
+    const fields = {
+      ...target,
+      protect_content: sensitive,
+      ...(last && keyboard.length ? {
+        reply_markup: {
+          keyboard,
+          input_field_placeholder: t("other"),
+          one_time_keyboard: true,
+          resize_keyboard: true,
+        },
+      } : {}),
+    };
     const message = rich(part, index === 0 ? operations : []);
     let footer = "";
-    if (index === parts.length - 1 && options.private) {
+    if (last && options.private) {
       const stats = options.stats;
       if (stats) {
         footer = [
@@ -173,25 +188,6 @@ export async function render(
       if ((error as { upstreamStatus?: number }).upstreamStatus !== 400) throw error;
       await bot.call("sendMessage", { ...fields, text: footer ? part + "\n\n" + footer : part });
     }
-  }
-  if (choices?.[1] && options.private) {
-    const keyboard = choices[1]
-      .trim()
-      .split("\n")
-      .filter(Boolean)
-      .slice(0, 8)
-      .map((text) => [{ text: text.slice(0, 120) }]);
-    await bot.call("sendMessage", {
-      ...target,
-      text: t("other"),
-      protect_content: sensitive,
-      reply_markup: {
-        keyboard,
-        input_field_placeholder: t("other"),
-        one_time_keyboard: true,
-        resize_keyboard: true,
-      },
-    });
   }
   return body;
 }
