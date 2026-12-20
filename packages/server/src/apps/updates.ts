@@ -106,7 +106,20 @@ const methods = {
       const auth = await identity.resolve(app, sender);
       if (!auth) {
         if (!direct) return await goPrivate();
-        return await say(t("signIn"), { inline_keyboard: [[{ text: t("signIn"), url: identity.start(app, sender, m) }]] });
+        const url = identity.start(app, sender, m);
+        try {
+          return await say(t("signIn"), { inline_keyboard: [[{ text: t("signIn"), url }]] });
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.upstreamStatus !== 400) throw error;
+          // Private intranet URLs can be usable in the browser even when Telegram disallows them on buttons.
+          await bot.call("sendMessage", {
+            ...target,
+            text: t("signIn") + "\n" + url,
+            link_preview_options: { is_disabled: true },
+            protect_content: true,
+          });
+          return;
+        }
       }
       const { principal: p, link, locale } = auth;
       t = translate(locale);

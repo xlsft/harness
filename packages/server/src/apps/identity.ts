@@ -43,7 +43,11 @@ const methods = {
 export const identity = {
   start(app: Connection, sender: string, message: Telegram.Message) {
     const key = methods.issue(app.id, sender, message);
-    return config().publicUrl + "/device?return=" + encodeURIComponent("/telegram/" + key);
+    const url = new URL(config().publicUrl + "/device");
+    // Telegram rejects single-label hosts in inline buttons. Keep the configured origin for browser cookies.
+    if (url.protocol === "http:" && url.hostname === "localhost") url.hostname = "127.0.0.1";
+    url.searchParams.set("return", "/telegram/" + key);
+    return url.href;
   },
   async approve(id: string, p: Principal) {
     const item = challenges.get(id);

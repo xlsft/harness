@@ -215,6 +215,14 @@ export default defineHandler(async (event) => {
   // Only same-origin destinations explicitly allowed by safeReturnTo.
   const returnTo = rawReturn && safeReturnTo(rawReturn) === rawReturn && !rawReturn.startsWith("/device") ? rawReturn : "";
 
+  if (event.req.method === "GET" && returnTo.startsWith("/telegram/") && event.url.hostname === "127.0.0.1") {
+    const login = new URL(config().publicUrl + "/device");
+    if (login.protocol === "http:" && login.hostname === "localhost") {
+      login.searchParams.set("return", returnTo);
+      return new Response(null, { status: 303, headers: { location: login.href, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+    }
+  }
+
   // Signed in, but the second factor is owed: nothing else on this page until it is given.
   if (!session && event.req.headers.get("cookie")) {
     const pending = await getAuth().api.getSession({ headers: event.req.headers }).catch(() => null);
