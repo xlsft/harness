@@ -12,6 +12,8 @@ export namespace Telegram {
   export type Message = {
     message_id: number;
     message_thread_id?: number;
+    forum_topic_created?: { name: string; is_name_implicit?: boolean };
+    forum_topic_edited?: { name?: string };
     chat: { id: number; type: string };
     from?: User;
     text?: string;

@@ -7,6 +7,7 @@ import { actions, fitsWidget, render, rich, splitAnswer, trySendWidget } from ".
 import { getBranding } from "../src/services/branding.ts";
 import { ServerBrandingSchema } from "../src/gen/harness/auth/v1/directory_pb.ts";
 import { createSignInCard } from "../src/apps/signin.ts";
+import { provisionalTitle, topics } from "../src/apps/topic.ts";
 import { Bot } from "../src/apps/telegram.ts";
 import { receive } from "../src/apps/updates.ts";
 import { openThread, resolveReply } from "../src/apps/session.ts";
@@ -17,6 +18,11 @@ import { authenticateAccessToken } from "../src/services/devices.ts";
 import { anthropicThinkingText } from "./fixtures/upstream.ts";
 import { MockUpstream, sse } from "./helpers/mock-upstream.ts";
 import { adminApi, deviceLogin, startTestServer } from "./helpers/server.ts";
+
+test("provisional Telegram titles use the first line and preserve Unicode at the desktop limit", () => {
+  expect(provisionalTitle("  Как дела?  \nЕщё вопрос")).toBe("Как дела?");
+  expect(provisionalTitle("🔥".repeat(81))).toBe("🔥".repeat(80) + "…");
+});
 
 test.each(["en", "ru", "zh"])("sign-in widget fits Telegram limits in %s", async (locale) => {
   expect(fitsWidget((await createSignInCard(create(ServerBrandingSchema), locale)).html)).toBe(true);
@@ -365,6 +371,28 @@ test.runIf(process.env.HARNESS_CHAT_AGENT)("Go agent turns stream through the ex
     })), { timeout: 15000 });
     expect(JSON.stringify(upstream.requests[3]?.body.system)).toContain("User reacted with 👍 (thumbs up)");
     expect(JSON.stringify(upstream.requests[3]?.body.messages)).not.toContain("thumbs up");
+    const target = { chat_id: 7, message_thread_id: 44 };
+    const service = { message_id: 44, message_thread_id: 44, chat: { id: 7, type: "private" }, from: { id: 7 } };
+    const signal = AbortSignal.timeout(15000);
+    calls.mockClear();
+    await receive(app!, bot, { update_id: 4, message: { ...service, forum_topic_created: { name: "Custom" } } }, signal);
+    expect(await topics.start(bot, app!.id, target, "Question", signal)).toBe(false);
+    expect(calls).not.toHaveBeenCalled();
+    await receive(app!, bot, { update_id: 5, message: { ...service, forum_topic_created: { name: "New Chat", is_name_implicit: true } } }, signal);
+    expect(await topics.start(bot, app!.id, target, "First line\nNext", signal)).toBe(true);
+    expect(calls).toHaveBeenCalledWith("editForumTopic", { ...target, name: "First line" }, expect.anything());
+    upstream.enqueue({ sse: anthropicThinkingText });
+    const history = await thread.read();
+    await topics.finish(bot, app!.id, target, p, "chat", history, signal);
+    expect(calls).toHaveBeenCalledWith("editForumTopic", { ...target, name: "Hello" }, expect.anything());
+    expect(JSON.stringify(upstream.requests.at(-1)?.body.messages)).toContain("Покажи мои задачи");
+    await topics.enable(app!.id, target);
+    const before = calls.mock.calls.length;
+    upstream.enqueue({ sse: anthropicThinkingText });
+    const finishing = topics.finish(bot, app!.id, target, p, "chat", history, signal);
+    await receive(app!, bot, { update_id: 6, message: { ...service, forum_topic_edited: { name: "Manual" } } }, signal);
+    await finishing;
+    expect(calls).toHaveBeenCalledTimes(before);
     await thread.reset();
     expect(await resolveReply(app!.id, "7", 7, 81)).toBeUndefined();
   } finally {
