@@ -807,7 +807,7 @@ type AgentServiceClient interface {
 	// Deprecated: do not use.
 	MoveSession(context.Context, *connect.Request[v1.MoveSessionRequest]) (*connect.Response[v1.MoveSessionResponse], error)
 	// Compare worktrees created by /bestof on this client.
-	WatchAttemptGroup(context.Context, *connect.Request[v1.GetAttemptGroupRequest]) (*connect.ServerStreamForClient[v1.AttemptGroup], error)
+	WatchAttemptGroup(context.Context, *connect.Request[v1.WatchAttemptGroupRequest]) (*connect.ServerStreamForClient[v1.WatchAttemptGroupResponse], error)
 	KeepAttempt(context.Context, *connect.Request[v1.KeepAttemptRequest]) (*connect.Response[v1.KeepAttemptResponse], error)
 	DiscardAttempts(context.Context, *connect.Request[v1.DiscardAttemptsRequest]) (*connect.Response[v1.DiscardAttemptsResponse], error)
 	// Stops a running or queued subagent of the session, with the agents it started. NOT_FOUND for an unknown agent.
@@ -1552,7 +1552,7 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("MoveSession")),
 			connect.WithClientOptions(opts...),
 		),
-		watchAttemptGroup: connect.NewClient[v1.GetAttemptGroupRequest, v1.AttemptGroup](
+		watchAttemptGroup: connect.NewClient[v1.WatchAttemptGroupRequest, v1.WatchAttemptGroupResponse](
 			httpClient,
 			baseURL+AgentServiceWatchAttemptGroupProcedure,
 			connect.WithSchema(agentServiceMethods.ByName("WatchAttemptGroup")),
@@ -2151,7 +2151,7 @@ type agentServiceClient struct {
 	getSessionDiff               *connect.Client[v1.GetSessionDiffRequest, v1.GetSessionDiffResponse]
 	checkSessionMove             *connect.Client[v1.CheckSessionMoveRequest, v1.CheckSessionMoveResponse]
 	moveSession                  *connect.Client[v1.MoveSessionRequest, v1.MoveSessionResponse]
-	watchAttemptGroup            *connect.Client[v1.GetAttemptGroupRequest, v1.AttemptGroup]
+	watchAttemptGroup            *connect.Client[v1.WatchAttemptGroupRequest, v1.WatchAttemptGroupResponse]
 	keepAttempt                  *connect.Client[v1.KeepAttemptRequest, v1.KeepAttemptResponse]
 	discardAttempts              *connect.Client[v1.DiscardAttemptsRequest, v1.DiscardAttemptsResponse]
 	stopSubagent                 *connect.Client[v1.StopSubagentRequest, v1.StopSubagentResponse]
@@ -2721,7 +2721,7 @@ func (c *agentServiceClient) MoveSession(ctx context.Context, req *connect.Reque
 }
 
 // WatchAttemptGroup calls harness.agent.v1.AgentService.WatchAttemptGroup.
-func (c *agentServiceClient) WatchAttemptGroup(ctx context.Context, req *connect.Request[v1.GetAttemptGroupRequest]) (*connect.ServerStreamForClient[v1.AttemptGroup], error) {
+func (c *agentServiceClient) WatchAttemptGroup(ctx context.Context, req *connect.Request[v1.WatchAttemptGroupRequest]) (*connect.ServerStreamForClient[v1.WatchAttemptGroupResponse], error) {
 	return c.watchAttemptGroup.CallServerStream(ctx, req)
 }
 
@@ -3386,7 +3386,7 @@ type AgentServiceHandler interface {
 	// Deprecated: do not use.
 	MoveSession(context.Context, *connect.Request[v1.MoveSessionRequest]) (*connect.Response[v1.MoveSessionResponse], error)
 	// Compare worktrees created by /bestof on this client.
-	WatchAttemptGroup(context.Context, *connect.Request[v1.GetAttemptGroupRequest], *connect.ServerStream[v1.AttemptGroup]) error
+	WatchAttemptGroup(context.Context, *connect.Request[v1.WatchAttemptGroupRequest], *connect.ServerStream[v1.WatchAttemptGroupResponse]) error
 	KeepAttempt(context.Context, *connect.Request[v1.KeepAttemptRequest]) (*connect.Response[v1.KeepAttemptResponse], error)
 	DiscardAttempts(context.Context, *connect.Request[v1.DiscardAttemptsRequest]) (*connect.Response[v1.DiscardAttemptsResponse], error)
 	// Stops a running or queued subagent of the session, with the agents it started. NOT_FOUND for an unknown agent.
@@ -5378,7 +5378,7 @@ func (UnimplementedAgentServiceHandler) MoveSession(context.Context, *connect.Re
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.MoveSession is not implemented"))
 }
 
-func (UnimplementedAgentServiceHandler) WatchAttemptGroup(context.Context, *connect.Request[v1.GetAttemptGroupRequest], *connect.ServerStream[v1.AttemptGroup]) error {
+func (UnimplementedAgentServiceHandler) WatchAttemptGroup(context.Context, *connect.Request[v1.WatchAttemptGroupRequest], *connect.ServerStream[v1.WatchAttemptGroupResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.WatchAttemptGroup is not implemented"))
 }
 

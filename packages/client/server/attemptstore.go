@@ -181,7 +181,7 @@ func (s *Server) reportAttempt(id string, index int32, report *agentv1.Attempt) 
 }
 
 // WatchAttemptGroup streams the current local comparison and subsequent changes.
-func (s *Server) WatchAttemptGroup(ctx context.Context, req *connect.Request[agentv1.GetAttemptGroupRequest], out *connect.ServerStream[agentv1.AttemptGroup]) error {
+func (s *Server) WatchAttemptGroup(ctx context.Context, req *connect.Request[agentv1.WatchAttemptGroupRequest], out *connect.ServerStream[agentv1.WatchAttemptGroupResponse]) error {
 	if !localPeer(req.Peer().Addr) {
 		return connect.NewError(connect.CodePermissionDenied, errors.New("local client only"))
 	}
@@ -193,7 +193,7 @@ func (s *Server) WatchAttemptGroup(ctx context.Context, req *connect.Request[age
 		if err != nil {
 			return err
 		}
-		if err := out.Send(g); err != nil {
+		if err := out.Send(&agentv1.WatchAttemptGroupResponse{Group: g}); err != nil {
 			return err
 		}
 		select {

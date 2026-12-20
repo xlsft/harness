@@ -28,7 +28,7 @@ export class AttemptFixtures {
       this.change.addEventListener(id, wake, { signal, once: true })
       signal.addEventListener('abort', wake, { once: true })
       try {
-        yield this.get(id)
+        yield { group: this.get(id) }
         await next.promise
       } finally {
         this.change.removeEventListener(id, wake)

@@ -326,7 +326,7 @@ service AgentService {
   }
 
   // Compare worktrees created by /bestof on this client.
-  rpc WatchAttemptGroup(GetAttemptGroupRequest) returns (stream AttemptGroup);
+  rpc WatchAttemptGroup(WatchAttemptGroupRequest) returns (stream WatchAttemptGroupResponse);
   rpc KeepAttempt(KeepAttemptRequest) returns (KeepAttemptResponse);
   rpc DiscardAttempts(DiscardAttemptsRequest) returns (DiscardAttemptsResponse);
 
@@ -2282,8 +2282,11 @@ message AttemptGroup {
   repeated string prompts = 20;
 }
 
-message GetAttemptGroupRequest {
+message WatchAttemptGroupRequest {
   string id = 1;
+}
+message WatchAttemptGroupResponse {
+  AttemptGroup group = 1;
 }
 message KeepAttemptRequest {
   string group_id = 1;

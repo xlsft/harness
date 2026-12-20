@@ -68,14 +68,14 @@ func TestBestOfLocalAgentLifecycle(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(h.ctx, 45*time.Second)
 	defer cancel()
-	watch, err := h.client.WatchAttemptGroup(ctx, connect.NewRequest(&agentv1.GetAttemptGroupRequest{Id: result.AttemptGroupId}))
+	watch, err := h.client.WatchAttemptGroup(ctx, connect.NewRequest(&agentv1.WatchAttemptGroupRequest{Id: result.AttemptGroupId}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer watch.Close()
 	for watch.Receive() {
-		g := watch.Msg()
-		if len(g.Attempts) != 2 || g.Parallel != 1 || g.BudgetUsd != 2.5 {
+		g := watch.Msg().GetGroup()
+		if g == nil || len(g.Attempts) != 2 || g.Parallel != 1 || g.BudgetUsd != 2.5 {
 			t.Fatal(g)
 		}
 		for _, a := range g.Attempts {

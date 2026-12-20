@@ -32,8 +32,9 @@ watch([view, () => connection.version, () => state.value.retry], async ([id], _,
     opening?.abort()
   })
   try {
-    for await (const result of attempts.watchGroup(id, signal)) {
+    for await (const { group: result } of attempts.watchGroup(id, signal)) {
       if (signal.aborted) return
+      if (!result) continue
       if (result.keptIndex !== group.value?.keptIndex) state.value.confirmDiscard = undefined
       group.value = result
       if (result.attempts.some(a => a.sessionId && store.isSessionMissing(a.sessionId))) await store.refreshList()
