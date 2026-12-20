@@ -38,12 +38,13 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     && if [ "$TARGETARCH" = amd64 ]; then cp /out/harness-client /out/cloud-client; \
        else CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/cloud-client ./cmd/harness-client; fi
 
-FROM golang:1.26-trixie AS chat-build
+FROM --platform=$BUILDPLATFORM golang:1.26-trixie AS chat-build
+ARG TARGETARCH
 WORKDIR /src
 COPY packages/client/go.mod packages/client/go.sum ./
 RUN go mod download
 COPY packages/client/ ./
-RUN CGO_ENABLED=0 go build -trimpath -o /harness-chat-agent ./cmd/chat-agent
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -o /harness-chat-agent ./cmd/chat-agent
 
 # Telegram Bot API 10.5, built with its pinned TDLib submodule.
 FROM debian:${DEBIAN_TAG} AS telegram-build
