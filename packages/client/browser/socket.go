@@ -32,6 +32,8 @@ const (
 
 // viewer is one socket watching a browser.
 type viewer struct {
+	wheels  chan struct{}
+	scroll  sync.WaitGroup
 	cursor  chan command
 	frame   chan []byte
 	msgs    chan []byte
@@ -43,7 +45,16 @@ type viewer struct {
 }
 
 func newViewer() *viewer {
-	return &viewer{cursor: make(chan command, 1), frame: make(chan []byte, 1), msgs: make(chan []byte, 64), state: make(chan struct{}, 1), done: make(chan struct{})}
+	// Allow one display interval of 120 Hz trackpad input plus the next event.
+	const wheelLimit = 3
+	return &viewer{
+		wheels: make(chan struct{}, wheelLimit),
+		cursor: make(chan command, 1),
+		frame:  make(chan []byte, 1),
+		msgs:   make(chan []byte, 64),
+		state:  make(chan struct{}, 1),
+		done:   make(chan struct{}),
+	}
 }
 
 // offerFrame replaces a frame the viewer has not sent yet; it reports whether one was dropped.
@@ -251,9 +262,7 @@ func (b *Browser) serveSocket(c *websocket.Conn) {
 		b.mu.Lock()
 		b.lastUse = time.Now()
 		b.mu.Unlock()
-		cctx, ccancel := context.WithTimeout(ctx, 30*time.Second)
-		defer ccancel()
-		if err := b.userCommand(cctx, v, cmd); err != nil && ctx.Err() == nil {
+		if err := b.userCommand(ctx, v, cmd); err != nil && ctx.Err() == nil {
 			v.send(map[string]any{"type": "error", "message": err.Error()})
 		}
 	})
@@ -338,6 +347,15 @@ func truncate(s string, n int) string {
 
 // userCommand runs a command of the Browser pane.
 func (b *Browser) userCommand(ctx context.Context, v *viewer, cmd command) error {
+	if cmd.Type == "mouse" && cmd.Event == "wheel" {
+		return b.userMouse(ctx, v, cmd)
+	}
+	v.scroll.Wait()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	switch cmd.Type {
 	case "navigate":
 		u, err := NormalizeURL(cmd.URL)
@@ -454,7 +472,11 @@ func (b *Browser) userMouse(ctx context.Context, v *viewer, cmd command) error {
 		return nil
 	}
 	p["buttons"] = v.buttons
-	if err := c.Call(ctx, t.session, "Input.dispatchMouseEvent", p, nil); err != nil {
+	if cmd.Event == "wheel" {
+		if err := v.sendWheel(ctx, c, t.session, p); err != nil {
+			return err
+		}
+	} else if err := c.Call(ctx, t.session, "Input.dispatchMouseEvent", p, nil); err != nil {
 		return err
 	}
 	// One input dispatcher per viewer. Replace pending lookups without delaying clicks.
@@ -496,4 +518,32 @@ func (b *Browser) userKey(ctx context.Context, cmd command) error {
 		return nil
 	}
 	return c.Call(ctx, t.session, "Input.dispatchKeyEvent", p, nil)
+}
+
+// Chromium acknowledges scrolling at compositor speed. Keep writes ordered while
+// awaiting a bounded number of replies, then drain them before any other input.
+func (v *viewer) sendWheel(ctx context.Context, c *conn, session string, params map[string]any) error {
+	select {
+	case v.wheels <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		<-v.wheels
+		return err
+	}
+	wait, err := c.startCall(session, "Input.dispatchMouseEvent", params)
+	if err != nil {
+		<-v.wheels
+		return err
+	}
+	v.scroll.Go(func() {
+		defer func() { <-v.wheels }()
+		reply, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		if err := wait(reply, nil); err != nil && ctx.Err() == nil {
+			v.send(map[string]any{"type": "error", "message": err.Error()})
+		}
+	})
+	return nil
 }
