@@ -11,10 +11,12 @@ const buttons = computed(() => paneActions('header'))
 </script>
 
 <template>
-  <SessionTitle
-    :key="session.meta.id"
-    :session="session"
-  />
+  <slot name="title">
+    <SessionTitle
+      :key="session.meta.id"
+      :session="session"
+    />
+  </slot>
   <span
     data-tauri-drag-region
     class="flex-1 self-stretch"

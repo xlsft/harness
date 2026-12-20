@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { SplitterPanel } from 'reka-ui'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import SessionHeader from '~/components/session/Header.vue'
 import Index from '~/pages/index.vue'
 import { createSessionState } from '~/lib/session/reducer'
 
@@ -23,16 +24,19 @@ afterEach(() => {
 it('restores the split from the right chevron without replacing the pane', async () => {
   const media = Object.assign(new EventTarget(), { matches: true })
   vi.stubGlobal('matchMedia', () => media)
+  const togglePane = vi.fn()
   const current = createSessionState('split')
   current.meta.title = 'Review'
   for (const [name, value] of Object.entries({
-    computed, useTemplateRef, useSessionStore: () => ({ current }),
+    ref, computed, useTemplateRef,
+    usePanes: () => ({ menu: ref(), isOpen: (pane: string) => pane === 'browser', togglePane }), useSessionStore: () => ({ current }),
     useStylesStore: () => ({ view: vi.fn() }), useRoute: () => ({ query: {} }),
     useShowRequests: vi.fn(), useSlashActions: vi.fn(), useShortcuts: vi.fn()
   })) vi.stubGlobal(name, value)
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1000, 800))
   const wrapper = mount(Index, {
     global: {
+      components: { SessionHeader },
       mocks: { tt: String },
       stubs: {
         UDashboardGroup: { template: '<div><slot /></div>' },
@@ -40,7 +44,8 @@ it('restores the split from the right chevron without replacing the pane', async
         PageHeader: { template: '<header><slot /></header>' },
         UiIconButton: { template: '<button />' },
         UiIcon: true, AppSidebar: true, SessionFrame: true, SessionCreate: true,
-        SessionHeader: true, TranscriptFrame: true, RemoteNotice: true, ComposerFrame: true,
+        SessionTitle: true, ComposerTools: true,
+        UiMenu: { template: '<div><slot name="trigger" /></div>' }, TranscriptFrame: true, RemoteNotice: true, ComposerFrame: true,
         AccountCloud: true, UiSplitHandle: true, PaneLayout: true, PaneHost: true
       }
     }
@@ -53,8 +58,15 @@ it('restores the split from the right chevron without replacing the pane', async
     await nextTick()
     expect(chat.getSize()).toBe(0)
     expect(wrapper.get('#main').attributes()).toHaveProperty('inert')
-    expect(wrapper.text()).toContain('Review')
+    const header = wrapper.get('#panes header')
+    expect(header.get('h1').text()).toBe('Review')
+    expect(header.find('ui-icon-stub[name="chat"]').exists()).toBe(false)
+    expect(wrapper.get('ui-split-handle-stub').classes()).toContain('opacity-0')
+    expect(header.get('button[icon="globe"]').attributes('active')).toBe('true')
+    await header.get('button[icon="terminal"]').trigger('click')
+    expect(togglePane).toHaveBeenCalledWith('terminal')
     await wrapper.get('button[icon="right"]').trigger('click')
+    expect(wrapper.get('ui-split-handle-stub').classes()).not.toContain('opacity-0')
     expect(chat.getSize()).toBeGreaterThanOrEqual(320)
     expect(wrapper.find('button[icon="right"]').exists()).toBe(false)
     expect(wrapper.get('pane-layout-stub').element).toBe(pane)

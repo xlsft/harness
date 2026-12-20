@@ -98,29 +98,37 @@ useSlashActions()
       </SplitterPanel>
 
       <template v-if="session && tree && wide">
-        <UiSplitHandle dir="row" />
+        <UiSplitHandle
+          dir="row"
+          :class="chat?.isCollapsed && 'opacity-0 focus-visible:opacity-100'"
+        />
         <SplitterPanel
           id="panes"
           :order="1"
           :default-size="paneShare"
           :min-size="8"
-          class="flex min-h-0 min-w-0 flex-col"
+          class="@container flex min-h-0 min-w-0 flex-col"
         >
           <PageHeader
             v-if="chat?.isCollapsed"
             bordered
           >
-            <UiIcon name="chat" />
-            <span
-              class="max-w-56 truncate text-sm text-muted"
-              :title="session.meta.title"
-            >{{ session.meta.title || tt('Untitled session') }}</span>
-            <UiIconButton
-              icon="right"
-              :label="tt('Open session')"
-              :size="32"
-              @click="chat.expand()"
-            />
+            <SessionHeader :session="session">
+              <template #title>
+                <h1
+                  class="m-0 min-w-0 truncate px-1 font-display text-sm font-semibold text-strong"
+                  :title="session.meta.title"
+                >
+                  {{ session.meta.title || tt('Untitled session') }}
+                </h1>
+                <UiIconButton
+                  icon="right"
+                  :label="tt('Open session')"
+                  :size="32"
+                  @click="chat?.expand()"
+                />
+              </template>
+            </SessionHeader>
           </PageHeader>
           <div
             ref="paneArea"
