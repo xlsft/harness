@@ -1,0 +1,114 @@
+name: Telegram Bot API
+
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/telegram/Dockerfile']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-bot-api
+  cancel-in-progress: false
+
+jobs:
+  telegram:
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # Hosted runners share Docker Hub rate limits; pull BuildKit and official images through the public mirror.
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
+
+      - name: Compile Telegram Bot API on native hardware
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: scripts/telegram
+          file: scripts/telegram/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          target: telegram-export
+          outputs: type=local,dest=telegram
+          cache-from: type=gha,scope=telegram-${{ matrix.arch }}
+          cache-to: type=gha,scope=telegram-${{ matrix.arch }},mode=min
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: telegram-${{ matrix.arch }}
+          path: telegram/telegram-${{ matrix.arch }}/telegram-bot-api
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: telegram
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: telegram-*
+          path: binaries
+      - name: Read the pinned upstream commit
+        id: source
+        run: |
+          revision=$(sed -n 's/^ARG TELEGRAM_REVISION=//p' scripts/telegram/Dockerfile)
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          for arch in amd64 arm64; do
+            sha256sum "binaries/telegram-$arch/telegram-bot-api"
+          done
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # Hosted runners share Docker Hub rate limits; pull BuildKit and official images through the public mirror.
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
+
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish both native binaries as a single image index
+        id: image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: binaries
+          file: scripts/telegram/package.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ env.IMAGE }}:telegram-bot-api-${{ steps.source.outputs.revision }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.source.outputs.revision }}
+          provenance: mode=max
+          push: true
+      - uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
+      - name: Sign and report the immutable reference
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          cosign sign --yes "$IMAGE@$DIGEST"
+          echo "Telegram Bot API for deploy/Dockerfile — \`$IMAGE@$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"

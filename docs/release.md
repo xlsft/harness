@@ -86,7 +86,8 @@ not by `sort -V`, which orders a suffix after the plain version.
 
 1. `preflight`, which everything else waits for, refuses missing or invalid release notes, a bad tag, a tag not on `main`, a commit whose CI isn't green (it waits
    up to 90 minutes for what's still running), a missing update key, or an image that sets `HARNESS_MIN_CLIENT_VERSION`.
-2. `core`, `client`, `cli`, `ui`, `proto`, `e2e`: the normal checks, as reusable workflows, whatever their path filters say.
+2. After preflight, `core`, `client`, `cli`, `ui`, `proto` and `e2e` repeat the normal checks in parallel with the builds below.
+   Publication requires every check and build to succeed.
 3. `image` (`image.yml`): builds amd64, starts it (`scripts/e2e/image-smoke.sh`), builds both architectures, pushes `X.Y.Z`
    and signs it.
 4. `desktop` (`desktop.yml`) and `client-archives` (Goreleaser, `.goreleaser.yaml`) build for both architectures and keep the
@@ -97,6 +98,14 @@ not by `sort -V`, which orders a suffix after the plain version.
 6. `homebrew`, for the newest stable release only, writes the formula and the cask from the published `checksums.txt`
    (`scripts/release/homebrew.sh`) and pushes them to the tap (`scripts/release/homebrew-publish.sh`). Without the
    `HOMEBREW_TAP_TOKEN` secret it does nothing. It runs after the release is public, so if it fails, re-run it alone.
+
+### Telegram Bot API updates
+
+Update the upstream commit in `scripts/telegram/Dockerfile` when upgrading Telegram Bot API. After merge,
+`telegram.yml` builds the pinned code and its TDLib submodule on native AMD64 and ARM64 runners.
+The workflow publishes the two binaries as a signed image index in GHCR under
+`ghcr.io/xlsft/harness:telegram-bot-api-<upstream-commit>`. Only the dependency tag changes.
+Use the digest printed in the job summary for the server image. A manual run on `main` can recover a failed publication.
 
 ### If it fails
 
