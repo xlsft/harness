@@ -468,7 +468,6 @@ message WatchOperationResponse {
   PreparedHost prepared_host = 4;
 }
 
-
 message BindSessionRequest {
   string session_id = 1;
   string instance_id = 2;
