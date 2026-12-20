@@ -54,7 +54,7 @@ const page = computed(() => ({
 
 <template>
   <UiSettingsSection
-    :title="group === 'llm' ? tt('Models') : tt('Auto mode checks')"
+    :title="group === 'llm' ? tt('Models') : tt('Classifiers')"
     :description="group === 'classifier' ? tt('Choose who reviews commands and edits before Auto mode runs them.') : tt('Connect providers and choose which models handle chats, titles and background work.')"
   >
     <UiNotice

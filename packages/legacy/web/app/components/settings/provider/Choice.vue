@@ -49,7 +49,7 @@ const choice = computed(() => {
   >
     <div class="mb-3">
       <h3 class="text-sm font-semibold text-strong">
-        {{ provider.group === 'classifier' ? tt('Auto mode checks') : tt('Web search') }}
+        {{ provider.group === 'classifier' ? tt('Classifiers') : tt('Web search') }}
       </h3>
       <p class="set-desc mt-1">
         {{ provider.group === 'classifier' ? tt('Choose whose commands this provider reviews.') : tt('Your own search preference takes priority over the server default.') }}

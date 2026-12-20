@@ -42,7 +42,7 @@ export function createSettings() {
       keywords: 'permission modes ask auto plan bypass new sessions worktree defaults compact idle compaction context'
     },
     {
-      key: 'classifiers', label: tt('Auto mode checks'), icon: 'filter', group: 'agent',
+      key: 'classifiers', label: tt('Classifiers'), icon: 'filter', group: 'agent',
       keywords: 'auto mode checks classifier decision model rules safe tool call'
     },
     {
