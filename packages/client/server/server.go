@@ -907,6 +907,12 @@ func (s *Server) SendUserMessage(ctx context.Context, req *connect.Request[agent
 	if err := ls.readOnly(); err != nil {
 		return nil, err
 	}
+	if req.Msg.GetReactionTurn() != 0 || req.Msg.GetReactionEmoji() != "" || req.Msg.GetReactionName() != "" {
+		if err := ls.react(req.Msg); err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(&agentv1.SendUserMessageResponse{}), nil
+	}
 	ls.userSpoke()
 	s.noteMessageOrigin(ctx, ls.sess.ID, req.Peer().Addr)
 	ls.drivenByRelay.Store(isRelayOrigin(ctx))

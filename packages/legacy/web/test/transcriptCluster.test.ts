@@ -45,6 +45,7 @@ beforeEach(() => {
     isSessionMissing: () => true,
     refreshList: vi.fn(async () => {}),
     send: vi.fn(),
+    react: vi.fn(),
     rewind: vi.fn(),
     fork: vi.fn(),
     removeQueued: vi.fn(),
@@ -250,13 +251,17 @@ describe('turn commands', () => {
     button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
     expect(store.send).not.toHaveBeenCalled()
     await first.trigger('dblclick', { button: 0 })
-    expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', 'User reacted to answer t1 with 🎉 (party popper).')
+    expect(store.react).toHaveBeenCalledExactlyOnceWith('s1', 't1', '🎉')
     page.findAllComponents({ name: 'TranscriptSessionEvent' })[1]!.vm.$emit('react', '🔥')
-    expect(store.send).toHaveBeenLastCalledWith('s1', 'User reacted to answer t2 with 🔥 (fire).')
+    expect(store.react).toHaveBeenLastCalledWith('s1', 't2', '🔥')
+    turn.reaction = '🎉'
+    await first.trigger('dblclick', { button: 0 })
+    expect(store.react).toHaveBeenCalledTimes(2)
     session.meta.remote = true
     await page.setProps({ session: { ...session } })
     await first.trigger('dblclick', { button: 0 })
-    expect(store.send).toHaveBeenCalledTimes(2)
+    expect(store.react).toHaveBeenCalledTimes(2)
+    expect(store.send).not.toHaveBeenCalled()
     expect(preference.current.value).toBe('🎉')
     preference.select('👍')
   })

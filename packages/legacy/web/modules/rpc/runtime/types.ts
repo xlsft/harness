@@ -258,6 +258,7 @@ export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>,
   // Replays events after `afterSeq`, then streams live ones. Returns an unsubscribe function.
   subscribe(sessionId: string, afterSeq: number, handlers: SubscribeHandlers): () => void
 
+  sendReaction(sessionId: string, uuid: string, reactionTurn: bigint, reactionEmoji: string, reactionName: string): Promise<void>
   sendUserMessage(sessionId: string, uuid: string, text: string, delivery: SendUserMessageRequest_Delivery, attachments?: OutgoingAttachment[]): Promise<void>
   // Takes back a message still in the client's queue; false when it was already injected into the turn.
   removeQueuedMessage(sessionId: string, uuid: string): Promise<boolean>

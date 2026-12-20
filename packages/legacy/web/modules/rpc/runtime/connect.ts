@@ -239,6 +239,10 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     return () => abort.abort()
   }
 
+  async sendReaction(sessionId: string, uuid: string, reactionTurn: bigint, reactionEmoji: string, reactionName: string) {
+    await this.client.sendUserMessage({ sessionId, uuid, reactionTurn, reactionEmoji, reactionName })
+  }
+
   async sendUserMessage(sessionId: string, uuid: string, text: string, delivery: SendUserMessageRequest_Delivery, attachments?: OutgoingAttachment[]) {
     await this.client.sendUserMessage({ sessionId, uuid, content: messageContent(text, attachments), delivery })
   }

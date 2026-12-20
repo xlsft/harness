@@ -1,3 +1,4 @@
+import { CHAT_REACTIONS } from '../../../../../shared/reactions'
 import { SendUserMessageRequest_Delivery as Delivery, type SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
 import type { SessionTransport } from '~~/modules/rpc/runtime/types'
 import { attachmentFiles, blockAttachments, messageContent, type OutgoingAttachment } from './attachments'
@@ -18,7 +19,7 @@ export function createOutboxState() {
 
 type Owner = ReturnType<typeof createOutboxState> & {
   sessions: Record<string, SessionState>
-  transport: Pick<SessionTransport, 'sendUserMessage' | 'removeQueuedMessage'> | null
+  transport: Pick<SessionTransport, 'sendReaction' | 'sendUserMessage' | 'removeQueuedMessage'> | null
   subscribe(id: string): void
 }
 
@@ -73,6 +74,13 @@ const queue = {
 export function defineOutboxActions(newUuid: () => string) {
   return {
     ...queue,
+
+    async react(id: string, turn: string, emoji: string) {
+      if (!this.transport) throw new Error('not connected')
+      if (!/^turn[1-9]\d*$/.test(turn) || !Object.hasOwn(CHAT_REACTIONS, emoji)) return
+      this.subscribe(id)
+      await this.transport.sendReaction(id, newUuid(), BigInt(turn.slice(4)), emoji, CHAT_REACTIONS[emoji as keyof typeof CHAT_REACTIONS])
+    },
 
     async send(id: string, text: string, attachments?: OutgoingAttachment[], uuid?: string) {
       const body = text.trim()

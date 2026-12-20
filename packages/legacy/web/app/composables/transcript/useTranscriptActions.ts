@@ -1,4 +1,3 @@
-import { describeReaction } from '../../../../../shared/reactions'
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { errorText } from '~/lib/error'
@@ -59,10 +58,18 @@ export function useTranscriptActions(session: () => SessionState) {
     }
   }
 
+  const pending = new Set<string>()
   const turns = {
-    react(turnId: string, emoji: string) {
-      const text = describeReaction(emoji, turnId)
-      if (text) return run(tt('Could not send reaction'), () => store.send(id.value, text))
+    async react(turnId: string, emoji: string) {
+      const turn = session().items.find(item => item.kind === 'turn' && item.id === turnId)
+      const key = id.value + ':' + turnId
+      if (turn?.kind !== 'turn' || turn.reaction || pending.has(key)) return
+      pending.add(key)
+      try {
+        await run(tt('Could not send reaction'), () => store.react(id.value, turnId, emoji))
+      } finally {
+        pending.delete(key)
+      }
     },
     copy(turnId: string) {
       return messages.copy(resolveTurn(session().items, turnId).answer)

@@ -1531,6 +1531,10 @@ message SendUserMessageRequest {
   string uuid = 2;
   repeated harness.llm.v1.ContentBlock content = 3;
   Delivery delivery = 4;
+  // Feedback on a completed turn. No user content, queue entry or new turn.
+  int64 reaction_turn = 5;
+  string reaction_emoji = 6;
+  string reaction_name = 7;
 }
 
 message SendUserMessageResponse {}

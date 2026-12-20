@@ -224,6 +224,7 @@ const usageLine = computed(() => {
     <AccountReaction
       v-if="!readOnly"
       variant="message"
+      :selected="turn.reaction"
       @react="emit('react', $event)"
     />
     <span class="flex-1" />

@@ -2,14 +2,21 @@
 import { CHAT_REACTIONS } from '../../../../../shared/reactions'
 import { useReaction } from '~/composables/account/useReaction'
 
-defineProps<{ variant: 'settings' | 'message' }>()
+defineProps<{ variant: 'settings' | 'message', selected?: string }>()
 const emit = defineEmits<{ react: [emoji: string] }>()
 const { current, select } = useReaction()
 const state = ref<{ open?: boolean }>({})
 </script>
 
 <template>
+  <span
+    v-if="selected"
+    role="img"
+    :aria-label="selected"
+    class="flex size-7 shrink-0 items-center justify-center bg-raised text-sm"
+  >{{ selected === '❤' ? '❤️' : selected }}</span>
   <UPopover
+    v-else
     v-model:open="state.open"
     :content="{ side: 'top', align: variant === 'settings' ? 'end' : 'start', sideOffset: 4 }"
   >

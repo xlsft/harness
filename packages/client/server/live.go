@@ -39,6 +39,7 @@ type planAnswer struct {
 }
 
 type liveSession struct {
+	reactions map[int64]string
 	// answeredEdits are the files whose next edit a person answered for (ide.go).
 	answeredEdits map[string]bool
 

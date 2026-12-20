@@ -696,6 +696,14 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'notice': {
       const n = e.value
+      if (n.kind === 'reaction') {
+        const data = parseJson(n.text)
+        if (typeof data?.turn === 'string' && typeof data.emoji === 'string') {
+          const turn = transcriptItems.find(s, 'turn', data.turn)
+          if (turn) turn.reaction ??= data.emoji
+        }
+        break
+      }
       if (n.kind === 'subagent_progress') {
         applySubagentProgress(s, n.text)
         break

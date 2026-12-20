@@ -7561,9 +7561,13 @@ type SendUserMessageRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	// Client-generated id used for deduplication.
-	Uuid          string                          `protobuf:"bytes,2,opt,name=uuid,proto3" json:"uuid,omitempty"`
-	Content       []*v1.ContentBlock              `protobuf:"bytes,3,rep,name=content,proto3" json:"content,omitempty"`
-	Delivery      SendUserMessageRequest_Delivery `protobuf:"varint,4,opt,name=delivery,proto3,enum=harness.agent.v1.SendUserMessageRequest_Delivery" json:"delivery,omitempty"`
+	Uuid     string                          `protobuf:"bytes,2,opt,name=uuid,proto3" json:"uuid,omitempty"`
+	Content  []*v1.ContentBlock              `protobuf:"bytes,3,rep,name=content,proto3" json:"content,omitempty"`
+	Delivery SendUserMessageRequest_Delivery `protobuf:"varint,4,opt,name=delivery,proto3,enum=harness.agent.v1.SendUserMessageRequest_Delivery" json:"delivery,omitempty"`
+	// Feedback on a completed turn. No user content, queue entry or new turn.
+	ReactionTurn  int64  `protobuf:"varint,5,opt,name=reaction_turn,json=reactionTurn,proto3" json:"reaction_turn,omitempty"`
+	ReactionEmoji string `protobuf:"bytes,6,opt,name=reaction_emoji,json=reactionEmoji,proto3" json:"reaction_emoji,omitempty"`
+	ReactionName  string `protobuf:"bytes,7,opt,name=reaction_name,json=reactionName,proto3" json:"reaction_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7624,6 +7628,27 @@ func (x *SendUserMessageRequest) GetDelivery() SendUserMessageRequest_Delivery {
 		return x.Delivery
 	}
 	return SendUserMessageRequest_DELIVERY_UNSPECIFIED
+}
+
+func (x *SendUserMessageRequest) GetReactionTurn() int64 {
+	if x != nil {
+		return x.ReactionTurn
+	}
+	return 0
+}
+
+func (x *SendUserMessageRequest) GetReactionEmoji() string {
+	if x != nil {
+		return x.ReactionEmoji
+	}
+	return ""
+}
+
+func (x *SendUserMessageRequest) GetReactionName() string {
+	if x != nil {
+		return x.ReactionName
+	}
+	return ""
 }
 
 type SendUserMessageResponse struct {
@@ -13046,13 +13071,16 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"LEVEL_INFO\x10\x01\x12\x11\n" +
 	"\rLEVEL_WARNING\x10\x02\x12\x0f\n" +
-	"\vLEVEL_ERROR\x10\x03\"\x9e\x02\n" +
+	"\vLEVEL_ERROR\x10\x03\"\x8f\x03\n" +
 	"\x16SendUserMessageRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x12\n" +
 	"\x04uuid\x18\x02 \x01(\tR\x04uuid\x126\n" +
 	"\acontent\x18\x03 \x03(\v2\x1c.harness.llm.v1.ContentBlockR\acontent\x12M\n" +
-	"\bdelivery\x18\x04 \x01(\x0e21.harness.agent.v1.SendUserMessageRequest.DeliveryR\bdelivery\"J\n" +
+	"\bdelivery\x18\x04 \x01(\x0e21.harness.agent.v1.SendUserMessageRequest.DeliveryR\bdelivery\x12#\n" +
+	"\rreaction_turn\x18\x05 \x01(\x03R\freactionTurn\x12%\n" +
+	"\x0ereaction_emoji\x18\x06 \x01(\tR\rreactionEmoji\x12#\n" +
+	"\rreaction_name\x18\a \x01(\tR\freactionName\"J\n" +
 	"\bDelivery\x12\x18\n" +
 	"\x14DELIVERY_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eDELIVERY_QUEUE\x10\x01\x12\x10\n" +

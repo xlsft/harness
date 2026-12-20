@@ -436,6 +436,7 @@ export interface CompactItem {
 }
 
 export interface TurnItem {
+  reaction?: string
   kind: 'turn'
   id: string
   result: 'success' | 'interrupted' | 'max_turns' | 'error'
