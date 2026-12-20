@@ -57,6 +57,7 @@ export function compareVersions(a: string, b: string): number {
  * for what needs no client on the user's machine. Everything else, the gateway above all, takes access tokens only.
  */
 const COOKIE_SERVICES = new Set([
+  "harness.apps.v1.ChatAppService",
   "harness.auth.v1.AdminService",
   "harness.auth.v1.AuditService",
   "harness.auth.v1.DecisionLogService",

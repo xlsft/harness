@@ -35,6 +35,7 @@ import { registerRoleService, roleFields } from "./roles.ts";
 import { registerEnterpriseServices } from "./enterprise.ts";
 import { registerDecisionService } from "./decision.ts";
 import { registerMcpService } from "./mcp.ts";
+import { registerChatApps } from "./apps.ts";
 import { registerProviderService } from "./providers.ts";
 import { registerHostServices } from "./hosts.ts";
 import { registerInboxService } from "./inbox.ts";
@@ -251,6 +252,7 @@ export function registerServices(router: ConnectRouter): ConnectRouter {
     }),
   });
 
+  registerChatApps(router);
   registerProviderService(router);
   registerObjectsService(router);
   registerLibraryServices(router);

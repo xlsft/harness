@@ -46,6 +46,9 @@ const HOSTS = "harness.relay.v1.HostsService";
 const HOST_AGENT = "harness.relay.v1.HostAgentService";
 
 export const AUDITED: Record<string, Audited> = {
+  "harness.apps.v1.ChatAppService/ConnectTelegram": { action: "chat.connect" },
+  "harness.apps.v1.ChatAppService/UpdateTelegram": { action: "chat.update", target: "id" },
+  "harness.apps.v1.ChatAppService/DisconnectApp": { action: "chat.disconnect", target: "id" },
   [`${HOSTS}/CreateAgentHost`]: { action: "host.create", targetType: "host", target: "name", details: ["scope", "groupId", "maxSessions", "maxSessionsPerUser", "allowedRepositories"] },
   [`${HOSTS}/UpdateAgentHost`]: { action: "host.update", targetType: "host", target: "id", details: ["name", "draining", "maxSessions", "maxSessionsPerUser", "groupId", "allowedRepositories"] },
   [`${HOSTS}/DeleteAgentHost`]: { action: "host.delete", targetType: "host", target: "id" },

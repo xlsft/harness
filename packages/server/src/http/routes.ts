@@ -9,6 +9,9 @@ export interface RouteDef {
 }
 
 export const routes: RouteDef[] = [
+  { route: "/harness.apps.v1.ChatAppService/**", handler: "./src/http/routes/rpc.ts" },
+  { route: "/telegram/:code", method: "get", handler: "./src/http/routes/telegram.ts" },
+  { route: "/api/apps/telegram/:id", method: "post", handler: "./src/http/routes/telegram.ts" },
   { route: "/.well-known/oauth-cimd", method: "get", handler: "./src/http/routes/oauth-cimd.ts" },
   { route: "/api/health", method: "get", handler: "./src/http/routes/health.ts" },
 

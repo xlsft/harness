@@ -2,6 +2,7 @@
  * In-process test server: the same route table as Nitro (src/http/routes.ts) mounted on an
  * H3 app and served on an ephemeral port, plus Connect clients for the RPC services.
  */
+import { ChatAppService } from "../../src/gen/harness/apps/v1/apps_pb.ts";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -48,6 +49,7 @@ export interface TestServer {
   auth: Client<typeof DeviceAuthService>;
   admin: Client<typeof AdminService>;
   gateway: Client<typeof GatewayService>;
+  apps: Client<typeof ChatAppService>;
   providers: Client<typeof ProviderService>;
   usage: Client<typeof UsageService>;
   prompts: Client<typeof PromptService>;
@@ -79,6 +81,7 @@ export interface TestServer {
     auth: Client<typeof DeviceAuthService>;
     admin: Client<typeof AdminService>;
     gateway: Client<typeof GatewayService>;
+    apps: Client<typeof ChatAppService>;
     providers: Client<typeof ProviderService>;
     usage: Client<typeof UsageService>;
     prompts: Client<typeof PromptService>;
@@ -162,6 +165,7 @@ export async function startTestServer(env: Record<string, string> = {}): Promise
       auth: createClient(DeviceAuthService, transport),
       admin: createClient(AdminService, transport),
       gateway: createClient(GatewayService, transport),
+      apps: createClient(ChatAppService, transport),
       providers: createClient(ProviderService, transport),
       usage: createClient(UsageService, transport),
       prompts: createClient(PromptService, transport),

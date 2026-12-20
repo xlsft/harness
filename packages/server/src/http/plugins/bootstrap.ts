@@ -1,4 +1,5 @@
 import { definePlugin } from "nitro";
+import { connections } from "../../apps/connections.ts";
 import { bootstrap } from "../../bootstrap.ts";
 import { closeDb } from "../../db/index.ts";
 import { startH2cServer } from "../../rpc/h2c.ts";
@@ -14,6 +15,7 @@ export default definePlugin(async (nitroApp) => {
   // Graceful shutdown (SIGTERM/SIGINT): end the pg pool, or close PGlite so its data dir is left clean.
   startTelemetry();
   nitroApp.hooks.hook("close", async () => {
+    await connections.stop();
     await flushForwarders().catch(() => {});
     await stopTelemetry().catch(() => {});
     await closeDb();
@@ -26,6 +28,7 @@ export default definePlugin(async (nitroApp) => {
   startObjectSweep(migrateAvatars);
   startModelPriceRefresh();
   startBoardSync();
+  await connections.start();
   // Events written while a SIEM was unreachable or the server was down go out now; old ones past the retention go.
   kickForwarders();
   void purgeAudit().catch(() => {});
