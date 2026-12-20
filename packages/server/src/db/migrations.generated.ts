@@ -502,5 +502,12 @@ export const migrations: { id: string; statements: string[] }[] = [
       "ALTER TABLE \"user\" ADD COLUMN \"locale\" text DEFAULT 'en' NOT NULL;",
       "ALTER TABLE \"chat_receipt\" ADD CONSTRAINT \"chat_receipt_app_id_chat_app_id_fk\" FOREIGN KEY (\"app_id\") REFERENCES \"public\".\"chat_app\"(\"id\") ON DELETE cascade ON UPDATE no action;"
     ]
+  },
+  {
+    "id": "0034_chat_instances",
+    "statements": [
+      "ALTER TABLE \"chat_app\" ADD COLUMN \"directory_group_ids\" text[] DEFAULT '{}'::text[] NOT NULL;",
+      "ALTER TABLE \"chat_app\" ADD COLUMN \"local_credentials\" text;"
+    ]
   }
 ];

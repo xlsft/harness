@@ -362,6 +362,8 @@ export const chatApp = pgTable("chat_app", {
   cloud: boolean("cloud").notNull(),
   userIds: text("user_ids").array().notNull(),
   groupIds: text("group_ids").array().notNull().default(sql`'{}'::text[]`),
+  directoryGroupIds: text("directory_group_ids").array().notNull().default(sql`'{}'::text[]`),
+  localCredentials: text("local_credentials"),
   parentId: text("parent_id"),
   owner: text("owner"),
   offset: int8("offset").notNull().default(0),

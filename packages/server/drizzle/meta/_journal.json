@@ -239,6 +239,13 @@
       "when": 1797765789411,
       "tag": "0033_chat_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797770033373,
+      "tag": "0034_chat_instances",
+      "breakpoints": true
     }
   ]
 }
