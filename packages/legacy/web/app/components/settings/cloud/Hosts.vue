@@ -158,6 +158,7 @@ const methods = {
     draft.value = create(UpdateHostRequestSchema, {
       requestId: crypto.randomUUID(),
       hostId: host.id,
+      name: host.name,
       enable: host.enabled,
       revision: host.revision,
       limits: clone(ResourcesSchema, host.limits)
@@ -176,7 +177,7 @@ const methods = {
   },
   async save() {
     const request = draft.value
-    if (busy.value || !request?.limits || !selected.value?.online || selected.value.revision !== request.revision) return
+    if (busy.value || !request?.limits || !canSave.value || !selected.value) return
     state.value.error = undefined
     state.value.pending = true
     try {
@@ -197,7 +198,13 @@ const methods = {
         })
         state.value.review = undefined
       } else {
-        await cloud.updateHost(clone(UpdateHostRequestSchema, request))
+        const update = clone(UpdateHostRequestSchema, request)
+        update.name = renamed.value ? request.name?.trim() : undefined
+        if (!selected.value.online) {
+          update.limits = undefined
+          update.enable = false
+        }
+        await cloud.updateHost(update)
       }
       draft.value = undefined
     } catch (cause) {
@@ -228,8 +235,14 @@ const action = computed<string>(() => {
   return tt('Check host')
 })
 const selected = computed<Host | undefined>(() => cloud.hosts.find(host => host.id === draft.value?.hostId))
+const renamed = computed(() => draft.value?.name?.trim() !== selected.value?.name)
+const canSave = computed(() => !!selected.value && !!draft.value?.name?.trim()
+  && selected.value.revision === draft.value.revision
+  && (selected.value.online || renamed.value)
+  && !(renamed.value && selected.value.enabled && !draft.value.enable))
 const editError = computed<string | undefined>(() => {
   if (selected.value?.revision !== draft.value?.revision) return tt('Settings changed. Reload and try again.')
+  if (renamed.value && selected.value?.enabled && !draft.value?.enable) return tt('Save the new name before disabling this host.')
   return state.value.error
 })
 
@@ -241,7 +254,7 @@ watch(() => registration.value?.limits, () => {
   if (registration.value) registration.value.requestId = crypto.randomUUID()
 }, { deep: true })
 
-watch(() => [draft.value?.enable, draft.value?.limits], () => {
+watch(() => [draft.value?.name, draft.value?.enable, draft.value?.limits], () => {
   if (draft.value) draft.value.requestId = crypto.randomUUID()
 }, { deep: true })
 </script>
@@ -508,6 +521,20 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
       >
         {{ tt('Offline') }}
       </p>
+      <UiSettingsRow
+        :for="`${formId}-edit-name`"
+        :label="tt('Host name')"
+        :description="tt('This name appears in the host list.')"
+      >
+        <UiInput
+          :id="`${formId}-edit-name`"
+          v-model="draft.name"
+          :disabled="busy"
+          :maxlength="128"
+          class="w-full shrink-0 sm:w-48"
+          size="regular"
+        />
+      </UiSettingsRow>
       <UiSettingsToggle
         v-if="selected.online"
         v-model="draft.enable"
@@ -548,9 +575,8 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
         {{ tt('Cancel') }}
       </UiButton>
       <UiButton
-        v-if="selected.online && selected.hardware"
+        :disabled="busy || !canSave"
         size="md"
-        :disabled="busy || selected.revision !== draft.revision"
         variant="primary"
         @click="methods.save"
       >

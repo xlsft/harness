@@ -7,7 +7,7 @@ function limits(vcpu: number, ramGib: number, diskGib: number) {
 
 function host(id: string, vcpu = 8, ramGib = 16, diskGib = 128) {
   return {
-    id, name: id, enabled: true, online: true, engineId: "gvisor", revision: "1",
+    id, name: id, customName: false, enabled: true, online: true, engineId: "gvisor", revision: "1",
     hardwareVcpu: vcpu, hardwareRamGib: ramGib, hardwareDiskGib: diskGib, vcpu, ramGib, diskGib,
   };
 }

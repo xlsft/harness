@@ -83,12 +83,20 @@ export async function submit(actorId: string, input: Mutation) {
       if (!host) throw new ApiError("not_found", "Host not found");
       if (capacity.participants.has(host.id)) throw new ApiError("conflict", "Host transfer in progress");
       if (host.revision !== r.revision) throw new ApiError("conflict", "Host has changed");
+      const name = r.name?.trim() ?? host.name;
+      if (r.name !== undefined) {
+        if (!name || name.length > 128 || /\p{Cc}/u.test(name)) throw new ApiError("invalid_request", "Invalid host name");
+        if (fleet.some(h => h.id !== host.id && h.name.toLowerCase() === name.toLowerCase())) {
+          throw new ApiError("conflict", "Host name already in use");
+        }
+      }
       const { vcpu, ramGib, diskGib } = r.limits ?? host;
-      if (vcpu < 1 || ramGib < 1 || diskGib < 1 || vcpu > host.hardwareVcpu || ramGib > host.hardwareRamGib || diskGib > host.hardwareDiskGib) {
+      if ((r.limits || r.enable || r.name === undefined) && (vcpu < 1 || ramGib < 1 || diskGib < 1 || vcpu > host.hardwareVcpu || ramGib > host.hardwareRamGib || diskGib > host.hardwareDiskGib)) {
         throw new ApiError("invalid_request", "Limits exceed host capacity");
       }
       hostId = host.id;
-      await tx.update(hosts).set({ revision, vcpu, ramGib, diskGib, enabled: r.enable || host.enabled }).where(eq(hosts.id, host.id));
+      await tx.update(hosts).set({ revision, name, customName: host.customName || name !== host.name,
+        vcpu, ramGib, diskGib, enabled: r.enable || host.enabled }).where(eq(hosts.id, host.id));
     } else if (input.kind === "create") {
       const r = input.request;
       const name = resolveName(r.name, [...rows, ...pending]);

@@ -2829,7 +2829,9 @@ type UpdateHostRequest struct {
 	// Omitted limits stay unchanged.
 	Limits *Resources `protobuf:"bytes,4,opt,name=limits,proto3" json:"limits,omitempty"`
 	// True enables placement. False leaves the current state unchanged.
-	Enable        bool `protobuf:"varint,5,opt,name=enable,proto3" json:"enable,omitempty"`
+	Enable bool `protobuf:"varint,5,opt,name=enable,proto3" json:"enable,omitempty"`
+	// Omit to keep the current display name.
+	Name          *string `protobuf:"bytes,6,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2897,6 +2899,13 @@ func (x *UpdateHostRequest) GetEnable() bool {
 		return x.Enable
 	}
 	return false
+}
+
+func (x *UpdateHostRequest) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
 }
 
 type UpdateHostResponse struct {
@@ -3913,14 +3922,16 @@ const file_harness_cloud_v1_cloud_proto_rawDesc = "" +
 	"\b_enabled\"M\n" +
 	"\x0fAddHostResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x17\n" +
-	"\ahost_id\x18\x02 \x01(\tR\x06hostId\"\xb4\x01\n" +
+	"\ahost_id\x18\x02 \x01(\tR\x06hostId\"\xd6\x01\n" +
 	"\x11UpdateHostRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x17\n" +
 	"\ahost_id\x18\x02 \x01(\tR\x06hostId\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\tR\brevision\x123\n" +
 	"\x06limits\x18\x04 \x01(\v2\x1b.harness.cloud.v1.ResourcesR\x06limits\x12\x16\n" +
-	"\x06enable\x18\x05 \x01(\bR\x06enable\"7\n" +
+	"\x06enable\x18\x05 \x01(\bR\x06enable\x12\x17\n" +
+	"\x04name\x18\x06 \x01(\tH\x00R\x04name\x88\x01\x01B\a\n" +
+	"\x05_name\"7\n" +
 	"\x12UpdateHostResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\"\x82\x01\n" +
 	"\x16PlanDisableHostRequest\x12\x17\n" +
@@ -4194,6 +4205,7 @@ func file_harness_cloud_v1_cloud_proto_init() {
 	file_harness_cloud_v1_cloud_proto_msgTypes[30].OneofWrappers = []any{}
 	file_harness_cloud_v1_cloud_proto_msgTypes[32].OneofWrappers = []any{}
 	file_harness_cloud_v1_cloud_proto_msgTypes[37].OneofWrappers = []any{}
+	file_harness_cloud_v1_cloud_proto_msgTypes[39].OneofWrappers = []any{}
 	file_harness_cloud_v1_cloud_proto_msgTypes[42].OneofWrappers = []any{}
 	file_harness_cloud_v1_cloud_proto_msgTypes[45].OneofWrappers = []any{
 		(*ConfirmPlanRequest_EraseAndReinstallPlanId)(nil),

@@ -1,4 +1,4 @@
-import { limitsFor } from "../src/cloud/mutations.ts";
+import { limitsFor, submit } from "../src/cloud/mutations.ts";
 import { clientForHost } from "../src/cloud/host.ts";
 import { reconcileTransfers } from "../src/cloud/transfers.ts";
 import { create } from "@bufbuild/protobuf";
@@ -10,7 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { confirmPlan, planDisableHost, planReinstall } from "../src/cloud/plans.ts";
 import { closeDb, ensureDb, getDb, schema } from "../src/db/index.ts";
 import { resetConfig } from "../src/env.ts";
-import { ConfirmPlanRequestSchema, GetInstanceLimitsRequestSchema, PlanDisableHostRequestSchema, PlanReinstallRequestSchema } from "../src/gen/harness/cloud/v1/cloud_pb.ts";
+import { UpdateHostRequestSchema, ConfirmPlanRequestSchema, GetInstanceLimitsRequestSchema, PlanDisableHostRequestSchema, PlanReinstallRequestSchema } from "../src/gen/harness/cloud/v1/cloud_pb.ts";
 
 vi.mock(import("../src/cloud/host.ts"), async original => ({
   ...await original(), clientForHost: vi.fn(), transferAddress: async () => "public",
@@ -240,4 +240,16 @@ describe("evacuation worker", () => {
     expect(source.delete).toHaveBeenCalledTimes(2);
     expect(await getDb().select().from(operations)).toMatchObject([{ state: "succeeded" }]);
   });
+});
+
+it.each(["local", "other"])("renames %s without changing placement or accepting conflicting names", async hostId => {
+  const rename = (name: string) => submit("alice", { kind: "host", request: create(UpdateHostRequestSchema, {
+    hostId, name, requestId: name.trim() || "empty", revision: "r1",
+  }) });
+  await expect(rename("   ")).rejects.toThrow("Invalid host name");
+  await expect(rename(hostId === "local" ? "OTHER" : "LOCAL")).rejects.toThrow("already in use");
+  await rename("  Runner  ");
+  const [updated] = await getDb().select().from(hosts).where(eq(hosts.id, hostId));
+  expect(updated).toMatchObject({ name: "Runner", customName: true, enabled: true, vcpu: 4 });
+  await expect(rename("Stale")).rejects.toThrow("Host has changed");
 });

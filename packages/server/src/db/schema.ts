@@ -1952,6 +1952,7 @@ export const scimIdentity = pgTable(
 export const cloudHost = pgTable("cloud_host", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
+  customName: boolean("custom_name").notNull().default(false),
   engineId: text("engine_id").notNull(),
   revision: text("revision").notNull(),
   enabled: boolean("enabled").notNull(),

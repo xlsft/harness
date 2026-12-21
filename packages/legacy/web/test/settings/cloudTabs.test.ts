@@ -267,3 +267,21 @@ it.each([true, false])('requires a fresh SSH check and the exact host name befor
   expect(page.find('[role=dialog]').exists()).toBe(false)
   page.unmount()
 })
+
+it.each([true, false])('renames a host without changing offline resources (local %s)', async (local) => {
+  const settings = createHostSettings()
+  const host = settings.hosts[0]!
+  host.thisServer = local
+  host.id = local ? 'local' : 'edge'
+  host.online = false
+  const page = mountHosts(settings)
+  await page.get('[aria-haspopup=dialog]').trigger('click')
+  await page.get('input').setValue('  Runner  ')
+  await page.findAll('button').find(item => item.text() === 'Save changes')!.trigger('click')
+  expect(settings.updateHost).toHaveBeenCalledWith(expect.objectContaining({
+    hostId: host.id, revision: host.revision, name: 'Runner', enable: false
+  }))
+  expect(settings.updateHost.mock.calls[0]![0].limits).toBeUndefined()
+  expect(host.name).toBe('Atlas')
+  page.unmount()
+})
