@@ -1,10 +1,19 @@
 <script setup lang="ts">
+import { watch } from 'vue'
+import { useCloudStore } from '~/stores/cloud.store'
+import { useSessionStore } from '~/stores/session.store'
 import type { Instance } from '~/gen/harness/cloud/v1/cloud_pb'
 import { cloudHostId, cloudInstanceId, type ActiveSshHost } from '~/lib/ssh'
 import type { SshHost } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { useSessionDraft } from '~/composables/session/useSessionDraft'
 
 const ssh = useSshStore()
+const cloud = useCloudStore()
+const session = useSessionStore()
+watch(() => session.connectionVersion, (_, __, cleanup) => {
+  void ssh.refreshEnvironments()
+  cleanup(cloud.preloadEnvironments())
+}, { immediate: true })
 const instance = computed(() => cloudInstanceId(ssh.host?.hostId) ? ssh.host : undefined)
 const menu = ref<'' | 'env' | 'env-centre' | 'folder'>('')
 const { folder, options, prompt, launch, forkOf, canUseWorktree, choose, browse, start, startInPlace } = useSessionDraft(closeMenu)

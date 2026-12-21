@@ -85,6 +85,7 @@ export const useCloudStore = defineStore('cloud', () => {
   const state = ref<{ error?: string, metricsError?: string, busy?: boolean, connected?: boolean }>({})
   const catalog = shallowRef<GetCatalogResponse>()
   const operations = ref<Operation[]>([])
+  const environments = shallowRef<Instance[]>()
   const instances = shallowRef<Instance[]>([])
   const hosts = shallowRef<Host[]>([])
   const users = shallowRef<AccessTarget[]>([])
@@ -92,6 +93,7 @@ export const useCloudStore = defineStore('cloud', () => {
   const samples = shallowRef<Usage[]>([])
   const canManageHosts = computed<boolean>(() => access.can('cloud.hosts.manage'))
   const canCreate = computed<boolean>(() => access.can('cloud.instances.create'))
+  let preload: AbortController | undefined
   let scope: AbortController | undefined
   let metrics: AbortController | undefined
   let directory: Promise<void> | undefined
@@ -142,7 +144,7 @@ export const useCloudStore = defineStore('cloud', () => {
         async function readInstances() {
           for await (const batch of api().watchInstances({}, options)) {
             if (controller.signal.aborted) return
-            instances.value = batch.instances
+            environments.value = instances.value = batch.instances
             receivedInstances = true
             ready()
           }
@@ -168,6 +170,7 @@ export const useCloudStore = defineStore('cloud', () => {
         stop()
         state.value.connected = undefined
         state.value.error = message(cause)
+        if (!retryable(cause)) environments.value = undefined
         instances.value = []
         hosts.value = []
         users.value = []
@@ -275,7 +278,26 @@ export const useCloudStore = defineStore('cloud', () => {
     }
   }
 
+  async function preview(signal: AbortSignal) {
+    try {
+      for await (const batch of api().watchInstances({}, { signal })) {
+        if (!signal.aborted) environments.value = batch.instances
+        return
+      }
+    } catch (cause) {
+      // The menu opens its own live stream and reports failures there.
+      if (!signal.aborted && !retryable(cause)) environments.value = undefined
+    }
+  }
+
   const methods = {
+    preloadEnvironments() {
+      preload?.abort()
+      if (scope || !session.transport) return () => {}
+      const controller = preload = new AbortController()
+      void preview(controller.signal).finally(() => controller.abort())
+      return () => controller.abort()
+    },
     message,
     engineName: (id: string) => catalog.value?.engines.find(item => item.id === id)?.name ?? id,
     imageName: (id: string) => catalog.value?.images.find(item => item.id === id)?.name ?? id,
@@ -292,6 +314,7 @@ export const useCloudStore = defineStore('cloud', () => {
         state.value.error = tt('Not connected')
         return
       }
+      preload?.abort()
       scope = new AbortController()
       void follow(scope.signal)
       for (const item of operations.value) {
@@ -369,12 +392,14 @@ export const useCloudStore = defineStore('cloud', () => {
   }
 
   watch(() => session.connectionVersion, () => {
+    preload?.abort()
+    environments.value = undefined
     operations.value = []
     methods.retry()
   }, { flush: 'sync' })
 
   return {
-    operations, dismiss, catalog, instances, hosts, users, groups, samples, canManageHosts, canCreate,
+    environments, operations, dismiss, catalog, instances, hosts, users, groups, samples, canManageHosts, canCreate,
     connected: computed(() => !!state.value.connected),
     busy: computed(() => !!state.value.busy),
     error: computed(() => state.value.error),

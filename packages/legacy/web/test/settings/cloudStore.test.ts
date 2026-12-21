@@ -93,3 +93,21 @@ it('releases the dialog after admission, resumes pending work and reports setup 
     cloud.$dispose()
   }
 })
+
+it('preloads a snapshot, keeps it across menu closes and invalidates it on server changes', async () => {
+  setActivePinia(createPinia())
+  const session = useSessionStore()
+  session.transport = createCloudConnection('one').source
+  const cloud = useCloudStore()
+  const cancel = cloud.preloadEnvironments()
+  await vi.waitFor(() => expect(cloud.environments?.[0]?.id).toBe('one'))
+  const stop = cloud.start()
+  expect(cloud.environments?.[0]?.id).toBe('one')
+  await vi.waitFor(() => expect(cloud.connected).toBe(true))
+  stop()
+  expect(cloud.environments?.[0]?.id).toBe('one')
+  session.transport = createCloudConnection('two').source
+  expect(cloud.environments).toBeUndefined()
+  cancel()
+  cloud.$dispose()
+})

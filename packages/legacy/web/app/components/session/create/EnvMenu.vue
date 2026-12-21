@@ -9,7 +9,7 @@ const emit = defineEmits<{ close: [], cloud: [instance: Instance], ssh: [host: S
 const ssh = useSshStore()
 const cloud = useCloudStore()
 const query = ref<string>('')
-const machines = computed<Instance[]>(() => cloud.instances.filter(item =>
+const machines = computed<Instance[]>(() => (cloud.environments ?? cloud.instances).filter(item =>
   item.canUse && `${item.name} ${browserLabel(item)}.harness.host`.toLowerCase().includes(query.value.trim().toLowerCase())
 ))
 onScopeDispose(cloud.start())
@@ -21,16 +21,7 @@ function browserLabel(item: Instance) {
   return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(name) ? name : item.id
 }
 
-async function loadHosts() {
-  try {
-    await ssh.list()
-  } catch {
-    // Other environments remain available when the local directory is offline.
-    return
-  }
-}
-
-void loadHosts()
+void ssh.refreshEnvironments()
 
 function openSettings() {
   emit('close')
@@ -107,7 +98,7 @@ function pickLocal() {
     {{ tt('Retry') }}
   </UiMenuItem>
   <p
-    v-else-if="!cloud.connected"
+    v-else-if="!cloud.connected && !cloud.environments"
     role="status"
     class="px-2.5 py-1.5 text-xs text-muted"
   >
