@@ -758,9 +758,13 @@ func TestMessageSkipsTaskOutput(t *testing.T) {
 			}, func(o *bootstrap.Options) { o.AllowedTools = []string{"Bash", "TaskOutput"} })
 			sid, ch := h.create(&agentv1.CreateSessionRequest{})
 			h.send(sid, "start")
-			h.until(ch, func(ev *agentv1.SessionEvent) bool { return ev.GetToolCallStarted().GetName() == "TaskOutput" })
-			// Let the tool enter its blocking read.
-			time.Sleep(200 * time.Millisecond)
+			var output strings.Builder
+			waiting := false
+			h.until(ch, func(ev *agentv1.SessionEvent) bool {
+				waiting = waiting || ev.GetToolCallStarted().GetName() == "TaskOutput"
+				output.WriteString(ev.GetTaskOutput().GetText())
+				return waiting && strings.Contains(output.String(), "ready")
+			})
 			_, err := h.client.SendUserMessage(h.ctx, connect.NewRequest(&agentv1.SendUserMessageRequest{SessionId: sid, Content: text("hello meanwhile"), Delivery: delivery}))
 			if err != nil {
 				t.Fatal(err)

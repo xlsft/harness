@@ -286,7 +286,7 @@ func (m *Manager) reap() {
 			}
 			continue
 		}
-		if off || time.Since(e.srv.idleSince()) > m.opts.IdleTimeout {
+		if off || e.srv.idleFor(m.opts.IdleTimeout) {
 			stale = append(stale, e.srv)
 			delete(m.entries, key)
 		}

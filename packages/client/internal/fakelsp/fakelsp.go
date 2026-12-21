@@ -34,6 +34,8 @@ const (
 	CrashOnHover = "crash_on_hover"
 	// CrashAtStart exits with status 4 before answering initialize.
 	CrashAtStart = "crash_at_start"
+	// SlowInitialize holds the handshake open beyond the idle timeout in the lifecycle test.
+	SlowInitialize = "slow_initialize"
 	// IndexForever reports work begun after initialized and never answers a request.
 	IndexForever = "index_forever"
 	// EmptyWhileIndexing reports work for 300 ms after initialized and answers with nothing until it ends.
@@ -256,6 +258,9 @@ func (s *server) answer(m message) any {
 	}
 	_ = json.Unmarshal(m.Params, &p)
 	if m.Method == "initialize" {
+		if s.modes[SlowInitialize] {
+			time.Sleep(200 * time.Millisecond)
+		}
 		return map[string]any{"capabilities": map[string]any{
 			"textDocumentSync":   map[string]any{"openClose": true, "change": 1, "save": true},
 			"definitionProvider": true, "referencesProvider": true, "hoverProvider": true,

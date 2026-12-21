@@ -783,7 +783,7 @@ func serverPID(t *testing.T, line string) int {
 
 func TestServersStop(t *testing.T) {
 	t.Run("idle", func(t *testing.T) {
-		r := newRig(t, fakelsp.Options{}, func(o *Options) { o.IdleTimeout = 100 * time.Millisecond })
+		r := newRig(t, fakelsp.Options{Modes: []string{fakelsp.SlowInitialize}}, func(o *Options) { o.IdleTimeout = 100 * time.Millisecond })
 		path := r.write("a.fake", "def a\n")
 		r.call(map[string]any{"operation": "document_symbols", "file_path": path})
 		r.waitLog("exit", 1)
