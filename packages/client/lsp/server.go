@@ -188,7 +188,9 @@ func (s *server) initialize() {
 	if err := s.conn.notify(ctx, "initialized", map[string]any{}); err != nil {
 		s.readyErr = err
 		killGroup(s.cmd)
+		return
 	}
+	s.touch()
 }
 
 func (s *server) workspaceFolders() []map[string]any {
@@ -356,10 +358,16 @@ func (s *server) touch() {
 	s.mu.Unlock()
 }
 
-func (s *server) idleSince() time.Time {
+func (s *server) idleFor(timeout time.Duration) bool {
+	// The handshake has its own deadline. An idle shutdown before ready skips the LSP exit exchange.
+	select {
+	case <-s.ready:
+	default:
+		return false
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.lastUsed
+	return time.Since(s.lastUsed) > timeout
 }
 
 // waitReady waits for the handshake. The error is ctx's, errConnClosed, or the handshake's.
