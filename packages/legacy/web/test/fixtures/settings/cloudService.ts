@@ -40,13 +40,23 @@ export function createCloudConnection(name: string, manage = true) {
         if (kind === AccessTargetKind.GROUP) return { targets: [{ id: 'team' }] }
         return pageToken ? { targets: [{ id: 'b' }] } : { targets: [{ id: 'a' }], nextPageToken: 'next' }
       },
+      createInstance: () => ({ operationId: 'create', instanceId: 'new' }),
+      prepareHost: () => ({ operationId: 'setup' }),
       updateInstance(request) {
         calls.update(request)
         return { operationId: 'operation' }
       },
-      async* watchOperation({ operationId }) {
+      async* watchOperation({ operationId }, ctx) {
         calls.operation(operationId)
         yield { operationId, state: OperationState.PENDING }
+        if (operationId === 'create') {
+          await untilCancelled(ctx.signal)
+          return
+        }
+        if (operationId === 'setup') {
+          yield { operationId, state: OperationState.FAILED, failure: { code: 'ssh_failed' } }
+          return
+        }
         yield { operationId, state: OperationState.SUCCEEDED }
       }
     })

@@ -145,9 +145,11 @@ it('requires explicit key confirmation before accepting SSH credentials and subm
   expect(settings.prepareHost).toHaveBeenCalledWith(expect.objectContaining({
     username: 'root', password: '', inspectionId: 'inspection',
     confirmedFingerprintSha256: 'SHA256:sample', engineId: 'gvisor'
-  }))
+  }), 'Edge')
   expect(page.find('input[type=password]').exists()).toBe(false)
   expect(settings.addHost).not.toHaveBeenCalled()
+  expect(page.find('[role=dialog]').exists()).toBe(false)
+  await click('Review limits')
   await page.get('.limit').trigger('click')
   await click('Add host')
   expect(settings.addHost).toHaveBeenCalledWith(expect.objectContaining({
@@ -193,7 +195,6 @@ it('installs CloudHost on the built-in server without registering a second host'
   const host = settings.hosts[0]!
   host.online = false
   host.canInstall = true
-  settings.prepareHost.mockResolvedValueOnce({})
   const page = mountHosts(settings)
   async function click(label: string) {
     await page.findAll('button').findLast(button => button.text() === label)!.trigger('click')
@@ -213,7 +214,8 @@ it('installs CloudHost on the built-in server without registering a second host'
   await click('Install')
   expect(settings.prepareHost).toHaveBeenCalledWith(expect.objectContaining({
     localRevision: 'rev1', engineId: 'gvisor', password: '', confirmedFingerprintSha256: 'SHA256:sample'
-  }))
+  }), 'Atlas')
+  expect(page.text()).toContain('Installing CloudHost…')
   expect(settings.addHost).not.toHaveBeenCalled()
   expect(page.find('[role=dialog]').exists()).toBe(false)
   page.unmount()

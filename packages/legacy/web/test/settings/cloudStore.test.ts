@@ -64,3 +64,32 @@ it('creates only on the cloud agent and keeps browser and binding on the authent
   await expect(cloud.createSession({ cwd: '/app' })).rejects.toThrow('tunnel lost')
   expect(localCreate).not.toHaveBeenCalled()
 })
+
+it('releases the dialog after admission, resumes pending work and reports setup failures', async () => {
+  setActivePinia(createPinia())
+  const session = useSessionStore()
+  const first = createCloudConnection('alpha')
+  session.transport = first.source
+  const cloud = useCloudStore()
+  let stop = cloud.start()
+  try {
+    await vi.waitFor(() => expect(cloud.connected).toBe(true))
+    await cloud.create({ name: 'New' })
+    expect(cloud.busy).toBe(false)
+    expect(cloud.operations[0]).toMatchObject({ name: 'New', instanceId: 'new' })
+    await vi.waitFor(() => expect(first.calls.operation).toHaveBeenCalledOnce())
+    stop()
+    stop = cloud.start()
+    await vi.waitFor(() => expect(first.calls.operation).toHaveBeenCalledTimes(2))
+    await cloud.prepareHost({ password: 'fixture-password', localRevision: 'rev' }, 'Atlas')
+    expect(JSON.stringify(cloud.operations)).not.toContain('fixture-password')
+    await vi.waitFor(() => expect(cloud.operations[1]?.error).toContain('SSH'))
+    cloud.dismiss('setup')
+    expect(cloud.operations).toHaveLength(1)
+    session.transport = createCloudConnection('beta').source
+    expect(cloud.operations).toEqual([])
+  } finally {
+    stop()
+    cloud.$dispose()
+  }
+})

@@ -57,6 +57,7 @@ export function createInstanceStore() {
   })
   const stop = vi.fn()
   const fixture = {
+    operations: [],
     instances: [instance],
     catalog,
     users: [create(AccessTargetSchema, { id: 'u-1', name: 'alex' })],

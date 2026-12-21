@@ -122,21 +122,12 @@ const methods = {
       credentials.value.password = ''
       request.username = request.username.trim()
       request.requestId = crypto.randomUUID()
-      const { preparedHost } = await cloud.prepareHost(request).finally(() => {
+      try {
+        await cloud.prepareHost(request, registrationRequest.name)
+      } finally {
         request.password = ''
-      })
-      if (request.localRevision !== undefined) {
-        if (preparedHost) state.value.error = tt('Unavailable')
-        else methods.finish()
-        return
       }
-      if (!preparedHost?.hardware || !preparedHost.defaultLimits || !preparedHost.registrationId || preparedHost.engineId !== request.engineId) {
-        state.value.error = tt('Unavailable')
-        return
-      }
-      registrationRequest.registrationId = preparedHost.registrationId
-      registrationRequest.limits = clone(ResourcesSchema, preparedHost.defaultLimits)
-      state.value.prepared = preparedHost
+      methods.finish()
     } catch (cause) {
       if (target) {
         state.value.confirming = undefined
@@ -151,6 +142,15 @@ const methods = {
     } finally {
       state.value.pending = undefined
     }
+  },
+  review(name: string, prepared: PreparedHost) {
+    if (busy.value || !prepared.defaultLimits) return
+    credentials.value = create(PrepareHostRequestSchema)
+    state.value = { prepared }
+    registration.value = create(AddHostRequestSchema, {
+      requestId: crypto.randomUUID(), name, registrationId: prepared.registrationId,
+      limits: clone(ResourcesSchema, prepared.defaultLimits)
+    })
   },
   edit(host: Host) {
     if (!host.limits) return
@@ -222,6 +222,8 @@ const dialogTitle = computed<string>(() => {
   if (removal.value) return tt('Uninstall CloudHost')
   return installing.value ? tt('Install CloudHost') : tt('Add host')
 })
+const setups = computed(() => cloud.operations.filter(item => !item.instanceId))
+const localSetup = computed(() => setups.value.some(item => item.local && !item.error))
 const installing = computed<boolean>(() => credentials.value.localRevision !== undefined)
 const busy = computed<boolean>(() => !!(state.value.pending || cloud.busy))
 const engines = computed(() => cloud.catalog?.engines.filter(engine => engine.available)
@@ -278,6 +280,29 @@ watch(() => [draft.value?.name, draft.value?.enable, draft.value?.limits], () =>
       </UiButton>
     </template>
     <div class="flex flex-col gap-2">
+      <UiSettingsRow
+        v-for="item in setups"
+        :key="item.id"
+        :label="item.name"
+        :description="item.error || (item.prepared ? item.prepared.address : tt('Installing CloudHost…'))"
+        :role="item.error ? 'alert' : 'status'"
+      >
+        <UiButton
+          v-if="item.prepared"
+          size="md"
+          :disabled="busy"
+          @click="methods.review(item.name, item.prepared)"
+        >
+          {{ tt('Review limits') }}
+        </UiButton>
+        <UiButton
+          v-else-if="item.error"
+          size="md"
+          @click="cloud.dismiss(item.id)"
+        >
+          {{ tt('Dismiss') }}
+        </UiButton>
+      </UiSettingsRow>
       <button
         v-for="host in cloud.hosts"
         :key="host.id"
@@ -295,7 +320,7 @@ watch(() => [draft.value?.name, draft.value?.enable, draft.value?.limits], () =>
           <span class="truncate text-sm font-medium text-strong">{{ host.name }}</span>
           <span class="set-desc truncate">
             {{ host.thisServer ? tt('This server') : host.address }} · {{ cloud.engineName(host.engineId) }}
-            <span v-if="!host.online"> · {{ tt('Offline') }}</span>
+            <span v-if="!host.online && !(host.thisServer && localSetup)"> · {{ tt('Offline') }}</span>
             <span v-if="!host.enabled"> · {{ tt('Disabled') }}</span>
           </span>
           <span
@@ -509,7 +534,7 @@ watch(() => [draft.value?.name, draft.value?.enable, draft.value?.limits], () =>
       >
         <UiButton
           size="md"
-          :disabled="busy"
+          :disabled="busy || localSetup"
           @click="methods.add(selected)"
         >
           {{ tt('Install') }}
