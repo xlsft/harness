@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createHostSettings } from '~~/test/fixtures/settings/cloudHosts'
+import SettingsCloudConfirm from '~/components/settings/cloud/Confirm.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import Hosts from '~/components/settings/cloud/Hosts.vue'
 import Frame from '~/components/settings/cloud/Frame.vue'
@@ -68,7 +69,7 @@ function mountHosts(settings: ReturnType<typeof createHostSettings>) {
   return mount(Hosts, {
     global: {
       mocks: { tt },
-      components: { UiInput, UiSettingsRow },
+      components: { SettingsCloudConfirm, UiInput, UiSettingsRow },
       stubs: {
         UiSelect: true,
         UiNotice: { template: '<div role="alert"><slot /></div>' },
@@ -242,12 +243,17 @@ it.each([true, false])('requires a fresh SSH check and the exact host name befor
   }
   await page.get('[aria-haspopup=dialog]').trigger('click')
   await click('Uninstall')
-  expect(page.get('[role=alert]').text()).toContain(local ? 'Harness will keep running' : 'this host from Harness')
   if (local) await page.get('input').setValue('server.example')
   else expect(page.get('input').attributes('disabled')).toBeDefined()
   await click('Check host')
   await click('I verified the fingerprint')
   await page.get('input[type=password]').setValue('fixture-password')
+  expect(page.find('[aria-label="Confirm name"]').exists()).toBe(false)
+  await click('Next')
+  expect(settings.removeHost).not.toHaveBeenCalled()
+  expect(page.findAll('[role=dialog]')).toHaveLength(1)
+  expect(page.find('input[type=password]').exists()).toBe(false)
+  expect(page.get('[role=alert]').text()).toContain(local ? 'Harness will keep running' : 'this host from Harness')
   await page.get('input').setValue('other')
   await click('Uninstall')
   expect(settings.removeHost).not.toHaveBeenCalled()

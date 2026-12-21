@@ -183,7 +183,8 @@ Keep the socket accessible only to the service account.
 
 In **Settings → Cloud machines → Hosts**, open the host and select **Uninstall**.
 Move or delete all machines first and wait for transfers to finish. Verify the
-SSH fingerprint, enter the exact host name and provide a fresh root password.
+SSH fingerprint and provide a fresh root password. Click **Next**, then enter
+the exact host name in the confirmation dialog and click **Uninstall**.
 For a registered host the original SSH key and dedicated CA must still match.
 For the built-in server use an SSH address on the same Linux machine.
 

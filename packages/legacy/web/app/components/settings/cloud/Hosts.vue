@@ -12,6 +12,7 @@ const formId = useId()
 const state = ref<{
   error?: string
   pending?: boolean
+  confirming?: boolean
   port?: string
   inspection?: InspectHostKeyResponse
   prepared?: PreparedHost
@@ -96,6 +97,10 @@ const methods = {
         return
       }
       if (target) {
+        if (!state.value.confirming) {
+          state.value.confirming = true
+          return
+        }
         if (!canConfirm.value) return
         const request = clone(RemoveHostRequestSchema, target)
         request.requestId = crypto.randomUUID()
@@ -133,6 +138,10 @@ const methods = {
       registrationRequest.limits = clone(ResourcesSchema, preparedHost.defaultLimits)
       state.value.prepared = preparedHost
     } catch (cause) {
+      if (target) {
+        state.value.confirming = undefined
+        target.confirmedName = ''
+      }
       if (credentials.value.confirmedFingerprintSha256 && !state.value.prepared) {
         state.value.inspection = undefined
         credentials.value.confirmedFingerprintSha256 = ''
@@ -213,7 +222,7 @@ const engines = computed(() => cloud.catalog?.engines.filter(engine => engine.av
 const action = computed<string>(() => {
   if (busy.value) return tt('Connecting…')
   if (state.value.prepared) return tt('Add host')
-  if (removal.value && credentials.value.confirmedFingerprintSha256) return tt('Uninstall')
+  if (removal.value && credentials.value.confirmedFingerprintSha256) return tt('Next')
   if (credentials.value.confirmedFingerprintSha256) return installing.value ? tt('Install') : tt('Prepare host')
   if (state.value.inspection) return tt('I verified the fingerprint')
   return tt('Check host')
@@ -222,6 +231,10 @@ const selected = computed<Host | undefined>(() => cloud.hosts.find(host => host.
 const editError = computed<string | undefined>(() => {
   if (selected.value?.revision !== draft.value?.revision) return tt('Settings changed. Reload and try again.')
   return state.value.error
+})
+
+watch(removing, (host) => {
+  if (!host && removal.value) methods.finish()
 })
 
 watch(() => registration.value?.limits, () => {
@@ -295,8 +308,21 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
       </button>
     </div>
   </UiSettingsSection>
+  <SettingsCloudConfirm
+    v-if="state.confirming && removal && removing"
+    v-model="removal.confirmedName"
+    :title="tt('Uninstall CloudHost')"
+    :name="removing.name"
+    :warning="removing.thisServer ? tt('This removes the CloudHost service and its credentials. Harness will keep running on this server.') : tt('This removes the CloudHost service, its credentials and this host from Harness.')"
+    :action="tt('Uninstall')"
+    :busy="busy"
+    :disabled="!canConfirm"
+    :error="!removing.canRemove || removal.revision !== removing.revision ? tt('Settings changed. Reload and try again.') : undefined"
+    @cancel="methods.close"
+    @confirm="methods.connect"
+  />
   <SettingsAddDialog
-    v-if="registration || removal"
+    v-else-if="registration || removal"
     :title="dialogTitle"
     :back="!!state.inspection && !state.prepared"
     :busy="busy"
@@ -304,33 +330,12 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
     @close="methods.close"
     @back="methods.back"
   >
-    <div
-      v-if="removal && removing"
-      class="mb-3 flex flex-col gap-2"
+    <p
+      v-if="removing"
+      class="mb-3 text-sm font-medium wrap-anywhere"
     >
-      <UiNotice
-        variant="error"
-        appearance="outline"
-      >
-        <strong class="break-all">{{ removing.name }}</strong>
-        <p>{{ removing.thisServer ? tt('This removes the CloudHost service and its credentials. Harness will keep running on this server.') : tt('This removes the CloudHost service, its credentials and this host from Harness.') }}</p>
-      </UiNotice>
-      <UiSettingsRow
-        v-if="credentials.confirmedFingerprintSha256"
-        :for="`${formId}-confirm`"
-        :label="tt('Confirm name')"
-        :description="tt('Type {0} to confirm.', [removing.name])"
-      >
-        <UiInput
-          :id="`${formId}-confirm`"
-          v-model="removal.confirmedName"
-          :disabled="busy"
-          autocomplete="off"
-          size="regular"
-          class="w-full shrink-0 sm:w-48"
-        />
-      </UiSettingsRow>
-    </div>
+      {{ removing.name }}
+    </p>
     <div
       v-if="state.prepared?.hardware && registration?.limits"
       class="flex flex-col gap-3 text-xs"
@@ -463,9 +468,8 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
       </UiButton>
       <UiButton
         size="md"
-        :disabled="busy || (!!removal && !!credentials.confirmedFingerprintSha256 && !canConfirm)"
-        :tone="removal && credentials.confirmedFingerprintSha256 ? 'danger' : 'default'"
-        :variant="removal && credentials.confirmedFingerprintSha256 ? 'outline' : 'primary'"
+        :disabled="busy || (!!removal && !!credentials.confirmedFingerprintSha256 && !credentials.password)"
+        variant="primary"
         @click="methods.connect"
       >
         {{ action }}

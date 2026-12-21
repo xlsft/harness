@@ -101,51 +101,49 @@ function softwareName(id: string) {
         {{ cloud.canCreate ? tt('No instances yet. Add an instance to get started.') : tt('No instances yet.') }}
       </p>
     </div>
+    <SettingsCloudConfirm
+      v-if="current && (state.deleting || state.review)"
+      v-model="state.confirmation"
+      :title="title"
+      :name="current.name"
+      :warning="tt('All files on this machine will be permanently deleted. This cannot be undone.')"
+      :action="state.review ? tt('Erase and reinstall') : tt('Confirm deletion')"
+      :disabled="stale || (!!state.review && !canConfirm)"
+      :busy="busy"
+      :error="stale && !busy ? tt('Settings changed. Reload and try again.') : state.error"
+      @cancel="cancel"
+      @confirm="state.review ? confirmReinstall() : remove()"
+    >
+      <section
+        v-if="state.review"
+        class="set-tile p-4 text-sm"
+      >
+        <h3 class="mb-2 font-medium text-strong">
+          {{ tt('Reinstall {0} with {1}?', [state.review.instanceName, cloud.imageName(state.review.targetImageId)]) }}
+        </h3>
+        <p class="mb-3 text-xs text-muted">
+          {{ cloud.imageName(state.review.currentImageId) }} → {{ cloud.imageName(state.review.targetImageId) }}
+        </p>
+        <p
+          v-if="state.review.softwareIds.length"
+          class="mb-3 text-xs text-muted"
+        >
+          {{ tt('Software') }} · {{ state.review.softwareIds.map(softwareName).join(', ') }}
+        </p>
+      </section>
+    </SettingsCloudConfirm>
     <SettingsAddDialog
-      v-if="draft || current"
+      v-else-if="draft || current"
       :key="title"
       :title="title"
-      :back="!!current && (!!draft || !!state.deleting)"
+      :back="!!current && !!draft"
       :busy="busy"
       :error="stale && !busy ? tt('Settings changed. Reload and try again.') : state.error"
       @back="cancel"
       @close="close"
     >
-      <section
-        v-if="(state.deleting || state.review) && current"
-        class="set-tile p-4 text-sm"
-      >
-        <template v-if="state.review">
-          <h3 class="mb-2 font-medium text-strong">
-            {{ tt('Reinstall {0} with {1}?', [state.review.instanceName, cloud.imageName(state.review.targetImageId)]) }}
-          </h3>
-          <p class="mb-3 text-xs text-muted">
-            {{ cloud.imageName(state.review.currentImageId) }} → {{ cloud.imageName(state.review.targetImageId) }}
-          </p>
-          <p
-            v-if="state.review.softwareIds.length"
-            class="mb-3 text-xs text-muted"
-          >
-            {{ tt('Software') }} · {{ state.review.softwareIds.map(softwareName).join(', ') }}
-          </p>
-        </template>
-        <p
-          role="alert"
-          class="mb-3 text-bad"
-        >
-          {{ tt('All files on this machine will be permanently deleted. This cannot be undone.') }}
-        </p>
-        <label class="dialog-field">
-          {{ tt('Type {0} to confirm.', [current.name]) }}
-          <UiInput
-            v-model="state.confirmation"
-            size="regular"
-            autocomplete="off"
-          />
-        </label>
-      </section>
       <div
-        v-else-if="draft && draft.limits && draft.access"
+        v-if="draft && draft.limits && draft.access"
         class="flex flex-col gap-3 text-xs"
       >
         <div class="set-tile grid gap-3 p-4 sm:grid-cols-2">
@@ -381,7 +379,7 @@ function softwareName(id: string) {
         #footer
       >
         <UiButton
-          v-if="current?.canDelete && !state.deleting && !draft"
+          v-if="current?.canDelete && !draft"
           size="md"
           tone="danger"
           class="mr-auto"
@@ -391,7 +389,7 @@ function softwareName(id: string) {
           {{ tt('Delete') }}
         </UiButton>
         <UiButton
-          v-if="draft || state.deleting"
+          v-if="draft"
           size="md"
           :disabled="busy"
           @click="cancel"
@@ -399,25 +397,7 @@ function softwareName(id: string) {
           {{ tt('Cancel') }}
         </UiButton>
         <UiButton
-          v-if="state.deleting"
-          size="md"
-          tone="danger"
-          :disabled="busy || stale || state.confirmation !== current?.name"
-          @click="remove"
-        >
-          {{ tt('Confirm deletion') }}
-        </UiButton>
-        <UiButton
-          v-else-if="state.review"
-          size="md"
-          tone="danger"
-          :disabled="!canConfirm"
-          @click="confirmReinstall"
-        >
-          {{ tt('Erase and reinstall') }}
-        </UiButton>
-        <UiButton
-          v-else-if="draft"
+          v-if="draft"
           size="md"
           variant="primary"
           :disabled="!canSave"
