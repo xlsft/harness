@@ -1970,7 +1970,9 @@ type Host struct {
 	// Fixed at registration. The built-in server always uses "gvisor".
 	EngineId string `protobuf:"bytes,14,opt,name=engine_id,json=engineId,proto3" json:"engine_id,omitempty"`
 	// First installation on the built-in server only.
-	CanInstall    bool `protobuf:"varint,15,opt,name=can_install,json=canInstall,proto3" json:"can_install,omitempty"`
+	CanInstall bool `protobuf:"varint,15,opt,name=can_install,json=canInstall,proto3" json:"can_install,omitempty"`
+	// No guests or transfers may remain on this host.
+	CanRemove     bool `protobuf:"varint,16,opt,name=can_remove,json=canRemove,proto3" json:"can_remove,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2099,6 +2101,13 @@ func (x *Host) GetEngineId() string {
 func (x *Host) GetCanInstall() bool {
 	if x != nil {
 		return x.CanInstall
+	}
+	return false
+}
+
+func (x *Host) GetCanRemove() bool {
+	if x != nil {
+		return x.CanRemove
 	}
 	return false
 }
@@ -2405,6 +2414,151 @@ func (x *PrepareHostRequest) GetLocalRevision() string {
 	return ""
 }
 
+type RemoveHostRequest struct {
+	state                      protoimpl.MessageState `protogen:"open.v1"`
+	RequestId                  string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	HostId                     string                 `protobuf:"bytes,2,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	Revision                   string                 `protobuf:"bytes,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	ConfirmedName              string                 `protobuf:"bytes,4,opt,name=confirmed_name,json=confirmedName,proto3" json:"confirmed_name,omitempty"`
+	InspectionId               string                 `protobuf:"bytes,5,opt,name=inspection_id,json=inspectionId,proto3" json:"inspection_id,omitempty"`
+	ConfirmedFingerprintSha256 string                 `protobuf:"bytes,6,opt,name=confirmed_fingerprint_sha256,json=confirmedFingerprintSha256,proto3" json:"confirmed_fingerprint_sha256,omitempty"`
+	Username                   string                 `protobuf:"bytes,7,opt,name=username,proto3" json:"username,omitempty"`
+	// Write-only SSH credential. Never log, persist or echo this value.
+	Password      string `protobuf:"bytes,8,opt,name=password,proto3" json:"password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveHostRequest) Reset() {
+	*x = RemoveHostRequest{}
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveHostRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveHostRequest) ProtoMessage() {}
+
+func (x *RemoveHostRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveHostRequest.ProtoReflect.Descriptor instead.
+func (*RemoveHostRequest) Descriptor() ([]byte, []int) {
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *RemoveHostRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *RemoveHostRequest) GetHostId() string {
+	if x != nil {
+		return x.HostId
+	}
+	return ""
+}
+
+func (x *RemoveHostRequest) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *RemoveHostRequest) GetConfirmedName() string {
+	if x != nil {
+		return x.ConfirmedName
+	}
+	return ""
+}
+
+func (x *RemoveHostRequest) GetInspectionId() string {
+	if x != nil {
+		return x.InspectionId
+	}
+	return ""
+}
+
+func (x *RemoveHostRequest) GetConfirmedFingerprintSha256() string {
+	if x != nil {
+		return x.ConfirmedFingerprintSha256
+	}
+	return ""
+}
+
+func (x *RemoveHostRequest) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *RemoveHostRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+type RemoveHostResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OperationId   string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveHostResponse) Reset() {
+	*x = RemoveHostResponse{}
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveHostResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveHostResponse) ProtoMessage() {}
+
+func (x *RemoveHostResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveHostResponse.ProtoReflect.Descriptor instead.
+func (*RemoveHostResponse) Descriptor() ([]byte, []int) {
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *RemoveHostResponse) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
 type PrepareHostResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Successful completion supplies a PreparedHost through WatchOperation.
@@ -2415,7 +2569,7 @@ type PrepareHostResponse struct {
 
 func (x *PrepareHostResponse) Reset() {
 	*x = PrepareHostResponse{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[33]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2427,7 +2581,7 @@ func (x *PrepareHostResponse) String() string {
 func (*PrepareHostResponse) ProtoMessage() {}
 
 func (x *PrepareHostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[33]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2440,7 +2594,7 @@ func (x *PrepareHostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareHostResponse.ProtoReflect.Descriptor instead.
 func (*PrepareHostResponse) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{33}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *PrepareHostResponse) GetOperationId() string {
@@ -2467,7 +2621,7 @@ type PreparedHost struct {
 
 func (x *PreparedHost) Reset() {
 	*x = PreparedHost{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[34]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2479,7 +2633,7 @@ func (x *PreparedHost) String() string {
 func (*PreparedHost) ProtoMessage() {}
 
 func (x *PreparedHost) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[34]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2492,7 +2646,7 @@ func (x *PreparedHost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreparedHost.ProtoReflect.Descriptor instead.
 func (*PreparedHost) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{34}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *PreparedHost) GetRegistrationId() string {
@@ -2552,7 +2706,7 @@ type AddHostRequest struct {
 
 func (x *AddHostRequest) Reset() {
 	*x = AddHostRequest{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[35]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2564,7 +2718,7 @@ func (x *AddHostRequest) String() string {
 func (*AddHostRequest) ProtoMessage() {}
 
 func (x *AddHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[35]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2577,7 +2731,7 @@ func (x *AddHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddHostRequest.ProtoReflect.Descriptor instead.
 func (*AddHostRequest) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{35}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *AddHostRequest) GetRequestId() string {
@@ -2625,7 +2779,7 @@ type AddHostResponse struct {
 
 func (x *AddHostResponse) Reset() {
 	*x = AddHostResponse{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[36]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2637,7 +2791,7 @@ func (x *AddHostResponse) String() string {
 func (*AddHostResponse) ProtoMessage() {}
 
 func (x *AddHostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[36]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2650,7 +2804,7 @@ func (x *AddHostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddHostResponse.ProtoReflect.Descriptor instead.
 func (*AddHostResponse) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{36}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *AddHostResponse) GetOperationId() string {
@@ -2682,7 +2836,7 @@ type UpdateHostRequest struct {
 
 func (x *UpdateHostRequest) Reset() {
 	*x = UpdateHostRequest{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[37]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2694,7 +2848,7 @@ func (x *UpdateHostRequest) String() string {
 func (*UpdateHostRequest) ProtoMessage() {}
 
 func (x *UpdateHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[37]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2707,7 +2861,7 @@ func (x *UpdateHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateHostRequest.ProtoReflect.Descriptor instead.
 func (*UpdateHostRequest) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{37}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *UpdateHostRequest) GetRequestId() string {
@@ -2754,7 +2908,7 @@ type UpdateHostResponse struct {
 
 func (x *UpdateHostResponse) Reset() {
 	*x = UpdateHostResponse{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[38]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2766,7 +2920,7 @@ func (x *UpdateHostResponse) String() string {
 func (*UpdateHostResponse) ProtoMessage() {}
 
 func (x *UpdateHostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[38]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2779,7 +2933,7 @@ func (x *UpdateHostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateHostResponse.ProtoReflect.Descriptor instead.
 func (*UpdateHostResponse) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{38}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *UpdateHostResponse) GetOperationId() string {
@@ -2801,7 +2955,7 @@ type PlanDisableHostRequest struct {
 
 func (x *PlanDisableHostRequest) Reset() {
 	*x = PlanDisableHostRequest{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[39]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2813,7 +2967,7 @@ func (x *PlanDisableHostRequest) String() string {
 func (*PlanDisableHostRequest) ProtoMessage() {}
 
 func (x *PlanDisableHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[39]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2826,7 +2980,7 @@ func (x *PlanDisableHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanDisableHostRequest.ProtoReflect.Descriptor instead.
 func (*PlanDisableHostRequest) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{39}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *PlanDisableHostRequest) GetHostId() string {
@@ -2864,7 +3018,7 @@ type InstanceMove struct {
 
 func (x *InstanceMove) Reset() {
 	*x = InstanceMove{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[40]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2876,7 +3030,7 @@ func (x *InstanceMove) String() string {
 func (*InstanceMove) ProtoMessage() {}
 
 func (x *InstanceMove) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[40]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2889,7 +3043,7 @@ func (x *InstanceMove) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstanceMove.ProtoReflect.Descriptor instead.
 func (*InstanceMove) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{40}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *InstanceMove) GetInstanceId() string {
@@ -2940,7 +3094,7 @@ type PlanDisableHostResponse struct {
 
 func (x *PlanDisableHostResponse) Reset() {
 	*x = PlanDisableHostResponse{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[41]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2952,7 +3106,7 @@ func (x *PlanDisableHostResponse) String() string {
 func (*PlanDisableHostResponse) ProtoMessage() {}
 
 func (x *PlanDisableHostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[41]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2965,7 +3119,7 @@ func (x *PlanDisableHostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanDisableHostResponse.ProtoReflect.Descriptor instead.
 func (*PlanDisableHostResponse) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{41}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *PlanDisableHostResponse) GetPlan() *Plan {
@@ -2994,7 +3148,7 @@ type Plan struct {
 
 func (x *Plan) Reset() {
 	*x = Plan{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[42]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3006,7 +3160,7 @@ func (x *Plan) String() string {
 func (*Plan) ProtoMessage() {}
 
 func (x *Plan) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[42]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3019,7 +3173,7 @@ func (x *Plan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Plan.ProtoReflect.Descriptor instead.
 func (*Plan) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{42}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *Plan) GetId() string {
@@ -3050,7 +3204,7 @@ type ConfirmPlanRequest struct {
 
 func (x *ConfirmPlanRequest) Reset() {
 	*x = ConfirmPlanRequest{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[43]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3062,7 +3216,7 @@ func (x *ConfirmPlanRequest) String() string {
 func (*ConfirmPlanRequest) ProtoMessage() {}
 
 func (x *ConfirmPlanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[43]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3075,7 +3229,7 @@ func (x *ConfirmPlanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmPlanRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmPlanRequest) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{43}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ConfirmPlanRequest) GetRequestId() string {
@@ -3137,7 +3291,7 @@ type ConfirmPlanResponse struct {
 
 func (x *ConfirmPlanResponse) Reset() {
 	*x = ConfirmPlanResponse{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[44]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3149,7 +3303,7 @@ func (x *ConfirmPlanResponse) String() string {
 func (*ConfirmPlanResponse) ProtoMessage() {}
 
 func (x *ConfirmPlanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[44]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3162,7 +3316,7 @@ func (x *ConfirmPlanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmPlanResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmPlanResponse) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{44}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ConfirmPlanResponse) GetOperationId() string {
@@ -3183,7 +3337,7 @@ type OperationFailure struct {
 
 func (x *OperationFailure) Reset() {
 	*x = OperationFailure{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[45]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3195,7 +3349,7 @@ func (x *OperationFailure) String() string {
 func (*OperationFailure) ProtoMessage() {}
 
 func (x *OperationFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[45]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3208,7 +3362,7 @@ func (x *OperationFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OperationFailure.ProtoReflect.Descriptor instead.
 func (*OperationFailure) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{45}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *OperationFailure) GetCode() string {
@@ -3234,7 +3388,7 @@ type WatchOperationRequest struct {
 
 func (x *WatchOperationRequest) Reset() {
 	*x = WatchOperationRequest{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[46]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3246,7 +3400,7 @@ func (x *WatchOperationRequest) String() string {
 func (*WatchOperationRequest) ProtoMessage() {}
 
 func (x *WatchOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[46]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3259,7 +3413,7 @@ func (x *WatchOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchOperationRequest.ProtoReflect.Descriptor instead.
 func (*WatchOperationRequest) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{46}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *WatchOperationRequest) GetOperationId() string {
@@ -3283,7 +3437,7 @@ type WatchOperationResponse struct {
 
 func (x *WatchOperationResponse) Reset() {
 	*x = WatchOperationResponse{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[47]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3295,7 +3449,7 @@ func (x *WatchOperationResponse) String() string {
 func (*WatchOperationResponse) ProtoMessage() {}
 
 func (x *WatchOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[47]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3308,7 +3462,7 @@ func (x *WatchOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchOperationResponse.ProtoReflect.Descriptor instead.
 func (*WatchOperationResponse) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{47}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *WatchOperationResponse) GetOperationId() string {
@@ -3349,7 +3503,7 @@ type BindSessionRequest struct {
 
 func (x *BindSessionRequest) Reset() {
 	*x = BindSessionRequest{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[48]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3361,7 +3515,7 @@ func (x *BindSessionRequest) String() string {
 func (*BindSessionRequest) ProtoMessage() {}
 
 func (x *BindSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[48]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3374,7 +3528,7 @@ func (x *BindSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BindSessionRequest.ProtoReflect.Descriptor instead.
 func (*BindSessionRequest) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{48}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *BindSessionRequest) GetSessionId() string {
@@ -3401,7 +3555,7 @@ type BindSessionResponse struct {
 
 func (x *BindSessionResponse) Reset() {
 	*x = BindSessionResponse{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[49]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3413,7 +3567,7 @@ func (x *BindSessionResponse) String() string {
 func (*BindSessionResponse) ProtoMessage() {}
 
 func (x *BindSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[49]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3426,7 +3580,7 @@ func (x *BindSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BindSessionResponse.ProtoReflect.Descriptor instead.
 func (*BindSessionResponse) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{49}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *BindSessionResponse) GetInstanceId() string {
@@ -3452,7 +3606,7 @@ type GetSessionBindingRequest struct {
 
 func (x *GetSessionBindingRequest) Reset() {
 	*x = GetSessionBindingRequest{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[50]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3464,7 +3618,7 @@ func (x *GetSessionBindingRequest) String() string {
 func (*GetSessionBindingRequest) ProtoMessage() {}
 
 func (x *GetSessionBindingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[50]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3477,7 +3631,7 @@ func (x *GetSessionBindingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionBindingRequest.ProtoReflect.Descriptor instead.
 func (*GetSessionBindingRequest) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{50}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetSessionBindingRequest) GetSessionId() string {
@@ -3497,7 +3651,7 @@ type GetSessionBindingResponse struct {
 
 func (x *GetSessionBindingResponse) Reset() {
 	*x = GetSessionBindingResponse{}
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[51]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3509,7 +3663,7 @@ func (x *GetSessionBindingResponse) String() string {
 func (*GetSessionBindingResponse) ProtoMessage() {}
 
 func (x *GetSessionBindingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[51]
+	mi := &file_harness_cloud_v1_cloud_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3522,7 +3676,7 @@ func (x *GetSessionBindingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionBindingResponse.ProtoReflect.Descriptor instead.
 func (*GetSessionBindingResponse) Descriptor() ([]byte, []int) {
-	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{51}
+	return file_harness_cloud_v1_cloud_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *GetSessionBindingResponse) GetInstanceId() string {
@@ -3682,7 +3836,7 @@ const file_harness_cloud_v1_cloud_proto_rawDesc = "" +
 	"instanceId\"m\n" +
 	"\x1cWatchInstanceMetricsResponse\x12\x1a\n" +
 	"\bsnapshot\x18\x01 \x01(\bR\bsnapshot\x121\n" +
-	"\asamples\x18\x02 \x03(\v2\x17.harness.cloud.v1.UsageR\asamples\"\xee\x03\n" +
+	"\asamples\x18\x02 \x03(\v2\x17.harness.cloud.v1.UsageR\asamples\"\x8d\x04\n" +
 	"\x04Host\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\tR\brevision\x12\x12\n" +
@@ -3700,7 +3854,9 @@ const file_harness_cloud_v1_cloud_proto_rawDesc = "" +
 	"\foperation_id\x18\f \x01(\tR\voperationId\x12\x1b\n" +
 	"\tengine_id\x18\x0e \x01(\tR\bengineId\x12\x1f\n" +
 	"\vcan_install\x18\x0f \x01(\bR\n" +
-	"canInstallJ\x04\b\r\x10\x0eR\x04role\"\x13\n" +
+	"canInstall\x12\x1d\n" +
+	"\n" +
+	"can_remove\x18\x10 \x01(\bR\tcanRemoveJ\x04\b\r\x10\x0eR\x04role\"\x13\n" +
 	"\x11WatchHostsRequest\"B\n" +
 	"\x12WatchHostsResponse\x12,\n" +
 	"\x05hosts\x18\x01 \x03(\v2\x16.harness.cloud.v1.HostR\x05hosts\"S\n" +
@@ -3723,7 +3879,19 @@ const file_harness_cloud_v1_cloud_proto_rawDesc = "" +
 	"\bpassword\x18\x05 \x01(\tR\bpassword\x12\x1b\n" +
 	"\tengine_id\x18\a \x01(\tR\bengineId\x12*\n" +
 	"\x0elocal_revision\x18\b \x01(\tH\x00R\rlocalRevision\x88\x01\x01B\x11\n" +
-	"\x0f_local_revisionJ\x04\b\x06\x10\aR\x04role\"8\n" +
+	"\x0f_local_revisionJ\x04\b\x06\x10\aR\x04role\"\xad\x02\n" +
+	"\x11RemoveHostRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12\x17\n" +
+	"\ahost_id\x18\x02 \x01(\tR\x06hostId\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\tR\brevision\x12%\n" +
+	"\x0econfirmed_name\x18\x04 \x01(\tR\rconfirmedName\x12#\n" +
+	"\rinspection_id\x18\x05 \x01(\tR\finspectionId\x12@\n" +
+	"\x1cconfirmed_fingerprint_sha256\x18\x06 \x01(\tR\x1aconfirmedFingerprintSha256\x12\x1a\n" +
+	"\busername\x18\a \x01(\tR\busername\x12\x1a\n" +
+	"\bpassword\x18\b \x01(\tR\bpassword\"7\n" +
+	"\x12RemoveHostResponse\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\"8\n" +
 	"\x13PrepareHostResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\"\x96\x02\n" +
 	"\fPreparedHost\x12'\n" +
@@ -3828,7 +3996,7 @@ const file_harness_cloud_v1_cloud_proto_rawDesc = "" +
 	"\x17OPERATION_STATE_PENDING\x10\x01\x12\x1b\n" +
 	"\x17OPERATION_STATE_RUNNING\x10\x02\x12\x1d\n" +
 	"\x19OPERATION_STATE_SUCCEEDED\x10\x03\x12\x1a\n" +
-	"\x16OPERATION_STATE_FAILED\x10\x042\xee\x0e\n" +
+	"\x16OPERATION_STATE_FAILED\x10\x042\xc7\x0f\n" +
 	"\fCloudService\x12Z\n" +
 	"\vBindSession\x12$.harness.cloud.v1.BindSessionRequest\x1a%.harness.cloud.v1.BindSessionResponse\x12l\n" +
 	"\x11GetSessionBinding\x12*.harness.cloud.v1.GetSessionBindingRequest\x1a+.harness.cloud.v1.GetSessionBindingResponse\x12e\n" +
@@ -3845,7 +4013,9 @@ const file_harness_cloud_v1_cloud_proto_rawDesc = "" +
 	"\n" +
 	"WatchHosts\x12#.harness.cloud.v1.WatchHostsRequest\x1a$.harness.cloud.v1.WatchHostsResponse0\x01\x12c\n" +
 	"\x0eInspectHostKey\x12'.harness.cloud.v1.InspectHostKeyRequest\x1a(.harness.cloud.v1.InspectHostKeyResponse\x12Z\n" +
-	"\vPrepareHost\x12$.harness.cloud.v1.PrepareHostRequest\x1a%.harness.cloud.v1.PrepareHostResponse\x12N\n" +
+	"\vPrepareHost\x12$.harness.cloud.v1.PrepareHostRequest\x1a%.harness.cloud.v1.PrepareHostResponse\x12W\n" +
+	"\n" +
+	"RemoveHost\x12#.harness.cloud.v1.RemoveHostRequest\x1a$.harness.cloud.v1.RemoveHostResponse\x12N\n" +
 	"\aAddHost\x12 .harness.cloud.v1.AddHostRequest\x1a!.harness.cloud.v1.AddHostResponse\x12W\n" +
 	"\n" +
 	"UpdateHost\x12#.harness.cloud.v1.UpdateHostRequest\x1a$.harness.cloud.v1.UpdateHostResponse\x12f\n" +
@@ -3868,7 +4038,7 @@ func file_harness_cloud_v1_cloud_proto_rawDescGZIP() []byte {
 }
 
 var file_harness_cloud_v1_cloud_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_harness_cloud_v1_cloud_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
+var file_harness_cloud_v1_cloud_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_harness_cloud_v1_cloud_proto_goTypes = []any{
 	(AccessTargetKind)(0),                // 0: harness.cloud.v1.AccessTargetKind
 	(InstanceState)(0),                   // 1: harness.cloud.v1.InstanceState
@@ -3906,25 +4076,27 @@ var file_harness_cloud_v1_cloud_proto_goTypes = []any{
 	(*InspectHostKeyRequest)(nil),        // 33: harness.cloud.v1.InspectHostKeyRequest
 	(*InspectHostKeyResponse)(nil),       // 34: harness.cloud.v1.InspectHostKeyResponse
 	(*PrepareHostRequest)(nil),           // 35: harness.cloud.v1.PrepareHostRequest
-	(*PrepareHostResponse)(nil),          // 36: harness.cloud.v1.PrepareHostResponse
-	(*PreparedHost)(nil),                 // 37: harness.cloud.v1.PreparedHost
-	(*AddHostRequest)(nil),               // 38: harness.cloud.v1.AddHostRequest
-	(*AddHostResponse)(nil),              // 39: harness.cloud.v1.AddHostResponse
-	(*UpdateHostRequest)(nil),            // 40: harness.cloud.v1.UpdateHostRequest
-	(*UpdateHostResponse)(nil),           // 41: harness.cloud.v1.UpdateHostResponse
-	(*PlanDisableHostRequest)(nil),       // 42: harness.cloud.v1.PlanDisableHostRequest
-	(*InstanceMove)(nil),                 // 43: harness.cloud.v1.InstanceMove
-	(*PlanDisableHostResponse)(nil),      // 44: harness.cloud.v1.PlanDisableHostResponse
-	(*Plan)(nil),                         // 45: harness.cloud.v1.Plan
-	(*ConfirmPlanRequest)(nil),           // 46: harness.cloud.v1.ConfirmPlanRequest
-	(*ConfirmPlanResponse)(nil),          // 47: harness.cloud.v1.ConfirmPlanResponse
-	(*OperationFailure)(nil),             // 48: harness.cloud.v1.OperationFailure
-	(*WatchOperationRequest)(nil),        // 49: harness.cloud.v1.WatchOperationRequest
-	(*WatchOperationResponse)(nil),       // 50: harness.cloud.v1.WatchOperationResponse
-	(*BindSessionRequest)(nil),           // 51: harness.cloud.v1.BindSessionRequest
-	(*BindSessionResponse)(nil),          // 52: harness.cloud.v1.BindSessionResponse
-	(*GetSessionBindingRequest)(nil),     // 53: harness.cloud.v1.GetSessionBindingRequest
-	(*GetSessionBindingResponse)(nil),    // 54: harness.cloud.v1.GetSessionBindingResponse
+	(*RemoveHostRequest)(nil),            // 36: harness.cloud.v1.RemoveHostRequest
+	(*RemoveHostResponse)(nil),           // 37: harness.cloud.v1.RemoveHostResponse
+	(*PrepareHostResponse)(nil),          // 38: harness.cloud.v1.PrepareHostResponse
+	(*PreparedHost)(nil),                 // 39: harness.cloud.v1.PreparedHost
+	(*AddHostRequest)(nil),               // 40: harness.cloud.v1.AddHostRequest
+	(*AddHostResponse)(nil),              // 41: harness.cloud.v1.AddHostResponse
+	(*UpdateHostRequest)(nil),            // 42: harness.cloud.v1.UpdateHostRequest
+	(*UpdateHostResponse)(nil),           // 43: harness.cloud.v1.UpdateHostResponse
+	(*PlanDisableHostRequest)(nil),       // 44: harness.cloud.v1.PlanDisableHostRequest
+	(*InstanceMove)(nil),                 // 45: harness.cloud.v1.InstanceMove
+	(*PlanDisableHostResponse)(nil),      // 46: harness.cloud.v1.PlanDisableHostResponse
+	(*Plan)(nil),                         // 47: harness.cloud.v1.Plan
+	(*ConfirmPlanRequest)(nil),           // 48: harness.cloud.v1.ConfirmPlanRequest
+	(*ConfirmPlanResponse)(nil),          // 49: harness.cloud.v1.ConfirmPlanResponse
+	(*OperationFailure)(nil),             // 50: harness.cloud.v1.OperationFailure
+	(*WatchOperationRequest)(nil),        // 51: harness.cloud.v1.WatchOperationRequest
+	(*WatchOperationResponse)(nil),       // 52: harness.cloud.v1.WatchOperationResponse
+	(*BindSessionRequest)(nil),           // 53: harness.cloud.v1.BindSessionRequest
+	(*BindSessionResponse)(nil),          // 54: harness.cloud.v1.BindSessionResponse
+	(*GetSessionBindingRequest)(nil),     // 55: harness.cloud.v1.GetSessionBindingRequest
+	(*GetSessionBindingResponse)(nil),    // 56: harness.cloud.v1.GetSessionBindingResponse
 }
 var file_harness_cloud_v1_cloud_proto_depIdxs = []int32{
 	8,  // 0: harness.cloud.v1.GetCatalogResponse.images:type_name -> harness.cloud.v1.Image
@@ -3946,7 +4118,7 @@ var file_harness_cloud_v1_cloud_proto_depIdxs = []int32{
 	10, // 16: harness.cloud.v1.InstanceChanges.access:type_name -> harness.cloud.v1.InstanceAccess
 	21, // 17: harness.cloud.v1.UpdateInstanceRequest.changes:type_name -> harness.cloud.v1.InstanceChanges
 	21, // 18: harness.cloud.v1.PlanReinstallRequest.changes:type_name -> harness.cloud.v1.InstanceChanges
-	45, // 19: harness.cloud.v1.PlanReinstallResponse.plan:type_name -> harness.cloud.v1.Plan
+	47, // 19: harness.cloud.v1.PlanReinstallResponse.plan:type_name -> harness.cloud.v1.Plan
 	4,  // 20: harness.cloud.v1.WatchInstanceMetricsResponse.samples:type_name -> harness.cloud.v1.Usage
 	3,  // 21: harness.cloud.v1.Host.hardware:type_name -> harness.cloud.v1.Resources
 	3,  // 22: harness.cloud.v1.Host.limits:type_name -> harness.cloud.v1.Resources
@@ -3958,13 +4130,13 @@ var file_harness_cloud_v1_cloud_proto_depIdxs = []int32{
 	3,  // 28: harness.cloud.v1.UpdateHostRequest.limits:type_name -> harness.cloud.v1.Resources
 	3,  // 29: harness.cloud.v1.PlanDisableHostRequest.limits:type_name -> harness.cloud.v1.Resources
 	3,  // 30: harness.cloud.v1.InstanceMove.limits:type_name -> harness.cloud.v1.Resources
-	45, // 31: harness.cloud.v1.PlanDisableHostResponse.plan:type_name -> harness.cloud.v1.Plan
-	43, // 32: harness.cloud.v1.PlanDisableHostResponse.moves:type_name -> harness.cloud.v1.InstanceMove
+	47, // 31: harness.cloud.v1.PlanDisableHostResponse.plan:type_name -> harness.cloud.v1.Plan
+	45, // 32: harness.cloud.v1.PlanDisableHostResponse.moves:type_name -> harness.cloud.v1.InstanceMove
 	2,  // 33: harness.cloud.v1.WatchOperationResponse.state:type_name -> harness.cloud.v1.OperationState
-	48, // 34: harness.cloud.v1.WatchOperationResponse.failure:type_name -> harness.cloud.v1.OperationFailure
-	37, // 35: harness.cloud.v1.WatchOperationResponse.prepared_host:type_name -> harness.cloud.v1.PreparedHost
-	51, // 36: harness.cloud.v1.CloudService.BindSession:input_type -> harness.cloud.v1.BindSessionRequest
-	53, // 37: harness.cloud.v1.CloudService.GetSessionBinding:input_type -> harness.cloud.v1.GetSessionBindingRequest
+	50, // 34: harness.cloud.v1.WatchOperationResponse.failure:type_name -> harness.cloud.v1.OperationFailure
+	39, // 35: harness.cloud.v1.WatchOperationResponse.prepared_host:type_name -> harness.cloud.v1.PreparedHost
+	53, // 36: harness.cloud.v1.CloudService.BindSession:input_type -> harness.cloud.v1.BindSessionRequest
+	55, // 37: harness.cloud.v1.CloudService.GetSessionBinding:input_type -> harness.cloud.v1.GetSessionBindingRequest
 	15, // 38: harness.cloud.v1.CloudService.WatchInstances:input_type -> harness.cloud.v1.WatchInstancesRequest
 	5,  // 39: harness.cloud.v1.CloudService.GetCatalog:input_type -> harness.cloud.v1.GetCatalogRequest
 	11, // 40: harness.cloud.v1.CloudService.ListAccessTargets:input_type -> harness.cloud.v1.ListAccessTargetsRequest
@@ -3977,32 +4149,34 @@ var file_harness_cloud_v1_cloud_proto_depIdxs = []int32{
 	31, // 47: harness.cloud.v1.CloudService.WatchHosts:input_type -> harness.cloud.v1.WatchHostsRequest
 	33, // 48: harness.cloud.v1.CloudService.InspectHostKey:input_type -> harness.cloud.v1.InspectHostKeyRequest
 	35, // 49: harness.cloud.v1.CloudService.PrepareHost:input_type -> harness.cloud.v1.PrepareHostRequest
-	38, // 50: harness.cloud.v1.CloudService.AddHost:input_type -> harness.cloud.v1.AddHostRequest
-	40, // 51: harness.cloud.v1.CloudService.UpdateHost:input_type -> harness.cloud.v1.UpdateHostRequest
-	42, // 52: harness.cloud.v1.CloudService.PlanDisableHost:input_type -> harness.cloud.v1.PlanDisableHostRequest
-	46, // 53: harness.cloud.v1.CloudService.ConfirmPlan:input_type -> harness.cloud.v1.ConfirmPlanRequest
-	49, // 54: harness.cloud.v1.CloudService.WatchOperation:input_type -> harness.cloud.v1.WatchOperationRequest
-	52, // 55: harness.cloud.v1.CloudService.BindSession:output_type -> harness.cloud.v1.BindSessionResponse
-	54, // 56: harness.cloud.v1.CloudService.GetSessionBinding:output_type -> harness.cloud.v1.GetSessionBindingResponse
-	16, // 57: harness.cloud.v1.CloudService.WatchInstances:output_type -> harness.cloud.v1.WatchInstancesResponse
-	6,  // 58: harness.cloud.v1.CloudService.GetCatalog:output_type -> harness.cloud.v1.GetCatalogResponse
-	13, // 59: harness.cloud.v1.CloudService.ListAccessTargets:output_type -> harness.cloud.v1.ListAccessTargetsResponse
-	18, // 60: harness.cloud.v1.CloudService.GetInstanceLimits:output_type -> harness.cloud.v1.GetInstanceLimitsResponse
-	20, // 61: harness.cloud.v1.CloudService.CreateInstance:output_type -> harness.cloud.v1.CreateInstanceResponse
-	23, // 62: harness.cloud.v1.CloudService.UpdateInstance:output_type -> harness.cloud.v1.UpdateInstanceResponse
-	25, // 63: harness.cloud.v1.CloudService.PlanReinstall:output_type -> harness.cloud.v1.PlanReinstallResponse
-	27, // 64: harness.cloud.v1.CloudService.DeleteInstance:output_type -> harness.cloud.v1.DeleteInstanceResponse
-	29, // 65: harness.cloud.v1.CloudService.WatchInstanceMetrics:output_type -> harness.cloud.v1.WatchInstanceMetricsResponse
-	32, // 66: harness.cloud.v1.CloudService.WatchHosts:output_type -> harness.cloud.v1.WatchHostsResponse
-	34, // 67: harness.cloud.v1.CloudService.InspectHostKey:output_type -> harness.cloud.v1.InspectHostKeyResponse
-	36, // 68: harness.cloud.v1.CloudService.PrepareHost:output_type -> harness.cloud.v1.PrepareHostResponse
-	39, // 69: harness.cloud.v1.CloudService.AddHost:output_type -> harness.cloud.v1.AddHostResponse
-	41, // 70: harness.cloud.v1.CloudService.UpdateHost:output_type -> harness.cloud.v1.UpdateHostResponse
-	44, // 71: harness.cloud.v1.CloudService.PlanDisableHost:output_type -> harness.cloud.v1.PlanDisableHostResponse
-	47, // 72: harness.cloud.v1.CloudService.ConfirmPlan:output_type -> harness.cloud.v1.ConfirmPlanResponse
-	50, // 73: harness.cloud.v1.CloudService.WatchOperation:output_type -> harness.cloud.v1.WatchOperationResponse
-	55, // [55:74] is the sub-list for method output_type
-	36, // [36:55] is the sub-list for method input_type
+	36, // 50: harness.cloud.v1.CloudService.RemoveHost:input_type -> harness.cloud.v1.RemoveHostRequest
+	40, // 51: harness.cloud.v1.CloudService.AddHost:input_type -> harness.cloud.v1.AddHostRequest
+	42, // 52: harness.cloud.v1.CloudService.UpdateHost:input_type -> harness.cloud.v1.UpdateHostRequest
+	44, // 53: harness.cloud.v1.CloudService.PlanDisableHost:input_type -> harness.cloud.v1.PlanDisableHostRequest
+	48, // 54: harness.cloud.v1.CloudService.ConfirmPlan:input_type -> harness.cloud.v1.ConfirmPlanRequest
+	51, // 55: harness.cloud.v1.CloudService.WatchOperation:input_type -> harness.cloud.v1.WatchOperationRequest
+	54, // 56: harness.cloud.v1.CloudService.BindSession:output_type -> harness.cloud.v1.BindSessionResponse
+	56, // 57: harness.cloud.v1.CloudService.GetSessionBinding:output_type -> harness.cloud.v1.GetSessionBindingResponse
+	16, // 58: harness.cloud.v1.CloudService.WatchInstances:output_type -> harness.cloud.v1.WatchInstancesResponse
+	6,  // 59: harness.cloud.v1.CloudService.GetCatalog:output_type -> harness.cloud.v1.GetCatalogResponse
+	13, // 60: harness.cloud.v1.CloudService.ListAccessTargets:output_type -> harness.cloud.v1.ListAccessTargetsResponse
+	18, // 61: harness.cloud.v1.CloudService.GetInstanceLimits:output_type -> harness.cloud.v1.GetInstanceLimitsResponse
+	20, // 62: harness.cloud.v1.CloudService.CreateInstance:output_type -> harness.cloud.v1.CreateInstanceResponse
+	23, // 63: harness.cloud.v1.CloudService.UpdateInstance:output_type -> harness.cloud.v1.UpdateInstanceResponse
+	25, // 64: harness.cloud.v1.CloudService.PlanReinstall:output_type -> harness.cloud.v1.PlanReinstallResponse
+	27, // 65: harness.cloud.v1.CloudService.DeleteInstance:output_type -> harness.cloud.v1.DeleteInstanceResponse
+	29, // 66: harness.cloud.v1.CloudService.WatchInstanceMetrics:output_type -> harness.cloud.v1.WatchInstanceMetricsResponse
+	32, // 67: harness.cloud.v1.CloudService.WatchHosts:output_type -> harness.cloud.v1.WatchHostsResponse
+	34, // 68: harness.cloud.v1.CloudService.InspectHostKey:output_type -> harness.cloud.v1.InspectHostKeyResponse
+	38, // 69: harness.cloud.v1.CloudService.PrepareHost:output_type -> harness.cloud.v1.PrepareHostResponse
+	37, // 70: harness.cloud.v1.CloudService.RemoveHost:output_type -> harness.cloud.v1.RemoveHostResponse
+	41, // 71: harness.cloud.v1.CloudService.AddHost:output_type -> harness.cloud.v1.AddHostResponse
+	43, // 72: harness.cloud.v1.CloudService.UpdateHost:output_type -> harness.cloud.v1.UpdateHostResponse
+	46, // 73: harness.cloud.v1.CloudService.PlanDisableHost:output_type -> harness.cloud.v1.PlanDisableHostResponse
+	49, // 74: harness.cloud.v1.CloudService.ConfirmPlan:output_type -> harness.cloud.v1.ConfirmPlanResponse
+	52, // 75: harness.cloud.v1.CloudService.WatchOperation:output_type -> harness.cloud.v1.WatchOperationResponse
+	56, // [56:76] is the sub-list for method output_type
+	36, // [36:56] is the sub-list for method input_type
 	36, // [36:36] is the sub-list for extension type_name
 	36, // [36:36] is the sub-list for extension extendee
 	0,  // [0:36] is the sub-list for field type_name
@@ -4019,20 +4193,20 @@ func file_harness_cloud_v1_cloud_proto_init() {
 	file_harness_cloud_v1_cloud_proto_msgTypes[18].OneofWrappers = []any{}
 	file_harness_cloud_v1_cloud_proto_msgTypes[30].OneofWrappers = []any{}
 	file_harness_cloud_v1_cloud_proto_msgTypes[32].OneofWrappers = []any{}
-	file_harness_cloud_v1_cloud_proto_msgTypes[35].OneofWrappers = []any{}
-	file_harness_cloud_v1_cloud_proto_msgTypes[40].OneofWrappers = []any{}
-	file_harness_cloud_v1_cloud_proto_msgTypes[43].OneofWrappers = []any{
+	file_harness_cloud_v1_cloud_proto_msgTypes[37].OneofWrappers = []any{}
+	file_harness_cloud_v1_cloud_proto_msgTypes[42].OneofWrappers = []any{}
+	file_harness_cloud_v1_cloud_proto_msgTypes[45].OneofWrappers = []any{
 		(*ConfirmPlanRequest_EraseAndReinstallPlanId)(nil),
 		(*ConfirmPlanRequest_MoveAndDisablePlanId)(nil),
 	}
-	file_harness_cloud_v1_cloud_proto_msgTypes[51].OneofWrappers = []any{}
+	file_harness_cloud_v1_cloud_proto_msgTypes[53].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_cloud_v1_cloud_proto_rawDesc), len(file_harness_cloud_v1_cloud_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   52,
+			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -73,6 +73,8 @@ const (
 	// CloudServicePrepareHostProcedure is the fully-qualified name of the CloudService's PrepareHost
 	// RPC.
 	CloudServicePrepareHostProcedure = "/harness.cloud.v1.CloudService/PrepareHost"
+	// CloudServiceRemoveHostProcedure is the fully-qualified name of the CloudService's RemoveHost RPC.
+	CloudServiceRemoveHostProcedure = "/harness.cloud.v1.CloudService/RemoveHost"
 	// CloudServiceAddHostProcedure is the fully-qualified name of the CloudService's AddHost RPC.
 	CloudServiceAddHostProcedure = "/harness.cloud.v1.CloudService/AddHost"
 	// CloudServiceUpdateHostProcedure is the fully-qualified name of the CloudService's UpdateHost RPC.
@@ -113,6 +115,8 @@ type CloudServiceClient interface {
 	// No credentials are offered before the operator has reviewed the fingerprint.
 	InspectHostKey(context.Context, *connect.Request[v1.InspectHostKeyRequest]) (*connect.Response[v1.InspectHostKeyResponse], error)
 	PrepareHost(context.Context, *connect.Request[v1.PrepareHostRequest]) (*connect.Response[v1.PrepareHostResponse], error)
+	// Requires host management, a fresh SSH inspection and an empty host.
+	RemoveHost(context.Context, *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error)
 	AddHost(context.Context, *connect.Request[v1.AddHostRequest]) (*connect.Response[v1.AddHostResponse], error)
 	// Can set limits or enable a host. Cannot disable it or move instances.
 	UpdateHost(context.Context, *connect.Request[v1.UpdateHostRequest]) (*connect.Response[v1.UpdateHostResponse], error)
@@ -222,6 +226,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("PrepareHost")),
 			connect.WithClientOptions(opts...),
 		),
+		removeHost: connect.NewClient[v1.RemoveHostRequest, v1.RemoveHostResponse](
+			httpClient,
+			baseURL+CloudServiceRemoveHostProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RemoveHost")),
+			connect.WithClientOptions(opts...),
+		),
 		addHost: connect.NewClient[v1.AddHostRequest, v1.AddHostResponse](
 			httpClient,
 			baseURL+CloudServiceAddHostProcedure,
@@ -271,6 +281,7 @@ type cloudServiceClient struct {
 	watchHosts           *connect.Client[v1.WatchHostsRequest, v1.WatchHostsResponse]
 	inspectHostKey       *connect.Client[v1.InspectHostKeyRequest, v1.InspectHostKeyResponse]
 	prepareHost          *connect.Client[v1.PrepareHostRequest, v1.PrepareHostResponse]
+	removeHost           *connect.Client[v1.RemoveHostRequest, v1.RemoveHostResponse]
 	addHost              *connect.Client[v1.AddHostRequest, v1.AddHostResponse]
 	updateHost           *connect.Client[v1.UpdateHostRequest, v1.UpdateHostResponse]
 	planDisableHost      *connect.Client[v1.PlanDisableHostRequest, v1.PlanDisableHostResponse]
@@ -348,6 +359,11 @@ func (c *cloudServiceClient) PrepareHost(ctx context.Context, req *connect.Reque
 	return c.prepareHost.CallUnary(ctx, req)
 }
 
+// RemoveHost calls harness.cloud.v1.CloudService.RemoveHost.
+func (c *cloudServiceClient) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error) {
+	return c.removeHost.CallUnary(ctx, req)
+}
+
 // AddHost calls harness.cloud.v1.CloudService.AddHost.
 func (c *cloudServiceClient) AddHost(ctx context.Context, req *connect.Request[v1.AddHostRequest]) (*connect.Response[v1.AddHostResponse], error) {
 	return c.addHost.CallUnary(ctx, req)
@@ -398,6 +414,8 @@ type CloudServiceHandler interface {
 	// No credentials are offered before the operator has reviewed the fingerprint.
 	InspectHostKey(context.Context, *connect.Request[v1.InspectHostKeyRequest]) (*connect.Response[v1.InspectHostKeyResponse], error)
 	PrepareHost(context.Context, *connect.Request[v1.PrepareHostRequest]) (*connect.Response[v1.PrepareHostResponse], error)
+	// Requires host management, a fresh SSH inspection and an empty host.
+	RemoveHost(context.Context, *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error)
 	AddHost(context.Context, *connect.Request[v1.AddHostRequest]) (*connect.Response[v1.AddHostResponse], error)
 	// Can set limits or enable a host. Cannot disable it or move instances.
 	UpdateHost(context.Context, *connect.Request[v1.UpdateHostRequest]) (*connect.Response[v1.UpdateHostResponse], error)
@@ -503,6 +521,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("PrepareHost")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceRemoveHostHandler := connect.NewUnaryHandler(
+		CloudServiceRemoveHostProcedure,
+		svc.RemoveHost,
+		connect.WithSchema(cloudServiceMethods.ByName("RemoveHost")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceAddHostHandler := connect.NewUnaryHandler(
 		CloudServiceAddHostProcedure,
 		svc.AddHost,
@@ -563,6 +587,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceInspectHostKeyHandler.ServeHTTP(w, r)
 		case CloudServicePrepareHostProcedure:
 			cloudServicePrepareHostHandler.ServeHTTP(w, r)
+		case CloudServiceRemoveHostProcedure:
+			cloudServiceRemoveHostHandler.ServeHTTP(w, r)
 		case CloudServiceAddHostProcedure:
 			cloudServiceAddHostHandler.ServeHTTP(w, r)
 		case CloudServiceUpdateHostProcedure:
@@ -636,6 +662,10 @@ func (UnimplementedCloudServiceHandler) InspectHostKey(context.Context, *connect
 
 func (UnimplementedCloudServiceHandler) PrepareHost(context.Context, *connect.Request[v1.PrepareHostRequest]) (*connect.Response[v1.PrepareHostResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.cloud.v1.CloudService.PrepareHost is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RemoveHost(context.Context, *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.cloud.v1.CloudService.RemoveHost is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) AddHost(context.Context, *connect.Request[v1.AddHostRequest]) (*connect.Response[v1.AddHostResponse], error) {

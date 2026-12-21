@@ -33,6 +33,7 @@ const OPERATION_FAILURES = new Map([
   ["reinstall_failed", "System reinstall failed. Check the instance before retrying."],
   ["install_failed", "Software installation failed. Some packages may already be installed."],
   ["live_limits_rejected", "The host rejected the requested live resource limits"],
+  ["remove_failed", "CloudHost removal failed. Check the service and remaining data"],
   ["prepare_interrupted", "Host setup was interrupted. Inspect the host key again"],
   ["ssh_failed", "SSH verification or authentication failed"],
   ["wrong_server", "Cannot verify that SSH connects to this server"],
@@ -47,6 +48,7 @@ const OPERATION_PERMISSIONS = new Map<string, Capability>([
   ["delete", "cloud.instances.delete"],
   ["reinstall", "cloud.instances.edit"],
   ["disable", "cloud.hosts.manage"],
+  ["remove", "cloud.hosts.manage"],
   ["prepare", "cloud.hosts.manage"],
   ["add", "cloud.hosts.manage"],
   ["host", "cloud.hosts.manage"],
@@ -105,7 +107,7 @@ export async function hostsFor() {
     const h = schema.cloudHost;
     const r = schema.cloudRegistration;
     const hosts = await tx.select({ host: h, address: r.address }).from(h).leftJoin(r, eq(r.hostId, h.id)).orderBy(asc(h.id));
-    const { allocated: instances } = await reservations(tx, await tx.select().from(schema.cloudInstance));
+    const { allocated: instances, participants } = await reservations(tx, await tx.select().from(schema.cloudInstance));
     return {
       hosts: hosts.map(({ host, address }) => {
         const used = allocated(host.id, instances);
@@ -113,6 +115,7 @@ export async function hostsFor() {
           id: host.id,
           address: host.id === "local" ? "" : address ?? "",
           canInstall: canInstall(host, address),
+          canRemove: !canInstall(host, address) && !participants.has(host.id) && !instances.some(row => row.hostId === host.id),
           name: host.name,
           revision: host.revision,
           thisServer: host.id === "local",

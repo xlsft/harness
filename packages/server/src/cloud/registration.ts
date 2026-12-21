@@ -27,7 +27,7 @@ export async function recoverRegistrations(): Promise<void> {
   await ensureDb();
   await getDb().transaction(async tx => {
     await tx.update(operations).set({ state: "failed", failure: "prepare_interrupted" })
-      .where(and(eq(operations.kind, "prepare"), inArray(operations.state, ["pending", "running"])));
+      .where(and(inArray(operations.kind, ["prepare", "remove"]), inArray(operations.state, ["pending", "running"])));
     await tx.delete(registrations).where(and(isNull(registrations.hostId), eq(registrations.credentials, "")));
   });
 }

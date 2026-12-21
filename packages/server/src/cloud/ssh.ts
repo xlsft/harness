@@ -5,7 +5,7 @@ import { fromJsonString, toJsonString } from "@bufbuild/protobuf";
 import { and, eq, gt, lte } from "drizzle-orm";
 import ssh2, { type Client } from "ssh2";
 import { ensureDb, getDb, schema } from "../db/index.ts";
-import { InspectHostKeyRequestSchema, type InspectHostKeyRequest, type PrepareHostRequest } from "../gen/harness/cloud/v1/cloud_pb.ts";
+import { InspectHostKeyRequestSchema, type InspectHostKeyRequest, type PrepareHostRequest, type RemoveHostRequest } from "../gen/harness/cloud/v1/cloud_pb.ts";
 import { ApiError } from "../lib/errors.ts";
 import { newId } from "../lib/ids.ts";
 
@@ -94,7 +94,7 @@ export async function inspectHostKey(actorId: string, request: InspectHostKeyReq
  * @param request Explicit confirmation and ephemeral bootstrap credentials.
  * @returns An authenticated SSH client owned by the caller and its verified address.
  */
-export async function connectPinned(actorId: string, request: PrepareHostRequest) {
+export async function connectPinned(actorId: string, request: PrepareHostRequest | RemoveHostRequest) {
   if (!request.username.trim() || !request.password || !request.confirmedFingerprintSha256 || !request.inspectionId) {
     throw new ApiError("invalid_request", "Confirm the SSH host key and supply credentials");
   }

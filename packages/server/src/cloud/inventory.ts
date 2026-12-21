@@ -19,11 +19,11 @@ async function inspectFleet() {
     id: "local", name, engineId: "gvisor", enabled: true, revision: newId("rev"), online: false,
     vcpu: 0, ramGib: 0, diskGib: 0, hardwareVcpu: 0, hardwareRamGib: 0, hardwareDiskGib: 0,
   }).onConflictDoNothing();
-  const fleet = await getDb().select({ id: hosts.id }).from(hosts);
-  return new Map(await Promise.all(fleet.map(async ({ id }) => [id, await inspect(id, name)] as const)));
+  const fleet = await getDb().select({ id: hosts.id, revision: hosts.revision }).from(hosts);
+  return new Map(await Promise.all(fleet.map(async ({ id, revision }) => [id, await inspect(id, name, revision)] as const)));
 }
 
-async function inspect(id: string, branding: string) {
+async function inspect(id: string, branding: string, revision: string) {
   let report;
   try {
     report = await (await clientForHost(id)).inspect({}, { timeoutMs: 3000 });
@@ -31,10 +31,14 @@ async function inspect(id: string, branding: string) {
     // An offline host retains its operator limits and cannot receive new placements.
     report = undefined;
   }
-  const ready = report?.engineId === "gvisor" && !report.unavailableReasons.length;
+  let ready = report?.engineId === "gvisor" && !report.unavailableReasons.length;
   await getDb().transaction(async tx => {
     const [prev] = await tx.select().from(hosts).where(eq(hosts.id, id)).for("update");
-    if (!prev) return;
+    // A probe started before installation or removal belongs to the old endpoint.
+    if (!prev || prev.revision !== revision) {
+      ready = false;
+      return;
+    }
     const data = { ...prev, name: id === "local" ? branding : prev.name, online: ready };
     if (ready && report) {
       data.hardwareVcpu = report.vcpu;
