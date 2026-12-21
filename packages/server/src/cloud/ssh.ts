@@ -1,3 +1,4 @@
+import fs from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import { fromJsonString, toJsonString } from "@bufbuild/protobuf";
@@ -108,4 +109,38 @@ export async function connectPinned(actorId: string, request: PrepareHostRequest
     username: request.username, password: request.password,
   });
   return { client, address: target.host };
+}
+
+/**
+ * Reject a mistaken SSH destination before changing the machine. Docker on
+ * Linux shares the host boot ID. The SSH fingerprint remains the trust anchor.
+ * @param client Authenticated connection with the operator-confirmed key.
+ */
+export async function verifyLocalServer(client: Client) {
+  const path = "/proc/sys/kernel/random/boot_id";
+  const expected = (await fs.readFile(path, "utf8")).trim();
+  if (!expected) throw new ApiError("failed_precondition", "Missing server boot ID");
+  await new Promise<void>((resolve, reject) => {
+    const fail = () => {
+      clearTimeout(timer);
+      reject(new ApiError("failed_precondition", "Cannot verify the local server"));
+    };
+    const timer = setTimeout(fail, SSH_TIMEOUT_MS);
+    client.exec("cat " + path, (error, channel) => {
+      if (error) return fail();
+      let output = "";
+      channel.once("error", fail);
+      channel.on("data", (chunk: Buffer) => {
+        if (output.length + chunk.length > 64) return fail();
+        output += chunk;
+      });
+      channel.stderr.resume();
+      channel.once("close", (code: number) => {
+        clearTimeout(timer);
+        if (code !== 0 || output.trim() !== expected) return fail();
+        resolve();
+      });
+      channel.end();
+    });
+  });
 }

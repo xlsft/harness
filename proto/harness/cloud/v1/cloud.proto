@@ -307,6 +307,8 @@ message Host {
   string operation_id = 12;
   // Fixed at registration. The built-in server always uses "gvisor".
   string engine_id = 14;
+  // First installation on the built-in server only.
+  bool can_install = 15;
   reserved 13;
   reserved "role";
 }
@@ -344,6 +346,9 @@ message PrepareHostRequest {
   // Required catalog ID. Verify availability and host compatibility before setup.
   // Bind the engine to the registration so AddHost cannot substitute it.
   string engine_id = 7;
+  // When present, install on this server and bind directly to its current
+  // revision. Success returns no unclaimed registration for AddHost.
+  optional string local_revision = 8;
   reserved 6;
   reserved "role";
 }

@@ -8,7 +8,7 @@ import { create } from "@bufbuild/protobuf";
 import { eq } from "drizzle-orm";
 import { Server, utils } from "ssh2";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { connectPinned, inspectHostKey } from "../src/cloud/ssh.ts";
+import { connectPinned, inspectHostKey, verifyLocalServer } from "../src/cloud/ssh.ts";
 import { closeDb, getDb, schema } from "../src/db/index.ts";
 import { resetConfig } from "../src/env.ts";
 import { InspectHostKeyRequestSchema, PrepareHostRequestSchema } from "../src/gen/harness/cloud/v1/cloud_pb.ts";
@@ -35,6 +35,15 @@ async function start(port = 0) {
   const attempts: string[] = [];
   const server = new Server({ hostKeys: [key.private] }, client => {
     client.on("error", () => client.end());
+    client.on("ready", () => client.on("session", accept => {
+      accept().on("exec", (open, reject, info) => {
+        if (info.command !== "cat /proc/sys/kernel/random/boot_id") return reject();
+        const stream = open();
+        stream.write("test-boot-id\n");
+        stream.exit(0);
+        stream.end();
+      });
+    }));
     client.on("authentication", auth => {
       attempts.push(auth.method);
       if (auth.method === "password" && auth.username === "operator" && auth.password === "test-only") auth.accept();
@@ -108,5 +117,24 @@ it("rejects expired inspections and redacts authentication failures", async () =
 it("rejects embedded credentials and invalid ports before dialing", async () => {
   for (const input of [{ address: "user:password@host" }, { address: "host", port: 0 }, { address: "host", port: 65536 }]) {
     await expect(inspectHostKey(actor, create(InspectHostKeyRequestSchema, input))).rejects.toMatchObject({ type: "invalid_request" });
+  }
+});
+
+it("compares the Linux boot ID over the pinned SSH connection", async () => {
+  const host = await start();
+  try {
+    const { client } = await connectPinned(actor, confirm(await inspectHostKey(actor, host.request)));
+    try {
+      const fs = await import("node:fs/promises");
+      const read = vi.spyOn(fs.default, "readFile");
+      read.mockResolvedValueOnce("test-boot-id\n").mockResolvedValueOnce("different");
+      await verifyLocalServer(client);
+      await expect(verifyLocalServer(client)).rejects.toMatchObject({ type: "failed_precondition" });
+    } finally {
+      vi.restoreAllMocks();
+      client.end();
+    }
+  } finally {
+    await host.close();
   }
 });

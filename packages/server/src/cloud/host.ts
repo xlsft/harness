@@ -72,14 +72,15 @@ export function openRegistration(row: typeof schema.cloudRegistration.$inferSele
 async function registrationFor(id: string) {
   const r = schema.cloudRegistration;
   const [row] = await getDb().select().from(r).where(eq(r.hostId, id));
-  if (!row) throw new ApiError("failed_precondition", "Host has no registered credentials");
+  if (!row && id !== "local") throw new ApiError("failed_precondition", "Host has no registered credentials");
   return row;
 }
 
 /** @returns The address a peer must dial for a host-to-host disk transfer. */
 export async function transferAddress(id: string): Promise<string> {
-  if (id !== "local") return (await registrationFor(id)).address;
-  return process.env.HARNESS_CLOUD_TRANSFER_ADDRESS?.trim() ?? "";
+  const row = await registrationFor(id);
+  if (row && id !== "local") return row.address;
+  return process.env.HARNESS_CLOUD_TRANSFER_ADDRESS?.trim() || row?.address || "";
 }
 
 /**
@@ -87,8 +88,9 @@ export async function transferAddress(id: string): Promise<string> {
  * @returns A client scoped to this host. Unknown IDs cannot fall back to the local socket.
  */
 export async function clientForHost(id: string) {
-  if (id === "local") return connectLocalHost(config().cloudHostSocket);
-  const credentials = openRegistration(await registrationFor(id));
+  const row = await registrationFor(id);
+  if (!row) return connectLocalHost(config().cloudHostSocket);
+  const credentials = openRegistration(row);
   return connectRemoteHost(credentials.origin, credentials);
 }
 
@@ -116,8 +118,9 @@ export async function assertHostSupport(
  */
 export async function tunnelClient(id: string) {
   const socketPath = config().cloudHostSocket;
-  if (id === "local" && !isAbsolute(socketPath)) throw new Error("Expected an absolute cloud host socket path");
-  const remote = id === "local" ? undefined : openRegistration(await registrationFor(id));
+  const row = await registrationFor(id);
+  if (!row && !isAbsolute(socketPath)) throw new Error("Expected an absolute cloud host socket path");
+  const remote = row ? openRegistration(row) : undefined;
   if (remote && new URL(remote.origin).protocol !== "https:") throw new Error("Expected a secure cloud host");
   return createClient(HostService, createConnectTransport({
     httpVersion: "2",

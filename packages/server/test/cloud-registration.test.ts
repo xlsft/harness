@@ -11,10 +11,10 @@ import { closeDb, ensureDb, getDb, schema } from "../src/db/index.ts";
 import { resetConfig } from "../src/env.ts";
 import { AddHostRequestSchema, OperationState, PrepareHostRequestSchema, ResourcesSchema } from "../src/gen/harness/cloud/v1/cloud_pb.ts";
 
-const { connectPinned, bootstrap, inspect, end } = vi.hoisted(() => ({
-  connectPinned: vi.fn(), bootstrap: vi.fn(), inspect: vi.fn(), end: vi.fn(),
+const { connectPinned, bootstrap, inspect, end, verifyLocalServer } = vi.hoisted(() => ({
+  connectPinned: vi.fn(), bootstrap: vi.fn(), inspect: vi.fn(), end: vi.fn(), verifyLocalServer: vi.fn(),
 }));
-vi.mock("../src/cloud/ssh.ts", () => ({ connectPinned }));
+vi.mock("../src/cloud/ssh.ts", () => ({ connectPinned, verifyLocalServer }));
 vi.mock("../src/cloud/bootstrap.ts", () => ({ bootstrap }));
 vi.mock("../src/cloud/host.ts", async importOriginal => ({
   ...await importOriginal<typeof import("../src/cloud/host.ts")>(),
@@ -178,4 +178,31 @@ it("recovers keys persisted before install and retries a missing service after f
   inspect.mockRejectedValueOnce(new Error("not installed"));
   await prepare({ ...request, requestId: "retry" });
   expect(bootstrap).toHaveBeenCalledTimes(2);
+});
+
+it("installs only on the verified built-in server and never issues an external registration", async () => {
+  await getDb().insert(hosts).values({
+    id: "local", name: "Harness", revision: "first", engineId: "gvisor", online: false, enabled: true,
+    vcpu: 0, ramGib: 0, diskGib: 0, hardwareVcpu: 0, hardwareRamGib: 0, hardwareDiskGib: 0,
+  });
+  expect((await hostsFor()).hosts[0]?.canInstall).toBe(true);
+  const input = { ...request, localRevision: "first" };
+  verifyLocalServer.mockRejectedValueOnce(new Error("Different kernel"));
+  const wrong = await prepareHost(owner.id, { ...input, requestId: "wrong" });
+  expect((await finish(wrong.operationId, OperationState.FAILED)).failure?.code).toBe("wrong_server");
+  const stale = await prepareHost(owner.id, { ...input, requestId: "stale", localRevision: "old" });
+  await finish(stale.operationId, OperationState.FAILED);
+  expect(bootstrap).not.toHaveBeenCalled();
+  const result = await prepareHost(owner.id, input);
+  expect((await finish(result.operationId)).preparedHost).toBeUndefined();
+  expect((await hostsFor()).hosts).toMatchObject([{
+    id: "local", name: "Harness", address: "", online: true, canInstall: false,
+    limits: { vcpu: 4, ramGib: 8, diskGib: 90 },
+  }]);
+  expect((await getDb().select().from(registrations))[0]?.hostId).toBe("local");
+  await expect(prepareHost(owner.id, input)).resolves.toEqual(result);
+  await expect(prepareHost(owner.id, request)).rejects.toMatchObject({ type: "conflict" });
+  await getDb().update(hosts).set({ online: false });
+  expect((await hostsFor()).hosts[0]?.canInstall).toBe(false);
+  expect(bootstrap).toHaveBeenCalledOnce();
 });

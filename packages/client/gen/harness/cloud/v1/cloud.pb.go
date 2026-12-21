@@ -1968,7 +1968,9 @@ type Host struct {
 	OverCapacity bool       `protobuf:"varint,11,opt,name=over_capacity,json=overCapacity,proto3" json:"over_capacity,omitempty"`
 	OperationId  string     `protobuf:"bytes,12,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
 	// Fixed at registration. The built-in server always uses "gvisor".
-	EngineId      string `protobuf:"bytes,14,opt,name=engine_id,json=engineId,proto3" json:"engine_id,omitempty"`
+	EngineId string `protobuf:"bytes,14,opt,name=engine_id,json=engineId,proto3" json:"engine_id,omitempty"`
+	// First installation on the built-in server only.
+	CanInstall    bool `protobuf:"varint,15,opt,name=can_install,json=canInstall,proto3" json:"can_install,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2092,6 +2094,13 @@ func (x *Host) GetEngineId() string {
 		return x.EngineId
 	}
 	return ""
+}
+
+func (x *Host) GetCanInstall() bool {
+	if x != nil {
+		return x.CanInstall
+	}
+	return false
 }
 
 type WatchHostsRequest struct {
@@ -2309,7 +2318,10 @@ type PrepareHostRequest struct {
 	Password string `protobuf:"bytes,5,opt,name=password,proto3" json:"password,omitempty"`
 	// Required catalog ID. Verify availability and host compatibility before setup.
 	// Bind the engine to the registration so AddHost cannot substitute it.
-	EngineId      string `protobuf:"bytes,7,opt,name=engine_id,json=engineId,proto3" json:"engine_id,omitempty"`
+	EngineId string `protobuf:"bytes,7,opt,name=engine_id,json=engineId,proto3" json:"engine_id,omitempty"`
+	// When present, install on this server and bind directly to its current
+	// revision. Success returns no unclaimed registration for AddHost.
+	LocalRevision *string `protobuf:"bytes,8,opt,name=local_revision,json=localRevision,proto3,oneof" json:"local_revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2382,6 +2394,13 @@ func (x *PrepareHostRequest) GetPassword() string {
 func (x *PrepareHostRequest) GetEngineId() string {
 	if x != nil {
 		return x.EngineId
+	}
+	return ""
+}
+
+func (x *PrepareHostRequest) GetLocalRevision() string {
+	if x != nil && x.LocalRevision != nil {
+		return *x.LocalRevision
 	}
 	return ""
 }
@@ -3663,7 +3682,7 @@ const file_harness_cloud_v1_cloud_proto_rawDesc = "" +
 	"instanceId\"m\n" +
 	"\x1cWatchInstanceMetricsResponse\x12\x1a\n" +
 	"\bsnapshot\x18\x01 \x01(\bR\bsnapshot\x121\n" +
-	"\asamples\x18\x02 \x03(\v2\x17.harness.cloud.v1.UsageR\asamples\"\xcd\x03\n" +
+	"\asamples\x18\x02 \x03(\v2\x17.harness.cloud.v1.UsageR\asamples\"\xee\x03\n" +
 	"\x04Host\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\tR\brevision\x12\x12\n" +
@@ -3679,7 +3698,9 @@ const file_harness_cloud_v1_cloud_proto_rawDesc = "" +
 	" \x01(\v2\x1b.harness.cloud.v1.ResourcesR\tallocated\x12#\n" +
 	"\rover_capacity\x18\v \x01(\bR\foverCapacity\x12!\n" +
 	"\foperation_id\x18\f \x01(\tR\voperationId\x12\x1b\n" +
-	"\tengine_id\x18\x0e \x01(\tR\bengineIdJ\x04\b\r\x10\x0eR\x04role\"\x13\n" +
+	"\tengine_id\x18\x0e \x01(\tR\bengineId\x12\x1f\n" +
+	"\vcan_install\x18\x0f \x01(\bR\n" +
+	"canInstallJ\x04\b\r\x10\x0eR\x04role\"\x13\n" +
 	"\x11WatchHostsRequest\"B\n" +
 	"\x12WatchHostsResponse\x12,\n" +
 	"\x05hosts\x18\x01 \x03(\v2\x16.harness.cloud.v1.HostR\x05hosts\"S\n" +
@@ -3692,7 +3713,7 @@ const file_harness_cloud_v1_cloud_proto_rawDesc = "" +
 	"\talgorithm\x18\x02 \x01(\tR\talgorithm\x12-\n" +
 	"\x12fingerprint_sha256\x18\x03 \x01(\tR\x11fingerprintSha256\x12\x1d\n" +
 	"\n" +
-	"expires_at\x18\x04 \x01(\tR\texpiresAt\"\xfb\x01\n" +
+	"expires_at\x18\x04 \x01(\tR\texpiresAt\"\xba\x02\n" +
 	"\x12PrepareHostRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12#\n" +
@@ -3700,7 +3721,9 @@ const file_harness_cloud_v1_cloud_proto_rawDesc = "" +
 	"\x1cconfirmed_fingerprint_sha256\x18\x03 \x01(\tR\x1aconfirmedFingerprintSha256\x12\x1a\n" +
 	"\busername\x18\x04 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x05 \x01(\tR\bpassword\x12\x1b\n" +
-	"\tengine_id\x18\a \x01(\tR\bengineIdJ\x04\b\x06\x10\aR\x04role\"8\n" +
+	"\tengine_id\x18\a \x01(\tR\bengineId\x12*\n" +
+	"\x0elocal_revision\x18\b \x01(\tH\x00R\rlocalRevision\x88\x01\x01B\x11\n" +
+	"\x0f_local_revisionJ\x04\b\x06\x10\aR\x04role\"8\n" +
 	"\x13PrepareHostResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\"\x96\x02\n" +
 	"\fPreparedHost\x12'\n" +
@@ -3995,6 +4018,7 @@ func file_harness_cloud_v1_cloud_proto_init() {
 	file_harness_cloud_v1_cloud_proto_msgTypes[16].OneofWrappers = []any{}
 	file_harness_cloud_v1_cloud_proto_msgTypes[18].OneofWrappers = []any{}
 	file_harness_cloud_v1_cloud_proto_msgTypes[30].OneofWrappers = []any{}
+	file_harness_cloud_v1_cloud_proto_msgTypes[32].OneofWrappers = []any{}
 	file_harness_cloud_v1_cloud_proto_msgTypes[35].OneofWrappers = []any{}
 	file_harness_cloud_v1_cloud_proto_msgTypes[40].OneofWrappers = []any{}
 	file_harness_cloud_v1_cloud_proto_msgTypes[43].OneofWrappers = []any{

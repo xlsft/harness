@@ -3,7 +3,7 @@ import { can, type Capability } from "../auth/roles.ts";
 import { ensureDb, getDb, schema } from "../db/index.ts";
 import { InstanceState, OperationState } from "../gen/harness/cloud/v1/cloud_pb.ts";
 import { ApiError } from "../lib/errors.ts";
-import { preparedHost } from "./registration.ts";
+import { canInstall, preparedHost } from "./registration.ts";
 import { reservations } from "./planLock.ts";
 import { allocated } from "./placement.ts";
 
@@ -35,6 +35,7 @@ const OPERATION_FAILURES = new Map([
   ["live_limits_rejected", "The host rejected the requested live resource limits"],
   ["prepare_interrupted", "Host setup was interrupted. Inspect the host key again"],
   ["ssh_failed", "SSH verification or authentication failed"],
+  ["wrong_server", "Cannot verify that SSH connects to this server"],
   ["host_registered", "Host already registered or being prepared"],
   ["bootstrap_failed", "CloudHost installation failed"],
   ["host_unavailable", "CloudHost is not ready or unreachable"],
@@ -110,7 +111,8 @@ export async function hostsFor() {
         const used = allocated(host.id, instances);
         return {
           id: host.id,
-          address: address ?? "",
+          address: host.id === "local" ? "" : address ?? "",
+          canInstall: canInstall(host, address),
           name: host.name,
           revision: host.revision,
           thisServer: host.id === "local",
