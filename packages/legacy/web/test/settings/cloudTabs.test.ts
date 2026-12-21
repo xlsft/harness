@@ -185,3 +185,44 @@ it('keeps an unplaced instance on its host and confirms only a reviewed plan', a
   expect(page.find('[role=dialog]').exists()).toBe(false)
   page.unmount()
 })
+
+it('installs CloudHost on the built-in server without registering a second host', async () => {
+  const settings = createHostSettings()
+  const host = settings.hosts[0]!
+  host.online = false
+  host.canInstall = true
+  settings.prepareHost.mockResolvedValueOnce({})
+  const page = mountHosts(settings)
+  async function click(label: string) {
+    await page.findAll('button').findLast(button => button.text() === label)!.trigger('click')
+    await nextTick()
+  }
+  await page.get('[aria-haspopup=dialog]').trigger('click')
+  const row = page.get('[role=dialog] .set-row')
+  expect(row.get('.set-label > span').text()).toBe('CloudHost')
+  expect(row.get('.set-desc').text()).toContain('root SSH')
+  await click('Install')
+  expect(page.findAll('.set-row').map(field => field.get('.set-label > span').text())).toEqual(['Host address', 'SSH port'])
+  await page.get('input').setValue('server.example')
+  await click('Check host')
+  expect(page.find('input[type=password]').exists()).toBe(false)
+  await click('I verified the fingerprint')
+  await page.get('input[type=password]').setValue('fixture-password')
+  await click('Install')
+  expect(settings.prepareHost).toHaveBeenCalledWith(expect.objectContaining({
+    localRevision: 'rev1', engineId: 'gvisor', password: '', confirmedFingerprintSha256: 'SHA256:sample'
+  }))
+  expect(settings.addHost).not.toHaveBeenCalled()
+  expect(page.find('[role=dialog]').exists()).toBe(false)
+  page.unmount()
+})
+
+it('keeps installation unavailable when a configured host goes offline', async () => {
+  const settings = createHostSettings()
+  settings.hosts[0]!.online = false
+  const page = mountHosts(settings)
+  await page.get('[aria-haspopup=dialog]').trigger('click')
+  expect(page.get('[role=dialog]').text()).toContain('Offline')
+  expect(page.get('[role=dialog]').text()).not.toContain('Install')
+  page.unmount()
+})

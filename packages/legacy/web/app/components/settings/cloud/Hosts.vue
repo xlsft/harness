@@ -23,11 +23,14 @@ const registration = ref<AddHostRequest>()
 const draft = ref<UpdateHostRequest>()
 
 const methods = {
-  add() {
+  add(local?: Host) {
+    draft.value = undefined
     state.value = {}
-    registration.value = create(AddHostRequestSchema, { requestId: crypto.randomUUID() })
+    registration.value = create(AddHostRequestSchema, { requestId: crypto.randomUUID(), name: local?.name })
     endpoint.value = create(InspectHostKeyRequestSchema)
-    credentials.value = create(PrepareHostRequestSchema, { username: 'root', engineId: engines.value[0]?.value })
+    credentials.value = create(PrepareHostRequestSchema, {
+      username: 'root', engineId: local?.engineId ?? engines.value[0]?.value, localRevision: local?.revision
+    })
   },
   back() {
     if (busy.value) return
@@ -51,8 +54,7 @@ const methods = {
     try {
       if (state.value.prepared) {
         await cloud.addHost(clone(AddHostRequestSchema, registrationRequest))
-        registration.value = undefined
-        state.value = {}
+        methods.finish()
         return
       }
       if (!state.value.inspection) {
@@ -89,6 +91,11 @@ const methods = {
       const { preparedHost } = await cloud.prepareHost(request).finally(() => {
         request.password = ''
       })
+      if (request.localRevision !== undefined) {
+        if (preparedHost) state.value.error = tt('Unavailable')
+        else methods.finish()
+        return
+      }
       if (!preparedHost?.hardware || !preparedHost.defaultLimits || !preparedHost.registrationId || preparedHost.engineId !== request.engineId) {
         state.value.error = tt('Unavailable')
         return
@@ -120,6 +127,9 @@ const methods = {
   },
   close() {
     if (busy.value) return
+    methods.finish()
+  },
+  finish() {
     credentials.value.password = ''
     registration.value = undefined
     draft.value = undefined
@@ -159,13 +169,14 @@ const methods = {
   }
 }
 
+const installing = computed<boolean>(() => credentials.value.localRevision !== undefined)
 const busy = computed<boolean>(() => !!(state.value.pending || cloud.busy))
 const engines = computed(() => cloud.catalog?.engines.filter(engine => engine.available)
   .map(engine => ({ value: engine.id, label: engine.name })) ?? [])
 const action = computed<string>(() => {
   if (busy.value) return tt('Connecting…')
   if (state.value.prepared) return tt('Add host')
-  if (credentials.value.confirmedFingerprintSha256) return tt('Prepare host')
+  if (credentials.value.confirmedFingerprintSha256) return installing.value ? tt('Install') : tt('Prepare host')
   if (state.value.inspection) return tt('I verified the fingerprint')
   return tt('Check host')
 })
@@ -193,7 +204,7 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
       <UiButton
         size="md"
         :disabled="busy || !engines.length"
-        @click="methods.add"
+        @click="methods.add()"
       >
         <UiIcon
           name="plus"
@@ -248,7 +259,7 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
   </UiSettingsSection>
   <SettingsAddDialog
     v-if="registration"
-    :title="tt('Add host')"
+    :title="installing ? tt('Install CloudHost') : tt('Add host')"
     :back="!!state.inspection && !state.prepared"
     :busy="busy"
     :error="state.error"
@@ -312,6 +323,7 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
     </div>
     <template v-else>
       <UiSettingsRow
+        v-if="!installing"
         :for="`${formId}-name`"
         :label="tt('Host name')"
         :description="tt('This name appears in the host list.')"
@@ -324,7 +336,10 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
           size="regular"
         />
       </UiSettingsRow>
-      <UiSettingsRow :label="tt('Engine')">
+      <UiSettingsRow
+        v-if="!installing"
+        :label="tt('Engine')"
+      >
         <template #description>
           <span
             :id="`${formId}-engine-hint`"
@@ -344,7 +359,7 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
       <UiSettingsRow
         :for="`${formId}-address`"
         :label="tt('Host address')"
-        :description="tt('Enter a hostname or IP address without a port.')"
+        :description="installing ? tt('Enter the address of this server. Harness must be able to reach SSH and TCP port 9443.') : tt('Enter a hostname or IP address without a port.')"
       >
         <UiInput
           :id="`${formId}-address`"
@@ -403,8 +418,22 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
         <span class="text-muted">{{ tt('Engine') }}</span>
         {{ cloud.engineName(selected.engineId) }}
       </div>
+      <UiSettingsRow
+        v-if="selected.thisServer && !selected.online && selected.canInstall"
+        :label="tt('CloudHost')"
+        :description="tt('Install CloudHost to run cloud machines on this server. Requires root SSH access to Debian or Ubuntu on AMD64.')"
+        variant="wide"
+      >
+        <UiButton
+          size="md"
+          :disabled="busy"
+          @click="methods.add(selected)"
+        >
+          {{ tt('Install') }}
+        </UiButton>
+      </UiSettingsRow>
       <p
-        v-if="!selected.online"
+        v-else-if="!selected.online"
         class="set-desc"
       >
         {{ tt('Offline') }}

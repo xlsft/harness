@@ -159,7 +159,20 @@ See [server setup](../packages/server/README.md#scheduled-tasks) for runner requ
 ## Cloud machines
 
 The optional [CloudHost service](../packages/cloudhost/README.md) runs on the
-Linux amd64 host. Mount its API directory into the Harness container with
+Linux amd64 host. For a first installation on the same VPS, open **Settings →
+Cloud machines → Hosts**, select **This server** and click **Install**. Enter
+the server address as reachable from Harness. Verify the SSH fingerprint
+independently before entering the root password. Use Debian or Ubuntu with
+systemd, cgroup v2 and loop devices. Restrict TCP 9443 to Harness.
+
+The installer compares Linux boot IDs over the confirmed SSH connection
+to catch a wrong destination before installing anything. It uses the
+[same installation steps as external hosts](../packages/cloudhost/README.md#automatic-installation-on-an-external-host)
+and binds the mutually authenticated TLS connection to the existing server
+entry. No socket mount is required. If a previously configured host goes
+offline, check its service and connection instead of reinstalling.
+
+For a manual installation using a Unix socket, mount the API directory into the Harness container with
 `--mount type=bind,src=/run/harness-cloudhost/api,dst=/run/harness-cloudhost/api,readonly`.
 The server account needs permission to connect to the socket. Use a dedicated group
 for the socket directory and socket. Ensure the effective GID of the core
