@@ -15,6 +15,8 @@ import SettingsAddDialog from '~/components/settings/AddDialog.vue'
 import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 import UiSettingsSection from '~~/modules/ui/components/layout/settings-section/SettingsSection.vue'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import SettingsCloudConfirm from '~/components/settings/cloud/Confirm.vue'
+import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import { tt } from '~~/modules/locales/runtime'
 import { createDirectory, createInstanceStore } from '../fixtures/settings/cloudInstances'
@@ -33,8 +35,8 @@ it('closes creation, opens both graphs from the row and returns to the dashboard
   const page = mount(Machines, {
     global: {
       mocks: { tt },
-      components: { UiSlider, UiSettingsToggle, UiSettingsSection, UiButton, UiInput, UiSelect, SettingsCheckSwitch, SettingsCommonAccess, SettingsCommonAccessPicker, SettingsCloudLimits, SettingsCloudUsage, SettingsCloudSoftware, SettingsAddDialog },
-      stubs: { UiModal: { template: '<div role="dialog"><slot /></div>' }, UiIconButton: true, UiIcon: true, UPopover: { template: '<div><slot /><slot name="content" /></div>' }, UiNotice: true, UiMonogram: true }
+      components: { UiNotice, SettingsCloudConfirm, UiSlider, UiSettingsToggle, UiSettingsSection, UiButton, UiInput, UiSelect, SettingsCheckSwitch, SettingsCommonAccess, SettingsCommonAccessPicker, SettingsCloudLimits, SettingsCloudUsage, SettingsCloudSoftware, SettingsAddDialog },
+      stubs: { UiModal: { template: '<div role="dialog"><slot /></div>' }, UiIconButton: true, UiIcon: true, UPopover: { template: '<div><slot /><slot name="content" /></div>' }, UiMonogram: true }
     }
   })
   async function click(label: string) {
@@ -139,6 +141,19 @@ it('closes creation, opens both graphs from the row and returns to the dashboard
   expect(page.findAll('figure')).toHaveLength(0)
   expect(page.find('[role=meter]').exists()).toBe(false)
   expect(page.get('[aria-label="Resource usage"] [role=status]').text()).toContain('No metrics yet.')
+  await click('Delete')
+  expect(page.findAll('[role=dialog]')).toHaveLength(1)
+  expect(page.get('[role=dialog] h2').text()).toContain('Delete demo-web')
+  await page.get('input[aria-label="Confirm name"]').setValue('demo-web')
+  await click('Cancel')
+  expect(cloud.remove).not.toHaveBeenCalled()
+  await click('Delete')
+  expect((page.get('input[aria-label="Confirm name"]').element as HTMLInputElement).value).toBe('')
+  await click('Confirm deletion')
+  expect(cloud.remove).not.toHaveBeenCalled()
+  await page.get('input[aria-label="Confirm name"]').setValue('demo-web')
+  await click('Confirm deletion')
+  expect(cloud.remove).toHaveBeenCalledOnce()
   page.unmount()
   expect(cloud.stop).toHaveBeenCalledOnce()
 })

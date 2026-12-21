@@ -2,8 +2,8 @@
 import { clone, create } from '@bufbuild/protobuf'
 import { computed, ref, useId, watch } from 'vue'
 import {
-  AddHostRequestSchema, InspectHostKeyRequestSchema, PrepareHostRequestSchema, ResourcesSchema, UpdateHostRequestSchema,
-  type AddHostRequest, type Host, type InspectHostKeyResponse, type PlanDisableHostResponse, type PreparedHost, type UpdateHostRequest
+  AddHostRequestSchema, InspectHostKeyRequestSchema, PrepareHostRequestSchema, RemoveHostRequestSchema, ResourcesSchema, UpdateHostRequestSchema,
+  type AddHostRequest, type Host, type InspectHostKeyResponse, type PlanDisableHostResponse, type PreparedHost, type RemoveHostRequest, type UpdateHostRequest
 } from '~/gen/harness/cloud/v1/cloud_pb'
 import { useCloudStore } from '~/stores/cloud.store'
 
@@ -12,6 +12,7 @@ const formId = useId()
 const state = ref<{
   error?: string
   pending?: boolean
+  confirming?: boolean
   port?: string
   inspection?: InspectHostKeyResponse
   prepared?: PreparedHost
@@ -20,14 +21,26 @@ const state = ref<{
 const endpoint = ref(create(InspectHostKeyRequestSchema))
 const credentials = ref(create(PrepareHostRequestSchema))
 const registration = ref<AddHostRequest>()
+const removal = ref<RemoveHostRequest>()
 const draft = ref<UpdateHostRequest>()
 
 const methods = {
-  add() {
+  add(local?: Host) {
+    draft.value = undefined
     state.value = {}
-    registration.value = create(AddHostRequestSchema, { requestId: crypto.randomUUID() })
+    registration.value = create(AddHostRequestSchema, { requestId: crypto.randomUUID(), name: local?.name })
     endpoint.value = create(InspectHostKeyRequestSchema)
-    credentials.value = create(PrepareHostRequestSchema, { username: 'root', engineId: engines.value[0]?.value })
+    credentials.value = create(PrepareHostRequestSchema, {
+      username: 'root', engineId: local?.engineId ?? engines.value[0]?.value, localRevision: local?.revision
+    })
+  },
+  remove(host: Host) {
+    if (busy.value || !host.canRemove || host.revision !== draft.value?.revision) return
+    draft.value = undefined
+    state.value = {}
+    endpoint.value = create(InspectHostKeyRequestSchema, { address: host.address })
+    credentials.value = create(PrepareHostRequestSchema, { username: 'root' })
+    removal.value = create(RemoveHostRequestSchema, { hostId: host.id, revision: host.revision })
   },
   back() {
     if (busy.value) return
@@ -38,6 +51,7 @@ const methods = {
     state.value.error = undefined
     if (credentials.value.confirmedFingerprintSha256) {
       credentials.value.password = ''
+      if (removal.value) removal.value.confirmedName = ''
       credentials.value.confirmedFingerprintSha256 = ''
     } else {
       state.value.inspection = undefined
@@ -45,25 +59,25 @@ const methods = {
   },
   async connect() {
     const registrationRequest = registration.value
-    if (busy.value || !registrationRequest) return
+    const target = removal.value
+    if (busy.value || (!registrationRequest && !target)) return
     state.value.pending = true
     state.value.error = undefined
     try {
-      if (state.value.prepared) {
+      if (state.value.prepared && registrationRequest) {
         await cloud.addHost(clone(AddHostRequestSchema, registrationRequest))
-        registration.value = undefined
-        state.value = {}
+        methods.finish()
         return
       }
       if (!state.value.inspection) {
         const address = endpoint.value.address.trim()
         const port = state.value.port ? Number(state.value.port) : undefined
-        if (!address || !registrationRequest.name.trim() || !engines.value.some(engine => engine.value === credentials.value.engineId)
+        if (!address || (registrationRequest && (!registrationRequest.name.trim() || !engines.value.some(engine => engine.value === credentials.value.engineId)))
           || (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535))) {
           state.value.error = tt('Fill in all connection fields.')
           return
         }
-        registrationRequest.name = registrationRequest.name.trim()
+        if (registrationRequest) registrationRequest.name = registrationRequest.name.trim()
         endpoint.value = create(InspectHostKeyRequestSchema, { address, port })
         const inspection = await cloud.inspectHostKey({ address, port })
         if (!inspection.inspectionId || !inspection.fingerprintSha256) {
@@ -82,6 +96,28 @@ const methods = {
         state.value.error = tt('Fill in all connection fields.')
         return
       }
+      if (target) {
+        if (!state.value.confirming) {
+          state.value.confirming = true
+          return
+        }
+        if (!canConfirm.value) return
+        const request = clone(RemoveHostRequestSchema, target)
+        request.requestId = crypto.randomUUID()
+        request.username = credentials.value.username
+        request.password = credentials.value.password
+        request.inspectionId = credentials.value.inspectionId
+        request.confirmedFingerprintSha256 = credentials.value.confirmedFingerprintSha256
+        credentials.value.password = ''
+        try {
+          await cloud.removeHost(request)
+        } finally {
+          request.password = ''
+        }
+        methods.finish()
+        return
+      }
+      if (!registrationRequest) return
       const request = clone(PrepareHostRequestSchema, credentials.value)
       credentials.value.password = ''
       request.username = request.username.trim()
@@ -89,6 +125,11 @@ const methods = {
       const { preparedHost } = await cloud.prepareHost(request).finally(() => {
         request.password = ''
       })
+      if (request.localRevision !== undefined) {
+        if (preparedHost) state.value.error = tt('Unavailable')
+        else methods.finish()
+        return
+      }
       if (!preparedHost?.hardware || !preparedHost.defaultLimits || !preparedHost.registrationId || preparedHost.engineId !== request.engineId) {
         state.value.error = tt('Unavailable')
         return
@@ -97,6 +138,10 @@ const methods = {
       registrationRequest.limits = clone(ResourcesSchema, preparedHost.defaultLimits)
       state.value.prepared = preparedHost
     } catch (cause) {
+      if (target) {
+        state.value.confirming = undefined
+        target.confirmedName = ''
+      }
       if (credentials.value.confirmedFingerprintSha256 && !state.value.prepared) {
         state.value.inspection = undefined
         credentials.value.confirmedFingerprintSha256 = ''
@@ -120,8 +165,12 @@ const methods = {
   },
   close() {
     if (busy.value) return
+    methods.finish()
+  },
+  finish() {
     credentials.value.password = ''
     registration.value = undefined
+    removal.value = undefined
     draft.value = undefined
     state.value = {}
   },
@@ -159,13 +208,22 @@ const methods = {
   }
 }
 
+const removing = computed<Host | undefined>(() => cloud.hosts.find(host => host.id === removal.value?.hostId))
+const canConfirm = computed<boolean>(() => !!removing.value?.canRemove && removing.value.revision === removal.value?.revision
+  && removing.value.name === removal.value.confirmedName && !!credentials.value.password)
+const dialogTitle = computed<string>(() => {
+  if (removal.value) return tt('Uninstall CloudHost')
+  return installing.value ? tt('Install CloudHost') : tt('Add host')
+})
+const installing = computed<boolean>(() => credentials.value.localRevision !== undefined)
 const busy = computed<boolean>(() => !!(state.value.pending || cloud.busy))
 const engines = computed(() => cloud.catalog?.engines.filter(engine => engine.available)
   .map(engine => ({ value: engine.id, label: engine.name })) ?? [])
 const action = computed<string>(() => {
   if (busy.value) return tt('Connecting…')
   if (state.value.prepared) return tt('Add host')
-  if (credentials.value.confirmedFingerprintSha256) return tt('Prepare host')
+  if (removal.value && credentials.value.confirmedFingerprintSha256) return tt('Next')
+  if (credentials.value.confirmedFingerprintSha256) return installing.value ? tt('Install') : tt('Prepare host')
   if (state.value.inspection) return tt('I verified the fingerprint')
   return tt('Check host')
 })
@@ -173,6 +231,10 @@ const selected = computed<Host | undefined>(() => cloud.hosts.find(host => host.
 const editError = computed<string | undefined>(() => {
   if (selected.value?.revision !== draft.value?.revision) return tt('Settings changed. Reload and try again.')
   return state.value.error
+})
+
+watch(removing, (host) => {
+  if (!host && removal.value) methods.finish()
 })
 
 watch(() => registration.value?.limits, () => {
@@ -193,7 +255,7 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
       <UiButton
         size="md"
         :disabled="busy || !engines.length"
-        @click="methods.add"
+        @click="methods.add()"
       >
         <UiIcon
           name="plus"
@@ -246,17 +308,36 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
       </button>
     </div>
   </UiSettingsSection>
+  <SettingsCloudConfirm
+    v-if="state.confirming && removal && removing"
+    v-model="removal.confirmedName"
+    :title="tt('Uninstall CloudHost')"
+    :name="removing.name"
+    :warning="removing.thisServer ? tt('This removes the CloudHost service and its credentials. Harness will keep running on this server.') : tt('This removes the CloudHost service, its credentials and this host from Harness.')"
+    :action="tt('Uninstall')"
+    :busy="busy"
+    :disabled="!canConfirm"
+    :error="!removing.canRemove || removal.revision !== removing.revision ? tt('Settings changed. Reload and try again.') : undefined"
+    @cancel="methods.close"
+    @confirm="methods.connect"
+  />
   <SettingsAddDialog
-    v-if="registration"
-    :title="tt('Add host')"
+    v-else-if="registration || removal"
+    :title="dialogTitle"
     :back="!!state.inspection && !state.prepared"
     :busy="busy"
     :error="state.error"
     @close="methods.close"
     @back="methods.back"
   >
+    <p
+      v-if="removing"
+      class="mb-3 text-sm font-medium wrap-anywhere"
+    >
+      {{ removing.name }}
+    </p>
     <div
-      v-if="state.prepared?.hardware && registration.limits"
+      v-if="state.prepared?.hardware && registration?.limits"
       class="flex flex-col gap-3 text-xs"
     >
       <div class="set-tile flex items-center justify-between gap-3 p-4">
@@ -312,6 +393,7 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
     </div>
     <template v-else>
       <UiSettingsRow
+        v-if="registration && !installing"
         :for="`${formId}-name`"
         :label="tt('Host name')"
         :description="tt('This name appears in the host list.')"
@@ -324,7 +406,10 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
           size="regular"
         />
       </UiSettingsRow>
-      <UiSettingsRow :label="tt('Engine')">
+      <UiSettingsRow
+        v-if="registration && !installing"
+        :label="tt('Engine')"
+      >
         <template #description>
           <span
             :id="`${formId}-engine-hint`"
@@ -344,12 +429,12 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
       <UiSettingsRow
         :for="`${formId}-address`"
         :label="tt('Host address')"
-        :description="tt('Enter a hostname or IP address without a port.')"
+        :description="installing ? tt('Enter the address of this server. Harness must be able to reach SSH and TCP port 9443.') : tt('Enter a hostname or IP address without a port.')"
       >
         <UiInput
           :id="`${formId}-address`"
           v-model="endpoint.address"
-          :disabled="busy"
+          :disabled="busy || !!removing?.address"
           class="w-full shrink-0 sm:w-48"
           size="regular"
           placeholder="host.example.com"
@@ -383,7 +468,7 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
       </UiButton>
       <UiButton
         size="md"
-        :disabled="busy"
+        :disabled="busy || (!!removal && !!credentials.confirmedFingerprintSha256 && !credentials.password)"
         variant="primary"
         @click="methods.connect"
       >
@@ -403,8 +488,22 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
         <span class="text-muted">{{ tt('Engine') }}</span>
         {{ cloud.engineName(selected.engineId) }}
       </div>
+      <UiSettingsRow
+        v-if="selected.thisServer && !selected.online && selected.canInstall"
+        :label="tt('CloudHost')"
+        :description="tt('Install CloudHost to run cloud machines on this server. Requires root SSH access to Debian or Ubuntu on AMD64.')"
+        variant="wide"
+      >
+        <UiButton
+          size="md"
+          :disabled="busy"
+          @click="methods.add(selected)"
+        >
+          {{ tt('Install') }}
+        </UiButton>
+      </UiSettingsRow>
       <p
-        v-if="!selected.online"
+        v-else-if="!selected.online"
         class="set-desc"
       >
         {{ tt('Offline') }}
@@ -424,6 +523,21 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
         host
         :available="{ cpu: selected.hardware.vcpu, ram: selected.hardware.ramGib, disk: selected.hardware.diskGib }"
       />
+      <UiSettingsRow
+        v-if="!selected.canInstall && (selected.online || selected.hardware?.vcpu)"
+        :label="tt('Uninstall CloudHost')"
+        :description="selected.canRemove ? tt('Remove the service and its credentials from this host.') : tt('Move or delete all machines and wait for active operations to finish first.')"
+        variant="wide"
+      >
+        <UiButton
+          tone="danger"
+          size="md"
+          :disabled="busy || !selected.canRemove || selected.revision !== draft.revision"
+          @click="methods.remove(selected)"
+        >
+          {{ tt('Uninstall') }}
+        </UiButton>
+      </UiSettingsRow>
     </div>
     <template #footer>
       <UiButton

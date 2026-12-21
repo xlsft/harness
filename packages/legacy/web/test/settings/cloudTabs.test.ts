@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createHostSettings } from '~~/test/fixtures/settings/cloudHosts'
+import SettingsCloudConfirm from '~/components/settings/cloud/Confirm.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import Hosts from '~/components/settings/cloud/Hosts.vue'
 import Frame from '~/components/settings/cloud/Frame.vue'
@@ -68,9 +69,10 @@ function mountHosts(settings: ReturnType<typeof createHostSettings>) {
   return mount(Hosts, {
     global: {
       mocks: { tt },
-      components: { UiInput, UiSettingsRow },
+      components: { SettingsCloudConfirm, UiInput, UiSettingsRow },
       stubs: {
         UiSelect: true,
+        UiNotice: { template: '<div role="alert"><slot /></div>' },
         UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' },
         UiButton: { template: '<button><slot /></button>' },
         UiMonogram: true,
@@ -182,6 +184,86 @@ it('keeps an unplaced instance on its host and confirms only a reviewed plan', a
     requestId: expect.any(String), confirmation: { case: 'moveAndDisablePlanId', value: 'reviewed' }
   })
   expect(settings.updateHost).not.toHaveBeenCalled()
+  expect(page.find('[role=dialog]').exists()).toBe(false)
+  page.unmount()
+})
+
+it('installs CloudHost on the built-in server without registering a second host', async () => {
+  const settings = createHostSettings()
+  const host = settings.hosts[0]!
+  host.online = false
+  host.canInstall = true
+  settings.prepareHost.mockResolvedValueOnce({})
+  const page = mountHosts(settings)
+  async function click(label: string) {
+    await page.findAll('button').findLast(button => button.text() === label)!.trigger('click')
+    await nextTick()
+  }
+  await page.get('[aria-haspopup=dialog]').trigger('click')
+  const row = page.get('[role=dialog] .set-row')
+  expect(row.get('.set-label > span').text()).toBe('CloudHost')
+  expect(row.get('.set-desc').text()).toContain('root SSH')
+  await click('Install')
+  expect(page.findAll('.set-row').map(field => field.get('.set-label > span').text())).toEqual(['Host address', 'SSH port'])
+  await page.get('input').setValue('server.example')
+  await click('Check host')
+  expect(page.find('input[type=password]').exists()).toBe(false)
+  await click('I verified the fingerprint')
+  await page.get('input[type=password]').setValue('fixture-password')
+  await click('Install')
+  expect(settings.prepareHost).toHaveBeenCalledWith(expect.objectContaining({
+    localRevision: 'rev1', engineId: 'gvisor', password: '', confirmedFingerprintSha256: 'SHA256:sample'
+  }))
+  expect(settings.addHost).not.toHaveBeenCalled()
+  expect(page.find('[role=dialog]').exists()).toBe(false)
+  page.unmount()
+})
+
+it('keeps installation unavailable when a configured host goes offline', async () => {
+  const settings = createHostSettings()
+  settings.hosts[0]!.online = false
+  const page = mountHosts(settings)
+  await page.get('[aria-haspopup=dialog]').trigger('click')
+  expect(page.get('[role=dialog]').text()).toContain('Offline')
+  expect(page.get('[role=dialog]').text()).not.toContain('Install')
+  page.unmount()
+})
+
+it.each([true, false])('requires a fresh SSH check and the exact host name before uninstalling (local %s)', async (local) => {
+  const settings = createHostSettings()
+  const host = settings.hosts[0]!
+  host.thisServer = local
+  host.id = local ? 'local' : 'edge'
+  host.address = local ? '' : 'edge.example'
+  host.canRemove = true
+  const page = mountHosts(settings)
+  async function click(label: string) {
+    await page.findAll('button').findLast(button => button.text() === label)!.trigger('click')
+    await nextTick()
+  }
+  await page.get('[aria-haspopup=dialog]').trigger('click')
+  await click('Uninstall')
+  if (local) await page.get('input').setValue('server.example')
+  else expect(page.get('input').attributes('disabled')).toBeDefined()
+  await click('Check host')
+  await click('I verified the fingerprint')
+  await page.get('input[type=password]').setValue('fixture-password')
+  expect(page.find('[aria-label="Confirm name"]').exists()).toBe(false)
+  await click('Next')
+  expect(settings.removeHost).not.toHaveBeenCalled()
+  expect(page.findAll('[role=dialog]')).toHaveLength(1)
+  expect(page.find('input[type=password]').exists()).toBe(false)
+  expect(page.get('[role=alert]').text()).toContain(local ? 'Harness will keep running' : 'this host from Harness')
+  await page.get('input').setValue('other')
+  await click('Uninstall')
+  expect(settings.removeHost).not.toHaveBeenCalled()
+  await page.get('input').setValue(host.name)
+  await click('Uninstall')
+  expect(settings.removeHost).toHaveBeenCalledWith(expect.objectContaining({
+    hostId: host.id, revision: host.revision, confirmedName: host.name, username: 'root',
+    inspectionId: 'inspection', confirmedFingerprintSha256: 'SHA256:sample', password: ''
+  }))
+  expect(settings.prepareHost).not.toHaveBeenCalled()
   expect(page.find('[role=dialog]').exists()).toBe(false)
   page.unmount()
 })

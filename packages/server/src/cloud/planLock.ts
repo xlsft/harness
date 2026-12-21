@@ -1,14 +1,14 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, inArray } from "drizzle-orm";
 import { schema, type Db } from "../db/index.ts";
 import { ApiError } from "../lib/errors.ts";
 
 /** @param db Admission transaction holding all host locks in ID order.
- * @throws When a reinstall or evacuation still owns a transient reservation.
+ * @throws When a reinstall, removal or evacuation still owns a transient reservation.
  */
 export async function assertNoActivePlan(db: Db) {
   const op = schema.cloudOperation;
   const [active] = await db.select({ id: op.id }).from(op)
-    .where(and(inArray(op.kind, ["disable", "reinstall"]), inArray(op.state, ["pending", "running"]))).limit(1);
+    .where(and(inArray(op.kind, ["disable", "reinstall", "remove"]), inArray(op.state, ["pending", "running"]))).limit(1);
   if (active) throw new ApiError("conflict", "A cloud plan is still in progress");
 }
 
@@ -20,7 +20,7 @@ export async function assertNoActivePlan(db: Db) {
 export async function reservations(db: Db, rows: (typeof schema.cloudInstance.$inferSelect)[]) {
   const op = schema.cloudOperation;
   const jobs = await db.select({ id: op.id, source: op.hostId, transfer: op.transfer }).from(op)
-    .where(and(eq(op.kind, "disable"), inArray(op.state, ["pending", "running"])));
+    .where(and(inArray(op.kind, ["disable", "remove"]), inArray(op.state, ["pending", "running"])));
   const allocated = [...rows];
   const draining = new Set<string>();
   const participants = new Set<string>();

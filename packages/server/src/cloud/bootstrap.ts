@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { Client } from "ssh2";
+import { sha256 } from "../lib/ids.ts";
 import { ApiError } from "../lib/errors.ts";
 
 const execute = promisify(execFile);
@@ -83,7 +84,7 @@ async function issue(dir: string, san: string) {
   }
 }
 
-async function runSetup(client: Client, file?: string) {
+async function runSetup(client: Client, file?: string, command = CHECK_HOST) {
   const failure = new ApiError("failed_precondition", "CloudHost installation failed");
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -94,7 +95,7 @@ async function runSetup(client: Client, file?: string) {
       clearTimeout(timer);
       reject(failure);
     };
-    client.exec(file ? INSTALL_COMMAND : CHECK_HOST, (error, channel) => {
+    client.exec(file ? INSTALL_COMMAND : command, (error, channel) => {
       if (error) return fail();
       const input = file ? createReadStream(file) : undefined;
       let exit: number | undefined;
@@ -167,4 +168,70 @@ export async function bootstrap(
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+}
+
+/**
+ * Uninstall only the standard CloudHost service on an authenticated SSH session.
+ * @param client Pinned root connection owned by the caller.
+ * @param ca Dedicated registered CA, absent for a manual Unix socket installation.
+ */
+export async function uninstall(client: Client, ca?: string) {
+  const identity = ca ? `test "$(sha256sum /etc/harness-cloudhost/ca.pem | cut -d ' ' -f1)" = "${sha256(ca)}"`
+    : "test ! -e /etc/harness-cloudhost && test ! -e /etc/systemd/system/harness-cloudhost.service.d/remote.conf";
+  const command = `set -eu
+test "$(id -u)" = 0
+exec 9>/run/harness-cloudhost-install.lock
+flock -n 9
+empty() {
+  test ! -L "$1" || exit 1
+  if test -e "$1"; then
+    test -d "$1"
+    contents=$(find "$1" -mindepth 1 -maxdepth 1 -print -quit)
+    test -z "$contents"
+  fi
+}
+empty /var/lib/harness-cloudhost
+empty /run/harness-cloudhost/runsc
+empty /run/harness-transfer
+empty /var/lib/harness-transfer/.ssh
+for dir in /etc/harness-cloudhost /etc/systemd/system/harness-cloudhost.service.d /usr/local/lib/harness-cloudhost /var/lib/harness-transfer /run/harness-cloudhost /run/harness-cloudhost/api; do
+  test ! -L "$dir"
+done
+if getent passwd harness-transfer >/dev/null; then
+  test "$(getent passwd harness-transfer | cut -d: -f6)" = /var/lib/harness-transfer
+fi
+unit=/etc/systemd/system/harness-cloudhost.service
+if test -e "$unit" || test -e /etc/harness-cloudhost/ca.pem; then
+  ${identity}
+else
+  test ! -e /usr/local/bin/harness-cloudhost
+  test ! -e /etc/harness-cloudhost/host.key
+  test ! -e /usr/local/lib/harness-cloudhost/harness-client
+  test ! -e /etc/systemd/system/harness-cloudhost.service.d/remote.conf
+  exit 0
+fi
+if test -e "$unit"; then
+  test ! -L "$unit"
+  grep -qx 'ExecStart=/usr/local/bin/harness-cloudhost' "$unit"
+  systemctl disable --now harness-cloudhost.service
+fi
+empty /var/lib/harness-cloudhost
+if getent passwd harness-transfer >/dev/null; then
+  userdel harness-transfer
+  if getent group harness-transfer >/dev/null; then groupdel harness-transfer; fi
+fi
+rm -f /usr/local/bin/harness-cloudhost /usr/local/lib/harness-cloudhost/harness-client
+rm -f /etc/systemd/system/harness-cloudhost.service.d/remote.conf /etc/harness-cloudhost/host.key /etc/harness-cloudhost/host.pem
+if test -S /run/harness-cloudhost/api/host.sock; then rm -f /run/harness-cloudhost/api/host.sock; fi
+if test -f /etc/sysctl.d/90-harness-cloudhost.conf && test "$(cat /etc/sysctl.d/90-harness-cloudhost.conf)" = net.ipv4.ip_forward=1; then
+  rm -f /etc/sysctl.d/90-harness-cloudhost.conf
+fi
+for dir in /var/lib/harness-transfer/.ssh /var/lib/harness-transfer /run/harness-transfer /var/lib/harness-cloudhost /usr/local/lib/harness-cloudhost /run/harness-cloudhost/runsc /run/harness-cloudhost/api /run/harness-cloudhost /etc/systemd/system/harness-cloudhost.service.d; do
+  if test -d "$dir"; then rmdir "$dir"; fi
+done
+rm -f "$unit"
+systemctl daemon-reload
+rm -f /etc/harness-cloudhost/ca.pem
+if test -d /etc/harness-cloudhost; then rmdir /etc/harness-cloudhost; fi`;
+  await runSetup(client, undefined, command);
 }

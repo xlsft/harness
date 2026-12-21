@@ -7,6 +7,7 @@ import {
   type Instance, type Host, type Usage, type GetInstanceLimitsRequestSchema,
   type InspectHostKeyRequestSchema,
   type PrepareHostRequestSchema,
+  type RemoveHostRequestSchema,
   type AddHostRequestSchema,
   type PlanDisableHostRequestSchema,
   type PlanReinstallRequestSchema,
@@ -25,6 +26,8 @@ function message(cause: unknown) {
   const error = ConnectError.from(cause)
   if (error.rawMessage === 'live_limits_rejected') return tt('The instance could not apply these limits. Check current memory usage.')
   switch (error.rawMessage) {
+    case 'remove_failed': return tt('Could not uninstall CloudHost. Check the service and any remaining guest files.')
+    case 'wrong_server': return tt('Could not verify that SSH connects to this server. Check the address and try again.')
     case 'ssh_failed': return tt('SSH verification or login failed. Check the host key and credentials.')
     case 'bootstrap_failed': return tt('CloudHost installation failed. Check the server requirements and try again.')
     case 'host_registered': return tt('This host is already registered or being prepared.')
@@ -292,6 +295,7 @@ export const useCloudStore = defineStore('cloud', () => {
       signal.throwIfAborted()
       return result
     },
+    removeHost: (request: MessageInitShape<typeof RemoveHostRequestSchema>) => submit(signal => api().removeHost(request, { signal })),
     prepareHost: (request: MessageInitShape<typeof PrepareHostRequestSchema>) => submit(signal => api().prepareHost(request, { signal })),
     addHost: (request: MessageInitShape<typeof AddHostRequestSchema>) => submit(signal => api().addHost(request, { signal })),
     async planDisableHost(request: MessageInitShape<typeof PlanDisableHostRequestSchema>) {

@@ -3,7 +3,7 @@ import { can, type Capability } from "../auth/roles.ts";
 import { ensureDb, getDb, schema } from "../db/index.ts";
 import { InstanceState, OperationState } from "../gen/harness/cloud/v1/cloud_pb.ts";
 import { ApiError } from "../lib/errors.ts";
-import { preparedHost } from "./registration.ts";
+import { canInstall, preparedHost } from "./registration.ts";
 import { reservations } from "./planLock.ts";
 import { allocated } from "./placement.ts";
 
@@ -33,8 +33,10 @@ const OPERATION_FAILURES = new Map([
   ["reinstall_failed", "System reinstall failed. Check the instance before retrying."],
   ["install_failed", "Software installation failed. Some packages may already be installed."],
   ["live_limits_rejected", "The host rejected the requested live resource limits"],
+  ["remove_failed", "CloudHost removal failed. Check the service and remaining data"],
   ["prepare_interrupted", "Host setup was interrupted. Inspect the host key again"],
   ["ssh_failed", "SSH verification or authentication failed"],
+  ["wrong_server", "Cannot verify that SSH connects to this server"],
   ["host_registered", "Host already registered or being prepared"],
   ["bootstrap_failed", "CloudHost installation failed"],
   ["host_unavailable", "CloudHost is not ready or unreachable"],
@@ -46,6 +48,7 @@ const OPERATION_PERMISSIONS = new Map<string, Capability>([
   ["delete", "cloud.instances.delete"],
   ["reinstall", "cloud.instances.edit"],
   ["disable", "cloud.hosts.manage"],
+  ["remove", "cloud.hosts.manage"],
   ["prepare", "cloud.hosts.manage"],
   ["add", "cloud.hosts.manage"],
   ["host", "cloud.hosts.manage"],
@@ -104,13 +107,15 @@ export async function hostsFor() {
     const h = schema.cloudHost;
     const r = schema.cloudRegistration;
     const hosts = await tx.select({ host: h, address: r.address }).from(h).leftJoin(r, eq(r.hostId, h.id)).orderBy(asc(h.id));
-    const { allocated: instances } = await reservations(tx, await tx.select().from(schema.cloudInstance));
+    const { allocated: instances, participants } = await reservations(tx, await tx.select().from(schema.cloudInstance));
     return {
       hosts: hosts.map(({ host, address }) => {
         const used = allocated(host.id, instances);
         return {
           id: host.id,
-          address: address ?? "",
+          address: host.id === "local" ? "" : address ?? "",
+          canInstall: canInstall(host, address),
+          canRemove: !canInstall(host, address) && !participants.has(host.id) && !instances.some(row => row.hostId === host.id),
           name: host.name,
           revision: host.revision,
           thisServer: host.id === "local",

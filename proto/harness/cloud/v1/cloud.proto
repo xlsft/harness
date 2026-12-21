@@ -42,6 +42,8 @@ service CloudService {
   // No credentials are offered before the operator has reviewed the fingerprint.
   rpc InspectHostKey(InspectHostKeyRequest) returns (InspectHostKeyResponse);
   rpc PrepareHost(PrepareHostRequest) returns (PrepareHostResponse);
+  // Requires host management, a fresh SSH inspection and an empty host.
+  rpc RemoveHost(RemoveHostRequest) returns (RemoveHostResponse);
   rpc AddHost(AddHostRequest) returns (AddHostResponse);
   // Can set limits or enable a host. Cannot disable it or move instances.
   rpc UpdateHost(UpdateHostRequest) returns (UpdateHostResponse);
@@ -307,6 +309,10 @@ message Host {
   string operation_id = 12;
   // Fixed at registration. The built-in server always uses "gvisor".
   string engine_id = 14;
+  // First installation on the built-in server only.
+  bool can_install = 15;
+  // No guests or transfers may remain on this host.
+  bool can_remove = 16;
   reserved 13;
   reserved "role";
 }
@@ -344,8 +350,27 @@ message PrepareHostRequest {
   // Required catalog ID. Verify availability and host compatibility before setup.
   // Bind the engine to the registration so AddHost cannot substitute it.
   string engine_id = 7;
+  // When present, install on this server and bind directly to its current
+  // revision. Success returns no unclaimed registration for AddHost.
+  optional string local_revision = 8;
   reserved 6;
   reserved "role";
+}
+
+message RemoveHostRequest {
+  string request_id = 1;
+  string host_id = 2;
+  string revision = 3;
+  string confirmed_name = 4;
+  string inspection_id = 5;
+  string confirmed_fingerprint_sha256 = 6;
+  string username = 7;
+  // Write-only SSH credential. Never log, persist or echo this value.
+  string password = 8;
+}
+
+message RemoveHostResponse {
+  string operation_id = 1;
 }
 
 message PrepareHostResponse {

@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import type { ConnectRouter, HandlerContext } from "@connectrpc/connect";
 import { canAny, need } from "../auth/roles.ts";
+import { removeHost } from "../cloud/removal.ts";
 import { addHost, prepareHost } from "../cloud/registration.ts";
 import { inspectHostKey } from "../cloud/ssh.ts";
 import { planDisableHost, planReinstall, confirmPlan } from "../cloud/plans.ts";
@@ -16,7 +17,7 @@ import {
   type BindSessionRequest, type GetSessionBindingRequest,
   type AddHostRequest, type ConfirmPlanRequest, type CreateInstanceRequest, type DeleteInstanceRequest,
   type GetInstanceLimitsRequest, type InspectHostKeyRequest, type ListAccessTargetsRequest,
-  type PlanDisableHostRequest, type PlanReinstallRequest, type PrepareHostRequest,
+  type PlanDisableHostRequest, type PlanReinstallRequest, type PrepareHostRequest, type RemoveHostRequest,
   type UpdateHostRequest, type UpdateInstanceRequest,
 } from "../gen/harness/cloud/v1/cloud_pb.ts";
 import { requirePrincipal } from "./context.ts";
@@ -119,6 +120,11 @@ export function registerCloudService(router: ConnectRouter): void {
       const { user } = await requirePrincipal(ctx);
       need(user, "cloud.hosts.manage");
       return prepareHost(user.id, request);
+    }),
+    removeHost: guard(async (request: RemoveHostRequest, ctx: HandlerContext) => {
+      const { user } = await requirePrincipal(ctx);
+      need(user, "cloud.hosts.manage");
+      return removeHost(user.id, request);
     }),
     addHost: guard(async (request: AddHostRequest, ctx: HandlerContext) => {
       const { user } = await requirePrincipal(ctx);

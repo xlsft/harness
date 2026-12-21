@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import type { Client } from "ssh2";
 import { expect, it, vi } from "vitest";
-import { bootstrap } from "../src/cloud/bootstrap.ts";
+import { bootstrap, uninstall } from "../src/cloud/bootstrap.ts";
 
 function connection(status = 0) {
   const chunks: Buffer[] = [];
@@ -92,4 +92,22 @@ it("rejects injected SAN extensions before opening a channel", async () => {
   const ssh = connection();
   await expect(bootstrap(ssh.client, "host\nsubjectAltName=DNS:other", vi.fn())).rejects.toMatchObject({ type: "invalid_request" });
   expect(ssh.exec).not.toHaveBeenCalled();
+});
+
+it("checks the dedicated CA and empty disk directory before stopping the unit", async () => {
+  const ssh = connection();
+  await uninstall(ssh.client, "private-test-ca");
+  const script = ssh.exec.mock.calls[0]![0];
+  execFileSync("sh", ["-n", "-c", script]);
+  expect(script).not.toContain("private-test-ca");
+  const stop = script.indexOf("systemctl disable --now harness-cloudhost.service");
+  expect(stop).toBeGreaterThan(0);
+  expect(script.slice(0, stop)).toContain("empty /var/lib/harness-cloudhost");
+  expect(script.slice(0, stop)).toContain("sha256sum /etc/harness-cloudhost/ca.pem");
+  expect(script).not.toContain("rm -r");
+  expect(script).not.toContain("/usr/local/bin/runsc");
+  expect(script).toContain("userdel harness-transfer");
+  const manual = connection(1);
+  await expect(uninstall(manual.client)).rejects.toMatchObject({ type: "failed_precondition" });
+  expect(manual.exec.mock.calls[0]![0]).toContain("test ! -e /etc/harness-cloudhost");
 });

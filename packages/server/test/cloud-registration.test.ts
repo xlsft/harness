@@ -5,17 +5,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { clientForHost, openRegistration, transferAddress } from "../src/cloud/host.ts";
+import { removeHost } from "../src/cloud/removal.ts";
 import { addHost, prepareHost, recoverRegistrations } from "../src/cloud/registration.ts";
 import { hostsFor, operationFor } from "../src/cloud/views.ts";
 import { closeDb, ensureDb, getDb, schema } from "../src/db/index.ts";
 import { resetConfig } from "../src/env.ts";
-import { AddHostRequestSchema, OperationState, PrepareHostRequestSchema, ResourcesSchema } from "../src/gen/harness/cloud/v1/cloud_pb.ts";
+import { AddHostRequestSchema, OperationState, PrepareHostRequestSchema, RemoveHostRequestSchema, ResourcesSchema } from "../src/gen/harness/cloud/v1/cloud_pb.ts";
 
-const { connectPinned, bootstrap, inspect, end } = vi.hoisted(() => ({
-  connectPinned: vi.fn(), bootstrap: vi.fn(), inspect: vi.fn(), end: vi.fn(),
+const { connectPinned, bootstrap, uninstall, inspect, end, verifyLocalServer } = vi.hoisted(() => ({
+  connectPinned: vi.fn(), bootstrap: vi.fn(), uninstall: vi.fn(), inspect: vi.fn(), end: vi.fn(), verifyLocalServer: vi.fn(),
 }));
-vi.mock("../src/cloud/ssh.ts", () => ({ connectPinned }));
-vi.mock("../src/cloud/bootstrap.ts", () => ({ bootstrap }));
+vi.mock("../src/cloud/ssh.ts", () => ({ connectPinned, verifyLocalServer }));
+vi.mock("../src/cloud/bootstrap.ts", () => ({ bootstrap, uninstall }));
 vi.mock("../src/cloud/host.ts", async importOriginal => ({
   ...await importOriginal<typeof import("../src/cloud/host.ts")>(),
   connectRemoteHost: () => ({ inspect }),
@@ -48,6 +49,7 @@ beforeEach(async () => {
   const db = getDb();
   await db.delete(registrations);
   await db.delete(operations);
+  await db.delete(schema.cloudInstance);
   await db.delete(hosts);
 });
 afterAll(async () => {
@@ -178,4 +180,80 @@ it("recovers keys persisted before install and retries a missing service after f
   inspect.mockRejectedValueOnce(new Error("not installed"));
   await prepare({ ...request, requestId: "retry" });
   expect(bootstrap).toHaveBeenCalledTimes(2);
+});
+
+it("installs only on the verified built-in server and never issues an external registration", async () => {
+  await getDb().insert(hosts).values({
+    id: "local", name: "Harness", revision: "first", engineId: "gvisor", online: false, enabled: true,
+    vcpu: 0, ramGib: 0, diskGib: 0, hardwareVcpu: 0, hardwareRamGib: 0, hardwareDiskGib: 0,
+  });
+  expect((await hostsFor()).hosts[0]?.canInstall).toBe(true);
+  const input = { ...request, localRevision: "first" };
+  verifyLocalServer.mockRejectedValueOnce(new Error("Different kernel"));
+  const wrong = await prepareHost(owner.id, { ...input, requestId: "wrong" });
+  expect((await finish(wrong.operationId, OperationState.FAILED)).failure?.code).toBe("wrong_server");
+  const stale = await prepareHost(owner.id, { ...input, requestId: "stale", localRevision: "old" });
+  await finish(stale.operationId, OperationState.FAILED);
+  expect(bootstrap).not.toHaveBeenCalled();
+  const result = await prepareHost(owner.id, input);
+  expect((await finish(result.operationId)).preparedHost).toBeUndefined();
+  expect((await hostsFor()).hosts).toMatchObject([{
+    id: "local", name: "Harness", address: "", online: true, canInstall: false,
+    limits: { vcpu: 4, ramGib: 8, diskGib: 90 },
+  }]);
+  expect((await getDb().select().from(registrations))[0]?.hostId).toBe("local");
+  await expect(prepareHost(owner.id, input)).resolves.toEqual(result);
+  await expect(prepareHost(owner.id, request)).rejects.toMatchObject({ type: "conflict" });
+  await getDb().update(hosts).set({ online: false });
+  expect((await hostsFor()).hosts[0]?.canInstall).toBe(false);
+  expect(bootstrap).toHaveBeenCalledOnce();
+});
+
+it.each(["local", "external"])("uninstalls an empty %s host only after name and SSH confirmation", async kind => {
+  const db = getDb();
+  if (kind === "local") {
+    await db.insert(hosts).values({
+      id: "local", name: "Harness", revision: "first", engineId: "gvisor", online: false, enabled: true,
+      vcpu: 0, ramGib: 0, diskGib: 0, hardwareVcpu: 0, hardwareRamGib: 0, hardwareDiskGib: 0,
+    });
+    await finish((await prepareHost(owner.id, { ...request, localRevision: "first" })).operationId);
+  } else {
+    await addHost(owner.id, await prepare());
+  }
+  const host = (await hostsFor()).hosts[0]!;
+  expect(host.canRemove).toBe(true);
+  const input = create(RemoveHostRequestSchema, {
+    hostId: host.id, revision: host.revision, confirmedName: host.name, requestId: "remove",
+    username: "root", password: "secret-remove", inspectionId: "new", confirmedFingerprintSha256: "pin",
+  });
+  await expect(removeHost(owner.id, { ...input, confirmedName: "wrong" })).rejects.toMatchObject({ type: "conflict" });
+  await expect(removeHost(owner.id, { ...input, revision: "stale" })).rejects.toMatchObject({ type: "conflict" });
+  await expect(removeHost(owner.id, { ...input, confirmedFingerprintSha256: "wrong" })).rejects.toMatchObject({ type: "failed_precondition" });
+  await db.insert(schema.cloudInstance).values({
+    id: "instance", hostId: host.id, name: "machine", revision: "rev", imageId: "debian", operationId: "op",
+    state: "failed", vcpu: 1, ramGib: 1, diskGib: 1, userIds: [], groupIds: [], softwareIds: [],
+  });
+  expect((await hostsFor()).hosts[0]?.canRemove).toBe(false);
+  await expect(removeHost(owner.id, input)).rejects.toMatchObject({ type: "conflict" });
+  expect(uninstall).not.toHaveBeenCalled();
+  await db.delete(schema.cloudInstance);
+  uninstall.mockRejectedValueOnce(new Error("secret-remove"));
+  const failed = await removeHost(owner.id, { ...input, requestId: "failed" });
+  await finish(failed.operationId, OperationState.FAILED);
+  expect(await db.select().from(registrations)).toHaveLength(1);
+  const gate = Promise.withResolvers<void>();
+  uninstall.mockReturnValueOnce(gate.promise);
+  const result = await removeHost(owner.id, input);
+  expect((await hostsFor()).hosts[0]?.canRemove).toBe(false);
+  await expect(removeHost(owner.id, { ...input, requestId: "concurrent" })).rejects.toMatchObject({ type: "conflict" });
+  gate.resolve();
+  await finish(result.operationId);
+  expect(uninstall).toHaveBeenLastCalledWith(expect.anything(), "ca");
+  await expect(removeHost(owner.id, input)).resolves.toEqual(result);
+  expect(uninstall).toHaveBeenCalledTimes(2);
+  expect(await db.select().from(registrations)).toHaveLength(0);
+  expect(JSON.stringify(await db.select().from(operations))).not.toContain("secret-remove");
+  const view = await hostsFor();
+  if (kind === "local") expect(view.hosts).toMatchObject([{ id: "local", online: false, canInstall: true, canRemove: false }]);
+  else expect(view.hosts).toEqual([]);
 });
