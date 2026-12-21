@@ -158,3 +158,17 @@ func TestPodmanIptablesFallback(t *testing.T) {
 		}
 	}
 }
+
+func TestJavaScriptPreservesClientDirectory(t *testing.T) {
+	for _, archive := range []string{"node.tar.xz", "volta.tar.gz"} {
+		found := false
+		for _, line := range strings.Split(javascript, "\n") {
+			if strings.HasPrefix(line, "tar ") && strings.Contains(line, archive) {
+				found = strings.Contains(line, "--no-same-owner") && strings.Contains(line, "--no-overwrite-dir")
+			}
+		}
+		if !found {
+			t.Errorf("%s must preserve system directory ownership", archive)
+		}
+	}
+}

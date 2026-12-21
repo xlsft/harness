@@ -169,9 +169,9 @@ for tool in uv uvx ruff; do ln -sfn /opt/harness-python/bin/$tool /usr/local/bin
 
 const javascript = `
 fetch https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz node.tar.xz e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17 sha256sum
-tar -xJf node.tar.xz -C /usr/local --strip-components=1
+tar --no-same-owner --no-overwrite-dir -xJf node.tar.xz -C /usr/local --strip-components=1
 fetch https://github.com/volta-cli/volta/releases/download/v2.0.2/volta-2.0.2-linux.tar.gz volta.tar.gz 6cec054c911fb925b629a09455775af6e95dc0f5694a4c28b63979ab9ef18037 sha256sum
-tar -xzf volta.tar.gz -C /usr/local/bin
+tar --no-same-owner --no-overwrite-dir -xzf volta.tar.gz -C /usr/local/bin
 npm install --global --registry=https://registry.npmjs.org --ignore-scripts --no-audit --no-fund pnpm@12.30.1 typescript@7.1.2 @oven/bun-linux-x64@1.5.0
 ln -sfn /usr/local/lib/node_modules/@oven/bun-linux-x64/bin/bun /usr/local/bin/bun
 `

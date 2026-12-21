@@ -5,6 +5,11 @@ registry=/var/lib/harness-users
 action=$1
 shift
 if [[ $action == ensure ]]; then
+    # Older Node archives left bin owned by the archive UID. The client installer runs without capabilities.
+    [[ ! -L /usr/local && ! -L /usr/local/bin ]]
+    if [[ -d /usr/local/bin && ! -O /usr/local/bin ]]; then
+        /usr/bin/chown -h 0:0 /usr/local/bin
+    fi
     python3 -I -S - "$@" <<'ACCOUNT_SCRIPT'
 ##ACCOUNT##
 ACCOUNT_SCRIPT
