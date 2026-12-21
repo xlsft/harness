@@ -90,7 +90,7 @@ export async function removeHost(actorId: string, request: RemoveHostRequest) {
   });
   if (!result.replay) {
     void runRemoval(actorId, result.operationId, request, result.ca).catch(() => {
-      console.error("Could not persist CloudHost removal result", result.operationId);
+      console.error("Could not persist Hypervisor removal result", result.operationId);
     });
   }
   return { operationId: result.operationId };

@@ -85,7 +85,7 @@ async function issue(dir: string, san: string) {
 }
 
 async function runSetup(client: Client, file?: string, command = CHECK_HOST) {
-  const failure = new ApiError("failed_precondition", "CloudHost installation failed");
+  const failure = new ApiError("failed_precondition", "Hypervisor installation failed");
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
       client.destroy();
@@ -106,7 +106,7 @@ async function runSetup(client: Client, file?: string, command = CHECK_HOST) {
         input?.destroy();
         if (exit === 0) resolve();
         else if (exit === 41) reject(new ApiError("failed_precondition", "Use root on Debian or Ubuntu amd64 with systemd and cgroup v2"));
-        else if (exit === 42) reject(new ApiError("conflict", "CloudHost installation or transfer account already exists"));
+        else if (exit === 42) reject(new ApiError("conflict", "Hypervisor installation or transfer account already exists"));
         else fail();
       });
       channel.resume();
@@ -125,7 +125,7 @@ async function runSetup(client: Client, file?: string, command = CHECK_HOST) {
 }
 
 /**
- * Installs a dedicated CloudHost through an already pinned SSH transport.
+ * Installs a dedicated Hypervisor through an already pinned SSH transport.
  * @param client Authenticated connection owned by the caller.
  * @param address Verified bare hostname or IP used for TLS identity checks.
  * @param persist Durably stores the controller credentials before installing the service.
@@ -138,7 +138,7 @@ export async function bootstrap(
 ) {
   const ip = isIP(address);
   if (address.includes("%") || (!ip && (address.length > 253 || !address.split(".").every(part => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(part))))) {
-    throw new ApiError("invalid_request", "Invalid CloudHost hostname");
+    throw new ApiError("invalid_request", "Invalid Hypervisor hostname");
   }
   const origin = "https://" + (ip === 6 ? "[" + address + "]" : address) + ":9443";
   // A retry must not replace credentials for an already provisioned host.
@@ -164,14 +164,14 @@ export async function bootstrap(
     return credentials;
   } catch (error) {
     if (error instanceof ApiError) throw error;
-    throw new ApiError("failed_precondition", "Could not prepare CloudHost installation or save its credentials");
+    throw new ApiError("failed_precondition", "Could not prepare Hypervisor installation or save its credentials");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 }
 
 /**
- * Uninstall only the standard CloudHost service on an authenticated SSH session.
+ * Uninstall only the standard Hypervisor service on an authenticated SSH session.
  * @param client Pinned root connection owned by the caller.
  * @param ca Dedicated registered CA, absent for a manual Unix socket installation.
  */

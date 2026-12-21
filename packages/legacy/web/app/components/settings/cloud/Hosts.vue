@@ -219,8 +219,8 @@ const removing = computed<Host | undefined>(() => cloud.hosts.find(host => host.
 const canConfirm = computed<boolean>(() => !!removing.value?.canRemove && removing.value.revision === removal.value?.revision
   && removing.value.name === removal.value.confirmedName && !!credentials.value.password)
 const dialogTitle = computed<string>(() => {
-  if (removal.value) return tt('Uninstall CloudHost')
-  return installing.value ? tt('Install CloudHost') : tt('Add host')
+  if (removal.value) return tt('Uninstall Hypervisor')
+  return installing.value ? tt('Install Hypervisor') : tt('Add host')
 })
 const setups = computed(() => cloud.operations.filter(item => !item.instanceId))
 const localSetup = computed(() => setups.value.some(item => item.local && !item.error))
@@ -284,7 +284,7 @@ watch(() => [draft.value?.name, draft.value?.enable, draft.value?.limits], () =>
         v-for="item in setups"
         :key="item.id"
         :label="item.name"
-        :description="item.error || (item.prepared ? item.prepared.address : tt('Installing CloudHost…'))"
+        :description="item.error || (item.prepared ? item.prepared.address : tt('Installing Hypervisor…'))"
         :role="item.error ? 'alert' : 'status'"
       >
         <UiButton
@@ -349,9 +349,9 @@ watch(() => [draft.value?.name, draft.value?.enable, draft.value?.limits], () =>
   <SettingsCloudConfirm
     v-if="state.confirming && removal && removing"
     v-model="removal.confirmedName"
-    :title="tt('Uninstall CloudHost')"
+    :title="tt('Uninstall Hypervisor')"
     :name="removing.name"
-    :warning="removing.thisServer ? tt('This removes the CloudHost service and its credentials. Harness will keep running on this server.') : tt('This removes the CloudHost service, its credentials and this host from Harness.')"
+    :warning="removing.thisServer ? tt('This removes the Hypervisor service and its credentials. Harness will keep running on this server.') : tt('This removes the Hypervisor service, its credentials and this host from Harness.')"
     :action="tt('Uninstall')"
     :busy="busy"
     :disabled="!canConfirm"
@@ -528,8 +528,8 @@ watch(() => [draft.value?.name, draft.value?.enable, draft.value?.limits], () =>
       </div>
       <UiSettingsRow
         v-if="selected.thisServer && !selected.online && selected.canInstall"
-        :label="tt('CloudHost')"
-        :description="tt('Install CloudHost to run cloud machines on this server. Requires root SSH access to Debian or Ubuntu on AMD64.')"
+        :label="tt('Hypervisor')"
+        :description="tt('Install Hypervisor to run cloud machines on this server. Requires root SSH access to Debian or Ubuntu on AMD64.')"
         variant="wide"
       >
         <UiButton
@@ -577,7 +577,7 @@ watch(() => [draft.value?.name, draft.value?.enable, draft.value?.limits], () =>
       />
       <UiSettingsRow
         v-if="!selected.canInstall && (selected.online || selected.hardware?.vcpu)"
-        :label="tt('Uninstall CloudHost')"
+        :label="tt('Uninstall Hypervisor')"
         :description="selected.canRemove ? tt('Remove the service and its credentials from this host.') : tt('Move or delete all machines and wait for active operations to finish first.')"
         variant="wide"
       >

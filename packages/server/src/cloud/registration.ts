@@ -190,7 +190,7 @@ async function runPreparation(actorId: string, operationId: string, request: Pre
  */
 export async function prepareHost(actorId: string, request: PrepareHostRequest) {
   validateRequestId(request.requestId);
-  if (request.username !== "root") throw new ApiError("invalid_request", "CloudHost installation requires root");
+  if (request.username !== "root") throw new ApiError("invalid_request", "Hypervisor installation requires root");
   if (request.engineId !== "gvisor") throw new ApiError("invalid_request", "Unsupported engine");
   await ensureDb();
   const { requestId, inspectionId, confirmedFingerprintSha256, username, engineId, localRevision } = request;

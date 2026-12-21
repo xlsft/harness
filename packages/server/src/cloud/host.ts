@@ -12,7 +12,7 @@ import { createConnectTransport } from "@connectrpc/connect-node";
 import { HostService } from "../gen/harness/cloudhost/v1/host_pb.ts";
 
 /** Inspect the session host within the browser's 15-second connection budget.
- * @param host CloudHost selected by the authorized instance placement.
+ * @param host Hypervisor selected by the authorized instance placement.
  * @param signal Cancellation of the initiating request.
  * @returns The live capabilities required before provisioning or opening a stream.
  */
@@ -21,7 +21,7 @@ export async function inspectSessionHost(host: Client<typeof HostService>, signa
     return await host.inspect({}, { signal, timeoutMs: 10_000 });
   } catch (error) {
     if (error instanceof ConnectError && error.code === Code.DeadlineExceeded) {
-      throw new ApiError("upstream", "CloudHost inspection timed out", { status: 504 });
+      throw new ApiError("upstream", "Hypervisor inspection timed out", { status: 504 });
     }
     throw error;
   }
@@ -96,7 +96,7 @@ export async function clientForHost(id: string) {
 
 /**
  * Rejects a host downgraded since admission before it can ignore required features.
- * @param client Selected CloudHost connection.
+ * @param client Selected Hypervisor connection.
  * @param instance Instance policy and installed software.
  * @param signal Reconciliation cancellation.
  */
