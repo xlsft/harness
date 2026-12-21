@@ -71,6 +71,7 @@ function mountHosts(settings: ReturnType<typeof createHostSettings>) {
       components: { UiInput, UiSettingsRow },
       stubs: {
         UiSelect: true,
+        UiNotice: { template: '<div role="alert"><slot /></div>' },
         UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' },
         UiButton: { template: '<button><slot /></button>' },
         UiMonogram: true,
@@ -224,5 +225,39 @@ it('keeps installation unavailable when a configured host goes offline', async (
   await page.get('[aria-haspopup=dialog]').trigger('click')
   expect(page.get('[role=dialog]').text()).toContain('Offline')
   expect(page.get('[role=dialog]').text()).not.toContain('Install')
+  page.unmount()
+})
+
+it.each([true, false])('requires a fresh SSH check and the exact host name before uninstalling (local %s)', async (local) => {
+  const settings = createHostSettings()
+  const host = settings.hosts[0]!
+  host.thisServer = local
+  host.id = local ? 'local' : 'edge'
+  host.address = local ? '' : 'edge.example'
+  host.canRemove = true
+  const page = mountHosts(settings)
+  async function click(label: string) {
+    await page.findAll('button').findLast(button => button.text() === label)!.trigger('click')
+    await nextTick()
+  }
+  await page.get('[aria-haspopup=dialog]').trigger('click')
+  await click('Uninstall')
+  expect(page.get('[role=alert]').text()).toContain(local ? 'Harness will keep running' : 'this host from Harness')
+  if (local) await page.get('input').setValue('server.example')
+  else expect(page.get('input').attributes('disabled')).toBeDefined()
+  await click('Check host')
+  await click('I verified the fingerprint')
+  await page.get('input[type=password]').setValue('fixture-password')
+  await page.get('input').setValue('other')
+  await click('Uninstall')
+  expect(settings.removeHost).not.toHaveBeenCalled()
+  await page.get('input').setValue(host.name)
+  await click('Uninstall')
+  expect(settings.removeHost).toHaveBeenCalledWith(expect.objectContaining({
+    hostId: host.id, revision: host.revision, confirmedName: host.name, username: 'root',
+    inspectionId: 'inspection', confirmedFingerprintSha256: 'SHA256:sample', password: ''
+  }))
+  expect(settings.prepareHost).not.toHaveBeenCalled()
+  expect(page.find('[role=dialog]').exists()).toBe(false)
   page.unmount()
 })

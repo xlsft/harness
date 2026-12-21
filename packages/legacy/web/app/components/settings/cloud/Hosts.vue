@@ -2,8 +2,8 @@
 import { clone, create } from '@bufbuild/protobuf'
 import { computed, ref, useId, watch } from 'vue'
 import {
-  AddHostRequestSchema, InspectHostKeyRequestSchema, PrepareHostRequestSchema, ResourcesSchema, UpdateHostRequestSchema,
-  type AddHostRequest, type Host, type InspectHostKeyResponse, type PlanDisableHostResponse, type PreparedHost, type UpdateHostRequest
+  AddHostRequestSchema, InspectHostKeyRequestSchema, PrepareHostRequestSchema, RemoveHostRequestSchema, ResourcesSchema, UpdateHostRequestSchema,
+  type AddHostRequest, type Host, type InspectHostKeyResponse, type PlanDisableHostResponse, type PreparedHost, type RemoveHostRequest, type UpdateHostRequest
 } from '~/gen/harness/cloud/v1/cloud_pb'
 import { useCloudStore } from '~/stores/cloud.store'
 
@@ -20,6 +20,7 @@ const state = ref<{
 const endpoint = ref(create(InspectHostKeyRequestSchema))
 const credentials = ref(create(PrepareHostRequestSchema))
 const registration = ref<AddHostRequest>()
+const removal = ref<RemoveHostRequest>()
 const draft = ref<UpdateHostRequest>()
 
 const methods = {
@@ -32,6 +33,14 @@ const methods = {
       username: 'root', engineId: local?.engineId ?? engines.value[0]?.value, localRevision: local?.revision
     })
   },
+  remove(host: Host) {
+    if (busy.value || !host.canRemove || host.revision !== draft.value?.revision) return
+    draft.value = undefined
+    state.value = {}
+    endpoint.value = create(InspectHostKeyRequestSchema, { address: host.address })
+    credentials.value = create(PrepareHostRequestSchema, { username: 'root' })
+    removal.value = create(RemoveHostRequestSchema, { hostId: host.id, revision: host.revision })
+  },
   back() {
     if (busy.value) return
     if (state.value.review) {
@@ -41,6 +50,7 @@ const methods = {
     state.value.error = undefined
     if (credentials.value.confirmedFingerprintSha256) {
       credentials.value.password = ''
+      if (removal.value) removal.value.confirmedName = ''
       credentials.value.confirmedFingerprintSha256 = ''
     } else {
       state.value.inspection = undefined
@@ -48,11 +58,12 @@ const methods = {
   },
   async connect() {
     const registrationRequest = registration.value
-    if (busy.value || !registrationRequest) return
+    const target = removal.value
+    if (busy.value || (!registrationRequest && !target)) return
     state.value.pending = true
     state.value.error = undefined
     try {
-      if (state.value.prepared) {
+      if (state.value.prepared && registrationRequest) {
         await cloud.addHost(clone(AddHostRequestSchema, registrationRequest))
         methods.finish()
         return
@@ -60,12 +71,12 @@ const methods = {
       if (!state.value.inspection) {
         const address = endpoint.value.address.trim()
         const port = state.value.port ? Number(state.value.port) : undefined
-        if (!address || !registrationRequest.name.trim() || !engines.value.some(engine => engine.value === credentials.value.engineId)
+        if (!address || (registrationRequest && (!registrationRequest.name.trim() || !engines.value.some(engine => engine.value === credentials.value.engineId)))
           || (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535))) {
           state.value.error = tt('Fill in all connection fields.')
           return
         }
-        registrationRequest.name = registrationRequest.name.trim()
+        if (registrationRequest) registrationRequest.name = registrationRequest.name.trim()
         endpoint.value = create(InspectHostKeyRequestSchema, { address, port })
         const inspection = await cloud.inspectHostKey({ address, port })
         if (!inspection.inspectionId || !inspection.fingerprintSha256) {
@@ -84,6 +95,24 @@ const methods = {
         state.value.error = tt('Fill in all connection fields.')
         return
       }
+      if (target) {
+        if (!canConfirm.value) return
+        const request = clone(RemoveHostRequestSchema, target)
+        request.requestId = crypto.randomUUID()
+        request.username = credentials.value.username
+        request.password = credentials.value.password
+        request.inspectionId = credentials.value.inspectionId
+        request.confirmedFingerprintSha256 = credentials.value.confirmedFingerprintSha256
+        credentials.value.password = ''
+        try {
+          await cloud.removeHost(request)
+        } finally {
+          request.password = ''
+        }
+        methods.finish()
+        return
+      }
+      if (!registrationRequest) return
       const request = clone(PrepareHostRequestSchema, credentials.value)
       credentials.value.password = ''
       request.username = request.username.trim()
@@ -132,6 +161,7 @@ const methods = {
   finish() {
     credentials.value.password = ''
     registration.value = undefined
+    removal.value = undefined
     draft.value = undefined
     state.value = {}
   },
@@ -169,6 +199,13 @@ const methods = {
   }
 }
 
+const removing = computed<Host | undefined>(() => cloud.hosts.find(host => host.id === removal.value?.hostId))
+const canConfirm = computed<boolean>(() => !!removing.value?.canRemove && removing.value.revision === removal.value?.revision
+  && removing.value.name === removal.value.confirmedName && !!credentials.value.password)
+const dialogTitle = computed<string>(() => {
+  if (removal.value) return tt('Uninstall CloudHost')
+  return installing.value ? tt('Install CloudHost') : tt('Add host')
+})
 const installing = computed<boolean>(() => credentials.value.localRevision !== undefined)
 const busy = computed<boolean>(() => !!(state.value.pending || cloud.busy))
 const engines = computed(() => cloud.catalog?.engines.filter(engine => engine.available)
@@ -176,6 +213,7 @@ const engines = computed(() => cloud.catalog?.engines.filter(engine => engine.av
 const action = computed<string>(() => {
   if (busy.value) return tt('Connecting…')
   if (state.value.prepared) return tt('Add host')
+  if (removal.value && credentials.value.confirmedFingerprintSha256) return tt('Uninstall')
   if (credentials.value.confirmedFingerprintSha256) return installing.value ? tt('Install') : tt('Prepare host')
   if (state.value.inspection) return tt('I verified the fingerprint')
   return tt('Check host')
@@ -258,8 +296,8 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
     </div>
   </UiSettingsSection>
   <SettingsAddDialog
-    v-if="registration"
-    :title="installing ? tt('Install CloudHost') : tt('Add host')"
+    v-if="registration || removal"
+    :title="dialogTitle"
     :back="!!state.inspection && !state.prepared"
     :busy="busy"
     :error="state.error"
@@ -267,7 +305,34 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
     @back="methods.back"
   >
     <div
-      v-if="state.prepared?.hardware && registration.limits"
+      v-if="removal && removing"
+      class="mb-3 flex flex-col gap-2"
+    >
+      <UiNotice
+        variant="error"
+        appearance="outline"
+      >
+        <strong class="break-all">{{ removing.name }}</strong>
+        <p>{{ removing.thisServer ? tt('This removes the CloudHost service and its credentials. Harness will keep running on this server.') : tt('This removes the CloudHost service, its credentials and this host from Harness.') }}</p>
+      </UiNotice>
+      <UiSettingsRow
+        v-if="credentials.confirmedFingerprintSha256"
+        :for="`${formId}-confirm`"
+        :label="tt('Confirm name')"
+        :description="tt('Type {0} to confirm.', [removing.name])"
+      >
+        <UiInput
+          :id="`${formId}-confirm`"
+          v-model="removal.confirmedName"
+          :disabled="busy"
+          autocomplete="off"
+          size="regular"
+          class="w-full shrink-0 sm:w-48"
+        />
+      </UiSettingsRow>
+    </div>
+    <div
+      v-if="state.prepared?.hardware && registration?.limits"
       class="flex flex-col gap-3 text-xs"
     >
       <div class="set-tile flex items-center justify-between gap-3 p-4">
@@ -323,7 +388,7 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
     </div>
     <template v-else>
       <UiSettingsRow
-        v-if="!installing"
+        v-if="registration && !installing"
         :for="`${formId}-name`"
         :label="tt('Host name')"
         :description="tt('This name appears in the host list.')"
@@ -337,7 +402,7 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
         />
       </UiSettingsRow>
       <UiSettingsRow
-        v-if="!installing"
+        v-if="registration && !installing"
         :label="tt('Engine')"
       >
         <template #description>
@@ -364,7 +429,7 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
         <UiInput
           :id="`${formId}-address`"
           v-model="endpoint.address"
-          :disabled="busy"
+          :disabled="busy || !!removing?.address"
           class="w-full shrink-0 sm:w-48"
           size="regular"
           placeholder="host.example.com"
@@ -398,8 +463,9 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
       </UiButton>
       <UiButton
         size="md"
-        :disabled="busy"
-        variant="primary"
+        :disabled="busy || (!!removal && !!credentials.confirmedFingerprintSha256 && !canConfirm)"
+        :tone="removal && credentials.confirmedFingerprintSha256 ? 'danger' : 'default'"
+        :variant="removal && credentials.confirmedFingerprintSha256 ? 'outline' : 'primary'"
         @click="methods.connect"
       >
         {{ action }}
@@ -453,6 +519,21 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
         host
         :available="{ cpu: selected.hardware.vcpu, ram: selected.hardware.ramGib, disk: selected.hardware.diskGib }"
       />
+      <UiSettingsRow
+        v-if="!selected.canInstall && (selected.online || selected.hardware?.vcpu)"
+        :label="tt('Uninstall CloudHost')"
+        :description="selected.canRemove ? tt('Remove the service and its credentials from this host.') : tt('Move or delete all machines and wait for active operations to finish first.')"
+        variant="wide"
+      >
+        <UiButton
+          tone="danger"
+          size="md"
+          :disabled="busy || !selected.canRemove || selected.revision !== draft.revision"
+          @click="methods.remove(selected)"
+        >
+          {{ tt('Uninstall') }}
+        </UiButton>
+      </UiSettingsRow>
     </div>
     <template #footer>
       <UiButton

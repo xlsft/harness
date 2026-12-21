@@ -28,6 +28,7 @@ export function createHostSettings() {
         defaultLimits: { vcpu: 14, ramGib: 28, diskGib: 255 }
       }
     })),
+    removeHost: vi.fn().mockResolvedValue(create(WatchOperationResponseSchema, { state: OperationState.SUCCEEDED })),
     addHost: vi.fn().mockResolvedValue(create(WatchOperationResponseSchema, { state: OperationState.SUCCEEDED })),
     updateHost: vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined),
     planDisableHost: vi.fn()

@@ -179,6 +179,26 @@ for the socket directory and socket. Ensure the effective GID of the core
 process matches it after the container switches to the harness account.
 Keep the socket accessible only to the service account.
 
+### Uninstall CloudHost
+
+In **Settings → Cloud machines → Hosts**, open the host and select **Uninstall**.
+Move or delete all machines first and wait for transfers to finish. Verify the
+SSH fingerprint, enter the exact host name and provide a fresh root password.
+For a registered host the original SSH key and dedicated CA must still match.
+For the built-in server use an SSH address on the same Linux machine.
+
+Removal stops and disables the standard systemd service and removes its unit,
+binaries, TLS credentials, dedicated transfer account and empty state directories.
+Unexpected files in the guest storage directory block removal. Review them before
+retrying. Shared packages, gVisor, firewall rules and the current IP forwarding
+setting are left alone. Remove an obsolete socket bind mount from your own Docker
+configuration if you used one.
+
+An external host disappears from the list after success. The built-in server
+stays available for installation. Harness and its database keep running.
+
+### Storage and upgrades
+
 Migration `0036_cloud_machines` stores the host limits, instance configuration,
 user and group assignments, and operation records in the primary Harness
 database. On startup Harness checks the local host and resumes unfinished
