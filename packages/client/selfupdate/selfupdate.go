@@ -168,9 +168,6 @@ func (u Updater) mirrorLatest(ctx context.Context) (string, error) {
 // Install downloads the release for this platform, verifies it, and replaces the binary at exe. On any error the
 // binary at exe is as it was.
 func (u Updater) Install(ctx context.Context, tag, exe string) error {
-	if strings.TrimSpace(u.PublicKey) == "" {
-		return errors.New("this build has no release key, so it can't verify an update: only release builds update themselves")
-	}
 	dir := filepath.Dir(exe)
 	work, err := os.MkdirTemp(dir, ".harness-client-update-*")
 	if err != nil {
@@ -178,6 +175,42 @@ func (u Updater) Install(ctx context.Context, tag, exe string) error {
 	}
 	defer os.RemoveAll(work)
 
+	bin := filepath.Join(work, binaryName)
+	if err := u.fetchVerified(ctx, tag, work); err != nil {
+		return err
+	}
+	mode := os.FileMode(0o755)
+	if info, err := os.Stat(exe); err == nil {
+		mode = info.Mode().Perm()
+	}
+	if err := os.Chmod(bin, mode); err != nil {
+		return err
+	}
+	// A verified file that can't run here (wrong architecture, a killed-on-sight binary) must not replace a working one.
+	runCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	if out, err := exec.CommandContext(runCtx, bin, "version").CombinedOutput(); err != nil {
+		return fmt.Errorf("the downloaded binary does not run: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	if err := os.Rename(bin, exe); err != nil {
+		return fmt.Errorf("replace %s: %w", exe, err)
+	}
+	return nil
+}
+
+// DownloadForSSH verifies and extracts a remote client into a fresh private
+// directory owned by the caller. Only the target machine can run this binary.
+func (u Updater) DownloadForSSH(ctx context.Context, tag, dir string) (string, error) {
+	if err := u.fetchVerified(ctx, tag, dir); err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, binaryName), nil
+}
+
+func (u Updater) fetchVerified(ctx context.Context, tag, work string) error {
+	if strings.TrimSpace(u.PublicKey) == "" {
+		return errors.New("this build has no release key, so it can't verify an update: only release builds update themselves")
+	}
 	sums, err := u.fetch(ctx, u.assetURL(tag, "checksums.txt"), maxSumsSize)
 	if err != nil {
 		return err
@@ -205,22 +238,6 @@ func (u Updater) Install(ctx context.Context, tag, exe string) error {
 	bin := filepath.Join(work, binaryName)
 	if err := extractBinary(archive, bin); err != nil {
 		return err
-	}
-	mode := os.FileMode(0o755)
-	if info, err := os.Stat(exe); err == nil {
-		mode = info.Mode().Perm()
-	}
-	if err := os.Chmod(bin, mode); err != nil {
-		return err
-	}
-	// A verified file that can't run here (wrong architecture, a killed-on-sight binary) must not replace a working one.
-	runCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	if out, err := exec.CommandContext(runCtx, bin, "version").CombinedOutput(); err != nil {
-		return fmt.Errorf("the downloaded binary does not run: %w: %s", err, strings.TrimSpace(string(out)))
-	}
-	if err := os.Rename(bin, exe); err != nil {
-		return fmt.Errorf("replace %s: %w", exe, err)
 	}
 	return nil
 }

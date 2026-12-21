@@ -509,3 +509,19 @@ func TestCommandUpdatesItself(t *testing.T) {
 		t.Fatalf("dev update: %v: %s", err, out)
 	}
 }
+
+func TestDownloadForSSHVerifiesWithoutExecuting(t *testing.T) {
+	const foreign = "foreign executable"
+	r, u := newRelease(t, newSigner(t), foreign)
+	path, err := u.DownloadForSSH(t.Context(), r.tag, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != foreign {
+		t.Fatalf("remote client = %q, %v", data, err)
+	}
+	r.sig = newSigner(t).sign(r.sums)
+	if _, err := u.DownloadForSSH(t.Context(), r.tag, t.TempDir()); err == nil || !strings.Contains(err.Error(), ErrBadSignature.Error()) {
+		t.Fatalf("another key: %v", err)
+	}
+}

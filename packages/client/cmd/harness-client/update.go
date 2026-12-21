@@ -133,13 +133,9 @@ func sshBinaries(ctx context.Context, goos, goarch string) (string, func(), erro
 		return "", nil, err
 	}
 	done := func() { _ = os.RemoveAll(dir) }
-	exe := filepath.Join(dir, "harness-client")
-	if err := os.WriteFile(exe, nil, 0o755); err != nil {
-		done()
-		return "", nil, err
-	}
 	u := releaseUpdater(settings.MachineConfig(), goos, goarch)
-	if err := u.Install(ctx, "v"+strings.TrimPrefix(config.Version, "v"), exe); err != nil {
+	exe, err := u.DownloadForSSH(ctx, "v"+strings.TrimPrefix(config.Version, "v"), dir)
+	if err != nil {
 		done()
 		return "", nil, err
 	}
