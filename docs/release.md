@@ -7,11 +7,11 @@ A release is one tag, `vX.Y.Z`, and one version for everything. It produces:
 | Server image | `ghcr.io/xlsft/harness:X.Y.Z`, `X.Y`, `latest`; signed, with an SBOM and provenance | `linux/amd64`, `linux/arm64` |
 | Desktop app | GitHub Release: `harness_X.Y.Z_darwin_<arch>.dmg`, and the `.app.tar.gz` the updater fetches | macOS, Apple Silicon and Intel |
 | Installer package | GitHub Release: `harness_X.Y.Z_darwin_<arch>.pkg`, the same app for device management ([enterprise.md](enterprise.md)) | macOS, Apple Silicon and Intel |
-| `harness-client` | GitHub Release: `harness-client_X.Y.Z_darwin_<arch>.tar.gz`, with an SBOM each | macOS, Apple Silicon and Intel |
+| `harness-client` | GitHub Release: `harness-client_X.Y.Z_<os>_<arch>.tar.gz`, with an SBOM each | macOS and Linux, ARM64 and AMD64 |
 | Metadata | `checksums.txt`, signed twice (`.sigstore.json`, `.sig`); `latest.json`; a source SBOM; `harness.intoto.jsonl` | |
 | Homebrew | `Formula/harness-client.rb` and `Casks/harness.rb` in the tap `xlsft/homebrew-harness`, when it is set up (below) | macOS, Apple Silicon and Intel |
 
-Linux and Windows clients and the terminal frontend (`harness`) aren't released yet; CI keeps them compiling.
+The Windows client and the terminal frontend (`harness`) aren't released yet; CI keeps them compiling.
 
 ## Before the first release
 

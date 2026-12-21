@@ -22,7 +22,12 @@ case "$triple" in
 esac
 module=github.com/xlsft/harness/packages/client
 ldflags="-X $module/config.Distribution=desktop"
-[[ -n "${HARNESS_VERSION:-}" ]] && ldflags="-s -w -X $module/config.Version=$HARNESS_VERSION $ldflags"
+if [[ -n "${HARNESS_VERSION:-}" ]]; then
+  # SSH uploads verify the target platform archive even though Tauri updates the app.
+  key="$(node -p 'require(process.argv[1]).plugins.updater.pubkey' "$here/src-tauri/tauri.conf.json")"
+  [[ -n "$key" && "$key" != undefined && "$key" != null ]] || { echo "missing updater public key" >&2; exit 1; }
+  ldflags="-s -w -X $module/config.Version=$HARNESS_VERSION -X $module/selfupdate.PublicKey=$key $ldflags"
+fi
 (cd "$here/../client" && CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags "$ldflags" -o "$here/src-tauri/binaries/harness-client-$triple$ext" ./cmd/harness-client)
 echo "sidecar: src-tauri/binaries/harness-client-$triple$ext"
 helper=""

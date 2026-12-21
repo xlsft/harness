@@ -10,6 +10,17 @@ no() { echo "FAIL $1"; failures=$((failures + 1)); }
 expect() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else no "$1"; fi; }
 refuse() { if eval "$2" >/dev/null 2>&1; then no "$1"; else ok "$1"; fi; }
 
+# Capture release flags without building or replacing a developer's sidecar.
+side="$work/packages/desktop"
+mkdir -p "$side/scripts" "$side/src-tauri" "$work/packages/client" "$work/bin"
+cp "$root/packages/desktop/scripts/build-sidecar.sh" "$side/scripts/"
+cp "$root/packages/desktop/src-tauri/tauri.conf.json" "$side/src-tauri/"
+printf '%s\n' '#!/bin/sh' 'echo "$@"' >"$work/bin/go"
+chmod +x "$work/bin/go"
+flags="$(PATH="$work/bin:$PATH" HARNESS_VERSION=1.2.3 TAURI_TARGET_TRIPLE=x86_64-unknown-linux-gnu bash "$side/scripts/build-sidecar.sh")"
+key="$(node -p 'require(process.argv[1]).plugins.updater.pubkey' "$side/src-tauri/tauri.conf.json")"
+[[ "$flags" == *"/selfupdate.PublicKey=$key "* ]] && ok "desktop verifies SSH downloads" || no "missing SSH verification key"
+
 parse="$root/scripts/release/parse-version.sh"
 for good in v0.1.0 v1.20.3 v0.2.0-rc.1 v1.0.0-beta.2.x; do expect "accepts $good" "$parse $good"; done
 for bad in 0.1.0 v1 v1.2 v1.2.3.4 v01.2.3 v1.2.3- v1.2.3-rc..1 vX.Y.Z 'v1.2.3 x' v1.2.3+build; do refuse "refuses '$bad'" "$parse '$bad'"; done
