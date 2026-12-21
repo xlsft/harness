@@ -26,7 +26,7 @@ vi.mock("../src/cloud/inventory.ts", () => ({
 const dir = mkdtempSync(join(tmpdir(), "plans-"));
 const { cloudHost: hosts, cloudInstance: instances, cloudPlan: plans, cloudOperation: operations } = schema;
 const local = {
-  id: "local", revision: "r1", name: "Local", enabled: true, online: true, engineId: "gvisor",
+  id: "local", revision: "r1", name: "Local", customName: false, enabled: true, online: true, engineId: "gvisor",
   hardwareVcpu: 4, hardwareRamGib: 8, hardwareDiskGib: 100, vcpu: 4, ramGib: 8, diskGib: 90,
 };
 const guest = {
