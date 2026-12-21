@@ -4,7 +4,8 @@
 export const RELEASES_URL = 'https://github.com/xlsft/harness/releases'
 export const SERVER_IMAGE = 'ghcr.io/xlsft/harness'
 
-const LATEST_API = 'https://api.github.com/repos/xlsft/harness/releases/latest'
+const RELEASES_API = 'https://api.github.com/repos/xlsft/harness/releases'
+const LATEST_API = `${RELEASES_API}/latest`
 const releaseApi = (tag: string) => `https://api.github.com/repos/xlsft/harness/releases/tags/${encodeURIComponent(`v${tag.replace(/^v/, '')}`)}`
 
 interface Version {
@@ -66,6 +67,37 @@ export async function releaseNotes(tag: string, fetcher: typeof fetch = fetch): 
   if (!res.ok) throw new Error(`GitHub answered ${res.status}`)
   const body = await res.json() as { body?: string | null }
   return body.body?.trim() ?? ''
+}
+
+/**
+ * Combine published changes in the offered upgrade range, newest first.
+ * @param current Installed desktop version.
+ * @param target Version selected by the updater, including its channel and policy.
+ * @param fallback Notes from the updater when the target is missing from GitHub.
+ * @param fetcher GitHub HTTP transport.
+ * @returns Markdown grouped by version, without repeated installation instructions.
+ */
+export async function upgradeNotes(current: string, target: string, fallback: string, fetcher: typeof fetch = fetch) {
+  if (!isNewer(target, current) || isDevVersion(current)) return fallback
+  const entries = new Map<string, string>()
+  const latest = target.replace(/^v/, '')
+  if (fallback.trim()) entries.set(latest, fallback.trim())
+  for (let page = 1; ; page++) {
+    const response = await fetcher(`${RELEASES_API}?per_page=100&page=${page}`, {
+      headers: { Accept: 'application/vnd.github+json' }
+    })
+    if (!response.ok) throw new Error(`GitHub answered ${response.status}`)
+    const releases = await response.json() as { tag_name: string, draft?: boolean, body?: string | null }[]
+    for (const release of releases) {
+      const tag = release.tag_name?.trim().replace(/^v/, '')
+      if (release.draft || !tag || !isNewer(tag, current) || isNewer(tag, target)) continue
+      const changes = release.body?.split(/^## Desktop app \(macOS\)\s*$/m, 1)[0]?.trim()
+      if (changes) entries.set(tag, changes)
+    }
+    if (!releases.length || !response.headers.get('link')?.includes('rel="next"')) break
+  }
+  return [...entries].sort(([a], [b]) => isNewer(a, b) ? -1 : isNewer(b, a) ? 1 : 0)
+    .map(([tag, body]) => `# v${tag}\n\n${body}`).join('\n\n')
 }
 
 /** What an admin runs to move a server to `tag`: pull, then replace the container on the same volume and environment. */

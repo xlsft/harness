@@ -1,5 +1,6 @@
+import { createReleaseHistory } from './fixtures/releases'
 import { describe, expect, it } from 'vitest'
-import { isDevVersion, isNewer, latestReleaseTag, releaseNotes, serverUpgradeCommands } from '~/lib/releases'
+import { isDevVersion, isNewer, latestReleaseTag, releaseNotes, serverUpgradeCommands, upgradeNotes } from '~/lib/releases'
 
 describe('release versions', () => {
   it('order by semver, a pre-release before its final version', () => {
@@ -61,5 +62,17 @@ describe('server upgrade commands', () => {
     expect(commands).toContain('docker pull ghcr.io/xlsft/harness:0.2.0')
     expect(commands).toContain('docker stop harness')
     expect(commands).toContain('pg_dump')
+  })
+})
+
+describe('desktop upgrade notes', () => {
+  it('combines all intervening releases across pages and respects the offered version', async () => {
+    const notes = await upgradeNotes('v1.0.1', '1.0.10', 'Fallback', createReleaseHistory())
+    expect(notes).toBe('# v1.0.10\n\n- Latest\n\n# v1.0.3\n\n- Third\n\n# v1.0.2\n\n- Second')
+  })
+
+  it('keeps the offered notes when the target has no public description', async () => {
+    const notes = await upgradeNotes('1.0.2', 'v1.0.4', '- Mirror', createReleaseHistory())
+    expect(notes).toBe('# v1.0.4\n\n- Mirror\n\n# v1.0.3\n\n- Third')
   })
 })

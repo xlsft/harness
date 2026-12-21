@@ -4,7 +4,7 @@ import { usePreferencesStore } from '~/stores/preferences.store'
 // anything when the user says so. The update is downloaded and verified by the shell (src-tauri/src/update.rs); restarting
 // stops whatever runs here, so it warns first and the user can keep working and restart later.
 import { askConfirm, isDesktop, updateCheck, updateInstall, updateRestart } from '~~/modules/platform/desktop'
-import { releaseNotes } from '~/lib/releases'
+import { upgradeNotes } from '~/lib/releases'
 
 const CHECK_EVERY_MS = 4 * 60 * 60 * 1000
 
@@ -46,7 +46,7 @@ export function useAppUpdate() {
         version.value = r.version
         notes.value = r.notes
         phase.value = 'available'
-        void loadReleaseNotes(r.version)
+        void loadReleaseNotes(r.current, r.version, r.notes)
       } else {
         phase.value = 'idle'
       }
@@ -56,10 +56,10 @@ export function useAppUpdate() {
   }
 
   /** The release description people see and edit on GitHub; the signed metadata's notes stand when it can't be read. */
-  async function loadReleaseNotes(tag: string) {
+  async function loadReleaseNotes(installed: string, tag: string, fallback: string) {
     try {
-      const body = await releaseNotes(tag)
-      if (body && version.value === tag) notes.value = body
+      const body = await upgradeNotes(installed, tag, fallback)
+      if (body && current.value === installed && version.value === tag && phase.value !== 'idle') notes.value = body
     } catch {
       // Offline, rate-limited, or a mirror without GitHub: keep the notes the update carried.
     }
