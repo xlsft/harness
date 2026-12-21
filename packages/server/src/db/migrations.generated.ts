@@ -538,5 +538,11 @@ export const migrations: { id: string; statements: string[] }[] = [
       "UPDATE \"user\" SET safe_linux_name = '';",
       "ALTER TABLE \"user\" ADD CONSTRAINT \"user_safe_linux_name_unique\" UNIQUE(\"safe_linux_name\");"
     ]
+  },
+  {
+    "id": "0037_overrated_moonstone",
+    "statements": [
+      "ALTER TABLE \"cloud_host\" ADD COLUMN \"custom_name\" boolean DEFAULT false NOT NULL;"
+    ]
   }
 ];

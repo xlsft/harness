@@ -54,7 +54,7 @@ it('keeps the remote session summary inside the folder card above the choices', 
   vi.stubGlobal('ref', ref)
   vi.stubGlobal('computed', computed)
   vi.stubGlobal('useSlashMenu', vi.fn())
-  vi.stubGlobal('useSshStore', () => ({}))
+  vi.stubGlobal('useSshStore', () => ({ refreshEnvironments: vi.fn() }))
   const page = mount(SessionCreate, {
     global: {
       mocks: { tt },

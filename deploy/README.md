@@ -158,7 +158,7 @@ See [server setup](../packages/server/README.md#scheduled-tasks) for runner requ
 
 ## Cloud machines
 
-The optional [CloudHost service](../packages/cloudhost/README.md) runs on the
+The optional [Hypervisor service](../packages/cloudhost/README.md) runs on the
 Linux amd64 host. For a first installation on the same VPS, open **Settings →
 Cloud machines → Hosts**, select **This server** and click **Install**. Enter
 the server address as reachable from Harness. Verify the SSH fingerprint
@@ -179,7 +179,7 @@ for the socket directory and socket. Ensure the effective GID of the core
 process matches it after the container switches to the harness account.
 Keep the socket accessible only to the service account.
 
-### Uninstall CloudHost
+### Uninstall Hypervisor
 
 In **Settings → Cloud machines → Hosts**, open the host and select **Uninstall**.
 Move or delete all machines first and wait for transfers to finish. Verify the
@@ -204,7 +204,7 @@ Migration `0036_cloud_machines` stores the host limits, instance configuration,
 user and group assignments, and operation records in the primary Harness
 database. On startup Harness checks the local host and resumes unfinished
 operations. An unavailable host stops accepting new instances. The database
-contains no guest disk images. Back up the persistent CloudHost data directory
+contains no guest disk images. Back up the persistent Hypervisor data directory
 separately and restore it together with the corresponding database snapshot.
 Stop provisioning and quiesce guests before taking an offline copy.
 

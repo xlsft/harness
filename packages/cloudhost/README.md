@@ -1,4 +1,4 @@
-# Harness CloudHost
+# Harness Hypervisor
 
 A Linux amd64 service for persistent gVisor instances. The Harness server calls
 the private HostService over a Unix socket on this server or mutual TLS on an
@@ -27,7 +27,7 @@ Install [runsc](https://gvisor.dev/docs/user_guide/install/) at
 iproute2, nftables and openssh-client. The host needs loop devices, cgroup v2 CPU and memory
 controllers, IPv4 forwarding and outbound registry access. Check the host
 firewall before starting instances. If Docker supplies a DOCKER-USER chain,
-CloudHost adds one outbound rule and one rule for established or related replies,
+Hypervisor adds one outbound rule and one rule for established or related replies,
 both scoped to the instance IP and interface. Existing rules in that chain
 take precedence. An ACCEPT there bypasses subsequent FORWARD rules. The
 per-instance nftables deny rules run first. Stop and Delete remove the tagged
@@ -35,18 +35,18 @@ rules. The global forwarding policy remains unchanged.
 
 ### Memory pressure and crash recovery
 
-The instance RAM limit includes gVisor overhead. CloudHost samples memory
+The instance RAM limit includes gVisor overhead. Hypervisor samples memory
 every 25 ms. When anonymous memory and shmem together reach 90% of
 `memory.max`, it selects the guest process with the largest resident set,
 excluding PID 1 and the measuring shell. It checks pressure again before
 signalling that guest PID through runsc. Ordinary disk cache alone does not
 trigger a kill. At most one process is terminated per second. This can lose
 unsaved work. The cgroup throttles allocations at 93.75% (`memory.high`).
-If a process scan times out under pressure, CloudHost lifts only the soft
+If a process scan times out under pressure, Hypervisor lifts only the soft
 throttle for two seconds so the sandbox can make progress. A sudden allocation
 can still exhaust the hard limit and kill the sandbox.
 
-CloudHost checks watched instances together every two seconds. After an
+Hypervisor checks watched instances together every two seconds. After an
 unexpected exit it reuses the existing disk, network policy, resource limits
 and normal workspace restore path. Repeated failures back off up to one
 minute. Process memory is lost. Container restart information is limited to the last
@@ -56,29 +56,29 @@ including after a host reboot.
 
 ### Disk limits and space reclamation
 
-CloudHost applies `-disk-mibps 100 -disk-iops 500` to each instance separately.
+Hypervisor applies `-disk-mibps 100 -disk-iops 500` to each instance separately.
 Read and write directions each get the full allowance. These limits apply to
 block requests on the instance loop device, so cached reads and merged writes
 can produce different application-level rates. Enable the cgroup v2 io
-controller for child cgroups. If CloudHost cannot apply and verify `io.max`,
-it logs a warning and allows startup. Restarting CloudHost reapplies the
+controller for child cgroups. If Hypervisor cannot apply and verify `io.max`,
+it logs a warning and allows startup. Restarting Hypervisor reapplies the
 settings to running instances.
 
-Install `fstrim` (util-linux). CloudHost trims mounted instance filesystems
+Install `fstrim` (util-linux). Hypervisor trims mounted instance filesystems
 every 15 minutes (`-trim-interval 15m`) and before orderly unmount.
 Deleted blocks can remain allocated in the sparse file until the next trim.
 Trim failures are logged and do not prevent unmount.
 
 ### Instance internet access
 
-Upgrade CloudHost before placing instances with internet access disabled.
+Upgrade Hypervisor before placing instances with internet access disabled.
 Inspect advertises `supportsInternetPolicy`. Existing instances and new
 instances default to online. Omitting `allowInternet` on an update preserves
 the previous setting. An editor can change it without restarting the instance.
-CloudHost atomically replaces the instance's nftables rules. Loopback remains
+Hypervisor atomically replaces the instance's nftables rules. Loopback remains
 available while offline.
 
-For a new OS with selected software, CloudHost allows outbound traffic for
+For a new OS with selected software, Hypervisor allows outbound traffic for
 the initial install, then restores the requested policy even if installation
 fails. This also applies to a fresh disk during OS replacement. To install
 additional software later, enable internet access and save first. Disable it
@@ -131,7 +131,7 @@ checks the archive against its published SHA-512 checksum and installs
 the runtime with its sidecar binaries. If IPv4 forwarding is disabled, it
 enables it through `/etc/sysctl.d/90-harness-cloudhost.conf`. The systemd
 drop-in configures mutual TLS on TCP 9443. Re-running the installer against
-an existing CloudHost unit or key directory fails to avoid overwriting
+an existing Hypervisor unit or key directory fails to avoid overwriting
 another installation.
 
 The Harness server image includes the assets in `/opt/harness/cloudhost`.
@@ -156,10 +156,10 @@ systemctl restart harness-cloudhost.service
 systemctl is-active harness-cloudhost.service
 ```
 
-CloudHost advertises support for browser previews, SSH and Podman via
+Hypervisor advertises support for browser previews, SSH and Podman via
 `Inspect`. The server checks host capabilities before using these features.
 Allow WebSocket upgrades at `/api/cloud/preview` and `/api/cloud/ssh` on the
-Harness reverse proxy. Keep the internal CloudHost connection private.
+Harness reverse proxy. Keep the internal Hypervisor connection private.
 
 ## User workspaces
 
@@ -169,7 +169,7 @@ Each user has a separate network namespace and can reuse the same loopback
 port. In a bound session, the desktop browser reaches that user's service at
 `http://<instance-name>.harness.host:<port>` through the preview tunnel.
 
-CloudHost starts the SSH server over standard I/O inside the workspace.
+Hypervisor starts the SSH server over standard I/O inside the workspace.
 It accepts only the Harness client launch and its dedicated forwards.
 There is no guest SSH listener. Keep the desktop connected for reverse RPC
 calls, including device-owned models and browser tools. The current ACP
@@ -177,16 +177,16 @@ launchers cannot confine local filesystem and terminal access to a guest.
 
 Each Podman workspace watches container events and refreshes its restart
 list from the user's running containers. A 30-second reconciliation covers
-missed events. CloudHost also refreshes the list before a controlled stop.
+missed events. Hypervisor also refreshes the list before a controlled stop.
 The last successful list stays on the instance disk across crashes. A crash
 before a start or stop reaches the disk can leave that change out of the list.
 
-On recovery CloudHost recreates each user's network namespace and Podman
+On recovery Hypervisor recreates each user's network namespace and Podman
 service, skips deleted IDs and starts the saved containers in creation order.
 After a host reboot the Harness server requests instance startup through
-`Ensure`. CloudHost does not infer desired instance state from disks alone.
+`Ensure`. Hypervisor does not infer desired instance state from disks alone.
 For existing instances, reconnect each user or do a controlled restart after
-upgrading CloudHost to activate monitoring. On Debian 13 the Podman recipe
+upgrading Hypervisor to activate monitoring. On Debian 13 the Podman recipe
 selects guest `iptables-legacy` if the default frontend cannot initialize.
 
 ## Direct disk transfers
@@ -205,7 +205,7 @@ install -d -o root -g root -m 0755 /var/lib/harness-transfer /var/lib/harness-tr
 
 The password hash disables password login. OpenSSH needs the shell to run
 the forced command for receiving a disk. Permit certificate authentication
-for this account. Keep the home and `.ssh` owned by root. CloudHost manages
+for this account. Keep the home and `.ssh` owned by root. Hypervisor manages
 `authorized_keys` for restricted certificate access. Do not add other keys
 or grant the account additional permissions.
 
@@ -239,12 +239,12 @@ grows the mounted ext4 filesystem. CPU and RAM changes update the host's
 cgroup v2 limits in place, preserving the sandbox PID. A RAM decrease briefly
 freezes guest processes while checking charged memory and applying the limit.
 Requests below current usage fail before disk growth. A separate thaw helper
-releases the guest if CloudHost exits during the check. Both limits are read
+releases the guest if Hypervisor exits during the check. Both limits are read
 back before disk growth, and the guest runs during filesystem resizing.
 The kernel enforces the new limits even when guest tools cache the original
 CPU count or memory size.
 
-If a subsequent step fails, CloudHost attempts to restore the old CPU and
+If a subsequent step fails, Hypervisor attempts to restore the old CPU and
 RAM limits. Rollback skips an unsafe RAM decrease if usage has already grown
 past the previous limit. Disk growth is irreversible. Retry the requested
 limits after an interrupted resize to reconcile the disk and manifest. Stop
@@ -288,4 +288,4 @@ in-place tool installation, a Debian 12 to 13 reinstall and idempotent
 confirmation. Allow 10 GiB per disk and space for the previous disk.
 The opt-in `HARNESS_TEST_SSH_TRANSFER=1` Go integration test requires
 an isolated disposable Docker container with a running OpenSSH server,
-the transfer account, an installed CloudHost binary and no running guests.
+the transfer account, an installed Hypervisor binary and no running guests.

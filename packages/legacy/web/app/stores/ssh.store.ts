@@ -53,6 +53,14 @@ export const useSshStore = defineStore('ssh', () => {
       lost.value = true
       host.value = saved
     },
+    async refreshEnvironments() {
+      try {
+        await methods.list()
+      } catch {
+        // Keep the last directory while local SSH is temporarily unreachable.
+        return
+      }
+    },
     async list() {
       if (!local) return
       const request = ++revision

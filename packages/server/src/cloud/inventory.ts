@@ -39,7 +39,7 @@ async function inspect(id: string, branding: string, revision: string) {
       ready = false;
       return;
     }
-    const data = { ...prev, name: id === "local" ? branding : prev.name, online: ready };
+    const data = { ...prev, name: id === "local" && !prev.customName ? branding : prev.name, online: ready };
     if (ready && report) {
       data.hardwareVcpu = report.vcpu;
       data.hardwareRamGib = report.ramGib;

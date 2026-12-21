@@ -6,7 +6,7 @@ import {
   AccessTargetKind, CloudService, OperationState, type AccessTarget, type GetCatalogResponse,
   type Instance, type Host, type Usage, type GetInstanceLimitsRequestSchema,
   type InspectHostKeyRequestSchema,
-  type PrepareHostRequestSchema,
+  type PrepareHostRequestSchema, type PreparedHost,
   type RemoveHostRequestSchema,
   type AddHostRequestSchema,
   type PlanDisableHostRequestSchema,
@@ -22,16 +22,26 @@ const CLOUD_HISTORY_MS = 3600000
 const CLOUD_RETRY_MS = 1000
 const CLOUD_PAGE_SIZE = 100
 
+type Operation = {
+  id: string
+  name: string
+  instanceId?: string
+  engineId?: string
+  local?: boolean
+  prepared?: PreparedHost
+  error?: string
+}
+
 function message(cause: unknown) {
   const error = ConnectError.from(cause)
   if (error.rawMessage === 'live_limits_rejected') return tt('The instance could not apply these limits. Check current memory usage.')
   switch (error.rawMessage) {
-    case 'remove_failed': return tt('Could not uninstall CloudHost. Check the service and any remaining guest files.')
+    case 'remove_failed': return tt('Could not uninstall Hypervisor. Check the service and any remaining guest files.')
     case 'wrong_server': return tt('Could not verify that SSH connects to this server. Check the address and try again.')
     case 'ssh_failed': return tt('SSH verification or login failed. Check the host key and credentials.')
-    case 'bootstrap_failed': return tt('CloudHost installation failed. Check the server requirements and try again.')
+    case 'bootstrap_failed': return tt('Hypervisor installation failed. Check the server requirements and try again.')
     case 'host_registered': return tt('This host is already registered or being prepared.')
-    case 'host_unavailable': return tt('CloudHost is unavailable. Check the service and access to port 9443.')
+    case 'host_unavailable': return tt('Hypervisor is unavailable. Check the service and access to port 9443.')
     case 'prepare_interrupted': return tt('Host setup was interrupted. Verify the SSH fingerprint again.')
     case 'transfer_unreachable': return tt('The SSH transfer check failed. No instances were stopped.')
     case 'transfer_failed': return tt('The transfer failed. The original instances are running on the source host.')
@@ -74,6 +84,8 @@ export const useCloudStore = defineStore('cloud', () => {
   const api = () => client().rpc(CloudService)
   const state = ref<{ error?: string, metricsError?: string, busy?: boolean, connected?: boolean }>({})
   const catalog = shallowRef<GetCatalogResponse>()
+  const operations = ref<Operation[]>([])
+  const environments = shallowRef<Instance[]>()
   const instances = shallowRef<Instance[]>([])
   const hosts = shallowRef<Host[]>([])
   const users = shallowRef<AccessTarget[]>([])
@@ -81,6 +93,7 @@ export const useCloudStore = defineStore('cloud', () => {
   const samples = shallowRef<Usage[]>([])
   const canManageHosts = computed<boolean>(() => access.can('cloud.hosts.manage'))
   const canCreate = computed<boolean>(() => access.can('cloud.instances.create'))
+  let preload: AbortController | undefined
   let scope: AbortController | undefined
   let metrics: AbortController | undefined
   let directory: Promise<void> | undefined
@@ -131,7 +144,7 @@ export const useCloudStore = defineStore('cloud', () => {
         async function readInstances() {
           for await (const batch of api().watchInstances({}, options)) {
             if (controller.signal.aborted) return
-            instances.value = batch.instances
+            environments.value = instances.value = batch.instances
             receivedInstances = true
             ready()
           }
@@ -157,6 +170,7 @@ export const useCloudStore = defineStore('cloud', () => {
         stop()
         state.value.connected = undefined
         state.value.error = message(cause)
+        if (!retryable(cause)) environments.value = undefined
         instances.value = []
         hosts.value = []
         users.value = []
@@ -182,26 +196,60 @@ export const useCloudStore = defineStore('cloud', () => {
     return rows
   }
 
-  async function submit(send: (signal: AbortSignal) => Promise<{ operationId: string }>) {
+  async function result(operationId: string, signal: AbortSignal) {
+    for (let attempt = 0; ; attempt++) {
+      signal.throwIfAborted()
+      try {
+        for await (const event of api().watchOperation({ operationId }, { signal })) {
+          signal.throwIfAborted()
+          if (event.state === OperationState.SUCCEEDED) return event
+          if (event.state === OperationState.FAILED) throw new ConnectError(event.failure?.code ?? 'Failed', Code.FailedPrecondition)
+        }
+        throw new ConnectError('Stream closed', Code.Unavailable)
+      } catch (cause) {
+        if (signal.aborted || !retryable(cause) || attempt >= 4) throw cause
+        await wait(signal, CLOUD_RETRY_MS * 2 ** attempt)
+      }
+    }
+  }
+
+  function dismiss(id: string) {
+    operations.value = operations.value.filter(item => item.id !== id)
+  }
+
+  async function track(item: Operation, signal: AbortSignal) {
+    try {
+      const event = await result(item.id, signal)
+      signal.throwIfAborted()
+      if (item.instanceId || item.local) {
+        dismiss(item.id)
+        return
+      }
+      const prepared = event.preparedHost
+      if (!prepared?.hardware || !prepared.defaultLimits || !prepared.registrationId || prepared.engineId !== item.engineId) {
+        item.error = tt('Unavailable')
+        return
+      }
+      item.prepared = prepared
+    } catch (cause) {
+      if (!signal.aborted) item.error = message(cause)
+    }
+  }
+
+  async function submit(
+    send: (signal: AbortSignal) => Promise<{ operationId: string, instanceId?: string }>,
+    background?: Pick<Operation, 'name' | 'engineId' | 'local'>
+  ) {
     const signal = active()
     if (state.value.busy) throw new ConnectError('Busy', Code.Aborted)
     state.value.busy = true
     try {
-      const { operationId } = await send(signal)
-      for (let attempt = 0; ; attempt++) {
-        signal.throwIfAborted()
-        try {
-          for await (const event of api().watchOperation({ operationId }, { signal })) {
-            signal.throwIfAborted()
-            if (event.state === OperationState.SUCCEEDED) return event
-            if (event.state === OperationState.FAILED) throw new ConnectError(event.failure?.code ?? 'Failed', Code.FailedPrecondition)
-          }
-          throw new ConnectError('Stream closed', Code.Unavailable)
-        } catch (cause) {
-          if (signal.aborted || !retryable(cause) || attempt >= 4) throw cause
-          await wait(signal, CLOUD_RETRY_MS * 2 ** attempt)
-        }
-      }
+      const { operationId, instanceId } = await send(signal)
+      signal.throwIfAborted()
+      if (!background) return await result(operationId, signal)
+      if (operations.value.some(item => item.id === operationId)) return
+      operations.value.push({ ...background, id: operationId, instanceId })
+      void track(operations.value.at(-1)!, signal)
     } finally {
       if (!signal.aborted) state.value.busy = undefined
     }
@@ -230,7 +278,26 @@ export const useCloudStore = defineStore('cloud', () => {
     }
   }
 
+  async function preview(signal: AbortSignal) {
+    try {
+      for await (const batch of api().watchInstances({}, { signal })) {
+        if (!signal.aborted) environments.value = batch.instances
+        return
+      }
+    } catch (cause) {
+      // The menu opens its own live stream and reports failures there.
+      if (!signal.aborted && !retryable(cause)) environments.value = undefined
+    }
+  }
+
   const methods = {
+    preloadEnvironments() {
+      preload?.abort()
+      if (scope || !session.transport) return () => {}
+      const controller = preload = new AbortController()
+      void preview(controller.signal).finally(() => controller.abort())
+      return () => controller.abort()
+    },
     message,
     engineName: (id: string) => catalog.value?.engines.find(item => item.id === id)?.name ?? id,
     imageName: (id: string) => catalog.value?.images.find(item => item.id === id)?.name ?? id,
@@ -247,8 +314,12 @@ export const useCloudStore = defineStore('cloud', () => {
         state.value.error = tt('Not connected')
         return
       }
+      preload?.abort()
       scope = new AbortController()
       void follow(scope.signal)
+      for (const item of operations.value) {
+        if (!item.prepared && !item.error) void track(item, scope.signal)
+      }
     },
     watchMetrics(instanceId: string) {
       metrics?.abort()
@@ -286,7 +357,7 @@ export const useCloudStore = defineStore('cloud', () => {
       signal.throwIfAborted()
       return result
     },
-    create: (request: MessageInitShape<typeof CreateInstanceRequestSchema>) => submit(signal => api().createInstance(request, { signal })),
+    create: (request: MessageInitShape<typeof CreateInstanceRequestSchema>) => submit(signal => api().createInstance(request, { signal }), { name: request.name ?? '' }),
     update: (request: MessageInitShape<typeof UpdateInstanceRequestSchema>) => submit(signal => api().updateInstance(request, { signal })),
     remove: (request: MessageInitShape<typeof DeleteInstanceRequestSchema>) => submit(signal => api().deleteInstance(request, { signal })),
     async inspectHostKey(request: MessageInitShape<typeof InspectHostKeyRequestSchema>) {
@@ -296,8 +367,14 @@ export const useCloudStore = defineStore('cloud', () => {
       return result
     },
     removeHost: (request: MessageInitShape<typeof RemoveHostRequestSchema>) => submit(signal => api().removeHost(request, { signal })),
-    prepareHost: (request: MessageInitShape<typeof PrepareHostRequestSchema>) => submit(signal => api().prepareHost(request, { signal })),
-    addHost: (request: MessageInitShape<typeof AddHostRequestSchema>) => submit(signal => api().addHost(request, { signal })),
+    prepareHost: (request: MessageInitShape<typeof PrepareHostRequestSchema>, name: string) => submit(
+      signal => api().prepareHost(request, { signal }),
+      { name, engineId: request.engineId, local: request.localRevision !== undefined }
+    ),
+    async addHost(request: MessageInitShape<typeof AddHostRequestSchema>) {
+      await submit(signal => api().addHost(request, { signal }))
+      operations.value = operations.value.filter(item => !item.prepared || item.prepared.registrationId !== request.registrationId)
+    },
     async planDisableHost(request: MessageInitShape<typeof PlanDisableHostRequestSchema>) {
       const signal = active()
       const result = await api().planDisableHost(request, { signal })
@@ -314,10 +391,15 @@ export const useCloudStore = defineStore('cloud', () => {
     updateHost: (request: MessageInitShape<typeof UpdateHostRequestSchema>) => submit(signal => api().updateHost(request, { signal }))
   }
 
-  watch(() => session.connectionVersion, methods.retry, { flush: 'sync' })
+  watch(() => session.connectionVersion, () => {
+    preload?.abort()
+    environments.value = undefined
+    operations.value = []
+    methods.retry()
+  }, { flush: 'sync' })
 
   return {
-    catalog, instances, hosts, users, groups, samples, canManageHosts, canCreate,
+    environments, operations, dismiss, catalog, instances, hosts, users, groups, samples, canManageHosts, canCreate,
     connected: computed(() => !!state.value.connected),
     busy: computed(() => !!state.value.busy),
     error: computed(() => state.value.error),

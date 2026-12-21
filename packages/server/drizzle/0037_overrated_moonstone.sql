@@ -1,0 +1,1 @@
+ALTER TABLE "cloud_host" ADD COLUMN "custom_name" boolean DEFAULT false NOT NULL;

@@ -40,7 +40,7 @@ export async function openTunnel(token: string, route:
   const host = await clientForHost(target.hostId);
   const report = await inspectSessionHost(host);
   if (route.kind === "ssh" ? !report.supportsSsh : !report.supportsPreview) {
-    throw new ApiError("failed_precondition", "Update CloudHost to support this connection");
+    throw new ApiError("failed_precondition", "Update Hypervisor to support this connection");
   }
   if (route.kind === "ssh") {
     try {

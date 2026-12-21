@@ -34,7 +34,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('session creation menus', () => {
   it('hands the selected SSH host to the page so the dialog survives menu dismissal', async () => {
     const host = create(SshHostSchema, { id: 'one', name: 'Builder' })
-    vi.stubGlobal('useSshStore', () => ({ hosts: [host], list: async () => [] }))
+    vi.stubGlobal('useSshStore', () => ({ hosts: [host], refreshEnvironments: async () => [] }))
     const wrapper = mount(EnvMenu, { global })
     await wrapper.findAll('button').find(button => button.text() === 'Builder')!.trigger('click')
     expect(wrapper.emitted('ssh')).toEqual([[host]])
@@ -43,7 +43,7 @@ describe('session creation menus', () => {
   })
 
   it('keeps the local environment selected without a remote start action', async () => {
-    vi.stubGlobal('useSshStore', () => ({ hosts: [], list: async () => [] }))
+    vi.stubGlobal('useSshStore', () => ({ hosts: [], refreshEnvironments: async () => [] }))
     const wrapper = mount({
       components: { UiMenu, EnvMenu },
       template: `
@@ -107,7 +107,7 @@ describe('session creation menus', () => {
 })
 
 it('filters assigned cloud instances and selects a running agent browser environment', async () => {
-  vi.stubGlobal('useSshStore', () => ({ hosts: [], list: async () => [] }))
+  vi.stubGlobal('useSshStore', () => ({ hosts: [], refreshEnvironments: async () => [] }))
   const stop = vi.fn()
   const dev = create(InstanceSchema, { id: 'dev', name: 'Dev-API', canUse: true, state: InstanceState.RUNNING })
   const offline = create(InstanceSchema, { id: 'bugs', name: 'offline', canUse: true, state: InstanceState.FAILED })
@@ -124,4 +124,17 @@ it('filters assigned cloud instances and selects a running agent browser environ
   expect(wrapper.emitted('close')).toHaveLength(1)
   wrapper.unmount()
   expect(stop).toHaveBeenCalledOnce()
+})
+
+it('keeps cached choices visible during the opening refresh', () => {
+  const refreshEnvironments = vi.fn()
+  vi.stubGlobal('useSshStore', () => ({ hosts: [create(SshHostSchema, { name: 'Builder' })], refreshEnvironments }))
+  const dev = create(InstanceSchema, { id: 'dev', name: 'Runner', canUse: true, state: InstanceState.RUNNING })
+  inventory.mockReturnValue({ connected: false, instances: [], environments: [dev], start: () => vi.fn() })
+  const wrapper = mount(EnvMenu, { global })
+  expect(refreshEnvironments).toHaveBeenCalledOnce()
+  expect(wrapper.text()).toContain('Builder')
+  expect(wrapper.text()).toContain('Runner')
+  expect(wrapper.text()).not.toContain('Loading…')
+  wrapper.unmount()
 })

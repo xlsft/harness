@@ -56,7 +56,7 @@ export async function bindSession(userId: string, sessionId: string, instanceId:
   if (instance.state !== "running") throw new ApiError("failed_precondition", "Instance is not running");
   const client = await clientForHost(instance.hostId);
   const report = await inspectSessionHost(client, signal);
-  if (!report.supportsPreview) throw new ApiError("failed_precondition", "Update CloudHost to support cloud sessions");
+  if (!report.supportsPreview) throw new ApiError("failed_precondition", "Update Hypervisor to support cloud sessions");
   try {
     await client.ensureUser({ instanceId, userId, login: instance.login }, { signal, timeoutMs: 15_000 });
   } catch {

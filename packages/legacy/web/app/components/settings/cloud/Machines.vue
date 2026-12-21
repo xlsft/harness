@@ -4,6 +4,8 @@ import { useCloudMachines } from '~/composables/settings/useCloudMachines'
 import { InstanceState } from '~/gen/harness/cloud/v1/cloud_pb'
 
 const { cloud, state, current, draft, images, packages, incompatible, reinstall, softwareLocked, pendingOffline, available, stale, busy, canSave, canConfirm, confirmReinstall, open, edit, close, cancel, save, confirmDelete, checkLimits, remove } = useCloudMachines()
+const creating = computed(() => cloud.operations.filter(item => item.instanceId
+  && (item.error || !cloud.instances.some(instance => instance.id === item.instanceId))))
 const labels = {
   [InstanceState.UNSPECIFIED]: tt('Unavailable'),
   [InstanceState.PROVISIONING]: tt('Provisioning'),
@@ -65,6 +67,21 @@ function softwareName(id: string) {
       {{ state.error || tt('No available host') }}
     </p>
     <div class="flex flex-col gap-2">
+      <UiSettingsRow
+        v-for="item in creating"
+        :key="item.id"
+        :label="item.name"
+        :description="item.error || tt('Provisioning')"
+        :role="item.error ? 'alert' : 'status'"
+      >
+        <UiButton
+          v-if="item.error"
+          size="md"
+          @click="cloud.dismiss(item.id)"
+        >
+          {{ tt('Dismiss') }}
+        </UiButton>
+      </UiSettingsRow>
       <button
         v-for="item in cloud.instances"
         :key="item.id"

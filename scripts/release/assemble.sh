@@ -33,7 +33,7 @@ done
 [[ -n "$pkg_signing" ]] || { echo "no pkg-signing.txt from a desktop build in $dist" >&2; exit 1; }
 echo "$pkg_signing" >"$work/pkg-signing"
 
-for need in "harness_${version}_darwin_arm64.dmg" "harness_${version}_darwin_amd64.dmg" "harness_${version}_darwin_arm64.pkg" "harness_${version}_darwin_amd64.pkg" "harness-client_${version}_darwin_arm64.tar.gz" "harness-client_${version}_darwin_amd64.tar.gz"; do
+for need in "harness_${version}_darwin_arm64.dmg" "harness_${version}_darwin_amd64.dmg" "harness_${version}_darwin_arm64.pkg" "harness_${version}_darwin_amd64.pkg" "harness-client_${version}_"{darwin,linux}_{arm64,amd64}.tar.gz; do
   [[ -f "$dist/$need" ]] || { echo "$need is missing from $dist" >&2; exit 1; }
 done
 

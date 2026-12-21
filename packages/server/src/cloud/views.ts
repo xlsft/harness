@@ -33,13 +33,13 @@ const OPERATION_FAILURES = new Map([
   ["reinstall_failed", "System reinstall failed. Check the instance before retrying."],
   ["install_failed", "Software installation failed. Some packages may already be installed."],
   ["live_limits_rejected", "The host rejected the requested live resource limits"],
-  ["remove_failed", "CloudHost removal failed. Check the service and remaining data"],
+  ["remove_failed", "Hypervisor removal failed. Check the service and remaining data"],
   ["prepare_interrupted", "Host setup was interrupted. Inspect the host key again"],
   ["ssh_failed", "SSH verification or authentication failed"],
   ["wrong_server", "Cannot verify that SSH connects to this server"],
   ["host_registered", "Host already registered or being prepared"],
-  ["bootstrap_failed", "CloudHost installation failed"],
-  ["host_unavailable", "CloudHost is not ready or unreachable"],
+  ["bootstrap_failed", "Hypervisor installation failed"],
+  ["host_unavailable", "Hypervisor is not ready or unreachable"],
 ]);
 
 const OPERATION_PERMISSIONS = new Map<string, Capability>([

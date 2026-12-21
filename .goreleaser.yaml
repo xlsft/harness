@@ -11,8 +11,7 @@ builds:
     binary: harness-client
     env:
       - CGO_ENABLED=0
-    # macOS only for now: docs/release.md.
-    goos: [darwin]
+    goos: [darwin, linux]
     goarch: [arm64, amd64]
     flags: [-trimpath]
     ldflags:

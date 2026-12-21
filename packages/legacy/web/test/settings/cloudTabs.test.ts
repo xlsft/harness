@@ -145,9 +145,11 @@ it('requires explicit key confirmation before accepting SSH credentials and subm
   expect(settings.prepareHost).toHaveBeenCalledWith(expect.objectContaining({
     username: 'root', password: '', inspectionId: 'inspection',
     confirmedFingerprintSha256: 'SHA256:sample', engineId: 'gvisor'
-  }))
+  }), 'Edge')
   expect(page.find('input[type=password]').exists()).toBe(false)
   expect(settings.addHost).not.toHaveBeenCalled()
+  expect(page.find('[role=dialog]').exists()).toBe(false)
+  await click('Review limits')
   await page.get('.limit').trigger('click')
   await click('Add host')
   expect(settings.addHost).toHaveBeenCalledWith(expect.objectContaining({
@@ -188,12 +190,11 @@ it('keeps an unplaced instance on its host and confirms only a reviewed plan', a
   page.unmount()
 })
 
-it('installs CloudHost on the built-in server without registering a second host', async () => {
+it('installs Hypervisor on the built-in server without registering a second host', async () => {
   const settings = createHostSettings()
   const host = settings.hosts[0]!
   host.online = false
   host.canInstall = true
-  settings.prepareHost.mockResolvedValueOnce({})
   const page = mountHosts(settings)
   async function click(label: string) {
     await page.findAll('button').findLast(button => button.text() === label)!.trigger('click')
@@ -201,7 +202,7 @@ it('installs CloudHost on the built-in server without registering a second host'
   }
   await page.get('[aria-haspopup=dialog]').trigger('click')
   const row = page.get('[role=dialog] .set-row')
-  expect(row.get('.set-label > span').text()).toBe('CloudHost')
+  expect(row.get('.set-label > span').text()).toBe('Hypervisor')
   expect(row.get('.set-desc').text()).toContain('root SSH')
   await click('Install')
   expect(page.findAll('.set-row').map(field => field.get('.set-label > span').text())).toEqual(['Host address', 'SSH port'])
@@ -213,7 +214,8 @@ it('installs CloudHost on the built-in server without registering a second host'
   await click('Install')
   expect(settings.prepareHost).toHaveBeenCalledWith(expect.objectContaining({
     localRevision: 'rev1', engineId: 'gvisor', password: '', confirmedFingerprintSha256: 'SHA256:sample'
-  }))
+  }), 'Atlas')
+  expect(page.text()).toContain('Installing Hypervisor…')
   expect(settings.addHost).not.toHaveBeenCalled()
   expect(page.find('[role=dialog]').exists()).toBe(false)
   page.unmount()
@@ -265,5 +267,23 @@ it.each([true, false])('requires a fresh SSH check and the exact host name befor
   }))
   expect(settings.prepareHost).not.toHaveBeenCalled()
   expect(page.find('[role=dialog]').exists()).toBe(false)
+  page.unmount()
+})
+
+it.each([true, false])('renames a host without changing offline resources (local %s)', async (local) => {
+  const settings = createHostSettings()
+  const host = settings.hosts[0]!
+  host.thisServer = local
+  host.id = local ? 'local' : 'edge'
+  host.online = false
+  const page = mountHosts(settings)
+  await page.get('[aria-haspopup=dialog]').trigger('click')
+  await page.get('input').setValue('  Runner  ')
+  await page.findAll('button').find(item => item.text() === 'Save changes')!.trigger('click')
+  expect(settings.updateHost).toHaveBeenCalledWith(expect.objectContaining({
+    hostId: host.id, revision: host.revision, name: 'Runner', enable: false
+  }))
+  expect(settings.updateHost.mock.calls[0]![0].limits).toBeUndefined()
+  expect(host.name).toBe('Atlas')
   page.unmount()
 })

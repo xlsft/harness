@@ -122,21 +122,12 @@ const methods = {
       credentials.value.password = ''
       request.username = request.username.trim()
       request.requestId = crypto.randomUUID()
-      const { preparedHost } = await cloud.prepareHost(request).finally(() => {
+      try {
+        await cloud.prepareHost(request, registrationRequest.name)
+      } finally {
         request.password = ''
-      })
-      if (request.localRevision !== undefined) {
-        if (preparedHost) state.value.error = tt('Unavailable')
-        else methods.finish()
-        return
       }
-      if (!preparedHost?.hardware || !preparedHost.defaultLimits || !preparedHost.registrationId || preparedHost.engineId !== request.engineId) {
-        state.value.error = tt('Unavailable')
-        return
-      }
-      registrationRequest.registrationId = preparedHost.registrationId
-      registrationRequest.limits = clone(ResourcesSchema, preparedHost.defaultLimits)
-      state.value.prepared = preparedHost
+      methods.finish()
     } catch (cause) {
       if (target) {
         state.value.confirming = undefined
@@ -152,12 +143,22 @@ const methods = {
       state.value.pending = undefined
     }
   },
+  review(name: string, prepared: PreparedHost) {
+    if (busy.value || !prepared.defaultLimits) return
+    credentials.value = create(PrepareHostRequestSchema)
+    state.value = { prepared }
+    registration.value = create(AddHostRequestSchema, {
+      requestId: crypto.randomUUID(), name, registrationId: prepared.registrationId,
+      limits: clone(ResourcesSchema, prepared.defaultLimits)
+    })
+  },
   edit(host: Host) {
     if (!host.limits) return
     state.value = {}
     draft.value = create(UpdateHostRequestSchema, {
       requestId: crypto.randomUUID(),
       hostId: host.id,
+      name: host.name,
       enable: host.enabled,
       revision: host.revision,
       limits: clone(ResourcesSchema, host.limits)
@@ -176,7 +177,7 @@ const methods = {
   },
   async save() {
     const request = draft.value
-    if (busy.value || !request?.limits || !selected.value?.online || selected.value.revision !== request.revision) return
+    if (busy.value || !request?.limits || !canSave.value || !selected.value) return
     state.value.error = undefined
     state.value.pending = true
     try {
@@ -197,7 +198,13 @@ const methods = {
         })
         state.value.review = undefined
       } else {
-        await cloud.updateHost(clone(UpdateHostRequestSchema, request))
+        const update = clone(UpdateHostRequestSchema, request)
+        update.name = renamed.value ? request.name?.trim() : undefined
+        if (!selected.value.online) {
+          update.limits = undefined
+          update.enable = false
+        }
+        await cloud.updateHost(update)
       }
       draft.value = undefined
     } catch (cause) {
@@ -212,9 +219,11 @@ const removing = computed<Host | undefined>(() => cloud.hosts.find(host => host.
 const canConfirm = computed<boolean>(() => !!removing.value?.canRemove && removing.value.revision === removal.value?.revision
   && removing.value.name === removal.value.confirmedName && !!credentials.value.password)
 const dialogTitle = computed<string>(() => {
-  if (removal.value) return tt('Uninstall CloudHost')
-  return installing.value ? tt('Install CloudHost') : tt('Add host')
+  if (removal.value) return tt('Uninstall Hypervisor')
+  return installing.value ? tt('Install Hypervisor') : tt('Add host')
 })
+const setups = computed(() => cloud.operations.filter(item => !item.instanceId))
+const localSetup = computed(() => setups.value.some(item => item.local && !item.error))
 const installing = computed<boolean>(() => credentials.value.localRevision !== undefined)
 const busy = computed<boolean>(() => !!(state.value.pending || cloud.busy))
 const engines = computed(() => cloud.catalog?.engines.filter(engine => engine.available)
@@ -228,8 +237,14 @@ const action = computed<string>(() => {
   return tt('Check host')
 })
 const selected = computed<Host | undefined>(() => cloud.hosts.find(host => host.id === draft.value?.hostId))
+const renamed = computed(() => draft.value?.name?.trim() !== selected.value?.name)
+const canSave = computed(() => !!selected.value && !!draft.value?.name?.trim()
+  && selected.value.revision === draft.value.revision
+  && (selected.value.online || renamed.value)
+  && !(renamed.value && selected.value.enabled && !draft.value.enable))
 const editError = computed<string | undefined>(() => {
   if (selected.value?.revision !== draft.value?.revision) return tt('Settings changed. Reload and try again.')
+  if (renamed.value && selected.value?.enabled && !draft.value?.enable) return tt('Save the new name before disabling this host.')
   return state.value.error
 })
 
@@ -241,7 +256,7 @@ watch(() => registration.value?.limits, () => {
   if (registration.value) registration.value.requestId = crypto.randomUUID()
 }, { deep: true })
 
-watch(() => [draft.value?.enable, draft.value?.limits], () => {
+watch(() => [draft.value?.name, draft.value?.enable, draft.value?.limits], () => {
   if (draft.value) draft.value.requestId = crypto.randomUUID()
 }, { deep: true })
 </script>
@@ -265,6 +280,29 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
       </UiButton>
     </template>
     <div class="flex flex-col gap-2">
+      <UiSettingsRow
+        v-for="item in setups"
+        :key="item.id"
+        :label="item.name"
+        :description="item.error || (item.prepared ? item.prepared.address : tt('Installing Hypervisor…'))"
+        :role="item.error ? 'alert' : 'status'"
+      >
+        <UiButton
+          v-if="item.prepared"
+          size="md"
+          :disabled="busy"
+          @click="methods.review(item.name, item.prepared)"
+        >
+          {{ tt('Review limits') }}
+        </UiButton>
+        <UiButton
+          v-else-if="item.error"
+          size="md"
+          @click="cloud.dismiss(item.id)"
+        >
+          {{ tt('Dismiss') }}
+        </UiButton>
+      </UiSettingsRow>
       <button
         v-for="host in cloud.hosts"
         :key="host.id"
@@ -282,7 +320,7 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
           <span class="truncate text-sm font-medium text-strong">{{ host.name }}</span>
           <span class="set-desc truncate">
             {{ host.thisServer ? tt('This server') : host.address }} · {{ cloud.engineName(host.engineId) }}
-            <span v-if="!host.online"> · {{ tt('Offline') }}</span>
+            <span v-if="!host.online && !(host.thisServer && localSetup)"> · {{ tt('Offline') }}</span>
             <span v-if="!host.enabled"> · {{ tt('Disabled') }}</span>
           </span>
           <span
@@ -311,9 +349,9 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
   <SettingsCloudConfirm
     v-if="state.confirming && removal && removing"
     v-model="removal.confirmedName"
-    :title="tt('Uninstall CloudHost')"
+    :title="tt('Uninstall Hypervisor')"
     :name="removing.name"
-    :warning="removing.thisServer ? tt('This removes the CloudHost service and its credentials. Harness will keep running on this server.') : tt('This removes the CloudHost service, its credentials and this host from Harness.')"
+    :warning="removing.thisServer ? tt('This removes the Hypervisor service and its credentials. Harness will keep running on this server.') : tt('This removes the Hypervisor service, its credentials and this host from Harness.')"
     :action="tt('Uninstall')"
     :busy="busy"
     :disabled="!canConfirm"
@@ -490,13 +528,13 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
       </div>
       <UiSettingsRow
         v-if="selected.thisServer && !selected.online && selected.canInstall"
-        :label="tt('CloudHost')"
-        :description="tt('Install CloudHost to run cloud machines on this server. Requires root SSH access to Debian or Ubuntu on AMD64.')"
+        :label="tt('Hypervisor')"
+        :description="tt('Install Hypervisor to run cloud machines on this server. Requires root SSH access to Debian or Ubuntu on AMD64.')"
         variant="wide"
       >
         <UiButton
           size="md"
-          :disabled="busy"
+          :disabled="busy || localSetup"
           @click="methods.add(selected)"
         >
           {{ tt('Install') }}
@@ -508,6 +546,20 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
       >
         {{ tt('Offline') }}
       </p>
+      <UiSettingsRow
+        :for="`${formId}-edit-name`"
+        :label="tt('Host name')"
+        :description="tt('This name appears in the host list.')"
+      >
+        <UiInput
+          :id="`${formId}-edit-name`"
+          v-model="draft.name"
+          :disabled="busy"
+          :maxlength="128"
+          class="w-full shrink-0 sm:w-48"
+          size="regular"
+        />
+      </UiSettingsRow>
       <UiSettingsToggle
         v-if="selected.online"
         v-model="draft.enable"
@@ -525,7 +577,7 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
       />
       <UiSettingsRow
         v-if="!selected.canInstall && (selected.online || selected.hardware?.vcpu)"
-        :label="tt('Uninstall CloudHost')"
+        :label="tt('Uninstall Hypervisor')"
         :description="selected.canRemove ? tt('Remove the service and its credentials from this host.') : tt('Move or delete all machines and wait for active operations to finish first.')"
         variant="wide"
       >
@@ -548,9 +600,8 @@ watch(() => [draft.value?.enable, draft.value?.limits], () => {
         {{ tt('Cancel') }}
       </UiButton>
       <UiButton
-        v-if="selected.online && selected.hardware"
+        :disabled="busy || !canSave"
         size="md"
-        :disabled="busy || selected.revision !== draft.revision"
         variant="primary"
         @click="methods.save"
       >
