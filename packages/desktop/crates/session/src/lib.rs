@@ -6,6 +6,7 @@ mod metadata;
 mod tools;
 
 use activity::Activity;
+pub use activity::subagent_running;
 pub use catalog::Catalog;
 
 use harness_wire::harness::agent::v1::{

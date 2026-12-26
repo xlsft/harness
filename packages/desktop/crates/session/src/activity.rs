@@ -2,6 +2,14 @@ use std::collections::HashSet;
 
 use harness_wire::harness::agent::v1::{SubagentState, session_event::Event};
 
+/// Count queued agents as active, including older reports with no explicit state.
+pub fn subagent_running(state: SubagentState) -> bool {
+    matches!(
+        state,
+        SubagentState::Unspecified | SubagentState::Queued | SubagentState::Running
+    )
+}
+
 /// Background work can outlive its parent turn, including after an interrupt.
 #[derive(Default)]
 pub(super) struct Activity {
@@ -24,10 +32,7 @@ impl Activity {
             }
             Event::SubagentUpdated(update) => {
                 let Some(agent) = &update.agent else { return };
-                if matches!(
-                    agent.state(),
-                    SubagentState::Queued | SubagentState::Running
-                ) {
+                if subagent_running(agent.state()) {
                     self.agents.insert(agent.id.clone());
                 } else {
                     self.agents.remove(&agent.id);
@@ -35,5 +40,21 @@ impl Activity {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn queued_agents_include_legacy_updates_without_a_state() {
+        assert!(subagent_running(SubagentState::Unspecified));
+        assert!(subagent_running(SubagentState::Queued));
+        assert!(subagent_running(SubagentState::Running));
+        assert!(!subagent_running(SubagentState::Finished));
+        assert!(!subagent_running(SubagentState::Failed));
+        assert!(!subagent_running(SubagentState::Stopped));
+        assert!(!subagent_running(SubagentState::Interrupted));
     }
 }
