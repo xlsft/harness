@@ -210,7 +210,7 @@ impl Transcript {
     }
 
     fn render_row(&self, index: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let theme = Theme::dark();
+        let theme = Theme::from_appearance(window.appearance());
         let Some(current) = self
             .session
             .as_ref()
@@ -258,8 +258,8 @@ impl Transcript {
 }
 
 impl Render for Transcript {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::dark();
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::from_appearance(window.appearance());
         let view = column()
             .flex_1()
             .min_h_0()
