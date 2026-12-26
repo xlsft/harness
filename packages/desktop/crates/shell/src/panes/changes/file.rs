@@ -311,7 +311,14 @@ impl Changes {
         };
         let limit = LINES_STEP + review.map_or(0, |review| review.extra);
         let hidden = diff.line_count().saturating_sub(limit);
-        view = view.child(diff.body_prefix(("change-body", index), self.mode, theme, cx, limit));
+        view = view.child(diff.annotated_prefix(
+            ("change-body", index),
+            self.mode,
+            theme,
+            cx,
+            limit,
+            self.annotations(file, &diff, theme, cx),
+        ));
         if hidden != 0 {
             let path = file.path.clone();
             view = view.child(

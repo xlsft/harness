@@ -1,10 +1,12 @@
 //! Session-owned disk changes, with a comparison base local to each open pane.
 
+mod comments;
 mod comparison;
 mod file;
 mod history;
 #[cfg(test)]
 mod tests;
+mod threads;
 
 use std::{cell::Cell, collections::HashMap, rc::Rc, time::Duration};
 
@@ -36,6 +38,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             diff: Resource::default(),
             version: None,
             history: history::History::default(),
+            comments: comments::Comments::default(),
             patches: HashMap::new(),
             review: HashMap::new(),
             list: ListState::new(0, ListAlignment::Top, px(120.)),
@@ -60,6 +63,7 @@ struct Changes {
     diff: Resource<GetSessionDiffResponse>,
     version: Option<String>,
     history: history::History,
+    comments: comments::Comments,
     patches: HashMap<String, Resource<GetSessionFileDiffResponse>>,
     review: HashMap<String, Review>,
     list: ListState,
@@ -243,6 +247,7 @@ impl Render for Changes {
         let theme = Theme::from_appearance(window.appearance());
         let mut view = pane::frame(theme);
         self.project_history(cx);
+        self.sync_comments();
         view = view.child(self.toolbar(theme, cx));
         if let Some(error) = self
             .diff
