@@ -706,6 +706,7 @@
   "session.history.archiveConfirm": "Отправить сессию и дочерние сессии в архив?",
   "session.history.archiveWarning": "Активные сессии будут остановлены.",
   "session.history.collapseChildren": "Скрыть дочерние сессии",
+  "session.history.detach": "Переместить на верхний уровень",
   "session.history.empty": "Сессий пока нет",
   "session.history.expandChildren": "Показать дочерние сессии",
   "session.history.failureBadge": "ошибка",

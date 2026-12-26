@@ -88,6 +88,8 @@ impl Shell {
             ),
         };
         let id = SharedString::from(info.id.clone());
+        let read = id.clone();
+        let unread = info.unread;
         let pin = id.clone();
         let rename = id.clone();
         let pinned = info.pinned;
@@ -105,7 +107,7 @@ impl Shell {
         } else {
             actions
         };
-        actions
+        let actions = actions
             .item(
                 pin_action(pinned)
                     .debug_id("session-pin")
@@ -114,24 +116,62 @@ impl Shell {
                     })),
             )
             .item(
+                menu_item(if unread {
+                    tt("inbox.action.markRead")
+                } else {
+                    tt("inbox.action.markUnread")
+                })
+                .debug_id("session-toggle-unread")
+                .icon("dot")
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.update_session(
+                        UpdateSessionRequest {
+                            session_id: read.to_string(),
+                            unread: Some(!unread),
+                            ..Default::default()
+                        },
+                        cx,
+                    );
+                })),
+            )
+            .item(
                 menu_item(tt("common.action.rename"))
                     .debug_id("session-rename-action")
                     .icon("edit")
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.rename(&rename, location, window, cx)
                     })),
-            )
-            .separator()
-            .item(
-                menu_item(tt("session.history.archive"))
-                    .debug_id("session-archive")
-                    .icon("archive")
-                    .description(tt("session.history.archiveWarning"))
-                    .confirm(tt("session.history.archiveConfirm"))
+            );
+        let actions = if info.parent_session_id.is_empty() {
+            actions
+        } else {
+            let child = id.clone();
+            actions.separator().item(
+                menu_item(tt("session.history.detach"))
+                    .icon("arrow-up-right")
+                    .debug_id("session-detach")
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.archive_session(&id, cx);
+                        this.update_session(
+                            UpdateSessionRequest {
+                                session_id: child.to_string(),
+                                detach_from_parent: Some(true),
+                                ..Default::default()
+                            },
+                            cx,
+                        );
                     })),
             )
+        };
+        actions.separator().item(
+            menu_item(tt("session.history.archive"))
+                .debug_id("session-archive")
+                .icon("archive")
+                .description(tt("session.history.archiveWarning"))
+                .confirm(tt("session.history.archiveConfirm"))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.archive_session(&id, cx);
+                })),
+        )
     }
 
     fn pin_session(&mut self, id: &str, pinned: bool, cx: &mut Context<Self>) {

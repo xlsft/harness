@@ -706,6 +706,7 @@
   "session.history.archiveConfirm": "Archive session and sub-sessions?",
   "session.history.archiveWarning": "Running sessions will stop.",
   "session.history.collapseChildren": "Hide sub-sessions",
+  "session.history.detach": "Detach to top level",
   "session.history.empty": "No sessions yet",
   "session.history.expandChildren": "Show sub-sessions",
   "session.history.failureBadge": "fail",

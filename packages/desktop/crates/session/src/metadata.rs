@@ -260,4 +260,33 @@ mod tests {
         assert_eq!(session.events().len(), 2);
         assert_eq!(session.subscribe().after_seq, 2);
     }
+
+    #[test]
+    fn marking_read_and_detaching_are_independent_metadata_changes() {
+        let mut session = Session::new("s");
+        session.replace_info(SessionInfo {
+            unread: true,
+            pinned: true,
+            parent_session_id: "parent".into(),
+            ..info()
+        });
+        let mark = UpdateSessionRequest {
+            session_id: "s".into(),
+            unread: Some(false),
+            ..Default::default()
+        };
+        assert!(session.apply_update(&mark, &info()));
+        let current = session.info().unwrap();
+        assert!(!current.unread);
+        assert_eq!(current.parent_session_id, "parent");
+        let detach = UpdateSessionRequest {
+            session_id: "s".into(),
+            detach_from_parent: Some(true),
+            ..Default::default()
+        };
+        assert!(session.apply_update(&detach, &info()));
+        let current = session.info().unwrap();
+        assert!(current.parent_session_id.is_empty());
+        assert!(current.pinned);
+    }
 }
