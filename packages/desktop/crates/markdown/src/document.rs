@@ -15,25 +15,70 @@ pub(super) enum Kind {
     Code(String),
 }
 
+// Documents can outlive an appearance change. Keep semantics until GPUI shapes a block.
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+enum Tone {
+    #[default]
+    Inherit,
+    Strong,
+    Quote,
+    Link,
+    Code,
+}
+
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Style {
+    tone: Tone,
+    bold: bool,
+    italic: bool,
+    strike: bool,
+}
+
+impl Style {
+    pub(super) fn resolve(self, theme: Theme) -> HighlightStyle {
+        HighlightStyle {
+            color: match self.tone {
+                Tone::Inherit => None,
+                Tone::Code | Tone::Strong => Some(theme.strong.into()),
+                Tone::Quote => Some(theme.muted.into()),
+                Tone::Link => Some(theme.accent_hover.into()),
+            },
+            background_color: (self.tone == Tone::Code).then(|| theme.hover.into()),
+            font_weight: self.bold.then_some(FontWeight::BOLD),
+            font_style: self.italic.then_some(FontStyle::Italic),
+            strikethrough: self.strike.then_some(StrikethroughStyle {
+                thickness: px(1.),
+                color: None,
+            }),
+            ..Default::default()
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Document {
     pub kind: Kind,
     pub inline: Vec<usize>,
     pub text: String,
-    pub highlights: Vec<(Range<usize>, HighlightStyle)>,
+    pub highlights: Vec<(Range<usize>, Style)>,
     line_breaks: usize,
 }
 
 impl Document {
     pub fn styled(self) -> StyledText {
-        StyledText::new(self.text).with_highlights(self.highlights)
+        let theme = Theme::current();
+        StyledText::new(self.text).with_highlights(
+            self.highlights
+                .into_iter()
+                .map(|(range, style)| (range, style.resolve(theme))),
+        )
     }
 
     fn separate(&mut self, lines: usize) {
         self.line_breaks = self.line_breaks.max(lines);
     }
 
-    fn push(&mut self, text: &str, style: HighlightStyle) {
+    fn push(&mut self, text: &str, style: Style) {
         if text.is_empty() {
             return;
         }
@@ -51,7 +96,7 @@ impl Document {
         self.line_breaks = 0;
         let start = self.text.len();
         self.text.push_str(text);
-        if style == HighlightStyle::default() {
+        if style == Style::default() {
             return;
         }
         if let Some((range, previous)) = self.highlights.last_mut()
@@ -62,16 +107,6 @@ impl Document {
             return;
         }
         self.highlights.push((start..self.text.len(), style));
-    }
-}
-
-fn code(style: HighlightStyle) -> HighlightStyle {
-    let theme = Theme::current();
-
-    HighlightStyle {
-        color: Some(theme.strong.into()),
-        background_color: Some(theme.hover.into()),
-        ..style
     }
 }
 
@@ -88,10 +123,8 @@ pub(super) fn split(source: &str) -> Vec<Document> {
 }
 
 pub(super) fn parse(source: &str, mut on_block: impl FnMut(&mut Document)) -> Document {
-    let theme = Theme::current();
-
     let mut document = Document::default();
-    let mut style = HighlightStyle::default();
+    let mut style = Style::default();
     let mut parents = Vec::new();
     let mut lists = Vec::new();
     let mut first_cell = true;
@@ -110,18 +143,13 @@ pub(super) fn parse(source: &str, mut on_block: impl FnMut(&mut Document)) -> Do
                 }
                 match tag {
                     Tag::Heading { .. } | Tag::Strong | Tag::TableHead => {
-                        style.font_weight = Some(FontWeight::BOLD);
-                        style.color = Some(theme.strong.into());
+                        style.bold = true;
+                        style.tone = Tone::Strong;
                     }
-                    Tag::Emphasis => style.font_style = Some(FontStyle::Italic),
-                    Tag::Strikethrough => {
-                        style.strikethrough = Some(StrikethroughStyle {
-                            thickness: px(1.),
-                            color: None,
-                        });
-                    }
+                    Tag::Emphasis => style.italic = true,
+                    Tag::Strikethrough => style.strike = true,
                     Tag::BlockQuote(_) => {
-                        style.color = Some(theme.muted.into());
+                        style.tone = Tone::Quote;
                         document.push("│ ", style);
                     }
                     Tag::CodeBlock(kind) => {
@@ -130,10 +158,10 @@ pub(super) fn parse(source: &str, mut on_block: impl FnMut(&mut Document)) -> Do
                             CodeBlockKind::Fenced(info) => info.into_string(),
                             CodeBlockKind::Indented => String::new(),
                         });
-                        style = code(style);
+                        style.tone = Tone::Code;
                     }
                     Tag::Link { .. } | Tag::Image { .. } => {
-                        style.color = Some(theme.accent_hover.into());
+                        style.tone = Tone::Link;
                     }
                     Tag::List(start) => lists.push(start),
                     Tag::Item => {
@@ -189,7 +217,13 @@ pub(super) fn parse(source: &str, mut on_block: impl FnMut(&mut Document)) -> Do
             | Event::DisplayMath(text)
             | Event::FootnoteReference(text) => document.push(&text, style),
             Event::Code(text) => {
-                document.push(&text, code(style));
+                document.push(
+                    &text,
+                    Style {
+                        tone: Tone::Code,
+                        ..style
+                    },
+                );
                 if let Some((range, _)) = document.highlights.last() {
                     document.inline.push(range.start);
                 }

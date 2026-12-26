@@ -59,6 +59,7 @@ pub(super) fn inline_runs(
     base: TextStyle,
     family: &'static str,
 ) -> (String, Vec<TextRun>, Vec<usize>) {
+    let theme = Theme::current();
     let mut padding = Vec::new();
     let mut text = String::with_capacity(part.text.len());
     let mut runs = Vec::new();
@@ -68,7 +69,7 @@ pub(super) fn inline_runs(
             text.push_str(&part.text[start..range.start]);
             runs.push(base.to_run(range.start - start));
         }
-        let mut style = base.clone().highlight(highlight);
+        let mut style = base.clone().highlight(highlight.resolve(theme));
         let before = text.len();
         if part.inline.binary_search(&range.start).is_ok() {
             style.font_family = family.into();

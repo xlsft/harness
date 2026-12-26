@@ -21,6 +21,7 @@ fn nested_emphasis_and_code_use_ordered_utf8_ranges() {
                 .find(|(range, _)| &doc.text[range.clone()] == word)
                 .unwrap()
                 .1
+                .resolve(theme)
         };
         assert_eq!(style("二").font_weight, Some(FontWeight::BOLD));
         assert_eq!(style("二").font_style, Some(FontStyle::Italic));
@@ -108,4 +109,29 @@ fn only_inline_code_uses_fixed_width_runs_and_padding_is_visual() {
         offset += run.len;
     }
     assert_eq!(offset, text.len());
+}
+
+#[test]
+fn already_parsed_blocks_follow_palette_changes_when_shaped() {
+    Theme::set_mode("dark");
+    let mut blocks = document::split("> **Title** [label](https://example.org) `code`");
+    let part = blocks.pop().unwrap();
+    Theme::set_mode("light");
+    let theme = Theme::current();
+    let (text, runs, _) = super::block::inline_runs(part, gpui::TextStyle::default(), "Mono");
+    let mut start = 0;
+    let mut checked = 0;
+    for run in runs {
+        let fragment = &text[start..start + run.len];
+        start += run.len;
+        match fragment.trim() {
+            "│" => assert_eq!(run.color, theme.muted.into()),
+            "Title" => assert_eq!(run.color, theme.strong.into()),
+            "label" => assert_eq!(run.color, theme.accent_hover.into()),
+            "code" => assert_eq!(run.background_color, Some(theme.hover.into())),
+            _ => continue,
+        }
+        checked += 1;
+    }
+    assert_eq!(checked, 4);
 }
