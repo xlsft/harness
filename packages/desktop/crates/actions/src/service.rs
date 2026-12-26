@@ -85,6 +85,11 @@ macro_rules! feature_queries {
     ($define:ident) => {
         $define! {
             agent::agent_service {
+                get_chat_gpt_subscription GET_CHAT_GPT_SUBSCRIPTION GetChatGptSubscription GetChatGptSubscriptionRequest GetChatGptSubscriptionResponse;
+                disconnect_chat_gpt DISCONNECT_CHAT_GPT DisconnectChatGpt DisconnectChatGptRequest DisconnectChatGptResponse;
+                disconnect_subscription DISCONNECT_SUBSCRIPTION DisconnectSubscription DisconnectSubscriptionRequest DisconnectSubscriptionResponse;
+                uninstall_acp_agent UNINSTALL_ACP_AGENT UninstallAcpAgent UninstallAcpAgentRequest UninstallAcpAgentResponse;
+                authenticate_acp_agent AUTHENTICATE_ACP_AGENT AuthenticateAcpAgent AuthenticateAcpAgentRequest AuthenticateAcpAgentResponse;
                 create_project_run CREATE_PROJECT_RUN CreateProjectRun CreateProjectRunRequest CreateProjectRunResponse;
                 delete_project_run DELETE_PROJECT_RUN DeleteProjectRun DeleteProjectRunRequest DeleteProjectRunResponse;
                 send_user_message SEND_USER_MESSAGE SendUserMessage SendUserMessageRequest SendUserMessageResponse;

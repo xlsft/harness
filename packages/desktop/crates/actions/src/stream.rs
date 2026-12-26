@@ -51,6 +51,10 @@ macro_rules! streams {
 }
 
 streams! {
+    update_acp_agent UpdateAcpAgent UpdateAcpAgentRequest UpdateAcpAgentResponse;
+    install_acp_agent InstallAcpAgent InstallAcpAgentRequest InstallAcpAgentResponse;
+    connect_subscription ConnectSubscription ConnectSubscriptionRequest ConnectSubscriptionResponse;
+    connect_chat_gpt ConnectChatGpt ConnectChatGptRequest ConnectChatGptResponse;
     watch_simulator WatchSimulator WatchSimulatorRequest WatchSimulatorResponse;
     install_browser InstallBrowser InstallBrowserRequest InstallBrowserResponse;
     synthesize_speech SynthesizeSpeech SynthesizeSpeechRequest SynthesizeSpeechResponse;

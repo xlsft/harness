@@ -19,6 +19,10 @@ impl Connection {
                 | StreamQuery::SynthesizeSpeech(_)
                 | StreamQuery::DownloadSpeechModel(_)
                 | StreamQuery::WatchInbox(_)
+                | StreamQuery::ConnectChatGpt(_)
+                | StreamQuery::ConnectSubscription(_)
+                | StreamQuery::InstallAcpAgent(_)
+                | StreamQuery::UpdateAcpAgent(_)
                 | StreamQuery::PullOllamaModel(_) => true,
             };
         macro_rules! start {
@@ -36,6 +40,10 @@ impl Connection {
             StreamQuery::SynthesizeSpeech(call) => start!(call, SYNTHESIZE_SPEECH),
             StreamQuery::InstallBrowser(call) => start!(call, INSTALL_BROWSER),
             StreamQuery::WatchSimulator(call) => start!(call, WATCH_SIMULATOR),
+            StreamQuery::ConnectChatGpt(call) => start!(call, CONNECT_CHAT_GPT),
+            StreamQuery::ConnectSubscription(call) => start!(call, CONNECT_SUBSCRIPTION),
+            StreamQuery::InstallAcpAgent(call) => start!(call, INSTALL_ACP_AGENT),
+            StreamQuery::UpdateAcpAgent(call) => start!(call, UPDATE_ACP_AGENT),
             StreamQuery::AskSideChat(call) => start!(call, ASK_SIDE_CHAT),
             StreamQuery::DownloadSpeechModel(call) => start!(call, DOWNLOAD_SPEECH_MODEL),
             StreamQuery::WatchInbox(call) => start!(call, WATCH_INBOX),
