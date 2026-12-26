@@ -1,4 +1,4 @@
-use gpui::{Context, Div, div, prelude::*, px};
+use gpui::{Context, Div, Window, div, prelude::*, px};
 use harness_links::browser_address;
 use harness_locales::{format_tt, tt};
 use harness_ui::{
@@ -18,6 +18,7 @@ impl Gallery {
         &self,
         request: &GetArtifactRequest,
         theme: Theme,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
         let frame = pane::frame(theme);
@@ -118,6 +119,29 @@ impl Gallery {
                 format_tt("by {0}", &[&item.owner_name]),
                 theme,
             ));
+        }
+        if self.image.loading() {
+            return frame.child(body.child(pane::loading(theme)));
+        }
+        if let Some(message) = self.image.error() {
+            return frame.child(body.child(pane::retry(
+                message.to_owned(),
+                theme,
+                cx.listener(|this, _, _, cx| this.load_image(cx)),
+            )));
+        }
+        if let Some(bytes) = self.image.data()
+            && let Some(file) =
+                selected(details, request.version).and_then(|version| version.r#ref.as_ref())
+        {
+            return frame.child(body.child(harness_ui::Previews::default().render(
+                0,
+                &file.media_type,
+                bytes,
+                theme,
+                window,
+                cx,
+            )));
         }
         if !details.text.is_empty() {
             if item.kind() == ArtifactKind::Markdown {

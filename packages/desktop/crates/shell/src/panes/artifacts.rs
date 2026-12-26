@@ -2,6 +2,7 @@
 
 mod catalog;
 mod download;
+mod images;
 mod viewer;
 
 use gpui::{AnyView, App, Context, Entity, Render, Subscription, Window, prelude::*};
@@ -23,6 +24,10 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
         let global = ctx.session_id.is_empty();
         let search = cx.new(|cx| TextInput::single_line(tt("Search artifacts"), window, cx));
         let submit = cx.subscribe(&search, |this, _, _: &Submit, cx| this.search(cx));
+        cx.on_release_in(window, |this, window, cx| {
+            this.thumbnails.clear(Some(window), cx)
+        })
+        .detach();
         let mut gallery = Gallery {
             request: ListArtifactsRequest {
                 filter: if global { Filter::All } else { Filter::Mine } as i32,
@@ -41,6 +46,8 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             save: Resource::default(),
             browser: Resource::default(),
             download: Resource::default(),
+            image: Resource::default(),
+            thumbnails: images::Thumbnails::default(),
         };
         gallery.load(cx);
         gallery
@@ -70,6 +77,8 @@ struct Gallery {
     save: Resource<()>,
     browser: Resource<String>,
     download: Resource<bool>,
+    image: Resource<Vec<u8>>,
+    thumbnails: images::Thumbnails,
 }
 
 impl Gallery {
@@ -80,9 +89,13 @@ impl Gallery {
     fn load(&mut self, cx: &mut Context<Self>) {
         let service = self.ctx.service.clone();
         let request = self.request.clone();
-        self.catalog.load(cx, |this| &mut this.catalog, async move {
-            service.list_artifacts(request).await
-        });
+        self.thumbnails.clear(None, cx);
+        self.catalog.load_then(
+            cx,
+            |this| &mut this.catalog,
+            async move { service.list_artifacts(request).await },
+            Self::load_thumbnails,
+        );
     }
 
     fn search(&mut self, cx: &mut Context<Self>) {
@@ -101,22 +114,28 @@ impl Gallery {
         self.download.clear();
         self.save.clear();
         self.details.clear();
+        self.image.clear();
         cx.notify();
         let Some(request) = self.selection.clone() else {
             return;
         };
         let service = self.ctx.service.clone();
-        self.details.load(cx, |this| &mut this.details, async move {
-            let result = service.get_artifact(request.clone()).await?;
-            if result
-                .artifact
-                .as_ref()
-                .is_none_or(|item| item.id != request.id)
-            {
-                return Err(tt("Could not open this artifact.").to_owned());
-            }
-            Ok(result)
-        });
+        self.details.load_then(
+            cx,
+            |this| &mut this.details,
+            async move {
+                let result = service.get_artifact(request.clone()).await?;
+                if result
+                    .artifact
+                    .as_ref()
+                    .is_none_or(|item| item.id != request.id)
+                {
+                    return Err(tt("Could not open this artifact.").to_owned());
+                }
+                Ok(result)
+            },
+            Self::load_image,
+        );
     }
 }
 
@@ -124,7 +143,7 @@ impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::from_appearance(window.appearance());
         match self.selection.as_ref() {
-            Some(request) => self.viewer(request, theme, cx),
+            Some(request) => self.viewer(request, theme, window, cx),
             None => self.gallery(theme, cx),
         }
     }

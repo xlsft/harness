@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use gpui::{Context, Div, Rgba, SharedString, div, prelude::*, px};
+use gpui::{Context, Div, ObjectFit, Rgba, SharedString, div, img, prelude::*, px};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Theme, button, column, icon, icon_button, list_action, pane, row, tooltip};
 use harness_wire::harness::library::v1::{
@@ -97,7 +97,14 @@ impl Gallery {
                         .border_color(theme.line)
                 })
                 .when(!grid, |view| view.size(px(32.)).flex_none())
-                .child(icon(glyph, if grid { 34. } else { 16. }, color));
+                .overflow_hidden()
+                .child(match self.thumbnails.get(&item.id) {
+                    Some(image) => img(image)
+                        .size_full()
+                        .object_fit(ObjectFit::Cover)
+                        .into_any_element(),
+                    None => icon(glyph, if grid { 34. } else { 16. }, color).into_any_element(),
+                });
             let detail = if grid {
                 format!("{label} · {}", updated(item))
             } else if global && let Some(size) = file_label(item.current.as_ref(), false) {
