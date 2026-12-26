@@ -1,12 +1,11 @@
-use chrono::{DateTime, Utc};
 use gpui::{Context, Div, ObjectFit, Rgba, SharedString, div, img, prelude::*, px};
-use harness_locales::{format_tt, tt};
+use harness_locales::tt;
 use harness_ui::{Theme, button, column, icon, icon_button, list_action, pane, row, tooltip};
 use harness_wire::harness::library::v1::{
     Artifact, ArtifactKind, ArtifactVisibility, GetArtifactRequest, list_artifacts_request::Filter,
 };
 
-use super::{Gallery, file_label};
+use super::{super::time::time_ago, Gallery, file_label};
 
 pub(crate) fn appearance(kind: ArtifactKind) -> (&'static str, &'static str, Rgba) {
     let theme = Theme::current();
@@ -21,19 +20,6 @@ pub(crate) fn appearance(kind: ArtifactKind) -> (&'static str, &'static str, Rgb
             (tt("artifacts.kind.file"), "file", theme.muted)
         }
     }
-}
-
-pub(super) fn time_ago(timestamp: &str) -> String {
-    DateTime::parse_from_rfc3339(timestamp)
-        .map(|time| match (Utc::now() - time.to_utc()).num_seconds() {
-            ..60 => tt("common.time.justNow").to_owned(),
-            seconds @ 60..3600 => format_tt("common.time.minutesAgo", &[&(seconds / 60)]),
-            seconds @ 3600..86400 => format_tt("common.time.hoursAgo", &[&(seconds / 3600)]),
-            86400..172800 => tt("common.time.yesterday").to_owned(),
-            seconds @ 172800..2592000 => format_tt("common.time.daysAgo", &[&(seconds / 86400)]),
-            _ => time.date_naive().to_string(),
-        })
-        .unwrap_or_default()
 }
 
 pub(super) fn author(item: &Artifact) -> Option<&str> {

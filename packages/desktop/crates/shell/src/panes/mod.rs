@@ -23,6 +23,7 @@ mod simulator;
 mod speech;
 mod tasks;
 mod terminal;
+mod time;
 mod tools;
 
 use super::Shell;

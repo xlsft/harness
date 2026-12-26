@@ -8,12 +8,8 @@ use harness_wire::harness::library::v1::{
 };
 
 use super::{
-    Gallery,
-    actions::share_link,
-    artifact_appearance,
-    catalog::{author, time_ago},
-    download::selected,
-    file_label,
+    super::time::time_ago, Gallery, actions::share_link, artifact_appearance, catalog::author,
+    download::selected, file_label,
 };
 
 impl Gallery {
