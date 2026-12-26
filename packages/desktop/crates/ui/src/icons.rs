@@ -36,6 +36,18 @@ pub fn icon(name: &str, size: f32, color: Rgba) -> Svg {
         .text_color(color)
 }
 
+/// Frame a compact icon or logo at the standard size used by list rows.
+pub fn monogram(content: impl IntoElement, theme: Theme) -> Div {
+    crate::panel(theme)
+        .flex_none()
+        .size(px(28.))
+        .rounded(px(6.))
+        .bg(theme.raised)
+        .items_center()
+        .justify_center()
+        .child(content)
+}
+
 /// Rotate the loading mask at the desktop cadence while its stable ID is mounted.
 pub fn spinner(id: impl Into<ElementId>, size: f32, color: Rgba) -> impl IntoElement {
     icon("loading", size, color).with_animation(

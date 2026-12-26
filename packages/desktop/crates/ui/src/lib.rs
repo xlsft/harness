@@ -24,7 +24,7 @@ pub use button::{Button, Button as IconButton, button, icon_button};
 pub use copy::{CopyButton, copy_button};
 pub use diff::{Diff, DiffAnchor, DiffAnnotations, DiffMode, DiffSide, diff_line, diff_stats};
 pub use fonts::{MONO, SANS, mono};
-pub use icons::{Icons, icon, spinner, wordmark};
+pub use icons::{Icons, icon, monogram, spinner, wordmark};
 pub use keycap::{keycap, primary_shortcut};
 pub use menu::{Menu, MenuAnchor, MenuItem, menu, menu_item};
 pub use modal::{Modal, modal};
