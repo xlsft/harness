@@ -1,3 +1,5 @@
+mod actions;
+pub(super) use actions::Actions;
 mod catalog;
 use super::{Shell, composer_view::key_hint};
 use catalog::{Catalog, Choice, Target};

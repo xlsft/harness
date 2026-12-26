@@ -76,6 +76,7 @@ pub struct Shell {
     revealing: bool,
     editor: Entity<TextInput>,
     slash: slash::Menu,
+    slash_actions: slash::Actions,
     drafts: Drafts,
     dictation: dictation::Dictation,
     reader: speech::Reader,
@@ -205,6 +206,7 @@ impl Shell {
             revealing: false,
             editor,
             slash: Default::default(),
+            slash_actions: Default::default(),
             drafts: Drafts::default(),
             dictation: Default::default(),
             reader: Default::default(),
@@ -485,6 +487,7 @@ impl Shell {
             }
         }
         if !self.busy() && !self.revealing {
+            self.apply_slash_action(window, cx);
             self.transcript
                 .update(cx, |view, cx| view.set_busy(false, cx));
         }
