@@ -1,7 +1,8 @@
 use super::*;
 use harness_wire::harness::agent::v1::{
     AssistantDelta, PlanProposed, PlanResolved, Question, QuestionResolved, QueueChanged,
-    ToolCallStarted, ToolTitle,
+    SubagentInfo, SubagentState, SubagentUpdated, TaskFinished, TaskStarted, ToolCallStarted,
+    ToolTitle,
 };
 
 fn frame(seq: i64, event: Event) -> SessionEvent {
@@ -173,4 +174,79 @@ fn remote_commands_require_live_control_after_every_reconnect() {
     assert!(session.writable());
     session.record(frame(1, Event::SessionEnded(Default::default())));
     assert!(!session.writable());
+}
+
+fn subagent(state: SubagentState) -> Event {
+    Event::SubagentUpdated(SubagentUpdated {
+        agent: Some(SubagentInfo {
+            id: "worker".into(),
+            state: state.into(),
+            ..Default::default()
+        }),
+    })
+}
+
+#[test]
+fn quit_guard_tracks_background_tasks_and_queued_agents_after_the_turn() {
+    let mut session = Session::new("s");
+    assert!(!session.has_active_work());
+    session.record(frame(1, Event::TurnStarted(Default::default())));
+    assert!(session.has_active_work());
+    session.record(frame(
+        2,
+        Event::TaskStarted(TaskStarted {
+            task_id: "task".into(),
+            ..Default::default()
+        }),
+    ));
+    session.record(frame(3, Event::TurnFinished(Default::default())));
+    assert!(session.has_active_work());
+    session.record(frame(4, subagent(SubagentState::Queued)));
+    session.record(frame(
+        5,
+        Event::TaskFinished(TaskFinished {
+            task_id: "task".into(),
+            ..Default::default()
+        }),
+    ));
+    assert!(session.has_active_work());
+    session.record(frame(6, subagent(SubagentState::Running)));
+    session.subscribe();
+    assert!(session.has_active_work());
+    session.record(frame(7, subagent(SubagentState::Finished)));
+    assert!(!session.has_active_work());
+    session.record(frame(8, subagent(SubagentState::Running)));
+    assert!(session.has_active_work());
+    session.record(frame(9, Event::SessionEnded(Default::default())));
+    assert!(!session.has_active_work());
+}
+
+#[test]
+fn quit_guard_ignores_replaced_logs_and_remote_work() {
+    let mut session = Session::new("s");
+    session.record(frame(1, subagent(SubagentState::Queued)));
+    assert!(session.has_active_work());
+    assert_eq!(
+        session.apply(SubscribeResponse {
+            log_id: "new".into(),
+            ..Default::default()
+        }),
+        Apply::ReplayRequired
+    );
+    assert!(!session.has_active_work());
+
+    let mut remote = Session::new("s");
+    remote.record(frame(
+        0,
+        Event::SessionUpdated(Box::new(SessionInfo {
+            id: "s".into(),
+            remote: true,
+            remote_controllable: true,
+            status: SessionStatus::Working.into(),
+            ..Default::default()
+        })),
+    ));
+    remote.record(frame(1, subagent(SubagentState::Running)));
+    assert!(remote.turn_running());
+    assert!(!remote.has_active_work());
 }

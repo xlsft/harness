@@ -1,6 +1,11 @@
 //! Projection of one AgentService subscription, independent of transport and rendering.
 
+mod activity;
+mod catalog;
 mod tools;
+
+use activity::Activity;
+pub use catalog::Catalog;
 
 use harness_wire::harness::agent::v1::{
     PermissionRequest, SessionEvent, SessionInfo, SessionStatus, SubscribeRequest,
@@ -34,6 +39,7 @@ pub struct Session {
     ended: bool,
     events: Vec<SessionEvent>,
     tools: Tools,
+    activity: Activity,
     pending: Vec<usize>,
     queue: Option<usize>,
 }
@@ -51,6 +57,7 @@ impl Session {
             ended: false,
             events: Vec::new(),
             tools: Tools::default(),
+            activity: Activity::default(),
             pending: Vec::new(),
             queue: None,
         }
@@ -89,6 +96,13 @@ impl Session {
     /// Whether a turn is active, including one waiting for input.
     pub fn turn_running(&self) -> bool {
         self.running
+    }
+
+    /// Whether stopping this device's sidecar could interrupt a turn, task or subagent.
+    pub fn has_active_work(&self) -> bool {
+        !self.ended
+            && !self.info.as_ref().is_some_and(|info| info.remote)
+            && (self.running || self.activity.active())
     }
 
     /// Whether the host ended this session and the stream should stay closed.
@@ -195,6 +209,7 @@ impl Session {
             self.cursor = frame.seq;
         }
         if let Some(event) = &frame.event {
+            self.activity.record(event);
             self.tools.record(event, self.events.len());
             match event {
                 Event::SessionUpdated(info) => {
