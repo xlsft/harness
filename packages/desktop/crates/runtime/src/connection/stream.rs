@@ -14,7 +14,8 @@ impl Connection {
                 StreamQuery::AskSideChat(call) => {
                     self.selected(&call.request.session_id) && !call.request.side_chat_id.is_empty()
                 }
-                StreamQuery::DownloadSpeechModel(_)
+                StreamQuery::SynthesizeSpeech(_)
+                | StreamQuery::DownloadSpeechModel(_)
                 | StreamQuery::WatchInbox(_)
                 | StreamQuery::PullOllamaModel(_) => true,
             };
@@ -30,6 +31,7 @@ impl Connection {
             };
         }
         match query {
+            StreamQuery::SynthesizeSpeech(call) => start!(call, SYNTHESIZE_SPEECH),
             StreamQuery::AskSideChat(call) => start!(call, ASK_SIDE_CHAT),
             StreamQuery::DownloadSpeechModel(call) => start!(call, DOWNLOAD_SPEECH_MODEL),
             StreamQuery::WatchInbox(call) => start!(call, WATCH_INBOX),
