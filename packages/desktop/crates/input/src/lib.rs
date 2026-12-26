@@ -139,6 +139,19 @@ impl TextInput {
         }
     }
 
+    /// Create a form field with normalized text, an empty undo history and the caret at the end.
+    pub fn prefilled(
+        value: &str,
+        multiline: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut field = Self::new("", window, cx);
+        field.multiline = multiline;
+        field.set_value(value, window, cx);
+        field
+    }
+
     /// In a multiline form, use Enter for a newline and Cmd/Ctrl-Enter for submission.
     pub fn submit_on_modifier(mut self) -> Self {
         self.submit_on_modifier = self.multiline;
