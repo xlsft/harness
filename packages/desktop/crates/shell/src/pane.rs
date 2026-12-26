@@ -348,6 +348,14 @@ impl Shell {
         true
     }
 
+    pub(super) fn session_width(&self, window: &Window) -> Pixels {
+        let available = window.viewport_size().width - self.visible_sidebar_width(window);
+        match self.panes.layout.width(available, &self.panes.widths) {
+            Some(pane) => available - pane - px(HANDLE),
+            None => available,
+        }
+    }
+
     pub(super) fn pane_workspace(
         &self,
         content: Div,

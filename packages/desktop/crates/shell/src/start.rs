@@ -8,6 +8,8 @@ use uuid::Uuid;
 
 use super::{Shell, folder::Picker, panes::Pane, pet::pet};
 
+// Match the 42rem container query on the session column.
+const WIDE_GREETING: f32 = 672.;
 const GREETING_TTL: Duration = Duration::from_secs(2 * 60 * 60);
 
 struct Greeting {
@@ -145,6 +147,7 @@ impl Shell {
     }
 
     pub(super) fn start(&self, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let wide = self.session_width(window) >= px(WIDE_GREETING);
         let greeting = window.use_state(cx, |_, cx: &mut Context<Greeting>| Greeting {
             phrase: choose_greeting(),
             _refresh: cx.spawn(async |state, cx| {
@@ -172,11 +175,13 @@ impl Shell {
                 div()
                     .debug_selector(|| "start-greeting".into())
                     .text_center()
-                    .text_size(px(18.))
+                    .max_w_full()
+                    .px(px(20.))
+                    .text_size(px(if wide { 18. } else { 20. }))
                     .line_height(px(28.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(theme.strong)
-                    .opacity(0.5)
+                    .when(wide, |label| label.opacity(0.5))
                     .mb(px(76.))
                     .child(greeting.read(cx).phrase),
             )
