@@ -46,6 +46,7 @@ impl Connection {
 
     fn permits(&self, query: &Query) -> bool {
         match query {
+            Query::RecordBrowser(call) => self.selected(&call.request.session_id),
             Query::StopTask(call) => {
                 self.selected(&call.request.session_id) && !call.request.task_id.is_empty()
             }

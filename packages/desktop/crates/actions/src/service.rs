@@ -240,6 +240,9 @@ macro_rules! feature_queries {
                 create_project CREATE_PROJECT CreateProject CreateProjectRequest CreateProjectResponse;
                 update_project UPDATE_PROJECT UpdateProject UpdateProjectRequest UpdateProjectResponse;
             }
+            agent::real_browser_service {
+                record_browser RECORD_BROWSER RecordBrowser RecordBrowserRequest RecordBrowserResponse;
+            }
             llm::provider_service {
                 list_providers LIST_PROVIDERS ListProviders ListProvidersRequest ListProvidersResponse;
                 list_presets LIST_PRESETS ListPresets ListPresetsRequest ListPresetsResponse;

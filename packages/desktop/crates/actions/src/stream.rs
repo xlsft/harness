@@ -51,6 +51,7 @@ macro_rules! streams {
 }
 
 streams! {
+    install_browser InstallBrowser InstallBrowserRequest InstallBrowserResponse;
     synthesize_speech SynthesizeSpeech SynthesizeSpeechRequest SynthesizeSpeechResponse;
     download_speech_model DownloadSpeechModel DownloadSpeechModelRequest DownloadSpeechModelResponse;
     watch_inbox WatchInbox WatchInboxRequest WatchInboxResponse;
