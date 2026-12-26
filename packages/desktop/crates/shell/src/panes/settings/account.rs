@@ -1,5 +1,6 @@
 mod devices;
 mod language;
+mod password;
 mod profile;
 
 use super::{PaneContext, Resource};
@@ -12,6 +13,7 @@ use harness_wire::harness::auth::v1::{ListDevicesResponse, User};
 struct Account {
     ctx: PaneContext,
     profile: Resource<User>,
+    password: password::Password,
     editor: Entity<TextInput>,
     editing: bool,
     _submit: Subscription,
@@ -34,6 +36,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
         let mut account = Account {
             ctx,
             profile: Resource::default(),
+            password: password::Password::new(window, cx),
             _submit: cx.subscribe(&editor, |this: &mut Account, _, _: &Submit, cx| {
                 this.save_name(cx)
             }),
@@ -60,6 +63,9 @@ impl Render for Account {
             .child(pane::section(tt("settings.account.title"), theme))
             .child(self.profile_view(theme, cx))
             .child(self.language(theme, cx))
+            .when(self.local_password(), |body| {
+                body.child(self.password.view(theme, cx))
+            })
             .child(self.devices_view(theme, cx))
             .child(pane::setting(
                 tt("account.devices.localSignOut"),
