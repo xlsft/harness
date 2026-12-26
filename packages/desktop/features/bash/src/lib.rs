@@ -1,10 +1,12 @@
-//! Agent Bash cards. Interactive terminals and user shell commands have separate lifecycles.
+//! Shell tool cards and background task observations. Only Bash exposes foreground controls.
+
+mod timing;
 
 use harness_locales::{format_tt, tt};
 use harness_wire::harness::agent::v1::{BackgroundReason, ToolBackground};
 use harness_workspace::{
-    Action, Command, Context, Icon, Matcher, ToolCall, ToolPresentation, content, input_json,
-    result_json,
+    Action, Command, Context, Icon, ToolCall, ToolPresentation, content, result_json, tool_input,
+    tool_name, tool_result,
 };
 use regex::Regex;
 use serde_json::Value;
@@ -12,20 +14,28 @@ use std::sync::LazyLock;
 
 const BASH_ID: &str = "shell.bash";
 
-/// Register the Bash card and its foreground-only actions in the workspace.
-pub const TOOLS: &[ToolPresentation] = &[ToolPresentation {
-    id: BASH_ID,
-    matches: Matcher::Exact("Bash"),
-    icon: Icon::Terminal,
-    title,
-    warning: Some(warning),
-    group: |_| Some(BASH_ID.into()),
-    body,
-    actions: &[
-        Action::new(Command::BackgroundToolCall, can_background),
-        Action::new(Command::InterruptTurn, can_interrupt),
-    ],
-}];
+/// Register shell presentations independently of the interactive terminal.
+pub const TOOLS: &[ToolPresentation] = &[
+    ToolPresentation {
+        icon: Icon::Terminal,
+        title,
+        warning: Some(warning),
+        group: |_| Some(BASH_ID.into()),
+        body,
+        actions: &[
+            Action::new(Command::BackgroundToolCall, can_background),
+            Action::new(Command::InterruptTurn, can_interrupt),
+        ],
+        ..ToolPresentation::exact(BASH_ID, "Bash")
+    },
+    ToolPresentation {
+        icon: Icon::Terminal,
+        title: powershell,
+        warning: Some(warning),
+        body: stdout,
+        ..ToolPresentation::exact("shell.powershell", "PowerShell")
+    },
+];
 
 fn can_interrupt(call: ToolCall<'_>, context: Context) -> bool {
     context.interruptible
@@ -40,7 +50,7 @@ fn can_background(call: ToolCall<'_>, context: Context) -> bool {
 }
 
 fn title(call: ToolCall<'_>) -> Option<String> {
-    let input: Value = serde_json::from_str(input_json(call)?).ok()?;
+    let input = tool_input(call)?;
     let label = ["description", "command"]
         .into_iter()
         .filter_map(|key| input[key].as_str())
@@ -49,8 +59,47 @@ fn title(call: ToolCall<'_>) -> Option<String> {
     Some(format!("Bash {label}"))
 }
 
+fn command(input: &Value) -> Option<&str> {
+    input["command"]
+        .as_str()
+        .filter(|cmd| !cmd.trim().is_empty())
+}
+
+// Failed commands still report exit codes, sandbox status and diagnostic output.
+fn command_result(call: ToolCall<'_>) -> Option<Value> {
+    serde_json::from_str::<Value>(result_json(call)?)
+        .ok()
+        .filter(Value::is_object)
+}
+
+fn powershell(call: ToolCall<'_>) -> Option<String> {
+    let input = tool_input(call)?;
+    let command = command(&input)?;
+    let mut label = format!("{} {command}", tool_name(call));
+    if let Some(finish) = call.finished.filter(|finish| !finish.interrupted) {
+        if input["run_in_background"] == true || finish.background.is_some() {
+            label.push_str(" · ");
+            label.push_str(tt("background"));
+        } else if let Some(result) = command_result(call)
+            && let Some(code) = result["exitCode"].as_i64()
+        {
+            label.push_str(" · ");
+            label.push_str(&format_tt("exit {0}", &[&code]));
+            label.push_str(" · ");
+            label.push_str(&timing::elapsed(finish.duration_ms.max(0) as u64));
+        }
+    }
+    Some(label)
+}
+
+fn stdout(call: ToolCall<'_>) -> Option<String> {
+    let result = tool_result(call)?;
+    let output = plain(result["stdout"].as_str()?.to_owned());
+    (!output.is_empty()).then_some(output)
+}
+
 fn warning(call: ToolCall<'_>) -> Option<String> {
-    let result: Value = serde_json::from_str(result_json(call)?).ok()?;
+    let result = command_result(call)?;
     (result["sandbox"] == "outside").then(|| tt("Outside the sandbox").into())
 }
 
@@ -78,18 +127,14 @@ fn background_note(background: &ToolBackground) -> String {
 }
 
 fn body(call: ToolCall<'_>) -> Option<String> {
-    let input: Value = serde_json::from_str(input_json(call)?).ok()?;
-    let command = input["command"]
-        .as_str()
-        .filter(|cmd| !cmd.trim().is_empty())?;
+    let input = tool_input(call)?;
+    let command = command(&input)?;
     let prompt = format!("$ {command}");
     let Some(finish) = call.finished else {
         return Some(prompt);
     };
 
-    let result = result_json(call)
-        .and_then(|json| serde_json::from_str::<Value>(json).ok())
-        .filter(Value::is_object);
+    let result = command_result(call);
     if result.is_none() && finish.background.is_none() {
         return None;
     }
@@ -128,9 +173,12 @@ fn body(call: ToolCall<'_>) -> Option<String> {
     lines.extend(background.as_deref());
     lines.extend([field("cwdNote"), field("sandboxDenied")]);
     lines.retain(|line| !line.is_empty());
-    let body = lines.join("\n");
+    Some(plain(lines.join("\n")))
+}
+
+fn plain(body: String) -> String {
     if !body.contains('\x1b') {
-        return Some(body);
+        return body;
     }
-    Some(TERMINAL_CODES.replace_all(&body, "").into_owned())
+    TERMINAL_CODES.replace_all(&body, "").into_owned()
 }
