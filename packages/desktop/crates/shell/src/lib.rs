@@ -10,6 +10,9 @@ mod header;
 mod links;
 mod login;
 mod navigation;
+mod pane;
+mod panes;
+pub(crate) use panes::resource;
 mod pet;
 mod preferences;
 mod sidebar;
@@ -49,6 +52,8 @@ pub struct Shell {
     preferences: Option<preferences::Preferences>,
     sidebar: sidebar::Sidebar,
     sidebar_collapsed: bool,
+    sidebar_width: gpui::Pixels,
+    panes: pane::Host,
     folder: folder::Folder,
     history: navigation::History,
     selected: Option<String>,
@@ -82,13 +87,22 @@ impl Shell {
         cx: &mut Context<Self>,
         resolve_path: files::ResolvePath,
     ) -> Self {
-        let transcript = transcript.into();
+        let transcript = transcript
+            .into()
+            .with_side_chat(|info| pane::available(panes::Pane::SideChats, info));
         let registry = transcript.registry().clone();
         let transcript = cx.new(|_| transcript);
         let server = cx.new(|cx| TextInput::single_line(tt("Server URL"), window, cx));
         let editor = cx
             .new(|cx| TextInput::embedded(tt("Message agent · / commands · @ files"), window, cx));
         let subscriptions = vec![
+            cx.subscribe_in(
+                &transcript,
+                window,
+                |this, _, event: &harness_transcript::AskSideChat, window, cx| {
+                    this.quote_side_chat(&event.text, window, cx);
+                },
+            ),
             cx.subscribe(&transcript, |this, _, event: &Invoke, cx| {
                 this.invoke(event, cx)
             }),
@@ -137,6 +151,8 @@ impl Shell {
             preferences: None,
             sidebar: Default::default(),
             sidebar_collapsed: false,
+            sidebar_width: gpui::px(navigation::SIDEBAR_WIDTH),
+            panes: pane::Host::new(cx),
             folder: Default::default(),
             history: Default::default(),
             selected: None,
@@ -219,6 +235,7 @@ impl Shell {
                 self.linked_draft = false;
             }
         }
+        self.panes.switch(self.selected.as_deref(), id.as_deref());
         let draft = self.drafts.switch(
             self.selected.take(),
             self.editor.read(cx).value(),
@@ -256,6 +273,7 @@ impl Shell {
             self.select(None, window, cx);
             self.reset_preferences(cx);
             self.profile = None;
+            self.panes.clear();
             self.folder.recent.clear();
             self.history = Default::default();
             self.pending_link = None;
@@ -350,6 +368,7 @@ impl Shell {
                 self.transcript
                     .update(cx, |view, cx| view.sync(session.clone(), availability, cx));
                 self.active = Some(session);
+                self.sync_pane(window, cx);
                 self.submit_opened(cx);
             }
             Update::Sent(id) => {

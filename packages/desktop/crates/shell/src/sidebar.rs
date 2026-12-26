@@ -14,11 +14,11 @@ use gpui::{
 use harness_input::{Changed, TextInput};
 use harness_locales::tt;
 use harness_ui::{
-    SANS, Theme, column, icon, icon_button, list_action as interactive, list_row as item,
-    primary_shortcut, row, tooltip, wordmark,
+    MenuAnchor, SANS, Theme, column, icon, icon_button, list_action as interactive,
+    list_row as item, menu, primary_shortcut, row, wordmark,
 };
 
-use super::Shell;
+use super::{Shell, panes::Pane};
 pub(super) use actions::Location;
 use groups::Grouping;
 
@@ -131,6 +131,12 @@ impl Shell {
             .child(icon("plus", 15., theme.strong))
             .child(div().flex_1().child(tt("New session")))
             .child(primary_shortcut("N", theme));
+        let shortcuts = [Pane::Artifacts, Pane::Scheduled, Pane::Extensions];
+        let more = item("sidebar-more", theme)
+            .w_full()
+            .child(icon("more", 15., theme.text))
+            .child(div().flex_1().child(tt("More")))
+            .child(icon("right", 11., theme.muted));
         column()
             .flex_none()
             .border_b_1()
@@ -147,24 +153,28 @@ impl Shell {
                             this.new_session(window, cx);
                         }))
                     })
-                    .children(
-                        [
-                            ("copy", tt("Artifacts")),
-                            ("clock", tt("Scheduled")),
-                            ("sliders", tt("Extensions")),
-                            ("more", tt("More")),
-                        ]
-                        .map(|(name, label)| {
-                            item(name, theme)
-                                .child(icon(name, 15., theme.text))
-                                .child(div().flex_1().child(label))
-                                .when(name == "more", |view| {
-                                    view.child(icon("right", 11., theme.muted))
-                                })
-                                .tooltip(tooltip(tt(
-                                    "This feature is not available in this build.",
-                                )))
-                        }),
+                    .children(shortcuts.iter().copied().map(|pane| {
+                        interactive(item(("shortcut", pane as usize), theme), theme)
+                            .debug_selector(move || format!("shortcut-{pane:?}"))
+                            .when(self.panes.active() == Some(pane), |row| {
+                                row.bg(theme.raised)
+                            })
+                            .child(icon(pane.icon(), 15., theme.text))
+                            .child(div().flex_1().child(pane.title()))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.toggle_pane(pane, window, cx)
+                            }))
+                    }))
+                    .child(
+                        menu("sidebar-more-menu", more, theme)
+                            .anchor(MenuAnchor::BottomLeft)
+                            .items(
+                                Pane::ALL
+                                    .iter()
+                                    .copied()
+                                    .filter(|pane| !pane.session() && !shortcuts.contains(pane))
+                                    .map(|pane| self.pane_item(pane, cx)),
+                            ),
                     ),
             )
     }

@@ -106,7 +106,7 @@ impl Host {
     }
 }
 
-fn available(pane: Pane, info: &SessionInfo) -> bool {
+pub(super) fn available(pane: Pane, info: &SessionInfo) -> bool {
     // The relay offers task, subagent and checkpoint queries. Tools can still show slash commands.
     if info.remote
         && (!info.remote_controllable
@@ -145,7 +145,7 @@ impl Shell {
         if !matches!(self.screen, Screen::Sessions) || self.navigating {
             return false;
         }
-        if !pane.session() || (pane == Pane::Hooks && self.selected.is_none()) {
+        if !pane.uses_session() || (!pane.session() && self.selected.is_none()) {
             return true;
         }
         self.active.as_ref().is_some_and(|active| {
@@ -167,7 +167,7 @@ impl Shell {
         if section.is_none() && self.panes.views.contains_key(&pane) {
             return;
         }
-        let session = if pane.session() {
+        let session = if pane.uses_session() {
             self.active.clone()
         } else {
             None
@@ -175,7 +175,7 @@ impl Shell {
         let context = PaneContext {
             shell: cx.weak_entity(),
             service: self.service(),
-            session_id: if pane.session() {
+            session_id: if pane.uses_session() {
                 self.selected.clone().unwrap_or_default()
             } else {
                 String::new()
@@ -193,7 +193,7 @@ impl Shell {
             && self.pane_available(pane)
         {
             self.mount_pane(pane, None, window, cx);
-            if pane.session()
+            if pane.uses_session()
                 && let Some(view) = self.panes.views.get(&pane)
             {
                 App::notify(cx, view.entity_id());
@@ -201,7 +201,7 @@ impl Shell {
         }
     }
 
-    fn show_pane(
+    pub(super) fn show_pane(
         &mut self,
         pane: Pane,
         section: Option<String>,
@@ -221,6 +221,22 @@ impl Shell {
 
     pub(super) fn open_pane(&mut self, pane: Pane, window: &mut Window, cx: &mut Context<Self>) {
         self.show_pane(pane, None, window, cx);
+    }
+
+    pub(super) fn quote_side_chat(
+        &mut self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let pane = Pane::SideChats;
+        if self.busy() || !self.pane_available(pane) {
+            return;
+        }
+        self.open_pane(pane, window, cx);
+        if let Some(view) = self.panes.views.get(&pane) {
+            super::panes::append_quote(view, text, window, cx);
+        }
     }
 
     pub(super) fn open_settings(

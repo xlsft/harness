@@ -115,13 +115,9 @@ impl Shell {
             .child(div().flex_1())
             .child(server)
             .child(
-                icon_button(
-                    "settings",
-                    "settings",
-                    tt("Settings are not available in this build."),
-                    theme,
-                )
-                .disabled(true),
+                icon_button("settings", "settings", tt("Settings"), theme).on_click(
+                    cx.listener(|this, _, window, cx| this.open_settings(None, window, cx)),
+                ),
             )
     }
 }

@@ -1,4 +1,7 @@
-use gpui::{Context, Div, Focusable, KeyDownEvent, Window, div, prelude::*, px};
+use gpui::{
+    Context, Div, DragMoveEvent, Empty, Focusable, KeyDownEvent, Pixels, Window, div, prelude::*,
+    px,
+};
 use harness_locales::tt;
 use harness_session::Catalog;
 use harness_ui::{SANS, Theme, button, column, row};
@@ -7,7 +10,11 @@ use harness_wire::harness::agent::v1::SessionInfo;
 use super::{Command, Screen, Shell};
 
 pub(super) const SIDEBAR_WIDTH: f32 = 296.;
-const MIN_CONTENT_WIDTH: f32 = 450.;
+pub(super) const MIN_SIDEBAR_WIDTH: f32 = 220.;
+pub(super) const MAX_SIDEBAR_WIDTH: f32 = 480.;
+struct SidebarResize;
+
+pub(super) const MIN_CONTENT_WIDTH: f32 = 450.;
 const CONTENT_WIDTH: f32 = 790.;
 const CONTENT_GUTTER: f32 = 20.;
 const HEADER_HEIGHT: f32 = 44.;
@@ -149,6 +156,19 @@ impl Shell {
         }
     }
 
+    pub(super) fn visible_sidebar_width(&self, window: &Window) -> Pixels {
+        if !self.sidebar_visible(window) {
+            return px(0.);
+        }
+        if narrow(window) {
+            return window.viewport_size().width;
+        }
+        self.sidebar_width.clamp(
+            px(MIN_SIDEBAR_WIDTH),
+            px(MAX_SIDEBAR_WIDTH).min(window.viewport_size().width - px(MIN_CONTENT_WIDTH)),
+        )
+    }
+
     pub(super) fn toggle_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if narrow(window) {
             self.show_sidebar = !self.show_sidebar;
@@ -209,26 +229,46 @@ impl Shell {
                     .flex_none(),
             )
         });
+        drop(active);
         frame.child(
             row()
                 .flex_1()
                 .min_h_0()
                 .when(visible, |view| {
                     view.child(
-                        self.sidebar(theme, window, cx)
-                            .w(px(SIDEBAR_WIDTH))
+                        div()
+                            .relative()
+                            .w(self.visible_sidebar_width(window))
                             .h_full()
-                            .flex_none(),
+                            .flex_none()
+                            .child(self.sidebar(theme, window, cx).w_full())
+                            .child(
+                                harness_ui::pane::resize_handle("sidebar-resize", theme)
+                                    .debug_selector(|| "sidebar-resize".into())
+                                    .absolute()
+                                    .right(px(-3.))
+                                    .top_0()
+                                    .on_drag(SidebarResize, |_, _, _, cx| cx.new(|_| Empty))
+                                    .on_drag_move(cx.listener(
+                                        |this, event: &DragMoveEvent<SidebarResize>, _, cx| {
+                                            this.sidebar_width = event.event.position.x.clamp(
+                                                px(MIN_SIDEBAR_WIDTH),
+                                                px(MAX_SIDEBAR_WIDTH),
+                                            );
+                                            cx.notify();
+                                        },
+                                    )),
+                            ),
                     )
                 })
-                .child(content.child(body)),
+                .child(self.pane_workspace(content.child(body), theme, window, cx)),
         )
     }
 
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = &event.keystroke;
         if matches!(self.screen, Screen::Sessions) {
-            if self.sidebar_key(event, window, cx) {
+            if self.sidebar_key(event, window, cx) || self.pane_key(event, window, cx) {
                 cx.stop_propagation();
                 return;
             }
@@ -272,7 +312,7 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::dark();
+        let theme = Theme::from_appearance(window.appearance());
         column()
             .size_full()
             .bg(theme.ground)

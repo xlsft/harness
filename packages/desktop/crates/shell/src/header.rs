@@ -1,10 +1,11 @@
 use gpui::{Context, Div, FontWeight, MouseButton, Window, WindowControlArea, div, prelude::*, px};
-use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, icon_button, row, tooltip};
+use harness_locales::tt;
+use harness_ui::{Theme, icon, icon_button, menu, row, tooltip};
 
 use super::{
     Shell,
-    navigation::{SIDEBAR_WIDTH, narrow, title},
+    navigation::{narrow, title},
+    panes::Pane,
     sidebar::Location,
 };
 
@@ -28,30 +29,61 @@ fn drag_region() -> Div {
         })
 }
 
-fn unavailable(label: &str) -> String {
-    format_tt("{0} is not available in this build.", &[&label])
-}
-
-fn session_tools(theme: Theme, compact: bool) -> Div {
-    let tools = [
-        ("tasks", tt("Tasks"), true),
-        ("terminal", tt("Terminal"), true),
-        ("globe", tt("Browser"), false),
-        ("folder", tt("Files"), false),
-        ("diff", tt("Changes"), false),
-        ("more", tt("More tools"), true),
-    ];
-    row().gap(px(6.)).flex_none().children(
-        tools
-            .into_iter()
-            .filter(|(_, _, keep)| !compact || *keep)
-            .map(|(name, label, _)| {
-                icon_button(name, name, unavailable(label), theme).disabled(true)
-            }),
-    )
-}
-
 impl Shell {
+    fn session_tools(&self, theme: Theme, compact: bool, cx: &Context<Self>) -> Div {
+        let buttons = [
+            Pane::Tasks,
+            Pane::Terminal,
+            Pane::Browser,
+            Pane::Files,
+            Pane::Changes,
+        ];
+        let visible = |pane: Pane| !compact || matches!(pane, Pane::Tasks | Pane::Terminal);
+        let more = row()
+            .id("session-tools-more")
+            .size(px(28.))
+            .justify_center()
+            .tooltip(tooltip(tt("More tools")))
+            .child(icon("more", 15., theme.muted));
+        row()
+            .gap(px(6.))
+            .flex_none()
+            .children(
+                buttons
+                    .iter()
+                    .copied()
+                    .filter(|pane| visible(*pane))
+                    .map(|pane| {
+                        div()
+                            .debug_selector(move || format!("tool-{pane:?}"))
+                            .child(
+                                icon_button(
+                                    ("tool", pane as usize),
+                                    pane.icon(),
+                                    pane.title(),
+                                    theme,
+                                )
+                                .selected(self.panes.active() == Some(pane))
+                                .disabled(!self.pane_available(pane))
+                                .on_click(cx.listener(
+                                    move |this, _, window, cx| this.toggle_pane(pane, window, cx),
+                                )),
+                            )
+                    }),
+            )
+            .child(
+                menu("session-tools", more, theme).items(
+                    Pane::ALL
+                        .iter()
+                        .copied()
+                        .filter(|pane| {
+                            pane.session() && !(visible(*pane) && buttons.contains(pane))
+                        })
+                        .map(|pane| self.pane_item(pane, cx)),
+                ),
+            )
+    }
+
     pub(super) fn header(&self, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let expanded = self.sidebar_visible(window);
         let sidebar_only = expanded && narrow(window);
@@ -61,7 +93,7 @@ impl Shell {
             12.
         };
         let compact = window.viewport_size().width
-            < px(COMPACT_HEADER_WIDTH + if expanded { SIDEBAR_WIDTH } else { 0. });
+            < px(COMPACT_HEADER_WIDTH) + self.visible_sidebar_width(window);
         let navigation = row()
             .flex_none()
             .h_full()
@@ -73,7 +105,7 @@ impl Shell {
             .when(expanded, |view| {
                 view.when(sidebar_only, |view| view.w_full())
                     .when(!sidebar_only, |view| {
-                        view.w(px(SIDEBAR_WIDTH))
+                        view.w(self.visible_sidebar_width(window))
                             .border_r_1()
                             .border_color(theme.divider)
                     })
@@ -147,7 +179,7 @@ impl Shell {
             .child(label)
             .child(drag_region())
             .when(current.is_some(), |view| {
-                view.child(session_tools(theme, compact))
+                view.child(self.session_tools(theme, compact, cx))
             })
     }
 }
