@@ -108,6 +108,7 @@
   "artifacts.presets.soon": "soon",
   "artifacts.presets.title": "Make something new",
   "artifacts.viewer.external": "Open in external browser",
+  "artifacts.viewer.inspect": "Preview and versions",
   "artifacts.viewer.noTextPreview": "This version has no text preview.",
   "artifacts.viewer.version": "Version {0}",
   "artifacts.visibility.private": "Private",

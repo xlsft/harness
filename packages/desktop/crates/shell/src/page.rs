@@ -10,6 +10,15 @@ pub(super) struct Page {
 }
 
 impl Page {
+    // Only the artifacts catalog carries the active session's browser alongside it.
+    pub(super) fn shows(&self, panel: Pane) -> bool {
+        self.route == Pane::Artifacts && panel == Pane::Browser
+    }
+
+    pub(super) fn focus(&self, window: &mut Window) {
+        self.focus.focus(window);
+    }
+
     pub(super) fn content(&self) -> Div {
         column()
             .debug_selector(|| format!("page-{}", self.route.id()))
@@ -39,7 +48,9 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let context = self.pane_context(route.uses_session(), section.clone(), cx);
-        self.history.page(route, section);
+        // An artifact id requests one browser navigation, not a persistent page parameter.
+        self.history
+            .page(route, section.filter(|_| route != Pane::Artifacts));
         self.focus_composer = false;
         self.dictation.cancel();
         let focus = cx.focus_handle();

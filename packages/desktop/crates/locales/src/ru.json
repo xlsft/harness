@@ -108,6 +108,7 @@
   "artifacts.presets.soon": "скоро",
   "artifacts.presets.title": "Создать что-нибудь новое",
   "artifacts.viewer.external": "Открыть во внешнем браузере",
+  "artifacts.viewer.inspect": "Просмотр и версии",
   "artifacts.viewer.noTextPreview": "У этой версии нет текстового предпросмотра.",
   "artifacts.viewer.version": "Версия {0}",
   "artifacts.visibility.private": "Личный",

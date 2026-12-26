@@ -256,9 +256,6 @@ impl Shell {
                 })
                 .child(content),
         );
-        if self.page.is_some() {
-            return frame;
-        }
         self.pane_workspace(frame, window, cx)
     }
 

@@ -2,7 +2,7 @@ use gpui::{Context, Div, ObjectFit, Rgba, SharedString, div, img, prelude::*, px
 use harness_locales::tt;
 use harness_ui::{Theme, button, column, icon, icon_button, list_action, pane, row, tooltip};
 use harness_wire::harness::library::v1::{
-    Artifact, ArtifactKind, ArtifactVisibility, GetArtifactRequest, list_artifacts_request::Filter,
+    Artifact, ArtifactKind, ArtifactVisibility, list_artifacts_request::Filter,
 };
 
 use super::{super::time::time_ago, Gallery, file_label};
@@ -228,9 +228,11 @@ impl Gallery {
                 .when(shared, |view| {
                     view.child(icon("globe-share", 14., theme.text))
                 });
+            let target = item.id.clone();
             let card = div()
                 .flex()
                 .id(SharedString::from(id.clone()))
+                .debug_selector(move || format!("artifact-open-{target}"))
                 .overflow_hidden()
                 .tooltip(tooltip(item.title.clone()))
                 .border_color(theme.line)
@@ -250,14 +252,8 @@ impl Gallery {
                 })
                 .child(preview)
                 .child(caption);
-            let open = list_action(card).on_click(cx.listener(move |this, _, _, cx| {
-                this.select(
-                    Some(GetArtifactRequest {
-                        id: id.clone(),
-                        version: 0,
-                    }),
-                    cx,
-                )
+            let open = list_action(card).on_click(cx.listener(move |this, _, window, cx| {
+                this.open_artifact(id.clone(), window, cx);
             }));
             items = items.child(
                 div()

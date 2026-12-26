@@ -5,6 +5,7 @@ mod catalog;
 mod download;
 mod editor;
 mod images;
+mod launch;
 mod presets;
 mod viewer;
 
@@ -52,7 +53,9 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
         };
         gallery.load(cx);
         if let Some(id) = gallery.ctx.section.take().filter(|id| !id.is_empty()) {
-            gallery.select(Some(GetArtifactRequest { id, version: 0 }), cx);
+            cx.defer_in(window, move |gallery, window, cx| {
+                gallery.open_artifact(id, window, cx)
+            });
         }
         gallery
     })
@@ -79,7 +82,7 @@ struct Gallery {
     editor: Option<(String, Editor)>,
     copied: bool,
     save: Resource<()>,
-    browser: Resource<String>,
+    browser: Resource<launch::Launch>,
     download: Resource<bool>,
     image: Resource<Vec<u8>>,
     thumbnails: images::Thumbnails,

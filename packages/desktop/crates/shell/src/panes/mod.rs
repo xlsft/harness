@@ -59,10 +59,6 @@ fn local_info<'a>(session: &'a Session, expected: &str) -> Option<&'a SessionInf
         .filter(|info| !info.remote && info.id == expected)
 }
 
-fn local_browser(info: &SessionInfo, session_id: &str) -> bool {
-    !info.remote && info.acp.is_none() && !info.id.is_empty() && info.id == session_id
-}
-
 fn project_folder(info: &SessionInfo) -> &str {
     if info.remote || info.no_folder {
         ""

@@ -86,7 +86,7 @@ impl Layout {
         }
         let active = self.active?;
         let default = match active {
-            Pane::Files | Pane::Artifacts => px(640.),
+            Pane::Files => px(640.),
             _ => px(600.),
         };
         Some(
@@ -322,7 +322,9 @@ impl Shell {
             self.show_page(pane, section, window, cx);
             return;
         }
-        self.return_to_session(cx);
+        if self.page.as_ref().is_some_and(|page| !page.shows(pane)) {
+            self.return_to_session(cx);
+        }
         let available = window.viewport_size().width - self.visible_sidebar_width(window);
         self.panes.layout.show(pane, available, &self.panes.widths);
         self.panes.focus.focus(window);
@@ -390,7 +392,9 @@ impl Shell {
 
     fn close_pane(&mut self, pane: Pane, window: &mut Window, cx: &mut Context<Self>) {
         self.panes.dismiss(pane);
-        if let Some(next) = self.panes.active() {
+        if let Some(page) = &self.page {
+            page.focus(window);
+        } else if let Some(next) = self.panes.active() {
             self.open_pane(next, window, cx);
         } else {
             self.editor.read(cx).focus_handle(cx).focus(window);
@@ -420,14 +424,18 @@ impl Shell {
         let Some(active) = self.panes.active() else {
             return content;
         };
-        if !self.panes.views.contains_key(&active) {
+        if !self.panes.views.contains_key(&active)
+            || self.page.as_ref().is_some_and(|page| !page.shows(active))
+        {
             return content;
         };
         let available = window.viewport_size().width - self.visible_sidebar_width(window);
         let width = self.panes.layout.width(available, &self.panes.widths);
         let expanded = self.panes.layout.expanded.contains(&active);
         let body = match &self.panes.layout.tree {
-            Some(tree) if !expanded && width.is_some() => self.pane_tree(tree, 1, cx),
+            Some(tree) if self.page.is_none() && !expanded && width.is_some() => {
+                self.pane_tree(tree, 1, cx)
+            }
             _ => self.pane_leaf(active, cx),
         };
         let panel = column()

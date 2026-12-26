@@ -4,7 +4,7 @@ use harness_links::browser_address;
 use harness_locales::{format_tt, tt};
 use harness_ui::{Menu, Theme, icon, menu, menu_item, row, tooltip};
 use harness_wire::harness::library::v1::{
-    Artifact, ArtifactVisibility, OpenArtifactRequest, UpdateArtifactRequest,
+    Artifact, ArtifactVisibility, GetArtifactRequest, UpdateArtifactRequest,
 };
 
 use super::{Gallery, editor::Edit};
@@ -86,6 +86,22 @@ impl Gallery {
                     .on_click(cx.listener(move |this, _, _, cx| this.download(&id, cx))),
             );
         }
+        if self.selection.is_none() {
+            let id = item.id.clone();
+            actions = actions.item(
+                menu_item(tt("artifacts.viewer.inspect"))
+                    .icon("history")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.select(
+                            Some(GetArtifactRequest {
+                                id: id.clone(),
+                                version: 0,
+                            }),
+                            cx,
+                        )
+                    })),
+            );
+        }
         if !item.mine {
             return actions;
         }
@@ -119,10 +135,10 @@ impl Gallery {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.set_access(&id, visibility, None, cx)
                     }));
-                if visibility == ArtifactVisibility::Private {
-                    entry.section(tt("artifacts.access.audience"))
-                } else {
-                    entry
+                match visibility {
+                    ArtifactVisibility::Private => entry.section(tt("artifacts.access.audience")),
+                    ArtifactVisibility::Public => entry.debug_id("artifact-visibility-public"),
+                    _ => entry,
                 }
             }));
         if current == ArtifactVisibility::Public {
@@ -181,38 +197,6 @@ impl Gallery {
         self.clear_feedback();
         self.copied = true;
         cx.notify();
-    }
-
-    pub(super) fn open_browser(&mut self, id: &str, cx: &mut Context<Self>) {
-        if self.busy()
-            || self.artifact(id).is_none()
-            || self
-                .selection
-                .as_ref()
-                .is_some_and(|request| request.version != 0)
-        {
-            return;
-        }
-        self.clear_feedback();
-        let request = OpenArtifactRequest { id: id.to_owned() };
-        let service = self.ctx.service.clone();
-        self.browser.load_then(
-            cx,
-            |this| &mut this.browser,
-            async move {
-                let response = service.open_artifact(request).await?;
-                if !browser_address(&response.url) {
-                    return Err(tt("artifacts.error.open").to_owned());
-                }
-                Ok(response.url)
-            },
-            |this, cx| {
-                // Navigation URLs are single use. Only the owner's share_url is copyable.
-                if let Some(url) = this.browser.take() {
-                    cx.open_url(&url);
-                }
-            },
-        );
     }
 }
 

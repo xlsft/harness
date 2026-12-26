@@ -108,6 +108,7 @@
   "artifacts.presets.soon": "即将推出",
   "artifacts.presets.title": "创建新内容",
   "artifacts.viewer.external": "在外部浏览器中打开",
+  "artifacts.viewer.inspect": "预览和版本",
   "artifacts.viewer.noTextPreview": "此版本不支持文本预览。",
   "artifacts.viewer.version": "版本 {0}",
   "artifacts.visibility.private": "私有",
