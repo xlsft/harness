@@ -51,6 +51,7 @@ macro_rules! streams {
 }
 
 streams! {
+    watch_attempt_group WatchAttemptGroup WatchAttemptGroupRequest WatchAttemptGroupResponse;
     update_acp_agent UpdateAcpAgent UpdateAcpAgentRequest UpdateAcpAgentResponse;
     install_acp_agent InstallAcpAgent InstallAcpAgentRequest InstallAcpAgentResponse;
     connect_subscription ConnectSubscription ConnectSubscriptionRequest ConnectSubscriptionResponse;

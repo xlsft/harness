@@ -23,6 +23,7 @@ impl Connection {
                 | StreamQuery::ConnectSubscription(_)
                 | StreamQuery::InstallAcpAgent(_)
                 | StreamQuery::UpdateAcpAgent(_)
+                | StreamQuery::WatchAttemptGroup(_)
                 | StreamQuery::PullOllamaModel(_) => true,
             };
         macro_rules! start {
@@ -44,6 +45,7 @@ impl Connection {
             StreamQuery::ConnectSubscription(call) => start!(call, CONNECT_SUBSCRIPTION),
             StreamQuery::InstallAcpAgent(call) => start!(call, INSTALL_ACP_AGENT),
             StreamQuery::UpdateAcpAgent(call) => start!(call, UPDATE_ACP_AGENT),
+            StreamQuery::WatchAttemptGroup(call) => start!(call, WATCH_ATTEMPT_GROUP),
             StreamQuery::AskSideChat(call) => start!(call, ASK_SIDE_CHAT),
             StreamQuery::DownloadSpeechModel(call) => start!(call, DOWNLOAD_SPEECH_MODEL),
             StreamQuery::WatchInbox(call) => start!(call, WATCH_INBOX),

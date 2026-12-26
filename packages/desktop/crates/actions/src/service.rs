@@ -85,6 +85,8 @@ macro_rules! feature_queries {
     ($define:ident) => {
         $define! {
             agent::agent_service {
+                keep_attempt KEEP_ATTEMPT KeepAttempt KeepAttemptRequest KeepAttemptResponse;
+                discard_attempts DISCARD_ATTEMPTS DiscardAttempts DiscardAttemptsRequest DiscardAttemptsResponse;
                 run_shell_command RUN_SHELL_COMMAND RunShellCommand RunShellCommandRequest RunShellCommandResponse;
                 stop_shell_command STOP_SHELL_COMMAND StopShellCommand StopShellCommandRequest StopShellCommandResponse;
                 get_chat_gpt_subscription GET_CHAT_GPT_SUBSCRIPTION GetChatGptSubscription GetChatGptSubscriptionRequest GetChatGptSubscriptionResponse;

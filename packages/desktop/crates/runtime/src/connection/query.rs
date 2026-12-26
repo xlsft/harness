@@ -63,6 +63,8 @@ impl Connection {
             Query::StopShellCommand(call) => {
                 self.selected(&call.request.session_id) && !call.request.command_id.is_empty()
             }
+            Query::KeepAttempt(call) => !call.request.group_id.is_empty() && call.request.index >= 0,
+            Query::DiscardAttempts(call) => !call.request.group_id.is_empty(),
             Query::StopTask(call) => {
                 self.selected(&call.request.session_id) && !call.request.task_id.is_empty()
             }
