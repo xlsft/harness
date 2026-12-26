@@ -1,0 +1,13 @@
+[package]
+name = "harness-todo"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui.workspace = true
+harness-locales = { path = "../../crates/locales" }
+harness-session = { path = "../../crates/session" }
+harness-ui = { path = "../../crates/ui" }
+harness-wire = { path = "../../crates/wire" }
+harness-workspace = { path = "../../crates/workspace" }

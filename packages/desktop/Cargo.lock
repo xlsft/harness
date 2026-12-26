@@ -2722,6 +2722,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-todo"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "harness-locales",
+ "harness-session",
+ "harness-ui",
+ "harness-wire",
+ "harness-workspace",
+]
+
+[[package]]
 name = "harness-transcript"
 version = "0.1.0"
 dependencies = [
