@@ -3,7 +3,7 @@
 use crate::Command;
 use async_channel::{Receiver, Sender};
 use harness_locales::tt;
-use harness_wire::harness::{agent, auth, library, llm, mcp, speech, sync};
+use harness_wire::harness::{agent, auth, library, llm, mcp, speech, sync, vcs};
 use std::time::Instant;
 
 /// A handle to the window worker. No service endpoint or token enters a feature.
@@ -376,6 +376,9 @@ macro_rules! feature_queries {
             }
             auth::billing_service {
                 export_usage_csv EXPORT_USAGE_CSV ExportUsageCsv ExportUsageCsvRequest ExportUsageCsvResponse;
+            }
+            vcs::vcs_service {
+                list_vcs_connections LIST_CONNECTIONS ListVcsConnections ListConnectionsRequest ListConnectionsResponse;
             }
             llm::provider_service {
                 get_search GET_SEARCH GetSearch GetSearchRequest GetSearchResponse;
