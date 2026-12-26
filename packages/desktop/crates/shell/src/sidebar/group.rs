@@ -11,7 +11,10 @@ use super::{
 };
 use crate::{Shell, panes::Pane};
 
-fn folder<'a>(section: Section<'_>, items: &[&'a SessionInfo], grouping: Grouping) -> &'a str {
+fn folder<'a>(section: Section<'a>, items: &[&'a SessionInfo], grouping: Grouping) -> &'a str {
+    if let Section::Project(entry) = section {
+        return entry.primary();
+    }
     if !matches!(section, Section::Folder(_)) {
         return "";
     }
@@ -103,8 +106,26 @@ impl Shell {
         )
         .hit_size(20.)
         .size(13.)
-        .disabled(self.busy())
-        .on_click(cx.listener(move |this, _, window, cx| this.start_in(&plus, window, cx)));
+        .disabled(self.busy());
+        let button = match section {
+            Section::Project(entry) if entry.folders.len() > 1 => menu(
+                SharedString::from(format!("group-folders-{key}")),
+                button.color(theme.muted),
+                theme,
+            )
+            .anchor(MenuAnchor::BottomLeft)
+            .disabled(self.busy())
+            .items(entry.folders.iter().map(|link| {
+                let folder = link.folder.clone();
+                menu_item(folder.clone()).icon("folder").on_click(
+                    cx.listener(move |this, _, window, cx| this.start_in(&folder, window, cx)),
+                )
+            }))
+            .into_any_element(),
+            _ => button
+                .on_click(cx.listener(move |this, _, window, cx| this.start_in(&plus, window, cx)))
+                .into_any_element(),
+        };
         let pin = pin_action(self.sidebar.pins.contains(&key))
             .debug_id("group-pin")
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -113,11 +134,13 @@ impl Shell {
                 }
                 cx.notify();
             }));
-        [
-            self.project_actions(folder_actions(actions.item(pin), path), path, cx)
-                .into_any_element(),
-            button.into_any_element(),
-        ]
+        let actions = folder_actions(actions.item(pin), path);
+        let actions = if matches!(section, Section::Project(_)) {
+            actions
+        } else {
+            self.project_actions(actions, path, cx)
+        };
+        [actions.into_any_element(), button]
     }
 }
 

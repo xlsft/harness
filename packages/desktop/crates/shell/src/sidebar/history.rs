@@ -26,6 +26,7 @@ impl Shell {
             self.sidebar.grouping,
             query,
             self.pinned_groups(),
+            self.sidebar.projects.catalog(),
         );
         let header = row()
             .debug_selector(|| "sidebar-recent".into())
@@ -62,6 +63,9 @@ impl Shell {
                         })
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.sidebar.grouping = mode;
+                            if mode == Grouping::Project {
+                                this.refresh_projects(cx);
+                            }
                             cx.notify();
                         }))
                 }),
@@ -128,8 +132,23 @@ impl Shell {
                     theme.muted,
                 ))
                 .child(div().truncate().child(label))
+                .when_some(
+                    match section {
+                        Section::Project(entry) => entry
+                            .project
+                            .local
+                            .as_ref()
+                            .map(|metadata| &metadata.ticker)
+                            .filter(|ticker| !ticker.is_empty()),
+                        _ => None,
+                    },
+                    |row, ticker| {
+                        row.child(div().flex_none().text_size(px(10.5)).child(ticker.clone()))
+                    },
+                )
                 .tooltip(tooltip(match section {
                     Section::Folder(path) => path.to_owned(),
+                    Section::Project(entry) => entry.primary().to_owned(),
                     _ => section.label().to_owned(),
                 }));
             let toggle = key.to_owned();

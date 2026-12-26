@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, HashSet};
 use harness_locales::tt;
 use harness_wire::harness::agent::v1::SessionInfo;
 
+use super::projects::{Catalog, Registration};
 use crate::navigation::title;
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
@@ -13,9 +14,10 @@ pub(super) enum Grouping {
     Flat,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Section<'a> {
     Pinned,
+    Project(&'a Registration),
     Chats,
     Folder(&'a str),
     Flat,
@@ -37,7 +39,7 @@ pub(super) fn checkout(session: &SessionInfo) -> &str {
 }
 
 impl<'a> Section<'a> {
-    fn of(session: &'a SessionInfo, grouping: Grouping) -> Self {
+    fn of(session: &'a SessionInfo, grouping: Grouping, catalog: Option<&'a Catalog>) -> Self {
         if session.pinned {
             return Self::Pinned;
         }
@@ -50,6 +52,12 @@ impl<'a> Section<'a> {
         if grouping == Grouping::Directory && !session.cwd.is_empty() {
             return Self::Folder(&session.cwd);
         }
+        if (!session.remote || session.device_name == "this computer")
+            && let Some(entry) =
+                catalog.and_then(|projects| projects.resolve(&session.cwd, checkout(session)))
+        {
+            return Self::Project(entry);
+        }
         Self::Folder(basename(if session.repo.is_empty() {
             checkout(session)
         } else {
@@ -61,6 +69,18 @@ impl<'a> Section<'a> {
         match self {
             Self::Pinned => tt("session.history.group.pinned"),
             Self::Chats => tt("session.history.group.chats"),
+            Self::Project(entry) => {
+                let project = &entry.project;
+                [
+                    project.metadata.as_ref().map(|data| data.name.as_str()),
+                    project.local.as_ref().map(|data| data.name.as_str()),
+                    project.metadata.as_ref().map(|data| data.ticker.as_str()),
+                ]
+                .into_iter()
+                .flatten()
+                .find(|value| !value.is_empty())
+                .unwrap_or_else(|| basename(entry.primary()))
+            }
             Self::Folder("") => tt("workspace.folder.none"),
             Self::Folder(path) => basename(path),
             Self::Flat => "",
@@ -71,6 +91,7 @@ impl<'a> Section<'a> {
         match self {
             Self::Pinned => "\0pinned",
             Self::Chats => "\0chats",
+            Self::Project(entry) => &entry.key,
             Self::Folder(path) => path,
             Self::Flat => "\0flat",
         }
@@ -82,11 +103,21 @@ pub(super) fn groups<'a>(
     grouping: Grouping,
     search: &str,
     pins: &HashSet<String>,
+    catalog: Option<&'a Catalog>,
 ) -> Vec<(Section<'a>, Vec<&'a SessionInfo>)> {
     let query = search.trim().to_lowercase();
-    let mut grouped = BTreeMap::<_, Vec<_>>::new();
+    let catalog = catalog.filter(|_| grouping == Grouping::Project);
+    let mut grouped = BTreeMap::new();
+    if let Some(catalog) = catalog {
+        for entry in catalog.registered() {
+            let section = Section::Project(entry);
+            if query.is_empty() || section.label().to_lowercase().contains(&query) {
+                grouped.insert(section.key(), (section, Vec::new()));
+            }
+        }
+    }
     for info in sessions {
-        let section = Section::of(info, grouping);
+        let section = Section::of(info, grouping, catalog);
         if info.archived
             || (!query.is_empty()
                 && !title(info).to_lowercase().contains(&query)
@@ -94,9 +125,13 @@ pub(super) fn groups<'a>(
         {
             continue;
         }
-        grouped.entry(section).or_default().push(info);
+        grouped
+            .entry(section.key())
+            .or_insert_with(|| (section, Vec::new()))
+            .1
+            .push(info);
     }
-    let mut sections: Vec<_> = grouped.into_iter().collect();
+    let mut sections: Vec<_> = grouped.into_values().collect();
     for (_, items) in &mut sections {
         items.sort_by(|a, b| b.created_at.cmp(&a.created_at));
     }
@@ -106,7 +141,10 @@ pub(super) fn groups<'a>(
             *section != Section::Pinned,
             !pins.contains(section.key()),
             *section != Section::Chats,
-            std::cmp::Reverse(items.last().map(|info| info.created_at.as_str())),
+            std::cmp::Reverse(match section {
+                Section::Project(entry) => Some(entry.project.created_at.as_str()),
+                _ => items.last().map(|info| info.created_at.as_str()),
+            }),
         )
     });
     sections
@@ -140,7 +178,7 @@ mod tests {
                 ..Default::default()
             },
         ];
-        let visible = groups(&history, Grouping::Directory, "", &HashSet::new());
+        let visible = groups(&history, Grouping::Directory, "", &HashSet::new(), None);
         assert_eq!(
             visible,
             [
@@ -150,11 +188,20 @@ mod tests {
             ]
         );
         let pins = HashSet::from(["/work/example".to_owned()]);
-        let sections = groups(&history, Grouping::Directory, "", &pins);
+        let sections = groups(&history, Grouping::Directory, "", &pins, None);
         assert_eq!(sections[0].0, Section::Pinned);
         assert_eq!(sections[1].0, Section::Folder("/work/example"));
         assert_eq!(sections[2].0, Section::Chats);
-        assert!(groups(&history, Grouping::Directory, "private", &HashSet::new()).is_empty());
+        assert!(
+            groups(
+                &history,
+                Grouping::Directory,
+                "private",
+                &HashSet::new(),
+                None
+            )
+            .is_empty()
+        );
     }
 
     #[test]
@@ -177,15 +224,21 @@ mod tests {
             },
         ];
         assert_eq!(
-            groups(&history, Grouping::Directory, "", &HashSet::new()).len(),
+            groups(&history, Grouping::Directory, "", &HashSet::new(), None).len(),
             2
         );
         assert_eq!(
-            groups(&history, Grouping::Project, "", &HashSet::new()),
+            groups(&history, Grouping::Project, "", &HashSet::new(), None),
             [(Section::Folder("example"), vec![&history[1], &history[0]])]
         );
         assert_eq!(
-            groups(&history, Grouping::Flat, " ПРОВЕРКА ", &HashSet::new()),
+            groups(
+                &history,
+                Grouping::Flat,
+                " ПРОВЕРКА ",
+                &HashSet::new(),
+                None
+            ),
             [(Section::Flat, vec![&history[1]])]
         );
     }

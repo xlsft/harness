@@ -1,6 +1,6 @@
 //! Device-local folder bindings for the active issue workspace.
 
-use std::path::Path;
+use std::{collections::HashMap, path::Path};
 
 use gpui::Context;
 use harness_actions::Service;
@@ -24,8 +24,22 @@ pub(crate) struct Projects {
 
 #[derive(Default)]
 pub(super) struct Catalog {
-    projects: Vec<Project>,
-    links: Vec<FolderProject>,
+    projects: Vec<Registration>,
+    // A project may disappear from the workspace while a device link still exists.
+    orphaned: Vec<FolderProject>,
+}
+
+#[derive(Debug, PartialEq)]
+pub(super) struct Registration {
+    pub(super) key: String,
+    pub(super) project: Project,
+    pub(super) folders: Vec<FolderProject>,
+}
+
+impl Registration {
+    pub(super) fn primary(&self) -> &str {
+        self.folders.first().map_or("", |link| link.folder.as_str())
+    }
 }
 
 impl Catalog {
@@ -38,20 +52,57 @@ impl Catalog {
             .list_folder_projects(ListFolderProjectsRequest {})
             .await?
             .links;
-        Ok(Self { projects, links })
+        Ok(Self::new(projects, links))
+    }
+
+    fn new(projects: Vec<Project>, links: Vec<FolderProject>) -> Self {
+        let mut by_id = HashMap::<_, Vec<_>>::new();
+        for link in links {
+            if Path::new(&link.folder).is_absolute() {
+                by_id.entry(link.project_id.clone()).or_default().push(link);
+            }
+        }
+        let projects = projects
+            .into_iter()
+            .map(|project| Registration {
+                key: format!("\0project:{}", project.id),
+                folders: by_id.remove(&project.id).unwrap_or_default(),
+                project,
+            })
+            .collect();
+        Self {
+            projects,
+            orphaned: by_id.into_values().flatten().collect(),
+        }
+    }
+
+    pub(super) fn registered(&self) -> impl Iterator<Item = &Registration> {
+        self.projects
+            .iter()
+            .filter(|entry| !entry.folders.is_empty())
+    }
+
+    pub(super) fn resolve(&self, cwd: &str, checkout: &str) -> Option<&Registration> {
+        let link = self.link(cwd).or_else(|| self.link(checkout))?;
+        self.registered()
+            .find(|entry| entry.project.id == link.project_id)
     }
 
     fn link(&self, path: &str) -> Option<&FolderProject> {
-        self.links
+        self.projects
             .iter()
-            .filter(|link| {
-                Path::new(&link.folder).is_absolute() && Path::new(path).starts_with(&link.folder)
-            })
+            .flat_map(|entry| &entry.folders)
+            .chain(&self.orphaned)
+            .filter(|link| Path::new(path).starts_with(&link.folder))
             .max_by_key(|link| link.folder.len())
     }
 }
 
 impl Projects {
+    pub(super) fn catalog(&self) -> Option<&Catalog> {
+        self.catalog.data()
+    }
+
     fn choices(&self, path: &str, cx: &Context<Shell>) -> Vec<MenuItem> {
         let mut rows = Vec::new();
         if let Some(error) = self.binding.error() {
@@ -84,7 +135,7 @@ impl Projects {
                     );
                 }))
         };
-        for project in &catalog.projects {
+        for Registration { project, .. } in &catalog.projects {
             let label = match project.local.as_ref().or(project.metadata.as_ref()) {
                 Some(metadata) => format!("{} · {}", metadata.ticker, metadata.name),
                 None => project.id.clone(),
@@ -163,16 +214,107 @@ mod tests {
     use super::*;
 
     #[test]
+    fn registered_groups_keep_empty_projects_and_resolve_worktrees_and_local_profiles() {
+        use super::super::groups::{Grouping, Section, groups};
+        use harness_wire::harness::{
+            agent::v1::{SessionInfo, Worktree},
+            library::v1::ProjectMetadata,
+        };
+
+        let project = |id: &str, name: &str| Project {
+            id: id.into(),
+            metadata: Some(ProjectMetadata {
+                name: name.into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let catalog = Catalog::new(
+            vec![
+                project("one", "Roadmap"),
+                project("two", "Planned"),
+                project("three", "Skipped"),
+            ],
+            [("/code/a", "one"), ("/code/b", "one"), ("/future", "two")]
+                .map(|(folder, id)| FolderProject {
+                    folder: folder.into(),
+                    project_id: id.into(),
+                })
+                .into(),
+        );
+        let local = SessionInfo {
+            cwd: "/code/b/src".into(),
+            ..Default::default()
+        };
+        let history = [
+            local.clone(),
+            SessionInfo {
+                cwd: "/tmp/branch".into(),
+                worktree: Some(Worktree {
+                    repository_path: "/code/a".into(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            SessionInfo {
+                remote: true,
+                device_name: "this computer".into(),
+                ..local.clone()
+            },
+            SessionInfo {
+                remote: true,
+                ..local.clone()
+            },
+            SessionInfo {
+                no_folder: true,
+                ..local.clone()
+            },
+            SessionInfo {
+                pinned: true,
+                ..local.clone()
+            },
+        ];
+        let pins = std::collections::HashSet::from(["\0project:one".to_owned()]);
+        let sections = groups(&history, Grouping::Project, "", &pins, Some(&catalog));
+        assert_eq!(sections.len(), 5);
+        assert_eq!(sections[0], (Section::Pinned, vec![&history[5]]));
+        assert_eq!(sections[1].0.label(), "Roadmap");
+        assert_eq!(sections[1].1, [&history[0], &history[1], &history[2]]);
+        assert_eq!(sections[2], (Section::Chats, vec![&history[4]]));
+        assert!(sections.contains(&(Section::Folder("src"), vec![&history[3]])));
+        assert!(
+            sections
+                .iter()
+                .any(|(section, rows)| section.label() == "Planned" && rows.is_empty())
+        );
+        assert_eq!(
+            groups(&history, Grouping::Project, "road", &pins, Some(&catalog)).len(),
+            1
+        );
+        for mode in [Grouping::Directory, Grouping::Flat] {
+            assert!(
+                groups(&history, mode, "", &pins, Some(&catalog))
+                    .iter()
+                    .all(|(section, _)| !matches!(section, Section::Project(_)))
+            );
+        }
+    }
+
+    #[test]
     fn nearest_ancestor_wins_without_crossing_a_directory_boundary() {
-        let catalog = Catalog {
-            links: ["/work", "/work/repo"]
+        let catalog = Catalog::new(
+            vec![Project {
+                id: "/work".into(),
+                ..Default::default()
+            }],
+            ["/work", "/work/repo"]
                 .map(|folder| FolderProject {
                     folder: folder.into(),
                     project_id: folder.into(),
                 })
                 .into(),
-            ..Default::default()
-        };
+        );
+        assert!(catalog.resolve("/work/repo/src", "/work").is_none());
         for (path, expected) in [
             ("/work/repo", Some("/work/repo")),
             ("/work/repo/src", Some("/work/repo")),

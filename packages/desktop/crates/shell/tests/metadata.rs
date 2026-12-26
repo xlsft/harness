@@ -4,8 +4,15 @@ mod profile;
 pub mod replay;
 
 use gpui::{TestAppContext, VisualTestContext, px, size};
+use harness_actions::Query;
 use harness_shell::Command;
-use harness_wire::harness::agent::v1::UpdateSessionRequest;
+use harness_wire::harness::{
+    agent::v1::{
+        FolderProject, ListFolderProjectsResponse, SessionInfo, SetFolderProjectResponse,
+        UpdateSessionRequest,
+    },
+    library::v1::{ListProjectsResponse, Project},
+};
 use replay::{Replay, click};
 
 fn choose(cx: &mut VisualTestContext, action: &'static str) {
@@ -138,14 +145,6 @@ fn group_pin_does_not_change_the_session_or_open_it(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn inherited_links_can_be_overridden_but_only_direct_links_can_be_removed(cx: &mut TestAppContext) {
-    use harness_actions::Query;
-    use harness_wire::harness::{
-        agent::v1::{
-            FolderProject, ListFolderProjectsResponse, SessionInfo, SetFolderProjectResponse,
-        },
-        library::v1::{ListProjectsResponse, Project},
-    };
-
     let (app, cx) = sidebar(cx);
     let cwd = "/work/example";
     app.catalog(
@@ -157,38 +156,12 @@ fn inherited_links_can_be_overridden_but_only_direct_links_can_be_removed(cx: &m
         cx,
     );
     assert!(app.commands.is_empty());
-    let load = |folder: &str, cx: &mut VisualTestContext| {
-        let Ok(Command::Query(Query::ListProjects(call))) = app.commands.try_recv() else {
-            panic!("expected the issue project list");
-        };
-        call.reply
-            .try_send(Ok(ListProjectsResponse {
-                projects: vec![Project {
-                    id: "project".into(),
-                    ..Default::default()
-                }],
-            }))
-            .unwrap();
-        cx.run_until_parked();
-        let Ok(Command::Query(Query::ListFolderProjects(call))) = app.commands.try_recv() else {
-            panic!("expected device-local links");
-        };
-        call.reply
-            .try_send(Ok(ListFolderProjectsResponse {
-                links: vec![FolderProject {
-                    project_id: "project".into(),
-                    folder: folder.into(),
-                }],
-            }))
-            .unwrap();
-        cx.run_until_parked();
-    };
     for (parent, action, target) in [
         ("/work", "group-link", "project"),
         (cwd, "group-unlink", ""),
     ] {
         click(cx, "group-actions-/work/example");
-        load(parent, cx);
+        load_projects(&app, &[parent], cx);
         assert_eq!(cx.debug_bounds("group-unlink").is_some(), parent == cwd);
         click(cx, action);
         let Ok(Command::Query(Query::SetFolderProject(call))) = app.commands.try_recv() else {
@@ -200,6 +173,63 @@ fn inherited_links_can_be_overridden_but_only_direct_links_can_be_removed(cx: &m
             .try_send(Ok(SetFolderProjectResponse {}))
             .unwrap();
         cx.run_until_parked();
-        load(if target.is_empty() { "/work" } else { cwd }, cx);
+        load_projects(&app, &[if target.is_empty() { "/work" } else { cwd }], cx);
     }
+}
+
+fn load_projects(app: &Replay, folders: &[&str], cx: &mut VisualTestContext) {
+    let Ok(Command::Query(Query::ListProjects(call))) = app.commands.try_recv() else {
+        panic!("expected the issue project list");
+    };
+    call.reply
+        .try_send(Ok(ListProjectsResponse {
+            projects: vec![Project {
+                id: "project".into(),
+                ..Default::default()
+            }],
+        }))
+        .unwrap();
+    cx.run_until_parked();
+    let Ok(Command::Query(Query::ListFolderProjects(call))) = app.commands.try_recv() else {
+        panic!("expected device-local links");
+    };
+    call.reply
+        .try_send(Ok(ListFolderProjectsResponse {
+            links: folders
+                .iter()
+                .map(|folder| FolderProject {
+                    project_id: "project".into(),
+                    folder: (*folder).into(),
+                })
+                .collect(),
+        }))
+        .unwrap();
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn project_mode_uses_device_links_without_binding_a_registered_group_again(
+    cx: &mut TestAppContext,
+) {
+    let (app, cx) = sidebar(cx);
+    app.catalog(
+        vec![SessionInfo {
+            id: "local".into(),
+            cwd: "/code/a".into(),
+            ..Default::default()
+        }],
+        cx,
+    );
+    let header = cx.debug_bounds("sidebar-recent").unwrap();
+    // The project toggle is the middle of three 20px buttons separated by 4px.
+    let project = gpui::point(header.right() - px(34.), header.center().y);
+    cx.simulate_mouse_move(project, None, Default::default());
+    cx.simulate_click(project, Default::default());
+    cx.run_until_parked();
+    load_projects(&app, &["/code/a", "/code/b"], cx);
+    assert!(cx.debug_bounds("session-local").is_some());
+    click(cx, "group-actions-\0project:project");
+    assert!(cx.debug_bounds("group-link").is_none());
+    assert!(cx.debug_bounds("group-create").is_some());
+    assert!(app.commands.is_empty());
 }
