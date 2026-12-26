@@ -6,6 +6,7 @@ mod changes;
 mod connectors;
 mod form;
 mod inventory;
+mod management;
 mod operation;
 
 use gpui::{AnyElement, AnyView, App, Context, Window, div, prelude::*};

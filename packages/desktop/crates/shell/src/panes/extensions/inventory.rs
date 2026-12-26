@@ -1,13 +1,19 @@
 use gpui::{AnyElement, Context, Div, SharedString, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Theme, button, column, icon, list_action, pane, tooltip};
+use harness_ui::{Theme, button, column, icon, list_action, pane, row, tooltip};
 use harness_wire::harness::agent::v1::{
-    GetSkillDetailRequest, ListExtensionPluginsResponse, ListExtensionSkillsResponse, Plugin,
-    PluginContents, PluginStatus, SetPluginApprovalRequest, SetPluginEnabledRequest, SlashCommand,
+    AddPluginMarketplaceRequest, ExtensionSkill, GetSkillDetailRequest,
+    ListExtensionPluginsResponse, ListExtensionSkillsResponse, Plugin, PluginContents,
+    SlashCommand,
 };
 use harness_workspace::slash;
 
-use super::{Extensions, Tab, operation::Change};
+use super::{
+    Extensions, Tab,
+    catalog::audits,
+    management::{marketplace_actions, plugin_actions, skill_actions},
+    operation::Change,
+};
 
 pub(super) struct Entry<'a> {
     pub id: &'a str,
@@ -81,49 +87,7 @@ impl Extensions {
         for group in &data.groups {
             body = body.child(pane::section(group.title.clone(), theme));
             for skill in &group.skills {
-                let Some(command) = skill.command.as_ref() else {
-                    continue;
-                };
-                let key = format!("skill-{}-{}-{}", group.key, command.name, command.path);
-                let selected = self.selected.as_ref() == Some(&key);
-                let request = GetSkillDetailRequest {
-                    name: command.name.clone(),
-                    path: command.path.clone(),
-                    cwd: self.folder.clone(),
-                };
-                let detail = if skill.blocked_by_policy {
-                    tt("extensions.skills.blockedByAdmin")
-                } else if !command.enabled {
-                    tt("common.status.off")
-                } else {
-                    command.description.as_str()
-                };
-                let trigger = Entry {
-                    id: &key,
-                    title: &command.name,
-                    description: detail,
-                    glyph: "page",
-                    selected,
-                }
-                .render(theme, true, None, None);
-                let read = request.clone();
-                body = body.child(trigger.on_click(cx.listener(move |this, _, _, cx| {
-                    this.skill.clear();
-                    this.selected = (!selected).then(|| key.clone());
-                    if !selected {
-                        this.load_skill(read.clone(), cx);
-                    }
-                    cx.notify();
-                })));
-                if selected {
-                    body = body.child(self.skill_detail(
-                        command,
-                        request,
-                        !skill.blocked_by_policy,
-                        theme,
-                        cx,
-                    ));
-                }
+                body = body.child(self.skill_row(skill, &group.key, theme, cx));
             }
         }
         if !data.waiting.is_empty() {
@@ -132,20 +96,96 @@ impl Extensions {
                 theme,
             ));
             for skill in &data.waiting {
-                if let Some(item) = &skill.external {
-                    body = body.child(pane::caption(
-                        item.name.clone(),
-                        if item.changed_on_disk {
-                            tt("extensions.skills.changedOnDisk")
-                        } else {
-                            tt("extensions.connection.needsApproval")
-                        },
-                        theme,
-                    ));
-                }
+                body = body.child(self.skill_row(skill, "waiting", theme, cx));
             }
         }
         body.into_any_element()
+    }
+
+    fn skill_row(
+        &self,
+        skill: &ExtensionSkill,
+        group: &str,
+        theme: Theme,
+        cx: &Context<Self>,
+    ) -> Div {
+        let mut view = column().flex_none();
+        let external = skill.external.as_ref();
+        let command = skill.command.as_ref();
+        let Some(name) = command
+            .map(|c| &c.name)
+            .or_else(|| external.map(|v| &v.name))
+        else {
+            return view;
+        };
+        let path = command.map_or("", |c| c.path.as_str());
+        let key = format!("skill-{group}-{name}-{path}");
+        let selected = self.selected.as_ref() == Some(&key);
+        let description = if skill.blocked_by_policy {
+            tt("extensions.skills.blockedByAdmin")
+        } else if external.is_some_and(|v| v.changed_on_disk) {
+            tt("extensions.skills.changedOnDisk")
+        } else if external.is_some_and(|v| !v.approved) {
+            tt("extensions.connection.needsApproval")
+        } else if command.is_some_and(|c| !c.enabled) {
+            tt("common.status.off")
+        } else {
+            command.map_or("", |c| &c.description)
+        };
+        let request = command.map(|c| GetSkillDetailRequest {
+            name: c.name.clone(),
+            path: c.path.clone(),
+            cwd: self.folder.clone(),
+        });
+        let trigger = Entry {
+            id: &key,
+            title: name,
+            description,
+            glyph: "page",
+            selected,
+        }
+        .render(theme, !self.save.loading(), None, None);
+        let read = request.clone();
+        view = view.child(trigger.on_click(cx.listener(move |this, _, _, cx| {
+            if this.save.loading() {
+                return;
+            }
+            this.skill.clear();
+            this.save.clear();
+            this.selected = (!selected).then(|| key.clone());
+            if !selected && let Some(request) = &read {
+                this.load_skill(request.clone(), cx);
+            }
+            cx.notify();
+        })));
+        if !selected {
+            return view;
+        }
+        if let Some(item) = external {
+            view = view
+                .child(pane::caption(
+                    item.source.clone(),
+                    item.description.clone(),
+                    theme,
+                ))
+                .child(item.content_hash.clone())
+                .children(audits(&item.audits))
+                .children(item.files.iter().cloned());
+        }
+        if let (Some(command), Some(request)) = (command, request) {
+            view = view.child(self.skill_detail(
+                command,
+                request,
+                !skill.blocked_by_policy,
+                theme,
+                cx,
+            ));
+        }
+        let actions = skill_actions(skill, &self.folder);
+        if !actions.is_empty() {
+            view = view.child(self.operations(name, actions, theme, cx));
+        }
+        view
     }
 
     fn skill_detail(
@@ -200,7 +240,10 @@ impl Extensions {
         theme: Theme,
         cx: &Context<Self>,
     ) -> AnyElement {
-        if data.groups.is_empty() && data.marketplaces.is_empty() {
+        if data.groups.is_empty()
+            && data.marketplaces.is_empty()
+            && data.suggested_marketplaces.is_empty()
+        {
             return pane::empty("box", Tab::Plugins.empty(), "", theme).into_any_element();
         }
         let mut body = pane::body("extension-plugins", theme);
@@ -245,14 +288,40 @@ impl Extensions {
                 }
             }
         }
-        if !data.marketplaces.is_empty() {
+        if !data.marketplaces.is_empty() || !data.suggested_marketplaces.is_empty() {
             body = body.child(pane::section(tt("extensions.plugins.marketplaces"), theme));
             for market in &data.marketplaces {
-                body = body.child(pane::caption(
-                    market.name.clone(),
-                    market.source.clone(),
-                    theme,
-                ));
+                let actions = marketplace_actions(market);
+                body = body.child(
+                    row()
+                        .gap(px(6.))
+                        .child(pane::caption(
+                            market.name.clone(),
+                            market.source.clone(),
+                            theme,
+                        ))
+                        .when(!actions.is_empty(), |row| {
+                            row.child(self.operations(&market.name, actions, theme, cx))
+                        }),
+                );
+                for text in [&market.refusal, &market.problem] {
+                    if !text.is_empty() {
+                        body = body.child(text.clone());
+                    }
+                }
+            }
+            let mut suggestions = data.suggested_marketplaces.iter().collect::<Vec<_>>();
+            suggestions.sort_by_key(|(name, _)| *name);
+            for (name, source) in suggestions {
+                let action = Change::AddMarketplace(AddPluginMarketplaceRequest {
+                    source: source.clone(),
+                });
+                body = body.child(
+                    row()
+                        .gap(px(6.))
+                        .child(pane::caption(name.clone(), source.clone(), theme))
+                        .child(self.operations(name, vec![action], theme, cx)),
+                );
             }
         }
         body.into_any_element()
@@ -268,50 +337,15 @@ impl Extensions {
         if let Some(contents) = &plugin.contents {
             detail = detail.children(contents_text(contents));
         }
-        if matches!(
-            plugin.status(),
-            PluginStatus::NotInstalled | PluginStatus::BlockedByPolicy | PluginStatus::Unspecified
-        ) {
-            return detail;
-        }
-        let mut actions = Vec::new();
-        if !plugin.managed {
-            actions.push(Change::Toggle(SetPluginEnabledRequest {
-                id: plugin.id.clone(),
-                enabled: !plugin.enabled,
-            }));
-        }
-        if let Some(request) = approval(plugin) {
-            detail = detail.child(plugin.content_hash.clone());
-            actions.push(Change::Approval(request));
-        }
+        detail = detail
+            .child(plugin.content_hash.clone())
+            .children(plugin.problems.iter().cloned());
+        let actions = plugin_actions(plugin, &self.folder);
         if actions.is_empty() {
             return detail;
         }
         detail.child(self.operations(&plugin.name, actions, theme, cx))
     }
-}
-
-fn approval(plugin: &Plugin) -> Option<SetPluginApprovalRequest> {
-    if !plugin.approved
-        && (plugin.contents.is_none()
-            || plugin.content_hash.is_empty()
-            || matches!(
-                plugin.status(),
-                PluginStatus::Broken | PluginStatus::ChangedOnDisk
-            ))
-    {
-        return None;
-    }
-    Some(SetPluginApprovalRequest {
-        id: plugin.id.clone(),
-        approved: !plugin.approved,
-        content_hash: if plugin.approved {
-            String::new()
-        } else {
-            plugin.content_hash.clone()
-        },
-    })
 }
 
 pub(super) fn contents_text(contents: &PluginContents) -> Vec<String> {
@@ -366,28 +400,4 @@ pub(super) fn contents_text(contents: &PluginContents) -> Vec<String> {
         )
     }));
     sections
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn approval_requires_reviewable_content_and_binds_the_hash_shown() {
-        let mut plugin = Plugin {
-            id: "test@catalog".into(),
-            status: PluginStatus::NeedsApproval as i32,
-            ..Default::default()
-        };
-        assert!(approval(&plugin).is_none());
-        plugin.content_hash = "shown".into();
-        assert!(approval(&plugin).is_none());
-        plugin.contents = Some(PluginContents::default());
-        assert_eq!(approval(&plugin).unwrap().content_hash, "shown");
-        plugin.status = PluginStatus::ChangedOnDisk as i32;
-        assert!(approval(&plugin).is_none());
-        plugin.approved = true;
-        let request = approval(&plugin).unwrap();
-        assert!(!request.approved);
-        assert!(request.content_hash.is_empty());
-    }
 }

@@ -1,4 +1,5 @@
 mod detail;
+pub(super) use detail::audits;
 mod filters;
 
 use super::{Extensions, Listing, Resource, Tab};

@@ -3,12 +3,26 @@ use gpui::{Context, SharedString};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Menu, Theme, menu_item, pane};
 use harness_wire::harness::agent::v1::{
-    InstallExternalSkillRequest, InstallPluginRequest, SetPluginApprovalRequest,
-    SetPluginEnabledRequest,
+    AddPluginMarketplaceRequest, InstallExternalSkillRequest, InstallPluginRequest,
+    RemoveExternalSkillRequest, RemovePluginMarketplaceRequest, RemovePluginRequest,
+    RemoveSkillRequest, SetExternalSkillApprovalRequest, SetPluginApprovalRequest,
+    SetPluginEnabledRequest, SetPluginPinnedRequest, SkillSwitch, UpdatePluginMarketplaceRequest,
+    UpdatePluginRequest, UpdateUserPreferencesRequest,
 };
 
 #[derive(Clone)]
 pub(super) enum Change {
+    Switch(SkillSwitch),
+    ApproveExternal(SetExternalSkillApprovalRequest),
+    RemoveExternal(RemoveExternalSkillRequest),
+    RemoveSkill(RemoveSkillRequest),
+    RemovePlugin(RemovePluginRequest),
+    Pin(SetPluginPinnedRequest),
+    Update(UpdatePluginRequest),
+    AddMarketplace(AddPluginMarketplaceRequest),
+    UpdateMarketplace(UpdatePluginMarketplaceRequest),
+    RemoveMarketplace(RemovePluginMarketplaceRequest),
+
     InstallSkill(InstallExternalSkillRequest),
     InstallPlugin(InstallPluginRequest),
     Toggle(SetPluginEnabledRequest),
@@ -18,6 +32,20 @@ pub(super) enum Change {
 impl Change {
     fn label(&self) -> &'static str {
         match self {
+            Self::AddMarketplace(_) => tt("common.action.add"),
+            Self::Update(_) | Self::UpdateMarketplace(_) => tt("extensions.plugins.update"),
+            Self::Pin(request) if request.pinned => tt("session.history.pin"),
+            Self::Pin(_) => tt("session.history.unpin"),
+            Self::RemoveSkill(_)
+            | Self::RemoveExternal(_)
+            | Self::RemovePlugin(_)
+            | Self::RemoveMarketplace(_) => tt("common.action.remove"),
+            Self::ApproveExternal(request) if request.approved => {
+                tt("extensions.plugins.approveDevice")
+            }
+            Self::ApproveExternal(_) => tt("extensions.connectors.revokeTrust"),
+            Self::Switch(request) if request.enabled => tt("common.action.enable"),
+            Self::Switch(_) => tt("common.action.disable"),
             Self::InstallSkill(_) | Self::InstallPlugin(_) => tt("extensions.catalog.install"),
             Self::Toggle(request) if request.enabled => tt("common.action.enable"),
             Self::Toggle(_) => tt("common.action.disable"),
@@ -36,6 +64,7 @@ impl Extensions {
         cx: &Context<Self>,
     ) -> Menu {
         let selected = self.selected.clone();
+        let tab = self.tab;
         let label = match actions.as_slice() {
             [only] => only.label(),
             _ => tt("common.action.menu"),
@@ -48,13 +77,28 @@ impl Extensions {
         .disabled(self.save.loading() || actions.is_empty())
         .items(actions.into_iter().map(|action| {
             let selected = selected.clone();
-            menu_item(action.label())
-                .confirm(format_tt("extensions.connectors.confirmUpdate", &[&name]))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if this.selected == selected && !this.save.loading() {
-                        this.apply_change(action.clone(), cx);
-                    }
-                }))
+            let item = menu_item(action.label());
+            let item = match &action {
+                Change::RemoveSkill(_) | Change::RemoveExternal(_) => item
+                    .danger()
+                    .confirm(format_tt("extensions.skills.remove", &[&name])),
+                Change::RemovePlugin(request) => item
+                    .danger()
+                    .confirm(format_tt("extensions.plugins.remove", &[&request.id])),
+                Change::RemoveMarketplace(_) => item
+                    .danger()
+                    .confirm(format_tt("extensions.plugins.removeMarket", &[&name])),
+                _ => item.confirm(format_tt("extensions.connectors.confirmUpdate", &[&name])),
+            };
+            item.on_click(cx.listener(move |this, _, _, cx| {
+                if this.tab == tab
+                    && this.selected == selected
+                    && !this.save.loading()
+                    && !this.listing.loading()
+                {
+                    this.apply_change(action.clone(), cx);
+                }
+            }))
         }))
     }
 
@@ -63,6 +107,33 @@ impl Extensions {
         self.mutate(
             async move {
                 match action {
+                    Change::Switch(switch) => service
+                        .update_user_preferences(UpdateUserPreferencesRequest {
+                            skill_switch: Some(switch),
+                            ..Default::default()
+                        })
+                        .await
+                        .map(drop),
+                    Change::ApproveExternal(request) => {
+                        service.set_external_skill_approval(request).await.map(drop)
+                    }
+                    Change::RemoveExternal(request) => {
+                        service.remove_external_skill(request).await.map(drop)
+                    }
+                    Change::RemoveSkill(request) => service.remove_skill(request).await.map(drop),
+                    Change::RemovePlugin(request) => service.remove_plugin(request).await.map(drop),
+                    Change::Pin(request) => service.set_plugin_pinned(request).await.map(drop),
+                    Change::Update(request) => service.update_plugin(request).await.map(drop),
+                    Change::AddMarketplace(request) => {
+                        service.add_plugin_marketplace(request).await.map(drop)
+                    }
+                    Change::UpdateMarketplace(request) => {
+                        service.update_plugin_marketplace(request).await.map(drop)
+                    }
+                    Change::RemoveMarketplace(request) => {
+                        service.remove_plugin_marketplace(request).await.map(drop)
+                    }
+
                     Change::InstallSkill(request) => {
                         service.install_external_skill(request).await.map(drop)
                     }
