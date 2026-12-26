@@ -150,3 +150,26 @@ fn image_paste_forwards_the_item_without_replacing_selected_text(cx: &mut TestAp
     cx.dispatch_action(Edit::Copy);
     assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "b");
 }
+
+#[gpui::test]
+fn token_replacement_respects_composition_selection_and_undo(cx: &mut TestAppContext) {
+    use gpui::EntityInputHandler;
+    let (input, cx) = editor(cx);
+    input.update_in(cx, |field, window, cx| {
+        field.set_value("🌍 /he later", window, cx);
+        assert!(!field.replace(1..4, "broken", cx));
+        assert!(!field.replace(5..100, "broken", cx));
+        field.replace_and_mark_text_in_range(None, "你", Some(0..1), window, cx);
+        assert!(field.composing());
+        assert!(!field.replace(5..8, "/help", cx));
+        assert_eq!(&field.value()[field.selection()], "你");
+        field.replace_text_in_range(None, "", window, cx);
+        assert!(!field.composing());
+        assert!(field.replace(5..8, "/help", cx));
+        assert_eq!(field.value(), "🌍 /help later");
+        assert_eq!(field.cursor(), 10);
+        assert_eq!(field.selection(), 10..10);
+    });
+    cx.dispatch_action(Edit::Undo);
+    assert_eq!(value(&input, cx), "🌍 /he later");
+}

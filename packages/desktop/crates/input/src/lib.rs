@@ -4,6 +4,8 @@ mod history;
 mod ime;
 mod keys;
 
+use std::ops::Range;
+
 use buffer::Buffer;
 use gpui::{
     App, Bounds, Context, ElementInputHandler, EventEmitter, FocusHandle, Focusable,
@@ -20,6 +22,9 @@ pub struct Submit;
 
 /// Emitted for edits made by the user, including composition updates.
 pub struct Changed;
+
+/// Emitted when the user navigates within the value without changing the text.
+pub struct Moved;
 
 /// Clipboard content containing an image, forwarded without changing the text selection.
 pub struct Pasted(pub gpui::ClipboardItem);
@@ -38,6 +43,7 @@ pub struct TextInput {
 
 impl EventEmitter<Submit> for TextInput {}
 impl EventEmitter<Changed> for TextInput {}
+impl EventEmitter<Moved> for TextInput {}
 impl EventEmitter<Pasted> for TextInput {}
 
 impl Focusable for TextInput {
@@ -100,6 +106,32 @@ impl TextInput {
         &self.buffer.text
     }
 
+    /// Byte offset of the moving end of the selection.
+    pub fn cursor(&self) -> usize {
+        self.buffer.head
+    }
+
+    /// Ordered UTF-8 byte range of the selection.
+    pub fn selection(&self) -> Range<usize> {
+        self.buffer.selection()
+    }
+
+    /// Whether the current edit is controlled by an input method.
+    pub fn composing(&self) -> bool {
+        self.buffer.marked.is_some()
+    }
+
+    /// Replace a token as one undoable edit, moving the caret after the insertion.
+    /// Reject invalid byte ranges and never interrupt an active IME composition.
+    pub fn replace(&mut self, range: Range<usize>, text: &str, cx: &mut Context<Self>) -> bool {
+        if self.composing() || self.value().get(range.clone()).is_none() {
+            return false;
+        }
+        self.buffer.replace(Some(range), &self.normalize(text));
+        self.changed(cx);
+        true
+    }
+
     /// Restore a draft with a fresh undo history and the caret at its end.
     pub fn set_value(&mut self, text: impl Into<String>, _: &mut Window, cx: &mut Context<Self>) {
         let text = self.normalize(&text.into());
@@ -115,6 +147,11 @@ impl TextInput {
     fn changed(&mut self, cx: &mut Context<Self>) {
         self.reveal_caret(cx);
         cx.emit(Changed);
+    }
+
+    fn moved(&mut self, cx: &mut Context<Self>) {
+        self.reveal_caret(cx);
+        cx.emit(Moved);
     }
 
     fn reveal_caret(&mut self, cx: &mut Context<Self>) {
@@ -137,13 +174,13 @@ impl TextInput {
             event.click_count,
             event.modifiers.shift,
         );
-        self.reveal_caret(cx);
+        self.moved(cx);
     }
 
     fn mouse_move(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
         if event.dragging() && self.focus.is_focused(window) {
             self.buffer.select(self.index(event.position), true);
-            self.reveal_caret(cx);
+            self.moved(cx);
         }
     }
 

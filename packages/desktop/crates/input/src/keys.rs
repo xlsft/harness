@@ -93,7 +93,7 @@ pub fn init(cx: &mut App) {
 
 impl TextInput {
     pub(super) fn edit(&mut self, action: &Edit, _: &mut Window, cx: &mut Context<Self>) {
-        if self.buffer.marked.is_some() {
+        if self.composing() {
             return;
         }
         match action {
@@ -110,7 +110,7 @@ impl TextInput {
             Edit::SelectAll => {
                 self.buffer.anchor = 0;
                 self.buffer.select(self.value().len(), true);
-                return self.reveal_caret(cx);
+                return self.moved(cx);
             }
             Edit::Copy | Edit::Cut => {
                 let range = self.buffer.selection();
@@ -144,14 +144,14 @@ impl TextInput {
     }
 
     pub(super) fn key(&mut self, action: &Key, _: &mut Window, cx: &mut Context<Self>) {
-        if self.buffer.marked.is_some() {
+        if self.composing() {
             return;
         }
         match *action {
             Key::Move(direction, extend) => {
                 self.buffer
                     .select(self.destination(direction, extend), extend);
-                return self.reveal_caret(cx);
+                return self.moved(cx);
             }
             Key::Delete(direction) => {
                 if !self.buffer.delete_to(self.destination(direction, false)) {
