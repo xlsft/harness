@@ -246,6 +246,18 @@ impl Shell {
         self.show_pane(pane, None, window, cx);
     }
 
+    pub(super) fn open_target(
+        &mut self,
+        pane: Pane,
+        target: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Each destination validates its own target against the current session's listings.
+        let target = (!target.is_empty()).then(|| target.to_owned());
+        self.show_pane(pane, target, window, cx);
+    }
+
     pub(super) fn quote_side_chat(
         &mut self,
         text: &str,
