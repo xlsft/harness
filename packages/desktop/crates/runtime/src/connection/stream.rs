@@ -3,57 +3,42 @@ use crate::describe;
 use harness_actions::{Call, StreamQuery};
 use harness_locales::tt;
 use harness_transport::{Client, Error};
-use harness_wire::{harness::agent::v1::agent_service, prost::Message};
+use harness_wire::{harness::agent, prost::Message};
 use std::time::Instant;
 use tokio::task::JoinSet;
 
-impl Connection {
-    pub(super) fn stream(&self, query: StreamQuery, connected: Instant, queries: &mut JoinSet<()>) {
-        let allowed = queries.len() < QUERY_LIMIT
-            && match &query {
-                StreamQuery::AskSideChat(call) => {
-                    self.selected(&call.request.session_id) && !call.request.side_chat_id.is_empty()
+macro_rules! define_streams {
+    ($($package:ident::$service:ident { $($method:ident $path:ident $variant:ident $request:ident $response:ident;)* })*) => {
+        impl Connection {
+            pub(super) fn stream(&self, query: StreamQuery, connected: Instant, queries: &mut JoinSet<()>) {
+                let allowed = queries.len() < QUERY_LIMIT && self.permits_stream(&query);
+                match query {
+                    $($(
+                        StreamQuery::$variant(call) => {
+                            if call.submitted < connected || !allowed {
+                                let _ = call.reply.try_send(Err(tt("common.error.staleAction").into()));
+                                return;
+                            }
+                            queries.spawn(read(self.client.clone(), $package::v1::$service::$path, *call));
+                        }
+                    )*)*
                 }
-                StreamQuery::WatchSimulator(call) => !call.request.udid.is_empty(),
-                StreamQuery::InstallBrowser(_)
-                | StreamQuery::SynthesizeSpeech(_)
-                | StreamQuery::DownloadSpeechModel(_)
-                | StreamQuery::WatchInbox(_)
-                | StreamQuery::ConnectChatGpt(_)
-                | StreamQuery::ConnectSubscription(_)
-                | StreamQuery::InstallAcpAgent(_)
-                | StreamQuery::UpdateAcpAgent(_)
-                | StreamQuery::WatchAttemptGroup(_)
-                | StreamQuery::RunClaudeImport(_)
-                | StreamQuery::RunImportSource(_)
-                | StreamQuery::PullOllamaModel(_) => true,
-            };
-        macro_rules! start {
-            ($call:ident, $path:ident) => {
-                if $call.submitted < connected || !allowed {
-                    let _ = $call
-                        .reply
-                        .try_send(Err(tt("common.error.staleAction").into()));
-                } else {
-                    queries.spawn(read(self.client.clone(), agent_service::$path, *$call));
-                }
-            };
+            }
         }
+    };
+}
+
+harness_actions::feature_streams!(define_streams);
+
+impl Connection {
+    fn permits_stream(&self, query: &StreamQuery) -> bool {
         match query {
-            StreamQuery::SynthesizeSpeech(call) => start!(call, SYNTHESIZE_SPEECH),
-            StreamQuery::InstallBrowser(call) => start!(call, INSTALL_BROWSER),
-            StreamQuery::WatchSimulator(call) => start!(call, WATCH_SIMULATOR),
-            StreamQuery::ConnectChatGpt(call) => start!(call, CONNECT_CHAT_GPT),
-            StreamQuery::ConnectSubscription(call) => start!(call, CONNECT_SUBSCRIPTION),
-            StreamQuery::InstallAcpAgent(call) => start!(call, INSTALL_ACP_AGENT),
-            StreamQuery::UpdateAcpAgent(call) => start!(call, UPDATE_ACP_AGENT),
-            StreamQuery::WatchAttemptGroup(call) => start!(call, WATCH_ATTEMPT_GROUP),
-            StreamQuery::RunClaudeImport(call) => start!(call, RUN_CLAUDE_IMPORT),
-            StreamQuery::RunImportSource(call) => start!(call, RUN_IMPORT_SOURCE),
-            StreamQuery::AskSideChat(call) => start!(call, ASK_SIDE_CHAT),
-            StreamQuery::DownloadSpeechModel(call) => start!(call, DOWNLOAD_SPEECH_MODEL),
-            StreamQuery::WatchInbox(call) => start!(call, WATCH_INBOX),
-            StreamQuery::PullOllamaModel(call) => start!(call, PULL_OLLAMA_MODEL),
+            StreamQuery::AskSideChat(call) => {
+                self.selected(&call.request.session_id) && !call.request.side_chat_id.is_empty()
+            }
+            StreamQuery::WatchSimulator(call) => !call.request.udid.is_empty(),
+            StreamQuery::WatchAttemptGroup(call) => !call.request.id.is_empty(),
+            _ => true,
         }
     }
 }
@@ -65,7 +50,11 @@ async fn read<I: Message, O: Message + Default>(
 ) {
     let pump = async {
         let mut reader = client
-            .stream(path, &call.request, path == agent_service::WATCH_INBOX)
+            .stream(
+                path,
+                &call.request,
+                path == agent::v1::agent_service::WATCH_INBOX,
+            )
             .await?;
         while let Some(event) = reader.next().await? {
             if call.reply.send(Ok(Some(event))).await.is_err() {
