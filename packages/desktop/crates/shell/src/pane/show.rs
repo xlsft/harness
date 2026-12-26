@@ -1,4 +1,6 @@
 //! Apply each requested pane at most once, including across session switches.
+use super::{Pane, Shell};
+use gpui::{Context, Window};
 use harness_wire::harness::agent::v1::{
     SessionEvent, ShowRequested, session_event::Event, show_requested::Kind,
 };
@@ -34,11 +36,11 @@ impl Requests {
             match frame.event.as_ref() {
                 Some(Event::UserMessage(_)) => return None,
                 Some(Event::ShowRequested(request)) => {
-                    if request.kind() != Kind::Terminal {
-                        return None;
-                    }
-                    if request.terminal_id.is_empty() {
-                        continue;
+                    match request.kind() {
+                        Kind::Terminal if request.terminal_id.is_empty() => continue,
+                        Kind::File if request.path.is_empty() => continue,
+                        Kind::File | Kind::Diff | Kind::Terminal => {}
+                        Kind::Url | Kind::Unspecified => return None,
                     }
                     let id = if request.tool_use_id.is_empty() {
                         format!("show{log}:{}", frame.seq)
@@ -62,6 +64,46 @@ impl Requests {
     }
 }
 
+fn file_target(request: &ShowRequested) -> String {
+    if request.line_start <= 0 {
+        return request.path.clone();
+    }
+    format!(
+        "{}#L{}-L{}",
+        request.path,
+        request.line_start,
+        request.line_end.max(request.line_start)
+    )
+}
+
+impl Shell {
+    pub(super) fn show_requested(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(request) = self.active.as_ref().and_then(|session| {
+            let session = session.read().ok()?;
+            if session.info()?.remote || session.ended() || !session.caught_up() {
+                return None;
+            }
+            self.panes
+                .requests
+                .take(session.log_id(), session.events())
+                .cloned()
+        }) else {
+            return;
+        };
+        match request.kind() {
+            Kind::File => self.open_target(Pane::Files, &file_target(&request), window, cx),
+            Kind::Diff => self.open_target(Pane::Changes, &request.path, window, cx),
+            Kind::Terminal if self.pane_available(Pane::Terminal) => {
+                self.open_pane(Pane::Terminal, window, cx);
+                if let Some(view) = self.panes.views.get(&Pane::Terminal) {
+                    crate::panes::reveal_terminal(view, request.terminal_id, window, cx);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -78,6 +120,36 @@ mod tests {
             })),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn file_ranges_and_diff_roots_share_the_one_shot_cursor() {
+        let mut file = ShowRequested {
+            kind: Kind::File.into(),
+            path: "/repo/src/doc.md".into(),
+            line_start: 9,
+            ..Default::default()
+        };
+        assert_eq!(file_target(&file), "/repo/src/doc.md#L9-L9");
+        file.line_end = 12;
+        assert_eq!(file_target(&file), "/repo/src/doc.md#L9-L12");
+        let mut events = vec![SessionEvent {
+            seq: 1,
+            event: Some(Event::ShowRequested(file)),
+            ..Default::default()
+        }];
+        let mut shows = Requests::default();
+        assert_eq!(shows.take("session", &events).unwrap().kind(), Kind::File);
+        events.push(SessionEvent {
+            seq: 2,
+            event: Some(Event::ShowRequested(ShowRequested {
+                kind: Kind::Diff.into(),
+                ..Default::default()
+            })),
+            ..Default::default()
+        });
+        assert_eq!(shows.take("session", &events).unwrap().kind(), Kind::Diff);
+        assert!(shows.take("session", &events).is_none());
     }
 
     #[test]

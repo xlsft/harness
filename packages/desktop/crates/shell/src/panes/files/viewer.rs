@@ -28,6 +28,11 @@ impl Files {
         {
             return;
         }
+        if self.selected.as_ref() != Some(&path) {
+            self.nav.source = Default::default();
+            self.nav.highlight = None;
+        }
+        self.nav.invalid = false;
         let ctx = self.ctx.clone();
         let previous = self
             .content
@@ -60,6 +65,7 @@ impl Files {
             |this, _| {
                 if let Some(data) = this.content.data().filter(|file| !file.is_binary) {
                     this.lines = line_starts(&data.text);
+                    this.nav.show_lines(this.lines.len());
                 }
             },
         );
@@ -171,6 +177,15 @@ impl Files {
                         Some(
                             row()
                                 .h(px(20.))
+                                .when(
+                                    this.nav
+                                        .highlight
+                                        .as_ref()
+                                        .is_some_and(|range| range.contains(&(index + 1))),
+                                    |row| {
+                                        row.bg(theme.raised).border_l_2().border_color(theme.accent)
+                                    },
+                                )
                                 .font_family(font)
                                 .text_size(px(12.))
                                 .whitespace_nowrap()
@@ -194,6 +209,7 @@ impl Files {
                     .collect()
             }),
         )
+        .track_scroll(self.nav.source.clone())
         .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
         .flex_1()
         .min_h_0();

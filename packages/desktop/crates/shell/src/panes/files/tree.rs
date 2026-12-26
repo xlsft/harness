@@ -114,6 +114,32 @@ enum Item<'a> {
 }
 
 impl Files {
+    pub(super) fn reveal_in_tree(&mut self) {
+        let Some(target) = &self.nav.reveal else {
+            return;
+        };
+        let Some(roots) = self.roots.data() else {
+            return;
+        };
+        let rows = flatten(&roots.roots, &self.expanded);
+        let position = rows.iter().position(|(node, _)| match node {
+            Node::Root(i) => roots.roots[*i].path == *target,
+            Node::Entry(parent, index) => self
+                .expanded
+                .get(parent.as_ref())
+                .and_then(Resource::data)
+                .and_then(|listing| listing.entries.get(*index))
+                .is_some_and(|entry| entry.path == *target),
+            Node::Notice(_) => false,
+        });
+        if let Some(index) = position {
+            self.nav
+                .tree
+                .scroll_to_item(index, gpui::ScrollStrategy::Center);
+            self.nav.reveal = None;
+        }
+    }
+
     pub(super) fn tree(
         &self,
         roots: &ListFileRootsResponse,
@@ -188,6 +214,7 @@ impl Files {
                         .collect()
                 }),
             )
+            .track_scroll(self.nav.tree.clone())
             .size_full(),
         )
     }

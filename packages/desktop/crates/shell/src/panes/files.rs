@@ -1,4 +1,5 @@
 //! Session-scoped file browser. Only server-listed entries can initiate reads.
+mod navigation;
 mod tree;
 mod viewer;
 
@@ -17,6 +18,11 @@ use super::{PaneContext, resource::Resource};
 pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
         let mut files = Files {
+            nav: ctx
+                .section
+                .clone()
+                .map(navigation::Navigation::target)
+                .unwrap_or_default(),
             ctx,
             roots: Resource::default(),
             expanded: HashMap::new(),
@@ -34,6 +40,7 @@ pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
 
 struct Files {
     ctx: PaneContext,
+    nav: navigation::Navigation,
     roots: Resource<ListFileRootsResponse>,
     expanded: HashMap<String, Resource<ListFilesResponse>>,
     ignored: bool,
@@ -98,6 +105,9 @@ impl Files {
         for path in paths {
             self.list(path, cx);
         }
+        if let Some((path, lines)) = self.nav.pending.take() {
+            self.jump(path, false, lines, cx);
+        }
     }
 
     fn list(&mut self, path: String, cx: &mut Context<Self>) {
@@ -110,7 +120,7 @@ impl Files {
             show_ignored: self.ignored,
         };
         let service = self.ctx.service.clone();
-        self.expanded.entry(path.clone()).or_default().load(
+        self.expanded.entry(path.clone()).or_default().load_then(
             cx,
             move |this| {
                 this.expanded
@@ -118,6 +128,7 @@ impl Files {
                     .expect("a collapsed directory cancels its listing")
             },
             async move { service.list_files(request).await },
+            |this, _| this.reveal_in_tree(),
         );
     }
 
@@ -190,6 +201,11 @@ impl Render for Files {
             return frame.child(pane::empty("folder", tt("files.tree.empty"), "", theme));
         }
         frame
+            .when(self.nav.invalid, |view| {
+                view.child(
+                    pane::section(tt("files.error.unavailable"), theme).text_color(theme.bad),
+                )
+            })
             .when(self.show_tree, |frame| {
                 frame.child(
                     self.tree(roots, private, theme, cx)
