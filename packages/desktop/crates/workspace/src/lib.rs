@@ -3,6 +3,7 @@
 mod action;
 mod label;
 mod registry;
+pub mod size;
 pub mod slash;
 mod text;
 

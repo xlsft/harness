@@ -3,6 +3,7 @@
 mod show;
 
 use harness_locales::{format_tt, tt};
+use harness_workspace::size::Precision;
 use harness_workspace::{
     Action, FileTarget, Icon, ToolCall, ToolPresentation, tool_label, tool_label_with, tool_result,
     tool_summary, with_summary,
@@ -77,12 +78,7 @@ fn sent_files(call: ToolCall<'_>) -> Option<String> {
     }
     for file in files {
         let name = file["name"].as_str()?;
-        let bytes = file["size"].as_u64()?;
-        let size = match bytes {
-            0..1024 => format!("{bytes} B"),
-            1024..1_048_576 => format!("{} KB", (bytes + 512) / 1024),
-            _ => format!("{:.1} MB", bytes as f64 / 1_048_576.),
-        };
+        let size = Precision::Compact.format(file["size"].as_u64()?);
         lines.push(format!("{name} · {size}"));
     }
     Some(lines.join("\n"))
