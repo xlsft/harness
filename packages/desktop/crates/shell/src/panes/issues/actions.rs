@@ -74,8 +74,7 @@ impl Issues {
                     }
                     Some(Effect::Session(draft, handle)) => {
                         let _ = handle.update(cx, |_, window, cx| {
-                            this.ctx
-                                .new_folder_draft(&draft.folder, &draft.prompt, window, cx);
+                            this.ctx.new_issue_draft(draft, window, cx);
                         });
                     }
                     Some(Effect::Refresh) => {
