@@ -39,13 +39,7 @@ pub(crate) struct PaneContext {
 
 impl PaneContext {
     pub(super) fn profile(&self, cx: &App) -> Option<Arc<InitializeResponse>> {
-        self.shell
-            .upgrade()?
-            .read(cx)
-            .profile
-            .as_deref()
-            .cloned()
-            .map(Arc::new)
+        self.shell.upgrade()?.read(cx).profile.clone()
     }
 
     fn update_models(&self, response: InitializeResponse, cx: &mut App) {
@@ -53,6 +47,7 @@ impl PaneContext {
             if let Some(profile) = shell.profile.as_mut()
                 && profile.user_email == response.user_email
             {
+                let profile = Arc::make_mut(profile);
                 profile.models = response.models;
                 profile.model_ids = response.model_ids;
                 profile.default_model = response.default_model;

@@ -54,7 +54,7 @@ pub struct Shell {
     screen: Screen,
     server: Entity<TextInput>,
     sessions: Catalog,
-    profile: Option<Box<InitializeResponse>>,
+    profile: Option<Arc<InitializeResponse>>,
     controls: controls::Models,
     preferences: Option<preferences::Preferences>,
     sidebar: sidebar::Sidebar,
@@ -335,7 +335,7 @@ impl Shell {
                 self.error = None;
                 self.screen = Screen::Connecting;
             }
-            Update::Profile(profile) => self.profile = Some(profile),
+            Update::Profile(profile) => self.profile = Some(Arc::from(profile)),
             Update::Folders(folders) => self.folder.recent = folders,
             Update::Catalog(sessions) => {
                 self.sessions = sessions;
