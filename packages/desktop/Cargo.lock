@@ -2532,6 +2532,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-git"
+version = "0.1.0"
+dependencies = [
+ "harness-locales",
+ "harness-wire",
+ "harness-workspace",
+]
+
+[[package]]
 name = "harness-grep"
 version = "0.1.0"
 dependencies = [
