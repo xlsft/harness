@@ -15,7 +15,7 @@ use gpui::{
 };
 use harness_ui::{MONO, Theme};
 
-pub use keys::{Edit, init};
+pub use keys::{Direction, Edit, Key, init};
 
 /// Emitted on Enter outside of IME composition. The owner decides when to clear the value.
 pub struct Submit;

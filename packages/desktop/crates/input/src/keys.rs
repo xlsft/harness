@@ -15,17 +15,19 @@ pub enum Edit {
     Paste,
 }
 
+/// Field-scoped keyboard intent, capturable by an enclosing completion list.
 #[derive(Clone, Copy, PartialEq, Action)]
 #[action(namespace = harness_input, no_json)]
-pub(super) enum Key {
+pub enum Key {
     Move(Direction, bool),
     Delete(Direction),
     Submit,
     Newline,
 }
 
+/// Caret or deletion target relative to the active selection.
 #[derive(Clone, Copy, PartialEq)]
-pub(super) enum Direction {
+pub enum Direction {
     WordLeft,
     WordRight,
     Left,
