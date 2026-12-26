@@ -78,6 +78,12 @@ impl From<Arc<Registry>> for Transcript {
     }
 }
 
+#[derive(PartialEq)]
+enum Group {
+    Parallel(usize),
+    Feature(String),
+}
+
 impl Transcript {
     /// Build an empty list. The registry is shared across windows.
     pub fn new(registry: Arc<Registry>) -> Self {
@@ -205,11 +211,14 @@ impl Transcript {
         }
     }
 
-    fn group(&self, session: &Session, index: usize) -> Option<String> {
+    fn group(&self, session: &Session, index: usize) -> Option<Group> {
         let Row::Tool(id) = self.timeline.rows.get(index)? else {
             return None;
         };
-        self.registry.group(session.tool(id)?)
+        if let Some(event) = self.timeline.parallel.get(id) {
+            return Some(Group::Parallel(*event));
+        }
+        self.registry.group(session.tool(id)?).map(Group::Feature)
     }
 
     fn render_row(&self, index: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

@@ -259,3 +259,38 @@ fn opaque_reasoning_does_not_leave_an_empty_row() {
     timeline.append(&events, &Default::default(), &[]);
     assert!(timeline.rows.is_empty());
 }
+
+#[test]
+fn parallel_calls_group_by_assistant_event_and_leave_no_group_after_rewind() {
+    let mut timeline = Timeline::default();
+    let mut events = vec![frame(Event::UserMessage(UserMessage {
+        uuid: "before".into(),
+        ..Default::default()
+    }))];
+    for names in [&["read", "list"][..], &["next", "other"], &["alone"]] {
+        events.push(frame(Event::AssistantMessage(AssistantMessage {
+            content: names
+                .iter()
+                .map(|name| ContentBlock {
+                    block: Some(Block::ToolUse(ToolUseBlock {
+                        id: (*name).into(),
+                        name: (*name).into(),
+                        ..Default::default()
+                    })),
+                })
+                .collect(),
+            ..Default::default()
+        })));
+    }
+    timeline.append(&events, &Default::default(), &[]);
+    assert_eq!(timeline.parallel["read"], timeline.parallel["list"]);
+    assert_ne!(timeline.parallel["list"], timeline.parallel["next"]);
+    assert!(!timeline.parallel.contains_key("alone"));
+    events.push(frame(Event::Rewound(Rewound {
+        checkpoint_id: "before".into(),
+        mode: Mode::Conversation.into(),
+        ..Default::default()
+    })));
+    timeline.append(&events, &Default::default(), &[]);
+    assert!(timeline.parallel.is_empty());
+}

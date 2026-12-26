@@ -50,6 +50,7 @@ pub(super) struct Timeline {
     pub rows: Vec<Row>,
     pub seen: usize,
     tools: HashMap<String, usize>,
+    pub parallel: HashMap<String, usize>,
     hidden: HashSet<String>,
     inline: HashMap<usize, usize>,
     pinned: BTreeMap<usize, usize>,
@@ -140,9 +141,19 @@ impl Timeline {
                     } else if visible {
                         self.rows.push(Row::Event(index));
                     }
+                    let calls = message.content.iter().filter_map(|part| {
+                        let Block::ToolUse(tool) = part.block.as_ref()? else {
+                            return None;
+                        };
+                        (!registry.hidden(&tool.name)).then_some(tool)
+                    });
+                    let parallel = calls.take(2).count() == 2;
                     for part in &message.content {
                         if let Some(Block::ToolUse(tool)) = &part.block {
                             self.start(&tool.id, &tool.name, registry, &mut dirty);
+                            if parallel && self.tools.contains_key(&tool.id) {
+                                self.parallel.insert(tool.id.clone(), index);
+                            }
                         }
                     }
                 }
@@ -177,6 +188,7 @@ impl Timeline {
                         self.rows.truncate(start);
                         self.pinned.retain(|_, index| *index < event);
                         self.tools.retain(|_, row| *row < start);
+                        self.parallel.retain(|_, frame| *frame < event);
                         self.streaming.retain(|_, row| *row < start);
                         self.inline.retain(|_, row| *row < start);
                     }
