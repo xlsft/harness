@@ -15,7 +15,7 @@ use gpui::{Context, Div, Focusable, KeyDownEvent, Window, div, prelude::*, px};
 use harness_locales::tt;
 use harness_ui::{
     MenuAnchor, SANS, Theme, column, icon, icon_button, list_action as interactive,
-    list_row as item, menu, primary_shortcut, row, wordmark,
+    list_row as item, menu, menu_item, primary_shortcut, row, wordmark,
 };
 
 use super::{Shell, panes::Pane};
@@ -91,6 +91,46 @@ impl Shell {
             .children(self.project_dialog(cx))
     }
 
+    fn more_menu(&self, cx: &Context<Self>) -> harness_ui::Menu {
+        let theme = Theme::current();
+        let pages = [
+            (Some(Pane::Inbox), "chat", false),
+            (Some(Pane::Issues), "tasks", true),
+            (Pane::from_id("knowledge"), "page", true),
+        ];
+        let current = self.panes.active();
+        let trigger = item("sidebar-more")
+            .debug_selector(|| "sidebar-more".into())
+            .w_full()
+            .when(
+                current.is_some() && pages.iter().any(|(pane, _, _)| *pane == current),
+                |row| row.bg(theme.raised),
+            )
+            .child(icon("more", 15., theme.text))
+            .child(div().flex_1().child(tt("common.action.more")))
+            .child(icon("right", 11., theme.muted));
+        menu("sidebar-more-menu", trigger)
+            .anchor(MenuAnchor::RightStart)
+            .items(pages.into_iter().map(|(pane, glyph, beta)| {
+                let action =
+                    menu_item(pane.map_or_else(|| tt("knowledge.title"), Pane::title)).icon(glyph);
+                let action = if beta {
+                    action.badge(tt("common.label.beta"))
+                } else {
+                    action
+                };
+                let Some(pane) = pane else {
+                    return action.disabled(true);
+                };
+                action
+                    .current(current == Some(pane))
+                    .disabled(!self.pane_available(pane))
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.open_pane(pane, window, cx)),
+                    )
+            }))
+    }
+
     fn shortcuts(&self, cx: &mut Context<Self>) -> Div {
         let theme = Theme::current();
 
@@ -115,11 +155,6 @@ impl Shell {
             .child(div().flex_1().child(tt("session.action.create")))
             .child(primary_shortcut("N"));
         let shortcuts = [Pane::Artifacts, Pane::Scheduled, Pane::Extensions];
-        let more = item("sidebar-more")
-            .w_full()
-            .child(icon("more", 15., theme.text))
-            .child(div().flex_1().child(tt("common.action.more")))
-            .child(icon("right", 11., theme.muted));
         column()
             .flex_none()
             .border_b_1()
@@ -148,17 +183,7 @@ impl Shell {
                                 this.toggle_pane(pane, window, cx)
                             }))
                     }))
-                    .child(
-                        menu("sidebar-more-menu", more)
-                            .anchor(MenuAnchor::BottomLeft)
-                            .items(
-                                Pane::ALL
-                                    .iter()
-                                    .copied()
-                                    .filter(|pane| !pane.session() && !shortcuts.contains(pane))
-                                    .map(|pane| self.pane_item(pane, cx)),
-                            ),
-                    ),
+                    .child(self.more_menu(cx)),
             )
     }
 }
