@@ -16,17 +16,20 @@ mod styles;
 mod usage;
 
 use gpui::{
-    AnyElement, AnyView, App, Context, Entity, SharedString, Subscription, Window, canvas, div,
-    prelude::*, px,
+    AnyElement, AnyView, App, Context, Entity, SharedString, Subscription, Window, div, prelude::*,
+    px,
 };
 use harness_input::{Changed, Placeholder, TextInput};
 use harness_locales::tt;
-use harness_ui::{Theme, icon, list_action, menu_item, pane, tooltip};
+use harness_ui::{Theme, column, icon, list_action, menu_item, pane};
 use harness_wire::harness::agent::v1::{DeviceSettings, GetSandboxStatusResponse, UserPreferences};
 
 use super::{Pane, PaneContext, resource::Resource};
 
 const SETTINGS_WIDE: f32 = 768.;
+const SETTINGS_SMALL: f32 = 640.;
+const DEFAULT_SECTION: &str = "appearance";
+const PANE_PADDING: f32 = 12.;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Group {
@@ -102,7 +105,8 @@ fn sections() -> Vec<Section> {
             tt("models.catalog.title"),
             "ai",
             tt("settings.search.models"),
-        ),
+        )
+        .with_view(super::providers::open),
         section(
             Agent,
             "sessions",
@@ -155,14 +159,16 @@ fn sections() -> Vec<Section> {
             tt("speech.dictation.title"),
             "mic",
             tt("settings.search.speech"),
-        ),
+        )
+        .with_view(super::speech::open),
         section(
             Agent,
             "tts",
             tt("speech.readAloud.title"),
             "speaker",
             tt("settings.search.tts"),
-        ),
+        )
+        .with_view(super::speech::open),
         section(
             Agent,
             "computer",
@@ -177,21 +183,24 @@ fn sections() -> Vec<Section> {
             tt("settings.trackers.title"),
             "tasks",
             tt("settings.search.trackers"),
-        ),
+        )
+        .with_view(super::issues::open),
         section(
             Integrations,
             "cloud",
             tt("remote.cloud"),
             "box",
             tt("settings.search.cloud"),
-        ),
+        )
+        .with_view(super::remote::open),
         section(
             Integrations,
             "ssh",
             tt("remote.hosts"),
             "terminal",
             tt("settings.search.ssh"),
-        ),
+        )
+        .with_view(super::remote::open),
         section(
             Advanced,
             "sandbox",
@@ -205,7 +214,8 @@ fn sections() -> Vec<Section> {
             tt("hooks.title"),
             "hook",
             tt("settings.search.hooks"),
-        ),
+        )
+        .with_view(super::hooks::open),
         section(
             Advanced,
             "import",
@@ -220,8 +230,25 @@ fn sections() -> Vec<Section> {
             tt("settings.about.title"),
             "info",
             tt("settings.search.about"),
-        ),
+        )
+        .with_view(super::diagnostics::open),
     ]
+}
+
+fn initial_section(requested: Option<&str>) -> &'static str {
+    let key = match requested {
+        Some("providers") => "models",
+        Some("stt") => "speech",
+        Some("issues") => "trackers",
+        Some("remote") => "ssh",
+        Some("diagnostics") => "about",
+        Some(key) => key,
+        None => DEFAULT_SECTION,
+    };
+    sections()
+        .into_iter()
+        .find(|item| item.key == key)
+        .map_or(DEFAULT_SECTION, |item| item.key)
 }
 
 struct Settings {
@@ -231,7 +258,6 @@ struct Settings {
     _changed: Subscription,
     _device_changed: Subscription,
     child: Option<AnyView>,
-    wide: bool,
     device: Resource<DeviceSettings>,
     preferences: Resource<UserPreferences>,
     notes: Option<Entity<memory::Notes>>,
@@ -250,13 +276,12 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             )
         });
         let mut settings = Settings {
-            section: ctx.section.clone().unwrap_or_else(|| "appearance".into()),
+            section: initial_section(ctx.section.as_deref()).into(),
             ctx,
             _changed: cx.subscribe(&search, |_, _, _: &Changed, cx| cx.notify()),
             _device_changed: cx.observe_global::<crate::preferences::Device>(|_, cx| cx.notify()),
             child: None,
             search,
-            wide: false,
             device: Resource::default(),
             preferences: Resource::default(),
             notes: None,
@@ -297,23 +322,18 @@ impl Settings {
         if self.section == key {
             return;
         }
-        match Pane::settings(key) {
-            Pane::Settings => {
-                self.edit = None;
-                self.notes = None;
-                self.sandbox_form = None;
-                self.section = key.into();
-                self.load(window, cx);
-                cx.notify();
-            }
-            pane => self.ctx.open_target(pane, key, window, cx),
-        }
+        self.edit = None;
+        self.notes = None;
+        self.sandbox_form = None;
+        self.section = key.into();
+        self.load(window, cx);
+        cx.notify();
     }
 
-    fn navigation(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn navigation(&self, wide: bool, cx: &mut Context<Self>) -> AnyElement {
         let theme = Theme::current();
 
-        if !self.wide {
+        if !wide {
             let choices = sections();
             let label = choices
                 .iter()
@@ -326,20 +346,20 @@ impl Settings {
                     menu = menu.separator();
                 }
                 group = Some(item.group);
-                let enabled = self.ctx.can_open(Pane::settings(item.key), cx);
-                let mut entry = menu_item(item.label)
+                let entry = menu_item(item.label)
                     .icon(item.glyph)
                     .selected(self.section == item.key);
-                if !enabled {
-                    entry = entry
-                        .disabled(true)
-                        .description(tt("settings.sessions.openRequired"));
-                }
                 menu = menu.item(entry.on_click(
                     cx.listener(move |this, _, window, cx| this.select(item.key, window, cx)),
                 ));
             }
-            return pane::toolbar().child(menu).into_any_element();
+            return div()
+                .flex_none()
+                .p(px(12.))
+                .border_b_1()
+                .border_color(theme.line)
+                .child(menu)
+                .into_any_element();
         }
         let query = self.search.read(cx).value();
         let mut list = pane::body("settings-sections")
@@ -353,46 +373,68 @@ impl Settings {
         let mut group = None;
         for item in sections().into_iter().filter(|item| item.matches(query)) {
             if group.is_some_and(|previous| item.group != previous) {
-                list = list.child(div().flex_none().my(px(6.)).h(px(1.)).bg(theme.divider));
+                list = list.child(
+                    div()
+                        .flex_none()
+                        .mx(px(-12.))
+                        .my(px(6.))
+                        .h(px(1.))
+                        .bg(theme.line),
+                );
             }
             group = Some(item.group);
             let current = item.key == self.section;
-            let enabled = self.ctx.can_open(Pane::settings(item.key), cx);
             list = list.child(
-                pane::item(item.key)
+                list_action(pane::item(item.key))
                     .when(current, |view| {
-                        view.bg(theme.raised).text_color(theme.strong)
+                        view.bg(theme.hover).text_color(theme.strong)
                     })
-                    .tooltip(tooltip(if enabled {
-                        item.label
-                    } else {
-                        tt("settings.sessions.openRequired")
-                    }))
-                    .child(icon(item.glyph, 14., theme.text))
+                    .child(icon(
+                        item.glyph,
+                        14.,
+                        if current { theme.strong } else { theme.text },
+                    ))
                     .child(div().min_w_0().truncate().child(item.label))
-                    .when_else(
-                        enabled,
-                        |view| {
-                            list_action(view).on_click(cx.listener(move |this, _, window, cx| {
-                                this.select(item.key, window, cx)
-                            }))
-                        },
-                        |view| view.text_color(theme.disabled),
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.select(item.key, window, cx)),
                     ),
             );
         }
         list.when(group.is_none(), |list| {
-            list.child(tt("common.filter.empty"))
+            list.child(
+                div()
+                    .px(px(9.))
+                    .py(px(8.))
+                    .text_size(px(12.))
+                    .text_color(theme.muted)
+                    .child(tt("common.filter.empty")),
+            )
         })
         .into_any_element()
     }
 
     fn content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let gutter = if window.viewport_size().width < px(SETTINGS_SMALL) {
+            16.
+        } else {
+            28.
+        };
         if let Some(child) = &self.child {
-            return child.clone().into_any_element();
+            // Child panes own their scroll area and already inset their content on each side.
+            return column()
+                .relative()
+                .flex_1()
+                .min_w_0()
+                .min_h_0()
+                .overflow_hidden()
+                .px(px(gutter - PANE_PADDING))
+                .pt(px(20. - PANE_PADDING))
+                .pb(px(32. - PANE_PADDING))
+                .child(child.clone())
+                .into_any_element();
         }
         let body = pane::body(SharedString::from(self.section.clone()))
-            .px(px(if self.wide { 28. } else { 16. }))
+            .px(px(gutter))
             .pt(px(20.))
             .pb(px(32.));
         match self.section.as_str() {
@@ -415,30 +457,10 @@ impl Settings {
 
 impl Render for Settings {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let owner = cx.weak_entity();
-        let wide = self.wide;
+        let wide = window.viewport_size().width >= px(SETTINGS_WIDE);
         pane::frame()
-            .relative()
             .when(wide, |view| view.flex_row())
-            .child(
-                canvas(
-                    |_, _, _| (),
-                    move |bounds, _, _, cx| {
-                        let next = bounds.size.width >= px(SETTINGS_WIDE);
-                        if next != wide {
-                            cx.defer(move |cx| {
-                                let _ = owner.update(cx, |this, cx| {
-                                    this.wide = next;
-                                    cx.notify();
-                                });
-                            });
-                        }
-                    },
-                )
-                .absolute()
-                .inset_0(),
-            )
-            .child(self.navigation(cx))
+            .child(self.navigation(wide, cx))
             .child(self.content(window, cx))
     }
 }
@@ -472,12 +494,36 @@ mod tests {
                 .any(|item| item.key == "tts" && item.matches(tt("speech.readAloud.title")))
         );
         assert!(!entries[0].matches("hooks"));
-        assert_eq!(
-            entries.iter().any(|item| item.key == "speech"),
-            Pane::settings("speech") != Pane::Settings
-        );
         for item in entries {
             assert!(item.matches(""));
+        }
+    }
+
+    #[test]
+    fn direct_links_resolve_to_the_active_section_or_appearance() {
+        assert_eq!(initial_section(None), "appearance");
+        assert_eq!(initial_section(Some("unknown")), "appearance");
+        for (alias, key) in [
+            ("providers", "models"),
+            ("stt", "speech"),
+            ("issues", "trackers"),
+            ("remote", "ssh"),
+            ("diagnostics", "about"),
+        ] {
+            assert_eq!(initial_section(Some(alias)), key);
+        }
+        for entry in sections() {
+            assert_eq!(initial_section(Some(entry.key)), entry.key);
+        }
+    }
+
+    #[test]
+    fn all_non_preference_sections_mount_as_inline_views() {
+        let mut keys = std::collections::HashSet::new();
+        for entry in sections() {
+            assert!(keys.insert(entry.key), "duplicate section {}", entry.key);
+            let local = matches!(entry.key, "appearance" | "sessions" | "memory" | "sandbox");
+            assert_eq!(entry.open.is_some(), !local, "{}", entry.key);
         }
     }
 }
