@@ -1,6 +1,8 @@
 use std::collections::HashSet;
 
-use harness_wire::harness::agent::v1::{SubagentState, session_event::Event};
+use harness_wire::harness::agent::v1::{SubagentState, Todo, session_event::Event, todo::Status};
+
+use crate::Session;
 
 /// Count queued agents as active, including older reports with no explicit state.
 pub fn subagent_running(state: SubagentState) -> bool {
@@ -43,9 +45,30 @@ impl Activity {
     }
 }
 
+impl Session {
+    /// Count queued or running agents and active tasks linked to an in-progress item.
+    pub fn todo_running(&self, todo: &Todo) -> usize {
+        if self.ended || todo.status() != Status::InProgress {
+            return 0;
+        }
+        todo.agent_ids
+            .iter()
+            .filter(|id| self.activity.agents.contains(*id))
+            .count()
+            + todo
+                .task_ids
+                .iter()
+                .filter(|id| self.activity.tasks.contains(*id))
+                .count()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use harness_wire::harness::agent::v1::{
+        SessionEvent, SubagentInfo, SubagentUpdated, TaskFinished, TaskStarted,
+    };
 
     #[test]
     fn queued_agents_include_legacy_updates_without_a_state() {
@@ -56,5 +79,50 @@ mod tests {
         assert!(!subagent_running(SubagentState::Failed));
         assert!(!subagent_running(SubagentState::Stopped));
         assert!(!subagent_running(SubagentState::Interrupted));
+    }
+
+    #[test]
+    fn linked_activity_changes_without_replacing_the_todo() {
+        let mut session = Session::new("s");
+        let event = |seq, event| SessionEvent {
+            session_id: "s".into(),
+            seq,
+            event: Some(event),
+            ..Default::default()
+        };
+        let mut todo = Todo {
+            status: Status::InProgress.into(),
+            agent_ids: vec!["worker".into()],
+            task_ids: vec!["task".into(), "missing".into()],
+            ..Default::default()
+        };
+        session.record(event(
+            1,
+            Event::SubagentUpdated(SubagentUpdated {
+                agent: Some(SubagentInfo {
+                    id: "worker".into(),
+                    state: SubagentState::Queued.into(),
+                    ..Default::default()
+                }),
+            }),
+        ));
+        session.record(event(
+            2,
+            Event::TaskStarted(TaskStarted {
+                task_id: "task".into(),
+                ..Default::default()
+            }),
+        ));
+        assert_eq!(session.todo_running(&todo), 2);
+        session.record(event(
+            3,
+            Event::TaskFinished(TaskFinished {
+                task_id: "task".into(),
+                ..Default::default()
+            }),
+        ));
+        assert_eq!(session.todo_running(&todo), 1);
+        todo.status = Status::Completed.into();
+        assert_eq!(session.todo_running(&todo), 0);
     }
 }
