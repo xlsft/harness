@@ -1,5 +1,5 @@
 use harness_wire::harness::agent::v1::{
-    InboxCount, InboxGroup, InboxItem, ListInboxRequest, ListInboxResponse,
+    InboxChange, InboxCount, InboxGroup, InboxItem, ListInboxRequest, ListInboxResponse,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -35,6 +35,41 @@ impl Pages {
                 .into_iter()
                 .filter(|item| self.seen.insert(item.session_id.clone())),
         );
+    }
+
+    pub(super) fn apply(&mut self, change: InboxChange, counts: Vec<InboxCount>) {
+        if !counts.is_empty() {
+            self.counts = counts;
+        }
+        let id = change
+            .item
+            .as_ref()
+            .map_or(&change.removed_session_id, |item| &item.session_id);
+        if self.seen.remove(id) {
+            for items in self.items.values_mut() {
+                items.retain(|item| &item.session_id != id);
+            }
+        }
+        let Some(item) = change.item else { return };
+        let group = item.group();
+        if !GROUPS.contains(&group) {
+            return;
+        }
+        let items = self.items.entry(group).or_default();
+        let index = items.partition_point(|other| {
+            other
+                .unread
+                .cmp(&item.unread)
+                .then_with(|| other.attention_at.cmp(&item.attention_at))
+                .then_with(|| item.session_id.cmp(&other.session_id))
+                .is_gt()
+        });
+        // Keep the listed prefix intact until the server supplies the next page.
+        if index == items.len() && self.next.contains_key(&group) {
+            return;
+        }
+        self.seen.insert(item.session_id.clone());
+        items.insert(index, item);
     }
 
     pub(super) fn count(&self, group: InboxGroup) -> (i32, i32) {

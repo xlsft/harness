@@ -170,3 +170,84 @@ fn repeated_empty_page_tokens_do_not_trigger_an_endless_reload() {
     }
     assert!(pages.next(None).is_none());
 }
+
+#[test]
+fn live_changes_move_sessions_preserve_order_and_replace_counts() {
+    use harness_wire::harness::agent::v1::InboxChange;
+    let mut pages = Pages::default();
+    let change = |id: &str, group: InboxGroup, unread, at: &str| InboxChange {
+        item: Some(InboxItem {
+            session_id: id.into(),
+            group: group as i32,
+            unread,
+            attention_at: at.into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let group = InboxGroup::Failed;
+    pages.apply(change("c", group, false, "04"), vec![]);
+    pages.apply(change("b", group, true, "02"), vec![]);
+    pages.apply(change("a", InboxGroup::Running, true, "01"), vec![]);
+    pages.apply(change("d", group, true, "03"), vec![]);
+    pages.apply(
+        change("a", group, true, "02"),
+        vec![InboxCount {
+            group: group as i32,
+            total: 4,
+            unread: 3,
+        }],
+    );
+    let ids: Vec<_> = (1..pages.len(None))
+        .map(|i| pages.row(None, i).unwrap().1.unwrap().session_id.as_str())
+        .collect();
+    assert_eq!(ids, ["d", "a", "b", "c"]);
+    assert_eq!(pages.count(group), (4, 3));
+    assert_eq!(pages.len(Some(InboxGroup::Running)), 0);
+    pages.apply(
+        InboxChange {
+            removed_session_id: "a".into(),
+            ..Default::default()
+        },
+        vec![],
+    );
+    assert_eq!(pages.len(None), 4);
+    assert_eq!(pages.row(None, 2).unwrap().1.unwrap().session_id, "b");
+}
+
+#[test]
+fn a_live_item_beyond_the_loaded_prefix_waits_until_its_page_arrives() {
+    use harness_wire::harness::agent::v1::InboxChange;
+    let mut pages = Pages::default();
+    let group = InboxGroup::Running;
+    let item = |id: &str| InboxItem {
+        session_id: id.into(),
+        group: group as i32,
+        ..Default::default()
+    };
+    pages.add(
+        group,
+        ListInboxResponse {
+            items: vec![item("a")],
+            next_page_token: "cursor".into(),
+            ..Default::default()
+        },
+    );
+    pages.apply(
+        InboxChange {
+            item: Some(item("b")),
+            ..Default::default()
+        },
+        vec![],
+    );
+    assert_eq!(pages.len(None), 2);
+    pages.add(
+        group,
+        ListInboxResponse {
+            items: vec![item("b")],
+            ..Default::default()
+        },
+    );
+    assert_eq!(pages.len(None), 3);
+    assert_eq!(pages.row(None, 2).unwrap().1.unwrap().session_id, "b");
+}

@@ -2,6 +2,10 @@
 
 mod actions;
 mod card;
+mod live;
+#[cfg(test)]
+#[path = "inbox/test/fixtures/live.rs"]
+mod live_test;
 mod pages;
 #[cfg(test)]
 mod tests;
@@ -34,6 +38,7 @@ pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
         let mut inbox = Inbox {
             ctx,
             list,
+            live: live::Live::default(),
             pages: Pages::default(),
             read: Resource::default(),
             writes: HashMap::new(),
@@ -41,6 +46,7 @@ pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
             expanded: HashSet::new(),
         };
         inbox.refresh(cx);
+        inbox.watch(cx);
         inbox
     })
     .into()
@@ -49,6 +55,7 @@ pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
 struct Inbox {
     ctx: PaneContext,
     list: ListState,
+    live: live::Live,
     pages: Pages,
     read: Resource<Vec<(InboxGroup, ListInboxResponse)>>,
     writes: HashMap<Lock, Resource<bool>>,
@@ -77,6 +84,7 @@ impl Inbox {
     fn read_pages(&mut self, next: Option<ListInboxRequest>, cx: &mut Context<Self>) {
         let service = self.ctx.service.clone();
         let reset = next.is_none();
+        self.live.pending.clear();
         self.read.load_then(
             cx,
             |this| &mut this.read,
@@ -103,19 +111,26 @@ impl Inbox {
                 for (group, page) in this.read.take().unwrap_or_default() {
                     this.pages.add(group, page);
                 }
-                let count = this.pages.len(this.filter);
-                if reset {
-                    this.list.reset(count);
-                } else {
-                    let anchor = this.list.logical_scroll_top();
-                    this.list.splice(0..this.list.item_count(), count);
-                    this.list.scroll_to(anchor);
+                for (change, counts) in this.live.pending.drain(..) {
+                    this.pages.apply(change, counts);
                 }
-                if count == 0 {
+                if reset {
+                    this.list.reset(this.pages.len(this.filter));
+                } else {
+                    this.resize();
+                }
+                if this.list.item_count() == 0 {
                     this.load_more(cx);
                 }
             },
         );
+    }
+
+    fn resize(&self) {
+        let anchor = self.list.logical_scroll_top();
+        self.list
+            .splice(0..self.list.item_count(), self.pages.len(self.filter));
+        self.list.scroll_to(anchor);
     }
 
     fn render_row(&self, index: usize, theme: Theme, cx: &mut Context<Self>) -> AnyElement {
@@ -211,6 +226,7 @@ impl Render for Inbox {
             .read
             .error()
             .or_else(|| self.writes.values().find_map(Resource::error))
+            .or(self.live.error.as_deref())
         {
             frame = frame.child(
                 pane::retry(
