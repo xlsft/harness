@@ -4,6 +4,7 @@ use harness_input::{Confirmation, Placeholder};
 #[derive(Clone)]
 pub(super) enum Change {
     Disconnect,
+    Uninstall,
     Endpoint,
     Model(String),
     Toggle(bool),
@@ -13,6 +14,7 @@ pub(super) enum Change {
 impl Change {
     fn warning(&self) -> &'static str {
         match self {
+            Self::Uninstall => tt("providers.acp.removeWarning"),
             Self::Disconnect => tt("providers.subscription.disconnectNotice"),
             Self::Endpoint => tt("providers.remove.endpointWarning"),
             Self::Model(_) => tt("providers.remove.localModelWarning"),
@@ -36,8 +38,6 @@ pub(super) enum Form {
     Pull {
         input: Entity<TextInput>,
         _watch: Subscription,
-        status: String,
-        percent: u8,
     },
     Endpoint {
         protocol: String,
@@ -260,6 +260,7 @@ impl Providers {
                     return;
                 };
                 match change {
+                    Change::Uninstall => self.uninstall(cx),
                     Change::Disconnect => self.disconnect(cx),
                     Change::Endpoint => {
                         let request = agent::RemoveLocalProviderRequest { id };
@@ -307,20 +308,12 @@ impl Providers {
     ) -> Stateful<Div> {
         let body = pane::body("provider-form", theme).gap(px(12.));
         if self.save.loading() {
-            if let Form::Pull {
-                input,
-                status,
-                percent,
-                ..
-            } = form
-            {
-                return body
-                    .child(pane::caption(
-                        input.read(cx).value().to_owned(),
-                        format!("{status} · {percent}%"),
-                        theme,
-                    ))
-                    .child(self.cancel_transfer(theme, cx));
+            if let Form::Pull { input, .. } = form {
+                return body.child(self.transfer_status(
+                    input.read(cx).value().to_owned(),
+                    theme,
+                    cx,
+                ));
             }
             return body.child(pane::loading(theme));
         }

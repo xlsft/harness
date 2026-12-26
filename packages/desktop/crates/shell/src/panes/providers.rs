@@ -1,5 +1,6 @@
 //! Provider settings use the same connected service as the model picker.
 
+mod acp;
 mod form;
 mod local;
 mod pull;
@@ -54,6 +55,8 @@ struct Providers {
     presets: Resource<llm::ListPresetsResponse>,
     form: Option<Form>,
     plans: subscriptions::Subscriptions,
+    login: Resource<agent::AuthenticateAcpAgentResponse>,
+    progress: Option<(String, u8)>,
 }
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
@@ -83,6 +86,8 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             selected: None,
             form: None,
             plans: Default::default(),
+            login: Default::default(),
+            progress: None,
         };
         this.load(false, cx);
         this
@@ -130,6 +135,11 @@ impl Providers {
             move |this, cx| {
                 if refresh && matches!(tab, Tab::Local | Tab::Api | Tab::Subscriptions) {
                     this.refresh_models(cx);
+                } else if refresh && tab == Tab::Acp {
+                    let _ = this
+                        .ctx
+                        .shell
+                        .update(cx, |shell, cx| shell.refresh_agents(false, cx));
                 }
             },
         );
@@ -158,7 +168,7 @@ impl Providers {
     }
 
     fn busy(&self) -> bool {
-        self.save.loading() || self.catalog.loading()
+        self.save.loading() || self.catalog.loading() || self.login.loading()
     }
 
     fn select(&mut self, id: Option<String>, cx: &mut Context<Self>) {
@@ -166,6 +176,8 @@ impl Providers {
             return;
         }
         self.plans.authorization = None;
+        self.login.clear();
+        self.progress = None;
         self.selected = id;
         self.form = None;
         self.save.clear();
@@ -230,6 +242,7 @@ impl Providers {
         cx: &mut Context<Self>,
     ) -> harness_ui::Button {
         let label = match change {
+            Change::Uninstall => tt("providers.acp.uninstall"),
             Change::Disconnect => tt("providers.subscription.disconnect"),
             _ => tt("common.action.remove"),
         };
@@ -366,24 +379,7 @@ impl Providers {
                 }
             }
             Catalog::Plans(data) => return self.subscriptions(body, data, &query, theme, cx),
-            Catalog::Acp(data) => {
-                if !data.registry_error.is_empty() {
-                    body = body.child(pane::error(tt("providers.registry.refreshError"), theme));
-                }
-                for agent in data.agents.iter().filter(|a| matches(&a.name)) {
-                    empty = false;
-                    body = body
-                        .child(
-                            pane::section(agent.name.clone(), theme)
-                                .child(agent.latest_version.clone()),
-                        )
-                        .child(
-                            div()
-                                .text_color(theme.muted)
-                                .child(agent.description.clone()),
-                        );
-                }
-            }
+            Catalog::Acp(data) => return self.acp(body, data, &query, theme, cx),
         }
         body.when(empty, |body| {
             body.child(pane::empty(
