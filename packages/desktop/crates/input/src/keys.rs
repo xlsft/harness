@@ -3,17 +3,23 @@ use gpui::{Action, App, ClipboardItem, Context, KeyBinding, Window, point};
 
 pub(super) const CONTEXT: &str = "HarnessInput";
 
+/// Native menu and shortcut actions routed to the focused text field.
 #[derive(Clone, Copy, PartialEq, Action)]
 #[action(namespace = harness_input, no_json)]
-pub(super) enum Edit {
-    Move(Direction, bool),
-    Delete(bool),
+pub enum Edit {
     Undo,
     Redo,
     SelectAll,
     Copy,
     Cut,
     Paste,
+}
+
+#[derive(Clone, Copy, PartialEq, Action)]
+#[action(namespace = harness_input, no_json)]
+pub(super) enum Key {
+    Move(Direction, bool),
+    Delete(Direction),
     Submit,
     Newline,
 }
@@ -28,52 +34,60 @@ pub(super) enum Direction {
     Down,
     Home,
     End,
+    StartOfText,
+    EndOfText,
 }
 
 /// Register field-scoped shortcuts once at application startup.
 pub fn init(cx: &mut App) {
     use Direction::*;
-    let primary = if cfg!(target_os = "macos") {
-        "cmd"
+    let (primary, word) = if cfg!(target_os = "macos") {
+        ("cmd", "alt")
     } else {
-        "ctrl"
-    };
-    let word = if cfg!(target_os = "macos") {
-        "alt"
-    } else {
-        "ctrl"
+        ("ctrl", "ctrl")
     };
     let binding = |key: &str, action| KeyBinding::new(key, action, Some(CONTEXT));
+    let edit =
+        |key: &str, action| KeyBinding::new(&format!("{primary}-{key}"), action, Some(CONTEXT));
     cx.bind_keys([
-        binding("enter", Edit::Submit),
-        binding(&format!("{primary}-enter"), Edit::Submit),
-        binding(&format!("{primary}-z"), Edit::Undo),
-        binding(&format!("{primary}-shift-z"), Edit::Redo),
-        binding("shift-enter", Edit::Newline),
-        binding("backspace", Edit::Delete(false)),
-        binding("delete", Edit::Delete(true)),
-        binding(&format!("{primary}-a"), Edit::SelectAll),
-        binding(&format!("{primary}-c"), Edit::Copy),
-        binding(&format!("{primary}-x"), Edit::Cut),
-        binding(&format!("{primary}-v"), Edit::Paste),
+        edit("z", Edit::Undo),
+        edit("shift-z", Edit::Redo),
+        edit("a", Edit::SelectAll),
+        edit("c", Edit::Copy),
+        edit("x", Edit::Cut),
+        edit("v", Edit::Paste),
+        binding("enter", Key::Submit),
+        binding(&format!("{primary}-enter"), Key::Submit),
+        binding("shift-enter", Key::Newline),
+        binding("backspace", Key::Delete(Left)),
+        binding("delete", Key::Delete(Right)),
+        binding(&format!("{word}-backspace"), Key::Delete(WordLeft)),
+        binding(&format!("{word}-delete"), Key::Delete(WordRight)),
     ]);
-    if !cfg!(target_os = "macos") {
-        cx.bind_keys([binding("ctrl-y", Edit::Redo)]);
-    }
-    for (key, direction) in [
-        (format!("{word}-left").as_str(), WordLeft),
-        (format!("{word}-right").as_str(), WordRight),
-        ("left", Left),
-        ("right", Right),
-        ("down", Down),
-        ("up", Up),
-        ("home", Home),
-        ("end", End),
-    ] {
+    let mut movement = |key: &str, direction| {
         cx.bind_keys([
-            binding(key, Edit::Move(direction, false)),
-            binding(&format!("shift-{key}"), Edit::Move(direction, true)),
+            binding(key, Key::Move(direction, false)),
+            binding(&format!("shift-{key}"), Key::Move(direction, true)),
         ]);
+    };
+    movement(&format!("{word}-left"), WordLeft);
+    movement(&format!("{word}-right"), WordRight);
+    movement("left", Left);
+    movement("right", Right);
+    movement("up", Up);
+    movement("down", Down);
+    movement("home", Home);
+    movement("end", End);
+    if cfg!(target_os = "macos") {
+        movement("cmd-left", Home);
+        movement("cmd-right", End);
+        movement("cmd-up", StartOfText);
+        movement("cmd-down", EndOfText);
+        cx.bind_keys([binding("cmd-backspace", Key::Delete(Home))]);
+    } else {
+        movement("ctrl-home", StartOfText);
+        movement("ctrl-end", EndOfText);
+        cx.bind_keys([edit("y", Edit::Redo)]);
     }
 }
 
@@ -93,11 +107,6 @@ impl TextInput {
                     return;
                 }
             }
-            Edit::Move(direction, extend) => {
-                self.buffer
-                    .select(self.destination(*direction, *extend), *extend);
-                return self.reveal_caret(cx);
-            }
             Edit::SelectAll => {
                 self.buffer.anchor = 0;
                 self.buffer.select(self.value().len(), true);
@@ -115,14 +124,36 @@ impl TextInput {
                 self.buffer.replace(None, "");
             }
             Edit::Paste => {
-                let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
+                let Some(text) = cx
+                    .read_from_clipboard()
+                    .and_then(|item| item.text())
+                    .filter(|s| !s.is_empty())
+                else {
                     return;
                 };
                 self.buffer.replace(None, &self.normalize(&text));
             }
-            Edit::Delete(forward) => self.buffer.delete(*forward),
-            Edit::Submit => return cx.emit(Submit),
-            Edit::Newline => {
+        }
+        self.changed(cx);
+    }
+
+    pub(super) fn key(&mut self, action: &Key, _: &mut Window, cx: &mut Context<Self>) {
+        if self.buffer.marked.is_some() {
+            return;
+        }
+        match *action {
+            Key::Move(direction, extend) => {
+                self.buffer
+                    .select(self.destination(direction, extend), extend);
+                return self.reveal_caret(cx);
+            }
+            Key::Delete(direction) => {
+                if !self.buffer.delete_to(self.destination(direction, false)) {
+                    return;
+                }
+            }
+            Key::Submit => return cx.emit(Submit),
+            Key::Newline => {
                 if !self.multiline {
                     return;
                 }
@@ -141,10 +172,10 @@ impl TextInput {
             Left if !extend && !selection.is_empty() => selection.start,
             Right if !extend && !selection.is_empty() => selection.end,
             Left | Right => self.buffer.adjacent(direction == Right),
-            Home => self.value()[..head].rfind('\n').map_or(0, |i| i + 1),
-            End => self.value()[head..]
-                .find('\n')
-                .map_or(self.value().len(), |i| head + i),
+            Home => self.buffer.line(head).start,
+            End => self.buffer.line(head).end,
+            StartOfText => 0,
+            EndOfText => self.value().len(),
             Up | Down => {
                 let Some(layout) = self.layout.as_ref() else {
                     return head;

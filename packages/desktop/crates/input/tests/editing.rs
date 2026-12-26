@@ -1,0 +1,130 @@
+use gpui::{ClipboardItem, Entity, TestAppContext, VisualContext, VisualTestContext};
+use harness_input::{Edit, TextInput};
+
+fn editor(cx: &mut TestAppContext) -> (Entity<TextInput>, &mut VisualTestContext) {
+    cx.update(harness_input::init);
+    let (input, cx) = cx.add_window_view(|window, cx| TextInput::new("Message", window, cx));
+    cx.focus(&input);
+    cx.run_until_parked();
+    (input, cx)
+}
+
+fn value(input: &Entity<TextInput>, cx: &mut VisualTestContext) -> String {
+    cx.update(|_, cx| input.read(cx).value().to_owned())
+}
+
+#[gpui::test]
+fn edit_menu_and_keyboard_share_clipboard_and_history(cx: &mut TestAppContext) {
+    let (input, cx) = editor(cx);
+    cx.simulate_keystrokes("a b c shift-left shift-left");
+    cx.dispatch_action(Edit::Copy);
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "bc");
+    cx.dispatch_action(Edit::Cut);
+    assert_eq!(value(&input, cx), "a");
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-z"
+    } else {
+        "ctrl-z"
+    });
+    assert_eq!(value(&input, cx), "abc");
+    cx.dispatch_action(Edit::Redo);
+    assert_eq!(value(&input, cx), "a");
+    cx.dispatch_action(Edit::Paste);
+    assert_eq!(value(&input, cx), "abc");
+    cx.dispatch_action(Edit::SelectAll);
+    cx.write_to_clipboard(ClipboardItem::new_string("山\r\n🌍".into()));
+    cx.dispatch_action(Edit::Paste);
+    assert_eq!(value(&input, cx), "山\n🌍");
+    cx.dispatch_action(Edit::Undo);
+    assert_eq!(value(&input, cx), "abc");
+    cx.write_to_clipboard(ClipboardItem::new_string(String::new()));
+    cx.dispatch_action(Edit::Paste);
+    assert_eq!(value(&input, cx), "abc");
+    cx.dispatch_action(Edit::Redo);
+    assert_eq!(value(&input, cx), "山\n🌍");
+}
+
+#[gpui::test]
+fn word_shortcuts_extend_delete_and_restore_non_ascii_text(cx: &mut TestAppContext) {
+    let (input, cx) = editor(cx);
+    let word = if cfg!(target_os = "macos") {
+        "alt"
+    } else {
+        "ctrl"
+    };
+    cx.write_to_clipboard(ClipboardItem::new_string("привет мир".into()));
+    cx.dispatch_action(Edit::Paste);
+    cx.simulate_keystrokes(&format!("shift-{word}-left"));
+    cx.dispatch_action(Edit::Copy);
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "мир");
+    cx.simulate_keystrokes(&format!("{word}-backspace"));
+    assert_eq!(value(&input, cx), "привет ");
+    cx.simulate_keystrokes(&format!("{word}-backspace"));
+    assert_eq!(value(&input, cx), "");
+    cx.dispatch_action(Edit::Undo);
+    cx.dispatch_action(Edit::Undo);
+    assert_eq!(value(&input, cx), "привет мир");
+    cx.simulate_keystrokes(&format!("home {word}-delete"));
+    assert_eq!(value(&input, cx), " мир");
+}
+
+#[gpui::test]
+fn line_and_document_shortcuts_do_not_submit(cx: &mut TestAppContext) {
+    let (input, cx) = editor(cx);
+    cx.simulate_keystrokes("o n e shift-enter t w o");
+    let keys = if cfg!(target_os = "macos") {
+        "cmd-left shift-cmd-right"
+    } else {
+        "home shift-end"
+    };
+    cx.simulate_keystrokes(keys);
+    cx.dispatch_action(Edit::Copy);
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "two");
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-up shift-cmd-down"
+    } else {
+        "ctrl-home shift-ctrl-end"
+    });
+    cx.dispatch_action(Edit::Cut);
+    assert_eq!(
+        cx.read_from_clipboard().unwrap().text().unwrap(),
+        "one\ntwo"
+    );
+    assert_eq!(value(&input, cx), "");
+}
+
+#[gpui::test]
+fn repeated_clicks_focus_and_select_a_word_then_a_line(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, MouseDownEvent, point, px};
+    cx.update(harness_input::init);
+    let (input, cx) = cx.add_window_view(|window, cx| TextInput::new("Message", window, cx));
+    input.update_in(cx, |field, window, cx| {
+        field.set_value("alpha beta\ngamma", window, cx)
+    });
+    cx.run_until_parked();
+    let position = point(px(12.), px(14.));
+    for (click_count, expected) in [(2, "alpha"), (3, "alpha beta")] {
+        cx.simulate_event(MouseDownEvent {
+            button: MouseButton::Left,
+            position,
+            click_count,
+            ..Default::default()
+        });
+        cx.simulate_mouse_up(position, MouseButton::Left, Modifiers::none());
+        cx.dispatch_action(Edit::Copy);
+        assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), expected);
+    }
+}
+
+#[gpui::test]
+fn single_line_paste_normalizes_line_breaks_as_one_undo_step(cx: &mut TestAppContext) {
+    cx.update(harness_input::init);
+    let (input, cx) = cx.add_window_view(|window, cx| TextInput::single_line("Name", window, cx));
+    cx.focus(&input);
+    cx.run_until_parked();
+    cx.write_to_clipboard(ClipboardItem::new_string("one\r\ntwo\rthree".into()));
+    cx.dispatch_action(Edit::Paste);
+    assert_eq!(value(&input, cx), "one two three");
+    cx.dispatch_action(Edit::Undo);
+    assert_eq!(value(&input, cx), "");
+}

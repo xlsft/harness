@@ -13,7 +13,7 @@ use gpui::{
 };
 use harness_ui::{MONO, Theme};
 
-pub use keys::init;
+pub use keys::{Edit, init};
 
 /// Emitted on Enter outside of IME composition. The owner decides when to clear the value.
 pub struct Submit;
@@ -128,8 +128,11 @@ impl TextInput {
 
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.focus.focus(window);
-        self.buffer
-            .select(self.index(event.position), event.modifiers.shift);
+        self.buffer.click(
+            self.index(event.position),
+            event.click_count,
+            event.modifiers.shift,
+        );
         self.reveal_caret(cx);
     }
 
@@ -215,6 +218,7 @@ impl Render for TextInput {
             })
             .when(self.embedded, |field| field.py(px(3.)))
             .on_action(cx.listener(Self::edit))
+            .on_action(cx.listener(Self::key))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .on_mouse_move(cx.listener(Self::mouse_move))
             .child(

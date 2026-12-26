@@ -84,12 +84,42 @@ impl Buffer {
             .map_or(0, |(i, _)| i)
     }
 
-    pub fn delete(&mut self, forward: bool) {
-        let target = (self.anchor == self.head).then(|| {
-            let index = self.adjacent(forward);
+    pub fn line(&self, index: usize) -> Range<usize> {
+        let start = self.text[..index].rfind('\n').map_or(0, |i| i + 1);
+        let end = self.text[index..]
+            .find('\n')
+            .map_or(self.text.len(), |i| index + i);
+        start..end
+    }
+
+    pub fn click(&mut self, index: usize, clicks: usize, extend: bool) {
+        if clicks < 2 || extend {
+            return self.select(index, extend);
+        }
+        let range = if clicks == 2 {
+            self.text
+                .split_word_bound_indices()
+                .map(|(start, part)| start..start + part.len())
+                .find(|part| part.contains(&index) || part.end == self.text.len())
+                .unwrap_or_default()
+        } else {
+            self.line(index)
+        };
+        self.anchor = range.start;
+        self.select(range.end, true);
+    }
+
+    pub fn delete_to(&mut self, index: usize) -> bool {
+        let target = if self.anchor == self.head {
             index.min(self.head)..index.max(self.head)
-        });
-        self.replace(target, "");
+        } else {
+            self.selection()
+        };
+        if target.is_empty() {
+            return false;
+        }
+        self.replace(Some(target), "");
+        true
     }
 
     pub fn replace(&mut self, range: Option<Range<usize>>, text: &str) {
@@ -164,10 +194,10 @@ mod tests {
     fn deletion_respects_graphemes_in_both_directions() {
         let mut editor = Buffer::default();
         editor.replace(None, "A👩🏽‍🚀e\u{301}");
-        editor.delete(false);
+        editor.delete_to(editor.adjacent(false));
         assert_eq!(editor.text, "A👩🏽‍🚀");
         editor.select(1, false);
-        editor.delete(true);
+        editor.delete_to(editor.adjacent(true));
         assert_eq!(editor.text, "A");
         assert_eq!(editor.selection(), 1..1);
     }
@@ -264,7 +294,7 @@ mod tests {
     fn undo_backspace_restores_a_caret_instead_of_selecting_the_deleted_character() {
         let mut editor = Buffer::default();
         editor.reset("🙃".to_owned());
-        editor.delete(false);
+        editor.delete_to(editor.adjacent(false));
         assert!(editor.undo());
         assert_eq!(editor.selection(), 4..4);
         assert_eq!(editor.text, "🙃");
@@ -297,5 +327,24 @@ mod tests {
         assert_eq!(bytes(&editor.text, 2..2), 5..5);
         assert_eq!(bytes(&editor.text, 3..usize::MAX), 5..8);
         assert_eq!(bytes(&editor.text, 99..100), 8..8);
+    }
+}
+
+#[cfg(test)]
+mod mouse {
+    use super::*;
+
+    #[test]
+    fn repeated_clicks_select_unicode_words_and_logical_lines() {
+        let mut buffer = Buffer::default();
+        buffer.reset("one\nпривет 🌍\n".into());
+        buffer.click(6, 2, false);
+        assert_eq!(&buffer.text[buffer.selection()], "привет");
+        buffer.click(6, 3, false);
+        assert_eq!(&buffer.text[buffer.selection()], "привет 🌍");
+        buffer.click(0, 1, true);
+        assert_eq!(&buffer.text[buffer.selection()], "one\n");
+        buffer.click(buffer.text.len(), 3, false);
+        assert!(buffer.selection().is_empty());
     }
 }
