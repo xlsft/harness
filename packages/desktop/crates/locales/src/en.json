@@ -585,6 +585,8 @@
   "issues.sort.created": "Recently created",
   "issues.sort.updated": "Recently updated",
   "issues.title": "Issues",
+  "issues.view.name": "Name of the view",
+  "issues.view.title": "View",
   "markdown.code.copy": "Copy code",
   "markdown.code.empty": "Empty code block",
   "markdown.code.plainLanguage": "text",

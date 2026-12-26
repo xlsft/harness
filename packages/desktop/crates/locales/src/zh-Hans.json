@@ -585,6 +585,8 @@
   "issues.sort.created": "最近创建",
   "issues.sort.updated": "最近更新",
   "issues.title": "问题",
+  "issues.view.name": "视图名称",
+  "issues.view.title": "视图",
   "markdown.code.copy": "复制代码",
   "markdown.code.empty": "空代码块",
   "markdown.code.plainLanguage": "文本",

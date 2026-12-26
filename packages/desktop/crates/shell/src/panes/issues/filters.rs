@@ -31,9 +31,9 @@ pub(super) fn priority(value: CardPriority) -> &'static str {
 pub(super) struct Filters {
     pub(super) cards: Resource<ListCardsResponse>,
     pub(super) active: bool,
-    query: Entity<TextInput>,
-    labels: Entity<TextInput>,
-    filter: CardFilter,
+    pub(super) query: Entity<TextInput>,
+    pub(super) labels: Entity<TextInput>,
+    pub(super) filter: CardFilter,
     pending: Option<Task<()>>,
     _changes: Vec<Subscription>,
 }
@@ -78,8 +78,22 @@ pub(super) fn split_labels(text: &str) -> Vec<String> {
     labels
 }
 
+fn set_priority(filter: &mut CardFilter, value: CardPriority) {
+    let mut extra = filter
+        .priorities
+        .iter()
+        .copied()
+        .skip(1)
+        .collect::<Vec<_>>();
+    if value != CardPriority::Unspecified {
+        extra.retain(|item| *item != value as i32);
+        extra.insert(0, value as i32);
+    }
+    filter.priorities = extra;
+}
+
 impl Issues {
-    fn current_filter(&self, cx: &Context<Self>) -> CardFilter {
+    pub(super) fn current_filter(&self, cx: &Context<Self>) -> CardFilter {
         CardFilter {
             project_id: self.route.project.clone(),
             query: self.filters.query.read(cx).value().into(),
@@ -123,11 +137,7 @@ impl Issues {
                     menu_item(priority_label(value))
                         .selected(value == current)
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.filters.filter.priorities = if value == CardPriority::Unspecified {
-                                vec![]
-                            } else {
-                                vec![value as i32]
-                            };
+                            set_priority(&mut this.filters.filter, value);
                             this.load_list(cx);
                         }))
                 }),
@@ -157,6 +167,7 @@ impl Issues {
         }));
         let mine = filter.assignee_ids.iter().any(|id| id == "me");
         let body = pane::body("issue-list", theme)
+            .child(self.view_controls(theme, cx))
             .child(pane::field(
                 tt("issues.list.search"),
                 self.filters.query.clone(),
@@ -198,5 +209,26 @@ impl Issues {
             })
             .children(rows.iter().map(|card| self.card_row(card, theme, cx))),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CardFilter, CardPriority, set_priority};
+    #[test]
+    fn changing_priority_retains_additional_saved_conditions() {
+        let mut filter = CardFilter {
+            blocked: true,
+            priorities: vec![CardPriority::High as i32, CardPriority::Low as i32],
+            ..Default::default()
+        };
+        set_priority(&mut filter, CardPriority::Urgent);
+        assert_eq!(
+            filter.priorities,
+            [CardPriority::Urgent as i32, CardPriority::Low as i32]
+        );
+        set_priority(&mut filter, CardPriority::Low);
+        assert_eq!(filter.priorities, [CardPriority::Low as i32]);
+        assert!(filter.blocked);
     }
 }

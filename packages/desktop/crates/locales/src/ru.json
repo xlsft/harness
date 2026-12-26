@@ -585,6 +585,8 @@
   "issues.sort.created": "Недавно созданные",
   "issues.sort.updated": "Недавно обновлённые",
   "issues.title": "Задачи",
+  "issues.view.name": "Название представления",
+  "issues.view.title": "Вид",
   "markdown.code.copy": "Копировать код",
   "markdown.code.empty": "Пустой блок кода",
   "markdown.code.plainLanguage": "текст",

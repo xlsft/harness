@@ -17,6 +17,7 @@ use super::{
 pub(super) enum Effect {
     Refresh,
     Board(String),
+    Views,
     Close,
     Session(PrepareIssueSessionResponse, AnyWindowHandle),
 }
@@ -59,6 +60,7 @@ impl Issues {
             |this, cx| {
                 this.editor = None;
                 match this.save.take() {
+                    Some(Effect::Views) => this.load_views(cx),
                     Some(Effect::Board(id)) => {
                         this.route.board = id;
                         this.board.clear();

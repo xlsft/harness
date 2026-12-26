@@ -5,9 +5,10 @@ mod board;
 mod detail;
 mod editor;
 mod filters;
-mod trackers;
 #[cfg(test)]
 mod tests;
+mod trackers;
+mod views;
 
 use gpui::{AnyView, App, Context, Div, Render, Window, div, prelude::*};
 use harness_locales::tt;
@@ -69,6 +70,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             detail: Detail::default(),
             save: Resource::default(),
             editor: None,
+            views: views::Views::new(window, cx),
         };
         issues.refresh(cx);
         issues
@@ -86,10 +88,12 @@ struct Issues {
     detail: Detail,
     save: Resource<actions::Effect>,
     editor: Option<editor::Editor>,
+    views: views::Views,
 }
 
 impl Issues {
     fn refresh(&mut self, cx: &mut Context<Self>) {
+        self.load_views(cx);
         if !self.route.card.is_empty() {
             self.select_card(self.route.card.clone(), cx);
         }
@@ -279,7 +283,7 @@ impl Render for Issues {
             .error()
             .or(self.boards.error())
             .or(if self.filters.active {
-                self.filters.cards.error()
+                self.filters.cards.error().or(self.views.list.error())
             } else {
                 self.board.error()
             });
