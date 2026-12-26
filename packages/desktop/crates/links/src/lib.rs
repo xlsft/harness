@@ -3,7 +3,7 @@
 //! the current window without changing the active session or dialog.
 
 mod browser;
-pub use browser::browser_address;
+pub use browser::{browser_address, themed_page_url};
 
 use std::path::{Component, Path, Prefix, is_separator};
 use std::sync::Mutex;

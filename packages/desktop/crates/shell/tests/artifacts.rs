@@ -121,7 +121,11 @@ fn opening_from_a_local_session_reauthorizes_after_a_failed_browser_launch(
         panic!("expected the current session browser");
     };
     assert_eq!(browser.request.session_id, "chat");
-    assert_eq!(browser.request.url, artifacts::navigation().url);
+    let (launch, theme) = browser.request.url.split_once("#harness-theme=").unwrap();
+    assert_eq!(launch, artifacts::navigation().url);
+    assert!(theme.starts_with("scheme="));
+    assert!(theme.contains("&ground=%23"));
+    assert!(!theme.contains("ask="));
     browser
         .reply
         .try_send(Err("browser unavailable".into()))

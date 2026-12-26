@@ -27,6 +27,6 @@ pub fn listing(mine: bool) -> ListArtifactsResponse {
 
 pub fn navigation() -> harness_wire::harness::library::v1::OpenArtifactResponse {
     harness_wire::harness::library::v1::OpenArtifactResponse {
-        url: "https://example.invalid/artifact/report?ticket=once".into(),
+        url: "https://example.invalid/artifact/report?launch=once".into(),
     }
 }

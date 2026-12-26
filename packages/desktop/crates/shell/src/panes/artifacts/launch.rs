@@ -1,13 +1,15 @@
 //! Authorize each navigation separately, including fallback after a browser failure.
 use gpui::{AnyWindowHandle, Context, Window};
 use harness_actions::Service;
-use harness_links::browser_address;
+use harness_links::themed_page_url;
 use harness_locales::tt;
+use harness_ui::Theme;
 use harness_wire::harness::{agent::v1::OpenBrowserRequest, library::v1::OpenArtifactRequest};
 
 use super::{
     super::{Pane, local_info},
     Gallery,
+    actions::share_link,
 };
 
 pub(super) enum Launch {
@@ -15,14 +17,12 @@ pub(super) enum Launch {
     Embedded(AnyWindowHandle, String),
 }
 
-async fn address(service: &Service, id: &str) -> Result<String, String> {
+async fn address(service: &Service, id: &str, trusted_page: &str) -> Result<String, String> {
     let response = service
         .open_artifact(OpenArtifactRequest { id: id.to_owned() })
         .await?;
-    if !browser_address(&response.url) {
-        return Err(tt("artifacts.error.open").to_owned());
-    }
-    Ok(response.url)
+    themed_page_url(response.url, trusted_page, Theme::page_tokens())
+        .ok_or_else(|| tt("artifacts.error.open").to_owned())
 }
 
 impl Gallery {
@@ -70,11 +70,17 @@ impl Gallery {
         }
         self.clear_feedback();
         let service = self.ctx.service.clone();
+        let trusted_page = self
+            .artifact(&id)
+            .and_then(share_link)
+            .map(str::to_owned)
+            .or_else(|| self.ctx.profile(cx).map(|profile| profile.web_url.clone()))
+            .unwrap_or_default();
         self.browser.load_then(
             cx,
             |this| &mut this.browser,
             async move {
-                let url = address(&service, &id).await?;
+                let url = address(&service, &id, &trusted_page).await?;
                 let Some((window, session_id)) = embedded else {
                     return Ok(Launch::External(url));
                 };
@@ -87,7 +93,9 @@ impl Gallery {
                     return Ok(Launch::Embedded(window, session_id));
                 }
                 // The browser may already have redeemed the previous one-use URL.
-                address(&service, &id).await.map(Launch::External)
+                address(&service, &id, &trusted_page)
+                    .await
+                    .map(Launch::External)
             },
             |this, cx| match this.browser.take() {
                 Some(Launch::External(url)) => cx.open_url(&url),

@@ -81,6 +81,46 @@ impl Theme {
         STORE.get().palette
     }
 
+    /// Serialize public presentation tokens for standalone Harness pages.
+    pub fn page_tokens() -> impl Iterator<Item = (&'static str, String)> {
+        let theme = Self::current();
+        let scheme = if theme == Self::dark() {
+            "dark"
+        } else {
+            "light"
+        };
+        let font = r#"-apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, "Helvetica Neue", sans-serif"#;
+        let colors = [
+            ("ground", theme.ground),
+            ("surface", theme.surface),
+            ("hover", theme.hover),
+            ("raised", theme.raised),
+            ("line", theme.line),
+            ("line-strong", theme.line_strong),
+            ("text", theme.text),
+            ("strong", theme.strong),
+            ("muted", theme.muted),
+            ("accent", theme.accent),
+            ("on-accent", theme.on_accent),
+            ("ok", theme.ok),
+            ("bad", theme.bad),
+        ];
+        [
+            ("scheme", scheme),
+            ("font", font),
+            ("control", "6px"),
+            ("box", "10px"),
+            ("panel", "12px"),
+        ]
+        .into_iter()
+        .map(|(key, value)| (key, value.to_owned()))
+        .chain(
+            colors
+                .into_iter()
+                .map(|(key, value)| (key, format!("#{:06x}", u32::from(value) >> 8))),
+        )
+    }
+
     /// Invalidate cached presentation data only when the effective palette changes.
     pub fn revision() -> u64 {
         STORE.get().revision
