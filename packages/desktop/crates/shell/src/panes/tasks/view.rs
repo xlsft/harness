@@ -6,6 +6,7 @@ use harness_ui::{
     Theme, button, column, icon, icon_button, list_action, mono, pane, panel, row, spinner, tooltip,
 };
 use harness_wire::harness::agent::v1::{SubagentInfo, SubagentState, task_finished::Reason};
+use harness_workspace::duration;
 
 use super::{
     Activity, Mode, Pane, Target,
@@ -446,15 +447,10 @@ fn time(start: &str, end: &str) -> String {
 }
 
 pub(super) fn elapsed(ms: i64, short: bool) -> String {
-    let ms = ms.max(0);
-    if short && ms < 10_000 && ms % 1000 != 0 {
+    let ms = ms.max(0) as u64;
+    if short && ms < 10_000 && !ms.is_multiple_of(1000) {
         let tenths = (ms + 50) / 100;
-        return format!("{}.{}s", tenths / 10, tenths % 10);
+        return duration::seconds(format_args!("{}.{}", tenths / 10, tenths % 10));
     }
-    let seconds = ms.saturating_add(500) / 1000;
-    match seconds {
-        ..60 => format!("{seconds}s"),
-        60..3600 => format!("{}m {:02}s", seconds / 60, seconds % 60),
-        _ => format!("{}h {}m", seconds / 3600, seconds / 60 % 60),
-    }
+    duration::elapsed(ms)
 }

@@ -113,7 +113,10 @@ fn process_metadata_matches_the_background_pane() {
         view::tail("0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n\n"),
         "2\n3\n4\n5\n6\n7\n8\n9"
     );
+    assert_eq!(view::elapsed(-1, true), "0s");
     assert_eq!(view::elapsed(1250, true), "1.3s");
+    assert_eq!(view::elapsed(1250, false), "1s");
+    assert_eq!(view::elapsed(10_500, true), "11s");
     assert_eq!(view::elapsed(72_000, false), "1m 12s");
     assert_eq!(view::elapsed(3_840_000, false), "1h 4m");
 }
