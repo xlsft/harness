@@ -1,3 +1,4 @@
+mod avatar;
 mod devices;
 mod language;
 mod mfa;
@@ -14,6 +15,7 @@ use harness_wire::harness::auth::v1::{ListDevicesResponse, User};
 struct Account {
     ctx: PaneContext,
     profile: Resource<User>,
+    picture: Option<std::sync::Arc<gpui::Image>>,
     password: password::Password,
     mfa: mfa::Mfa,
     editor: Entity<TextInput>,
@@ -38,6 +40,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
         let mut account = Account {
             ctx,
             profile: Resource::default(),
+            picture: None,
             mfa: mfa::Mfa::default(),
             password: password::Password::new(window, cx),
             _submit: cx.subscribe(&editor, |this: &mut Account, _, _: &Submit, cx| {

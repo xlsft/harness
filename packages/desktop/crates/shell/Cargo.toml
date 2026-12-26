@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 async-channel = "2"
+base64 = "0.22"
 gpui.workspace = true
 harness-intents = { path = "../intents" }
 serde = { version = "1", features = ["derive"] }
@@ -24,7 +25,7 @@ harness-links = { path = "../links" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 iana-time-zone = "0.1"
 uuid = { version = "1", features = ["v4"] }
-image = { version = "0.25", default-features = false, features = ["png", "tiff", "bmp"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "tiff", "bmp"] }
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

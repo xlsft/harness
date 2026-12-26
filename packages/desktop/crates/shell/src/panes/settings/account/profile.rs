@@ -34,13 +34,18 @@ fn name_patch(user: &User, name: &str) -> Option<UpdateMeRequest> {
 impl Account {
     pub(super) fn load_profile(&mut self, cx: &mut Context<Self>) {
         let service = self.ctx.service.clone();
-        self.profile.load(cx, |this| &mut this.profile, async move {
-            service
-                .get_me(GetMeRequest {})
-                .await?
-                .user
-                .ok_or_else(|| tt("account.profile.missing").into())
-        });
+        self.profile.load_then(
+            cx,
+            |this| &mut this.profile,
+            async move {
+                service
+                    .get_me(GetMeRequest {})
+                    .await?
+                    .user
+                    .ok_or_else(|| tt("account.profile.missing").into())
+            },
+            |this, _| this.refresh_picture(),
+        );
     }
 
     fn edit_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -84,6 +89,7 @@ impl Account {
                     .ok_or_else(|| tt("account.profile.missing").into())
             },
             move |this, cx| {
+                this.refresh_picture();
                 if this.editor.read(cx).value().trim() == submitted {
                     this.editing = false;
                 }
@@ -162,6 +168,7 @@ impl Account {
         column()
             .gap(px(6.))
             .child(title)
+            .child(self.picture_actions(!user.image.is_empty() || user.image_object.is_some(), cx))
             .when_some(self.profile.error(), |body, error| {
                 body.child(pane::error(error.to_owned()))
             })
