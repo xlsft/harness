@@ -31,6 +31,7 @@ pub struct Button {
     size: f32,
     hit_size: f32,
     color: Option<Rgba>,
+    hover_group: Option<&'static str>,
     selected: bool,
     disabled: bool,
     handler: Option<Handler>,
@@ -47,6 +48,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, theme: T
         size: 12.,
         hit_size: 30.,
         color: None,
+        hover_group: None,
         selected: false,
         disabled: false,
         handler: None,
@@ -100,6 +102,12 @@ impl Button {
     /// Override the default label or icon tint.
     pub fn color(mut self, color: Rgba) -> Self {
         self.color = Some(color);
+        self
+    }
+
+    /// Reveal this action on parent hover or keyboard focus without resizing its row.
+    pub fn reveal_on_hover(mut self, group: &'static str) -> Self {
+        self.hover_group = Some(group);
         self
     }
 
@@ -200,24 +208,36 @@ impl RenderOnce for Button {
             return control;
         };
 
-        let control = control.cursor_pointer().tab_index(0).on_click(handler);
-        if matches!(self.content, Content::Switch(_)) {
-            return control.focus(|s| s.border_color(theme.strong));
+        let control = control
+            .cursor_pointer()
+            .tab_index(0)
+            .on_click(handler)
+            .when_some(self.hover_group, |button, group| {
+                button
+                    .opacity(0.)
+                    .group_hover(group, |style| style.opacity(1.))
+            });
+        let switch = matches!(self.content, Content::Switch(_));
+        let focus = if switch || matches!(self.variant, Variant::Primary) {
+            theme.strong
+        } else {
+            theme.accent
+        };
+        let control = control.focus(|s| s.opacity(1.).border_color(focus));
+        if switch {
+            return control;
         }
         match self.variant {
             Variant::Primary => control
                 .border_color(theme.accent)
                 .hover(|s| s.bg(theme.accent_hover))
-                .active(|s| s.bg(theme.strong).text_color(theme.ground))
-                .focus(|s| s.border_color(theme.strong)),
+                .active(|s| s.bg(theme.strong).text_color(theme.ground)),
             Variant::Inverted => control
                 .hover(|s| s.bg(theme.text))
-                .active(|s| s.bg(theme.muted))
-                .focus(|s| s.border_color(theme.accent)),
+                .active(|s| s.bg(theme.muted)),
             Variant::Outline | Variant::Ghost => control
                 .hover(|s| s.bg(theme.hover))
-                .active(|s| s.bg(theme.raised))
-                .focus(|s| s.border_color(theme.accent)),
+                .active(|s| s.bg(theme.raised)),
         }
     }
 }
