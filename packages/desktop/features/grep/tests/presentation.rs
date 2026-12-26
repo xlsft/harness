@@ -160,3 +160,46 @@ fn replay_without_structured_result_preserves_grouping_and_empty_state() {
         Some("Nothing found")
     );
 }
+
+#[test]
+fn lsp_labels_cover_all_operations_and_keep_server_positions() {
+    for (operation, label) in [
+        ("hover", "hover on read.go:12:5"),
+        ("definition", "definition at read.go:12:5"),
+        ("references", "references at read.go:12:5"),
+        ("document_symbols", "outline of read.go"),
+        ("workspace_symbols", "symbols matching Foo"),
+    ] {
+        let input = serde_json::json!({"operation":operation, "file_path":"/p/a/read.go", "line":12, "character":5, "query":"Foo"});
+        let card = present_tool(
+            "LSP",
+            &input.to_string(),
+            &finished(r#"{"state":"indexing"}"#, "Try again"),
+        );
+        assert_eq!(card.icon, Icon::Named("search"));
+        assert_eq!(card.title, format!("LSP {label} · indexing"));
+        assert_eq!(card.body.as_deref(), Some("Try again"));
+        assert_eq!(card.group, None);
+    }
+}
+
+#[test]
+fn lsp_metadata_distinguishes_errors_and_valid_empty_responses() {
+    let input = r#"{"operation":"references","file_path":"C:\\lib\\f.ts","line":1,"character":2}"#;
+    let mut result = finished("{}", "Output");
+    result.summary = "3 references".into();
+    assert_eq!(
+        present_tool("LSP", input, &result).title,
+        "LSP references at f.ts:1:2 · 3 references"
+    );
+    result.structured_result_json = r#"{"state":"timeout"}"#.into();
+    assert_eq!(
+        present_tool("LSP", input, &result).title,
+        "LSP references at f.ts:1:2 · timeout"
+    );
+    result.is_error = true;
+    assert_eq!(
+        present_tool("LSP", input, &result).title,
+        "LSP references at f.ts:1:2 · no answer"
+    );
+}
