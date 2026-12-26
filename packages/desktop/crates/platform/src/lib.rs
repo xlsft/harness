@@ -1,7 +1,9 @@
 //! Native file and process boundaries for the desktop.
 
+mod preferences;
 mod reveal;
 
+pub use preferences::Preferences;
 pub use reveal::resolve_reveal_path;
 
 use std::io::{self, BufRead, BufReader};

@@ -7,3 +7,6 @@ publish = false
 
 [dependencies]
 getrandom = { version = "0.3.4", features = ["std"] }
+serde = "1"
+serde_json.workspace = true
+tempfile = "3"
