@@ -103,16 +103,16 @@ impl Shell {
     fn more_menu(&self, cx: &Context<Self>) -> harness_ui::Menu {
         let theme = Theme::current();
         let pages = [
-            (Some(Pane::Inbox), "chat", false),
-            (Some(Pane::Issues), "tasks", true),
-            (Pane::from_id("knowledge"), "page", true),
+            (Pane::Inbox, "chat", false),
+            (Pane::Issues, "tasks", true),
+            (Pane::Knowledge, "page", true),
         ];
         let current = self.current_destination();
         let trigger = item("sidebar-more")
             .debug_selector(|| "sidebar-more".into())
             .w_full()
             .when(
-                current.is_some() && pages.iter().any(|(pane, _, _)| *pane == current),
+                pages.iter().any(|(pane, _, _)| Some(*pane) == current),
                 |row| row.bg(theme.raised),
             )
             .child(icon("more", 15., theme.text))
@@ -121,15 +121,11 @@ impl Shell {
         menu("sidebar-more-menu", trigger)
             .anchor(MenuAnchor::RightStart)
             .items(pages.into_iter().map(|(pane, glyph, beta)| {
-                let action =
-                    menu_item(pane.map_or_else(|| tt("knowledge.title"), Pane::title)).icon(glyph);
+                let action = menu_item(pane.title()).icon(glyph);
                 let action = if beta {
                     action.badge(tt("common.label.beta"))
                 } else {
                     action
-                };
-                let Some(pane) = pane else {
-                    return action.disabled(true);
                 };
                 action
                     .current(current == Some(pane))
