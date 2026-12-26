@@ -1,7 +1,8 @@
 //! Inert Markdown for GPUI text surfaces.
 
-use gpui::{ElementId, StyledText, prelude::*, px};
+use gpui::{Div, ElementId, SharedString, StyledText, TextRun, prelude::*, px};
 use harness_ui::{Theme, column};
+use std::rc::Rc;
 
 mod block;
 mod document;
@@ -28,9 +29,23 @@ pub fn plain_text(source: &str, theme: &Theme) -> String {
     document::parse(source, theme, |_| {}).text
 }
 
+/// Optional host decoration for measured text. Arguments are the block index, display text,
+/// styled runs (empty for inherited code style), and byte positions of visual padding.
+pub type TextLayer = Rc<dyn Fn(usize, SharedString, Vec<TextRun>, Vec<usize>) -> Div>;
+
 /// Lay out the document with separate native code panels and copy controls.
 /// Use a stable ID unique to this fragment within the parent element.
 pub fn blocks(id: impl Into<ElementId>, source: &str, theme: &Theme) -> impl IntoElement {
+    decorated_blocks(id, source, theme, None)
+}
+
+/// Render blocks through an optional text layer while retaining the same code controls.
+pub fn decorated_blocks(
+    id: impl Into<ElementId>,
+    source: &str,
+    theme: &Theme,
+    layer: Option<TextLayer>,
+) -> impl IntoElement {
     column()
         .id(id)
         .w_full()
@@ -45,6 +60,7 @@ pub fn blocks(id: impl Into<ElementId>, source: &str, theme: &Theme) -> impl Int
                 .map(|(index, part)| block::Block {
                     index,
                     part,
+                    layer: layer.clone(),
                     theme: *theme,
                 }),
         )

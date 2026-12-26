@@ -10,6 +10,7 @@ pub(super) struct Block {
     pub index: usize,
     pub part: Document,
     pub theme: Theme,
+    pub layer: Option<crate::TextLayer>,
 }
 
 impl RenderOnce for Block {
@@ -25,6 +26,7 @@ impl RenderOnce for Block {
                     part.text,
                     self.theme,
                     mono(cx),
+                    self.layer,
                 ));
             }
             Kind::Heading(level) => {
@@ -42,10 +44,13 @@ impl RenderOnce for Block {
             }
             Kind::Prose => {}
         }
-        if part.inline.is_empty() {
+        if part.inline.is_empty() && self.layer.is_none() {
             return view.child(part.styled());
         }
-        let (text, runs) = inline_runs(part, style, mono(cx));
+        let (text, runs, padding) = inline_runs(part, style, mono(cx));
+        if let Some(layer) = self.layer {
+            return view.child(layer(self.index, text.into(), runs, padding));
+        }
         view.child(StyledText::new(text).with_runs(runs))
     }
 }
@@ -55,7 +60,8 @@ pub(super) fn inline_runs(
     part: Document,
     base: TextStyle,
     family: &'static str,
-) -> (String, Vec<TextRun>) {
+) -> (String, Vec<TextRun>, Vec<usize>) {
+    let mut padding = Vec::new();
     let mut text = String::with_capacity(part.text.len());
     let mut runs = Vec::new();
     let mut start = 0;
@@ -68,8 +74,10 @@ pub(super) fn inline_runs(
         let before = text.len();
         if part.inline.binary_search(&range.start).is_ok() {
             style.font_family = family.into();
+            padding.push(text.len());
             text.push(' ');
             text.push_str(&part.text[range.clone()]);
+            padding.push(text.len());
             text.push(' ');
         } else {
             text.push_str(&part.text[range.clone()]);
@@ -81,7 +89,7 @@ pub(super) fn inline_runs(
         text.push_str(&part.text[start..]);
         runs.push(base.to_run(part.text.len() - start));
     }
-    (text, runs)
+    (text, runs, padding)
 }
 
 pub(super) fn code_info(info: &str) -> (&str, Option<&str>) {
@@ -103,6 +111,7 @@ fn code_panel(
     source: String,
     theme: Theme,
     family: &'static str,
+    layer: Option<crate::TextLayer>,
 ) -> impl IntoElement {
     let (language, filename) = code_info(info);
     let shell = matches!(language, "bash" | "sh" | "zsh" | "shell" | "console");
@@ -137,7 +146,10 @@ fn code_panel(
         div()
             .flex_none()
             .whitespace_nowrap()
-            .child(display.to_owned()),
+            .map(|view| match layer {
+                Some(layer) => view.child(layer(index, display.to_owned().into(), vec![], vec![])),
+                None => view.child(display.to_owned()),
+            }),
     );
     let header = row()
         .w_full()

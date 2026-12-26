@@ -94,10 +94,11 @@ fn empty_fences_and_nested_fences_keep_distinct_copy_targets() {
 fn only_inline_code_uses_fixed_width_runs_and_padding_is_visual() {
     let source = "**a** `🦀` b";
     let theme = Theme::dark();
-    let (text, runs) =
+    let (text, runs, padding) =
         super::block::inline_runs(parse(source, &theme), gpui::TextStyle::default(), "Mono");
     assert_eq!(super::plain_text(source, &theme), "a 🦀 b");
     assert_eq!(text, "a  🦀  b");
+    assert_eq!(padding, [2, 7]);
     let mut offset = 0;
     for run in runs {
         let fragment = &text[offset..offset + run.len];
