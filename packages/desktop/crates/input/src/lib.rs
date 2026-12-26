@@ -14,7 +14,7 @@ use gpui::{
     Render, ScrollHandle, SharedString, StyledText, TextLayout, UnderlineStyle, Window, canvas,
     div, fill, point, prelude::*, px, size,
 };
-use harness_ui::{SANS, Theme, closest_index, mono, selection_style};
+use harness_ui::{SANS, Theme, closest_index, icon, mono, selection_style};
 
 pub use confirmation::Confirmation;
 pub use keys::{Direction, Edit, Key, init};
@@ -64,6 +64,8 @@ pub struct TextInput {
     display: OnceCell<SharedString>,
     placeholder: Placeholder,
     multiline: bool,
+    leading_icon: Option<&'static str>,
+    regular: bool,
     menu_search: bool,
     submit_on_modifier: bool,
     masked: bool,
@@ -99,6 +101,8 @@ impl TextInput {
             display: OnceCell::new(),
             placeholder: placeholder.into(),
             multiline: true,
+            leading_icon: None,
+            regular: false,
             menu_search: false,
             submit_on_modifier: false,
             masked: false,
@@ -139,6 +143,18 @@ impl TextInput {
             multiline: false,
             ..Self::new(placeholder, window, cx)
         }
+    }
+
+    /// Keep a decorative icon inside the field, outside its scrolling text viewport.
+    pub fn leading_icon(mut self, name: &'static str) -> Self {
+        self.leading_icon = Some(name);
+        self
+    }
+
+    /// Use the regular 32px single-line field instead of the compact 28px size.
+    pub fn regular(mut self) -> Self {
+        self.regular = !self.multiline;
+        self
     }
 
     /// Create a form field with normalized text, an empty undo history and the caret at the end.
@@ -394,7 +410,17 @@ impl Render for TextInput {
                         theme.line
                     })
             })
+            .when(self.regular, |field| {
+                field.h(px(32.)).text_size(px(12.5)).py(px(7.))
+            })
             .when(self.embedded, |field| field.py(px(3.)))
+            .when_some(self.leading_icon, |field, name| {
+                field
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(icon(name, 13., theme.muted))
+            })
             .on_action(cx.listener(Self::edit))
             .on_action(cx.listener(Self::key))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
@@ -411,6 +437,9 @@ impl Render for TextInput {
                     .id("input")
                     .relative()
                     .w_full()
+                    .when(self.leading_icon.is_some(), |field| {
+                        field.flex_1().min_w_0()
+                    })
                     .min_h(height)
                     .max_h(if self.multiline {
                         height * MAX_VISIBLE_LINES
@@ -508,6 +537,26 @@ mod tests {
             assert_eq!(field.display_text(), "new好");
             field.edit(&Edit::Undo, window, cx);
             assert_eq!(field.display_text(), "new");
+        });
+    }
+
+    #[gpui::test]
+    fn regular_icon_stays_outside_the_scrollable_text(cx: &mut TestAppContext) {
+        let (input, cx) = cx.add_window_view(|window, cx| {
+            TextInput::single_line("", window, cx)
+                .regular()
+                .leading_icon("globe")
+        });
+        cx.simulate_resize(size(px(120.), px(80.)));
+        input.update_in(cx, |field, window, cx| {
+            field.set_value("abcdefghijklmnop".repeat(4), window, cx)
+        });
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let scroll = &input.read(cx).scroll;
+            assert_eq!(scroll.bounds().top(), px(8.));
+            assert_eq!(scroll.bounds().left(), px(30.));
+            assert!(scroll.offset().x < px(0.));
         });
     }
 
