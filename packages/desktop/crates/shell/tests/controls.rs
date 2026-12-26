@@ -112,3 +112,28 @@ fn escape_dismisses_and_failed_changes_can_be_retried(cx: &mut TestAppContext) {
     );
     assert!(app.commands.is_empty());
 }
+
+#[gpui::test]
+fn new_session_choices_stay_local_until_submission_and_survive_failure(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.run_until_parked();
+    for selector in ["composer-model", "composer-effort", "composer-mode"] {
+        choose(&app, cx, selector);
+        assert!(app.commands.is_empty());
+    }
+    click(cx, "composer");
+    cx.simulate_keystrokes("h i enter");
+    let Ok(Command::Create(first)) = app.commands.try_recv() else {
+        panic!("expected a single creation request")
+    };
+    assert_eq!(first.model, "other");
+    assert_eq!(first.effort(), Effort::High);
+    assert_eq!(first.permission_mode(), PermissionMode::Plan);
+    assert!(app.commands.is_empty());
+    app.fail(cx);
+    click(cx, "composer");
+    cx.simulate_keystrokes("enter");
+    assert!(matches!(app.commands.try_recv(), Ok(Command::Create(retry)) if retry == first));
+    assert!(app.commands.is_empty());
+}
