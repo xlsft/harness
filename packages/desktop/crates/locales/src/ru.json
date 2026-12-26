@@ -1248,6 +1248,7 @@
   "settings.search.trackers": "youtrack jira linear github gitlab яндекс kaiten задачи трекер провайдер подключение токен oauth доска",
   "settings.search.tts": "голос озвучить чтение вслух синтез речи tts piper macos elevenlabs openai minimax",
   "settings.search.unavailable": "Настройки поиска недоступны.",
+  "settings.search.usage": "токены стоимость расходы деньги статистика график",
   "settings.section.unavailable": "Выберите другой раздел настроек.",
   "settings.sessions.defaults": "Новые сессии",
   "settings.sessions.openRequired": "Сначала откройте сессию.",

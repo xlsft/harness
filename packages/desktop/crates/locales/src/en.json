@@ -1248,6 +1248,7 @@
   "settings.search.trackers": "youtrack jira linear github gitlab yandex kaiten issues issue tracker provider connection token oauth board",
   "settings.search.tts": "voice read aloud tts piper macos elevenlabs openai minimax",
   "settings.search.unavailable": "Search settings are unavailable.",
+  "settings.search.usage": "tokens cost spend money statistics chart",
   "settings.section.unavailable": "Choose another settings section.",
   "settings.sessions.defaults": "New sessions",
   "settings.sessions.openRequired": "Open a session first.",

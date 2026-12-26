@@ -13,6 +13,7 @@ mod preferences;
 mod sandbox;
 mod search;
 mod styles;
+mod usage;
 
 use gpui::{
     AnyElement, AnyView, App, Context, Entity, SharedString, Subscription, Window, canvas, div,
@@ -87,6 +88,14 @@ fn sections() -> Vec<Section> {
             tt("settings.search.account"),
         )
         .with_view(account::open),
+        section(
+            General,
+            "usage",
+            tt("settings.usage.title"),
+            "chart",
+            tt("settings.search.usage"),
+        )
+        .with_view(usage::open),
         section(
             Agent,
             "models",

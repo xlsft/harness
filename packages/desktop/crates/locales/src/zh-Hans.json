@@ -1248,6 +1248,7 @@
   "settings.search.trackers": "youtrack jira linear github gitlab yandex kaiten 问题 跟踪 提供商 连接 令牌 oauth 看板",
   "settings.search.tts": "声音 朗读 语音合成 tts piper macos elevenlabs openai minimax",
   "settings.search.unavailable": "搜索设置不可用。",
+  "settings.search.usage": "令牌 成本 费用 支出 统计 图表",
   "settings.section.unavailable": "请选择其他设置类别。",
   "settings.sessions.defaults": "新会话",
   "settings.sessions.openRequired": "请先打开会话。",
