@@ -2,6 +2,7 @@ mod language;
 mod layout;
 mod links;
 mod menu;
+mod pins;
 mod quit;
 use gpui::{App, Application, TitlebarOptions, WindowOptions, prelude::*, px};
 use harness_auth::Auth;
@@ -77,6 +78,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             })
             .expect("could not open Harness");
         placement.install(window, cx);
+        pins::install(window, cx);
         quit::install(window, cx);
         menu::install(cx);
         links.attach(window, cx);

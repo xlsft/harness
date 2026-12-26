@@ -24,6 +24,11 @@ impl Preferences {
         Self::resolve("models.json")
     }
 
+    /// Keys for the user's pinned sidebar groups.
+    pub fn pinned_groups() -> io::Result<Self> {
+        Self::resolve("groups.json")
+    }
+
     fn resolve(file: &str) -> io::Result<Self> {
         let home = env::var_os("HARNESS_HOME")
             .filter(|value| !value.is_empty())
