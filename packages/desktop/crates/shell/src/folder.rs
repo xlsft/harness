@@ -1,6 +1,6 @@
 use std::{path::Path, rc::Rc};
 
-use gpui::{Context, Div, KeyDownEvent, PathPromptOptions, div, prelude::*, px, relative};
+use gpui::{App, Context, Div, KeyDownEvent, PathPromptOptions, div, prelude::*, px, relative};
 use harness_locales::tt;
 use harness_ui::{RowFocus, Theme, column, folder_action, icon, icon_button, row, tooltip};
 use harness_wire::harness::agent::v1::RecentFolder;
@@ -72,6 +72,29 @@ impl Folder {
     }
 }
 
+pub(super) fn pick_directory(
+    cx: &mut App,
+) -> impl Future<Output = Result<Option<String>, String>> + use<> {
+    let paths = cx.prompt_for_paths(PathPromptOptions {
+        files: false,
+        directories: true,
+        multiple: false,
+        prompt: Some(tt("session.folder.pickerTitle").into()),
+    });
+    async move {
+        match paths.await {
+            Ok(Ok(None)) => Ok(None),
+            Ok(Ok(Some(paths))) => paths
+                .first()
+                .filter(|path| path.is_absolute())
+                .and_then(|path| path.to_str())
+                .map(|path| Some(path.to_owned()))
+                .ok_or_else(|| tt("session.folder.invalidPath").to_owned()),
+            _ => Err(tt("session.folder.pickerError").to_owned()),
+        }
+    }
+}
+
 fn next_folder(key: &str, current: usize, count: usize) -> Option<usize> {
     match key {
         "home" => Some(0),
@@ -113,12 +136,7 @@ impl Shell {
         let Some(picker) = self.folder.begin() else {
             return;
         };
-        let paths = cx.prompt_for_paths(PathPromptOptions {
-            files: false,
-            directories: true,
-            multiple: false,
-            prompt: Some(tt("session.folder.pickerTitle").into()),
-        });
+        let paths = pick_directory(cx);
         cx.notify();
         cx.spawn(async move |view, cx| {
             let result = paths.await;
@@ -131,19 +149,9 @@ impl Shell {
                     return;
                 }
                 match result {
-                    Ok(Ok(None)) => {}
-                    Ok(Ok(Some(paths))) => {
-                        if let Some(path) = paths
-                            .first()
-                            .filter(|path| path.is_absolute())
-                            .and_then(|path| path.to_str())
-                        {
-                            this.choose_folder(path.to_owned(), cx);
-                        } else {
-                            this.error = Some(tt("session.folder.invalidPath").into());
-                        }
-                    }
-                    _ => this.error = Some(tt("session.folder.pickerError").into()),
+                    Ok(None) => {}
+                    Ok(Some(path)) => this.choose_folder(path, cx),
+                    Err(error) => this.error = Some(error),
                 }
             });
         })
