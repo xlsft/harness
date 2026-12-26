@@ -11,10 +11,7 @@ mod tree;
 
 use std::collections::HashSet;
 
-use gpui::{
-    Context, Div, Entity, Focusable, KeyDownEvent, Subscription, Window, div, prelude::*, px,
-};
-use harness_input::{Changed, Placeholder, TextInput};
+use gpui::{Context, Div, Focusable, KeyDownEvent, Window, div, prelude::*, px};
 use harness_locales::tt;
 use harness_ui::{
     MenuAnchor, SANS, Theme, column, icon, icon_button, list_action as interactive,
@@ -40,7 +37,6 @@ pub(super) struct Sidebar {
     closed: HashSet<String>,
     folded: HashSet<String>,
     expanded: HashSet<String>,
-    search: Option<(Entity<TextInput>, Subscription)>,
     archive_preview: Option<(String, usize)>,
     context_menu: Option<String>,
     rename: Option<actions::Rename>,
@@ -50,30 +46,10 @@ impl Sidebar {
     pub(super) fn close_overlays(&mut self) {
         self.context_menu = None;
         self.rename = None;
-        self.search = None;
     }
 }
 
 impl Shell {
-    fn search_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.sidebar_visible(window) {
-            self.toggle_sidebar(window, cx);
-        }
-        let (field, _) = self.sidebar.search.get_or_insert_with(|| {
-            let input = cx.new(|cx| {
-                TextInput::single_line(
-                    Placeholder::Localized(|| tt("common.action.search")),
-                    window,
-                    cx,
-                )
-            });
-            let changed = cx.subscribe(&input, |_, _, _: &Changed, cx| cx.notify());
-            (input, changed)
-        });
-        field.read(cx).focus_handle(cx).focus(window);
-        cx.notify();
-    }
-
     pub(super) fn sidebar_key(
         &mut self,
         event: &KeyDownEvent,
@@ -81,20 +57,11 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> bool {
         let key = &event.keystroke;
-        if key.modifiers.secondary() && key.modifiers.number_of_modifiers() == 1 {
-            match key.key.as_str() {
-                "n" => {
-                    self.new_session(window, cx);
-                }
-                "f" => self.search_sessions(window, cx),
-                _ => return false,
-            }
+        if key.modifiers.secondary() && key.modifiers.number_of_modifiers() == 1 && key.key == "n" {
+            self.new_session(window, cx);
             return true;
         }
-        if key.key != "escape" {
-            return false;
-        }
-        if self.sidebar.rename.take().is_none() && self.sidebar.search.take().is_none() {
+        if key.key != "escape" || self.sidebar.rename.take().is_none() {
             return false;
         }
         if self.active.is_some() {
@@ -125,27 +92,16 @@ impl Shell {
             .pl(px(14.))
             .pr(px(12.))
             .gap(px(2.));
-        let brand = if let Some((input, _)) = &self.sidebar.search {
-            brand
-                .child(div().flex_1().min_w_0().child(input.clone()))
-                .child(
-                    icon_button("close-search", "x", tt("common.action.dismiss"), theme).on_click(
-                        cx.listener(|this, _, _, cx| {
-                            this.sidebar.search = None;
-                            cx.notify();
-                        }),
-                    ),
-                )
-        } else {
-            brand
-                .justify_between()
-                .child(wordmark(125., theme.strong))
-                .child(
-                    icon_button("search", "search", tt("common.action.search"), theme).on_click(
-                        cx.listener(|this, _, window, cx| this.search_sessions(window, cx)),
-                    ),
-                )
-        };
+        let brand = brand
+            .justify_between()
+            .child(wordmark(125., theme.strong))
+            .child(
+                icon_button("search", "search", tt("common.action.search"), theme).on_click(
+                    cx.listener(|this, _, window, cx| {
+                        this.open_search(crate::search::Scope::All, window, cx)
+                    }),
+                ),
+            );
         let create = item("new", theme)
             .debug_selector(|| "sidebar-new".into())
             .text_color(theme.strong)

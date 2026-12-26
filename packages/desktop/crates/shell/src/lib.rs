@@ -19,6 +19,7 @@ pub(crate) use panes::resource;
 mod pet;
 pub mod playback;
 mod preferences;
+mod search;
 mod sidebar;
 mod slash;
 mod speech;
@@ -64,6 +65,7 @@ pub struct Shell {
     profile: Option<Arc<InitializeResponse>>,
     controls: controls::Models,
     preferences: Option<preferences::Preferences>,
+    search: Option<Entity<search::Search>>,
     sidebar: sidebar::Sidebar,
     sidebar_collapsed: bool,
     sidebar_width: gpui::Pixels,
@@ -195,6 +197,7 @@ impl Shell {
             profile: None,
             controls: controls::Models::new(window, cx),
             preferences: None,
+            search: None,
             sidebar: Default::default(),
             sidebar_collapsed: false,
             sidebar_width: gpui::px(navigation::SIDEBAR_WIDTH),
@@ -288,6 +291,7 @@ impl Shell {
     }
 
     fn select(&mut self, id: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        self.search = None;
         self.dictation.cancel();
         self.stop_speech(cx);
         if self.editor.read(cx).value().is_empty() {

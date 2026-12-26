@@ -268,6 +268,19 @@ impl Shell {
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = &event.keystroke;
         if matches!(self.screen, Screen::Sessions) {
+            if key.modifiers.secondary()
+                && key.modifiers.number_of_modifiers() == 1
+                && key.key == "f"
+            {
+                if !event.is_held {
+                    self.open_search(crate::search::Scope::All, window, cx);
+                }
+                cx.stop_propagation();
+                return;
+            }
+            if self.search.is_some() {
+                return;
+            }
             if self.sidebar_key(event, window, cx) || self.pane_key(event, window, cx) {
                 cx.stop_propagation();
                 return;
@@ -359,6 +372,7 @@ impl Render for Shell {
                 Screen::Sessions => self.sessions(theme, window, cx),
                 _ => self.connection(theme, cx),
             })
+            .when_some(self.search.clone(), |view, search| view.child(search))
             .children(self.directory_dialog(theme, cx))
     }
 }

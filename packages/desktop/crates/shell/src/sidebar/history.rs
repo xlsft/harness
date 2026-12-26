@@ -16,15 +16,10 @@ const FLAT_LIMIT: usize = 50;
 
 impl Shell {
     pub(super) fn history(&self, theme: Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let query = self
-            .sidebar
-            .search
-            .as_ref()
-            .map_or("", |(input, _)| input.read(cx).value());
         let groups = groups(
             &self.sessions,
             self.sidebar.grouping,
-            query,
+            "",
             self.pinned_groups(),
             self.sidebar.projects.catalog(),
         );
@@ -85,11 +80,7 @@ impl Shell {
                         .px(px(9.))
                         .text_color(theme.muted)
                         .text_size(px(12.))
-                        .child(if query.is_empty() {
-                            tt("session.history.empty")
-                        } else {
-                            tt("common.search.empty")
-                        }),
+                        .child(tt("session.history.empty")),
                 )
             })
             .children(
