@@ -3,7 +3,7 @@
 use crate::Command;
 use async_channel::{Receiver, Sender};
 use harness_locales::tt;
-use harness_wire::harness::{agent, library, llm, mcp, speech};
+use harness_wire::harness::{agent, auth, library, llm, mcp, speech};
 use std::time::Instant;
 
 /// A handle to the window worker. No service endpoint or token enters a feature.
@@ -331,6 +331,12 @@ macro_rules! feature_queries {
             llm::usage_service {
                 get_my_usage GET_MY_USAGE GetMyUsage GetMyUsageRequest GetMyUsageResponse;
                 get_usage GET_USAGE GetUsage GetUsageRequest GetUsageResponse;
+            }
+            auth::device_auth_service {
+                get_me GET_ME GetMe GetMeRequest GetMeResponse;
+                update_me UPDATE_ME UpdateMe UpdateMeRequest UpdateMeResponse;
+                list_devices LIST_DEVICES ListDevices ListDevicesRequest ListDevicesResponse;
+                revoke_device REVOKE_DEVICE RevokeDevice RevokeDeviceRequest RevokeDeviceResponse;
             }
             llm::provider_service {
                 test_provider TEST_PROVIDER TestProvider TestProviderRequest TestProviderResponse;

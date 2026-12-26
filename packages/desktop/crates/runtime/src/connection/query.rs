@@ -2,7 +2,7 @@ use super::Connection;
 use crate::describe;
 use harness_actions::{Call, Query};
 use harness_locales::tt;
-use harness_wire::harness::{agent, library, llm, mcp, speech};
+use harness_wire::harness::{agent, auth, library, llm, mcp, speech};
 use std::time::Instant;
 use tokio::task::JoinSet;
 
