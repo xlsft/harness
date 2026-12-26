@@ -17,6 +17,7 @@ pub(crate) mod resource;
 mod scheduled;
 mod settings;
 mod side_chats;
+mod simulator;
 mod speech;
 mod tasks;
 mod terminal;
@@ -186,6 +187,7 @@ panes! {
     SideChats("sidechat","chat",tt("sideChat.title"),true,side_chats::open),
     Terminal("terminal","terminal",tt("workspace.pane.terminal"),true,terminal::open),
     Browser("browser","globe",tt("pane.browser.title"),true,browser::open),
+    Simulator("simulator","phone",tt("simulator.title"),true,simulator::open),
     Remote("remote","terminal",tt("remote.title"),false,remote::open),
     Settings("settings","settings",tt("pane.settings.title"),false,settings::open),
     Speech("speech","speaker",tt("settings.speech.title"),false,speech::open),
