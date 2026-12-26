@@ -21,6 +21,7 @@ harness-locales = { path = "../locales" }
 harness-actions = { path = "../actions" }
 harness-links = { path = "../links" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+iana-time-zone = "0.1"
 uuid = { version = "1", features = ["v4"] }
 image = { version = "0.25", default-features = false, features = ["png", "tiff", "bmp"] }
 

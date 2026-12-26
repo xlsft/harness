@@ -2725,6 +2725,7 @@ dependencies = [
  "harness-ui",
  "harness-wire",
  "harness-workspace",
+ "iana-time-zone",
  "image",
  "serde",
  "serde_json",

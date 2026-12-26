@@ -77,6 +77,8 @@ pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
 fn range(days: u64) -> UsageRange {
     UsageRange {
         from: (Utc::now() - Days::new(days)).to_rfc3339(),
+        // As in the browser client, fall back to UTC if the host has no IANA zone.
+        time_zone: iana_time_zone::get_timezone().unwrap_or_else(|_| "UTC".into()),
         ..Default::default()
     }
 }
@@ -323,6 +325,17 @@ impl Render for Usage {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bucket_boundaries_use_the_device_zone() {
+        let request = range(7);
+        assert_eq!(
+            request.time_zone,
+            iana_time_zone::get_timezone().unwrap_or_else(|_| "UTC".to_owned())
+        );
+        assert!(request.to.is_empty());
+        assert!(chrono::DateTime::parse_from_rfc3339(&request.from).is_ok());
+    }
 
     #[test]
     fn a_missing_identity_never_becomes_an_everyone_filter() {
