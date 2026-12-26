@@ -1,6 +1,6 @@
-use gpui::{AnyElement, Context, Div, Rgba, SharedString, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, Rgba, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, column, icon, list_action, pane, row, tooltip};
+use harness_ui::{Theme, column, pane, row};
 use harness_wire::harness::{
     agent::v1::{
         ConnectorStatus, ExtensionConnector, InspectMcpServerRequest,
@@ -141,32 +141,25 @@ impl Extensions {
             let selected = self.selected.as_ref() == Some(&id);
             let (status, color) = state_label(connector.status(), theme);
             let glyph = if connector.remote { "globe" } else { "term" };
-            let item = pane::item(
-                SharedString::from(format!("mcp-server-{}", connector.id)),
+            let interactive = !self.save.loading() && !id.is_empty();
+            let item = super::inventory::Entry {
+                id: &format!("mcp-server-{}", connector.id),
+                title: &connector.name,
+                description: &provenance(connector),
+                glyph,
+                selected,
+            }
+            .render(
                 theme,
-            )
-            .h(px(44.))
-            .tooltip(tooltip(format!(
-                "{} {} {}",
-                connector.name, connector.endpoint, connector.status_detail
-            )))
-            .when(selected, |view| view.bg(theme.raised))
-            .child(icon(glyph, 14., theme.muted))
-            .child(pane::caption(
-                connector.name.clone(),
-                provenance(connector),
-                theme,
-            ))
-            .child(div().text_size(px(12.)).text_color(color).child(status))
-            .when(managed.is_some(), |item| {
-                item.child(icon(
-                    if selected { "down" } else { "right" },
-                    12.,
-                    theme.muted,
-                ))
-            });
-            body = body.child(item.when(!self.save.loading() && !id.is_empty(), |view| {
-                list_action(view, theme).on_click(cx.listener(move |this, _, _, cx| {
+                interactive,
+                Some(format!(
+                    "{} {} {}",
+                    connector.name, connector.endpoint, connector.status_detail
+                )),
+                Some(div().text_size(px(12.)).text_color(color).child(status)),
+            );
+            body = body.child(item.when(interactive, |view| {
+                view.on_click(cx.listener(move |this, _, _, cx| {
                     if this.save.loading() {
                         return;
                     }

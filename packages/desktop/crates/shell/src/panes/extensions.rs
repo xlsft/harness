@@ -4,6 +4,7 @@ mod auth;
 mod changes;
 mod connectors;
 mod form;
+mod inventory;
 
 use gpui::{AnyElement, AnyView, App, Context, Window, div, prelude::*};
 use harness_input::Confirmation;
@@ -16,15 +17,23 @@ use harness_wire::harness::agent::v1::{
 };
 
 use super::{PaneContext, resource::Resource};
+use harness_wire::harness::agent::v1::{
+    GetSkillDetailResponse, ListExtensionPluginsRequest, ListExtensionPluginsResponse,
+    ListExtensionSkillsRequest, ListExtensionSkillsResponse,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
+    Skills,
+    Plugins,
     Connectors,
     Commands,
     Resources,
 }
 
 enum Listing {
+    Skills(ListExtensionSkillsResponse),
+    Plugins(ListExtensionPluginsResponse),
     Connectors(ListExtensionConnectorsResponse),
     Commands(ListMcpCommandsResponse),
     Resources(ListMcpResourcesResponse),
@@ -40,6 +49,7 @@ struct Extensions {
     selected: Option<String>,
     removal: Option<Confirmation>,
     inspection: Resource<InspectMcpServerResponse>,
+    skill: Resource<GetSkillDetailResponse>,
     save: Resource<()>,
     login: Resource<()>,
 }
@@ -56,6 +66,7 @@ pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
             selected: None,
             removal: None,
             inspection: Resource::default(),
+            skill: Resource::default(),
             save: Resource::default(),
             login: Resource::default(),
         };
@@ -76,6 +87,8 @@ fn project_folder(info: &SessionInfo) -> &str {
 impl Tab {
     fn label(self) -> &'static str {
         match self {
+            Self::Skills => tt("session.context.category.skills"),
+            Self::Plugins => tt("extensions.tabs.plugins"),
             Self::Connectors => tt("extensions.tabs.connectors"),
             Self::Commands => tt("extensions.tabs.commands"),
             Self::Resources => tt("extensions.resources.title"),
@@ -84,6 +97,7 @@ impl Tab {
 
     fn empty(self) -> &'static str {
         match self {
+            Self::Skills | Self::Plugins => tt("common.search.empty"),
             Self::Connectors => tt("extensions.connectors.empty"),
             Self::Commands => tt("commands.catalog.empty"),
             Self::Resources => tt("extensions.resources.empty"),
@@ -101,6 +115,7 @@ impl Extensions {
         self.login.clear();
         self.save.clear();
         self.inspection.clear();
+        self.skill.clear();
         self.selected = None;
         self.removal = None;
         self.folder = self
@@ -114,7 +129,7 @@ impl Extensions {
             })
             .unwrap_or_default();
         let tab = self.tab;
-        if tab != Tab::Connectors && self.ctx.session_id.is_empty() {
+        if matches!(tab, Tab::Commands | Tab::Resources) && self.ctx.session_id.is_empty() {
             self.listing.clear();
             cx.notify();
             return;
@@ -124,6 +139,14 @@ impl Extensions {
         let session_id = self.ctx.session_id.clone();
         self.listing.load(cx, |this| &mut this.listing, async move {
             match tab {
+                Tab::Skills => service
+                    .list_extension_skills(ListExtensionSkillsRequest { cwd: folder })
+                    .await
+                    .map(Listing::Skills),
+                Tab::Plugins => service
+                    .list_extension_plugins(ListExtensionPluginsRequest { cwd: folder })
+                    .await
+                    .map(Listing::Plugins),
                 Tab::Connectors => service
                     .list_extension_connectors(ListExtensionConnectorsRequest { cwd: folder })
                     .await
@@ -159,6 +182,8 @@ impl Extensions {
             .into_any_element();
         }
         match self.listing.data() {
+            Some(Listing::Skills(data)) => return self.skills(data, theme, cx),
+            Some(Listing::Plugins(data)) => return self.plugins(data, theme, cx),
             Some(Listing::Connectors(data)) => return self.connectors(data, theme, cx),
             Some(Listing::Commands(data)) if !data.commands.is_empty() => {
                 return pane::body("mcp-commands", theme)
@@ -220,17 +245,26 @@ impl Render for Extensions {
         let theme = Theme::from_appearance(window.appearance());
         let tabs = pane::select_menu("mcp-tabs", self.tab.label(), theme)
             .disabled(self.save.loading() || self.form.is_some())
-            .items([Tab::Connectors, Tab::Commands, Tab::Resources].map(|tab| {
-                menu_item(tab.label())
-                    .selected(self.tab == tab)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.save.loading() || this.tab == tab {
-                            return;
-                        }
-                        this.tab = tab;
-                        this.load(cx);
-                    }))
-            }));
+            .items(
+                [
+                    Tab::Skills,
+                    Tab::Plugins,
+                    Tab::Connectors,
+                    Tab::Commands,
+                    Tab::Resources,
+                ]
+                .map(|tab| {
+                    menu_item(tab.label())
+                        .selected(self.tab == tab)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if this.save.loading() || this.tab == tab {
+                                return;
+                            }
+                            this.tab = tab;
+                            this.load(cx);
+                        }))
+                }),
+            );
         pane::frame(theme)
             .child(
                 pane::toolbar(theme)
