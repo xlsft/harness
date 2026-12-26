@@ -2,7 +2,7 @@ use gpui::{
     ClipboardItem, Context, Div, Entity, Focusable, SharedString, Stateful, Subscription, Window,
     div, prelude::*, px,
 };
-use harness_input::{Submit, TextInput};
+use harness_input::{Placeholder, Submit, TextInput};
 use harness_locales::tt;
 use harness_ui::{
     Menu, MenuAnchor, MenuItem, Theme, icon, icon_button, menu, menu_item, row, tooltip,
@@ -168,7 +168,11 @@ impl Shell {
             return;
         };
         let field = cx.new(|cx| {
-            let mut field = TextInput::single_line(tt("session.history.title"), window, cx);
+            let mut field = TextInput::single_line(
+                Placeholder::Localized(|| tt("session.history.title")),
+                window,
+                cx,
+            );
             field.set_value(info.title.clone(), window, cx);
             field
         });

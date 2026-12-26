@@ -1,7 +1,7 @@
 //! Window-local model search and device-local favorites.
 use crate::resource::Resource;
 use gpui::{Context, Entity, Focusable, SharedString, Subscription, Window, div, prelude::*};
-use harness_input::{Changed, TextInput};
+use harness_input::{Changed, Placeholder, TextInput};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Menu, MenuItem, Theme, icon_button, menu_item};
 use harness_wire::harness::agent::v1::{AcpModelsStatus, ListAcpAgentsResponse, SetModelRequest};
@@ -21,7 +21,12 @@ pub(crate) struct Models {
 impl Models {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Shell>) -> Self {
         let query = cx.new(|cx| {
-            TextInput::single_line(tt("composer.model.search"), window, cx).menu_search()
+            TextInput::single_line(
+                Placeholder::Localized(|| tt("composer.model.search")),
+                window,
+                cx,
+            )
+            .menu_search()
         });
         let changes = cx.subscribe(&query, |_, _, _: &Changed, cx| cx.notify());
         let blur = cx.on_blur(&query.focus_handle(cx), window, |this, _, _| {

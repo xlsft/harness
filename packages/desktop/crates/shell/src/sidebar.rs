@@ -13,7 +13,7 @@ use std::collections::HashSet;
 use gpui::{
     Context, Div, Entity, Focusable, KeyDownEvent, Subscription, Window, div, prelude::*, px,
 };
-use harness_input::{Changed, TextInput};
+use harness_input::{Changed, Placeholder, TextInput};
 use harness_locales::tt;
 use harness_ui::{
     MenuAnchor, SANS, Theme, column, icon, icon_button, list_action as interactive,
@@ -49,7 +49,13 @@ impl Shell {
             self.toggle_sidebar(window, cx);
         }
         let (field, _) = self.sidebar.search.get_or_insert_with(|| {
-            let input = cx.new(|cx| TextInput::single_line(tt("common.action.search"), window, cx));
+            let input = cx.new(|cx| {
+                TextInput::single_line(
+                    Placeholder::Localized(|| tt("common.action.search")),
+                    window,
+                    cx,
+                )
+            });
             let changed = cx.subscribe(&input, |_, _, _: &Changed, cx| cx.notify());
             (input, changed)
         });

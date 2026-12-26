@@ -1,4 +1,5 @@
 use super::*;
+use harness_input::Placeholder;
 
 fn progress(frame: &agent::PullOllamaModelResponse, previous: u8) -> u8 {
     if frame.done {
@@ -16,8 +17,13 @@ impl Providers {
         if self.busy() || self.selected.is_none() {
             return;
         }
-        let input =
-            cx.new(|cx| TextInput::single_line(tt("providers.pull.placeholder"), window, cx));
+        let input = cx.new(|cx| {
+            TextInput::single_line(
+                Placeholder::Localized(|| tt("providers.pull.placeholder")),
+                window,
+                cx,
+            )
+        });
         self.form = Some(Form::Pull {
             _watch: cx.subscribe(&input, |_, _, _: &Changed, cx| cx.notify()),
             input,

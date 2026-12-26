@@ -4,7 +4,7 @@ use super::{
 };
 use chrono::{DateTime, Local};
 use gpui::{App, Context, Div, Entity, Subscription, Window, div, prelude::*, px};
-use harness_input::{Changed, TextInput};
+use harness_input::{Changed, Placeholder, TextInput};
 use harness_locales::tt;
 use harness_ui::{Theme, button, menu_item, pane};
 use harness_wire::harness::agent::v1::{Schedule, ScheduleTrigger, ScheduleTriggerKind};
@@ -42,7 +42,7 @@ fn trigger_label(kind: ScheduleTriggerKind) -> &'static str {
 impl Editor {
     fn new(base: Schedule, window: &mut Window, cx: &mut Context<Scheduled>) -> Self {
         let mut subscriptions = Vec::new();
-        let mut input = |placeholder: &'static str, value: &str, multiline: bool| {
+        let mut input = |placeholder: Placeholder, value: &str, multiline: bool| {
             let field = cx.new(|cx| {
                 let mut input = if multiline {
                     TextInput::new(placeholder, window, cx)
@@ -76,13 +76,21 @@ impl Editor {
             (trigger.every_seconds as f64 / 60.).to_string()
         };
         Self {
-            name: input(tt("common.field.optional"), &base.name, false),
-            prompt: input(tt("scheduled.editor.instructionsHint"), &base.prompt, true),
-            at: input("YYYY-MM-DD HH:MM", &at, false),
-            minutes: input("60", &minutes, false),
-            cron: input(timing::WEEKDAYS, cron, false),
-            time: input("HH:MM", &time, false),
-            minute: input("00", &time[3..], false),
+            name: input(
+                Placeholder::Localized(|| tt("common.field.optional")),
+                &base.name,
+                false,
+            ),
+            prompt: input(
+                Placeholder::Localized(|| tt("scheduled.editor.instructionsHint")),
+                &base.prompt,
+                true,
+            ),
+            at: input("YYYY-MM-DD HH:MM".into(), &at, false),
+            minutes: input("60".into(), &minutes, false),
+            cron: input(timing::WEEKDAYS.into(), cron, false),
+            time: input("HH:MM".into(), &time, false),
+            minute: input("00".into(), &time[3..], false),
             kind: trigger.kind(),
             frequency,
             day,

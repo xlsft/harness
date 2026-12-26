@@ -34,11 +34,34 @@ pub struct Moved;
 /// Clipboard content containing an image, forwarded without changing the text selection.
 pub struct Pasted(pub gpui::ClipboardItem);
 
+/// Empty-field hints can be fixed examples or messages resolved in the current language.
+pub enum Placeholder {
+    /// Literal hint, such as a URL or time format.
+    Text(SharedString),
+    /// Resolve the label on render so a mounted input follows language changes.
+    Localized(fn() -> &'static str),
+}
+
+impl<T: Into<SharedString>> From<T> for Placeholder {
+    fn from(text: T) -> Self {
+        Self::Text(text.into())
+    }
+}
+
+impl Placeholder {
+    fn resolve(&self) -> SharedString {
+        match self {
+            Self::Text(text) => text.clone(),
+            Self::Localized(label) => label().into(),
+        }
+    }
+}
+
 /// Native text control with a UTF-8 value and platform UTF-16 input support.
 pub struct TextInput {
     focus: FocusHandle,
     buffer: Buffer,
-    placeholder: SharedString,
+    placeholder: Placeholder,
     multiline: bool,
     menu_search: bool,
     masked: bool,
@@ -62,7 +85,7 @@ impl Focusable for TextInput {
 impl TextInput {
     /// Create a wrapping input. Shift-Enter inserts a line break.
     pub fn new(
-        placeholder: impl Into<SharedString>,
+        placeholder: impl Into<Placeholder>,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -82,7 +105,7 @@ impl TextInput {
 
     /// Create a wrapping input for a parent that provides padding, border and focus indication.
     pub fn embedded(
-        placeholder: impl Into<SharedString>,
+        placeholder: impl Into<Placeholder>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -93,14 +116,14 @@ impl TextInput {
     }
 
     /// Change the empty-field hint without mutating the draft or its history.
-    pub fn set_placeholder(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
+    pub fn set_placeholder(&mut self, text: impl Into<Placeholder>, cx: &mut Context<Self>) {
         self.placeholder = text.into();
         cx.notify();
     }
 
     /// Create a one-line field that flattens multiline clipboard content.
     pub fn single_line(
-        placeholder: impl Into<SharedString>,
+        placeholder: impl Into<Placeholder>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -118,7 +141,7 @@ impl TextInput {
 
     /// Create a single-line field that masks secrets and prevents copying them.
     pub fn password(
-        placeholder: impl Into<SharedString>,
+        placeholder: impl Into<Placeholder>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -236,7 +259,7 @@ impl TextInput {
 
     fn styled_text(&self, theme: Theme) -> StyledText {
         if self.value().is_empty() {
-            return StyledText::new(self.placeholder.clone());
+            return StyledText::new(self.placeholder.resolve());
         }
         StyledText::new(self.display_text()).with_highlights(self.highlights(theme))
     }
@@ -437,6 +460,32 @@ mod tests {
             assert_eq!(field.display_text(), "•••");
             assert_eq!(field.display_index(5), "••".len());
             assert!(field.text_for_range(0..4, &mut None, window, cx).is_none());
+        });
+    }
+
+    #[gpui::test]
+    fn mounted_hints_follow_language_without_mutating_the_draft(cx: &mut TestAppContext) {
+        use harness_locales::{set_locale, tt};
+        let (input, cx) = cx.add_window_view(|window, cx| {
+            TextInput::single_line(
+                Placeholder::Localized(|| tt("common.action.search")),
+                window,
+                cx,
+            )
+        });
+        cx.run_until_parked();
+        input.update_in(cx, |field, _, cx| {
+            assert_eq!(field.placeholder.resolve().as_ref(), "Search");
+            assert!(set_locale("ru"));
+            cx.refresh_windows();
+        });
+        cx.run_until_parked();
+        input.update_in(cx, |field, _, cx| {
+            assert!(set_locale("en"));
+            assert_eq!(field.layout.as_ref().unwrap().text(), "Поиск");
+            assert!(field.value().is_empty());
+            field.set_placeholder("HH:MM", cx);
+            assert_eq!(field.placeholder.resolve().as_ref(), "HH:MM");
         });
     }
 }

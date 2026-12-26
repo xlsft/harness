@@ -27,7 +27,7 @@ use std::sync::{Arc, RwLock};
 
 use async_channel::{Receiver, Sender, TrySendError};
 use gpui::{Context, Entity, Focusable, Subscription, Task, Window, prelude::*};
-use harness_input::{Changed, Submit, TextInput};
+use harness_input::{Changed, Placeholder, Submit, TextInput};
 use harness_locales::tt;
 use harness_session::{Catalog, Session};
 use harness_transcript::{AppendDraft, Invoke, Transcript};
@@ -102,8 +102,16 @@ impl Shell {
             .with_side_chat(|info| pane::available(panes::Pane::SideChats, info));
         let registry = transcript.registry().clone();
         let transcript = cx.new(|_| transcript);
-        let server = cx.new(|cx| TextInput::single_line(tt("auth.server.url"), window, cx));
-        let editor = cx.new(|cx| TextInput::embedded(tt("composer.input.placeholder"), window, cx));
+        let server = cx.new(|cx| {
+            TextInput::single_line(Placeholder::Localized(|| tt("auth.server.url")), window, cx)
+        });
+        let editor = cx.new(|cx| {
+            TextInput::embedded(
+                Placeholder::Localized(|| tt("composer.input.placeholder")),
+                window,
+                cx,
+            )
+        });
         let subscriptions = vec![
             cx.subscribe_in(
                 &transcript,
@@ -269,9 +277,9 @@ impl Shell {
         self.editor.update(cx, |input, cx| {
             input.set_placeholder(
                 if self.selected.is_some() {
-                    tt("composer.input.shellPlaceholder")
+                    Placeholder::Localized(|| tt("composer.input.shellPlaceholder"))
                 } else {
-                    tt("composer.input.placeholder")
+                    Placeholder::Localized(|| tt("composer.input.placeholder"))
                 },
                 cx,
             );

@@ -7,7 +7,7 @@ mod tests;
 use gpui::{
     AnyElement, AnyView, App, Context, Entity, Render, Subscription, Window, div, prelude::*, px,
 };
-use harness_input::{Changed, TextInput};
+use harness_input::{Changed, Placeholder, TextInput};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Theme, icon_button, pane};
 use harness_wire::harness::agent::v1::{
@@ -20,7 +20,13 @@ use catalog::{command_row, tool_row};
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx: &mut Context<Tools>| {
-        let search = cx.new(|cx| TextInput::single_line(tt("common.action.search"), window, cx));
+        let search = cx.new(|cx| {
+            TextInput::single_line(
+                Placeholder::Localized(|| tt("common.action.search")),
+                window,
+                cx,
+            )
+        });
         let changed = cx.subscribe(&search, |_, _, _: &Changed, cx| cx.notify());
         let session = cx.observe_self(|this, cx| {
             if this.tab == Tab::Tools && this.revision != this.ctx.mcp_revision() {

@@ -1,5 +1,5 @@
 use super::*;
-use harness_input::Confirmation;
+use harness_input::{Confirmation, Placeholder};
 
 #[derive(Clone)]
 pub(super) enum Change {
@@ -123,13 +123,19 @@ impl Providers {
         });
         self.form = Some(Form::Endpoint {
             protocol: String::new(),
-            name: cx.new(|cx| TextInput::single_line(tt("common.field.name"), window, cx)),
+            name: cx.new(|cx| {
+                TextInput::single_line(
+                    Placeholder::Localized(|| tt("common.field.name")),
+                    window,
+                    cx,
+                )
+            }),
             key: cx.new(|cx| {
                 TextInput::password(
                     if local {
-                        tt("providers.form.localApiKeyHint")
+                        Placeholder::Localized(|| tt("providers.form.localApiKeyHint"))
                     } else {
-                        tt("providers.form.apiKey")
+                        Placeholder::Localized(|| tt("providers.form.apiKey"))
                     },
                     window,
                     cx,

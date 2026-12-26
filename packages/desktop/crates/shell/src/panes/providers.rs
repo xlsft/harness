@@ -10,7 +10,7 @@ use form::{Change, Form};
 use gpui::{
     AnyView, App, Context, Div, Entity, Render, Stateful, Subscription, Window, div, prelude::*, px,
 };
-use harness_input::{Changed, TextInput};
+use harness_input::{Changed, Placeholder, TextInput};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Theme, button, icon, icon_button, list_action, pane, row, spinner, tooltip};
 use harness_wire::harness::{agent::v1 as agent, llm::v1 as llm};
@@ -62,8 +62,13 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             Some("acp") => Tab::Acp,
             _ => Tab::Api,
         };
-        let query =
-            cx.new(|cx| TextInput::single_line(tt("providers.search.placeholder"), window, cx));
+        let query = cx.new(|cx| {
+            TextInput::single_line(
+                Placeholder::Localized(|| tt("providers.search.placeholder")),
+                window,
+                cx,
+            )
+        });
         let mut this = Providers {
             ctx,
             tab,

@@ -7,7 +7,7 @@ mod surface;
 
 use gpui::{AnyView, App, Context, Entity, FocusHandle, Render, Task, Window, div, prelude::*, px};
 use harness_actions::socket::Frame;
-use harness_input::{Confirmation, Submit, TextInput};
+use harness_input::{Confirmation, Placeholder, Submit, TextInput};
 use harness_locales::tt;
 use harness_ui::{Theme, button, column, pane, row};
 use harness_wire::harness::agent::v1::{
@@ -22,8 +22,13 @@ use surface::Surface;
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx: &mut Context<Browser>| {
-        let address =
-            cx.new(|cx| TextInput::single_line(tt("browser.address.placeholder"), window, cx));
+        let address = cx.new(|cx| {
+            TextInput::single_line(
+                Placeholder::Localized(|| tt("browser.address.placeholder")),
+                window,
+                cx,
+            )
+        });
         cx.subscribe_in(&address, window, |pane, field, _: &Submit, window, cx| {
             let url = navigation::destination(field.read(cx).value());
             if !url.is_empty() && pane.send(json!({"type":"navigate","url":url}), cx) {

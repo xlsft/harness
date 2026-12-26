@@ -9,7 +9,7 @@ use gpui::{
     AnyElement, AnyView, App, Context, Entity, SharedString, Subscription, Window, canvas, div,
     prelude::*, px,
 };
-use harness_input::{Changed, TextInput};
+use harness_input::{Changed, Placeholder, TextInput};
 use harness_locales::tt;
 use harness_ui::{Theme, icon, list_action, menu_item, pane, tooltip};
 use harness_wire::harness::agent::v1::{DeviceSettings, GetSandboxStatusResponse, UserPreferences};
@@ -113,7 +113,13 @@ struct Settings {
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
-        let search = cx.new(|cx| TextInput::single_line(tt("common.action.search"), window, cx));
+        let search = cx.new(|cx| {
+            TextInput::single_line(
+                Placeholder::Localized(|| tt("common.action.search")),
+                window,
+                cx,
+            )
+        });
         let mut settings = Settings {
             section: ctx.section.clone().unwrap_or_else(|| "appearance".into()),
             ctx,

@@ -1,5 +1,5 @@
 use gpui::{App, Context, Div, Entity, Focusable, Subscription, Window, prelude::*, px};
-use harness_input::{Changed, Confirmation, TextInput};
+use harness_input::{Changed, Confirmation, Placeholder, TextInput};
 use harness_locales::tt;
 use harness_ui::{Menu, Theme, button, column, icon, menu, menu_item, pane, row, tooltip};
 use harness_wire::harness::library::v1::{
@@ -137,8 +137,11 @@ impl Gallery {
             Edit::Delete => Editor::Delete(Confirmation::new(item.title.clone(), window, cx)),
             Edit::Rename => {
                 let field = cx.new(|cx| {
-                    let mut field =
-                        TextInput::single_line(tt("artifacts.editor.title"), window, cx);
+                    let mut field = TextInput::single_line(
+                        Placeholder::Localized(|| tt("artifacts.editor.title")),
+                        window,
+                        cx,
+                    );
                     field.set_value(item.title.clone(), window, cx);
                     field
                 });

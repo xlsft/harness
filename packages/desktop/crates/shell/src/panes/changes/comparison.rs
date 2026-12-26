@@ -1,5 +1,5 @@
 use gpui::{Context, Div, Entity, Subscription, Window, div, prelude::*, px};
-use harness_input::{Changed, TextInput};
+use harness_input::{Changed, Placeholder, TextInput};
 use harness_locales::{format_tt, tt};
 use harness_ui::{
     MenuAnchor, MenuItem, Theme, icon, icon_button, menu, menu_item, pane, row, tooltip,
@@ -15,8 +15,13 @@ pub(super) struct Filter {
 
 impl Filter {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Changes>) -> Self {
-        let input =
-            cx.new(|cx| TextInput::single_line(tt("session.changes.branches.filter"), window, cx));
+        let input = cx.new(|cx| {
+            TextInput::single_line(
+                Placeholder::Localized(|| tt("session.changes.branches.filter")),
+                window,
+                cx,
+            )
+        });
         let changed = cx.subscribe(&input, |_, _, _: &Changed, cx| cx.notify());
         Self {
             input,

@@ -6,7 +6,7 @@ mod images;
 mod viewer;
 
 use gpui::{AnyView, App, Context, Entity, Render, Subscription, Window, prelude::*};
-use harness_input::{Submit, TextInput};
+use harness_input::{Placeholder, Submit, TextInput};
 use harness_locales::tt;
 use harness_ui::Theme;
 use harness_wire::harness::library::v1::{
@@ -22,8 +22,13 @@ use viewer::Editor;
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx: &mut Context<Gallery>| {
         let global = ctx.session_id.is_empty();
-        let search =
-            cx.new(|cx| TextInput::single_line(tt("artifacts.catalog.search"), window, cx));
+        let search = cx.new(|cx| {
+            TextInput::single_line(
+                Placeholder::Localized(|| tt("artifacts.catalog.search")),
+                window,
+                cx,
+            )
+        });
         let submit = cx.subscribe(&search, |this, _, _: &Submit, cx| this.search(cx));
         cx.on_release_in(window, |this, window, cx| {
             this.thumbnails.clear(Some(window), cx)

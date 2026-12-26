@@ -1,6 +1,6 @@
 use super::*;
 use gpui::{Entity, Subscription};
-use harness_input::{Confirmation, TextInput};
+use harness_input::{Confirmation, Placeholder, TextInput};
 
 #[derive(Default)]
 pub(super) struct Download {
@@ -91,7 +91,13 @@ impl Speech {
         self.form = Some(if provider.api_key_set {
             Form::RemoveKey(Confirmation::new(provider.display_name.clone(), window, cx))
         } else {
-            let input = cx.new(|cx| TextInput::password(tt("speech.keys.placeholder"), window, cx));
+            let input = cx.new(|cx| {
+                TextInput::password(
+                    Placeholder::Localized(|| tt("speech.keys.placeholder")),
+                    window,
+                    cx,
+                )
+            });
             Form::Key {
                 _watch: cx.observe(&input, |_, _, cx| cx.notify()),
                 input,

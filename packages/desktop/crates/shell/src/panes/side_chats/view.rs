@@ -1,5 +1,5 @@
 use gpui::{Context, Div, Focusable, Window, div, prelude::*, px, relative};
-use harness_input::{Changed, Submit, TextInput};
+use harness_input::{Changed, Placeholder, Submit, TextInput};
 use harness_locales::{format_tt, tt};
 use harness_transcript::{message_quote, message_text, user_bubble};
 use harness_ui::{Theme, column, copy_button, icon, icon_button, pane, row, spinner};
@@ -191,7 +191,11 @@ impl Chat {
         } else {
             let input = self.input.get_or_insert_with(|| {
                 let input = cx.new(|cx| {
-                    TextInput::single_line(tt("session.sideChat.placeholder"), window, cx)
+                    TextInput::single_line(
+                        Placeholder::Localized(|| tt("session.sideChat.placeholder")),
+                        window,
+                        cx,
+                    )
                 });
                 if !self.quote.is_empty() {
                     window.focus(&input.read(cx).focus_handle(cx));
