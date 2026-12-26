@@ -252,7 +252,7 @@ fn quit_guard_ignores_replaced_logs_and_remote_work() {
 }
 
 #[test]
-fn mcp_revision_tracks_only_accepted_invalidations_in_the_current_log() {
+fn revisions_track_only_accepted_invalidations_in_the_current_log() {
     let mut session = Session::new("s");
     session.record(frame(1, Event::TurnStarted(Default::default())));
     assert_eq!(session.mcp_revision(), 0);
@@ -260,6 +260,9 @@ fn mcp_revision_tracks_only_accepted_invalidations_in_the_current_log() {
     session.record(changed(1));
     session.record(changed(1));
     assert_eq!(session.record(changed(2)), Apply::ReplayRequired);
+    assert_eq!(session.device_revision(), 0);
+    session.record(frame(1, Event::DeviceSettingsChanged(Default::default())));
+    assert_eq!(session.device_revision(), 1);
     assert_eq!(session.mcp_revision(), 2);
     assert_eq!(session.subscribe().after_seq, 1);
     session.apply(SubscribeResponse {
@@ -267,4 +270,5 @@ fn mcp_revision_tracks_only_accepted_invalidations_in_the_current_log() {
         ..Default::default()
     });
     assert_eq!(session.mcp_revision(), 0);
+    assert_eq!(session.device_revision(), 0);
 }
