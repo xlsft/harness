@@ -18,7 +18,6 @@ use harness_ui::{
 };
 
 use super::Shell;
-use account::Menu;
 use groups::Grouping;
 
 #[derive(Default)]
@@ -28,13 +27,11 @@ pub(super) struct Sidebar {
     folded: HashSet<String>,
     expanded: HashSet<String>,
     search: Option<(Entity<TextInput>, Subscription)>,
-    menu: Option<Menu>,
 }
 
 impl Sidebar {
     pub(super) fn close_overlays(&mut self) {
         self.search = None;
-        self.menu = None;
     }
 }
 
@@ -72,7 +69,7 @@ impl Shell {
         if key.key != "escape" {
             return false;
         }
-        if self.sidebar.menu.take().is_none() && self.sidebar.search.take().is_none() {
+        if self.sidebar.search.take().is_none() {
             return false;
         }
         if self.active.is_some() {
