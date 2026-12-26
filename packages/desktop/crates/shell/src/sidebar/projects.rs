@@ -125,12 +125,10 @@ impl Projects {
             rows.push(menu_item(tt("issues.folder.linkError")).description(error.to_owned()));
         }
         let Some(catalog) = self.catalog.data() else {
-            rows.push(menu_item(
-                self.catalog
-                    .error()
-                    .unwrap_or(tt("common.status.loading"))
-                    .to_owned(),
-            ));
+            rows.push(match self.catalog.error() {
+                Some(error) => menu_item(error.to_owned()),
+                None => harness_ui::menu_loading(tt("common.status.loading")),
+            });
             return rows;
         };
         let link = catalog.link(path);

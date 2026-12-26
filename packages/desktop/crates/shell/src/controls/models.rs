@@ -263,7 +263,7 @@ impl Shell {
                     sections.push(
                         &agent.name,
                         engine,
-                        menu_item(tt("models.search.loading")).disabled(true),
+                        harness_ui::menu_loading(tt("models.search.loading")),
                     );
                 }
             }
@@ -274,7 +274,7 @@ impl Shell {
             sections.push(
                 tt("agents.title"),
                 "",
-                menu_item(tt("models.search.loading")).disabled(true),
+                harness_ui::menu_loading(tt("models.search.loading")),
             );
         }
     }
