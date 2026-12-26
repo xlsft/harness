@@ -119,3 +119,76 @@ fn run_requires_confirmation_and_delete_requires_an_exact_name(cx: &mut TestAppC
     assert_eq!(call.request.id, "old");
     assert!(requests.is_empty());
 }
+
+#[gpui::test]
+fn queued_run_refreshes_the_open_history_without_dispatching_twice(cx: &mut TestAppContext) {
+    use super::Action;
+    use harness_wire::harness::agent::v1::{
+        ListScheduleRunsResponse, RunScheduleNowResponse, ScheduleRun, ScheduleRunStatus,
+    };
+
+    let (pane, requests, cx) = fixture(cx);
+    pane.update(cx, |this, cx| this.toggle_history("old", cx));
+    cx.run_until_parked();
+    let Command::Query(Query::ListScheduleRuns(history)) = requests.try_recv().unwrap() else {
+        panic!("expected initial history")
+    };
+    history
+        .reply
+        .try_send(Ok(ListScheduleRunsResponse::default()))
+        .unwrap();
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        pane.update(cx, |this, cx| {
+            this.act(Action::Run, "old", window, cx);
+            this.apply(Action::Run, "old".into(), cx);
+            this.apply(Action::Run, "old".into(), cx);
+        })
+    });
+    cx.run_until_parked();
+    let Command::Query(Query::RunScheduleNow(run)) = requests.try_recv().unwrap() else {
+        panic!("expected one manual run")
+    };
+    run.reply
+        .try_send(Ok(RunScheduleNowResponse {
+            queued_on_other_device: true,
+            ..Default::default()
+        }))
+        .unwrap();
+    cx.run_until_parked();
+    let Command::Query(Query::ListSchedules(list)) = requests.try_recv().unwrap() else {
+        panic!("expected list refresh")
+    };
+    let refreshed = pane.read_with(cx, |this, _| {
+        assert_eq!(
+            this.change.data(),
+            Some(&Some(super::tt("scheduled.status.queued")))
+        );
+        assert!(this.confirmation.is_none());
+        this.tasks.data().unwrap().clone()
+    });
+    list.reply.try_send(Ok(refreshed)).unwrap();
+    cx.run_until_parked();
+    let Command::Query(Query::ListScheduleRuns(history)) = requests.try_recv().unwrap() else {
+        panic!("expected selected history to reload")
+    };
+    assert_eq!(history.request.id, "old");
+    history
+        .reply
+        .try_send(Ok(ListScheduleRunsResponse {
+            runs: vec![ScheduleRun {
+                id: "failed-run".into(),
+                session_id: "linked".into(),
+                status: ScheduleRunStatus::Failed as i32,
+                summary: "Stopped".into(),
+                error: "No connection".into(),
+                ..Default::default()
+            }],
+        }))
+        .unwrap();
+    cx.run_until_parked();
+    pane.read_with(cx, |this, _| {
+        assert_eq!(this.history.data().unwrap().runs[0].id, "failed-run");
+    });
+    assert!(requests.is_empty());
+}
