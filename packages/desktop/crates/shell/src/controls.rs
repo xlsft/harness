@@ -1,3 +1,5 @@
+mod cycle;
+
 use gpui::{Context, Div, SharedString, div, prelude::*, px};
 use harness_locales::tt;
 use harness_ui::{MenuAnchor, MenuItem, Theme, icon, menu, menu_item, row, tooltip};

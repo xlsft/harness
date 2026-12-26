@@ -232,6 +232,15 @@ impl Shell {
                 cx.stop_propagation();
                 return;
             }
+            if key.key == "tab"
+                && key.modifiers.shift
+                && key.modifiers.number_of_modifiers() == 1
+                && self.editor.read(cx).focus_handle(cx).is_focused(window)
+                && self.cycle_mode(cx)
+            {
+                cx.stop_propagation();
+                return;
+            }
             if key.modifiers.secondary() && key.modifiers.number_of_modifiers() == 1 {
                 match key.key.as_str() {
                     "b" => self.toggle_sidebar(window, cx),
