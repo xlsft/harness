@@ -317,7 +317,8 @@ impl Shell {
                 folder_action(view, RowFocus::Item)
                     .on_click(cx.listener(|this, _, _, cx| this.select_folder(cx)))
             })
-            .child(icon(
+            .child(harness_ui::status_icon(
+                "folder-state",
                 if self.folder.picking() {
                     "loading"
                 } else {

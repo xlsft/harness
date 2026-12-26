@@ -1,11 +1,8 @@
 use crate::{Theme, masks::MASKS};
 use gpui::{
-    Animation, AnimationExt as _, App, AssetSource, Div, ElementId, Rgba, SharedString, Svg,
-    Transformation, Window, div, percentage, prelude::*, px, svg,
+    App, AssetSource, Div, ElementId, Rgba, SharedString, Svg, Window, div, prelude::*, px, svg,
 };
-use std::{borrow::Cow, time::Duration};
-
-const SPINNER_PERIOD: Duration = Duration::from_millis(900);
+use std::borrow::Cow;
 
 /// Embedded Harness SVG masks for GPUI's application asset source.
 pub struct Icons;
@@ -50,13 +47,23 @@ pub fn monogram(content: impl IntoElement) -> Div {
         .child(content)
 }
 
-/// Rotate the loading mask at the desktop cadence while its stable ID is mounted.
-pub fn spinner(id: impl Into<ElementId>, size: f32, color: Rgba) -> impl IntoElement {
-    icon("loading", size, color).with_animation(
-        id,
-        Animation::new(SPINNER_PERIOD).repeat(),
-        |glyph, progress| glyph.with_transformation(Transformation::rotate(percentage(progress))),
-    )
+/// Resolve the pending state of a dynamic control to the animated Harness mark.
+pub fn status_icon(
+    id: impl Into<ElementId>,
+    name: &str,
+    size: f32,
+    color: Rgba,
+) -> gpui::AnyElement {
+    if name == "loading" {
+        let slot = if size <= 12. {
+            crate::LoaderSize::Compact
+        } else {
+            crate::LoaderSize::Inline
+        };
+        crate::loading_mark(id, slot).into_any_element()
+    } else {
+        icon(name, size, color).into_any_element()
+    }
 }
 
 #[derive(IntoElement)]

@@ -1,4 +1,4 @@
-use crate::{Theme, icon, row, tooltip};
+use crate::{Theme, row, status_icon, tooltip};
 use gpui::{
     App, ClickEvent, ElementId, Rgba, SharedString, Window, prelude::*, px, transparent_black,
 };
@@ -196,7 +196,7 @@ impl RenderOnce for Button {
                 .w(px(self.hit_size))
                 .rounded(px(6.))
                 .tooltip(tooltip(self.label))
-                .child(icon(name, self.size, tint)),
+                .child(status_icon("button-state", name, self.size, tint)),
         };
         let Some(handler) = handler else {
             return control;

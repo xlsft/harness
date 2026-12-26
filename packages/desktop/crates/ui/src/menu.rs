@@ -53,6 +53,11 @@ pub struct MenuItem {
     handler: Option<Handler>,
 }
 
+/// Reserve a non-interactive command row while the owner resolves its choices.
+pub fn menu_loading(label: impl Into<SharedString>) -> MenuItem {
+    menu_item(label).icon("loading").disabled(true)
+}
+
 /// Create an informational row. Attaching an action makes the row selectable.
 pub fn menu_item(label: impl Into<SharedString>) -> MenuItem {
     MenuItem {
@@ -414,7 +419,9 @@ fn render_entry(
         })
         .text_color(tint)
         .tooltip(tooltip(item.description.as_ref().unwrap_or(label).clone()))
-        .when_some(item.glyph, |row, glyph| row.child(icon(glyph, 14., tint)))
+        .when_some(item.glyph, |row, glyph| {
+            row.child(crate::status_icon("menu-state", glyph, 14., tint))
+        })
         .when(item.description.is_some(), |row| row.h(px(44.)))
         .child(
             column()

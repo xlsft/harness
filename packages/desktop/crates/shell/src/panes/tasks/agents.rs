@@ -80,7 +80,7 @@ impl Activity {
                     .pr(px(10.))
                     .pl(px(29.))
                     .child(format_tt("agents.usage.toolCalls", &[&agent.tool_calls]))
-                    .children(agent.steps.iter().map(|step| {
+                    .children(agent.steps.iter().enumerate().map(|(index, step)| {
                         let (glyph, color) = match step.status() {
                             SubagentStepStatus::Done => ("check", theme.ok),
                             SubagentStepStatus::Running => ("loading", theme.accent),
@@ -93,7 +93,7 @@ impl Activity {
                             .border_l_1()
                             .border_color(theme.line)
                             .pl(px(10.))
-                            .child(icon(glyph, 12., color))
+                            .child(harness_ui::status_icon(("step", index), glyph, 12., color))
                             .child(
                                 div()
                                     .min_w_0()
