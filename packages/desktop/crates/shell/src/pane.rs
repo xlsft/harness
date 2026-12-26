@@ -2,6 +2,9 @@
 
 mod shortcuts;
 mod show;
+mod split;
+mod tree;
+use tree::{Region, Tree};
 
 use std::collections::HashMap;
 
@@ -10,8 +13,7 @@ use gpui::{
     prelude::*, px,
 };
 
-use harness_locales::tt;
-use harness_ui::{Theme, column, icon_button, pane, row};
+use harness_ui::{Theme, column, pane, row};
 use harness_wire::harness::agent::v1::{SessionFeature, SessionInfo};
 
 use super::{
@@ -25,26 +27,66 @@ const HANDLE: f32 = 6.;
 
 #[derive(Default)]
 struct Layout {
-    tabs: Vec<Pane>,
+    tree: Option<Tree>,
     active: Option<Pane>,
 }
 
 impl Layout {
-    fn show(&mut self, pane: Pane) {
-        if !self.tabs.contains(&pane) {
-            self.tabs.push(pane);
+    fn tabs(&self) -> Vec<Pane> {
+        let mut tabs = Vec::new();
+        if let Some(tree) = &self.tree {
+            tree.collect(&mut tabs);
         }
+        tabs
+    }
+
+    fn show(&mut self, pane: Pane, available: Pixels, widths: &HashMap<Pane, Pixels>) {
         self.active = Some(pane);
+        if !self.tabs().contains(&pane) {
+            self.tree = Some(match self.tree.take() {
+                Some(tree) => tree.append(pane, self.width(available, widths).unwrap_or(available)),
+                None => Tree::Leaf(pane),
+            });
+        }
     }
 
     fn close(&mut self, pane: Pane) {
-        let Some(index) = self.tabs.iter().position(|tab| *tab == pane) else {
+        let mut tabs = self.tabs();
+        let Some(index) = tabs.iter().position(|id| *id == pane) else {
             return;
         };
-        self.tabs.remove(index);
+        tabs.remove(index);
+        self.tree = self.tree.take().and_then(|tree| tree.remove(pane));
         if self.active == Some(pane) {
-            self.active = self.tabs.get(index).or_else(|| self.tabs.last()).copied();
+            self.active = tabs.get(index).or_else(|| tabs.last()).copied();
         }
+    }
+
+    fn reorder(&mut self, source: Pane, target: Pane) {
+        let mut tabs = self.tabs();
+        let Some(start) = tabs.iter().position(|id| *id == source) else {
+            return;
+        };
+        let Some(end) = tabs.iter().position(|id| *id == target) else {
+            return;
+        };
+        tabs.remove(start);
+        tabs.insert(end, source);
+        if let Some(tree) = self.tree.as_mut() {
+            let mut order = tabs.into_iter();
+            tree.map(&mut |_| Tree::Leaf(order.next().expect("one tab per leaf")));
+        }
+    }
+
+    fn place(&mut self, source: Pane, target: Pane, region: Region) {
+        let tabs = self.tabs();
+        if source == target || !tabs.contains(&source) || !tabs.contains(&target) {
+            return;
+        }
+        self.tree = self
+            .tree
+            .take()
+            .map(|tree| tree.place(source, target, region));
     }
 
     fn width(&self, available: Pixels, widths: &HashMap<Pane, Pixels>) -> Option<Pixels> {
@@ -209,7 +251,7 @@ impl Shell {
 
     pub(super) fn sync_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.show_requested(window, cx);
-        for pane in self.panes.layout.tabs.clone() {
+        for pane in self.panes.layout.tabs() {
             if !self.pane_available(pane) {
                 continue;
             }
@@ -234,7 +276,8 @@ impl Shell {
         }
         self.show_sidebar = false;
         self.sidebar.close_overlays();
-        self.panes.layout.show(pane);
+        let available = window.viewport_size().width - self.visible_sidebar_width(window);
+        self.panes.layout.show(pane, available, &self.panes.widths);
         self.panes.focus.focus(window);
         self.mount_pane(pane, section, window, cx);
         cx.notify();
@@ -339,38 +382,17 @@ impl Shell {
         let Some(active) = self.panes.active() else {
             return content;
         };
-        let Some(view) = self.panes.views.get(&active) else {
+        if !self.panes.views.contains_key(&active) {
             return content;
         };
         let available = window.viewport_size().width - self.visible_sidebar_width(window);
         let width = self.panes.layout.width(available, &self.panes.widths);
         let expanded = self.panes.expanded;
-        let tabs = &self.panes.layout.tabs;
-        let header = pane::header(active.title(), theme)
-            .when(width.is_some(), |header| {
-                header.child(
-                    icon_button(
-                        "expand-pane",
-                        if expanded { "arrow-left" } else { "full" },
-                        if expanded {
-                            tt("workspace.pane.restore")
-                        } else {
-                            tt("workspace.pane.expand")
-                        },
-                        theme,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.panes.expanded = !this.panes.expanded;
-                        this.panes.focus.focus(window);
-                        cx.notify();
-                    })),
-                )
-            })
-            .child(
-                icon_button("close-pane", "x", tt("workspace.pane.close"), theme).on_click(
-                    cx.listener(move |this, _, window, cx| this.close_pane(active, window, cx)),
-                ),
-            );
+        let tabs = self.panes.layout.tabs();
+        let body = match &self.panes.layout.tree {
+            Some(tree) if !expanded && width.is_some() => self.pane_tree(tree, 1, theme, cx),
+            _ => self.pane_leaf(active, width.is_some(), theme, cx),
+        };
         let panel = column()
             .debug_selector(|| "pane-host".into())
             .track_focus(&self.panes.focus)
@@ -379,7 +401,6 @@ impl Shell {
             .min_h_0()
             .overflow_hidden()
             .bg(theme.ground)
-            .child(header)
             .when(tabs.len() > 1, |panel| {
                 panel.child(
                     row()
@@ -393,21 +414,14 @@ impl Shell {
                         .py_1()
                         .border_b_1()
                         .border_color(theme.line)
-                        .children(tabs.iter().copied().map(|pane| {
-                            pane::tab(
-                                ("pane-tab", pane as usize),
-                                pane.title(),
-                                active == pane,
-                                theme,
-                            )
-                            .debug_selector(move || format!("pane-tab-{}", pane.id()))
-                            .on_click(cx.listener(
-                                move |this, _, window, cx| this.open_pane(pane, window, cx),
-                            ))
-                        })),
+                        .children(
+                            tabs.iter()
+                                .copied()
+                                .map(|pane| self.pane_tab(pane, theme, cx)),
+                        ),
                 )
             })
-            .child(div().flex_1().min_h_0().w_full().child(view.clone()));
+            .child(div().flex_1().min_h_0().w_full().child(body));
         let Some(width) = width.filter(|_| !expanded) else {
             return panel.flex_1();
         };
@@ -471,9 +485,9 @@ mod tests {
     fn reopening_selects_the_existing_tab_and_closing_selects_a_neighbor() {
         let mut layout = Layout::default();
         for pane in [Pane::Tasks, Pane::Files, Pane::Changes, Pane::Files] {
-            layout.show(pane);
+            layout.show(pane, px(1300.), &HashMap::new());
         }
-        assert_eq!(layout.tabs, [Pane::Tasks, Pane::Files, Pane::Changes]);
+        assert_eq!(layout.tabs(), [Pane::Tasks, Pane::Files, Pane::Changes]);
         layout.close(Pane::Files);
         assert_eq!(layout.active, Some(Pane::Changes));
         layout.close(Pane::Changes);
@@ -485,7 +499,7 @@ mod tests {
     #[test]
     fn split_respects_both_minima_without_forgetting_the_preferred_width() {
         let mut layout = Layout::default();
-        layout.show(Pane::Files);
+        layout.show(Pane::Files, px(1300.), &HashMap::new());
         let widths = HashMap::from([(Pane::Files, px(720.))]);
         assert_eq!(layout.width(px(900.), &widths), Some(px(444.)));
         assert_eq!(layout.width(px(640.), &widths), None);
