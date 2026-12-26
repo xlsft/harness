@@ -1,0 +1,98 @@
+#[path = "test/fixtures/profile.rs"]
+mod profile;
+#[path = "test/fixtures/replay.rs"]
+pub mod replay;
+
+use gpui::{TestAppContext, VisualTestContext, px, size};
+use harness_shell::Command;
+use harness_wire::harness::agent::v1::UpdateSessionRequest;
+use replay::{Replay, click};
+
+fn choose(cx: &mut VisualTestContext, action: &'static str) {
+    let row = cx.debug_bounds("session-chat").unwrap().center();
+    cx.simulate_mouse_move(row, None, Default::default());
+    cx.run_until_parked();
+    click(cx, "session-actions-chat");
+    click(cx, action);
+}
+
+fn sidebar(cx: &mut TestAppContext) -> (Replay, &mut VisualTestContext) {
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    app.list(cx);
+    (app, cx)
+}
+
+fn update(app: &Replay) -> UpdateSessionRequest {
+    let Ok(Command::UpdateSession(request)) = app.commands.try_recv() else {
+        panic!("expected a session update without opening the row")
+    };
+    assert!(app.commands.is_empty());
+    request
+}
+
+#[gpui::test]
+fn pin_updates_only_the_target_and_can_be_retried_after_failure(cx: &mut TestAppContext) {
+    let (app, cx) = sidebar(cx);
+    let expected = UpdateSessionRequest {
+        session_id: "chat".into(),
+        pinned: Some(true),
+        ..Default::default()
+    };
+    choose(cx, "session-pin");
+    assert_eq!(update(&app), expected);
+    click(cx, "session-chat");
+    assert!(app.commands.is_empty());
+    app.fail(cx);
+    choose(cx, "session-pin");
+    assert_eq!(update(&app), expected);
+}
+
+#[gpui::test]
+fn escape_discards_an_unsubmitted_rename_and_restores_row_navigation(cx: &mut TestAppContext) {
+    let (app, cx) = sidebar(cx);
+    choose(cx, "session-rename-action");
+    assert!(cx.debug_bounds("session-rename").is_some());
+    cx.simulate_keystrokes("space enter");
+    assert!(app.commands.is_empty());
+    assert!(cx.debug_bounds("session-rename").is_some());
+    cx.simulate_keystrokes("x escape");
+    assert!(app.commands.is_empty());
+    click(cx, "session-chat");
+    assert!(matches!(app.commands.try_recv(), Ok(Command::Open(id)) if id == "chat"));
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
+fn rename_keeps_edits_local_until_enter(cx: &mut TestAppContext) {
+    let (app, cx) = sidebar(cx);
+    choose(cx, "session-rename-action");
+    cx.simulate_keystrokes("n e w space n a m e");
+    assert!(app.commands.is_empty());
+    cx.simulate_keystrokes("enter");
+    assert_eq!(
+        update(&app),
+        UpdateSessionRequest {
+            session_id: "chat".into(),
+            title: Some("new name".into()),
+            ..Default::default()
+        }
+    );
+}
+
+#[gpui::test]
+fn archive_requires_confirmation_and_explicitly_unpins(cx: &mut TestAppContext) {
+    let (app, cx) = sidebar(cx);
+    choose(cx, "session-archive");
+    assert!(app.commands.is_empty());
+    click(cx, "session-archive");
+    assert_eq!(
+        update(&app),
+        UpdateSessionRequest {
+            session_id: "chat".into(),
+            archived: Some(true),
+            pinned: Some(false),
+            ..Default::default()
+        }
+    );
+}
