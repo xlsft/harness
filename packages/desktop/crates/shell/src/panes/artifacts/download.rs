@@ -1,12 +1,11 @@
 //! Download only a user-selected artifact version to a user-selected destination.
 
 use super::Gallery;
+use crate::panes::file_actions::download;
 use gpui::Context;
-use harness_locales::tt;
 use harness_wire::harness::library::v1::{
     ArtifactVersion, GetArtifactRequest, GetArtifactResponse,
 };
-use std::{fs::File, io::Write, path::Path};
 
 pub(super) fn selected(details: &GetArtifactResponse, number: i32) -> Option<&ArtifactVersion> {
     if number == 0 {
@@ -28,13 +27,6 @@ fn suggested_name(name: &str) -> &str {
         return "artifact";
     }
     name
-}
-
-fn save(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    // Never follow a symlink or replace a file that appeared while the dialog was open.
-    let mut file = File::create_new(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
 }
 
 impl Gallery {
@@ -64,27 +56,12 @@ impl Gallery {
             .map(|file| file.name.as_str())
             .filter(|name| !name.is_empty())
             .unwrap_or(&item.title);
-        let dialog = cx.prompt_for_new_path(Path::new(""), Some(suggested_name(name)));
-        self.clear_feedback();
         let service = self.ctx.service.clone();
-        let executor = cx.background_executor().clone();
-        self.download
-            .load(cx, |this| &mut this.download, async move {
-                let failure = || tt("files.save.failed").to_owned();
-                let Some(path) = dialog
-                    .await
-                    .map_err(|_| failure())?
-                    .map_err(|_| failure())?
-                else {
-                    return Ok(false);
-                };
-                let bytes = service.artifact_content(request).await?;
-                executor
-                    .spawn(async move { save(&path, &bytes) })
-                    .await
-                    .map_err(|_| failure())?;
-                Ok(true)
-            });
+        let task = download(cx, suggested_name(name), async move {
+            Ok((service.artifact_content(request).await?, true))
+        });
+        self.clear_feedback();
+        self.download.load(cx, |this| &mut this.download, task);
     }
 }
 
@@ -92,7 +69,6 @@ impl Gallery {
 mod tests {
     use super::*;
     use harness_wire::harness::library::v1::Artifact;
-    use uuid::Uuid;
 
     #[test]
     fn the_version_displayed_is_the_one_downloaded() {
@@ -120,14 +96,5 @@ mod tests {
         for value in ["", ".", "..", ".profile", "bad\nname", "bad:name"] {
             assert_eq!(suggested_name(value), "artifact");
         }
-    }
-
-    #[test]
-    fn saving_an_existing_file_is_refused_without_changing_it() {
-        let path = std::env::temp_dir().join(Uuid::new_v4().to_string());
-        save(&path, b"original").unwrap();
-        assert!(save(&path, b"replacement").is_err());
-        assert_eq!(std::fs::read(&path).unwrap(), b"original");
-        std::fs::remove_file(&path).unwrap();
     }
 }
