@@ -235,6 +235,17 @@ macro_rules! feature_queries {
                 revoke_auth REVOKE_AUTH RevokeAuth RevokeAuthRequest RevokeAuthResponse;
             }
             agent::local_tracker_service {
+                list_local_tracker_connections LIST_LOCAL_TRACKER_CONNECTIONS ListLocalTrackerConnections ListLocalTrackerConnectionsRequest ListLocalTrackerConnectionsResponse;
+                save_local_tracker_connection SAVE_LOCAL_TRACKER_CONNECTION SaveLocalTrackerConnection SaveLocalTrackerConnectionRequest SaveLocalTrackerConnectionResponse;
+                delete_local_tracker_connection DELETE_LOCAL_TRACKER_CONNECTION DeleteLocalTrackerConnection DeleteLocalTrackerConnectionRequest DeleteLocalTrackerConnectionResponse;
+                test_local_tracker_connection TEST_LOCAL_TRACKER_CONNECTION TestLocalTrackerConnection TestLocalTrackerConnectionRequest TestLocalTrackerConnectionResponse;
+                search_local_tracker_issues SEARCH_LOCAL_TRACKER_ISSUES SearchLocalTrackerIssues SearchLocalTrackerIssuesRequest SearchLocalTrackerIssuesResponse;
+                get_local_tracker_issue GET_LOCAL_TRACKER_ISSUE GetLocalTrackerIssue GetLocalTrackerIssueRequest GetLocalTrackerIssueResponse;
+                list_local_tracker_fields LIST_LOCAL_TRACKER_FIELDS ListLocalTrackerFields ListLocalTrackerFieldsRequest ListLocalTrackerFieldsResponse;
+                start_local_tracker_oauth START_LOCAL_TRACKER_O_AUTH StartLocalTrackerOAuth StartLocalTrackerOAuthRequest StartLocalTrackerOAuthResponse;
+                get_local_tracker_oauth GET_LOCAL_TRACKER_O_AUTH GetLocalTrackerOAuth GetLocalTrackerOAuthRequest GetLocalTrackerOAuthResponse;
+                sync_local_trackers SYNC_LOCAL_TRACKERS SyncLocalTrackers SyncLocalTrackersRequest SyncLocalTrackersResponse;
+                prepare_issue_session PREPARE_ISSUE_SESSION PrepareIssueSession PrepareIssueSessionRequest PrepareIssueSessionResponse;
                 list_folder_projects LIST_FOLDER_PROJECTS ListFolderProjects ListFolderProjectsRequest ListFolderProjectsResponse;
                 set_folder_project SET_FOLDER_PROJECT SetFolderProject SetFolderProjectRequest SetFolderProjectResponse;
                 list_local_provider_projects LIST_LOCAL_PROVIDER_PROJECTS ListLocalProviderProjects ListLocalProviderProjectsRequest ListLocalProviderProjectsResponse;
@@ -276,6 +287,15 @@ macro_rules! feature_queries {
             }
             agent::real_browser_service {
                 record_browser RECORD_BROWSER RecordBrowser RecordBrowserRequest RecordBrowserResponse;
+            }
+            library::tracker_connection_service {
+                list_tracker_connections LIST_TRACKER_CONNECTIONS ListTrackerConnections ListTrackerConnectionsRequest ListTrackerConnectionsResponse;
+                put_tracker_connection PUT_TRACKER_CONNECTION PutTrackerConnection PutTrackerConnectionRequest PutTrackerConnectionResponse;
+                delete_tracker_connection DELETE_TRACKER_CONNECTION DeleteTrackerConnection DeleteTrackerConnectionRequest DeleteTrackerConnectionResponse;
+                test_tracker_connection TEST_TRACKER_CONNECTION TestTrackerConnection TestTrackerConnectionRequest TestTrackerConnectionResponse;
+                search_connection_issues SEARCH_CONNECTION_ISSUES SearchConnectionIssues SearchConnectionIssuesRequest SearchConnectionIssuesResponse;
+                list_connection_fields LIST_CONNECTION_FIELDS ListConnectionFields ListConnectionFieldsRequest ListConnectionFieldsResponse;
+                start_tracker_oauth START_TRACKER_O_AUTH StartTrackerOAuth StartTrackerOAuthRequest StartTrackerOAuthResponse;
             }
             llm::provider_service {
                 list_providers LIST_PROVIDERS ListProviders ListProvidersRequest ListProvidersResponse;
