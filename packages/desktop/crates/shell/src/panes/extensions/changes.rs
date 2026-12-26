@@ -17,6 +17,7 @@ enum Action {
     Approve,
     Deny,
     Revoke,
+    Edit,
     Toggle,
     Remove,
     SignIn,
@@ -35,7 +36,7 @@ impl Action {
                 entry.source() == McpServerSource::Project
                     && entry.approval() == ApprovalState::Approved
             }
-            Self::Toggle => entry.can_edit,
+            Self::Edit | Self::Toggle => entry.can_edit,
             Self::Remove => entry.can_remove,
             Self::SignIn => super::auth::can_sign_in(entry),
             Self::SignOut => super::auth::can_sign_out(entry),
@@ -47,6 +48,7 @@ impl Action {
             Self::Approve => tt("permissions.action.allow"),
             Self::Deny => tt("permissions.action.deny"),
             Self::Revoke => tt("extensions.connectors.revokeTrust"),
+            Self::Edit => tt("common.action.edit"),
             Self::Toggle if server.enabled => tt("common.action.disable"),
             Self::Toggle => tt("common.action.enable"),
             Self::Remove => tt("common.action.remove"),
@@ -143,6 +145,7 @@ impl Extensions {
             Action::Revoke,
             Action::SignIn,
             Action::SignOut,
+            Action::Edit,
             Action::Toggle,
             Action::Remove,
         ];
@@ -163,6 +166,11 @@ impl Extensions {
             .items(items.map(|action| {
                 let id = server.id.clone();
                 let item = menu_item(action.label(server));
+                if action == Action::Edit {
+                    return item.on_click(
+                        cx.listener(move |this, _, window, cx| this.edit(&id, window, cx)),
+                    );
+                }
                 if action == Action::Remove {
                     let name = server.name.clone();
                     return item
@@ -181,6 +189,24 @@ impl Extensions {
                 .on_click(cx.listener(move |this, _, _, cx| this.change(&id, action, cx)))
             })),
         )
+    }
+
+    pub(super) fn update_server(
+        &mut self,
+        request: UpdateMcpServerRequest,
+        cx: &mut Context<Self>,
+    ) {
+        let service = self.ctx.service.clone();
+        self.mutate(
+            async move {
+                let result = service.update_mcp_server(request).await?;
+                if result.conflict.is_some() {
+                    return Err(tt("extensions.connectors.versionConflict").into());
+                }
+                Ok(())
+            },
+            cx,
+        );
     }
 
     fn change(&mut self, id: &str, action: Action, cx: &mut Context<Self>) {
@@ -216,19 +242,8 @@ impl Extensions {
                 },
                 cx,
             ),
-            Action::Toggle => {
-                let request = toggle(server.clone());
-                self.mutate(
-                    async move {
-                        let result = service.update_mcp_server(request).await?;
-                        if result.conflict.is_some() {
-                            return Err(tt("extensions.connectors.versionConflict").into());
-                        }
-                        Ok(())
-                    },
-                    cx,
-                )
-            }
+            Action::Edit => {}
+            Action::Toggle => self.update_server(toggle(server.clone()), cx),
             Action::Approve | Action::Deny | Action::Revoke => {
                 let request = SetMcpServerApprovalRequest {
                     server_id,
