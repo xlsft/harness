@@ -281,3 +281,41 @@ fn row_declarations_retain_errors_and_resolve_targets_before_summaries() {
         assert_eq!(card.icon.name(), "folder");
     }
 }
+
+#[test]
+fn summary_labels_do_not_leak_descriptions_or_repeat_tool_names() {
+    use harness_workspace::{named_target, tool_summary};
+    let start = ToolCallStarted {
+        name: "Issues".into(),
+        input_json: r#"{"description":"private issue body","id":"ABC-1"}"#.into(),
+        summary: "Issues ABC-1".into(),
+        ..Default::default()
+    };
+    let result = ToolCallFinished {
+        summary: "Updated".into(),
+        ..Default::default()
+    };
+    let call = ToolCall {
+        started: Some(&start),
+        finished: Some(&result),
+        ..Default::default()
+    };
+    assert_eq!(named_target(call, None).as_deref(), Some("Issues ABC-1"));
+    assert_eq!(
+        named_target(call, Some("create".into())).as_deref(),
+        Some("Issues create")
+    );
+    let public = ToolCallStarted {
+        name: "List".into(),
+        input_json: r#"{"path":" docs "}"#.into(),
+        ..Default::default()
+    };
+    let list = ToolCall {
+        started: Some(&public),
+        ..call
+    };
+    assert_eq!(
+        tool_summary(list, &["folder", "path"]).as_deref(),
+        Some("List docs · Updated")
+    );
+}

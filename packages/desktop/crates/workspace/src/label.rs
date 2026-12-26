@@ -36,6 +36,12 @@ fn field<'a>(input: &'a Value, key: &str) -> Option<&'a str> {
         .filter(|text| !text.is_empty())
 }
 
+fn first_field(input: &Value, keys: &[&str]) -> Option<String> {
+    keys.iter()
+        .find_map(|key| field(input, key))
+        .map(str::to_owned)
+}
+
 /// Read a nonblank string without coercing other JSON values.
 pub fn input_text(call: ToolCall<'_>, key: &str) -> Option<String> {
     Some(field(&tool_input(call)?, key)?.to_owned())
@@ -43,10 +49,7 @@ pub fn input_text(call: ToolCall<'_>, key: &str) -> Option<String> {
 
 /// Find the first nonblank input field in the caller's order.
 pub fn input_first(call: ToolCall<'_>, keys: &[&str]) -> Option<String> {
-    let input = tool_input(call)?;
-    keys.iter()
-        .find_map(|key| field(&input, key))
-        .map(str::to_owned)
+    first_field(&tool_input(call)?, keys)
 }
 
 /// The agent's start summary when available.
@@ -57,12 +60,7 @@ pub fn summary(call: ToolCall<'_>) -> Option<String> {
 
 /// Choose the description or the first nonblank target field in declaration order.
 pub fn tool_label(call: ToolCall<'_>, fields: &[&str]) -> Option<String> {
-    tool_label_with(call, |input| {
-        fields
-            .iter()
-            .find_map(|key| field(input, key))
-            .map(str::to_owned)
-    })
+    tool_label_with(call, |input| first_field(input, fields))
 }
 
 /// Format a tool name and a feature-owned target without parsing input twice.
@@ -70,13 +68,18 @@ pub fn tool_label_with(
     call: ToolCall<'_>,
     target: impl FnOnce(&Value) -> Option<String>,
 ) -> Option<String> {
+    let label = tool_input(call).and_then(|input| {
+        field(&input, "description")
+            .map(str::to_owned)
+            .or_else(|| target(&input))
+    });
+    named_target(call, label)
+}
+
+/// Prefix an explicit target or agent summary for tools whose description is private content.
+pub fn named_target(call: ToolCall<'_>, target: Option<String>) -> Option<String> {
     let name = tool_name(call);
-    let label = tool_input(call)
-        .and_then(|input| {
-            field(&input, "description")
-                .map(str::to_owned)
-                .or_else(|| target(&input))
-        })
+    let label = target
         .filter(|label| !label.trim().is_empty())
         .or_else(|| summary(call))?;
     if label == name
@@ -87,6 +90,19 @@ pub fn tool_label_with(
         return Some(label);
     }
     Some(format!("{name} {label}"))
+}
+
+/// Combine ordered input fields with the final summary for compact tool cards.
+pub fn tool_summary(call: ToolCall<'_>, fields: &[&str]) -> Option<String> {
+    tool_summary_with(call, |input| first_field(input, fields))
+}
+
+/// Combine a custom target and the final summary with the same precedence as plain labels.
+pub fn tool_summary_with(
+    call: ToolCall<'_>,
+    target: impl FnOnce(&Value) -> Option<String>,
+) -> Option<String> {
+    Some(with_summary(call, tool_label_with(call, target)?))
 }
 
 /// Append a successful result summary once, preserving the feature's title.

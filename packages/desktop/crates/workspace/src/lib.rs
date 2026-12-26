@@ -8,8 +8,9 @@ mod text;
 pub use action::{Action, Command, Context, FileTarget};
 pub use harness_session::ToolCall;
 pub use label::{
-    input_first, input_text, permission_mode_label, row_only, search_group, summary, tokens,
-    tool_input, tool_label, tool_label_with, tool_result, with_summary,
+    input_first, input_text, named_target, permission_mode_label, row_only, search_group, summary,
+    tokens, tool_input, tool_label, tool_label_with, tool_result, tool_summary, tool_summary_with,
+    with_summary,
 };
 pub use registry::{Registry, RegistryError, tool_name};
 pub use text::{content, input_json, result_json};
