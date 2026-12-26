@@ -9,13 +9,19 @@ use harness_shell::Command;
 use replay::Replay;
 
 fn expect_loading(cx: &mut VisualTestContext) {
+    // GPUI retains old selector bounds. A visible control follows the new column center.
+    cx.simulate_resize(size(px(1160.), px(900.)));
     cx.run_until_parked();
-    assert_eq!(cx.debug_bounds("composer"), None);
-    assert_eq!(cx.debug_bounds("start-card"), None);
+    for selector in ["composer", "start-card"] {
+        assert!(
+            cx.debug_bounds(selector)
+                .is_none_or(|bounds| bounds.center().x != px(700.))
+        );
+    }
     assert_eq!(
         cx.debug_bounds("session-loading"),
         Some(Bounds::new(
-            point(px(826.), px(401.)),
+            point(px(686.), px(401.)),
             size(px(28.), px(19.))
         ))
     );
@@ -34,8 +40,13 @@ fn first_message_hides_the_draft_until_the_replay_barrier(cx: &mut TestAppContex
     expect_loading(cx);
     app.finish(cx);
     assert!(matches!(app.commands.try_recv(), Ok(Command::Send(_))));
-    assert_eq!(cx.debug_bounds("session-loading"), None);
-    assert!(cx.debug_bounds("composer").is_some());
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("session-loading")
+            .is_none_or(|bounds| bounds.center().x != px(840.))
+    );
+    assert_eq!(cx.debug_bounds("composer").unwrap().center().x, px(840.));
 }
 
 #[gpui::test]
@@ -56,7 +67,12 @@ fn rejected_open_restores_the_previous_draft_view(cx: &mut TestAppContext) {
     assert!(matches!(app.commands.try_recv(), Ok(Command::Open(_))));
     expect_loading(cx);
     app.fail(cx);
-    assert_eq!(cx.debug_bounds("session-loading"), None);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("session-loading")
+            .is_none_or(|bounds| bounds.center().x != px(840.))
+    );
     assert!(cx.debug_bounds("start-card").is_some());
-    assert!(cx.debug_bounds("composer").is_some());
+    assert_eq!(cx.debug_bounds("composer").unwrap().center().x, px(840.));
 }
