@@ -114,6 +114,11 @@ impl Replay {
             event: Some(SessionEvent {
                 seq: 1,
                 session_id: "chat".into(),
+                timestamp: if matches!(event, Event::SlashCommandResult(_)) {
+                    chrono::Utc::now().to_rfc3339()
+                } else {
+                    String::new()
+                },
                 event: Some(event),
                 ..Default::default()
             }),

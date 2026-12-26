@@ -88,3 +88,32 @@ fn mentions_insert_the_wire_resource_without_doubling_the_at_sign(cx: &mut TestA
         matches!(request.content[0].block.as_ref(), Some(Block::Text(text)) if text.text == "see @notes:file:///intro x")
     );
 }
+
+#[gpui::test]
+fn a_command_result_arriving_before_acknowledgment_routes_once(cx: &mut TestAppContext) {
+    use harness_wire::harness::agent::v1::{
+        SlashCommandResult, session_event::Event, slash_command_result::Action,
+    };
+    let (app, cx) = Replay::start(cx);
+    app.open(cx);
+    app.finish(cx);
+    cx.simulate_keystrokes("a enter");
+    let Command::Send(sent) = app.commands.try_recv().unwrap() else {
+        panic!("expected a pending send");
+    };
+    app.first_event(
+        Event::SlashCommandResult(SlashCommandResult {
+            uuid: sent.uuid,
+            action: Action::OpenSession.into(),
+            new_session_id: "new".into(),
+            ..Default::default()
+        }),
+        cx,
+    );
+    assert!(app.commands.is_empty());
+    app.acknowledge(cx);
+    assert!(matches!(app.commands.try_recv(),Ok(Command::Open(id)) if id=="new"));
+    app.fail(cx);
+    app.list(cx);
+    assert!(app.commands.is_empty());
+}
