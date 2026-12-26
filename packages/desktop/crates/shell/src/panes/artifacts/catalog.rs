@@ -8,7 +8,7 @@ use harness_wire::harness::library::v1::{
 
 use super::{Gallery, file_label};
 
-pub(super) fn appearance(kind: ArtifactKind, theme: Theme) -> (&'static str, &'static str, Rgba) {
+pub(crate) fn appearance(kind: ArtifactKind, theme: Theme) -> (&'static str, &'static str, Rgba) {
     match kind {
         ArtifactKind::Page => (tt("artifacts.kind.page"), "page", theme.accent),
         ArtifactKind::Markdown => (tt("common.label.document"), "doc", theme.ok),

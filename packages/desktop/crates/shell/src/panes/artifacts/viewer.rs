@@ -8,7 +8,7 @@ use harness_wire::harness::library::v1::{
     Artifact, ArtifactKind, GetArtifactRequest, GetArtifactResponse, OpenArtifactRequest,
 };
 
-use super::{Gallery, catalog::appearance, download::selected, file_label};
+use super::{Gallery, artifact_appearance, download::selected, file_label};
 
 mod editor;
 pub(super) use editor::Editor;
@@ -42,7 +42,7 @@ impl Gallery {
                 .child(header)
                 .child(pane::error(tt("artifacts.error.open"), theme));
         };
-        let (_, glyph, color) = appearance(item.kind(), theme);
+        let (_, glyph, color) = artifact_appearance(item.kind(), theme);
         let latest = request.version == 0;
         let busy = self.busy();
         let header = header

@@ -17,6 +17,7 @@ use harness_wire::harness::library::v1::{
 use harness_workspace::size::Precision;
 
 use super::{PaneContext, resource::Resource};
+pub(crate) use catalog::appearance as artifact_appearance;
 use viewer::Editor;
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
