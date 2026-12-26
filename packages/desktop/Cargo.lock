@@ -2656,6 +2656,7 @@ name = "harness-ui"
 version = "0.1.0"
 dependencies = [
  "gpui",
+ "harness-locales",
 ]
 
 [[package]]

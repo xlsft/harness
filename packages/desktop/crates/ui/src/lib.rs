@@ -1,6 +1,7 @@
 //! Feature-independent GPUI controls and layout primitives.
 
 mod button;
+mod copy;
 mod fonts;
 mod icons;
 mod keycap;
@@ -12,6 +13,7 @@ mod tooltip;
 use gpui::{Div, Styled, div};
 
 pub use button::{Button, Button as IconButton, button, icon_button};
+pub use copy::{CopyButton, copy_button};
 pub use fonts::{MONO, SANS, mono};
 pub use icons::{Icons, icon, wordmark};
 pub use keycap::{keycap, primary_shortcut};
