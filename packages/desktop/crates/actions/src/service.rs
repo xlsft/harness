@@ -85,6 +85,12 @@ macro_rules! feature_queries {
     ($define:ident) => {
         $define! {
             agent::agent_service {
+                get_computer_use_status GET_COMPUTER_USE_STATUS GetComputerUseStatus GetComputerUseStatusRequest GetComputerUseStatusResponse;
+                set_computer_use_enabled SET_COMPUTER_USE_ENABLED SetComputerUseEnabled SetComputerUseEnabledRequest SetComputerUseEnabledResponse;
+                set_computer_use_profile SET_COMPUTER_USE_PROFILE SetComputerUseProfile SetComputerUseProfileRequest SetComputerUseProfileResponse;
+                request_computer_use_permission REQUEST_COMPUTER_USE_PERMISSION RequestComputerUsePermission RequestComputerUsePermissionRequest RequestComputerUsePermissionResponse;
+                list_computer_use_apps LIST_COMPUTER_USE_APPS ListComputerUseApps ListComputerUseAppsRequest ListComputerUseAppsResponse;
+                stop_computer_use STOP_COMPUTER_USE StopComputerUse StopComputerUseRequest StopComputerUseResponse;
                 keep_attempt KEEP_ATTEMPT KeepAttempt KeepAttemptRequest KeepAttemptResponse;
                 discard_attempts DISCARD_ATTEMPTS DiscardAttempts DiscardAttemptsRequest DiscardAttemptsResponse;
                 run_shell_command RUN_SHELL_COMMAND RunShellCommand RunShellCommandRequest RunShellCommandResponse;
