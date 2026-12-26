@@ -346,6 +346,14 @@ macro_rules! feature_queries {
                 remove_image_model REMOVE_IMAGE_MODEL RemoveImageModel RemoveImageModelRequest RemoveImageModelResponse;
             }
             llm::provider_service {
+                get_search GET_SEARCH GetSearch GetSearchRequest GetSearchResponse;
+                set_search_default SET_SEARCH_DEFAULT SetSearchDefault SetSearchDefaultRequest SetSearchDefaultResponse;
+                set_my_search SET_MY_SEARCH SetMySearch SetMySearchRequest SetMySearchResponse;
+                get_classifier GET_CLASSIFIER GetClassifier GetClassifierRequest GetClassifierResponse;
+                set_classifier SET_CLASSIFIER SetClassifier SetClassifierRequest SetClassifierResponse;
+                get_my_classifier GET_MY_CLASSIFIER GetMyClassifier GetMyClassifierRequest GetMyClassifierResponse;
+                set_my_classifier SET_MY_CLASSIFIER SetMyClassifier SetMyClassifierRequest SetMyClassifierResponse;
+                set_slots SET_SLOTS SetSlots SetSlotsRequest SetSlotsResponse;
                 test_provider TEST_PROVIDER TestProvider TestProviderRequest TestProviderResponse;
                 discover_models DISCOVER_MODELS DiscoverModels DiscoverModelsRequest DiscoverModelsResponse;
                 add_model ADD_MODEL AddModel AddModelRequest AddModelResponse;
