@@ -39,8 +39,9 @@ impl Requests {
                     match request.kind() {
                         Kind::Terminal if request.terminal_id.is_empty() => continue,
                         Kind::File if request.path.is_empty() => continue,
-                        Kind::File | Kind::Diff | Kind::Terminal => {}
-                        Kind::Url | Kind::Unspecified => return None,
+                        Kind::Url if !harness_links::browser_address(&request.url) => return None,
+                        Kind::File | Kind::Diff | Kind::Terminal | Kind::Url => {}
+                        Kind::Unspecified => return None,
                     }
                     let id = if request.tool_use_id.is_empty() {
                         format!("show{log}:{}", frame.seq)
@@ -93,6 +94,11 @@ impl Shell {
         match request.kind() {
             Kind::File => self.open_target(Pane::Files, &file_target(&request), window, cx),
             Kind::Diff => self.open_target(Pane::Changes, &request.path, window, cx),
+            // PreviewStart already opened the page on the host. Replaying the URL would
+            // create a second tab and could repeat a navigation after reconnecting.
+            Kind::Url if self.pane_available(Pane::Browser) => {
+                self.open_pane(Pane::Browser, window, cx);
+            }
             Kind::Terminal if self.pane_available(Pane::Terminal) => {
                 self.open_pane(Pane::Terminal, window, cx);
                 if let Some(view) = self.panes.views.get(&Pane::Terminal) {
@@ -120,6 +126,27 @@ mod tests {
             })),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn preview_reveals_the_session_browser_once_only_for_web_targets() {
+        let mut shows = Requests::default();
+        let preview = |seq, url: &str| SessionEvent {
+            seq,
+            session_id: "chat".into(),
+            event: Some(Event::ShowRequested(ShowRequested {
+                kind: Kind::Url.into(),
+                url: url.into(),
+                ..Default::default()
+            })),
+            ..Default::default()
+        };
+        let mut events = vec![preview(1, "file:///tmp/preview")];
+        assert!(shows.take("log", &events).is_none());
+        events.push(preview(2, "http://localhost:3000"));
+        assert_eq!(shows.take("log", &events).unwrap().kind(), Kind::Url);
+        shows.switch();
+        assert!(shows.take("log", &events).is_none());
     }
 
     #[test]
