@@ -6,7 +6,16 @@ This is a proposed implementation sequence for [v1.1.0](https://github.com/xlsft
 
 ## Implementation status
 
-The [development client](README.md#gpui-development-client) runs independently of the shipping host. Its Rust workspace includes generated bindings, a real Go sidecar connection, event replay, session navigation, text submission and permission prompts. The [application](app/src/lib.rs) installs optional presentations. A tool card alone does not complete its corresponding workspace pane. Interactive hosts, broad settings coverage, file and media workflows and release cutover remain open.
+The [development client](README.md#gpui-development-client) runs GPUI with a Go sidecar. It supports sign-in, session navigation, replay, message submission, model and effort selection, attachments, dictation and permission prompts. The [application](app/src/lib.rs) installs optional tool presentations. The [pane registry](crates/shell/src/panes/mod.rs) declares titles, routes, icons, session requirements and constructors.
+
+| Area | Available in the development build | Remaining acceptance work |
+| --- | --- | --- |
+| Sessions and workspace | Project grouping, pinned models, tabs, resizable columns, tasks, agents, context, checkpoints and side chats | Nested splits, precise text selection for quoting, reconnect and remote host scenarios |
+| Content and tools | Files, changes, artifacts, browser, terminal, tools and extension inventory | Embedded document previews, simulator, interactive plugin isolation and extension installation |
+| Settings and automation | Inbox, schedules, hooks, providers, speech, device settings and diagnostics | Read-aloud, sandbox editing, account policies and project creation with boards |
+| Localization | Shared [message IDs](crates/locales/src/en.json) for English, Russian and Simplified Chinese, localized settings search and native menus | Verify text fitting, accessibility and switching languages in every mounted view |
+
+The release still uses Tauri. Keep the cutover gated on the scenarios below. A working pane or tool card covers only part of its workflow.
 
 The first visual baseline is the running Tauri window on macOS at 1440 × 900 logical pixels. [Layout tests](crates/shell/tests/layout.rs) check the new-session view and a narrow window. Require matching screenshot pairs at the same scale, appearance, locale, content and focus before accepting pixel parity.
 
