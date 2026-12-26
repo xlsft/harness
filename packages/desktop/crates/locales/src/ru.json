@@ -1207,6 +1207,7 @@
   "transcript.message.startSideChat": "Новый боковой чат с этим сообщением",
   "transcript.prompt.permission": "Разрешение",
   "transcript.prompt.question": "Вопрос",
+  "transcript.review.comments": "Ревью · Комментарии: {0}",
   "transcript.speech.read": "Прочитать вслух",
   "transcript.speech.stop": "Остановить чтение",
   "transcript.task.output": "Вывод",

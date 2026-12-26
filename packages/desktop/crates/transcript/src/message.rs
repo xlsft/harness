@@ -130,6 +130,13 @@ impl Transcript {
                 {
                     crate::task::output(id, output, theme, cx)
                 }
+                Some(Block::Text(text))
+                    if parts.len() == 1
+                        && let Some(card) =
+                            crate::review::render(&text.text, &layer, theme, cx) =>
+                {
+                    card
+                }
                 Some(Block::Text(text)) => match attachment(&text.text) {
                     Some(name) => body.child(name.to_owned()),
                     None => {

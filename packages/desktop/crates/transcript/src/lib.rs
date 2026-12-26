@@ -3,6 +3,7 @@
 mod content;
 mod message;
 mod preview;
+mod review;
 mod selection;
 mod speech;
 mod task;

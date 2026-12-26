@@ -1207,6 +1207,7 @@
   "transcript.message.startSideChat": "New side chat with this message",
   "transcript.prompt.permission": "Permission",
   "transcript.prompt.question": "Question",
+  "transcript.review.comments": "Review · Comments: {0}",
   "transcript.speech.read": "Read aloud",
   "transcript.speech.stop": "Stop reading",
   "transcript.task.output": "Output",

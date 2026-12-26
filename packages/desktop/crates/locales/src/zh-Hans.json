@@ -1207,6 +1207,7 @@
   "transcript.message.startSideChat": "用此消息新建侧边聊天",
   "transcript.prompt.permission": "权限",
   "transcript.prompt.question": "问题",
+  "transcript.review.comments": "评审 · 评论：{0}",
   "transcript.speech.read": "朗读",
   "transcript.speech.stop": "停止朗读",
   "transcript.task.output": "输出",
