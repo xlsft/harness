@@ -14,7 +14,7 @@ use gpui::{
     Render, ScrollHandle, SharedString, StyledText, TextLayout, UnderlineStyle, Window, canvas,
     div, fill, point, prelude::*, px, size,
 };
-use harness_ui::{MONO, Theme};
+use harness_ui::{MONO, Theme, closest_index, selection_style};
 
 pub use confirmation::Confirmation;
 pub use keys::{Direction, Edit, Key, init};
@@ -71,6 +71,7 @@ pub struct TextInput {
     scroll: ScrollHandle,
     reveal: bool,
     preferred_x: Option<Pixels>,
+    selecting: bool,
 }
 
 impl EventEmitter<Submit> for TextInput {}
@@ -104,6 +105,7 @@ impl TextInput {
             scroll: ScrollHandle::new(),
             reveal: false,
             preferred_x: None,
+            selecting: false,
         }
     }
 
@@ -195,6 +197,7 @@ impl TextInput {
     /// Restore a draft with a fresh undo history and the caret at its end.
     pub fn set_value(&mut self, text: impl Into<String>, _: &mut Window, cx: &mut Context<Self>) {
         let text = self.normalize(&text.into());
+        self.selecting = false;
         self.buffer.reset(text);
         self.reveal_caret(cx);
     }
@@ -222,9 +225,7 @@ impl TextInput {
 
     fn index(&self, position: Point<Pixels>) -> usize {
         let Some(layout) = &self.layout else { return 0 };
-        let index = layout
-            .index_for_position(position)
-            .unwrap_or_else(|nearest| nearest);
+        let index = closest_index(layout, position);
         if self.masked {
             return self
                 .value()
@@ -253,6 +254,7 @@ impl TextInput {
 
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.focus.focus(window);
+        self.selecting = true;
         self.buffer.click(
             self.index(event.position),
             event.click_count,
@@ -262,8 +264,12 @@ impl TextInput {
     }
 
     fn mouse_move(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.dragging() && self.focus.is_focused(window) {
-            self.buffer.select(self.index(event.position), true);
+        if !self.selecting || !event.dragging() || !self.focus.is_focused(window) {
+            return;
+        }
+        let index = self.index(event.position);
+        if index != self.cursor() {
+            self.buffer.select(index, true);
             self.moved(cx);
         }
     }
@@ -290,14 +296,7 @@ impl TextInput {
                 },
             )
         });
-        let selection = (
-            display(self.selection()),
-            HighlightStyle {
-                background_color: Some(theme.accent.into()),
-                color: Some(theme.on_accent.into()),
-                ..Default::default()
-            },
-        );
+        let selection = (display(self.selection()), selection_style(theme));
         gpui::combine_highlights(marked, [selection])
     }
 
@@ -353,7 +352,14 @@ impl Render for TextInput {
             .on_action(cx.listener(Self::edit))
             .on_action(cx.listener(Self::key))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
-            .on_mouse_move(cx.listener(Self::mouse_move))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, _| this.selecting = false),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _, _, _| this.selecting = false),
+            )
             .child(
                 div()
                     .id("input")
@@ -376,6 +382,19 @@ impl Render for TextInput {
                             |_, _, _| (),
                             move |bounds, _, window, cx| {
                                 let input = entity.read(cx);
+                                if input.selecting {
+                                    // Only an active drag may extend the selection beyond the field.
+                                    let editor = entity.clone();
+                                    window.on_mouse_event(
+                                        move |event: &MouseMoveEvent, phase, window, cx| {
+                                            if phase.capture() && editor.read(cx).selecting {
+                                                editor.update(cx, |input, cx| {
+                                                    input.mouse_move(event, window, cx)
+                                                });
+                                            }
+                                        },
+                                    );
+                                }
                                 window.handle_input(
                                     &input.focus,
                                     ElementInputHandler::new(bounds, entity.clone()),

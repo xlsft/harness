@@ -266,3 +266,18 @@ fn multiline_forms_require_modified_enter_to_submit(cx: &mut TestAppContext) {
     assert_eq!(submits.get(), 1);
     assert_eq!(value(&input, cx), "a\nb\nc");
 }
+
+#[gpui::test]
+fn dragging_past_the_field_selects_to_the_edge_and_stops_on_release(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let (input, cx) = editor(cx);
+    cx.simulate_keystrokes("a b c");
+    let start = point(px(10.), px(12.));
+    let outside = point(px(20.), px(200.));
+    cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(outside, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(outside, MouseButton::Left, Modifiers::none());
+    assert_eq!(cx.update(|_, cx| input.read(cx).selection()), 0..3);
+    cx.simulate_mouse_move(start, MouseButton::Left, Modifiers::none());
+    assert_eq!(cx.update(|_, cx| input.read(cx).selection()), 0..3);
+}
