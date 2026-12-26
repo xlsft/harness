@@ -98,7 +98,9 @@ fn enqueue<I, O: Send + 'static, F>(
     F: Future<Output = Result<O, harness_transport::Error>> + Send + 'static,
 {
     if call.submitted < connected || !allowed {
-        let _ = call.reply.try_send(Err(tt("This action is no longer available").into()));
+        let _ = call
+            .reply
+            .try_send(Err(tt("This action is no longer available").into()));
         return;
     }
     let request = operation(call.request);
@@ -145,6 +147,26 @@ mod tests {
         request.abort();
         assert!(request.await.unwrap_err().is_cancelled());
         assert!(call.reply.is_closed());
+    }
+
+    #[tokio::test]
+    async fn artifact_reads_cancel_before_ticket_acquisition_when_the_pane_closes() {
+        let (reply, receiver) = async_channel::bounded::<Result<Vec<u8>, String>>(1);
+        let connected = Instant::now();
+        let call = Call {
+            request: library::v1::GetArtifactRequest {
+                id: "art_a".into(),
+                version: 2,
+            },
+            reply,
+            submitted: Instant::now(),
+        };
+        let mut queries = JoinSet::new();
+        drop(receiver);
+        enqueue(&mut queries, connected, true, call, |_| async {
+            panic!("a closed pane may not request an artifact ticket")
+        });
+        assert!(matches!(queries.join_next().await, Some(Ok(()))));
     }
 
     #[tokio::test]
