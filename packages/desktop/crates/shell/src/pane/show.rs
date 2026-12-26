@@ -8,6 +8,11 @@ use std::collections::VecDeque;
 
 const SHOWN_LIMIT: usize = 200;
 
+struct Receipt {
+    key: (String, String),
+    end: usize,
+}
+
 #[derive(Default)]
 pub(super) struct Requests {
     log: String,
@@ -20,19 +25,15 @@ impl Requests {
         self.cursor = 0;
     }
 
-    pub(super) fn take<'a>(
-        &mut self,
-        log: &str,
-        events: &'a [SessionEvent],
-    ) -> Option<&'a ShowRequested> {
+    fn pending(&mut self, log: &str, events: &[SessionEvent]) -> Option<(ShowRequested, Receipt)> {
         if self.log != log || self.cursor > events.len() {
             log.clone_into(&mut self.log);
             self.switch();
         }
-        let pending = &events[self.cursor..];
+        let start = self.cursor;
         self.cursor = events.len();
         // The newest request wins. A new user message ends the previous request's lifetime.
-        for frame in pending.iter().rev() {
+        for (offset, frame) in events[start..].iter().enumerate().rev() {
             match frame.event.as_ref() {
                 Some(Event::UserMessage(_)) => return None,
                 Some(Event::ShowRequested(request)) => {
@@ -52,16 +53,28 @@ impl Requests {
                     if self.seen.contains(&key) {
                         return None;
                     }
-                    if self.seen.len() >= SHOWN_LIMIT {
-                        self.seen.pop_front();
-                    }
-                    self.seen.push_back(key);
-                    return Some(request);
+                    // Retry this event on the next sync if the destination cannot mount yet.
+                    self.cursor = start + offset;
+                    return Some((
+                        request.clone(),
+                        Receipt {
+                            key,
+                            end: events.len(),
+                        },
+                    ));
                 }
                 _ => {}
             }
         }
         None
+    }
+
+    fn acknowledge(&mut self, receipt: Receipt) {
+        self.cursor = receipt.end;
+        if self.seen.len() >= SHOWN_LIMIT {
+            self.seen.pop_front();
+        }
+        self.seen.push_back(receipt.key);
     }
 }
 
@@ -79,40 +92,55 @@ fn file_target(request: &ShowRequested) -> String {
 
 impl Shell {
     pub(super) fn show_requested(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(request) = self.active.as_ref().and_then(|session| {
+        let Some((request, receipt)) = self.active.as_ref().and_then(|session| {
             let session = session.read().ok()?;
             if session.info()?.remote || session.ended() || !session.caught_up() {
                 return None;
             }
             self.panes
                 .requests
-                .take(session.log_id(), session.events())
-                .cloned()
+                .pending(session.log_id(), session.events())
         }) else {
             return;
         };
-        match request.kind() {
-            Kind::File => self.open_target(Pane::Files, &file_target(&request), window, cx),
-            Kind::Diff => self.open_target(Pane::Changes, &request.path, window, cx),
+        let (pane, target) = match request.kind() {
+            Kind::File => (Pane::Files, Some(file_target(&request))),
+            Kind::Diff => (Pane::Changes, Some(request.path)),
             // PreviewStart already opened the page on the host. Replaying the URL would
             // create a second tab and could repeat a navigation after reconnecting.
-            Kind::Url if self.pane_available(Pane::Browser) => {
-                self.open_pane(Pane::Browser, window, cx);
-            }
-            Kind::Terminal if self.pane_available(Pane::Terminal) => {
-                self.open_pane(Pane::Terminal, window, cx);
-                if let Some(view) = self.panes.views.get(&Pane::Terminal) {
-                    crate::panes::reveal_terminal(view, request.terminal_id, window, cx);
-                }
-            }
-            _ => {}
+            Kind::Url => (Pane::Browser, None),
+            Kind::Terminal => (Pane::Terminal, None),
+            Kind::Unspecified => return,
+        };
+        if !self.pane_available(pane) {
+            return;
         }
+        if let Some(target) = target {
+            self.open_target(pane, &target, window, cx);
+        } else {
+            self.open_pane(pane, window, cx);
+        }
+        let Some(view) = self.panes.views.get(&pane) else {
+            return;
+        };
+        if pane == Pane::Terminal {
+            crate::panes::reveal_terminal(view, request.terminal_id, window, cx);
+        }
+        self.panes.requests.acknowledge(receipt);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl Requests {
+        fn take(&mut self, log: &str, events: &[SessionEvent]) -> Option<ShowRequested> {
+            let (request, receipt) = self.pending(log, events)?;
+            self.acknowledge(receipt);
+            Some(request)
+        }
+    }
 
     fn request(seq: i64, id: &str) -> SessionEvent {
         SessionEvent {
@@ -126,6 +154,36 @@ mod tests {
             })),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_blocked_destination_retries_without_a_new_event_until_acknowledged() {
+        let mut shows = Requests::default();
+        let events = [request(1, "first"), request(2, "last")];
+        assert_eq!(shows.pending("log", &events).unwrap().0.tool_use_id, "last");
+        assert_eq!(shows.take("log", &events).unwrap().tool_use_id, "last");
+        assert!(shows.pending("log", &events).is_none());
+        shows.switch();
+        assert!(shows.pending("log", &events).is_none());
+    }
+
+    #[test]
+    fn a_later_request_or_turn_supersedes_a_blocked_destination() {
+        let mut shows = Requests::default();
+        let mut events = vec![request(1, "first")];
+        assert!(shows.pending("log", &events).is_some());
+        events.push(request(2, "newer"));
+        assert_eq!(
+            shows.pending("log", &events).unwrap().0.tool_use_id,
+            "newer"
+        );
+        events.push(SessionEvent {
+            seq: 3,
+            event: Some(Event::UserMessage(Default::default())),
+            ..Default::default()
+        });
+        assert!(shows.pending("log", &events).is_none());
+        assert!(shows.pending("log", &events).is_none());
     }
 
     #[test]
