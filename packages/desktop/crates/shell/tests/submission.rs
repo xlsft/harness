@@ -6,8 +6,16 @@ pub mod replay;
 use gpui::TestAppContext;
 use harness_links::DeepLink;
 use harness_shell::Command;
+use harness_wire::harness::{agent::v1::SendUserMessageRequest, llm::v1::content_block::Block};
 use replay::Replay;
 use uuid::Uuid;
+
+fn text(request: &SendUserMessageRequest) -> &str {
+    let Some(Block::Text(text)) = &request.content[0].block else {
+        panic!("expected text")
+    };
+    &text.text
+}
 
 #[gpui::test]
 fn first_submit_waits_for_replay_then_retries_with_the_same_uuid(cx: &mut TestAppContext) {
@@ -22,24 +30,18 @@ fn first_submit_waits_for_replay_then_retries_with_the_same_uuid(cx: &mut TestAp
     app.open(cx);
     assert!(app.commands.is_empty());
     app.finish(cx);
-    let Command::Send {
-        session_id,
-        text,
-        uuid,
-    } = app.commands.try_recv().unwrap()
-    else {
+    let Command::Send(request) = app.commands.try_recv().unwrap() else {
         panic!("expected the first message");
     };
-    assert_eq!(session_id, "chat");
-    assert_eq!(text, "hi\nok");
-    assert!(Uuid::parse_str(&uuid).is_ok());
+    assert_eq!(request.session_id, "chat");
+    assert_eq!(text(&request), "hi\nok");
+    assert!(Uuid::parse_str(&request.uuid).is_ok());
     app.fail(cx);
     assert!(app.commands.is_empty());
     cx.simulate_keystrokes("enter");
     assert!(matches!(
         app.commands.try_recv(),
-        Ok(Command::Send { uuid: retry, text: draft, session_id: id })
-            if retry == uuid && draft == text && id == session_id
+        Ok(Command::Send(retry)) if retry == request
     ));
     app.acknowledge(cx);
     cx.simulate_keystrokes("enter");
@@ -72,8 +74,8 @@ fn link_prompt_remains_an_editable_draft_until_enter(cx: &mut TestAppContext) {
     app.finish(cx);
     assert!(matches!(
         app.commands.try_recv(),
-        Ok(Command::Send { session_id, text, .. })
-            if session_id == "chat" && text == "review it"
+        Ok(Command::Send(request))
+            if request.session_id == "chat" && text(&request) == "review it"
     ));
     assert!(app.commands.is_empty());
 }
@@ -102,8 +104,8 @@ fn opening_a_linked_session_never_submits_during_or_after_replay(cx: &mut TestAp
     cx.simulate_keystrokes("enter");
     assert!(matches!(
         app.commands.try_recv(),
-        Ok(Command::Send { session_id, text, .. })
-            if session_id == "chat" && text == "check logs"
+        Ok(Command::Send(request))
+            if request.session_id == "chat" && text(&request) == "check logs"
     ));
     assert!(app.commands.is_empty());
 }
@@ -119,7 +121,7 @@ fn submission_locks_navigation_and_decisions_until_acknowledged(cx: &mut TestApp
     assert!(matches!(app.commands.try_recv(), Ok(Command::Create(_))));
     app.open(cx);
     app.finish(cx);
-    assert!(matches!(app.commands.try_recv(), Ok(Command::Send { .. })));
+    assert!(matches!(app.commands.try_recv(), Ok(Command::Send(_))));
     app.permission(cx);
     let new_session = cx.debug_bounds("sidebar-new").unwrap().center();
     let actions = cx.debug_bounds("permission-actions").unwrap();

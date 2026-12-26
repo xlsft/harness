@@ -11,10 +11,11 @@ use harness_runtime::Desktop;
 use harness_session::{Catalog, Session};
 use harness_wire::harness::{
     agent::v1::{
-        CreateSessionRequest, PermissionMode, SessionInfo, SetEffortRequest, SetModelRequest,
-        SetPermissionModeRequest, UpdateSessionRequest, session_event::Event, turn_finished,
+        CreateSessionRequest, PermissionMode, SendUserMessageRequest, SessionInfo,
+        SetEffortRequest, SetModelRequest, SetPermissionModeRequest, UpdateSessionRequest,
+        session_event::Event, turn_finished,
     },
-    llm::v1::Effort,
+    llm::v1::{ContentBlock, Effort, TextBlock, content_block::Block},
 };
 use std::{
     env, fs,
@@ -24,6 +25,20 @@ use std::{
 use tokio::time::timeout;
 
 const PROMPT_UUID: &str = "6f7d78da-eb91-4edb-a81b-b01c23c6d213";
+
+fn prompt(session_id: String, uuid: String, text: &str) -> Command {
+    Command::Send(SendUserMessageRequest {
+        session_id,
+        uuid,
+        content: vec![ContentBlock {
+            block: Some(Block::Text(TextBlock {
+                text: text.into(),
+                ..Default::default()
+            })),
+        }],
+        ..Default::default()
+    })
+}
 
 #[tokio::test]
 #[ignore = "run crates/smoke/run.sh to build and start the isolated Go fixture"]
@@ -150,12 +165,8 @@ impl Window {
             true
         })
         .await;
-        self.submit(Command::Send {
-            session_id: id.clone(),
-            uuid: PROMPT_UUID.into(),
-            text: "hello".into(),
-        })
-        .await;
+        self.submit(prompt(id.clone(), PROMPT_UUID.into(), "hello"))
+            .await;
         // Acknowledgement and streamed events may arrive in either order.
         let mut sent = false;
         let mut finished = false;
@@ -175,11 +186,11 @@ impl Window {
 
     async fn reconnect(&self, id: &str, project: &Path) {
         self.submit(Command::Deselect).await;
-        self.submit(Command::Send {
-            session_id: id.into(),
-            uuid: "a9d93815-23c8-49de-9d55-0c8f51beaa3a".into(),
-            text: "stale".into(),
-        })
+        self.submit(prompt(
+            id.into(),
+            "a9d93815-23c8-49de-9d55-0c8f51beaa3a".into(),
+            "stale",
+        ))
         .await;
         assert!(matches!(self.response().await, Update::Error(_)));
         self.submit(Command::Retry).await;
@@ -192,11 +203,11 @@ impl Window {
         assert!(matches!(self.response().await, Update::Opening(opened) if opened == id));
         self.wait_for(id, |session| session.caught_up() && completed(session))
             .await;
-        self.submit(Command::Send {
-            session_id: "stale".into(),
-            uuid: "fa4ae481-c22e-47d0-9365-251beb413647".into(),
-            text: "wrong target".into(),
-        })
+        self.submit(prompt(
+            "stale".into(),
+            "fa4ae481-c22e-47d0-9365-251beb413647".into(),
+            "wrong target",
+        ))
         .await;
         assert!(matches!(self.response().await, Update::Error(_)));
     }

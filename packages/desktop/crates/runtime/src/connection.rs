@@ -11,10 +11,7 @@ use harness_actions::{Command, Update};
 use harness_locales::tt;
 use harness_session::{Catalog, Session};
 use harness_transport::{Client, Error};
-use harness_wire::harness::{
-    agent::v1::*,
-    llm::v1::{ContentBlock, TextBlock, content_block::Block},
-};
+use harness_wire::harness::agent::v1::*;
 use harness_workspace::Registry;
 use std::sync::{Arc, RwLock};
 use tokio::task::JoinSet;
@@ -232,24 +229,9 @@ impl Connection {
             ));
         }
         match command {
-            Command::Send {
-                session_id,
-                uuid,
-                text,
-            } => {
-                self.client
-                    .send_user_message(SendUserMessageRequest {
-                        session_id: session_id.clone(),
-                        uuid,
-                        content: vec![ContentBlock {
-                            block: Some(Block::Text(TextBlock {
-                                text,
-                                ..Default::default()
-                            })),
-                        }],
-                        ..Default::default()
-                    })
-                    .await?;
+            Command::Send(request) => {
+                let session_id = request.session_id.clone();
+                self.client.send_user_message(request).await?;
                 return Ok(Update::Sent(session_id));
             }
             Command::SetModel(request) => {

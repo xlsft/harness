@@ -7,8 +7,8 @@ use harness_session::{Catalog, Session};
 use harness_wire::harness::agent::v1::{
     AnswerQuestionRequest, CreateSessionRequest, InitializeResponse, RecentFolder,
     RemoveQueuedMessageRequest, RespondToPermissionRequest, RespondToPlanRequest,
-    SetAcpModeRequest, SetEffortRequest, SetModelRequest, SetPermissionModeRequest,
-    UpdateSessionRequest,
+    SendUserMessageRequest, SetAcpModeRequest, SetEffortRequest, SetModelRequest,
+    SetPermissionModeRequest, UpdateSessionRequest,
 };
 use std::sync::{Arc, RwLock};
 
@@ -26,11 +26,7 @@ pub enum Command {
     Deselect,
     /// Start a new session with the composer’s generated request.
     Create(Box<CreateSessionRequest>),
-    Send {
-        uuid: String,
-        session_id: String,
-        text: String,
-    },
+    Send(SendUserMessageRequest),
     /// Apply the specified metadata fields. Archiving also archives listed descendants.
     UpdateSession(UpdateSessionRequest),
     SetModel(SetModelRequest),

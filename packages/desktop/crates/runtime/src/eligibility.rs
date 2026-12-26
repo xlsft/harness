@@ -2,7 +2,7 @@ use harness_actions::Command;
 use harness_session::Session;
 use harness_wire::harness::{
     agent::v1::{PermissionMode, SessionFeature, session_event::Event},
-    llm::v1::Effort,
+    llm::v1::{Effort, content_block::Block},
 };
 use harness_workspace::{Command as Action, Context, Registry};
 
@@ -19,7 +19,15 @@ pub(super) fn eligible(session: &Session, command: &Command, registry: &Registry
     let supports =
         |feature: SessionFeature| !info.unsupported_features().any(|item| item == feature);
     match command {
-        Command::Send { session_id, uuid, text } => !uuid.is_empty() && session_id == id && !text.trim().is_empty(),
+        Command::Send(request) => {
+            !request.uuid.is_empty() && request.session_id == id && !request.content.is_empty()
+                && request.content.iter().all(|content| match &content.block {
+                    Some(Block::Text(text)) => !text.text.trim().is_empty(),
+                    Some(Block::Image(image)) => !image.data.is_empty(),
+                    Some(Block::Document(document)) => !document.data.is_empty(),
+                    _ => false,
+                })
+        }
         Command::SetModel(request) => {
             request.session_id == id
                 && !request.model.trim().is_empty()
@@ -124,10 +132,22 @@ mod tests {
     #[test]
     fn only_live_selected_sessions_accept_nonempty_prompts() {
         let registry = Registry::default();
-        let send = |id: &str, text: &str| Command::Send {
-            uuid: "prompt".to_owned(),
-            session_id: id.into(),
-            text: text.into(),
+        use harness_wire::harness::{
+            agent::v1::SendUserMessageRequest,
+            llm::v1::{ContentBlock, TextBlock},
+        };
+        let send = |id: &str, text: &str| {
+            Command::Send(SendUserMessageRequest {
+                uuid: "prompt".to_owned(),
+                session_id: id.into(),
+                content: vec![ContentBlock {
+                    block: Some(Block::Text(TextBlock {
+                        text: text.into(),
+                        ..Default::default()
+                    })),
+                }],
+                ..Default::default()
+            })
         };
         let mut session = connected();
         let prompt = send("selected", "hello");

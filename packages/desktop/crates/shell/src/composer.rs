@@ -2,7 +2,10 @@ use std::collections::HashMap;
 
 use gpui::Context;
 use harness_session::Session;
-use harness_wire::harness::agent::v1::CreateSessionRequest;
+use harness_wire::harness::{
+    agent::v1::{CreateSessionRequest, SendUserMessageRequest},
+    llm::v1::{ContentBlock, TextBlock, content_block::Block},
+};
 use uuid::Uuid;
 
 use super::{Command, Screen, Shell};
@@ -87,11 +90,17 @@ impl Drafts {
         let uuid = attempt.uuid.clone();
         self.attempts.insert(id.to_owned(), attempt);
         self.pending = Some(Submission::Sending(id.to_owned()));
-        Command::Send {
+        Command::Send(SendUserMessageRequest {
             session_id: id.to_owned(),
             uuid,
-            text,
-        }
+            content: vec![ContentBlock {
+                block: Some(Block::Text(TextBlock {
+                    text,
+                    ..Default::default()
+                })),
+            }],
+            ..Default::default()
+        })
     }
 
     // A late success must not clear edits made while sending, even in a background session.
@@ -208,10 +217,10 @@ mod tests {
     }
 
     fn send_uuid(drafts: &mut Drafts, id: &str, text: &str) -> String {
-        let Command::Send { uuid, .. } = drafts.begin(id, text.into()) else {
+        let Command::Send(request) = drafts.begin(id, text.into()) else {
             unreachable!()
         };
-        uuid
+        request.uuid
     }
 
     #[test]
