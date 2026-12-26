@@ -39,6 +39,49 @@ fn update(app: &Replay) -> UpdateSessionRequest {
 }
 
 #[gpui::test]
+fn history_action_right_click_does_not_open_the_session(cx: &mut TestAppContext) {
+    let (app, cx) = sidebar(cx);
+    let row = cx.debug_bounds("session-chat").unwrap().center();
+    cx.simulate_mouse_down(row, gpui::MouseButton::Right, Default::default());
+    cx.simulate_mouse_up(row, gpui::MouseButton::Right, Default::default());
+    cx.run_until_parked();
+    click(cx, "session-toggle-unread");
+    assert_eq!(
+        update(&app),
+        UpdateSessionRequest {
+            session_id: "chat".into(),
+            unread: Some(true),
+            ..Default::default()
+        }
+    );
+}
+
+#[gpui::test]
+fn history_action_delete_requires_confirmation_before_dispatch(cx: &mut TestAppContext) {
+    let (app, cx) = sidebar(cx);
+    choose(cx, "session-delete");
+    assert!(app.commands.is_empty());
+    click(cx, "session-delete");
+    assert!(matches!(
+        app.commands.try_recv(),
+        Ok(Command::DeleteSession(request)) if request.session_id == "chat"
+    ));
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
+fn history_action_fork_creates_a_session_without_sending_a_prompt(cx: &mut TestAppContext) {
+    let (app, cx) = sidebar(cx);
+    choose(cx, "session-fork");
+    let Ok(Command::Create(request)) = app.commands.try_recv() else {
+        panic!("expected a fork request")
+    };
+    assert!(request.fork);
+    assert_eq!(request.resume_session_id, "chat");
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
 fn pin_updates_only_the_target_and_can_be_retried_after_failure(cx: &mut TestAppContext) {
     let (app, cx) = sidebar(cx);
     let expected = UpdateSessionRequest {
