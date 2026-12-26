@@ -3,7 +3,7 @@
 use harness_locales::format_tt;
 use harness_workspace::{
     Action, FileTarget, Icon, ToolCall, ToolPresentation, row_only, summary, tool_label,
-    tool_label_with, tool_result, with_summary,
+    tool_result, tool_summary, tool_summary_with, with_summary,
 };
 
 /// Single-file reads share navigation and grouping. A batch has no unique destination.
@@ -14,12 +14,12 @@ pub const TOOLS: &[ToolPresentation] = &[
         ..single("files.read", "Read")
     },
     ToolPresentation {
-        title: |call| Some(with_summary(call, tool_label(call, &["file_path"])?)),
+        title: |call| tool_summary(call, &["file_path"]),
         ..single("files.document-read", "DocumentRead")
     },
     ToolPresentation {
         icon: Icon::File,
-        title: batch,
+        title: |call| tool_summary_with(call, |input| FileTarget::list(&input["file_paths"])),
         ..ToolPresentation::exact("files.multi-read", "MultiRead")
     },
 ];
@@ -32,11 +32,6 @@ const fn single(id: &'static str, name: &'static str) -> ToolPresentation {
         actions: ACTIONS,
         ..ToolPresentation::exact(id, name)
     }
-}
-
-fn batch(call: ToolCall<'_>) -> Option<String> {
-    let label = tool_label_with(call, |input| FileTarget::list(&input["file_paths"]))?;
-    Some(with_summary(call, label))
 }
 
 fn read(call: ToolCall<'_>) -> Option<String> {
