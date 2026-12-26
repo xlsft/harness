@@ -19,8 +19,19 @@ use gpui::{
 use harness_locales::tt;
 use harness_session::Session;
 use harness_ui::{SANS, Theme, column};
-use harness_workspace::{Command, Context as Capabilities, Registry};
+use harness_wire::harness::agent::v1::session_event::Event;
+use harness_workspace::{Command, Context as Capabilities, Placement, Registry};
 use timeline::{Row, Timeline};
+
+/// A feature's latest event can be kept in chronological order or pinned after the conversation.
+pub struct EventPresentation {
+    /// Stable, unique module contribution ID.
+    pub id: &'static str,
+    /// Return None when this event belongs to a different contribution.
+    pub placement: fn(&Event) -> Option<Placement>,
+    /// Render the original event using current session data.
+    pub render: fn(&Event, &Session, Theme) -> gpui::Div,
+}
 
 /// A tool operation for the owning window to dispatch against its active session.
 pub struct Invoke {
@@ -33,6 +44,7 @@ pub struct Invoke {
 /// Virtual list and disclosure state, scoped to one window.
 pub struct Transcript {
     registry: Arc<Registry>,
+    presenters: &'static [EventPresentation],
     session: Option<Arc<RwLock<Session>>>,
     log_id: String,
     capabilities: Capabilities,
@@ -45,11 +57,18 @@ pub struct Transcript {
 
 impl EventEmitter<Invoke> for Transcript {}
 
+impl From<Arc<Registry>> for Transcript {
+    fn from(registry: Arc<Registry>) -> Self {
+        Self::new(registry)
+    }
+}
+
 impl Transcript {
     /// Build an empty list. The registry is shared across windows.
     pub fn new(registry: Arc<Registry>) -> Self {
         Self {
             registry,
+            presenters: &[],
             session: None,
             log_id: String::new(),
             capabilities: Capabilities::default(),
@@ -61,9 +80,31 @@ impl Transcript {
         }
     }
 
+    /// Install static event contributions before attaching the transcript to a window.
+    pub fn with_events(mut self, presenters: &'static [EventPresentation]) -> Self {
+        let mut ids = HashSet::new();
+        for presenter in presenters {
+            assert!(
+                !presenter.id.is_empty() && ids.insert(presenter.id),
+                "invalid event contribution ID {}",
+                presenter.id
+            );
+        }
+        self.presenters = presenters;
+        self
+    }
+
+    /// Share the same tool declarations with the window's action dispatcher.
+    pub fn registry(&self) -> &Arc<Registry> {
+        &self.registry
+    }
+
     /// Reset the window when its connection or selection is cleared.
     pub fn clear(&mut self, cx: &mut Context<Self>) {
-        *self = Self::new(self.registry.clone());
+        *self = Self {
+            presenters: self.presenters,
+            ..Self::new(self.registry.clone())
+        };
         cx.notify();
     }
 
@@ -98,7 +139,9 @@ impl Transcript {
             self.copied = None;
             self.log_id = current.log_id().to_owned();
         }
-        let dirty = self.timeline.append(current.events());
+        let dirty = self
+            .timeline
+            .append(current.events(), &self.registry, self.presenters);
         drop(current);
         if reset {
             self.list.reset(self.timeline.rows.len());
@@ -162,6 +205,12 @@ impl Transcript {
                 theme,
                 cx,
             ),
+            Some(Row::Presentation { module, event }) => current
+                .events()
+                .get(*event)
+                .and_then(|frame| frame.event.as_ref())
+                .map(|event| (self.presenters[*module].render)(event, &current, theme))
+                .unwrap_or_else(div),
             Some(Row::Streaming(blocks)) => content::streaming(blocks, theme),
             Some(Row::Tool(id)) => current
                 .tool(id)

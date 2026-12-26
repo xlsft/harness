@@ -35,7 +35,7 @@ fn finish(block: Block) -> SessionEvent {
 fn streaming_fragments_are_replaced_in_place_by_the_authoritative_message() {
     let mut timeline = Timeline::default();
     let mut events = vec![fragment("Hel"), fragment("lo")];
-    timeline.append(&events);
+    timeline.append(&events, &Default::default(), &[]);
     let [Row::Streaming(blocks)] = &timeline.rows[..] else {
         panic!("expected one assistant row")
     };
@@ -44,9 +44,17 @@ fn streaming_fragments_are_replaced_in_place_by_the_authoritative_message() {
         text: "Final".into(),
         ..Default::default()
     })));
-    assert!(timeline.append(&events).contains(&0));
+    assert!(
+        timeline
+            .append(&events, &Default::default(), &[])
+            .contains(&0)
+    );
     assert!(matches!(timeline.rows[..], [Row::Event(2)]));
-    assert!(timeline.append(&events).is_empty());
+    assert!(
+        timeline
+            .append(&events, &Default::default(), &[])
+            .is_empty()
+    );
 }
 
 #[test]
@@ -74,8 +82,8 @@ fn tool_reference_start_title_and_result_share_a_row_without_hiding_permission()
     ];
     for split in 0..=events.len() {
         let mut timeline = Timeline::default();
-        timeline.append(&events[..split]);
-        timeline.append(&events);
+        timeline.append(&events[..split], &Default::default(), &[]);
+        timeline.append(&events, &Default::default(), &[]);
         assert!(matches!(&timeline.rows[..], [Row::Tool(id), Row::Event(4)] if id == "call"));
     }
 }
@@ -96,8 +104,8 @@ fn conversation_rewind_discards_the_old_checkpoint_and_streaming_indexes() {
         })),
         fragment("new"),
     ];
-    timeline.append(&events[..2]);
-    timeline.append(&events);
+    timeline.append(&events[..2], &Default::default(), &[]);
+    timeline.append(&events, &Default::default(), &[]);
     let [Row::Event(2), Row::Streaming(blocks)] = &timeline.rows[..] else {
         panic!("expected rewind then new answer")
     };
@@ -125,4 +133,95 @@ fn variable_height_updates_keep_the_visible_offset_and_follow_the_tail() {
     assert_eq!(after.item_ix, 20);
     assert_eq!(after.offset_in_item, px(12.));
     assert_eq!(view.list.item_count(), 10_001);
+}
+
+#[test]
+fn a_contribution_moves_between_the_tail_and_the_latest_inline_position() {
+    use crate::EventPresentation;
+    use harness_workspace::{Placement, Registry, ToolPresentation};
+    let registry = Registry::new(&[&[ToolPresentation::hidden("tasks.plan", "Update")]]).unwrap();
+    let presenters = [EventPresentation {
+        id: "tasks.progress",
+        placement: |event| match event {
+            Event::TaskStarted(_) => Some(Placement::Pinned),
+            Event::TaskFinished(_) => Some(Placement::Inline),
+            Event::SessionEnded(_) => Some(Placement::Remove),
+            _ => None,
+        },
+        render: |_, _, _| gpui::div(),
+    }];
+    let events = [
+        frame(Event::ToolCallStarted(ToolCallStarted {
+            name: "Update".into(),
+            tool_use_id: "call".into(),
+            ..Default::default()
+        })),
+        frame(Event::TaskStarted(Default::default())),
+        frame(Event::ToolCallFinished(ToolCallFinished {
+            tool_use_id: "call".into(),
+            ..Default::default()
+        })),
+        frame(Event::Notice(Default::default())),
+        frame(Event::TaskFinished(Default::default())),
+        frame(Event::Notice(Default::default())),
+        frame(Event::TaskStarted(Default::default())),
+        frame(Event::SessionEnded(Default::default())),
+    ];
+    let mut timeline = Timeline::default();
+    timeline.append(&events[..2], &registry, &presenters);
+    timeline.append(&events[..4], &registry, &presenters);
+    assert!(matches!(
+        timeline.rows[..],
+        [Row::Event(3), Row::Presentation { event: 1, .. }]
+    ));
+    timeline.append(&events[..6], &registry, &presenters);
+    assert!(matches!(
+        timeline.rows[..],
+        [
+            Row::Event(3),
+            Row::Presentation { event: 4, .. },
+            Row::Event(5)
+        ]
+    ));
+    timeline.append(&events[..7], &registry, &presenters);
+    assert!(matches!(
+        timeline.rows[..],
+        [
+            Row::Event(3),
+            Row::Event(5),
+            Row::Presentation { event: 6, .. }
+        ]
+    ));
+    timeline.append(&events, &registry, &presenters);
+    assert!(matches!(timeline.rows[..], [Row::Event(3), Row::Event(5)]));
+    let mut minimal = Timeline::default();
+    minimal.append(&events, &Default::default(), &[]);
+    assert!(matches!(minimal.rows[0], Row::Tool(_)));
+}
+
+#[test]
+fn pinned_updates_after_a_rewound_prompt_are_removed() {
+    use crate::EventPresentation;
+    use harness_workspace::Placement;
+    let presenters = [EventPresentation {
+        id: "progress",
+        placement: |event| matches!(event, Event::TaskStarted(_)).then_some(Placement::Pinned),
+        render: |_, _, _| gpui::div(),
+    }];
+    let events = [
+        frame(Event::UserMessage(UserMessage {
+            uuid: "prompt".into(),
+            ..Default::default()
+        })),
+        frame(Event::TaskStarted(Default::default())),
+        frame(Event::Rewound(Rewound {
+            checkpoint_id: "prompt".into(),
+            mode: Mode::Conversation.into(),
+            ..Default::default()
+        })),
+    ];
+    let mut timeline = Timeline::default();
+    timeline.append(&events[..2], &Default::default(), &presenters);
+    timeline.append(&events, &Default::default(), &presenters);
+    assert!(matches!(timeline.rows[..], [Row::Event(2)]));
 }
