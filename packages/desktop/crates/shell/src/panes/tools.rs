@@ -22,10 +22,16 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
     cx.new(|cx: &mut Context<Tools>| {
         let search = cx.new(|cx| TextInput::single_line(tt("Search"), window, cx));
         let changed = cx.subscribe(&search, |_, _, _: &Changed, cx| cx.notify());
+        let session = cx.observe_self(|this, cx| {
+            if this.tab == Tab::Tools && this.revision != this.ctx.mcp_revision() {
+                this.load(cx);
+            }
+        });
         let mut pane = Tools {
             ctx,
             search,
-            _changed: changed,
+            _subscriptions: [changed, session],
+            revision: None,
             tab: Tab::Tools,
             catalog: Resource::default(),
         };
@@ -49,7 +55,8 @@ enum Catalog {
 struct Tools {
     ctx: PaneContext,
     search: Entity<TextInput>,
-    _changed: Subscription,
+    _subscriptions: [Subscription; 2],
+    revision: Option<(String, u64)>,
     tab: Tab,
     catalog: Resource<Catalog>,
 }
@@ -73,6 +80,7 @@ impl Tools {
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {
+        self.revision = self.ctx.mcp_revision();
         if self.unavailable().is_some() {
             self.catalog.clear();
             cx.notify();
