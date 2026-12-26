@@ -1,6 +1,10 @@
 //! Native settings navigation. Remote preferences and device choices have different lifetimes.
 
+mod account;
+mod activity;
 mod appearance;
+mod classifiers;
+mod import;
 mod limits;
 mod memory;
 mod preferences;
@@ -28,7 +32,10 @@ enum Group {
     Product,
 }
 
+type Open = fn(PaneContext, &mut Window, &mut App) -> AnyView;
+
 struct Section {
+    open: Option<Open>,
     group: Group,
     key: &'static str,
     label: &'static str,
@@ -37,6 +44,11 @@ struct Section {
 }
 
 impl Section {
+    fn with_view(mut self, open: Open) -> Self {
+        self.open = Some(open);
+        self
+    }
+
     fn matches(&self, query: &str) -> bool {
         let query = query.trim().to_lowercase();
         self.label.to_lowercase().contains(&query)
@@ -53,6 +65,7 @@ fn sections() -> Vec<Section> {
         label,
         glyph,
         keywords,
+        open: None,
     };
     vec![
         section(
@@ -68,7 +81,8 @@ fn sections() -> Vec<Section> {
             tt("settings.account.title"),
             "lock",
             tt("settings.search.account"),
-        ),
+        )
+        .with_view(account::open),
         section(
             Agent,
             "models",
@@ -83,6 +97,14 @@ fn sections() -> Vec<Section> {
             "session",
             tt("settings.search.sessions"),
         ),
+        section(
+            Agent,
+            "classifiers",
+            tt("settings.classifiers.title"),
+            "filter",
+            tt("settings.search.classifiers"),
+        )
+        .with_view(classifiers::open),
         section(
             Agent,
             "memory",
@@ -140,6 +162,14 @@ fn sections() -> Vec<Section> {
             tt("settings.search.hooks"),
         ),
         section(
+            Advanced,
+            "import",
+            tt("settings.import.title"),
+            "download",
+            tt("settings.search.import"),
+        )
+        .with_view(import::open),
+        section(
             Product,
             "about",
             tt("settings.about.title"),
@@ -155,7 +185,7 @@ struct Settings {
     search: Entity<TextInput>,
     _changed: Subscription,
     _device_changed: Subscription,
-    language_save: Resource<()>,
+    child: Option<AnyView>,
     wide: bool,
     device: Resource<DeviceSettings>,
     preferences: Resource<UserPreferences>,
@@ -179,7 +209,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             ctx,
             _changed: cx.subscribe(&search, |_, _, _: &Changed, cx| cx.notify()),
             _device_changed: cx.observe_global::<crate::preferences::Device>(|_, cx| cx.notify()),
-            language_save: Resource::default(),
+            child: None,
             search,
             wide: false,
             device: Resource::default(),
@@ -189,14 +219,23 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             sandbox: Resource::default(),
             sandbox_form: None,
         };
-        settings.load(cx);
+        settings.load(window, cx);
         settings
     })
     .into()
 }
 
 impl Settings {
-    fn load(&mut self, cx: &mut Context<Self>) {
+    fn load(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.child = sections()
+            .into_iter()
+            .find(|item| item.key == self.section)
+            .and_then(|item| item.open)
+            .map(|open| {
+                let mut ctx = self.ctx.clone();
+                ctx.section = Some(self.section.clone());
+                open(ctx, window, cx)
+            });
         match self.section.as_str() {
             "appearance" => self.load_device(None, cx),
             "sessions" => {
@@ -219,7 +258,7 @@ impl Settings {
                 self.notes = None;
                 self.sandbox_form = None;
                 self.section = key.into();
-                self.load(cx);
+                self.load(window, cx);
                 cx.notify();
             }
             pane => self.ctx.open_target(pane, key, window, cx),
@@ -302,13 +341,15 @@ impl Settings {
     }
 
     fn content(&mut self, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(child) = &self.child {
+            return child.clone().into_any_element();
+        }
         let body = pane::body(SharedString::from(self.section.clone()), theme)
             .px(px(if self.wide { 28. } else { 16. }))
             .pt(px(20.))
             .pb(px(32.));
         match self.section.as_str() {
             "appearance" => body.child(self.device_options(theme, cx)),
-            "account" => body.child(self.language(theme, cx)),
             "sandbox" => body.child(self.sandbox_options(theme, window, cx)),
             "sessions" | "memory" => body
                 .when(self.section == "sessions", |body| {
