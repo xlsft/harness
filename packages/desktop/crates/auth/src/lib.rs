@@ -49,6 +49,14 @@ pub enum Error {
     Protocol,
     #[error("authentication command failed")]
     Failed,
+    #[error("device code expired")]
+    Expired,
+    #[error("access denied")]
+    Denied,
+    #[error("could not save credentials")]
+    Save,
+    #[error("could not request a device code")]
+    Request,
     #[error("invalid server or verification URL")]
     InvalidUrl,
     #[error("desktop update required")]
@@ -66,6 +74,8 @@ enum Event {
     },
     SignedIn,
     Error {
+        #[serde(default)]
+        message: String,
         incompatible: Option<Upgrade>,
     },
 }
@@ -164,6 +174,9 @@ impl Auth {
                     verification_uri,
                     user_code,
                 } => {
+                    if user_code.trim().is_empty() || user_code.chars().any(char::is_control) {
+                        return Err(Error::Protocol);
+                    }
                     let uri = verification_url(&verification_uri, &base, theme)?;
                     prompt.take().ok_or(Error::Protocol)?(uri.as_str(), &user_code);
                 }
@@ -174,8 +187,21 @@ impl Auth {
                         Err(Error::Failed)
                     };
                 }
-                Event::Error { incompatible } => {
-                    return Err(incompatible.map_or(Error::Failed, Error::Incompatible));
+                Event::Error {
+                    message,
+                    incompatible,
+                } => {
+                    if let Some(upgrade) = incompatible {
+                        return Err(Error::Incompatible(upgrade));
+                    }
+                    // The CLI may append filesystem paths and server diagnostics.
+                    return Err(match message.as_str() {
+                        "device code expired" => Error::Expired,
+                        "access denied" => Error::Denied,
+                        reason if reason.starts_with("request device code:") => Error::Request,
+                        reason if reason.starts_with("save credentials:") => Error::Save,
+                        _ => Error::Failed,
+                    });
                 }
             }
         }

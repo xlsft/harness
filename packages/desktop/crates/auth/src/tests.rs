@@ -125,6 +125,33 @@ mod cli {
     }
 
     #[tokio::test]
+    async fn failed_attempts_release_the_slot_and_keep_diagnostics_private() {
+        let (_home, auth) = profile();
+        let mut opened = false;
+        let result = auth
+            .login("https://expired.test", None, |_, _| opened = true)
+            .await;
+        assert!(opened && matches!(result, Err(Error::Expired)));
+        for (server, expected) in [
+            ("denied", Error::Denied),
+            ("save", Error::Save),
+            ("request", Error::Request),
+            ("invalid", Error::Protocol),
+        ] {
+            let failure = auth
+                .login(
+                    &format!("https://{server}.test"),
+                    None,
+                    |_, _| unreachable!(),
+                )
+                .await
+                .unwrap_err();
+            assert_eq!(failure.to_string(), expected.to_string());
+        }
+        assert!(!auth.whoami().await.unwrap().signed_in);
+    }
+
+    #[tokio::test]
     async fn preserves_upgrade_information_and_detects_a_missing_terminal_event() {
         let (_home, auth) = profile();
         let Err(Error::Incompatible(upgrade)) = auth

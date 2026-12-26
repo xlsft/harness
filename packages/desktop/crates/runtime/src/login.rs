@@ -77,7 +77,13 @@ pub(super) async fn authenticate(
                     match result {
                         Ok(()) => return Ok(Outcome::Recheck),
                         Err(Error::Incompatible(_)) => return Err(tt("auth.version.updateRequired")),
-                        Err(_) => error = Some(tt("auth.error.signIn").into()),
+                        Err(reason) => error = Some(match reason {
+                            Error::Expired => tt("auth.error.expired"),
+                            Error::Denied => tt("auth.error.denied"),
+                            Error::Save => tt("auth.error.save"),
+                            Error::Request => tt("auth.error.deviceRequest"),
+                            _ => tt("auth.error.signIn"),
+                        }.into()),
                     }
                     break;
                 }

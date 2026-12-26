@@ -31,6 +31,22 @@ case "$*" in
   "login --json https://upgrade.test")
     echo '{"event":"error","message":"update required","incompatible":{"current":"1.1.0","minimum":"1.2.0","serverVersion":"1.2.0","saved":false}}'
     exit 1 ;;
+  "login --json https://expired.test")
+    echo '{"event":"code","verification_uri":"https://expired.test/device","user_code":"ABC"}'
+    echo '{"event":"error","message":"device code expired"}'
+    exit 1 ;;
+  "login --json https://denied.test")
+    echo '{"event":"error","message":"access denied"}'
+    exit 1 ;;
+  "login --json https://save.test")
+    echo '{"event":"error","message":"save credentials: private path"}'
+    exit 1 ;;
+  "login --json https://request.test")
+    echo '{"event":"error","message":"request device code: private server"}'
+    exit 1 ;;
+  "login --json https://invalid.test")
+    echo '{"event":"code","verification_uri":"https://invalid.test/device","user_code":"  "}'
+    exit 1 ;;
   "login --json https://crash.test")
     echo "private diagnostic" >&2
     exit 1 ;;
