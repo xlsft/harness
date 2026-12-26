@@ -1,0 +1,229 @@
+use harness_wire::harness::{
+    agent::v1::{ToolCallFinished, ToolCallStarted, ToolTitle},
+    llm::v1::{ContentBlock, TextBlock, ThinkingBlock, ToolUseBlock, content_block::Block},
+};
+use harness_workspace::{
+    Action, Command, Context, Icon, Matcher, Registry, RegistryError, ToolCall, ToolPresentation,
+    content, input_json, result_json,
+};
+
+const FAMILY: ToolPresentation = ToolPresentation {
+    id: "test.family",
+    matches: Matcher::Prefix("mcp__"),
+    icon: Icon::Tool,
+    title: |_| Some("Family".into()),
+    body: |_| None,
+    group: |_| Some("mcp".into()),
+    actions: &[],
+};
+
+const SERVER: ToolPresentation = ToolPresentation {
+    id: "test.server",
+    matches: Matcher::Prefix("mcp__files__"),
+    ..FAMILY
+};
+
+const EXACT: ToolPresentation = ToolPresentation {
+    id: "test.read",
+    matches: Matcher::Exact("mcp__files__read"),
+    actions: &[Action::new(Command::InterruptTurn, |call, context| {
+        call.finished.is_none() && context.interruptible
+    })],
+    ..FAMILY
+};
+
+#[test]
+fn exact_then_longest_prefix_then_generic_in_any_order() {
+    for modules in [[FAMILY, SERVER, EXACT], [EXACT, SERVER, FAMILY]] {
+        let registry = Registry::new(&[&modules[..1], &modules[1..]]).unwrap();
+        for (name, id) in [
+            ("mcp__files__read", EXACT.id),
+            ("mcp__files__list", SERVER.id),
+            ("mcp__other__read", FAMILY.id),
+            ("MCP__files__read", "workspace.generic"),
+        ] {
+            let reference = ToolUseBlock {
+                name: name.into(),
+                ..Default::default()
+            };
+            let call = ToolCall {
+                reference: Some(&reference),
+                ..Default::default()
+            };
+            let card = registry.present(call, Context::default());
+            assert_eq!(card.id, id);
+            assert_eq!(registry.group(call), card.group);
+            assert_eq!(
+                Registry::default().present(call, Context::default()).title,
+                name
+            );
+        }
+    }
+}
+
+#[test]
+fn conflicts_are_rejected_in_either_order() {
+    for (base, other, expected) in [
+        (
+            FAMILY,
+            ToolPresentation {
+                matches: EXACT.matches,
+                ..FAMILY
+            },
+            RegistryError::DuplicateId(FAMILY.id),
+        ),
+        (
+            FAMILY,
+            ToolPresentation {
+                id: SERVER.id,
+                ..FAMILY
+            },
+            RegistryError::DuplicateMatcher(FAMILY.matches),
+        ),
+        (
+            EXACT,
+            ToolPresentation {
+                id: SERVER.id,
+                ..EXACT
+            },
+            RegistryError::DuplicateMatcher(EXACT.matches),
+        ),
+    ] {
+        for modules in [[base, other], [other, base]] {
+            assert_eq!(
+                Registry::new(&[&modules[..1], &modules[1..]]).unwrap_err(),
+                expected
+            );
+        }
+    }
+}
+
+#[test]
+fn empty_matchers_reserved_ids_and_ambiguous_commands_are_rejected() {
+    const DUPLICATES: &[Action] = &[EXACT.actions[0]; 2];
+    for invalid in [
+        ToolPresentation {
+            matches: Matcher::Prefix(""),
+            ..FAMILY
+        },
+        ToolPresentation {
+            matches: Matcher::Exact(""),
+            ..FAMILY
+        },
+        ToolPresentation {
+            id: "workspace.generic",
+            ..FAMILY
+        },
+        ToolPresentation {
+            id: "no_namespace",
+            ..FAMILY
+        },
+        ToolPresentation {
+            actions: DUPLICATES,
+            ..EXACT
+        },
+    ] {
+        assert!(Registry::new(&[&[invalid]]).is_err());
+    }
+}
+
+#[test]
+fn action_is_checked_again_after_the_tool_finishes() {
+    let registry = Registry::new(&[&[EXACT]]).unwrap();
+    let started = ToolCallStarted {
+        name: "mcp__files__read".into(),
+        ..Default::default()
+    };
+    let mut call = ToolCall {
+        started: Some(&started),
+        ..Default::default()
+    };
+    let context = Context {
+        interruptible: true,
+        ..Default::default()
+    };
+    assert_eq!(
+        registry.present(call, context).actions,
+        [Command::InterruptTurn]
+    );
+    assert!(!registry.allows(call, Context::default(), Command::InterruptTurn));
+    let finished = ToolCallFinished::default();
+    call.finished = Some(&finished);
+    assert!(!registry.allows(call, context, Command::InterruptTurn));
+    assert!(registry.present(call, context).actions.is_empty());
+}
+
+fn text(value: &str) -> ContentBlock {
+    ContentBlock {
+        block: Some(Block::Text(TextBlock {
+            text: value.into(),
+            ..Default::default()
+        })),
+    }
+}
+
+#[test]
+fn disabled_feature_falls_back_to_visible_text_and_agent_summary() {
+    let finished = ToolCallFinished {
+        summary: "Result".into(),
+        content: vec![
+            text("First"),
+            ContentBlock {
+                block: Some(Block::Thinking(ThinkingBlock {
+                    thinking: "hidden".into(),
+                    ..Default::default()
+                })),
+            },
+            text("Second"),
+        ],
+        ..Default::default()
+    };
+    let title = ToolTitle {
+        title: "Renamed".into(),
+        ..Default::default()
+    };
+    let mut call = ToolCall {
+        finished: Some(&finished),
+        ..Default::default()
+    };
+    let generic = Registry::default();
+    let card = generic.present(call, Context::default());
+    assert_eq!(card.title, "Result");
+    assert_eq!(card.body.as_deref(), Some("First\nSecond"));
+    assert!(card.actions.is_empty());
+    call.title = Some(&title);
+    assert_eq!(generic.present(call, Context::default()).title, "Renamed");
+}
+
+#[test]
+fn unicode_text_is_bounded_and_oversized_json_is_skipped() {
+    let payload = "字".repeat(400_000);
+    let reference = ToolUseBlock {
+        input_json: payload.clone(),
+        ..Default::default()
+    };
+    let finished = ToolCallFinished {
+        content: vec![text(&payload)],
+        summary: payload.clone(),
+        structured_result_json: payload,
+        ..Default::default()
+    };
+    let call = ToolCall {
+        reference: Some(&reference),
+        finished: Some(&finished),
+        ..Default::default()
+    };
+    assert!(input_json(call).is_none());
+    assert!(result_json(call).is_none());
+    let body = content(call).unwrap();
+    assert!(body.ends_with('…'));
+    assert_eq!(body.chars().count(), 16_384);
+    assert_eq!(
+        Registry::default()
+            .present(call, Context::default())
+            .title
+            .chars()
+            .count(),
+        256
+    );
+}

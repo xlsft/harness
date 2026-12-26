@@ -1,0 +1,9 @@
+[package]
+name = "harness-workspace"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+harness-session = { path = "../session" }
+harness-wire = { path = "../wire" }
