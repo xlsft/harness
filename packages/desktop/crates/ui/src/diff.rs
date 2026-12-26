@@ -50,6 +50,7 @@ impl DiffMode {
                 .map(|(mode, id, label)| {
                     let select = select.clone();
                     pane::tab(id, label, mode == self, theme)
+                        .debug_selector(move || id.into())
                         .h(px(26.))
                         .on_click(move |_, window, cx| select(mode, window, cx))
                 }),
@@ -420,6 +421,7 @@ impl RenderOnce for Inline {
             .child(
                 self.diff
                     .body("patch-body", mode, theme, cx)
+                    .debug_selector(|| "inline-patch".into())
                     .max_h(px(INLINE_HEIGHT)),
             )
     }
@@ -428,6 +430,50 @@ impl RenderOnce for Inline {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui::test]
+    fn toggling_the_inline_patch_reflows_its_capped_viewport(cx: &mut gpui::TestAppContext) {
+        struct Example(Diff);
+
+        impl Render for Example {
+            fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+                self.0
+                    .clone()
+                    .inline("example", "Edit note.md", Theme::dark())
+            }
+        }
+
+        let patch = format!(
+            "@@ -1,10 +1,10 @@\n{}{}",
+            "-old\n".repeat(10),
+            "+new\n".repeat(10)
+        );
+        let (_, cx) = cx.add_window_view(|_, _| Example(Diff::parse(&patch).unwrap()));
+        cx.simulate_resize(gpui::size(px(790.), px(600.)));
+        cx.run_until_parked();
+        assert_eq!(
+            cx.debug_bounds("inline-patch").unwrap().size.height,
+            px(320.)
+        );
+        for (tab, height) in [("diff-split", 204.), ("diff-unified", 320.)] {
+            let center = cx.debug_bounds(tab).unwrap().center();
+            cx.simulate_mouse_move(center, None, Default::default());
+            cx.simulate_click(center, Default::default());
+            cx.run_until_parked();
+            assert_eq!(
+                cx.debug_bounds("inline-patch").unwrap().size.height,
+                px(height)
+            );
+        }
+        for (key, height) in [("right", 204.), ("home", 320.)] {
+            cx.simulate_keystrokes(key);
+            cx.run_until_parked();
+            assert_eq!(
+                cx.debug_bounds("inline-patch").unwrap().size.height,
+                px(height)
+            );
+        }
+    }
 
     #[test]
     fn numbered_lines_agree_for_file_and_transcript_inputs() {
