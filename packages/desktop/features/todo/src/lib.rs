@@ -3,7 +3,7 @@
 use gpui::{Div, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
 use harness_session::Session;
-use harness_ui::{Theme, column, icon, panel, row, spinner, tooltip};
+use harness_ui::{Theme, column, icon, list_action, pane::ShowActivity, panel, row, spinner};
 use harness_wire::harness::agent::v1::{session_event::Event, todo::Status};
 use harness_workspace::{Action, Placement, ToolPresentation, tool_summary};
 
@@ -83,6 +83,7 @@ pub fn render(event: &Event, session: &Session, theme: Theme) -> Div {
         )
         .children(update.todos.iter().enumerate().map(|(index, todo)| {
             let status = todo.status();
+            let (agents, tasks) = session.todo_work(todo);
             let (marker, color) = match status {
                 Status::Completed => (
                     icon("checkbox-checked", 15., theme.ok).into_any_element(),
@@ -113,11 +114,17 @@ pub fn render(event: &Event, session: &Session, theme: Theme) -> Div {
                                 .child(todo.content.clone()),
                         ),
                 )
-                .when_some(running_label(session.todo_running(todo)), |item, text| {
+                .when_some(running_label(agents + tasks), |item, text| {
+                    let action = ShowActivity {
+                        session_id: session.id().to_owned(),
+                        agents: agents > 0,
+                        tasks: tasks > 0,
+                    };
                     item.child(
-                        div()
-                            .id(("todo-work", index))
-                            .tooltip(tooltip(tt("This feature is not available in this build.")))
+                        list_action(div().id(("todo-work", index)), theme)
+                            .on_click(move |_, window, cx| {
+                                window.dispatch_action(Box::new(action.clone()), cx)
+                            })
                             .ml(px(24.))
                             .text_size(px(11.5))
                             .text_color(theme.muted)
