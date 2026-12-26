@@ -1,0 +1,261 @@
+//! Window-local inbox snapshots with a virtual list across local and remote sessions.
+
+mod actions;
+mod card;
+mod pages;
+#[cfg(test)]
+mod tests;
+mod text;
+
+use std::collections::{HashMap, HashSet};
+
+use gpui::{
+    AnyElement, AnyView, App, Context, ListAlignment, ListScrollEvent, ListState, Window, div,
+    list, prelude::*, px,
+};
+use harness_locales::{format_tt, tt};
+use harness_ui::{Theme, button, icon, icon_button, pane, row, spinner};
+use harness_wire::harness::agent::v1::{InboxGroup, ListInboxRequest, ListInboxResponse};
+
+use super::{PaneContext, resource::Resource};
+use actions::Lock;
+use pages::{GROUPS, Pages};
+
+pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
+    cx.new(|cx: &mut Context<Inbox>| {
+        let list = ListState::new(0, ListAlignment::Top, px(600.));
+        list.set_scroll_handler(cx.listener(|this, event: &ListScrollEvent, _, cx| {
+            if event.visible_range.end.saturating_add(5) >= this.pages.len(this.filter)
+                && this.read.error().is_none()
+            {
+                this.load_more(cx);
+            }
+        }));
+        let mut inbox = Inbox {
+            ctx,
+            list,
+            pages: Pages::default(),
+            read: Resource::default(),
+            writes: HashMap::new(),
+            filter: None,
+            expanded: HashSet::new(),
+        };
+        inbox.refresh(cx);
+        inbox
+    })
+    .into()
+}
+
+struct Inbox {
+    ctx: PaneContext,
+    list: ListState,
+    pages: Pages,
+    read: Resource<Vec<(InboxGroup, ListInboxResponse)>>,
+    writes: HashMap<Lock, Resource<bool>>,
+    filter: Option<InboxGroup>,
+    expanded: HashSet<String>,
+}
+
+impl Inbox {
+    fn refresh(&mut self, cx: &mut Context<Self>) {
+        self.read_pages(None, cx);
+    }
+
+    fn retry(&mut self, cx: &mut Context<Self>) {
+        self.writes.retain(|_, write| write.loading());
+        self.refresh(cx);
+    }
+
+    fn load_more(&mut self, cx: &mut Context<Self>) {
+        if !self.read.loading()
+            && let Some(next) = self.pages.next(self.filter)
+        {
+            self.read_pages(Some(next), cx);
+        }
+    }
+
+    fn read_pages(&mut self, next: Option<ListInboxRequest>, cx: &mut Context<Self>) {
+        let service = self.ctx.service.clone();
+        let reset = next.is_none();
+        self.read.load_then(
+            cx,
+            |this| &mut this.read,
+            async move {
+                if let Some(request) = next {
+                    return Ok(vec![(request.group(), service.list_inbox(request).await?)]);
+                }
+                let mut pages = Vec::with_capacity(GROUPS.len());
+                for group in GROUPS {
+                    let request = ListInboxRequest {
+                        group: group as i32,
+                        ..Default::default()
+                    };
+                    pages.push((group, service.list_inbox(request).await?));
+                }
+                Ok(pages)
+            },
+            move |this, cx| {
+                if reset {
+                    this.pages = Pages::default();
+                    this.writes
+                        .retain(|_, write| write.loading() || write.error().is_some());
+                }
+                for (group, page) in this.read.take().unwrap_or_default() {
+                    this.pages.add(group, page);
+                }
+                let count = this.pages.len(this.filter);
+                if reset {
+                    this.list.reset(count);
+                } else {
+                    let anchor = this.list.logical_scroll_top();
+                    this.list.splice(0..this.list.item_count(), count);
+                    this.list.scroll_to(anchor);
+                }
+                if count == 0 {
+                    this.load_more(cx);
+                }
+            },
+        );
+    }
+
+    fn render_row(&self, index: usize, theme: Theme, cx: &mut Context<Self>) -> AnyElement {
+        let Some((group, item)) = self.pages.row(self.filter, index) else {
+            return div().into_any_element();
+        };
+        if let Some(item) = item {
+            return self.card(item, theme, cx).into_any_element();
+        }
+        let (total, unread) = self.pages.count(group);
+        let (glyph, tint) = match group {
+            InboxGroup::Failed => ("alert", theme.bad),
+            InboxGroup::Finished => ("check", theme.ok),
+            InboxGroup::Running => ("play", theme.accent),
+            _ => ("clock", theme.accent),
+        };
+        row()
+            .gap(px(8.))
+            .pb(px(8.))
+            .pt(px(if index == 0 { 0. } else { 16. }))
+            .child(icon(glyph, 14., tint))
+            .child(
+                div()
+                    .text_size(px(14.))
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .text_color(theme.strong)
+                    .child(text::group_title(group)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .text_color(theme.muted)
+                    .child(total.to_string()),
+            )
+            .when(unread > 0, |view| {
+                view.child(
+                    div()
+                        .text_color(theme.accent)
+                        .child(format_tt("{0} new", &[&unread])),
+                )
+            })
+            .into_any_element()
+    }
+}
+
+impl Render for Inbox {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::from_appearance(window.appearance());
+        let tabs = row()
+            .id("inbox-tabs")
+            .h_full()
+            .flex_1()
+            .min_w_0()
+            .overflow_x_scroll()
+            .children(
+                std::iter::once(None)
+                    .chain(GROUPS.map(Some))
+                    .enumerate()
+                    .map(|(index, filter)| {
+                        let label = filter.map_or_else(
+                            || tt("All").to_owned(),
+                            |group| {
+                                format!(
+                                    "{} {}",
+                                    text::group_title(group),
+                                    self.pages.count(group).0
+                                )
+                            },
+                        );
+                        pane::tab(("inbox-tab", index), label, filter == self.filter, theme)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.filter = filter;
+                                this.list.reset(this.pages.len(filter));
+                                if this.list.item_count() == 0 {
+                                    this.load_more(cx);
+                                }
+                                cx.notify();
+                            }))
+                    }),
+            );
+        let toolbar = pane::toolbar(theme)
+            .child(tabs)
+            .when(self.read.loading(), |bar| {
+                bar.child(spinner("refreshing-inbox", 14., theme.muted))
+            })
+            .child(
+                icon_button("refresh-inbox", "refresh", tt("Refresh"), theme)
+                    .disabled(self.read.loading())
+                    .on_click(cx.listener(|this, _, _, cx| this.retry(cx))),
+            );
+        let mut frame = pane::frame(theme).child(toolbar);
+        if let Some(error) = self
+            .read
+            .error()
+            .or_else(|| self.writes.values().find_map(Resource::error))
+        {
+            frame = frame.child(
+                pane::retry(
+                    error.to_owned(),
+                    theme,
+                    cx.listener(|this, _, _, cx| this.retry(cx)),
+                )
+                .flex_none(),
+            );
+        }
+        if self.pages.len(self.filter) == 0 {
+            if self.read.loading() {
+                return frame.child(pane::loading(theme));
+            }
+            if self.read.error().is_some() {
+                return frame;
+            }
+            let empty = if self.filter.is_some() {
+                tt("No sessions in this group.")
+            } else {
+                tt("Your inbox is empty.")
+            };
+            return frame.child(pane::empty(
+                "",
+                empty,
+                tt("Review questions, permissions and plans from all your machines here."),
+                theme,
+            ));
+        }
+        frame
+            .child(
+                list(
+                    self.list.clone(),
+                    cx.processor(move |this, index, _, cx| this.render_row(index, theme, cx)),
+                )
+                .flex_1()
+                .min_h_0()
+                .p(px(12.)),
+            )
+            .when(self.pages.next(self.filter).is_some(), |frame| {
+                frame.child(
+                    button("inbox-more", tt("Load more"), theme)
+                        .disabled(self.read.loading())
+                        .on_click(cx.listener(|this, _, _, cx| this.load_more(cx))),
+                )
+            })
+    }
+}
