@@ -135,3 +135,13 @@ fn info() -> SessionInfo {
         ..Default::default()
     }
 }
+
+pub fn click(cx: &mut VisualTestContext, selector: &'static str) {
+    let target = cx
+        .debug_bounds(selector)
+        .unwrap_or_else(|| panic!("missing control {selector}"))
+        .center();
+    cx.simulate_mouse_move(target, None, Default::default());
+    cx.simulate_click(target, Default::default());
+    cx.run_until_parked();
+}

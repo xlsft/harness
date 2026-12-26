@@ -1,7 +1,7 @@
 #[path = "test/fixtures/profile.rs"]
 mod profile;
 #[path = "test/fixtures/replay.rs"]
-mod replay;
+pub mod replay;
 
 use gpui::TestAppContext;
 use harness_links::DeepLink;
