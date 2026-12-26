@@ -38,8 +38,10 @@ impl EntityInputHandler for TextInput {
     }
 
     fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        self.buffer.unmark();
-        cx.notify();
+        if self.composing() {
+            self.buffer.unmark();
+            self.changed(cx);
+        }
     }
 
     fn replace_text_in_range(
@@ -63,6 +65,15 @@ impl EntityInputHandler for TextInput {
         cx: &mut Context<Self>,
     ) {
         let target = range.map(|r| bytes(self.value(), r));
+        // The platform indexes the incoming UTF-16, before CRLF pairs collapse.
+        let selection = selection.map(|selection| {
+            if !text.contains("\r\n") {
+                return selection;
+            }
+            let span = bytes(text, selection);
+            let units = |end| self.normalize(&text[..end]).encode_utf16().count();
+            units(span.start)..units(span.end)
+        });
         self.buffer
             .compose(target, &self.normalize(text), selection);
         self.changed(cx);

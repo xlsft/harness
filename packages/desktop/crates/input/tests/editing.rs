@@ -281,3 +281,35 @@ fn dragging_past_the_field_selects_to_the_edge_and_stops_on_release(cx: &mut Tes
     cx.simulate_mouse_move(start, MouseButton::Left, Modifiers::none());
     assert_eq!(cx.update(|_, cx| input.read(cx).selection()), 0..3);
 }
+
+#[gpui::test]
+fn ime_selection_accounts_for_normalized_crlf_and_commit_notifies_once(cx: &mut TestAppContext) {
+    use gpui::EntityInputHandler;
+    let (input, cx) = editor(cx);
+    let changes = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let sink = changes.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&input, move |field, _: &harness_input::Changed, cx| {
+            sink.borrow_mut().push(field.read(cx).composing());
+        })
+        .detach();
+    });
+    input.update_in(cx, |field, window, cx| {
+        field.replace_and_mark_text_in_range(None, "a\r\n🌍z", Some(3..5), window, cx);
+        assert_eq!(field.value(), "a\n🌍z");
+        assert_eq!(&field.value()[field.selection()], "🌍");
+        assert_eq!(
+            field.selected_text_range(false, window, cx).unwrap().range,
+            2..4
+        );
+    });
+    cx.simulate_keystrokes("backspace");
+    assert_eq!(value(&input, cx), "a\n🌍z");
+    input.update_in(cx, |field, window, cx| {
+        field.unmark_text(window, cx);
+        field.unmark_text(window, cx);
+    });
+    assert_eq!(changes.borrow().as_slice(), [true, false]);
+    cx.dispatch_action(Edit::Undo);
+    assert_eq!(value(&input, cx), "");
+}
