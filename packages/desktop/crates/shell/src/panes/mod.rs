@@ -8,6 +8,7 @@ mod context;
 mod diagnostics;
 mod extensions;
 mod file_actions;
+pub(crate) use file_actions::save_download;
 mod files;
 mod hooks;
 mod inbox;

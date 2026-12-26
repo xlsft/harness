@@ -2,6 +2,7 @@
 
 mod account;
 mod actions;
+mod export;
 mod fork;
 mod group;
 mod groups;
@@ -32,6 +33,7 @@ pub(super) fn basename(path: &str) -> &str {
 #[derive(Default)]
 pub(super) struct Sidebar {
     grouping: Grouping,
+    export: export::Export,
     pins: HashSet<String>,
     pub(super) projects: projects::Projects,
     closed: HashSet<String>,
@@ -43,6 +45,13 @@ pub(super) struct Sidebar {
 }
 
 impl Sidebar {
+    pub(super) fn disconnect(&mut self) {
+        self.close_overlays();
+        self.projects = Default::default();
+        self.export = Default::default();
+        self.archive_preview = None;
+    }
+
     pub(super) fn close_overlays(&mut self) {
         self.context_menu = None;
         self.rename = None;

@@ -252,3 +252,24 @@ pub fn click(cx: &mut VisualTestContext, selector: &'static str) {
     cx.simulate_click(target, Default::default());
     cx.run_until_parked();
 }
+
+pub fn transcript_export(
+    format: harness_wire::harness::agent::v1::ExportFormat,
+) -> harness_wire::harness::agent::v1::ExportSessionResponse {
+    use harness_wire::harness::agent::v1::{ExportFormat, ExportSessionResponse};
+
+    let (name, media_type, bytes) = match format {
+        ExportFormat::Markdown => ("chat.md", "text/markdown", "# Chat\n"),
+        ExportFormat::Jsonl => (
+            "chat.jsonl",
+            "application/x-ndjson",
+            "{\"role\":\"user\",\"content\":\"Hi\"}\n",
+        ),
+        ExportFormat::Unspecified => panic!("an export format is required"),
+    };
+    ExportSessionResponse {
+        name: name.into(),
+        media_type: media_type.into(),
+        content: bytes.into(),
+    }
+}

@@ -182,7 +182,7 @@ impl Shell {
             }
             let _ = view.update(cx, |this, cx| {
                 this.reset_preferences(cx);
-                this.sidebar.projects = Default::default();
+                this.sidebar.disconnect();
                 this.dictation.cancel();
                 this.stop_speech(cx);
                 this.screen = Screen::Offline(tt("connection.error.closed").into());
@@ -344,7 +344,7 @@ impl Shell {
         ) {
             self.select(None, window, cx);
             self.reset_preferences(cx);
-            self.sidebar.projects = Default::default();
+            self.sidebar.disconnect();
             self.slash = Default::default();
             self.profile = None;
             self.controls.disconnect(window, cx);

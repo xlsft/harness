@@ -70,6 +70,40 @@ fn history_action_delete_requires_confirmation_before_dispatch(cx: &mut TestAppC
 }
 
 #[gpui::test]
+fn history_export_saves_generated_bytes_and_accepts_dialog_cancellation(cx: &mut TestAppContext) {
+    use harness_wire::harness::agent::v1::ExportFormat;
+
+    let (app, cx) = sidebar(cx);
+    for (selector, format) in [
+        ("session-export-markdown", ExportFormat::Markdown),
+        ("session-export-jsonl", ExportFormat::Jsonl),
+    ] {
+        choose(cx, selector);
+        let Ok(Command::Query(Query::ExportSession(call))) = app.commands.try_recv() else {
+            panic!("expected a transcript export")
+        };
+        assert_eq!(call.request.session_id, "chat");
+        assert_eq!(call.request.format(), format);
+        let response = replay::transcript_export(format);
+        let expected = response.content.clone();
+        call.reply.try_send(Ok(response)).unwrap();
+        cx.run_until_parked();
+        assert!(cx.did_prompt_for_new_path());
+        let destination = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let save = format == ExportFormat::Jsonl;
+        cx.simulate_new_path_selection(|_| save.then(|| destination.clone()));
+        cx.run_until_parked();
+        if save {
+            assert_eq!(std::fs::read(&destination).unwrap(), expected);
+            std::fs::remove_file(&destination).unwrap();
+        } else {
+            assert!(!destination.exists());
+        }
+        assert!(app.commands.is_empty());
+    }
+}
+
+#[gpui::test]
 fn history_action_fork_creates_a_session_without_sending_a_prompt(cx: &mut TestAppContext) {
     let (app, cx) = sidebar(cx);
     choose(cx, "session-fork");

@@ -358,6 +358,7 @@ impl Render for Shell {
                 },
             ))
             .on_key_down(cx.listener(Self::key_down))
+            .children(self.export_status(cx))
             .when_some(
                 self.error
                     .as_ref()

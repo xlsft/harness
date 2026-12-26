@@ -1,6 +1,7 @@
 //! Session file commands shared by browser and change rows.
 mod download;
 pub(super) use download::download;
+pub(crate) use download::save_download;
 use std::path::{Component, Path};
 
 use gpui::{App, ClipboardItem};

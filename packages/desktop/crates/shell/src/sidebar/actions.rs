@@ -181,6 +181,7 @@ impl Shell {
                     })),
             )
         };
+        let actions = self.export_actions(actions, &id, cx);
         let delete = id.clone();
         actions
             .separator()
