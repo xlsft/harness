@@ -222,6 +222,8 @@ macro_rules! feature_queries {
                 list_plugin_ui LIST_PLUGIN_UI ListPluginUi ListPluginUiRequest ListPluginUiResponse;
             }
             agent::library_service {
+                save_auto_memory_file SAVE_AUTO_MEMORY_FILE SaveAutoMemoryFile SaveAutoMemoryFileRequest SaveAutoMemoryFileResponse;
+                delete_auto_memory_file DELETE_AUTO_MEMORY_FILE DeleteAutoMemoryFile DeleteAutoMemoryFileRequest DeleteAutoMemoryFileResponse;
                 list_auto_memory LIST_AUTO_MEMORY ListAutoMemory ListAutoMemoryRequest ListAutoMemoryResponse;
                 search_transcripts SEARCH_TRANSCRIPTS SearchTranscripts SearchTranscriptsRequest SearchTranscriptsResponse;
                 create_artifact_ticket CREATE_ARTIFACT_TICKET CreateArtifactTicket CreateArtifactTicketRequest CreateArtifactTicketResponse;
