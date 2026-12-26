@@ -94,6 +94,31 @@ class ArchitectureTests(unittest.TestCase):
             "features/search": "",
         }), ["app/Cargo.toml must declare harness-search as optional"])
 
+    def test_panes_and_features_use_the_service_without_importing_transport(self):
+        self.assertEqual(self.check({
+            "crates/locales": "",
+            "crates/transport": "",
+            "crates/actions": """
+                [dependencies]
+                harness-locales = { path = "../locales" }
+                harness-transport = { path = "../transport" }
+            """,
+            "crates/shell": """
+                [dependencies]
+                harness-actions = { path = "../actions" }
+                harness-transport = { path = "../transport" }
+            """,
+            "features/tasks": """
+                [dependencies]
+                harness-actions = { path = "../../crates/actions" }
+                harness-transport = { path = "../../crates/transport" }
+            """,
+        }), [
+            "crates/actions/Cargo.toml cannot depend on harness-transport",
+            "crates/shell/Cargo.toml cannot depend on harness-transport",
+            "features/tasks/Cargo.toml cannot depend on harness-transport",
+        ])
+
     def test_shell_consumes_validated_links_without_owning_the_platform(self):
         self.assertEqual(self.check({
             "crates/links": "",
