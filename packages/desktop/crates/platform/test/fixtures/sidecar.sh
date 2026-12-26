@@ -6,7 +6,9 @@ test "$HARNESS_EXIT_WITH_PARENT" = 1
 test "$HARNESS_EXIT_WITH_STDIN" = 1
 test "$HARNESS_KEYRING" = 0
 test "$HARNESS_NO_SYNC" = 1
-test -z "${HARNESS_DEVICE_TOKEN:-}"
+test -z "${HARNESS_ACCESS_TOKEN+x}"
+test -z "${HARNESS_DEVICE_TOKEN+x}"
+test -z "${HARNESS_SERVER_URL+x}"
 case "$HARNESS_HOME" in
   silent) read -r _ || exit 0 ;;
   fail) echo "failed $HARNESS_AGENT_TOKEN" >&2; exit 3 ;;

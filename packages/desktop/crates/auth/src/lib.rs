@@ -99,6 +99,9 @@ impl Auth {
         let mut cmd = Command::new(&self.sidecar);
         cmd.arg(action)
             .env("HARNESS_DESKTOP_VERSION", &self.version)
+            .env_remove("HARNESS_ACCESS_TOKEN")
+            .env_remove("HARNESS_DEVICE_TOKEN")
+            .env_remove("HARNESS_SERVER_URL")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -106,9 +109,7 @@ impl Auth {
         if let Some(home) = &self.home {
             cmd.env("HARNESS_HOME", home)
                 .env("HARNESS_KEYRING", "0")
-                .env("HARNESS_NO_SYNC", "1")
-                .env_remove("HARNESS_DEVICE_TOKEN")
-                .env_remove("HARNESS_SERVER");
+                .env("HARNESS_NO_SYNC", "1");
         }
         cmd
     }

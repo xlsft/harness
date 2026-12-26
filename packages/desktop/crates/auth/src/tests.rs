@@ -1,6 +1,24 @@
 use super::*;
 
 #[test]
+fn normal_profile_ignores_shell_credentials() {
+    let command = Auth::new("harness-client", "1.1.0").command("whoami");
+    for key in [
+        "HARNESS_ACCESS_TOKEN",
+        "HARNESS_DEVICE_TOKEN",
+        "HARNESS_SERVER_URL",
+    ] {
+        assert!(
+            command
+                .as_std()
+                .get_envs()
+                .any(|(name, value)| name == key && value.is_none()),
+            "{key}"
+        );
+    }
+}
+
+#[test]
 fn theme_is_only_sent_to_the_selected_device_page() {
     let base = web_url("https://server.test").unwrap();
     for uri in [

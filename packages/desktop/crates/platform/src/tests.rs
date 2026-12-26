@@ -1,6 +1,23 @@
 use super::*;
 
 #[test]
+fn serve_uses_the_signed_in_account_even_when_launched_from_a_shell() {
+    let command = Supervisor::new("harness-client").command("test-token");
+    for key in [
+        "HARNESS_ACCESS_TOKEN",
+        "HARNESS_DEVICE_TOKEN",
+        "HARNESS_SERVER_URL",
+    ] {
+        assert!(
+            command
+                .get_envs()
+                .any(|(name, value)| name == key && value.is_none()),
+            "{key}"
+        );
+    }
+}
+
+#[test]
 fn accepts_only_the_selected_loopback_listener() {
     for url in [
         "http://localhost:4444",

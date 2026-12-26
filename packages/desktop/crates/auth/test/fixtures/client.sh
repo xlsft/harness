@@ -2,7 +2,9 @@
 set -eu
 [ "$HARNESS_DESKTOP_VERSION" = "1.1.0" ]
 [ "$HARNESS_KEYRING" = 0 ] && [ "$HARNESS_NO_SYNC" = 1 ] || exit 1
-[ -z "${HARNESS_DEVICE_TOKEN-}" ] && [ -z "${HARNESS_SERVER-}" ] || exit 1
+test -z "${HARNESS_ACCESS_TOKEN+x}"
+test -z "${HARNESS_DEVICE_TOKEN+x}"
+test -z "${HARNESS_SERVER_URL+x}"
 cd "$HARNESS_HOME"
 
 case "$*" in

@@ -75,17 +75,18 @@ impl Supervisor {
         Ok(&self.running.as_ref().expect("sidecar started").endpoint)
     }
 
-    fn start(&self, timeout: Duration) -> io::Result<Running> {
-        let mut bytes = [0u8; 32];
-        getrandom::fill(&mut bytes).map_err(io::Error::other)?;
-        let token: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    fn command(&self, token: &str) -> Command {
         let mut command = Command::new(&self.binary);
         command
             .args(["serve", "--listen", "127.0.0.1:0"])
+            // bootstrap.Tokens prioritizes environment credentials over the account checked by whoami.
+            .env_remove("HARNESS_ACCESS_TOKEN")
+            .env_remove("HARNESS_DEVICE_TOKEN")
+            .env_remove("HARNESS_SERVER_URL")
             .env("HARNESS_EXIT_WITH_PARENT", "1")
             .env("HARNESS_EXIT_WITH_STDIN", "1")
             .env("HARNESS_AGENT_CORS_ORIGINS", "harness://localhost")
-            .env("HARNESS_AGENT_TOKEN", &token)
+            .env("HARNESS_AGENT_TOKEN", token)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
@@ -93,10 +94,16 @@ impl Supervisor {
             command
                 .env("HARNESS_HOME", home)
                 .env("HARNESS_KEYRING", "0")
-                .env("HARNESS_NO_SYNC", "1")
-                .env_remove("HARNESS_DEVICE_TOKEN");
+                .env("HARNESS_NO_SYNC", "1");
         }
-        let mut child = command.spawn()?;
+        command
+    }
+
+    fn start(&self, timeout: Duration) -> io::Result<Running> {
+        let mut bytes = [0u8; 32];
+        getrandom::fill(&mut bytes).map_err(io::Error::other)?;
+        let token: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+        let mut child = self.command(&token).spawn()?;
         match wait_for_listener(&mut child, timeout) {
             Ok(url) => Ok(Running {
                 child,
