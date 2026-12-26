@@ -142,6 +142,7 @@ impl Shell {
                         this.rename(&rename, location, window, cx)
                     })),
             );
+        let actions = self.fork_action(actions, info, cx);
         let actions = if info.parent_session_id.is_empty() {
             actions
         } else {

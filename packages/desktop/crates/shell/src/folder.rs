@@ -133,6 +133,15 @@ impl Shell {
         if !self.editing_folder() {
             return;
         }
+        self.with_directory(cx, |this, path, cx| this.choose_folder(path, cx));
+    }
+
+    /// Deliver a local directory only while this selection and connection are current.
+    pub(super) fn with_directory(
+        &mut self,
+        cx: &mut Context<Self>,
+        accept: impl FnOnce(&mut Self, String, &mut Context<Self>) + 'static,
+    ) {
         let Some(picker) = self.folder.begin() else {
             return;
         };
@@ -145,12 +154,12 @@ impl Shell {
                     return;
                 }
                 cx.notify();
-                if !this.editing_folder() {
+                if this.busy() || !matches!(this.screen, Screen::Sessions) {
                     return;
                 }
                 match result {
                     Ok(None) => {}
-                    Ok(Some(path)) => this.choose_folder(path, cx),
+                    Ok(Some(path)) => accept(this, path, cx),
                     Err(error) => this.error = Some(error),
                 }
             });
