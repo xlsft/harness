@@ -1,8 +1,8 @@
 use gpui::{Context, Div, Rgba, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Theme, column, icon, icon_button, mono, panel, row};
+use harness_ui::{Diff, Theme, column, icon, icon_button, mono, panel, row};
 use harness_wire::harness::agent::v1::SubagentState;
-use harness_workspace::{Command, ToolCall};
+use harness_workspace::{Command, Icon, ToolCall};
 
 use crate::{Invoke, Transcript, content::warning, timeline::Row};
 use harness_session::Session;
@@ -47,6 +47,14 @@ fn status(call: ToolCall<'_>, theme: Theme) -> (&'static str, Rgba) {
     }
 }
 
+fn patch(call: ToolCall<'_>, icon: Icon, body: Option<&str>) -> Option<Diff> {
+    let result = call.finished?;
+    if icon != Icon::Diff || result.is_error || result.interrupted || result.background.is_some() {
+        return None;
+    }
+    Diff::parse(body?)
+}
+
 impl Transcript {
     pub(super) fn card(
         &self,
@@ -58,6 +66,19 @@ impl Transcript {
         cx: &mut Context<Self>,
     ) -> Div {
         let card = self.registry.present(call, self.capabilities);
+        let mut images = crate::preview::images(call).peekable();
+        let has_images = images.peek().is_some();
+        let mut diff = patch(call, card.icon, card.body.as_deref());
+        if !self.timeline.parallel.contains_key(id)
+            && card.warning.is_none()
+            && card.actions.is_empty()
+            && !has_images
+            && let Some(patch) = diff.take()
+        {
+            return div()
+                .min_w_0()
+                .child(patch.inline(("diff", index), card.title, theme));
+        }
         let (label, color) = status(call, theme);
         let glyph = card.icon.name();
         let mut header = row()
@@ -74,12 +95,15 @@ impl Transcript {
                     .flex_1()
                     .min_w_0()
                     .gap(px(2.))
-                    .child(card.title)
+                    .child(card.title.clone())
                     .when_some(card.warning, |title, text| {
                         title.child(warning(text, theme))
                     }),
             )
-            .child(div().text_size(px(11.)).text_color(color).child(label));
+            .child(match &diff {
+                Some(patch) => patch.stats(theme),
+                None => div().text_size(px(11.)).text_color(color).child(label),
+            });
         let Some(session) = self.session.as_ref() else {
             return panel(theme).child(header);
         };
@@ -90,8 +114,6 @@ impl Transcript {
             id: id.to_owned(),
         };
         let open = self.expanded.contains(id);
-        let mut images = crate::preview::images(call).peekable();
-        let has_images = images.peek().is_some();
         if card.body.is_some() || has_images {
             let target = target.clone();
             let label = if open {
@@ -141,7 +163,13 @@ impl Transcript {
             );
         }
         let mut view = panel(theme).child(header);
-        if open && let Some(body) = card.body {
+        if open && let Some(patch) = diff {
+            view = view.child(div().p(px(8.)).child(patch.inline(
+                ("diff", index),
+                card.title,
+                theme,
+            )));
+        } else if open && let Some(body) = card.body {
             view = view.child(
                 div()
                     .bg(theme.ground)
@@ -196,6 +224,25 @@ impl Transcript {
 mod tests {
     use super::*;
     use harness_workspace::Registry;
+
+    #[test]
+    fn only_successful_declared_diffs_replace_text_output() {
+        let body = Some("@@ -1 +1 @@\n-old\n+new\n");
+        let mut result = harness_wire::harness::agent::v1::ToolCallFinished::default();
+        let call = ToolCall {
+            finished: Some(&result),
+            ..Default::default()
+        };
+        assert!(patch(call, Icon::Diff, body).is_some());
+        assert!(patch(call, Icon::Tool, body).is_none());
+        assert!(patch(call, Icon::Diff, Some("@@ -1 +1 @@\n-old\n…")).is_none());
+        result.is_error = true;
+        let failed = ToolCall {
+            finished: Some(&result),
+            ..Default::default()
+        };
+        assert!(patch(failed, Icon::Diff, body).is_none());
+    }
 
     #[test]
     fn a_finished_invocation_can_still_have_a_running_agent() {
