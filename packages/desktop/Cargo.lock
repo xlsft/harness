@@ -2585,6 +2585,7 @@ name = "harness-input"
 version = "0.1.0"
 dependencies = [
  "gpui",
+ "harness-locales",
  "harness-ui",
  "unicode-segmentation",
 ]

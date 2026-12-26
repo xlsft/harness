@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 gpui.workspace = true
+harness-locales = { path = "../locales" }
 harness-ui = { path = "../ui" }
 unicode-segmentation = "1"
 

@@ -1,5 +1,6 @@
 //! Editable, focusable text for native forms.
 mod buffer;
+mod confirmation;
 mod history;
 mod ime;
 mod keys;
@@ -15,6 +16,7 @@ use gpui::{
 };
 use harness_ui::{MONO, Theme};
 
+pub use confirmation::Confirmation;
 pub use keys::{Direction, Edit, Key, init};
 
 const MASK: &str = "•";
