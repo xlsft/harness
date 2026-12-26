@@ -1,5 +1,8 @@
 //! Local simulator selection, lifecycle and screen controls.
 mod input;
+#[cfg(test)]
+#[path = "simulator/test/fixtures/lifecycle.rs"]
+mod lifecycle;
 mod live;
 mod screen;
 
