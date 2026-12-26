@@ -118,6 +118,12 @@ impl PaneContext {
         });
     }
 
+    fn close_pane(&self, pane: Pane, source: gpui::EntityId, cx: &mut App) {
+        let _ = self
+            .shell
+            .update(cx, |shell, cx| shell.close_pane_source(pane, source, cx));
+    }
+
     fn active_host(&self, cx: &App) -> Option<String> {
         self.shell.upgrade()?.read(cx).active_host.clone()
     }
