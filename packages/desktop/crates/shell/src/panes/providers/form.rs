@@ -40,18 +40,6 @@ pub(super) enum Form {
     },
 }
 
-fn valid_endpoint(url: &str) -> bool {
-    let Some((scheme, address)) = url.trim().split_once("://") else {
-        return false;
-    };
-    matches!(scheme, "http" | "https")
-        && !address.chars().any(char::is_whitespace)
-        && address
-            .split(['/', '?', '#'])
-            .next()
-            .is_some_and(|host| !host.is_empty() && !host.contains('@'))
-}
-
 fn personal_provider(
     data: &llm::ListPresetsResponse,
     protocol: &str,
@@ -174,7 +162,7 @@ impl Providers {
                 key,
                 protocol,
                 ..
-            }) if valid_endpoint(url.read(cx).value()) => {
+            }) if harness_links::browser_address(url.read(cx).value().trim()) => {
                 if self.tab == Tab::Api {
                     let Some(request) = self.presets.data().and_then(|data| {
                         personal_provider(
@@ -320,7 +308,7 @@ impl Providers {
                         .child(pane::field(tt("Base URL"), url.clone(), theme))
                         .child(pane::field(tt("API key"), key.clone(), theme)),
                     if local { tt("Add") } else { tt("Add provider") },
-                    valid_endpoint(url.read(cx).value()),
+                    harness_links::browser_address(url.read(cx).value().trim()),
                 )
             }
             Form::Confirm {
@@ -391,25 +379,5 @@ mod tests {
         assert_eq!(request.display_name, "My endpoint");
         assert_eq!(request.base_url, "https://example.org/v1");
         assert!(!request.allow_private_network);
-    }
-
-    #[test]
-    fn local_endpoint_requires_an_http_host_without_embedded_credentials() {
-        for value in [
-            "http://localhost:8000/v1",
-            " https://example.org/v1 ",
-            "http://[::1]:11434",
-        ] {
-            assert!(valid_endpoint(value));
-        }
-        for value in [
-            "file:///tmp/model",
-            "https://",
-            "https:///v1",
-            "http://a b",
-            "https://foo@example.org",
-        ] {
-            assert!(!valid_endpoint(value));
-        }
     }
 }
