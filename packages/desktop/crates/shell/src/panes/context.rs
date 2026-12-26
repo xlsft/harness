@@ -54,9 +54,10 @@ fn access(info: &SessionInfo, idle: bool) -> Access {
     if info.remote {
         return Access::Remote;
     }
-    if info
-        .unsupported_features()
-        .any(|feature| feature == SessionFeature::Compaction)
+    if info.archived
+        || info
+            .unsupported_features()
+            .any(|feature| feature == SessionFeature::Compaction)
     {
         return Access::ReadOnly;
     }
@@ -74,6 +75,10 @@ struct Cursor {
 }
 
 impl Cursor {
+    fn current(&self, session: &Session) -> bool {
+        self.log == session.log_id() && self.seen == session.events().len()
+    }
+
     // The host notifies this view on session updates. Inspect only new events on each delta.
     fn advance(&mut self, session: &Session) -> bool {
         let events = session.events();
@@ -146,7 +151,15 @@ impl Usage {
     }
 
     fn compact(&mut self, cx: &mut Context<Self>) {
-        if !std::mem::take(&mut self.confirming) || !self.eligible() {
+        if !std::mem::take(&mut self.confirming)
+            || !self.eligible()
+            || !self
+                .ctx
+                .session
+                .as_ref()
+                .and_then(|session| session.read().ok())
+                .is_some_and(|session| self.cursor.current(&session))
+        {
             cx.notify();
             return;
         }
@@ -255,10 +268,11 @@ impl Render for Usage {
             .session
             .as_ref()
             .and_then(|session| session.read().ok())
-            && self.cursor.advance(&session)
-            && !self.compact.loading()
         {
-            cx.defer_in(window, |this, _, cx| this.load(cx));
+            self.confirming &= self.cursor.current(&session);
+            if self.cursor.advance(&session) && !self.compact.loading() {
+                cx.defer_in(window, |this, _, cx| this.load(cx));
+            }
         }
         self.confirming &= self.eligible();
         let frame = frame.child(

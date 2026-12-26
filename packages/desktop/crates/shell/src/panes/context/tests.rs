@@ -47,6 +47,9 @@ fn compact_requires_a_supported_idle_local_session() {
     info.remote_controllable = true;
     assert!(matches!(access(&info, true), Access::Remote));
     info.remote = false;
+    info.archived = true;
+    assert!(matches!(access(&info, true), Access::ReadOnly));
+    info.archived = false;
     info.unsupported_features
         .push(SessionFeature::Compaction as i32);
     assert!(matches!(access(&info, true), Access::ReadOnly));
@@ -73,4 +76,22 @@ fn new_compactions_trigger_one_refresh_even_while_idle() {
     assert!(cursor.advance(&session));
     assert!(!cursor.advance(&session));
     assert!(cursor.advance(&Session::new("s")));
+}
+
+#[test]
+fn confirmation_expires_when_the_log_changes_even_at_the_same_length() {
+    let mut session = Session::new("s");
+    let mut cursor = Cursor::default();
+    session.apply(SubscribeResponse {
+        log_id: "first".into(),
+        ..Default::default()
+    });
+    cursor.advance(&session);
+    assert!(cursor.current(&session));
+    session.apply(SubscribeResponse {
+        log_id: "second".into(),
+        ..Default::default()
+    });
+    assert!(!cursor.current(&session));
+    assert!(cursor.advance(&session));
 }
