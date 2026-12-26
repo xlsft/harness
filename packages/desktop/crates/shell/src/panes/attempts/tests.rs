@@ -75,3 +75,6 @@ fn test_policy_and_deadlines_override_exit_code() {
     check.exit_code = 2;
     assert_eq!(status::check(&check, theme).1, theme.bad);
 }
+
+#[path = "test/fixtures/watch.rs"]
+mod watch;
