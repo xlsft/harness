@@ -1,3 +1,7 @@
+mod service;
+
+pub use service::{Call, Query, Service};
+
 use harness_session::{Catalog, Session};
 use harness_wire::harness::agent::v1::{
     AnswerQuestionRequest, CreateSessionRequest, InitializeResponse, RecentFolder,
@@ -9,6 +13,8 @@ use std::sync::{Arc, RwLock};
 
 /// User intents handled by the app's connected service.
 pub enum Command {
+    /// Run a feature operation without blocking command dispatch.
+    Query(Query),
     Login(String),
     CancelLogin,
     Logout,

@@ -1,0 +1,174 @@
+use super::Connection;
+use crate::describe;
+use harness_actions::{Call, Query};
+use harness_locales::tt;
+use harness_transport::Client;
+use harness_wire::{
+    harness::{agent, library, llm},
+    prost::Message,
+};
+use std::time::Instant;
+use tokio::task::JoinSet;
+
+// Bound in-flight sidecar requests even if consumers continually replenish the command queue.
+const QUERY_LIMIT: usize = 32;
+
+macro_rules! define_dispatch {
+    ($($package:ident::$service:ident { $($method:ident $path:ident $variant:ident $request:ident $response:ident;)* })*) => {
+        impl Connection {
+            pub(super) fn dispatch(&self, query: Query, connected: Instant, queries: &mut JoinSet<()>) {
+                let allowed = queries.len() < QUERY_LIMIT && self.permits(&query);
+                match query {
+                    $($(
+                        Query::$variant(call) => {
+                            if call.submitted < connected || !allowed {
+                                let _ = call.reply.try_send(Err(tt("This action is no longer available").into()));
+                                return;
+                            }
+                            queries.spawn(execute(self.client.clone(), $package::v1::$service::$path, *call));
+                        }
+                    )*)*
+                }
+            }
+        }
+    };
+}
+
+harness_actions::feature_queries!(define_dispatch);
+
+impl Connection {
+    fn permits(&self, query: &Query) -> bool {
+        let selected = |id: &str| {
+            self.active.as_ref().is_some_and(|active| {
+                active
+                    .read()
+                    .is_ok_and(|session| session.id() == id && session.writable())
+            })
+        };
+        match query {
+            Query::StopTask(call) => {
+                selected(&call.request.session_id) && !call.request.task_id.is_empty()
+            }
+            Query::StopSubagent(call) => {
+                selected(&call.request.session_id) && !call.request.agent_id.is_empty()
+            }
+            Query::StopWorkflow(call) => {
+                selected(&call.request.session_id) && !call.request.workflow_id.is_empty()
+            }
+            Query::Rewind(call) => {
+                selected(&call.request.session_id) && !call.request.checkpoint_id.is_empty()
+            }
+            Query::Compact(call) => selected(&call.request.session_id),
+            Query::CreateSideChat(call) => selected(&call.request.session_id),
+            Query::UpdateSideChat(call) => selected(&call.request.session_id),
+            Query::DeleteSideChat(call) => selected(&call.request.session_id),
+            Query::StopSideChat(call) => selected(&call.request.session_id),
+            Query::CreateTerminal(call) => {
+                call.request.session_id.is_empty() || selected(&call.request.session_id)
+            }
+            Query::OpenBrowser(call) => selected(&call.request.session_id),
+            Query::CloseBrowser(call) => selected(&call.request.session_id),
+            Query::ClearBrowserData(call) => selected(&call.request.session_id),
+            Query::StopPreviewServer(call) => selected(&call.request.session_id),
+            Query::Interrupt(call) => self.catalog.get(&call.request.session_id).is_some(),
+            Query::RespondToPermission(call) => {
+                !call.request.request_id.is_empty()
+                    && self.catalog.get(&call.request.session_id).is_some()
+            }
+            Query::AnswerQuestion(call) => {
+                !call.request.request_id.is_empty()
+                    && self.catalog.get(&call.request.session_id).is_some()
+            }
+            Query::RespondToPlan(call) => {
+                !call.request.request_id.is_empty()
+                    && self.catalog.get(&call.request.session_id).is_some()
+            }
+            _ => true,
+        }
+    }
+}
+
+async fn execute<I: Message, O: Message + Default>(
+    client: Client,
+    path: &'static str,
+    call: Call<I, O>,
+) {
+    tokio::select! {
+        biased;
+        _ = call.reply.closed() => {}
+        result = client.unary(path, call.request) => {
+            let _ = call.reply.try_send(result.map_err(|error| describe(error).to_owned()));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use harness_actions::{Command, Service};
+    use harness_wire::harness::agent::v1::{ListTasksRequest, RewindRequest};
+
+    fn connection() -> Connection {
+        Connection::new(
+            Client::new("http://127.0.0.1:12345", "unused").unwrap(),
+            Default::default(),
+        )
+    }
+
+    #[tokio::test]
+    async fn a_dropped_caller_releases_only_its_own_reply_channel() {
+        let (sender, commands) = async_channel::bounded(1);
+        let service = Service::new(sender);
+        let request = tokio::spawn(async move {
+            service
+                .list_tasks(ListTasksRequest {
+                    session_id: "chosen".into(),
+                })
+                .await
+        });
+        let Command::Query(Query::ListTasks(call)) = commands.recv().await.unwrap() else {
+            panic!("expected ListTasks")
+        };
+        assert_eq!(call.request.session_id, "chosen");
+        request.abort();
+        assert!(request.await.unwrap_err().is_cancelled());
+        assert!(call.reply.is_closed());
+    }
+
+    #[tokio::test]
+    async fn queued_requests_cannot_cross_connections_or_rewind_an_inactive_session() {
+        let (sender, commands) = async_channel::bounded(1);
+        let service = Service::new(sender);
+        let mut queries = JoinSet::new();
+        let reader = service.list_tasks(ListTasksRequest::default());
+        let worker = async {
+            let Command::Query(query) = commands.recv().await.unwrap() else {
+                unreachable!()
+            };
+            connection().dispatch(
+                query,
+                Instant::now() + std::time::Duration::from_secs(1),
+                &mut queries,
+            );
+        };
+        let (result, ()) = tokio::join!(reader, worker);
+        assert!(result.is_err());
+        assert!(queries.is_empty());
+
+        let connected = Instant::now();
+        let action = service.rewind(RewindRequest {
+            session_id: "inactive".into(),
+            checkpoint_id: "checkpoint".into(),
+            ..Default::default()
+        });
+        let worker = async {
+            let Command::Query(query) = commands.recv().await.unwrap() else {
+                unreachable!()
+            };
+            connection().dispatch(query, connected, &mut queries);
+        };
+        let (result, ()) = tokio::join!(action, worker);
+        assert!(result.is_err());
+        assert!(queries.is_empty());
+    }
+}

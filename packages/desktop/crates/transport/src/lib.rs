@@ -165,11 +165,15 @@ impl Client {
         Ok(Subscription::new(response, request.control))
     }
 
-    async fn unary<T: Message + Default>(
+    /// Send a single protobuf request to a generated Connect procedure path.
+    pub async fn unary<T: Message + Default>(
         &self,
-        path: &str,
+        path: &'static str,
         request: impl Message,
     ) -> Result<T, Error> {
+        if !path.starts_with('/') {
+            return Err(Error::Endpoint);
+        }
         timeout(UNARY_TIMEOUT, async {
             let response = self.post(path, UNARY_TYPE, request.encode_to_vec()).await?;
             T::decode(read_body(response).await?).map_err(|_| Error::Protocol)

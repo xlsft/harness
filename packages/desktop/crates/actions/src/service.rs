@@ -1,0 +1,211 @@
+//! Window-bound operations. Each invocation owns a single bounded reply channel.
+
+use crate::Command;
+use async_channel::Sender;
+use harness_locales::tt;
+use harness_wire::harness::{agent, library, llm};
+use std::time::Instant;
+
+/// A handle to the window worker. No service endpoint or token enters a feature.
+#[derive(Clone)]
+pub struct Service {
+    pub(crate) commands: Sender<Command>,
+}
+
+impl Service {
+    /// Bind feature operations to the same connection as the session commands.
+    pub fn new(commands: Sender<Command>) -> Self {
+        Self { commands }
+    }
+
+    async fn request<I, O>(
+        &self,
+        request: I,
+        operation: fn(Box<Call<I, O>>) -> Query,
+    ) -> Result<O, String> {
+        let (reply, receiver) = async_channel::bounded(1);
+        let query = operation(Box::new(Call {
+            request,
+            reply,
+            submitted: Instant::now(),
+        }));
+        self.commands
+            .send(Command::Query(query))
+            .await
+            .map_err(|_| tt("The connection closed"))?;
+        receiver
+            .recv()
+            .await
+            .map_err(|_| tt("The connection closed"))?
+    }
+}
+
+/// The caller owns the receiver. Closing it cancels the operation in the worker.
+pub struct Call<I, O> {
+    /// Generated input, transferred intact to the connected service.
+    pub request: I,
+    /// Reply for this invocation alone, including translated errors.
+    pub reply: Sender<Result<O, String>>,
+    /// Time queued, used to reject commands left behind by another connection.
+    pub submitted: Instant,
+}
+
+/// Explicit list of unary operations available to native feature modules.
+/// Each consumer supplies a macro that builds its side of the typed channel.
+#[macro_export]
+macro_rules! feature_queries {
+    ($define:ident) => {
+        $define! {
+            agent::agent_service {
+                initialize INITIALIZE Initialize InitializeRequest InitializeResponse;
+                list_sessions LIST_SESSIONS ListSessions ListSessionsRequest ListSessionsResponse;
+                list_recent_folders LIST_RECENT_FOLDERS ListRecentFolders ListRecentFoldersRequest ListRecentFoldersResponse;
+                list_directory LIST_DIRECTORY ListDirectory ListDirectoryRequest ListDirectoryResponse;
+                list_branches LIST_BRANCHES ListBranches ListBranchesRequest ListBranchesResponse;
+                list_output_styles LIST_OUTPUT_STYLES ListOutputStyles ListOutputStylesRequest ListOutputStylesResponse;
+                suggest_files SUGGEST_FILES SuggestFiles SuggestFilesRequest SuggestFilesResponse;
+                suggest_next_prompt SUGGEST_NEXT_PROMPT SuggestNextPrompt SuggestNextPromptRequest SuggestNextPromptResponse;
+                list_checkpoints LIST_CHECKPOINTS ListCheckpoints ListCheckpointsRequest ListCheckpointsResponse;
+                rewind REWIND Rewind RewindRequest RewindResponse;
+                compact COMPACT Compact CompactRequest CompactResponse;
+                get_context_usage GET_CONTEXT_USAGE GetContextUsage GetContextUsageRequest GetContextUsageResponse;
+                get_user_preferences GET_USER_PREFERENCES GetUserPreferences GetUserPreferencesRequest GetUserPreferencesResponse;
+                update_user_preferences UPDATE_USER_PREFERENCES UpdateUserPreferences UpdateUserPreferencesRequest UpdateUserPreferencesResponse;
+                get_sandbox_status GET_SANDBOX_STATUS GetSandboxStatus GetSandboxStatusRequest GetSandboxStatusResponse;
+                list_hooks LIST_HOOKS ListHooks ListHooksRequest ListHooksResponse;
+                set_hooks_trust SET_HOOKS_TRUST SetHooksTrust SetHooksTrustRequest SetHooksTrustResponse;
+                get_workspace_trust GET_WORKSPACE_TRUST GetWorkspaceTrust GetWorkspaceTrustRequest GetWorkspaceTrustResponse;
+                set_workspace_trust SET_WORKSPACE_TRUST SetWorkspaceTrust SetWorkspaceTrustRequest SetWorkspaceTrustResponse;
+                list_tasks LIST_TASKS ListTasks ListTasksRequest ListTasksResponse;
+                stop_task STOP_TASK StopTask StopTaskRequest StopTaskResponse;
+                stop_subagent STOP_SUBAGENT StopSubagent StopSubagentRequest StopSubagentResponse;
+                get_subagent_transcript GET_SUBAGENT_TRANSCRIPT GetSubagentTranscript GetSubagentTranscriptRequest GetSubagentTranscriptResponse;
+                stop_workflow STOP_WORKFLOW StopWorkflow StopWorkflowRequest StopWorkflowResponse;
+                list_terminals LIST_TERMINALS ListTerminals ListTerminalsRequest ListTerminalsResponse;
+                create_terminal CREATE_TERMINAL CreateTerminal CreateTerminalRequest CreateTerminalResponse;
+                attach_terminal ATTACH_TERMINAL AttachTerminal AttachTerminalRequest AttachTerminalResponse;
+                kill_terminal KILL_TERMINAL KillTerminal KillTerminalRequest KillTerminalResponse;
+                resize_terminal RESIZE_TERMINAL ResizeTerminal ResizeTerminalRequest ResizeTerminalResponse;
+                get_environment GET_ENVIRONMENT GetEnvironment GetEnvironmentRequest GetEnvironmentResponse;
+                get_folder_info GET_FOLDER_INFO GetFolderInfo GetFolderInfoRequest GetFolderInfoResponse;
+                list_file_roots LIST_FILE_ROOTS ListFileRoots ListFileRootsRequest ListFileRootsResponse;
+                list_files LIST_FILES ListFiles ListFilesRequest ListFilesResponse;
+                read_file READ_FILE ReadFile ReadFileRequest ReadFileResponse;
+                get_git_status GET_GIT_STATUS GetGitStatus GetGitStatusRequest GetGitStatusResponse;
+                list_side_chats LIST_SIDE_CHATS ListSideChats ListSideChatsRequest ListSideChatsResponse;
+                create_side_chat CREATE_SIDE_CHAT CreateSideChat CreateSideChatRequest CreateSideChatResponse;
+                get_side_chat GET_SIDE_CHAT GetSideChat GetSideChatRequest GetSideChatResponse;
+                update_side_chat UPDATE_SIDE_CHAT UpdateSideChat UpdateSideChatRequest UpdateSideChatResponse;
+                delete_side_chat DELETE_SIDE_CHAT DeleteSideChat DeleteSideChatRequest DeleteSideChatResponse;
+                stop_side_chat STOP_SIDE_CHAT StopSideChat StopSideChatRequest StopSideChatResponse;
+                list_local_providers LIST_LOCAL_PROVIDERS ListLocalProviders ListLocalProvidersRequest ListLocalProvidersResponse;
+                add_local_provider ADD_LOCAL_PROVIDER AddLocalProvider AddLocalProviderRequest AddLocalProviderResponse;
+                update_local_provider UPDATE_LOCAL_PROVIDER UpdateLocalProvider UpdateLocalProviderRequest UpdateLocalProviderResponse;
+                remove_local_provider REMOVE_LOCAL_PROVIDER RemoveLocalProvider RemoveLocalProviderRequest RemoveLocalProviderResponse;
+                delete_ollama_model DELETE_OLLAMA_MODEL DeleteOllamaModel DeleteOllamaModelRequest DeleteOllamaModelResponse;
+                get_provider_limits GET_PROVIDER_LIMITS GetProviderLimits GetProviderLimitsRequest GetProviderLimitsResponse;
+                list_acp_agents LIST_ACP_AGENTS ListAcpAgents ListAcpAgentsRequest ListAcpAgentsResponse;
+                get_browser_availability GET_BROWSER_AVAILABILITY GetBrowserAvailability GetBrowserAvailabilityRequest GetBrowserAvailabilityResponse;
+                open_browser OPEN_BROWSER OpenBrowser OpenBrowserRequest OpenBrowserResponse;
+                list_browser_tabs LIST_BROWSER_TABS ListBrowserTabs ListBrowserTabsRequest ListBrowserTabsResponse;
+                close_browser CLOSE_BROWSER CloseBrowser CloseBrowserRequest CloseBrowserResponse;
+                clear_browser_data CLEAR_BROWSER_DATA ClearBrowserData ClearBrowserDataRequest ClearBrowserDataResponse;
+                get_session_diff GET_SESSION_DIFF GetSessionDiff GetSessionDiffRequest GetSessionDiffResponse;
+                get_vcs_status GET_VCS_STATUS GetVcsStatus GetVcsStatusRequest GetVcsStatusResponse;
+                list_preview_servers LIST_PREVIEW_SERVERS ListPreviewServers ListPreviewServersRequest ListPreviewServersResponse;
+                stop_preview_server STOP_PREVIEW_SERVER StopPreviewServer StopPreviewServerRequest StopPreviewServerResponse;
+                get_preview_logs GET_PREVIEW_LOGS GetPreviewLogs GetPreviewLogsRequest GetPreviewLogsResponse;
+                get_device_settings GET_DEVICE_SETTINGS GetDeviceSettings GetDeviceSettingsRequest GetDeviceSettingsResponse;
+                update_device_settings UPDATE_DEVICE_SETTINGS UpdateDeviceSettings UpdateDeviceSettingsRequest UpdateDeviceSettingsResponse;
+                list_diff_bases LIST_DIFF_BASES ListDiffBases ListDiffBasesRequest ListDiffBasesResponse;
+                get_session_file_diff GET_SESSION_FILE_DIFF GetSessionFileDiff GetSessionFileDiffRequest GetSessionFileDiffResponse;
+                list_mcp_servers LIST_MCP_SERVERS ListMcpServers ListMcpServersRequest ListMcpServersResponse;
+                inspect_mcp_server INSPECT_MCP_SERVER InspectMcpServer InspectMcpServerRequest InspectMcpServerResponse;
+                update_mcp_server UPDATE_MCP_SERVER UpdateMcpServer UpdateMcpServerRequest UpdateMcpServerResponse;
+                delete_mcp_server DELETE_MCP_SERVER DeleteMcpServer DeleteMcpServerRequest DeleteMcpServerResponse;
+                set_mcp_server_approval SET_MCP_SERVER_APPROVAL SetMcpServerApproval SetMcpServerApprovalRequest SetMcpServerApprovalResponse;
+                set_mcp_tool_rule SET_MCP_TOOL_RULE SetMcpToolRule SetMcpToolRuleRequest SetMcpToolRuleResponse;
+                list_mcp_commands LIST_MCP_COMMANDS ListMcpCommands ListMcpCommandsRequest ListMcpCommandsResponse;
+                list_mcp_resources LIST_MCP_RESOURCES ListMcpResources ListMcpResourcesRequest ListMcpResourcesResponse;
+                list_slash_commands LIST_SLASH_COMMANDS ListSlashCommands ListSlashCommandsRequest ListSlashCommandsResponse;
+                list_session_tools LIST_SESSION_TOOLS ListSessionTools ListSessionToolsRequest ListSessionToolsResponse;
+                run_doctor RUN_DOCTOR RunDoctor RunDoctorRequest RunDoctorResponse;
+                get_diagnostics GET_DIAGNOSTICS GetDiagnostics GetDiagnosticsRequest GetDiagnosticsResponse;
+                list_schedules LIST_SCHEDULES ListSchedules ListSchedulesRequest ListSchedulesResponse;
+                create_schedule CREATE_SCHEDULE CreateSchedule CreateScheduleRequest CreateScheduleResponse;
+                update_schedule UPDATE_SCHEDULE UpdateSchedule UpdateScheduleRequest UpdateScheduleResponse;
+                delete_schedule DELETE_SCHEDULE DeleteSchedule DeleteScheduleRequest DeleteScheduleResponse;
+                set_schedule_paused SET_SCHEDULE_PAUSED SetSchedulePaused SetSchedulePausedRequest SetSchedulePausedResponse;
+                run_schedule_now RUN_SCHEDULE_NOW RunScheduleNow RunScheduleNowRequest RunScheduleNowResponse;
+                list_schedule_runs LIST_SCHEDULE_RUNS ListScheduleRuns ListScheduleRunsRequest ListScheduleRunsResponse;
+                trust_schedule TRUST_SCHEDULE TrustSchedule TrustScheduleRequest TrustScheduleResponse;
+                rotate_schedule_webhook ROTATE_SCHEDULE_WEBHOOK RotateScheduleWebhook RotateScheduleWebhookRequest RotateScheduleWebhookResponse;
+                list_inbox LIST_INBOX ListInbox ListInboxRequest ListInboxResponse;
+                mark_inbox_read MARK_INBOX_READ MarkInboxRead MarkInboxReadRequest MarkInboxReadResponse;
+                interrupt INTERRUPT Interrupt InterruptRequest InterruptResponse;
+                respond_to_permission RESPOND_TO_PERMISSION RespondToPermission RespondToPermissionRequest RespondToPermissionResponse;
+                answer_question ANSWER_QUESTION AnswerQuestion AnswerQuestionRequest AnswerQuestionResponse;
+                respond_to_plan RESPOND_TO_PLAN RespondToPlan RespondToPlanRequest RespondToPlanResponse;
+                control_project_run CONTROL_PROJECT_RUN ControlProjectRun ControlProjectRunRequest ControlProjectRunResponse;
+                list_project_runs LIST_PROJECT_RUNS ListProjectRuns ListProjectRunsRequest ListProjectRunsResponse;
+                get_project_run GET_PROJECT_RUN GetProjectRun GetProjectRunRequest GetProjectRunResponse;
+                list_subscriptions LIST_SUBSCRIPTIONS ListSubscriptions ListSubscriptionsRequest ListSubscriptionsResponse;
+            }
+            agent::extensions_service {
+                list_extension_skills LIST_EXTENSION_SKILLS ListExtensionSkills ListExtensionSkillsRequest ListExtensionSkillsResponse;
+                list_extension_plugins LIST_EXTENSION_PLUGINS ListExtensionPlugins ListExtensionPluginsRequest ListExtensionPluginsResponse;
+                list_extension_connectors LIST_EXTENSION_CONNECTORS ListExtensionConnectors ListExtensionConnectorsRequest ListExtensionConnectorsResponse;
+                discover_extensions DISCOVER_EXTENSIONS DiscoverExtensions DiscoverExtensionsRequest DiscoverExtensionsResponse;
+                get_skill_detail GET_SKILL_DETAIL GetSkillDetail GetSkillDetailRequest GetSkillDetailResponse;
+                get_external_skill GET_EXTERNAL_SKILL GetExternalSkill GetExternalSkillRequest GetExternalSkillResponse;
+            }
+            agent::plugin_service {
+                list_plugins LIST_PLUGINS ListPlugins ListPluginsRequest ListPluginsResponse;
+                list_plugin_ui LIST_PLUGIN_UI ListPluginUi ListPluginUiRequest ListPluginUiResponse;
+            }
+            agent::library_service {
+                list_auto_memory LIST_AUTO_MEMORY ListAutoMemory ListAutoMemoryRequest ListAutoMemoryResponse;
+                search_transcripts SEARCH_TRANSCRIPTS SearchTranscripts SearchTranscriptsRequest SearchTranscriptsResponse;
+                create_artifact_ticket CREATE_ARTIFACT_TICKET CreateArtifactTicket CreateArtifactTicketRequest CreateArtifactTicketResponse;
+            }
+            library::artifact_service {
+                list_artifacts LIST_ARTIFACTS ListArtifacts ListArtifactsRequest ListArtifactsResponse;
+                get_artifact GET_ARTIFACT GetArtifact GetArtifactRequest GetArtifactResponse;
+                open_artifact OPEN_ARTIFACT OpenArtifact OpenArtifactRequest OpenArtifactResponse;
+                update_artifact UPDATE_ARTIFACT UpdateArtifact UpdateArtifactRequest UpdateArtifactResponse;
+                delete_artifact DELETE_ARTIFACT DeleteArtifact DeleteArtifactRequest DeleteArtifactResponse;
+            }
+            llm::provider_service {
+                list_providers LIST_PROVIDERS ListProviders ListProvidersRequest ListProvidersResponse;
+                list_presets LIST_PRESETS ListPresets ListPresetsRequest ListPresetsResponse;
+                get_slots GET_SLOTS GetSlots GetSlotsRequest GetSlotsResponse;
+                create_provider CREATE_PROVIDER CreateProvider CreateProviderRequest CreateProviderResponse;
+                update_provider UPDATE_PROVIDER UpdateProvider UpdateProviderRequest UpdateProviderResponse;
+                delete_provider DELETE_PROVIDER DeleteProvider DeleteProviderRequest DeleteProviderResponse;
+            }
+        }
+    };
+}
+
+macro_rules! define_service {
+    ($($package:ident::$service:ident { $($method:ident $path:ident $variant:ident $request:ident $response:ident;)* })*) => {
+        /// A generated request and its matching typed reply, consumed by the runtime.
+        pub enum Query {
+            $($(
+                #[doc = concat!("Dispatch ", stringify!($request), " on the active connection.")]
+                $variant(Box<Call<$package::v1::$request, $package::v1::$response>>),
+            )*)*
+        }
+
+        impl Service {
+            $($(
+                #[doc = concat!("Submit ", stringify!($request), " and receive ", stringify!($response), ".")]
+                pub async fn $method(&self, request: $package::v1::$request) -> Result<$package::v1::$response, String> {
+                    self.request(request, Query::$variant).await
+                }
+            )*)*
+        }
+    };
+}
+
+feature_queries!(define_service);

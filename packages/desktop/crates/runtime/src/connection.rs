@@ -1,4 +1,5 @@
 mod metadata;
+mod query;
 
 use crate::{
     describe,
@@ -41,6 +42,8 @@ impl Connection {
         commands: &Receiver<Command>,
         updates: &Sender<Update>,
     ) -> Result<Option<Command>, Error> {
+        let connected = std::time::Instant::now();
+        let mut queries = JoinSet::<()>::new();
         let profile = self
             .client
             .initialize(InitializeRequest {
@@ -78,6 +81,10 @@ impl Connection {
                     self.redraw(changed.map_err(|_| Error::Connection)?, updates).await?;
                     continue;
                 }
+                result = queries.join_next(), if !queries.is_empty() => {
+                    if let Some(result) = result { result.map_err(|_| Error::Connection)?; }
+                    continue;
+                }
                 result = self.readers.join_next(), if !self.readers.is_empty() => {
                     if let Some(result) = result { result.map_err(|_| Error::Connection)??; }
                     continue;
@@ -88,6 +95,10 @@ impl Connection {
                 }
             };
             let response = match command {
+                Command::Query(query) => {
+                    self.dispatch(query, connected, &mut queries);
+                    continue;
+                }
                 Command::Deselect => {
                     self.readers.shutdown().await;
                     self.observe(updates).await?;
