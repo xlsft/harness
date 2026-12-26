@@ -106,18 +106,17 @@ impl Gallery {
                 cx.listener(|this, _, _, cx| this.load_image(cx)),
             )));
         }
-        if let Some(bytes) = self.image.data()
-            && let Some(file) =
-                selected(details, request.version).and_then(|version| version.r#ref.as_ref())
-        {
-            return frame.child(body.child(harness_ui::Previews::default().render(
-                0,
-                &file.media_type,
-                bytes,
-                theme,
-                window,
-                cx,
-            )));
+        if let Some(bytes) = self.image.data() {
+            let media = if item.kind() == ArtifactKind::Page {
+                "image/jpeg"
+            } else {
+                selected(details, request.version)
+                    .and_then(|version| version.r#ref.as_ref())
+                    .map_or("", |file| file.media_type.as_str())
+            };
+            return frame.child(body.child(
+                harness_ui::Previews::default().render(0, media, bytes, theme, window, cx),
+            ));
         }
         if !details.text.is_empty() {
             if item.kind() == ArtifactKind::Markdown {

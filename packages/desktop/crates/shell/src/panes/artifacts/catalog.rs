@@ -121,7 +121,11 @@ impl Gallery {
                 .flex_1()
                 .gap(px(8.))
                 .when(grid, |view| view.w_full().pl(px(14.)).py(px(12.)))
-                .pr(px(42.))
+                .pr(px(if !grid && self.thumbnails.failed(&item.id) {
+                    76.
+                } else {
+                    44.
+                }))
                 .child(
                     column()
                         .min_w_0()
@@ -182,6 +186,26 @@ impl Gallery {
                     .min_w_0()
                     .when(grid, |view| view.flex_1().min_w(px(240.)))
                     .child(open)
+                    .when(self.thumbnails.failed(&item.id), |view| {
+                        let id = item.id.clone();
+                        view.child(
+                            div()
+                                .absolute()
+                                .top(px(8.))
+                                .right(px(if grid { 8. } else { 40. }))
+                                .child(
+                                    icon_button(
+                                        SharedString::from(format!("retry-{}", id)),
+                                        "retry",
+                                        tt("common.action.retry"),
+                                        theme,
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| this.retry_thumbnail(&id, cx),
+                                    )),
+                                ),
+                        )
+                    })
                     .child(
                         div()
                             .absolute()

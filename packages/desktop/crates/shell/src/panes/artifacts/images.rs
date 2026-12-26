@@ -9,7 +9,7 @@ use harness_wire::harness::{
     library::v1::{Artifact, ArtifactKind},
 };
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     sync::Arc,
 };
 
@@ -17,6 +17,7 @@ use std::{
 pub(super) struct Thumbnails {
     pending: VecDeque<String>,
     read: Resource<Option<Arc<RenderImage>>>,
+    failed: HashSet<String>,
     ready: HashMap<String, Arc<RenderImage>>,
 }
 
@@ -25,9 +26,14 @@ impl Thumbnails {
         self.ready.get(id).cloned()
     }
 
+    pub(super) fn failed(&self, id: &str) -> bool {
+        self.failed.contains(id)
+    }
+
     pub(super) fn clear(&mut self, mut window: Option<&mut Window>, cx: &mut App) {
         self.read.clear();
         self.pending.clear();
+        self.failed.clear();
         for (_, image) in self.ready.drain() {
             cx.drop_image(image, window.as_deref_mut());
         }
@@ -35,7 +41,12 @@ impl Thumbnails {
 }
 
 fn has_thumbnail(item: &Artifact) -> bool {
-    item.kind() == ArtifactKind::Page && item.current.is_some() && item.thumbnail.is_some()
+    item.kind() == ArtifactKind::Page
+        && item.thumbnail.is_some()
+        && item
+            .current
+            .as_ref()
+            .is_some_and(|version| version.number > 0 && version.number == item.thumbnail_version)
 }
 
 impl Gallery {
@@ -49,6 +60,17 @@ impl Gallery {
             );
         }
         self.next_thumbnail(cx);
+    }
+
+    pub(super) fn retry_thumbnail(&mut self, id: &str, cx: &mut Context<Self>) {
+        if !self.thumbnails.failed.remove(id) {
+            return;
+        }
+        self.thumbnails.pending.push_front(id.to_owned());
+        if !self.thumbnails.read.loading() {
+            self.next_thumbnail(cx);
+        }
+        cx.notify();
     }
 
     fn next_thumbnail(&mut self, cx: &mut Context<Self>) {
@@ -75,6 +97,8 @@ impl Gallery {
             move |this, cx| {
                 if let Some(image) = this.thumbnails.read.take().flatten() {
                     this.thumbnails.ready.insert(id, image);
+                } else {
+                    this.thumbnails.failed.insert(id);
                 }
                 this.next_thumbnail(cx);
             },
@@ -86,22 +110,30 @@ impl Gallery {
         else {
             return;
         };
-        if !details
-            .artifact
-            .as_ref()
-            .is_some_and(|item| item.kind() == ArtifactKind::Image)
-        {
+        let Some(item) = details.artifact.as_ref() else {
             return;
-        }
+        };
         let Some(version) = selected(details, request.version) else {
             return;
         };
+        let service = self.ctx.service.clone();
+        if has_thumbnail(item) && version.number == item.thumbnail_version {
+            let ticket = CreateArtifactTicketRequest {
+                artifact_id: item.id.clone(),
+            };
+            self.image.load(cx, |this| &mut this.image, async move {
+                service.artifact_thumbnail(ticket).await
+            });
+            return;
+        }
+        if item.kind() != ArtifactKind::Image {
+            return;
+        }
         let Some(file) = version.r#ref.as_ref() else {
             return;
         };
         request.version = version.number;
         let size = file.size;
-        let service = self.ctx.service.clone();
         self.image.load(cx, |this| &mut this.image, async move {
             if size > PREVIEW_BYTES as i64 {
                 return Err(tt("preview.image.unavailable").to_owned());
@@ -119,11 +151,17 @@ mod tests {
     fn only_published_pages_with_stored_previews_need_tickets() {
         let mut item = Artifact {
             kind: ArtifactKind::Page as i32,
-            current: Some(Default::default()),
+            current: Some(harness_wire::harness::library::v1::ArtifactVersion {
+                number: 2,
+                ..Default::default()
+            }),
+            thumbnail_version: 1,
             ..Default::default()
         };
         assert!(!has_thumbnail(&item));
         item.thumbnail = Some(Default::default());
+        assert!(!has_thumbnail(&item));
+        item.thumbnail_version = 2;
         assert!(has_thumbnail(&item));
         item.kind = ArtifactKind::File as i32;
         assert!(!has_thumbnail(&item));
