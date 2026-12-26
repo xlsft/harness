@@ -13,6 +13,7 @@ mod files;
 mod hooks;
 mod inbox;
 mod issues;
+mod knowledge;
 mod providers;
 mod remote;
 pub(crate) mod resource;
@@ -233,6 +234,7 @@ panes! {
     Remote("remote","terminal",tt("remote.title"),false,remote::open),
     Speech("speech","speaker",tt("settings.speech.title"),false,speech::open),
     Inbox("inbox","list",tt("workspace.pane.inbox"),false,inbox::open),
+    Knowledge("knowledge","page",tt("knowledge.title"),false,knowledge::open),
     Issues("issues","tasks",tt("issues.title"),false,issues::open),
     Scheduled("scheduled","clock",tt("workspace.pane.scheduled"),false,scheduled::open),
     Extensions("extensions","sliders",tt("workspace.pane.extensions"),false,extensions::open),
