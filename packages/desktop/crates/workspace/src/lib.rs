@@ -6,7 +6,7 @@ mod text;
 
 pub use action::{Action, Command, Context, FileTarget};
 pub use harness_session::ToolCall;
-pub use registry::{Registry, RegistryError};
+pub use registry::{Registry, RegistryError, tool_name};
 pub use text::{content, input_json, result_json};
 
 /// Match a single tool or a family of tools by its case-sensitive wire name.

@@ -199,6 +199,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-mcp"
+version = "0.1.0"
+dependencies = [
+ "harness-wire",
+ "harness-workspace",
+]
+
+[[package]]
 name = "harness-platform"
 version = "0.1.0"
 dependencies = [

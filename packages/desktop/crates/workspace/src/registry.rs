@@ -77,12 +77,12 @@ impl Registry {
 
     /// Look up a grouping key for adjacent rows without parsing their output.
     pub fn group(&self, call: ToolCall<'_>) -> Option<String> {
-        (self.resolve(name(call))?.group)(call)
+        (self.resolve(tool_name(call))?.group)(call)
     }
 
     /// Resolve feature contributions and fill absent fields from the generic transcript.
     pub fn present(&self, call: ToolCall<'_>, context: Context) -> Card {
-        let name = name(call);
+        let name = tool_name(call);
         let tool = self.resolve(name);
         Card {
             id: tool.map_or(GENERIC_ID, |tool| tool.id),
@@ -100,7 +100,7 @@ impl Registry {
     }
 
     fn action(&self, call: ToolCall<'_>, command: Command) -> Option<&Action> {
-        self.resolve(name(call))?
+        self.resolve(tool_name(call))?
             .actions
             .iter()
             .find(|action| action.command == command)
@@ -118,7 +118,8 @@ impl Registry {
     }
 }
 
-fn name(call: ToolCall<'_>) -> &str {
+/// Resolve the wire name from the actual start, falling back to the assistant reference.
+pub fn tool_name(call: ToolCall<'_>) -> &str {
     call.started
         .map(|start| start.name.as_str())
         .filter(|name| !name.is_empty())
