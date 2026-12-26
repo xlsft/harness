@@ -320,6 +320,19 @@ impl Render for Shell {
             .font_family(SANS)
             .text_size(px(13.))
             .line_height(px(19.5))
+            .on_action(cx.listener(
+                |this, action: &harness_ui::pane::ShowActivity, window, cx| {
+                    if this.selected.as_deref() != Some(action.session_id.as_str()) {
+                        return;
+                    }
+                    if action.agents {
+                        this.open_pane(super::panes::Pane::Agents, window, cx);
+                    }
+                    if action.tasks {
+                        this.open_pane(super::panes::Pane::Tasks, window, cx);
+                    }
+                },
+            ))
             .on_key_down(cx.listener(Self::key_down))
             .when_some(self.error.as_ref(), |view, error| {
                 view.child(
