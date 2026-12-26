@@ -3,12 +3,16 @@ use harness_wire::harness::{
     agent::v1::{ToolCallFinished, ToolCallStarted},
     llm::v1::{ContentBlock, TextBlock, content_block::Block},
 };
-use harness_workspace::{Card, Context, Registry, ToolCall};
+use harness_workspace::{Card, Context, Icon, Registry, ToolCall};
 
 fn present(input: &str, finish: &ToolCallFinished) -> Card {
+    present_tool("Grep", input, finish)
+}
+
+fn present_tool(name: &str, input: &str, finish: &ToolCallFinished) -> Card {
     let start = ToolCallStarted {
         tool_use_id: "search".into(),
-        name: "Grep".into(),
+        name: name.into(),
         input_json: input.into(),
         summary: "Search files".into(),
     };
@@ -124,10 +128,35 @@ fn structured_history_accepts_filenames_and_clips_long_unicode_results() {
     let result = r#"{"mode":"files_with_matches","filenames":["b.txt","a.go"]}"#;
     let card = present(input, &finished(result, ""));
     assert_eq!(card.body.as_deref(), Some("b.txt\na.go"));
+    let empty = finished(r#"{"mode":"files_with_matches","filenames":[]}"#, "");
+    assert_eq!(
+        present(input, &empty).body.as_deref(),
+        Some("Nothing found")
+    );
     let result = serde_json::json!({"content":format!("a.rs:42:{}", "界".repeat(25_000))});
     let body = present(input, &finished(&result.to_string(), ""))
         .body
         .unwrap();
     assert!(body.starts_with("a.rs\n  42  界"));
     assert!(body.ends_with('…'));
+}
+
+#[test]
+fn replay_without_structured_result_preserves_grouping_and_empty_state() {
+    let input = r#"{"pattern":"a.b"}"#;
+    let card = present(
+        input,
+        &finished("", "file.ts:2:a.ba.b axb\nfile.ts:3:xa.b\nother:1:axb"),
+    );
+    assert_eq!(card.icon, Icon::Named("search"));
+    assert_eq!(
+        card.body.as_deref(),
+        Some("file.ts\n  2  a.ba.b axb\n  3  xa.b\nother\n  1  axb")
+    );
+    assert_eq!(
+        present(input, &finished("", "no files found\n"))
+            .body
+            .as_deref(),
+        Some("Nothing found")
+    );
 }
