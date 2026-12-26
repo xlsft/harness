@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the native development build without starting Tauri or a web server.
+# Run the native development build with its own agent beside the executable.
 set -euo pipefail
 
 usage() {
@@ -32,9 +32,9 @@ if [[ -z "$triple" ]]; then
   exit 1
 fi
 if [[ "$build" == true ]]; then
-  TAURI_TARGET_TRIPLE="$triple" bash "$here/scripts/build-sidecar.sh"
+  bash "$here/scripts/build-client.sh" "$triple" "$here/target/debug"
 fi
-sidecar="$here/src-tauri/binaries/harness-client-$triple"
+sidecar="$here/target/debug/harness-client"
 if [[ "$triple" == *windows* ]]; then
   sidecar="$sidecar.exe"
 fi
@@ -42,4 +42,4 @@ if [[ ! -x "$sidecar" ]]; then
   echo "Missing executable $sidecar. Run $0 without --no-build-sidecar." >&2
   exit 1
 fi
-exec cargo run --locked --manifest-path "$here/Cargo.toml" -p harness-desktop -- --sidecar "$sidecar"
+exec cargo run --locked --target-dir "$here/target" --manifest-path "$here/Cargo.toml" -p harness-desktop -- --sidecar "$sidecar"
