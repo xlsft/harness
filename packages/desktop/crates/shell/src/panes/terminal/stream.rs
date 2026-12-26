@@ -20,6 +20,8 @@ pub(super) fn size(rows: u32, cols: u32) -> (NonZeroU16, NonZeroU16) {
 }
 
 pub(super) struct Tab {
+    pub(super) selection: super::selection::Selection,
+    pub(super) origin: gpui::Point<gpui::Pixels>,
     pub(super) info: TerminalInfo,
     pub(super) parser: Parser,
     pub(super) notice: Option<String>,
@@ -35,6 +37,8 @@ impl Tab {
         let (rows, cols) = size(info.rows, info.cols);
         Self {
             info,
+            selection: Default::default(),
+            origin: Default::default(),
             parser: Parser::new(rows, cols, TERMINAL_HISTORY),
             notice: None,
             failed: false,
@@ -124,6 +128,7 @@ impl Tab {
     fn reset(&mut self, input: Sender<Frame>) {
         let (rows, cols) = self.parser.screen().size();
         // Each attachment replays recent PTY data, so discard the old grid first.
+        self.selection = Default::default();
         self.parser = Parser::new(rows, cols, TERMINAL_HISTORY);
         self.input = Some(input);
         self.notice = None;
@@ -140,6 +145,7 @@ impl Tab {
         if self.fitted == Some((rows, cols)) {
             return;
         }
+        self.selection = Default::default();
         self.parser.set_size(rows, cols);
         if let Some(sender) = &self.input {
             // The socket viewer owns its own size. The unary resize affects every viewer.
@@ -156,6 +162,7 @@ impl Tab {
         if self.failed || !self.info.running {
             return;
         }
+        self.selection = Default::default();
         self.parser.screen_mut().set_scrollback(0);
         if let Some(sender) = &self.input {
             if sender.try_send(Frame::Binary(bytes)).is_ok() {
@@ -199,6 +206,7 @@ impl Tab {
                         };
                         if let (Some(rows), Some(cols)) = (axis("rows"), axis("cols")) {
                             let (rows, cols) = size(rows, cols);
+                            self.selection = Default::default();
                             self.parser.set_size(rows, cols);
                         }
                     }

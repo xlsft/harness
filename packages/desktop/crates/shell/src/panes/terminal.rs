@@ -1,20 +1,21 @@
 //! Interactive session terminals. Detaching the view leaves the sidecar process alive.
 mod input;
 mod screen;
+mod selection;
 mod stream;
+mod viewport;
 
 use super::{PaneContext, resource::Resource};
 use gpui::{
-    AnyView, App, Context, Div, FocusHandle, KeyDownEvent, MouseButton, PromptButton, PromptLevel,
-    ScrollWheelEvent, Window, div, font, prelude::*, px,
+    AnyView, App, ClipboardItem, Context, Div, FocusHandle, KeyDownEvent, PromptButton,
+    PromptLevel, Window, div, prelude::*, px,
 };
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, button, copy_button, icon, icon_button, mono, pane, row};
+use harness_ui::{Theme, button, copy_button, icon, icon_button, pane, row};
 use harness_wire::harness::agent::v1::{
     CreateTerminalRequest, CreateTerminalResponse, KillTerminalRequest, ListTerminalsRequest,
     ListTerminalsResponse,
 };
-use screen::{FONT_SIZE, LINE_HEIGHT};
 use stream::Tab;
 
 struct Terminal {
@@ -236,9 +237,16 @@ impl Terminal {
 
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = &event.keystroke;
-        if key.key == "v"
-            && (key.modifiers.platform || (key.modifiers.control && key.modifiers.shift))
-        {
+        let clipboard = key.modifiers.platform || (key.modifiers.control && key.modifiers.shift);
+        if clipboard && key.key == "c" {
+            if let Some(text) = self
+                .tabs
+                .get(self.selected)
+                .and_then(|tab| tab.selection.text(tab.parser.screen()))
+            {
+                cx.write_to_clipboard(ClipboardItem::new_string(text));
+            }
+        } else if key.key == "v" && clipboard {
             self.paste(window, cx);
         } else if let Some(tab) = self.tabs.get_mut(self.selected)
             && let Some(data) = input::encode(key, tab.parser.screen().application_cursor())
@@ -249,87 +257,6 @@ impl Terminal {
             return;
         }
         cx.stop_propagation();
-    }
-
-    fn viewport(
-        &self,
-        tab: &Tab,
-        theme: Theme,
-        window: &Window,
-        cx: &Context<Self>,
-    ) -> impl IntoElement {
-        let family = mono(cx);
-        let system = cx.text_system();
-        let width = system
-            .ch_advance(system.resolve_font(&font(family)), px(FONT_SIZE))
-            .unwrap_or(px(FONT_SIZE * 0.6));
-        let screen = tab.parser.screen();
-        let cursor = tab.info.running && self.focus.is_focused(window);
-        let pane = cx.weak_entity();
-        let id = tab.info.terminal_id.clone();
-        div()
-            .on_children_prepainted(move |bounds, _, cx| {
-                let Some(rect) = bounds.first() else {
-                    return;
-                };
-                let rows = (f32::from(rect.size.height) / LINE_HEIGHT) as u32;
-                let cols = (f32::from(rect.size.width) / f32::from(width)) as u32;
-                if rows == 0 || cols == 0 {
-                    return;
-                }
-                let (rows, cols) = stream::size(rows, cols);
-                let _ = pane.update(cx, |pane, cx| {
-                    if let Some(tab) = pane.find(&id) {
-                        let old = tab.parser.screen().size();
-                        tab.fit(rows, cols);
-                        if old != tab.parser.screen().size() {
-                            cx.notify();
-                        }
-                    }
-                });
-            })
-            .id("terminal-screen")
-            .flex_1()
-            .min_h_0()
-            .min_w_0()
-            .bg(theme.surface)
-            .p(px(8.))
-            .overflow_hidden()
-            .track_focus(&self.focus)
-            .tab_index(0)
-            .cursor_text()
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|pane, _, window, _| pane.focus.focus(window)),
-            )
-            .on_key_down(cx.listener(Self::key))
-            .on_scroll_wheel(cx.listener(|pane, event: &ScrollWheelEvent, _, cx| {
-                if let Some(tab) = pane.tabs.get_mut(pane.selected) {
-                    let grid = tab.parser.screen_mut();
-                    let amount =
-                        f32::from(event.delta.pixel_delta(px(LINE_HEIGHT)).y) / LINE_HEIGHT;
-                    grid.set_scrollback(
-                        grid.scrollback()
-                            .saturating_add_signed(amount.round() as isize),
-                    );
-                    cx.stop_propagation();
-                    cx.notify();
-                }
-            }))
-            .child(
-                div()
-                    .size_full()
-                    .overflow_hidden()
-                    .font_family(family)
-                    .text_size(px(FONT_SIZE))
-                    .line_height(px(LINE_HEIGHT))
-                    .whitespace_nowrap()
-                    .children((0..screen.size().0.get()).map(|r| {
-                        div()
-                            .h(px(LINE_HEIGHT))
-                            .child(screen::line(screen, r, cursor, theme))
-                    })),
-            )
     }
 
     fn toolbar(&self, theme: Theme, cx: &Context<Self>) -> Div {
@@ -436,7 +363,15 @@ impl Render for Terminal {
             });
         };
         let cwd = tab.info.cwd.clone();
-        let output = tab.parser.screen().contents();
+        let selection = tab.selection.text(tab.parser.screen());
+        let label = if selection.is_some() {
+            tt("Copy selection")
+        } else {
+            tt("Copy terminal output")
+        };
+        let output = selection
+            .clone()
+            .unwrap_or_else(|| tab.parser.screen().contents());
         frame = frame.child(self.viewport(tab, theme, window, cx));
         if let Some(notice) = &tab.notice {
             frame = frame.child(
@@ -496,10 +431,19 @@ impl Render for Terminal {
                     theme,
                     move || cwd.clone(),
                 ))
+                .when_some(selection, |bar, text| {
+                    bar.child(
+                        icon_button("terminal-add", "plus", tt("Add to prompt"), theme).on_click(
+                            cx.listener(move |pane, _, window, cx| {
+                                pane.ctx.append_draft(&text, window, cx)
+                            }),
+                        ),
+                    )
+                })
                 .child(copy_button(
                     "terminal-copy",
                     "copy",
-                    tt("Copy terminal output"),
+                    label,
                     theme,
                     move || output.clone(),
                 ))
@@ -512,6 +456,7 @@ impl Render for Terminal {
                     icon_button("terminal-clear", "trash", tt("Clear terminal"), theme).on_click(
                         cx.listener(|pane, _, _, cx| {
                             if let Some(tab) = pane.tabs.get_mut(pane.selected) {
+                                tab.selection = Default::default();
                                 tab.parser.screen_mut().clear_scrollback();
                                 tab.parser.process(b"\x1b[2J\x1b[H");
                                 cx.notify();
