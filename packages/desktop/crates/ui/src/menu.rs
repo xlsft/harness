@@ -1,13 +1,14 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, Corner, ElementId, Entity, FocusHandle, KeyDownEvent,
-    Pixels, RenderOnce, ScrollHandle, SharedString, Window, anchored, canvas, deferred, div, point,
-    prelude::*, px,
+    AnyElement, App, Bounds, ClickEvent, Corner, ElementId, Entity, FocusHandle, Focusable,
+    KeyDownEvent, Pixels, RenderOnce, ScrollHandle, SharedString, Window, anchored, canvas,
+    deferred, div, point, prelude::*, px,
 };
 
 use crate::{Theme, column, group_action, icon, list_row, row, tooltip};
 
+type Search = Box<dyn FnOnce(&App) -> (AnyElement, FocusHandle)>;
 type Handler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// Preferred opening direction and horizontal alignment relative to the trigger.
@@ -27,6 +28,8 @@ pub enum MenuAnchor {
 pub struct MenuItem {
     label: SharedString,
     description: Option<SharedString>,
+    trailing: Option<AnyElement>,
+    section: Option<SharedString>,
     glyph: Option<&'static str>,
     selector: Option<&'static str>,
     confirmation: Option<SharedString>,
@@ -41,6 +44,8 @@ pub fn menu_item(label: impl Into<SharedString>) -> MenuItem {
     MenuItem {
         label: label.into(),
         description: None,
+        trailing: None,
+        section: None,
         glyph: None,
         selector: None,
         confirmation: None,
@@ -61,6 +66,18 @@ impl MenuItem {
     /// Display supporting text under the command.
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
+        self
+    }
+
+    /// Group this entry under a non-selectable heading.
+    pub fn section(mut self, title: impl Into<SharedString>) -> Self {
+        self.section = Some(title.into());
+        self
+    }
+
+    /// Attach an independent control that leaves the menu open when activated.
+    pub fn trailing(mut self, control: impl IntoElement) -> Self {
+        self.trailing = Some(control.into_any_element());
         self
     }
 
@@ -115,6 +132,8 @@ type Items = Vec<Option<MenuItem>>;
 pub struct Menu {
     id: ElementId,
     trigger: AnyElement,
+    search: Option<Search>,
+    on_open: Option<Handler>,
     theme: Theme,
     anchor: MenuAnchor,
     items: Items,
@@ -127,6 +146,8 @@ pub fn menu(id: impl Into<ElementId>, trigger: impl IntoElement, theme: Theme) -
     Menu {
         id: id.into(),
         trigger: trigger.into_any_element(),
+        search: None,
+        on_open: None,
         theme,
         anchor: MenuAnchor::BottomRight,
         items: Vec::new(),
@@ -151,6 +172,24 @@ impl Menu {
     /// Disable the entire menu and exclude it from keyboard traversal.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Pin an owner-managed filter above the scrollable command list.
+    pub fn search<V: Render + Focusable>(mut self, input: Entity<V>) -> Self {
+        self.search = Some(Box::new(move |cx| {
+            let focus = input.focus_handle(cx);
+            (input.into_any_element(), focus)
+        }));
+        self
+    }
+
+    /// Refresh data or clear a persistent filter when opening the menu.
+    pub fn on_open(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_open = Some(Box::new(handler));
         self
     }
 
@@ -252,13 +291,102 @@ fn activate(
     handler(event, window, cx);
 }
 
+fn render_entry(
+    items: &Rc<Items>,
+    i: usize,
+    trailing: Option<AnyElement>,
+    state: &Entity<State>,
+    current: &State,
+    theme: Theme,
+) -> AnyElement {
+    let Some(item) = &items[i] else {
+        return div()
+            .h(px(1.))
+            .flex_none()
+            .my(px(4.))
+            .bg(theme.line)
+            .into_any_element();
+    };
+    let label = item
+        .confirmation
+        .as_ref()
+        .filter(|_| current.confirmed(i, item))
+        .unwrap_or(&item.label);
+    let tint = if item.disabled {
+        theme.muted
+    } else if item.danger {
+        theme.bad
+    } else {
+        theme.text
+    };
+    let mut entry = list_row(("menu-item", i), theme)
+        .debug_selector(|| {
+            item.selector
+                .map_or_else(|| format!("menu-item-{i}"), str::to_owned)
+        })
+        .when(current.active == Some(i), |row| row.bg(theme.raised))
+        .text_color(tint)
+        .tooltip(tooltip(item.description.as_ref().unwrap_or(label).clone()))
+        .when_some(item.glyph, |row, glyph| row.child(icon(glyph, 14., tint)))
+        .when(item.description.is_some(), |row| row.h(px(44.)))
+        .child(
+            column()
+                .min_w_0()
+                .flex_1()
+                .child(div().truncate().child(label.clone()))
+                .when_some(item.description.clone(), |col, description| {
+                    col.child(
+                        div()
+                            .truncate()
+                            .text_size(px(11.))
+                            .text_color(theme.muted)
+                            .child(description),
+                    )
+                }),
+        )
+        .when(item.selected, |row| {
+            row.child(icon("check", 14., theme.accent))
+        });
+    if item.enabled() {
+        let state = state.clone();
+        let items = items.clone();
+        entry = group_action(entry, theme).on_click(move |event, window, cx| {
+            if let Some(item) = &items[i] {
+                activate(&state, item, i, event, window, cx);
+            }
+        });
+    }
+    if let Some(control) = trailing {
+        entry = entry.child(
+            div()
+                .id("trailing")
+                .on_click(|_, _, cx| cx.stop_propagation())
+                .child(control),
+        );
+    }
+    if let Some(section) = &item.section {
+        return column()
+            .flex_none()
+            .child(crate::pane::section(section.clone(), theme).h(px(24.)))
+            .child(entry)
+            .into_any_element();
+    }
+    entry.into_any_element()
+}
+
 impl RenderOnce for Menu {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = self.theme;
-        let items = Rc::new(self.items);
+        let mut entries = self.items;
+        let trailing = entries
+            .iter_mut()
+            .map(|entry| entry.as_mut().and_then(|item| item.trailing.take()))
+            .collect::<Vec<_>>();
+        let items = Rc::new(entries);
+        let (search, search_focus) = self.search.map(|search| search(cx)).unzip();
         let state = window.use_keyed_state(self.id.clone(), cx, |window, cx| {
             let focus = cx.focus_handle().tab_stop(true);
-            cx.on_blur(&focus, window, |menu: &mut State, _, cx| menu.close(cx))
+            cx.on_focus_out(&focus, window, |menu: &mut State, _, _, cx| menu.close(cx))
                 .detach();
             State {
                 focus,
@@ -280,7 +408,7 @@ impl RenderOnce for Menu {
                     .absolute()
                     .inset_0(),
             );
-        if self.disabled || items.is_empty() {
+        if self.disabled || (items.is_empty() && search.is_none()) {
             return trigger;
         }
         let current = state.read(cx);
@@ -292,11 +420,13 @@ impl RenderOnce for Menu {
             let bottom = window.viewport_size().height - rect.bottom() - px(4.);
             let height = items
                 .iter()
-                .fold(px(10.), |h, item| {
+                .fold(px(if search.is_some() { 48. } else { 10. }), |h, item| {
                     h + match item {
                         None => px(9.),
-                        Some(item) if item.description.is_some() => px(44.),
-                        _ => px(28.),
+                        Some(item) => {
+                            let label = if item.description.is_some() { 44. } else { 28. };
+                            px(label + if item.section.is_some() { 24. } else { 0. })
+                        }
                     }
                 })
                 .min(px(380.));
@@ -327,8 +457,10 @@ impl RenderOnce for Menu {
                 .p_1()
                 .w(px(self.width).min(window.viewport_size().width - px(16.)))
                 .max_h(height.min(top.max(bottom) - px(8.)))
-                .overflow_y_scroll()
-                .track_scroll(&current.scroll)
+                .when_some(search, |panel, input| {
+                    panel.child(div().flex_none().h(px(38.)).p_1().child(input))
+                })
+                .on_click(|_, _, cx| cx.stop_propagation())
                 .on_mouse_down_out({
                     let state = state.clone();
                     move |event, _, cx| {
@@ -337,82 +469,78 @@ impl RenderOnce for Menu {
                         }
                     }
                 })
-                .children(items.iter().enumerate().map(|(i, item)| {
-                    let Some(item) = item else {
-                        return div()
-                            .h(px(1.))
-                            .flex_none()
-                            .my(px(4.))
-                            .bg(theme.line)
-                            .into_any_element();
-                    };
-                    let label = item
-                        .confirmation
-                        .as_ref()
-                        .filter(|_| current.confirmed(i, item))
-                        .unwrap_or(&item.label);
-                    let tint = if item.disabled {
-                        theme.muted
-                    } else if item.danger {
-                        theme.bad
-                    } else {
-                        theme.text
-                    };
-                    let mut entry = list_row(("menu-item", i), theme)
-                        .debug_selector(|| {
-                            item.selector
-                                .map_or_else(|| format!("menu-item-{i}"), str::to_owned)
-                        })
-                        .when(current.active == Some(i), |row| row.bg(theme.raised))
-                        .text_color(tint)
-                        .tooltip(tooltip(item.description.as_ref().unwrap_or(label).clone()))
-                        .when_some(item.glyph, |row, glyph| row.child(icon(glyph, 14., tint)))
-                        .when(item.description.is_some(), |row| row.h(px(44.)))
-                        .child(
-                            column()
-                                .min_w_0()
-                                .flex_1()
-                                .child(div().truncate().child(label.clone()))
-                                .when_some(item.description.clone(), |col, description| {
-                                    col.child(
-                                        div()
-                                            .truncate()
-                                            .text_size(px(11.))
-                                            .text_color(theme.muted)
-                                            .child(description),
-                                    )
-                                }),
-                        )
-                        .when(item.selected, |row| {
-                            row.child(icon("check", 14., theme.accent))
-                        });
-                    if item.enabled() {
-                        let state = state.clone();
-                        let items = items.clone();
-                        entry = group_action(entry, theme).on_click(move |event, window, cx| {
-                            if let Some(item) = &items[i] {
-                                activate(&state, item, i, event, window, cx);
-                            }
-                        });
-                    }
-                    entry.into_any_element()
-                }));
+                .child(
+                    column()
+                        .id("menu-entries")
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .track_scroll(&current.scroll)
+                        .children(trailing.into_iter().enumerate().map(|(i, control)| {
+                            render_entry(&items, i, control, &state, current, theme)
+                        })),
+                );
             deferred(anchored().position(position).anchor(corner).child(popup)).with_priority(1)
         });
+        let open = {
+            let state = state.clone();
+            let search_focus = search_focus.clone();
+            let handler = self.on_open;
+            Rc::new(
+                move |event: &ClickEvent,
+                      index: Option<usize>,
+                      window: &mut Window,
+                      cx: &mut App| {
+                    search_focus
+                        .as_ref()
+                        .unwrap_or(&state.read(cx).focus)
+                        .focus(window);
+                    state.update(cx, |menu, cx| menu.highlight(index, cx));
+                    if let Some(handler) = &handler {
+                        handler(event, window, cx);
+                    }
+                },
+            )
+        };
         trigger = group_action(trigger, theme)
             .track_focus(&current.focus)
             .rounded(px(5.))
             .focus(|style| style.bg(theme.raised))
-            .on_key_down({
+            .capture_key_down({
+                let open = open.clone();
                 let state = state.clone();
                 let items = items.clone();
-                move |event: &KeyDownEvent, _, cx| {
+                move |event: &KeyDownEvent, window, cx| {
                     let key = event.keystroke.key.as_str();
                     let current = state.read(cx);
+                    let editing = search_focus
+                        .as_ref()
+                        .is_some_and(|focus| focus.is_focused(window));
                     if key == "escape" && current.open {
+                        current.focus.focus(window);
                         state.update(cx, State::close);
+                    } else if editing && key == "enter" {
+                        let active = current
+                            .active
+                            .filter(|i| {
+                                items.get(*i).is_some_and(|item| {
+                                    item.as_ref().is_some_and(MenuItem::enabled)
+                                })
+                            })
+                            .or_else(|| navigate(&items, None, "home"));
+                        if let Some(index) = active
+                            && let Some(item) = &items[index]
+                        {
+                            current.focus.focus(window);
+                            activate(&state, item, index, &ClickEvent::default(), window, cx);
+                        }
+                    } else if editing && matches!(key, "home" | "end") {
+                        return;
                     } else if let Some(index) = navigate(&items, current.active, key) {
-                        state.update(cx, |menu, cx| menu.highlight(Some(index), cx));
+                        if current.open {
+                            state.update(cx, |menu, cx| menu.highlight(Some(index), cx));
+                        } else {
+                            open(&ClickEvent::default(), Some(index), window, cx);
+                        }
                     } else {
                         return;
                     }
@@ -432,12 +560,11 @@ impl RenderOnce for Menu {
                         state.update(cx, State::close);
                     }
                 } else {
-                    current.focus.focus(window);
                     let first = items
                         .iter()
                         .position(|item| item.as_ref().is_some_and(|i| i.selected && i.enabled()))
                         .or_else(|| navigate(&items, None, "home"));
-                    state.update(cx, |menu, cx| menu.highlight(first, cx));
+                    open(event, first, window, cx);
                 }
             });
         trigger.children(panel)
@@ -445,25 +572,4 @@ impl RenderOnce for Menu {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn keyboard_navigation_wraps_and_skips_inactive_items() {
-        let action = || menu_item("Command").on_click(|_, _, _| {});
-        let items = vec![
-            Some(menu_item("Account")),
-            Some(action()),
-            None,
-            Some(action().disabled(true)),
-            Some(action()),
-        ];
-        assert_eq!(navigate(&items, None, "home"), Some(1));
-        assert_eq!(navigate(&items, None, "end"), Some(4));
-        assert_eq!(navigate(&items, Some(4), "down"), Some(1));
-        assert_eq!(navigate(&items, Some(1), "up"), Some(4));
-        assert_eq!(navigate(&items, Some(1), "down"), Some(4));
-        assert_eq!(navigate(&items, Some(4), "up"), Some(1));
-        assert_eq!(navigate(&items, None, "tab"), None);
-    }
-}
+mod tests;

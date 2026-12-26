@@ -1,0 +1,109 @@
+use super::*;
+
+struct Filter(FocusHandle);
+
+impl Focusable for Filter {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.0.clone()
+    }
+}
+
+impl Render for Filter {
+    fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        div()
+            .track_focus(&self.0)
+            .debug_selector(|| "filter".into())
+            .size_full()
+            .child("Search")
+    }
+}
+
+struct Example {
+    input: Entity<Filter>,
+    events: Rc<Cell<usize>>,
+}
+
+impl Render for Example {
+    fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        let events = self.events.clone();
+        let picked = events.clone();
+        let action = events.clone();
+        let trigger = div().debug_selector(|| "trigger".into()).child("Choose");
+        let trailing = div().debug_selector(|| "action".into()).child(
+            crate::button("save", "Save", Theme::dark())
+                .hit_size(22.)
+                .on_click(move |_, _, _| action.set(2)),
+        );
+        column().child(
+            menu("menu", trigger, Theme::dark())
+                .search(self.input.clone())
+                .on_open(move |_, _, _| events.set(1))
+                .item(
+                    menu_item("First")
+                        .section("Group")
+                        .trailing(trailing)
+                        .on_click(move |_, _, _| picked.set(3)),
+                )
+                .item(menu_item("Second").on_click({
+                    let second = self.events.clone();
+                    move |_, _, _| second.set(4)
+                })),
+        )
+    }
+}
+
+#[gpui::test]
+fn search_and_independent_actions_keep_keyboard_navigation(cx: &mut gpui::TestAppContext) {
+    let events = Rc::new(Cell::new(0));
+    let (_, cx) = cx.add_window_view(|_, cx| Example {
+        input: cx.new(|cx| Filter(cx.focus_handle())),
+        events: events.clone(),
+    });
+    cx.simulate_resize(gpui::size(px(500.), px(500.)));
+    cx.run_until_parked();
+    for (selector, expected) in [("trigger", 1), ("filter", 1), ("action", 2)] {
+        let point = cx.debug_bounds(selector).unwrap().center();
+        cx.simulate_mouse_move(point, None, Default::default());
+        cx.simulate_click(point, Default::default());
+        cx.run_until_parked();
+        assert_eq!(events.get(), expected);
+        assert!(cx.debug_bounds("menu-panel").is_some());
+    }
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    // GPUI retains the last debug bounds after dismissal. A second activation
+    // must fire the opening handler again, not select a command.
+    let previous = cx.debug_bounds("menu-item-1").unwrap().center();
+    cx.simulate_click(previous, Default::default());
+    cx.run_until_parked();
+    assert_eq!(events.get(), 2);
+    let trigger = cx.debug_bounds("trigger").unwrap().center();
+    cx.simulate_mouse_move(trigger, None, Default::default());
+    cx.simulate_click(trigger, Default::default());
+    cx.run_until_parked();
+    assert_eq!(events.get(), 1);
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    assert_eq!(events.get(), 4);
+    let previous = cx.debug_bounds("action").unwrap().center();
+    cx.simulate_click(previous, Default::default());
+    assert_eq!(events.get(), 4);
+}
+#[test]
+fn keyboard_navigation_wraps_and_skips_inactive_items() {
+    let action = || menu_item("Command").on_click(|_, _, _| {});
+    let items = vec![
+        Some(menu_item("Account")),
+        Some(action()),
+        None,
+        Some(action().disabled(true)),
+        Some(action()),
+    ];
+    assert_eq!(navigate(&items, None, "home"), Some(1));
+    assert_eq!(navigate(&items, None, "end"), Some(4));
+    assert_eq!(navigate(&items, Some(4), "down"), Some(1));
+    assert_eq!(navigate(&items, Some(1), "up"), Some(4));
+    assert_eq!(navigate(&items, Some(1), "down"), Some(4));
+    assert_eq!(navigate(&items, Some(4), "up"), Some(1));
+    assert_eq!(navigate(&items, None, "tab"), None);
+}
