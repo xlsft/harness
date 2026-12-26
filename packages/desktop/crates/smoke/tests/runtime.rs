@@ -119,13 +119,26 @@ impl Window {
     async fn send_prompt(&self, project: &Path) -> String {
         self.submit(Command::Create(Box::new(CreateSessionRequest {
             cwd: project.to_str().unwrap().into(),
+            model: "fake-model".into(),
+            effort: Effort::Low.into(),
+            permission_mode: PermissionMode::Default.into(),
             ..Default::default()
         })))
         .await;
         let Update::Opening(id) = self.response().await else {
             panic!("missing session selection");
         };
-        self.wait_for(&id, Session::writable).await;
+        self.wait_for(&id, |session| {
+            if !session.writable() {
+                return false;
+            }
+            let info = session.info().expect("missing initial session metadata");
+            assert_eq!(info.model, "fake-model");
+            assert_eq!(info.effort, "low");
+            assert_eq!(info.permission_mode(), PermissionMode::Default);
+            true
+        })
+        .await;
         self.submit(Command::Send {
             session_id: id.clone(),
             uuid: PROMPT_UUID.into(),
