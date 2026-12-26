@@ -4,8 +4,8 @@ use harness_input::{Confirmation, TextInput};
 use harness_locales::tt;
 use harness_ui::{Theme, button, pane};
 use harness_wire::harness::library::v1::{
-    BoardScope, Card, CommentCardRequest, CreateBoardRequest, CreateCardRequest, DeleteCardRequest,
-    UpdateCardRequest,
+    BoardScope, Card, CardRelationKind, CommentCardRequest, CreateBoardRequest, CreateCardRequest,
+    DeleteCardRequest, RelateCardRequest, UpdateCardRequest,
 };
 
 pub(super) enum Edit {
@@ -13,6 +13,7 @@ pub(super) enum Edit {
     New(String),
     Card,
     Comment,
+    Relation(CardRelationKind),
     Delete,
 }
 
@@ -21,6 +22,7 @@ pub(super) enum Editor {
     New(CreateCardRequest, CardFields),
     Card(UpdateCardRequest, CardFields),
     Comment(CommentCardRequest, Field),
+    Relation(RelateCardRequest, Field),
     Delete(DeleteCardRequest, Confirmation),
 }
 
@@ -134,7 +136,9 @@ pub(super) fn changes(
 impl Editor {
     fn ready(&self, cx: &App) -> bool {
         match self {
-            Self::Board(_, field) | Self::Comment(_, field) => field.ready(cx),
+            Self::Board(_, field) | Self::Relation(_, field) | Self::Comment(_, field) => {
+                field.ready(cx)
+            }
             Self::Card(_, form) | Self::New(_, form) => {
                 form.title.ready(cx)
                     && due_time(form.due.text(cx)).is_some()
@@ -149,6 +153,10 @@ impl Editor {
         let body = pane::body("issue-editor", theme);
         let (title, body) = match self {
             Self::Board(_, field) => (tt("issues.board.create"), body.child(field.render(theme))),
+            Self::Relation(req, field) => (
+                super::detail::relation_label(req.kind()),
+                body.child(field.render(theme)),
+            ),
             Self::Comment(_, field) => (tt("issues.card.comment"), body.child(field.render(theme))),
             Self::Card(_, form) | Self::New(_, form) => (
                 if matches!(self, Self::New(..)) {
@@ -211,7 +219,7 @@ impl Issues {
                 },
                 CardFields::new(&Card::default(), window, cx),
             ),
-            Edit::Card | Edit::Comment | Edit::Delete => {
+            Edit::Card | Edit::Relation(_) | Edit::Comment | Edit::Delete => {
                 let Some(card) = self.selected_card() else {
                     return;
                 };
@@ -223,6 +231,14 @@ impl Issues {
                             ..Default::default()
                         },
                         CardFields::new(card, window, cx),
+                    ),
+                    Edit::Relation(kind) => Editor::Relation(
+                        RelateCardRequest {
+                            id,
+                            kind: kind as i32,
+                            ..Default::default()
+                        },
+                        Field::new(tt("issues.relation.other"), "", false, window, cx),
                     ),
                     Edit::Comment => Editor::Comment(
                         CommentCardRequest {
@@ -239,7 +255,9 @@ impl Issues {
             }
         };
         let first = match &editor {
-            Editor::Board(_, field) | Editor::Comment(_, field) => Some(field),
+            Editor::Board(_, field) | Editor::Relation(_, field) | Editor::Comment(_, field) => {
+                Some(field)
+            }
             Editor::Card(_, form) | Editor::New(_, form) => Some(&form.title),
             Editor::Delete(..) => None,
         };
@@ -293,6 +311,15 @@ impl Issues {
                     split_labels(form.labels.text(cx)),
                 );
                 self.patch(request, cx);
+            }
+            Editor::Relation(request, field) => {
+                self.relate(
+                    RelateCardRequest {
+                        other: field.text(cx).to_owned(),
+                        ..request.clone()
+                    },
+                    cx,
+                );
             }
             Editor::Comment(request, field) => {
                 let request = CommentCardRequest {

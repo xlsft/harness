@@ -1,12 +1,13 @@
 use gpui::{Context, Div, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Theme, button, icon_button, list_action, pane, row};
+use harness_ui::{Theme, button, icon_button, list_action, menu_item, pane, row};
 use harness_wire::harness::{
     agent::v1::GetLocalTrackerIssueRequest,
     auth::v1::GetMeRequest,
     library::v1::{
-        Board, DeleteCardCommentRequest, GetBoardRequest, GetCardRequest, GetCardResponse,
-        ListProjectMembersRequest, ProjectMember, TrackerConnectionScope,
+        Board, CardRelationKind, DeleteCardCommentRequest, GetBoardRequest, GetCardRequest,
+        GetCardResponse, ListProjectMembersRequest, ProjectMember, RelateCardRequest,
+        TrackerConnectionScope,
     },
 };
 
@@ -25,7 +26,25 @@ pub(super) fn can_remove_comment(configure: bool, author: &str, caller: Option<&
     configure || (!author.is_empty() && Some(author) == caller)
 }
 
+pub(super) fn relation_label(kind: CardRelationKind) -> &'static str {
+    match kind {
+        CardRelationKind::Blocks => tt("issues.relation.blocks"),
+        CardRelationKind::BlockedBy => tt("issues.relation.blockedBy"),
+        CardRelationKind::Relates => tt("issues.relation.relates"),
+        CardRelationKind::Duplicates => tt("issues.relation.duplicates"),
+        CardRelationKind::Unspecified => tt("issues.card.relations"),
+    }
+}
+
 impl Issues {
+    pub(super) fn relate(&mut self, request: RelateCardRequest, cx: &mut Context<Self>) {
+        let service = self.ctx.service.clone();
+        self.submit(cx, async move {
+            service.relate_card(request).await?;
+            Ok(Effect::Refresh)
+        });
+    }
+
     fn remove_comment(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.detail.confirming.as_deref() != Some(id) {
             self.detail.confirming = Some(id.to_owned());
@@ -226,13 +245,56 @@ impl Issues {
                     .on_click(move |_, _, cx| cx.open_url(&url)),
             );
         }
+        let editable = board.is_some_and(|board| board.can_edit && board.id == card.board_id);
         body = body
-            .child(pane::section(tt("issues.card.relations"), theme))
+            .child(
+                pane::section(tt("issues.card.relations"), theme).when(editable, |section| {
+                    section.child(
+                        pane::select_menu("add-relation", tt("common.action.add"), theme).items(
+                            [
+                                CardRelationKind::BlockedBy,
+                                CardRelationKind::Blocks,
+                                CardRelationKind::Relates,
+                                CardRelationKind::Duplicates,
+                            ]
+                            .map(|kind| {
+                                menu_item(relation_label(kind)).on_click(cx.listener(
+                                    move |this, _, window, cx| {
+                                        this.edit(super::editor::Edit::Relation(kind), window, cx)
+                                    },
+                                ))
+                            }),
+                        ),
+                    )
+                }),
+            )
             .children(card.relations.iter().enumerate().map(|(i, link)| {
                 let id = link.card_id.clone();
-                list_action(pane::item(("related", i), theme), theme)
-                    .child(pane::caption(link.key.clone(), link.title.clone(), theme))
-                    .on_click(cx.listener(move |this, _, _, cx| this.select_card(id.clone(), cx)))
+                row()
+                    .child(
+                        list_action(pane::item(("related", i), theme), theme)
+                            .flex_1()
+                            .min_w_0()
+                            .child(relation_label(link.kind()))
+                            .child(pane::caption(link.key.clone(), link.title.clone(), theme))
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| this.select_card(id.clone(), cx)),
+                            ),
+                    )
+                    .when(editable, |row| {
+                        let request = RelateCardRequest {
+                            id: card.id.clone(),
+                            kind: link.kind,
+                            other: link.card_id.clone(),
+                            remove: true,
+                        };
+                        row.child(
+                            button(("remove-relation", i), tt("common.action.unlink"), theme)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.relate(request.clone(), cx)
+                                })),
+                        )
+                    })
             }))
             .child(pane::section(tt("issues.detail.comments"), theme))
             .children(detail.comments.iter().enumerate().map(|(index, comment)| {
