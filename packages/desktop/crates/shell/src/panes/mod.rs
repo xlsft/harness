@@ -27,7 +27,7 @@ use gpui::{AnyView, App, WeakEntity, Window};
 use harness_actions::{Command, Service};
 use harness_locales::tt;
 use harness_session::Session;
-use harness_wire::harness::agent::v1::InitializeResponse;
+use harness_wire::harness::agent::v1::{InitializeResponse, SessionInfo};
 pub(super) use side_chats::append_quote;
 use std::sync::{Arc, RwLock};
 pub(super) use terminal::reveal_terminal;
@@ -41,7 +41,26 @@ pub(crate) struct PaneContext {
     pub(crate) section: Option<String>,
 }
 
+fn project_folder(info: &SessionInfo) -> &str {
+    if info.remote || info.no_folder {
+        ""
+    } else {
+        &info.cwd
+    }
+}
+
 impl PaneContext {
+    fn project_folder(&self) -> String {
+        self.session
+            .as_ref()
+            .and_then(|session| {
+                let session = session.read().ok()?;
+                let info = session.info()?;
+                (info.id == self.session_id).then(|| project_folder(info).to_owned())
+            })
+            .unwrap_or_default()
+    }
+
     pub(super) fn profile(&self, cx: &App) -> Option<Arc<InitializeResponse>> {
         self.shell.upgrade()?.read(cx).profile.clone()
     }
@@ -190,6 +209,20 @@ impl Pane {
 mod tests {
     use super::*;
     use gpui::AssetSource;
+    #[test]
+    fn remote_and_private_sessions_never_supply_local_project_paths() {
+        let mut info = SessionInfo {
+            cwd: "/repo".into(),
+            ..Default::default()
+        };
+        assert_eq!(project_folder(&info), "/repo");
+        info.remote = true;
+        assert_eq!(project_folder(&info), "");
+        info.remote = false;
+        info.no_folder = true;
+        assert_eq!(project_folder(&info), "");
+    }
+
     #[test]
     fn persisted_routes_resolve_without_collisions() {
         for &pane in Pane::ALL {
