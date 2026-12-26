@@ -1018,6 +1018,8 @@
   "transcript.message.startSideChat": "Новый боковой чат с этим сообщением",
   "transcript.prompt.permission": "Разрешение",
   "transcript.prompt.question": "Вопрос",
+  "transcript.speech.read": "Прочитать вслух",
+  "transcript.speech.stop": "Остановить чтение",
   "transcript.thought.active": "Рассуждения",
   "transcript.thought.completed": "Рассуждение",
   "transcript.thought.duration": "Рассуждение заняло {0} с",

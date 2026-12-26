@@ -3,6 +3,7 @@
 mod content;
 mod message;
 mod preview;
+mod speech;
 mod thought;
 mod time;
 mod timeline;
@@ -29,6 +30,7 @@ use harness_workspace::{Command, Context as Capabilities, Placement, Registry};
 use timeline::{Row, Timeline};
 
 pub use harness_markdown::blocks as message_text;
+pub use speech::{ReadAloud, Speech, last_answer};
 pub use user::{message_quote, user_bubble};
 
 /// A feature's latest event can be kept in chronological order or pinned after the conversation.
@@ -66,6 +68,8 @@ pub struct Transcript {
     registry: Arc<Registry>,
     presenters: &'static [EventPresentation],
     session: Option<Arc<RwLock<Session>>>,
+    speech: Option<Speech>,
+    read_hint: Option<speech::Hint>,
     side_chat: fn(&SessionInfo) -> bool,
     log_id: String,
     capabilities: Capabilities,
@@ -100,6 +104,8 @@ impl Transcript {
             registry,
             presenters: &[],
             session: None,
+            speech: None,
+            read_hint: None,
             side_chat: |_| false,
             log_id: String::new(),
             capabilities: Capabilities::default(),
@@ -142,6 +148,7 @@ impl Transcript {
         *self = Self {
             presenters: self.presenters,
             side_chat: self.side_chat,
+            read_hint: self.read_hint,
             ..Self::new(self.registry.clone())
         };
         cx.notify();
@@ -176,6 +183,7 @@ impl Transcript {
             self.timeline = Timeline::default();
             self.expanded.clear();
             self.collapsed.clear();
+            self.speech = None;
             self.clock = None;
             self.log_id = current.log_id().to_owned();
         }

@@ -1018,6 +1018,8 @@
   "transcript.message.startSideChat": "New side chat with this message",
   "transcript.prompt.permission": "Permission",
   "transcript.prompt.question": "Question",
+  "transcript.speech.read": "Read aloud",
+  "transcript.speech.stop": "Stop reading",
   "transcript.thought.active": "Thinking",
   "transcript.thought.completed": "Thought",
   "transcript.thought.duration": "Thought for {0}s",

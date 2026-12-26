@@ -229,7 +229,8 @@ impl Transcript {
             );
         }
         if let Some(Event::AssistantMessage(assistant)) = frame.event.as_ref() {
-            footer = footer
+            footer = self
+                .speech_button(footer, index, current, theme, cx)
                 .w_full()
                 .child(div().flex_1())
                 .child(div().min_w_0().truncate().child(metadata(assistant)));

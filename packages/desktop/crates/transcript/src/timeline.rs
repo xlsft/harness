@@ -45,6 +45,7 @@ impl Stream {
 
 #[derive(Default)]
 pub(super) struct Timeline {
+    pub answers: HashMap<usize, usize>,
     origins: HashMap<usize, usize>,
     durations: HashMap<(usize, usize), i64>,
     pub rows: Vec<Row>,
@@ -188,21 +189,25 @@ impl Timeline {
                         self.rows.truncate(start);
                         self.pinned.retain(|_, index| *index < event);
                         self.tools.retain(|_, row| *row < start);
+                        self.answers.retain(|_, end| *end < event);
                         self.parallel.retain(|_, frame| *frame < event);
                         self.streaming.retain(|_, row| *row < start);
                         self.inline.retain(|_, row| *row < start);
                     }
                     self.rows.push(Row::Event(index));
                 }
-                Event::TurnFinished(turn)
+                Event::TurnFinished(turn) => {
+                    if let Some((last, _)) = crate::speech::answer(events, index) {
+                        self.answers.insert(last, index);
+                    }
                     if matches!(
                         turn.result(),
                         turn_finished::Result::ErrorDuringExecution
                             | turn_finished::Result::ErrorMaxTurns
                             | turn_finished::Result::Interrupted
-                    ) =>
-                {
-                    self.rows.push(Row::Event(index))
+                    ) {
+                        self.rows.push(Row::Event(index));
+                    }
                 }
                 Event::UserMessage(_)
                 | Event::Notice(_)
