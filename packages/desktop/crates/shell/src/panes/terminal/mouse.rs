@@ -111,7 +111,7 @@ impl Pointer {
             code = 3;
         }
         if mode != Mode::Press {
-            code |= u8::from(mods.alt) * 8 | u8::from(mods.control) * 16;
+            code |= (u8::from(mods.alt) * 8) | (u8::from(mods.control) * 16);
         }
         let (row, col) = (cell.0 + 1, cell.1 + 1);
         let data = match encoding {
