@@ -8,6 +8,7 @@ type Handler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 #[derive(Clone, Copy)]
 enum Content {
     Label,
+    Switch(bool),
     Icon(&'static str),
 }
 
@@ -68,6 +69,21 @@ pub fn icon_button(
     }
 }
 
+/// Create a 28×16 two-state control. Its owner supplies the next value on activation.
+pub fn switch(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    checked: bool,
+    theme: Theme,
+) -> Button {
+    Button {
+        content: Content::Switch(checked),
+        variant: Variant::Ghost,
+        hit_size: 16.,
+        ..button(id, label, theme)
+    }
+}
+
 impl Button {
     /// Set the font or glyph size in pixels.
     pub fn size(mut self, size: f32) -> Self {
@@ -97,6 +113,7 @@ impl Button {
     pub fn primary(mut self) -> Self {
         self.variant = match self.content {
             Content::Label => Variant::Primary,
+            Content::Switch(_) => Variant::Ghost,
             Content::Icon(_) => Variant::Inverted,
         };
         self
@@ -124,6 +141,13 @@ impl Button {
     fn colors(&self, enabled: bool) -> (Rgba, Rgba) {
         let theme = self.theme;
         let clear = transparent_black().into();
+        if let Content::Switch(checked) = self.content {
+            return if checked {
+                (theme.accent, theme.on_accent)
+            } else {
+                (theme.line, theme.muted)
+            };
+        }
         match (self.variant, enabled) {
             (Variant::Inverted, false) => (theme.disabled, theme.ground),
             (_, false) => (clear, theme.disabled),
@@ -157,6 +181,14 @@ impl RenderOnce for Button {
                 .px_3()
                 .whitespace_nowrap()
                 .child(self.label),
+            Content::Switch(checked) => control
+                .border_color(transparent_black())
+                .w(px(28.))
+                .p(px(1.))
+                .tooltip(tooltip(self.label))
+                .when_else(checked, |s| s.justify_end(), |s| s.justify_start())
+                .when(handler.is_none(), |s| s.opacity(0.5))
+                .child(gpui::div().size(px(12.)).bg(tint)),
             Content::Icon(name) => control
                 .border_color(transparent_black())
                 .w(px(self.hit_size))
@@ -169,6 +201,9 @@ impl RenderOnce for Button {
         };
 
         let control = control.cursor_pointer().tab_index(0).on_click(handler);
+        if matches!(self.content, Content::Switch(_)) {
+            return control.focus(|s| s.border_color(theme.strong));
+        }
         match self.variant {
             Variant::Primary => control
                 .border_color(theme.accent)
@@ -197,13 +232,18 @@ mod tests {
         for mut control in [
             button("text", "Copy", theme),
             icon_button("icon", "copy", "Copy", theme),
+            switch("switch", "Copy", true, theme),
         ] {
             assert!(control.take_handler().is_none());
             let mut control = control.on_click(|_, _, _| {});
             assert!(control.take_handler().is_some());
             let mut control = control.disabled(true).on_click(|_, _, _| {});
             assert!(control.take_handler().is_none());
-            assert_eq!(control.colors(false).1, theme.disabled);
+            if matches!(control.content, Content::Switch(_)) {
+                assert_eq!(control.colors(false), control.colors(true));
+            } else {
+                assert_eq!(control.colors(false).1, theme.disabled);
+            }
         }
     }
 

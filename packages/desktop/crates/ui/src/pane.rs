@@ -7,6 +7,7 @@ use gpui::{
 };
 use harness_locales::tt;
 
+pub use crate::button::switch;
 pub use crate::list_row as item;
 
 /// Create a full-height content area whose children can shrink independently.
