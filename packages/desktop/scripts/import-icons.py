@@ -22,6 +22,14 @@ for name, data in paths.items():
     mask(name, f'<path d="{data}"/>')
 mask("left", f'<path transform="translate(24 0) scale(-1 1)" d="{paths["right"]}"/>')
 mask("arrow-up", f'<path transform="rotate(-90 12 12)" d="{paths["arrow-right"]}"/>')
+# The loader animates the three accent paths of the static wordmark independently.
+mark = (ui / "components/brand/mark/Mark.vue").read_text()
+parts = re.findall(r'<path\s+data-part="([abt])"\s+d="([^"]+)"', mark)
+accent = [path.attrib["d"] for path in wordmark.findall("path") if path.attrib["fill"] != "currentColor"]
+if [name for name, _ in parts] != ["a", "b", "t"] or [data for _, data in parts] != accent:
+    raise ValueError("The animated and static Harness marks must share their paths")
+for name, data in parts:
+    mask(f"mark-{name}", f'<path d="{data}"/>', "0 0 232 155")
 for name in ("mark", "wordmark"):
     shapes = "".join(
         f'<path d="{path.attrib["d"]}"/>' for path in wordmark.findall("path")

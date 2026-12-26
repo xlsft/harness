@@ -72,34 +72,6 @@ impl RenderOnce for Mark {
     }
 }
 
-/// Animate the leading 232-unit mark from the shared wordmark asset.
-pub fn loading_mark(id: impl Into<ElementId>, width: f32) -> Div {
-    let accent = Theme::current().accent;
-    div()
-        .flex_none()
-        .overflow_hidden()
-        .w(px(width))
-        .h(px((width * 155. / 232.).round()))
-        .child(
-            svg()
-                .path("icons/mark.svg")
-                .flex_none()
-                .w(px(width * 1615. / 232.))
-                .h_full()
-                .with_animation(
-                    id,
-                    Animation::new(Duration::from_millis(1200)).repeat(),
-                    move |glyph, phase| {
-                        let intensity = (phase / 0.15).min((0.45 - phase) / 0.30).max(0.);
-                        glyph.text_color(accent.blend(Rgba {
-                            a: 0.45 * intensity,
-                            ..gpui::rgb(0xffffff)
-                        }))
-                    },
-                ),
-        )
-}
-
 /// Draw the two original wordmark layers at their shared aspect ratio.
 pub fn wordmark(width: f32, color: Rgba) -> Div {
     div()
