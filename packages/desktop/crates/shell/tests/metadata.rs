@@ -220,16 +220,34 @@ fn project_mode_uses_device_links_without_binding_a_registered_group_again(
         }],
         cx,
     );
-    let header = cx.debug_bounds("sidebar-recent").unwrap();
-    // The project toggle is the middle of three 20px buttons separated by 4px.
-    let project = gpui::point(header.right() - px(34.), header.center().y);
-    cx.simulate_mouse_move(project, None, Default::default());
-    cx.simulate_click(project, Default::default());
-    cx.run_until_parked();
+    select_projects(cx);
     load_projects(&app, &["/code/a", "/code/b"], cx);
     assert!(cx.debug_bounds("session-local").is_some());
     click(cx, "group-actions-\0project:project");
     assert!(cx.debug_bounds("group-link").is_none());
     assert!(cx.debug_bounds("group-create").is_some());
     assert!(app.commands.is_empty());
+}
+
+fn select_projects(cx: &mut VisualTestContext) {
+    let header = cx.debug_bounds("sidebar-recent").unwrap();
+    // The project toggle is the middle of three 20px buttons separated by 4px.
+    let project = gpui::point(header.right() - px(34.), header.center().y);
+    cx.simulate_mouse_move(project, None, Default::default());
+    cx.simulate_click(project, Default::default());
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn reconnect_replaces_the_pending_project_catalog(cx: &mut TestAppContext) {
+    let (app, cx) = sidebar(cx);
+    select_projects(cx);
+    let Ok(Command::Query(Query::ListProjects(old))) = app.commands.try_recv() else {
+        panic!("expected a catalog read");
+    };
+    app.reconnect(cx);
+    assert!(old.reply.is_closed());
+    load_projects(&app, &["/fresh"], cx);
+    click(cx, "group-actions-\0project:project");
+    assert!(cx.debug_bounds("group-create").is_some());
 }

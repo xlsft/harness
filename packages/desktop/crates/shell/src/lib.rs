@@ -367,6 +367,7 @@ impl Shell {
                 self.navigating = false;
                 self.sessions = sessions;
                 self.screen = Screen::Sessions;
+                self.restore_projects(cx);
                 self.refresh_slash(cx);
                 self.editor.read(cx).focus_handle(cx).focus(window);
             }

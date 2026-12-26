@@ -159,6 +159,12 @@ impl Projects {
 }
 
 impl Shell {
+    pub(crate) fn restore_projects(&mut self, cx: &mut Context<Self>) {
+        if self.sidebar.grouping == super::groups::Grouping::Project {
+            self.refresh_projects(cx);
+        }
+    }
+
     pub(super) fn project_actions(&self, menu: Menu, path: &str, cx: &Context<Self>) -> Menu {
         if path.is_empty() {
             return menu;

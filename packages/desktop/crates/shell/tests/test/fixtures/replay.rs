@@ -64,6 +64,15 @@ impl Replay {
         self.apply(None, cx);
     }
 
+    pub fn reconnect(&self, cx: &mut VisualTestContext) {
+        self.events.try_send(Update::Connecting).unwrap();
+        cx.run_until_parked();
+        for update in super::profile::connected() {
+            self.events.try_send(update).unwrap();
+        }
+        cx.run_until_parked();
+    }
+
     pub fn list(&self, cx: &mut VisualTestContext) {
         self.catalog(vec![info()], cx);
     }
