@@ -244,7 +244,8 @@ impl Shell {
     }
 
     fn switch_host(&mut self, host: Option<String>, cx: &mut Context<Self>) -> bool {
-        if self.busy() || self.active_host == host || !self.dispatch(Command::SwitchHost(host), cx) {
+        if self.busy() || self.active_host == host || !self.dispatch(Command::SwitchHost(host), cx)
+        {
             return false;
         }
         self.navigating = true;
