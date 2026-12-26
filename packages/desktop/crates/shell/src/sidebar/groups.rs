@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, HashSet};
 use harness_locales::tt;
 use harness_wire::harness::agent::v1::SessionInfo;
 
+use super::basename;
 use super::projects::{Catalog, Registration};
 use crate::navigation::title;
 
@@ -21,12 +22,6 @@ pub(super) enum Section<'a> {
     Chats,
     Folder(&'a str),
     Flat,
-}
-
-fn basename(path: &str) -> &str {
-    path.rsplit(['/', '\\'])
-        .find(|s| !s.is_empty())
-        .unwrap_or(path)
 }
 
 pub(super) fn checkout(session: &SessionInfo) -> &str {

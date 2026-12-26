@@ -24,6 +24,13 @@ use super::{Shell, panes::Pane};
 pub(super) use actions::Location;
 use groups::Grouping;
 
+/// Resolve a local or remote session folder name on either path convention.
+pub(super) fn basename(path: &str) -> &str {
+    path.rsplit(['/', '\\'])
+        .find(|s| !s.is_empty())
+        .unwrap_or(path)
+}
+
 #[derive(Default)]
 pub(super) struct Sidebar {
     grouping: Grouping,
@@ -187,5 +194,17 @@ impl Shell {
                             ),
                     ),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::basename;
+
+    #[test]
+    fn folder_names_preserve_roots_and_accept_remote_separators() {
+        assert_eq!(basename("/"), "/");
+        assert_eq!(basename("/work/app/"), "app");
+        assert_eq!(basename(r"C:\work\app"), "app");
     }
 }
