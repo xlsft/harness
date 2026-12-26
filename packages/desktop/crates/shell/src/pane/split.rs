@@ -271,13 +271,13 @@ impl Shell {
                         };
                         match region {
                             Region::Left | Region::Right => {
-                                bounds.size.width = bounds.size.width / 2.;
+                                bounds.size.width /= 2.;
                                 if region == Region::Right {
                                     bounds.origin.x += bounds.size.width;
                                 }
                             }
                             Region::Top | Region::Bottom => {
-                                bounds.size.height = bounds.size.height / 2.;
+                                bounds.size.height /= 2.;
                                 if region == Region::Bottom {
                                     bounds.origin.y += bounds.size.height;
                                 }
