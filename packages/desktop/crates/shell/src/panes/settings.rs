@@ -4,11 +4,15 @@ mod account;
 mod activity;
 mod appearance;
 mod classifiers;
+mod computer;
+mod images;
 mod import;
 mod limits;
 mod memory;
 mod preferences;
 mod sandbox;
+mod search;
+mod styles;
 
 use gpui::{
     AnyElement, AnyView, App, Context, Entity, SharedString, Subscription, Window, canvas, div,
@@ -107,11 +111,35 @@ fn sections() -> Vec<Section> {
         .with_view(classifiers::open),
         section(
             Agent,
+            "styles",
+            tt("settings.styles.title"),
+            "brush",
+            tt("settings.search.styles"),
+        )
+        .with_view(styles::open),
+        section(
+            Agent,
             "memory",
             tt("settings.memory.title"),
             "doc",
             tt("settings.search.memory"),
         ),
+        section(
+            Agent,
+            "search",
+            tt("settings.search.title"),
+            "search",
+            tt("settings.search.search"),
+        )
+        .with_view(search::open),
+        section(
+            Agent,
+            "images",
+            tt("settings.images.title"),
+            "image",
+            tt("settings.search.images"),
+        )
+        .with_view(images::open),
         section(
             Agent,
             "speech",
@@ -126,6 +154,14 @@ fn sections() -> Vec<Section> {
             "speaker",
             tt("settings.search.tts"),
         ),
+        section(
+            Agent,
+            "computer",
+            tt("settings.computer.title"),
+            "monitor",
+            tt("settings.search.computer"),
+        )
+        .with_view(computer::open),
         section(
             Integrations,
             "trackers",
