@@ -373,8 +373,8 @@ impl Render for Shell {
                 Screen::Sessions => self.sessions(theme, window, cx),
                 _ => self.connection(theme, cx),
             })
-            .when_some(self.search.clone(), |view, search| view.child(search))
             .children(self.directory_dialog(theme, cx))
+            .when_some(self.search.clone(), |view, search| view.child(search))
     }
 }
 
