@@ -345,6 +345,7 @@ mod tests {
             title: |_| None,
             warning: None,
             patch: None,
+            net_patch: None,
             group: |_| None,
             body: |_| None,
             actions: &[Declaration::new(

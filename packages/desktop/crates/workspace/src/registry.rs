@@ -1,4 +1,4 @@
-use harness_wire::harness::agent::v1::FileDiff;
+use harness_wire::harness::agent::v1::{FileDiff, FileDiffHunk};
 use std::{collections::HashSet, fmt};
 
 use crate::{
@@ -98,6 +98,12 @@ impl Registry {
             return None;
         }
         (self.resolve(tool_name(call))?.patch?)(call)
+    }
+
+    /// Combine a file's successful edits, preserving an explicit empty result for a reverted file.
+    pub fn net_patch(&self, calls: &[ToolCall<'_>]) -> Option<Vec<FileDiffHunk>> {
+        let replay = self.resolve(tool_name(*calls.first()?))?.net_patch?;
+        replay(calls)
     }
 
     /// Read a notice for a collapsed group without building output or resolving actions.

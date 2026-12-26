@@ -12,6 +12,7 @@ pub const TOOLS: &[ToolPresentation] = &[ToolPresentation {
     title,
     warning: None,
     patch: None,
+    net_patch: None,
     group: |_| None,
     body: |_| None,
     actions: &[],

@@ -12,7 +12,7 @@ mod text;
 
 pub use action::{Action, Command, Context, FileTarget};
 pub use harness_session::ToolCall;
-use harness_wire::harness::agent::v1::FileDiff;
+use harness_wire::harness::agent::v1::{FileDiff, FileDiffHunk};
 pub use label::{
     input_first, input_text, named_target, permission_mode_label, row_only, search_group, summary,
     tokens, tool_input, tool_label, tool_label_with, tool_result, tool_summary, tool_summary_with,
@@ -86,6 +86,8 @@ pub struct ToolPresentation {
     pub body: fn(ToolCall<'_>) -> Option<String>,
     /// Contribute a structured change independently of the bounded transcript preview.
     pub patch: Option<fn(ToolCall<'_>) -> Option<FileDiff>>,
+    /// Replay consecutive edits to the same file when the module knows the original content.
+    pub net_patch: Option<NetPatch>,
     pub actions: &'static [Action],
 }
 
@@ -114,6 +116,7 @@ impl ToolPresentation {
             group: |_| None,
             body: |_| None,
             patch: None,
+            net_patch: None,
             actions: &[],
         }
     }
@@ -134,3 +137,6 @@ impl ToolPresentation {
         }
     }
 }
+
+/// Returns None when the caller must fall back to individual patches.
+pub type NetPatch = fn(&[ToolCall<'_>]) -> Option<Vec<FileDiffHunk>>;

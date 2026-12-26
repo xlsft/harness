@@ -14,6 +14,7 @@ const FAMILY: ToolPresentation = ToolPresentation {
     title: |_| Some("Family".into()),
     warning: None,
     patch: None,
+    net_patch: None,
     body: |_| None,
     group: |_| Some("mcp".into()),
     actions: &[],
@@ -325,6 +326,7 @@ fn summary_labels_do_not_leak_descriptions_or_repeat_tool_names() {
 fn only_registered_successes_contribute_to_file_history() {
     let tool = ToolPresentation {
         patch: Some(|_| Some(Default::default())),
+        net_patch: Some(|_| Some(Vec::new())),
         ..EXACT
     };
     let registry = Registry::new(&[&[tool]]).unwrap();
@@ -338,6 +340,8 @@ fn only_registered_successes_contribute_to_file_history() {
         ..Default::default()
     };
     assert!(registry.file_diff(call).is_none());
+    assert!(registry.net_patch(&[]).is_none());
+    assert_eq!(registry.net_patch(&[call]), Some(Vec::new()));
     for (is_error, interrupted) in [(false, false), (true, false), (false, true)] {
         finish.is_error = is_error;
         finish.interrupted = interrupted;
