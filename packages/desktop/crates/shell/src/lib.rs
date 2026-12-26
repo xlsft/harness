@@ -110,9 +110,7 @@ impl Shell {
             .with_side_chat(|info| pane::available(panes::Pane::SideChats, info));
         let registry = transcript.registry().clone();
         let transcript = cx.new(|_| transcript);
-        let server = cx.new(|cx| {
-            TextInput::single_line(Placeholder::Localized(|| tt("auth.server.url")), window, cx)
-        });
+        let server = cx.new(|cx| TextInput::single_line("https://harness.example.com", window, cx));
         let editor = cx.new(|cx| {
             TextInput::embedded(
                 Placeholder::Localized(|| tt("composer.input.placeholder")),
@@ -370,20 +368,9 @@ impl Shell {
             Update::SignedOut { server, managed } => {
                 self.active_host = None;
                 self.host_label = None;
-                self.server
-                    .update(cx, |input, cx| input.set_value(server, window, cx));
-                self.screen = Screen::Login {
-                    managed,
-                    pending: false,
-                };
-                if !managed {
-                    self.server.read(cx).focus_handle(cx).focus(window);
-                }
+                self.show_login(server, managed, window, cx);
             }
-            Update::Code { uri, code } => {
-                cx.open_url(&uri);
-                self.screen = Screen::Verification { uri, code };
-            }
+            Update::Code { uri, code } => self.verify_login(uri, code, cx),
             Update::Connecting => {
                 self.error = None;
                 self.screen = Screen::Connecting;

@@ -184,6 +184,26 @@ impl Replay {
         cx.run_until_parked();
     }
 
+    pub fn signed_out(&self, server: &str, managed: bool, cx: &mut VisualTestContext) {
+        self.events
+            .try_send(Update::SignedOut {
+                server: server.into(),
+                managed,
+            })
+            .unwrap();
+        cx.run_until_parked();
+    }
+
+    pub fn verify(&self, uri: &str, cx: &mut VisualTestContext) {
+        self.events
+            .try_send(Update::Code {
+                uri: uri.into(),
+                code: "TEST-CODE".into(),
+            })
+            .unwrap();
+        cx.run_until_parked();
+    }
+
     pub fn fail(&self, cx: &mut VisualTestContext) {
         self.events
             .try_send(Update::Error("The agent timed out".into()))

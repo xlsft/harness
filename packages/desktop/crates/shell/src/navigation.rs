@@ -334,22 +334,27 @@ impl Render for Shell {
                 },
             ))
             .on_key_down(cx.listener(Self::key_down))
-            .when_some(self.error.as_ref(), |view, error| {
-                view.child(
-                    row()
-                        .p_2()
-                        .gap_2()
-                        .child(div().flex_1().text_color(theme.bad).child(error.clone()))
-                        .child(
-                            button("dismiss", tt("common.action.dismiss"), theme).on_click(
-                                cx.listener(|this, _, _, cx| {
-                                    this.error = None;
-                                    cx.notify();
-                                }),
+            .when_some(
+                self.error
+                    .as_ref()
+                    .filter(|_| matches!(self.screen, Screen::Sessions)),
+                |view, error| {
+                    view.child(
+                        row()
+                            .p_2()
+                            .gap_2()
+                            .child(div().flex_1().text_color(theme.bad).child(error.clone()))
+                            .child(
+                                button("dismiss", tt("common.action.dismiss"), theme).on_click(
+                                    cx.listener(|this, _, _, cx| {
+                                        this.error = None;
+                                        cx.notify();
+                                    }),
+                                ),
                             ),
-                        ),
-                )
-            })
+                    )
+                },
+            )
             .child(match self.screen {
                 Screen::Sessions => self.sessions(theme, window, cx),
                 _ => self.connection(theme, cx),
