@@ -2,11 +2,15 @@
 
 #[cfg(target_os = "macos")]
 mod microphone;
+#[cfg(target_os = "macos")]
+mod playback;
 mod preferences;
 mod reveal;
 
 #[cfg(target_os = "macos")]
 pub use microphone::Microphone;
+#[cfg(target_os = "macos")]
+pub use playback::Playback;
 pub use preferences::Preferences;
 pub use reveal::resolve_reveal_path;
 
