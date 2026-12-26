@@ -45,7 +45,7 @@ fn dragging_both_dividers_changes_preferred_widths(cx: &mut TestAppContext) {
     app.open(cx);
     app.finish(cx);
     drag(cx, "sidebar-resize", 40.);
-    assert_eq!(cx.debug_bounds("sidebar").unwrap().size.width, px(336.));
+    assert_eq!(cx.debug_bounds("sidebar").unwrap().size.width, px(280.));
     click(cx, "tool-Tasks");
     drag(cx, "pane-resize", 80.);
     assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(520.));
@@ -75,7 +75,7 @@ fn restoring_a_session_reopens_its_tabs_after_the_draft_view(cx: &mut TestAppCon
     assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(600.));
     cx.simulate_resize(size(px(640.), px(900.)));
     cx.run_until_parked();
-    assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(640.));
+    assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(400.));
     cx.simulate_resize(size(px(1440.), px(900.)));
     cx.run_until_parked();
     assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(600.));

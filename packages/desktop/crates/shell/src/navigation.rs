@@ -9,9 +9,10 @@ use harness_wire::harness::agent::v1::SessionInfo;
 
 use super::{Command, Screen, Shell};
 
-pub(super) const SIDEBAR_WIDTH: f32 = 296.;
+pub(super) const SIDEBAR_WIDTH: f32 = 240.;
 pub(super) const MIN_SIDEBAR_WIDTH: f32 = 220.;
-pub(super) const MAX_SIDEBAR_WIDTH: f32 = 480.;
+pub(super) const MAX_SIDEBAR_WIDTH: f32 = 440.;
+const MIN_SESSION_WIDTH: f32 = 320.;
 struct SidebarResize;
 
 pub(super) const MIN_CONTENT_WIDTH: f32 = 450.;
@@ -80,7 +81,7 @@ impl History {
 }
 
 pub(super) fn narrow(window: &Window) -> bool {
-    window.viewport_size().width < px(SIDEBAR_WIDTH + MIN_CONTENT_WIDTH)
+    window.viewport_size().width < px(MIN_SIDEBAR_WIDTH + MIN_SESSION_WIDTH)
 }
 
 impl Shell {
@@ -165,7 +166,7 @@ impl Shell {
         }
         self.sidebar_width.clamp(
             px(MIN_SIDEBAR_WIDTH),
-            px(MAX_SIDEBAR_WIDTH).min(window.viewport_size().width - px(MIN_CONTENT_WIDTH)),
+            px(MAX_SIDEBAR_WIDTH).min(window.viewport_size().width - px(MIN_SESSION_WIDTH)),
         )
     }
 
