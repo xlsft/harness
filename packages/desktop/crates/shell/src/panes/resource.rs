@@ -3,7 +3,7 @@ use std::rc::Rc;
 use gpui::{Context, Task};
 
 /// One pane-owned operation. The pane chooses the request and owns any retry.
-pub(super) struct Resource<T> {
+pub(crate) struct Resource<T> {
     data: Option<T>,
     error: Option<String>,
     pending: Option<(Rc<()>, Task<()>)>,
@@ -21,39 +21,39 @@ impl<T> Default for Resource<T> {
 
 impl<T: 'static> Resource<T> {
     /// Borrow the most recent successful response.
-    pub(super) fn data(&self) -> Option<&T> {
+    pub(crate) fn data(&self) -> Option<&T> {
         self.data.as_ref()
     }
 
     /// Transfer a completed response to the pane, for example to append a page.
-    pub(super) fn take(&mut self) -> Option<T> {
+    pub(crate) fn take(&mut self) -> Option<T> {
         self.data.take()
     }
 
     /// The service's translated failure, cleared on the next request.
-    pub(super) fn error(&self) -> Option<&str> {
+    pub(crate) fn error(&self) -> Option<&str> {
         self.error.as_deref()
     }
 
     /// Whether an operation is in flight for this resource.
-    pub(super) fn loading(&self) -> bool {
+    pub(crate) fn loading(&self) -> bool {
         self.pending.is_some()
     }
 
     /// Drop the owned GPUI task without discarding an existing response.
-    pub(super) fn cancel(&mut self) {
+    pub(crate) fn cancel(&mut self) {
         self.pending = None;
     }
 
     /// Invalidate all state when changing the session, selection or filter.
-    pub(super) fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.cancel();
         self.data = None;
         self.error = None;
     }
 
     /// Replace the current request and discard any data from a previous selection.
-    pub(super) fn load<V: 'static>(
+    pub(crate) fn load<V: 'static>(
         &mut self,
         cx: &mut Context<V>,
         select: impl FnOnce(&mut V) -> &mut Self + 'static,
@@ -64,7 +64,7 @@ impl<T: 'static> Resource<T> {
     }
 
     /// Run a follow-up on the owner only after a successful, still-current request.
-    pub(super) fn load_then<V: 'static>(
+    pub(crate) fn load_then<V: 'static>(
         &mut self,
         cx: &mut Context<V>,
         select: impl FnOnce(&mut V) -> &mut Self + 'static,
@@ -76,7 +76,7 @@ impl<T: 'static> Resource<T> {
     }
 
     /// Refresh the same selection while retaining its data on failure.
-    pub(super) fn refresh<V: 'static>(
+    pub(crate) fn refresh<V: 'static>(
         &mut self,
         cx: &mut Context<V>,
         select: impl FnOnce(&mut V) -> &mut Self + 'static,
@@ -86,7 +86,7 @@ impl<T: 'static> Resource<T> {
     }
 
     /// Preserve the last result when the service acknowledges an unchanged revision.
-    pub(super) fn refresh_if<V: 'static>(
+    pub(crate) fn refresh_if<V: 'static>(
         &mut self,
         cx: &mut Context<V>,
         select: impl FnOnce(&mut V) -> &mut Self + 'static,
