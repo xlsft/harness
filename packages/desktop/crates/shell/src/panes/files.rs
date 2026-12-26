@@ -1,6 +1,7 @@
 //! Session-scoped file browser. Only server-listed entries can initiate reads.
 mod actions;
 mod navigation;
+mod search;
 mod tree;
 mod viewer;
 
@@ -16,9 +17,10 @@ use harness_wire::harness::agent::v1::{
 
 use super::{PaneContext, resource::Resource};
 
-pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
+pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
         let mut files = Files {
+            search: search::Search::new(window, cx),
             nav: ctx
                 .section
                 .clone()
@@ -40,6 +42,7 @@ pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct Files {
+    search: search::Search,
     ctx: PaneContext,
     nav: navigation::Navigation,
     roots: Resource<ListFileRootsResponse>,
@@ -166,7 +169,7 @@ impl Render for Files {
                         cx.notify();
                     })),
             )
-            .child(div().flex_1().truncate().child(tt("files.tree.title")))
+            .child(div().flex_1().min_w_0().child(self.search.field.clone()))
             .child(
                 icon_button("ignored", "filter", tt("files.tree.showIgnored"), theme)
                     .selected(self.ignored)
@@ -208,10 +211,12 @@ impl Render for Files {
                 )
             })
             .when(self.show_tree, |frame| {
-                frame.child(
+                let tree = if self.search.field.read(cx).value().trim().is_empty() {
                     self.tree(roots, private, theme, cx)
-                        .when(self.selected.is_some(), |tree| tree.max_h(px(240.))),
-                )
+                } else {
+                    self.results(theme, cx)
+                };
+                frame.child(tree.when(self.selected.is_some(), |tree| tree.max_h(px(240.))))
             })
             .when_some(self.selected.as_deref(), |frame, path| {
                 frame.child(self.viewer(path, private, theme, window, cx))

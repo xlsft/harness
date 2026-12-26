@@ -67,7 +67,7 @@ fn direct_child(directory: &str, entry: &FileEntry) -> bool {
             .is_some_and(|name| name == entry.name.as_str())
 }
 
-fn selectable(entry: &FileEntry) -> Option<FileKind> {
+pub(super) fn selectable(entry: &FileEntry) -> Option<FileKind> {
     match entry.kind() {
         kind @ (FileKind::File | FileKind::Directory) if !entry.deleted => Some(kind),
         _ => None,

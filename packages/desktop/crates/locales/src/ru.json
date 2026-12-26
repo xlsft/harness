@@ -395,6 +395,7 @@
   "files.error.unavailable": "Файл недоступен",
   "files.localSessionRequired": "Просматривать файлы можно только на компьютере, где запущена сессия.",
   "files.save.failed": "Не удалось сохранить файл.",
+  "files.search.placeholder": "Фильтр файлов…",
   "files.status.added": "Добавлено",
   "files.status.deleted": "Удалено",
   "files.status.modified": "Изменён",

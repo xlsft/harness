@@ -395,6 +395,7 @@
   "files.error.unavailable": "File unavailable",
   "files.localSessionRequired": "Files can only be browsed on the machine running this session.",
   "files.save.failed": "Could not save this file.",
+  "files.search.placeholder": "Filter files…",
   "files.status.added": "Added",
   "files.status.deleted": "Deleted",
   "files.status.modified": "Modified",

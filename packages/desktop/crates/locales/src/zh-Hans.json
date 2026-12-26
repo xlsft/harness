@@ -395,6 +395,7 @@
   "files.error.unavailable": "文件不可用",
   "files.localSessionRequired": "只能在运行此会话的电脑上浏览文件。",
   "files.save.failed": "无法保存此文件。",
+  "files.search.placeholder": "筛选文件…",
   "files.status.added": "已添加",
   "files.status.deleted": "已删除",
   "files.status.modified": "已修改",
