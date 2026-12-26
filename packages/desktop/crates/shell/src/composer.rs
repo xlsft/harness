@@ -1,4 +1,6 @@
+mod issue;
 mod modes;
+mod worktree;
 
 use crate::resource::Resource;
 use harness_wire::harness::agent::v1::RunShellCommandResponse;
@@ -23,6 +25,7 @@ pub(super) struct Drafts {
     pub(super) options: CreateSessionRequest,
     attempts: HashMap<String, Attempt>,
     pending: Option<Submission>,
+    launch: issue::Launch,
 }
 
 struct Attempt {
@@ -82,6 +85,7 @@ impl Drafts {
     pub(super) fn opened(&mut self, id: &str) {
         if let Some(Submission::Creating(text)) = &mut self.pending {
             self.options = Default::default();
+            self.launch = Default::default();
             self.pending = Some(Submission::Opening {
                 id: id.to_owned(),
                 text: std::mem::take(text),
@@ -154,6 +158,7 @@ impl Drafts {
     }
 
     pub(super) fn failed(&mut self) {
+        self.launch.pending = None;
         self.pending = None;
     }
 }
@@ -208,12 +213,15 @@ impl Shell {
         drop(session);
         let text = self.editor.read(cx).value().to_owned();
         let Some(id) = self.selected.as_deref() else {
-            let request = CreateSessionRequest {
-                cwd: self.folder.path().to_owned(),
-                ..self.drafts.options.clone()
-            };
+            let (request, link) = self.drafts.launch.prepare(
+                &self.drafts.options,
+                self.folder.path(),
+                self.can_use_worktree(),
+                cx,
+            );
             if self.dispatch(Command::Create(Box::new(request)), cx) {
                 self.navigating = true;
+                self.drafts.launch.pending = link;
                 self.drafts.pending = Some(Submission::Creating(text));
             }
             return;

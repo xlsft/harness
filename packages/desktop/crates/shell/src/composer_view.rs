@@ -42,6 +42,7 @@ impl Shell {
             .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
                 this.attach_files(Some(paths.paths().to_vec()), cx)
             }))
+            .children(self.worktree_controls(theme, cx))
             .children(self.attachment_list(theme, cx))
             .child(self.message_box(session, theme, window, cx))
             .child(self.composer_footer(session, theme, cx))

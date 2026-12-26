@@ -346,7 +346,7 @@ impl Shell {
             self.resolving = false;
             self.show_sidebar = false;
             self.error = None;
-            self.drafts.failed();
+            self.drafts.disconnect();
         }
         if matches!(update, Update::Host(_) | Update::SignedOut { .. }) {
             self.sessions = Catalog::default();
@@ -412,7 +412,7 @@ impl Shell {
                         self.linked.insert(id.clone());
                     }
                 }
-                self.drafts.opened(&id);
+                self.opened_draft(&id, cx);
                 self.select(Some(id), window, cx);
                 self.apply_link(window, cx);
                 self.navigating = false;

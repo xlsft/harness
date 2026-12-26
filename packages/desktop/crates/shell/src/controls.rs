@@ -310,6 +310,10 @@ impl Shell {
         cx.notify();
     }
 
+    pub(super) fn can_use_worktree(&self) -> bool {
+        !self.folder.path().is_empty() && self.draft_target().supports(SessionFeature::Worktree)
+    }
+
     pub(super) fn session_controls(
         &self,
         info: Option<&SessionInfo>,

@@ -122,7 +122,11 @@ impl Shell {
         if !self.editing_folder() {
             return;
         }
+        let changed = self.folder.path() != path;
         self.folder.set(path);
+        if changed {
+            self.draft_folder_changed(cx);
+        }
         self.refresh_slash(cx);
         if !self.linked_draft
             && matches!(self.pending_link, Some(harness_links::DeepLink::New { .. }))
