@@ -5,7 +5,6 @@ use harness_locales::tt;
 use harness_session::Catalog;
 use harness_transport::Error;
 use harness_wire::harness::agent::v1::UpdateSessionRequest;
-use std::collections::{HashMap, HashSet};
 
 impl Connection {
     pub(super) async fn update_session(
@@ -71,34 +70,15 @@ fn operations(catalog: &Catalog, request: UpdateSessionRequest) -> Vec<UpdateSes
     if request.archived != Some(true) {
         return vec![request];
     }
-    let mut children = HashMap::<_, Vec<_>>::new();
-    for info in catalog.sessions() {
-        children
-            .entry(info.parent_session_id.as_str())
-            .or_default()
-            .push(info);
-    }
-    let mut seen = HashSet::from([request.session_id.as_str()]);
-    let mut pending = vec![request.session_id.as_str()];
-    let mut descendants = Vec::new();
-    while let Some(parent) = pending.pop() {
-        if let Some(group) = children.remove(parent) {
-            for child in group {
-                if !seen.insert(child.id.as_str()) {
-                    continue;
-                }
-                pending.push(&child.id);
-                if !child.archived {
-                    descendants.push(UpdateSessionRequest {
-                        session_id: child.id.clone(),
-                        archived: Some(true),
-                        pinned: Some(false),
-                        ..Default::default()
-                    });
-                }
-            }
-        }
-    }
+    let descendants = catalog
+        .archive_descendants(&request.session_id)
+        .into_iter()
+        .map(|child| UpdateSessionRequest {
+            session_id: child.id.clone(),
+            archived: Some(true),
+            pinned: Some(false),
+            ..Default::default()
+        });
     std::iter::once(request).chain(descendants).collect()
 }
 

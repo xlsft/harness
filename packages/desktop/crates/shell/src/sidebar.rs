@@ -41,6 +41,7 @@ pub(super) struct Sidebar {
     folded: HashSet<String>,
     expanded: HashSet<String>,
     search: Option<(Entity<TextInput>, Subscription)>,
+    archive_preview: Option<(String, usize)>,
     context_menu: Option<String>,
     rename: Option<actions::Rename>,
 }

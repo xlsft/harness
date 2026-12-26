@@ -791,6 +791,7 @@
   "session.history.actions": "Session actions",
   "session.history.archive": "Archive",
   "session.history.archiveConfirm": "Archive session and sub-sessions?",
+  "session.history.archiveDescendants": "Also archives {0} sub-sessions. Running sessions will stop.",
   "session.history.archiveWarning": "Running sessions will stop.",
   "session.history.collapseChildren": "Hide sub-sessions",
   "session.history.continueHere": "Continue here…",

@@ -3,7 +3,7 @@ use gpui::{
     div, prelude::*, px,
 };
 use harness_input::{Placeholder, Submit, TextInput};
-use harness_locales::tt;
+use harness_locales::{format_tt, tt};
 use harness_ui::{
     Menu, MenuAnchor, MenuItem, Theme, icon, icon_button, menu, menu_item, row, tooltip,
 };
@@ -93,8 +93,21 @@ impl Shell {
         let pin = id.clone();
         let rename = id.clone();
         let pinned = info.pinned;
+        let menu_id = id.clone();
+        let affected = self
+            .sidebar
+            .archive_preview
+            .as_ref()
+            .filter(|(target, _)| target == &info.id)
+            .map_or(0, |(_, count)| *count);
         let actions = menu(SharedString::from(format!("actions-{id}")), trigger, theme)
             .anchor(anchor)
+            .on_open(cx.listener(move |this, _, _, cx| {
+                this.sidebar.context_menu = None;
+                let count = this.sessions.archive_descendants(&menu_id).len();
+                this.sidebar.archive_preview = Some((menu_id.to_string(), count));
+                cx.notify();
+            }))
             .disabled(self.busy() || info.archived)
             .width(320.);
         let actions = if location == Location::Sidebar
@@ -167,7 +180,11 @@ impl Shell {
             menu_item(tt("session.history.archive"))
                 .debug_id("session-archive")
                 .icon("archive")
-                .description(tt("session.history.archiveWarning"))
+                .description(if affected == 0 {
+                    tt("session.history.archiveWarning").to_owned()
+                } else {
+                    format_tt("session.history.archiveDescendants", &[&affected])
+                })
                 .confirm(tt("session.history.archiveConfirm"))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.archive_session(&id, cx);

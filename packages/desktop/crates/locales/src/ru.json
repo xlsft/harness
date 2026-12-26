@@ -791,6 +791,7 @@
   "session.history.actions": "Действия с сессией",
   "session.history.archive": "В архив",
   "session.history.archiveConfirm": "Отправить сессию и дочерние сессии в архив?",
+  "session.history.archiveDescendants": "Дочерние сессии ({0}) тоже попадут в архив. Активные сессии остановятся.",
   "session.history.archiveWarning": "Активные сессии будут остановлены.",
   "session.history.collapseChildren": "Скрыть дочерние сессии",
   "session.history.continueHere": "Продолжить здесь…",

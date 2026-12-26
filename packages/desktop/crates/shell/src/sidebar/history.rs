@@ -314,8 +314,7 @@ impl Shell {
             .child(
                 div().absolute().right(px(5.)).top(px(4.)).child(
                     self.session_actions(info, Location::Sidebar, theme, cx)
-                        .request_open(self.sidebar.context_menu.as_deref() == Some(&id))
-                        .on_open(cx.listener(|this, _, _, _| this.sidebar.context_menu = None)),
+                        .request_open(self.sidebar.context_menu.as_deref() == Some(&id)),
                 ),
             );
         interactive(control, theme).on_click(cx.listener(

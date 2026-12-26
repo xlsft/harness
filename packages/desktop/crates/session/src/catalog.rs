@@ -42,6 +42,35 @@ impl Catalog {
         &self.sessions
     }
 
+    /// Listed sub-sessions affected by archiving this session. Archived
+    /// parents still link their descendants, and malformed cycles stop here.
+    pub fn archive_descendants(&self, id: &str) -> Vec<&SessionInfo> {
+        let mut children = HashMap::<_, Vec<_>>::new();
+        for info in self.sessions() {
+            children
+                .entry(info.parent_session_id.as_str())
+                .or_default()
+                .push(info);
+        }
+        let mut seen = HashSet::from([id]);
+        let mut pending = vec![id];
+        let mut descendants = Vec::new();
+        while let Some(parent) = pending.pop() {
+            if let Some(group) = children.remove(parent) {
+                for child in group {
+                    if !seen.insert(child.id.as_str()) {
+                        continue;
+                    }
+                    pending.push(&child.id);
+                    if !child.archived {
+                        descendants.push(child);
+                    }
+                }
+            }
+        }
+        descendants
+    }
+
     /// Incorporate a create or resume response. Publish only on actual changes.
     pub fn upsert(&mut self, info: &SessionInfo) -> bool {
         if !self.update(info) {
@@ -230,5 +259,25 @@ mod tests {
         assert!(snapshot.has_active_work(None));
         assert!(!catalog.has_active_work(None));
         assert!(Arc::ptr_eq(&catalog.sessions, &snapshot.sessions));
+    }
+
+    #[test]
+    fn archive_includes_nested_sessions_through_hidden_parents_once() {
+        let link = |id: &str, parent: &str, archived| SessionInfo {
+            id: id.into(),
+            parent_session_id: parent.into(),
+            archived,
+            ..Default::default()
+        };
+        let sessions = Catalog::new(vec![
+            link("a", "c", false),
+            link("b", "a", true),
+            link("c", "b", false),
+            link("d", "other", false),
+        ]);
+        assert_eq!(
+            sessions.archive_descendants("a"),
+            [sessions.get("c").unwrap()]
+        );
     }
 }

@@ -791,6 +791,7 @@
   "session.history.actions": "会话操作",
   "session.history.archive": "归档",
   "session.history.archiveConfirm": "将会话及其子会话归档？",
+  "session.history.archiveDescendants": "还将归档 {0} 个子会话。正在运行的会话将停止。",
   "session.history.archiveWarning": "正在运行的会话将停止。",
   "session.history.collapseChildren": "隐藏子会话",
   "session.history.continueHere": "在此处继续…",
