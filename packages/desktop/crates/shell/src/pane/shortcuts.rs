@@ -11,8 +11,9 @@ impl Shell {
     ) -> bool {
         let key = &event.keystroke;
         if key.key == "escape" && key.modifiers.number_of_modifiers() == 0 && !event.is_held {
-            if self.panes.expanded {
-                self.panes.expanded = false;
+            if let Some(active) = self.panes.active()
+                && self.panes.layout.expanded.remove(&active)
+            {
                 cx.notify();
                 return true;
             }

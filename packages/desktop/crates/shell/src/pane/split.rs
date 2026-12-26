@@ -129,7 +129,7 @@ impl Shell {
         theme: Theme,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let expanded = self.panes.expanded;
+        let expanded = self.panes.active() == Some(id) && self.panes.layout.expanded.contains(&id);
         let header = pane::header(id.title(), theme)
             .id("pane-title")
             .debug_selector(move || format!("pane-title-{}", id.id()))
@@ -147,7 +147,11 @@ impl Shell {
                         theme,
                     )
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.panes.expanded = !this.panes.expanded;
+                        if expanded {
+                            this.panes.layout.expanded.remove(&id);
+                        } else {
+                            this.panes.layout.expanded.insert(id);
+                        }
                         this.open_pane(id, window, cx);
                     })),
                 )

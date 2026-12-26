@@ -6,7 +6,7 @@ mod split;
 mod tree;
 use tree::{Region, Tree};
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use gpui::{
     AnyView, App, Context, Div, DragMoveEvent, Empty, FocusHandle, Focusable, Pixels, Window, div,
@@ -28,6 +28,7 @@ const HANDLE: f32 = 6.;
 #[derive(Default)]
 struct Layout {
     tree: Option<Tree>,
+    expanded: HashSet<Pane>,
     active: Option<Pane>,
 }
 
@@ -43,6 +44,9 @@ impl Layout {
     fn show(&mut self, pane: Pane, available: Pixels, widths: &HashMap<Pane, Pixels>) {
         self.active = Some(pane);
         if !self.tabs().contains(&pane) {
+            if pane == Pane::Attempts {
+                self.expanded.insert(pane);
+            }
             self.tree = Some(match self.tree.take() {
                 Some(tree) => tree.append(pane, self.width(available, widths).unwrap_or(available)),
                 None => Tree::Leaf(pane),
@@ -55,6 +59,7 @@ impl Layout {
         let Some(index) = tabs.iter().position(|id| *id == pane) else {
             return;
         };
+        self.expanded.remove(&pane);
         tabs.remove(index);
         self.tree = self.tree.take().and_then(|tree| tree.remove(pane));
         if self.active == Some(pane) {
@@ -115,7 +120,6 @@ pub(super) struct Host {
     saved: HashMap<String, Layout>,
     views: HashMap<Pane, AnyView>,
     pub(crate) widths: HashMap<Pane, Pixels>,
-    expanded: bool,
     focus: FocusHandle,
 }
 
@@ -127,7 +131,6 @@ impl Host {
             saved: HashMap::new(),
             views: HashMap::new(),
             widths: HashMap::new(),
-            expanded: false,
             focus: cx.focus_handle(),
         }
     }
@@ -136,7 +139,6 @@ impl Host {
     pub(super) fn switch(&mut self, from: Option<&str>, to: Option<&str>) {
         self.requests.switch();
         self.views.clear();
-        self.expanded = false;
         if let Some(from) = from {
             self.saved
                 .insert(from.to_owned(), std::mem::take(&mut self.layout));
@@ -151,9 +153,6 @@ impl Host {
     fn dismiss(&mut self, pane: Pane) {
         self.views.remove(&pane);
         self.layout.close(pane);
-        if self.active().is_none() {
-            self.expanded = false;
-        }
     }
 
     pub(super) fn clear(&mut self) {
@@ -387,7 +386,7 @@ impl Shell {
         };
         let available = window.viewport_size().width - self.visible_sidebar_width(window);
         let width = self.panes.layout.width(available, &self.panes.widths);
-        let expanded = self.panes.expanded;
+        let expanded = self.panes.layout.expanded.contains(&active);
         let tabs = self.panes.layout.tabs();
         let body = match &self.panes.layout.tree {
             Some(tree) if !expanded && width.is_some() => self.pane_tree(tree, 1, theme, cx),
@@ -494,6 +493,22 @@ mod tests {
         assert_eq!(layout.active, Some(Pane::Tasks));
         layout.close(Pane::Tasks);
         assert!(layout.active.is_none());
+    }
+
+    #[test]
+    fn attempts_open_expanded_without_changing_neighboring_views() {
+        let mut layout = Layout::default();
+        for pane in [Pane::Tasks, Pane::Attempts] {
+            layout.show(pane, px(1300.), &HashMap::new());
+        }
+        assert!(layout.expanded.contains(&Pane::Attempts));
+        assert!(!layout.expanded.contains(&Pane::Tasks));
+        layout.expanded.remove(&Pane::Attempts);
+        layout.show(Pane::Attempts, px(1300.), &HashMap::new());
+        assert!(layout.expanded.is_empty());
+        layout.close(Pane::Attempts);
+        layout.show(Pane::Attempts, px(1300.), &HashMap::new());
+        assert!(layout.expanded.contains(&Pane::Attempts));
     }
 
     #[test]
