@@ -5,12 +5,23 @@ use gpui::{AsyncWindowContext, Context, Focusable, Timer, WeakEntity, Window, pr
 use harness_actions::socket::{Frame, Host, retry_delay};
 use harness_locales::tt;
 use harness_wire::harness::agent::v1::{
-    BrowserState, GetBrowserAvailabilityRequest, ListBrowserTabsRequest, OpenBrowserRequest,
+    BrowserState, GetBrowserAvailabilityRequest, InstallBrowserRequest, ListBrowserTabsRequest,
+    OpenBrowserRequest,
 };
 use serde_json::Value;
 
 impl Browser {
     pub(super) fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.run(Phase::Opening, window, cx);
+    }
+
+    pub(super) fn install(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.phase.download_version().is_some() {
+            self.run(Phase::Installing(Default::default()), window, cx);
+        }
+    }
+
+    fn run(&mut self, phase: Phase, window: &mut Window, cx: &mut Context<Self>) {
         if self.busy() || !self.local() {
             return;
         }
@@ -22,10 +33,11 @@ impl Browser {
         self.confirmation = None;
         self.notice = None;
         self.surface.clear(Some(window), cx);
-        self.phase = Phase::Opening;
+        let installing = matches!(phase, Phase::Installing(_));
+        self.phase = phase;
         let ctx = self.ctx.clone();
         self.reader = Some(cx.spawn_in(window, async move |pane, cx| {
-            let phase = match watch(&ctx, &pane, cx).await {
+            let phase = match watch(&ctx, &pane, cx, installing).await {
                 Ok(phase) => phase,
                 Err(error) => Phase::Failed(error),
             };
@@ -87,16 +99,41 @@ async fn watch(
     ctx: &PaneContext,
     pane: &WeakEntity<Browser>,
     cx: &mut AsyncWindowContext,
+    installing: bool,
 ) -> Result<Phase, String> {
+    if installing {
+        let mut stream = ctx
+            .service
+            .install_browser(InstallBrowserRequest {})
+            .await?;
+        loop {
+            let Some(progress) = stream.next().await? else {
+                return Err(tt("connection.error.closed").into());
+            };
+            if progress.done {
+                break;
+            }
+            if pane
+                .update(cx, |pane, cx| {
+                    pane.phase = Phase::Installing(progress);
+                    cx.notify();
+                })
+                .is_err()
+            {
+                return Ok(Phase::Stopped);
+            }
+        }
+    }
     let available = ctx
         .service
         .get_browser_availability(GetBrowserAvailabilityRequest {})
         .await?;
     if !available
         .availability
+        .as_ref()
         .is_some_and(|browser| browser.available)
     {
-        return Ok(Phase::Unavailable);
+        return Ok(Phase::Unavailable(available.availability));
     }
     let mut attempt = 0;
     loop {

@@ -9,11 +9,11 @@ mod viewport;
 use gpui::{AnyView, App, Context, Entity, FocusHandle, Render, Task, Window, div, prelude::*, px};
 use harness_actions::socket::Frame;
 use harness_input::{Confirmation, Placeholder, Submit, TextInput};
-use harness_locales::tt;
+use harness_locales::{format_tt, tt};
 use harness_ui::{Theme, button, column, pane, row};
 use harness_wire::harness::agent::v1::{
-    BrowserState, BrowserTab, ClearBrowserDataRequest, ClearBrowserDataResponse,
-    CloseBrowserRequest, CloseBrowserResponse,
+    BrowserAvailability, BrowserState, BrowserTab, ClearBrowserDataRequest,
+    ClearBrowserDataResponse, CloseBrowserRequest, CloseBrowserResponse, InstallBrowserResponse,
 };
 use serde_json::json;
 
@@ -68,11 +68,23 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
 
 enum Phase {
     Opening,
-    Unavailable,
+    Unavailable(Option<BrowserAvailability>),
+    Installing(InstallBrowserResponse),
     Watching,
     Reconnecting,
     Failed(String),
     Stopped,
+}
+
+impl Phase {
+    fn download_version(&self) -> Option<&str> {
+        match self {
+            Self::Unavailable(Some(info)) if info.downloadable && !info.available => {
+                Some(&info.download_version)
+            }
+            _ => None,
+        }
+    }
 }
 
 struct Browser {
@@ -255,17 +267,41 @@ impl Render for Browser {
                 "",
                 theme,
             )),
-            Phase::Unavailable => frame.child(
+            Phase::Unavailable(_) => frame.child(
                 pane::empty(
                     "globe",
                     tt("browser.install.missing"),
                     tt("browser.install.supported"),
                     theme,
                 )
+                .when_some(self.phase.download_version(), |card, version| {
+                    card.child(
+                        button(
+                            "download-browser",
+                            format_tt("browser.install.download", &[&version]),
+                            theme,
+                        )
+                        .primary()
+                        .on_click(cx.listener(|this, _, window, cx| this.install(window, cx))),
+                    )
+                })
                 .child(
                     button("check-browser", tt("common.action.retry"), theme)
                         .on_click(cx.listener(|this, _, window, cx| this.start(window, cx))),
                 ),
+            ),
+            Phase::Installing(frame_data) => frame.child(
+                pane::empty("globe", tt("browser.install.pending"), "", theme)
+                    .when_some(
+                        harness_ui::download_percent(
+                            frame_data.downloaded_bytes,
+                            frame_data.total_bytes,
+                        ),
+                        |card, percent| card.child(harness_ui::download_progress(percent, theme)),
+                    )
+                    .when(frame_data.total_bytes <= 0, |card| {
+                        card.child(harness_ui::spinner("browser-installing", 14., theme.muted))
+                    }),
             ),
             Phase::Failed(error) => frame.child(pane::retry(
                 error.clone(),
@@ -295,5 +331,36 @@ impl Render for Browser {
             }
             Phase::Watching => frame.child(self.viewport(self.stage(theme, cx), cx)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn installation_requires_an_available_download_and_cannot_reenter() {
+        let mut info = BrowserAvailability {
+            download_version: "145".into(),
+            ..Default::default()
+        };
+        assert!(Phase::Unavailable(None).download_version().is_none());
+        assert!(
+            Phase::Unavailable(Some(info.clone()))
+                .download_version()
+                .is_none()
+        );
+        info.downloadable = true;
+        assert_eq!(
+            Phase::Unavailable(Some(info.clone())).download_version(),
+            Some("145")
+        );
+        info.available = true;
+        assert!(Phase::Unavailable(Some(info)).download_version().is_none());
+        assert!(
+            Phase::Installing(Default::default())
+                .download_version()
+                .is_none()
+        );
     }
 }
