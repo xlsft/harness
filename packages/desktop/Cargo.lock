@@ -2569,6 +2569,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-issues"
+version = "0.1.0"
+dependencies = [
+ "harness-wire",
+ "harness-workspace",
+]
+
+[[package]]
 name = "harness-links"
 version = "0.1.0"
 dependencies = [
