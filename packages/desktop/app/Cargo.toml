@@ -5,27 +5,70 @@ edition.workspace = true
 publish.workspace = true
 
 [features]
-default = ["bash", "read", "edit", "grep", "mcp"]
-grep = ["dep:harness-grep"]
-mcp = ["dep:harness-mcp"]
+default = [
+    "agents",
+    "bash",
+    "browser",
+    "computer",
+    "directories",
+    "edit",
+    "git",
+    "grep",
+    "issues",
+    "mcp",
+    "media",
+    "read",
+    "sessions",
+    "settings",
+    "terminal",
+    "todo",
+    "web",
+]
+agents = ["dep:harness-agents"]
 bash = ["dep:harness-bash"]
-read = ["dep:harness-read"]
+browser = ["dep:harness-browser"]
+computer = ["dep:harness-computer"]
+directories = ["dep:harness-directories"]
 edit = ["dep:harness-edit"]
+git = ["dep:harness-git"]
+grep = ["dep:harness-grep"]
+issues = ["dep:harness-issues"]
+mcp = ["dep:harness-mcp"]
+media = ["dep:harness-media"]
+read = ["dep:harness-read"]
+sessions = ["dep:harness-sessions"]
+settings = ["dep:harness-settings"]
+terminal = ["dep:harness-terminal"]
+todo = ["dep:harness-todo"]
+web = ["dep:harness-web"]
 
 [dependencies]
-harness-links = { path = "../crates/links" }
+harness-agents = { path = "../features/agents", optional = true }
+harness-bash = { path = "../features/bash", optional = true }
+harness-browser = { path = "../features/browser", optional = true }
+harness-computer = { path = "../features/computer", optional = true }
+harness-directories = { path = "../features/directories", optional = true }
+harness-edit = { path = "../features/edit", optional = true }
+harness-git = { path = "../features/git", optional = true }
 harness-grep = { path = "../features/grep", optional = true }
+harness-issues = { path = "../features/issues", optional = true }
 harness-mcp = { path = "../features/mcp", optional = true }
+harness-media = { path = "../features/media", optional = true }
+harness-read = { path = "../features/read", optional = true }
+harness-sessions = { path = "../features/sessions", optional = true }
+harness-settings = { path = "../features/settings", optional = true }
+harness-terminal = { path = "../features/terminal", optional = true }
+harness-todo = { path = "../features/todo", optional = true }
+harness-web = { path = "../features/web", optional = true }
+harness-transcript = { path = "../crates/transcript" }
+harness-links = { path = "../crates/links" }
 async-channel.workspace = true
 gpui.workspace = true
 harness-ui = { path = "../crates/ui" }
 harness-auth = { path = "../crates/auth" }
-harness-bash = { path = "../features/bash", optional = true }
-harness-edit = { path = "../features/edit", optional = true }
 harness-input = { path = "../crates/input" }
 harness-locales = { path = "../crates/locales" }
 harness-platform = { path = "../crates/platform" }
-harness-read = { path = "../features/read", optional = true }
 harness-runtime = { path = "../crates/runtime" }
 harness-shell = { path = "../crates/shell" }
 harness-workspace = { path = "../crates/workspace" }

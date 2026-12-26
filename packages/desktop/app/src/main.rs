@@ -70,7 +70,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Shell::new(
                         commands,
                         updates,
-                        registry,
+                        harness_desktop::transcript(registry),
                         window,
                         cx,
                         harness_platform::resolve_reveal_path,

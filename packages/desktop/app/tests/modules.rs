@@ -117,3 +117,43 @@ fn removing_modules_changes_only_their_own_cards() {
         }
     }
 }
+
+#[test]
+fn each_module_works_alone_with_the_shared_icon_catalog() {
+    use gpui::AssetSource;
+    use harness_ui::Icons;
+    use harness_wire::harness::agent::v1::ToolCallStarted;
+    use harness_workspace::{Matcher, ToolCall};
+
+    for module in MODULES {
+        assert!(!module.is_empty());
+        let registry = Registry::new(&[module]).unwrap();
+        for tool in *module {
+            let name = match tool.matches {
+                Matcher::Exact(name) | Matcher::Hidden(name) => name.to_owned(),
+                Matcher::Prefix(prefix) => format!("{prefix}example__inspect"),
+            };
+            let started = ToolCallStarted {
+                name,
+                input_json: "{}".into(),
+                ..Default::default()
+            };
+            let call = ToolCall {
+                started: Some(&started),
+                ..Default::default()
+            };
+            let card = registry.present(call, Context::default());
+            assert_eq!(card.id, tool.id);
+            let path = format!("icons/{}.svg", card.icon.name());
+            assert!(
+                Icons.load(&path).unwrap().is_some(),
+                "{} uses {path}",
+                tool.id
+            );
+            assert_eq!(
+                Registry::default().present(call, Context::default()).id,
+                GENERIC
+            );
+        }
+    }
+}
