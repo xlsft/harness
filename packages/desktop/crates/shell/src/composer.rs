@@ -183,7 +183,12 @@ impl Shell {
         self.editor.update(cx, |editor, cx| {
             editor.set_value(merge(editor.value(), prompt), window, cx);
         });
-        self.refresh_slash(cx);
+        // Links, quotes and pane contributions provide message text, never executable input.
+        if !prompt.is_empty() && !self.drafts.mode.normal() {
+            self.reset_mode(cx);
+        } else {
+            self.refresh_slash(cx);
+        }
     }
 
     pub(super) fn can_send(&self, session: Option<&Session>, cx: &Context<Self>) -> bool {
