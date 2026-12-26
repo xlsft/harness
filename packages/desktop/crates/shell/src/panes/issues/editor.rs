@@ -45,15 +45,7 @@ impl Field {
         window: &mut Window,
         cx: &mut Context<Issues>,
     ) -> Self {
-        let input = cx.new(|cx| {
-            let mut field = if multiline {
-                TextInput::new("", window, cx)
-            } else {
-                TextInput::single_line("", window, cx)
-            };
-            field.set_value(value, window, cx);
-            field
-        });
+        let input = cx.new(|cx| TextInput::prefilled(value, multiline, window, cx));
         Self {
             label,
             _watch: cx.observe(&input, |_, _, cx| cx.notify()),

@@ -201,15 +201,7 @@ impl Extensions {
         self.removal = None;
         let mut watch = Vec::new();
         let mut input = |value: &str, multiline: bool| {
-            let field = cx.new(|cx| {
-                let mut field = if multiline {
-                    TextInput::new("", window, cx)
-                } else {
-                    TextInput::single_line("", window, cx)
-                };
-                field.set_value(value, window, cx);
-                field
-            });
+            let field = cx.new(|cx| TextInput::prefilled(value, multiline, window, cx));
             watch.push(cx.subscribe(&field, |_, _, _: &Changed, cx| cx.notify()));
             field
         };
