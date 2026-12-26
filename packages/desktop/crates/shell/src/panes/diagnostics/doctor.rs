@@ -40,7 +40,8 @@ fn check_card(check: &DoctorCheck, theme: Theme) -> Div {
         DoctorStatus::Pass => (tt("diagnostics.health.pass"), theme.ok),
         DoctorStatus::Warn => (tt("diagnostics.health.warn"), theme.warn),
         DoctorStatus::Fail => (tt("diagnostics.health.fail"), theme.bad),
-        DoctorStatus::Skip | DoctorStatus::Unspecified => (tt("common.action.skip"), theme.muted),
+        DoctorStatus::Skip => (tt("common.status.skipped"), theme.muted),
+        DoctorStatus::Unspecified => (tt("common.status.unknown"), theme.muted),
     };
     let description = detail(check);
     let hint = problem(check)

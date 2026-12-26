@@ -34,7 +34,7 @@ impl Providers {
         body = body.child(header).child(
             pane::section(
                 if provider.scope() == llm::ProviderScope::Global {
-                    tt("common.visibility.shared")
+                    tt("providers.scope.global")
                 } else {
                     tt("common.visibility.private")
                 },

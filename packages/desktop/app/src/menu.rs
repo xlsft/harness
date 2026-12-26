@@ -13,7 +13,7 @@ pub(super) fn install(cx: &App) {
             items: vec![MenuItem::action(tt("common.action.quit"), Quit)],
         },
         Menu {
-            name: tt("common.action.edit").into(),
+            name: tt("app.menu.edit").into(),
             items: vec![
                 MenuItem::os_action(tt("common.action.undo"), Edit::Undo, OsAction::Undo),
                 MenuItem::os_action(tt("common.action.redo"), Edit::Redo, OsAction::Redo),

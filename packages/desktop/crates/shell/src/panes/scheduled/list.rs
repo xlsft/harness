@@ -81,7 +81,7 @@ fn status(run: &ScheduleRun, theme: Theme) -> Div {
         ScheduleRunStatus::Succeeded => (tt("common.status.finished"), theme.ok),
         ScheduleRunStatus::Failed => (tt("common.status.failed"), theme.bad),
         ScheduleRunStatus::Interrupted => (tt("common.status.interrupted"), theme.muted),
-        ScheduleRunStatus::Skipped => (tt("scheduled.run.skipped"), theme.muted),
+        ScheduleRunStatus::Skipped => (tt("common.status.skipped"), theme.muted),
         ScheduleRunStatus::Missed => (tt("scheduled.run.missed"), theme.warn),
         ScheduleRunStatus::NeedsInput => (tt("scheduled.run.needsInput"), theme.warn),
         ScheduleRunStatus::Started => (tt("scheduled.run.dispatched"), theme.muted),

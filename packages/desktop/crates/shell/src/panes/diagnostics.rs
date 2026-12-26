@@ -51,7 +51,7 @@ impl Diagnostics {
                 tt("diagnostics.version.app"),
                 format!(
                     "{} {}",
-                    tt("common.label.desktop"),
+                    tt("diagnostics.version.desktop"),
                     env!("CARGO_PKG_VERSION")
                 ),
             ),

@@ -134,7 +134,7 @@ impl Speech {
             let url = p.docs_url.clone();
             body = body.child(
                 row().child(
-                    button("speech-docs", tt("artifacts.presets.docs"), theme)
+                    button("speech-docs", tt("speech.providers.docs"), theme)
                         .on_click(move |_, _, cx| cx.open_url(&url)),
                 ),
             );
