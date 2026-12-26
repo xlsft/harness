@@ -15,11 +15,23 @@ type Catalog = BTreeMap<String, String>;
 pub const SUPPORTED: &[&str] = &["en", "ru", "zh-Hans"];
 
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
-static RUSSIAN: LazyLock<Catalog> = LazyLock::new(|| parse(include_str!("ru.json")));
-static CHINESE: LazyLock<Catalog> = LazyLock::new(|| parse(include_str!("zh-Hans.json")));
+static RUSSIAN: LazyLock<Catalog> = LazyLock::new(|| {
+    catalog(
+        include_str!(concat!(env!("OUT_DIR"), "/ru.json")),
+        include_str!("ru.json"),
+    )
+});
+static CHINESE: LazyLock<Catalog> = LazyLock::new(|| {
+    catalog(
+        include_str!(concat!(env!("OUT_DIR"), "/zh-Hans.json")),
+        include_str!("zh-Hans.json"),
+    )
+});
 
-fn parse(json: &str) -> Catalog {
-    serde_json::from_str(json).expect("validated desktop translation catalog")
+fn catalog(web: &str, native: &str) -> Catalog {
+    let mut messages: Catalog = serde_json::from_str(native).expect("validated desktop catalog");
+    messages.extend(serde_json::from_str::<Catalog>(web).expect("validated web catalog"));
+    messages
 }
 
 /// Return the active application language tag.

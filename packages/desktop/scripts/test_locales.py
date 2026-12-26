@@ -29,19 +29,28 @@ class LocaleTests(unittest.TestCase):
 
     def test_checks_nested_feature_sources_without_a_cargo_build(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory) / "desktop"
+            legacy = root.parent / "legacy/web/app/i18n/locales"
+            legacy.mkdir(parents=True)
+            for locale in ("ru", "zh-Hans"):
+                (legacy / f"{locale}.json").write_text(json.dumps({"Browse": "translated"}))
             packs = root / "crates/locales/src"
             packs.mkdir(parents=True)
             (packs / "ru.json").write_text(json.dumps({"Move {0} to {1}": "{1} {0}"}))
             (packs / "zh-Hans.json").write_text(json.dumps({"Move {0} to {1}": "{0} {0}"}))
             feature = root / "features/files/move/src/card.rs"
             feature.parent.mkdir(parents=True)
-            feature.write_text('tt("Move");\nformat_tt("Move {0} to {1}", &[&file, &target]);')
+            feature.write_text('tt("Move");\nformat_tt("Move {0} to {1}", &[&file, &target]);\ntt("Browse");')
             self.assertEqual(list(checker["check"](root)), [
                 "features/files/move/src/card.rs:1: ru missing translation for 'Move'",
                 "features/files/move/src/card.rs:1: zh-Hans missing translation for 'Move'",
                 "features/files/move/src/card.rs:2: zh-Hans placeholder mismatch for 'Move {0} to {1}'",
             ])
+            (packs / "ru.json").write_text(json.dumps({"Browse": "another copy"}))
+            self.assertIn(
+                "crates/locales/src/ru.json: remove duplicate web translation for 'Browse'",
+                list(checker["check"](root)),
+            )
 
 
 if __name__ == "__main__":

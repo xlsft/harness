@@ -31,11 +31,19 @@ def messages(source):
 
 def check(root):
     """Report untranslated literals and changed positional placeholders at their call sites."""
-    directory = root / "crates/locales/src"
-    packs = {
-        tag: json.loads((directory / f"{tag}.json").read_text(encoding="utf-8"))
-        for tag in ("ru", "zh-Hans")
-    }
+    web = root.parent / "legacy/web/app/i18n/locales"
+    native = root / "crates/locales/src"
+    packs = {}
+    for tag in ("ru", "zh-Hans"):
+        filename = f"{tag}.json"
+        shared = json.loads((web / filename).read_text(encoding="utf-8"))
+        additions = json.loads((native / filename).read_text(encoding="utf-8"))
+        for key in sorted(additions.keys() & shared.keys()):
+            yield f"crates/locales/src/{filename}: remove duplicate web translation for {key!r}"
+        packs[tag] = additions | shared
+    for file in sorted(web.glob("*.json")):
+        if file.stem not in packs:
+            yield f"Missing native support for web catalog {file.name}"
     # Check optional modules even when the local Cargo build omits those features.
     for pattern in ("app/src/**/*.rs", "crates/*/src/**/*.rs", "features/**/src/**/*.rs"):
         for path in sorted(root.glob(pattern)):
