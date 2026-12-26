@@ -2,6 +2,7 @@
 
 mod button;
 mod copy;
+mod diff;
 mod fonts;
 mod icons;
 mod keycap;
@@ -17,6 +18,7 @@ use gpui::{Div, Styled, div};
 
 pub use button::{Button, Button as IconButton, button, icon_button};
 pub use copy::{CopyButton, copy_button};
+pub use diff::{Diff, DiffMode, diff_stats};
 pub use fonts::{MONO, SANS, mono};
 pub use icons::{Icons, icon, spinner, wordmark};
 pub use keycap::{keycap, primary_shortcut};
