@@ -446,7 +446,7 @@ impl Shell {
                 if !data.writable() || data.turn_running() {
                     self.dictation.cancel();
                 }
-                let availability = files::availability(&data);
+                let availability = files::availability(&data, self.active_host.as_deref());
                 if self.focus_composer && data.writable() {
                     self.focus_composer = false;
                     self.editor.read(cx).focus_handle(cx).focus(window);

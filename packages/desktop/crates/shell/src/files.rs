@@ -12,14 +12,18 @@ use super::Shell;
 
 pub(super) type ResolvePath = fn(&str, &str) -> std::io::Result<PathBuf>;
 
-pub(super) fn availability(session: &Session) -> Availability {
+pub(super) fn availability(session: &Session, host: Option<&str>) -> Availability {
     let Some(info) = session.info() else {
         return Availability::default();
     };
     Availability {
         remote: info.remote,
         interruptible: session.writable() && session.turn_running(),
-        can_open_file: session.writable() && !info.remote && Path::new(&info.cwd).is_absolute(),
+        can_open_file: host.is_none()
+            && !info.no_folder
+            && session.writable()
+            && !info.remote
+            && Path::new(&info.cwd).is_absolute(),
     }
 }
 
@@ -36,7 +40,10 @@ impl Shell {
         let Some(call) = session.tool(tool_id) else {
             return;
         };
-        let Some(target) = self.registry.file_target(call, availability(&session)) else {
+        let Some(target) = self
+            .registry
+            .file_target(call, availability(&session, self.active_host.as_deref()))
+        else {
             return;
         };
         let cwd = info.cwd.clone();
@@ -65,7 +72,7 @@ impl Shell {
                 let (path, cwd) = result;
                 let Ok(session) = active.read() else { return };
                 if session.log_id() != log
-                    || !availability(&session).can_open_file
+                    || !availability(&session, this.active_host.as_deref()).can_open_file
                     || session.info().is_none_or(|info| info.cwd != cwd)
                 {
                     return;
@@ -106,7 +113,8 @@ mod tests {
                 }),
                 ..Default::default()
             });
-            assert_eq!(availability(&session).can_open_file, allowed);
+            assert!(!availability(&session, Some("ssh")).can_open_file);
+            assert_eq!(availability(&session, None).can_open_file, allowed);
         }
     }
 }
