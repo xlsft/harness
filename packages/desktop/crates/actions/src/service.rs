@@ -345,6 +345,16 @@ macro_rules! feature_queries {
                 update_image_model UPDATE_IMAGE_MODEL UpdateImageModel UpdateImageModelRequest UpdateImageModelResponse;
                 remove_image_model REMOVE_IMAGE_MODEL RemoveImageModel RemoveImageModelRequest RemoveImageModelResponse;
             }
+            agent::ssh_host_service {
+                list_ssh_hosts LIST_SSH_HOSTS ListSshHosts ListSshHostsRequest ListSshHostsResponse;
+                save_ssh_host SAVE_SSH_HOST SaveSshHost SaveSshHostRequest SaveSshHostResponse;
+                delete_ssh_host DELETE_SSH_HOST DeleteSshHost DeleteSshHostRequest DeleteSshHostResponse;
+                check_ssh_host_key CHECK_SSH_HOST_KEY CheckSshHostKey CheckSshHostKeyRequest CheckSshHostKeyResponse;
+                trust_ssh_host_key TRUST_SSH_HOST_KEY TrustSshHostKey TrustSshHostKeyRequest TrustSshHostKeyResponse;
+                forget_ssh_host_key FORGET_SSH_HOST_KEY ForgetSshHostKey ForgetSshHostKeyRequest ForgetSshHostKeyResponse;
+                disconnect_ssh_host DISCONNECT_SSH_HOST DisconnectSshHost DisconnectSshHostRequest DisconnectSshHostResponse;
+                list_ssh_connections LIST_SSH_CONNECTIONS ListSshConnections ListSshConnectionsRequest ListSshConnectionsResponse;
+            }
             llm::provider_service {
                 get_search GET_SEARCH GetSearch GetSearchRequest GetSearchResponse;
                 set_search_default SET_SEARCH_DEFAULT SetSearchDefault SetSearchDefaultRequest SetSearchDefaultResponse;

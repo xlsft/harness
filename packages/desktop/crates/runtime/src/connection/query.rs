@@ -9,6 +9,32 @@ use tokio::task::JoinSet;
 // Bound in-flight sidecar requests even if consumers continually replenish the command queue.
 pub(super) const QUERY_LIMIT: usize = 32;
 
+/// Never send a tunnel endpoint or bearer to a pane, including connection snapshots.
+pub(super) fn redact(connection: &mut agent::v1::SshConnection) {
+    connection.url = String::new();
+    connection.token = String::new();
+}
+
+macro_rules! route {
+    ($connection:ident, ssh_host_service) => {
+        $connection.local.clone()
+    };
+    ($connection:ident, $service:ident) => {
+        $connection.client.clone()
+    };
+}
+
+macro_rules! sanitize {
+    (LIST_SSH_CONNECTIONS, $response:ident) => {{
+        let mut snapshot: agent::v1::ListSshConnectionsResponse = $response;
+        snapshot.connections.iter_mut().for_each(redact);
+        snapshot
+    }};
+    ($path:ident, $response:ident) => {
+        $response
+    };
+}
+
 macro_rules! define_dispatch {
     ($($package:ident::$service:ident { $($method:ident $path:ident $variant:ident $request:ident $response:ident;)* })*) => {
         impl Connection {
@@ -23,9 +49,13 @@ macro_rules! define_dispatch {
                         client.artifact_thumbnail(request).await
                     }),
                     $($(
-                        Query::$variant(call) => enqueue(queries, connected, allowed, *call, move |request| async move {
-                            client.unary($package::v1::$service::$path, request).await
-                        }),
+                        Query::$variant(call) => {
+                            let destination = route!(self, $service);
+                            enqueue(queries, connected, allowed, *call, move |request| async move {
+                                let response = destination.unary::<$package::v1::$response>($package::v1::$service::$path, request).await?;
+                                Ok(sanitize!($path, response))
+                            });
+                        }
                     )*)*
                 }
             }
@@ -63,7 +93,9 @@ impl Connection {
             Query::StopShellCommand(call) => {
                 self.selected(&call.request.session_id) && !call.request.command_id.is_empty()
             }
-            Query::KeepAttempt(call) => !call.request.group_id.is_empty() && call.request.index >= 0,
+            Query::KeepAttempt(call) => {
+                !call.request.group_id.is_empty() && call.request.index >= 0
+            }
             Query::DiscardAttempts(call) => !call.request.group_id.is_empty(),
             Query::StopTask(call) => {
                 self.selected(&call.request.session_id) && !call.request.task_id.is_empty()
@@ -140,6 +172,22 @@ mod tests {
     use harness_actions::{Command, Service};
     use harness_transport::Client;
     use harness_wire::harness::agent::v1::{ListTasksRequest, RewindRequest};
+
+    #[test]
+    fn tunnel_snapshots_preserve_identity_but_hide_the_endpoint_and_token() {
+        let snapshot = agent::v1::ListSshConnectionsResponse {
+            connections: vec![agent::v1::SshConnection {
+                host_id: "dev".into(),
+                url: "http://127.0.0.1:1234".into(),
+                token: "unused".into(),
+                ..Default::default()
+            }],
+        };
+        let result = sanitize!(LIST_SSH_CONNECTIONS, snapshot);
+        assert_eq!(result.connections[0].host_id, "dev");
+        assert!(result.connections[0].token.is_empty());
+        assert!(result.connections[0].url.is_empty());
+    }
 
     fn connection() -> Connection {
         Connection::new(

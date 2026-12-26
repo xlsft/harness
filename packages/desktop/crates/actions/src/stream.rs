@@ -3,7 +3,7 @@
 use crate::{Call, Command, Service};
 use async_channel::Receiver;
 use harness_locales::tt;
-use harness_wire::harness::agent;
+use harness_wire::harness::{agent, cloud};
 
 const STREAM_CAPACITY: usize = 8;
 
@@ -55,6 +55,13 @@ macro_rules! streams {
 macro_rules! feature_streams {
     ($define:ident) => {
         $define! {
+            agent::ssh_host_service {
+                connect_ssh_host CONNECT_SSH_HOST ConnectSshHost ConnectSshHostRequest ConnectSshHostResponse;
+                connect_cloud_instance CONNECT_CLOUD_INSTANCE ConnectCloudInstance ConnectCloudInstanceRequest ConnectCloudInstanceResponse;
+            }
+            cloud::cloud_service {
+                watch_instances WATCH_INSTANCES WatchInstances WatchInstancesRequest WatchInstancesResponse;
+            }
             agent::agent_service {
                 run_import_source RUN_IMPORT_SOURCE RunImportSource RunImportSourceRequest RunImportSourceResponse;
                 run_claude_import RUN_CLAUDE_IMPORT RunClaudeImport RunClaudeImportRequest RunClaudeImportResponse;
