@@ -33,18 +33,22 @@ pub(super) fn pin_action(pinned: bool) -> MenuItem {
     .icon("pin")
 }
 
-pub(super) fn folder_actions(menu: Menu, path: &str) -> Menu {
+pub(super) fn folder_actions(menu: Menu, path: &str, local: bool) -> Menu {
     if !std::path::Path::new(path).is_absolute() {
         return menu;
     }
-    let folder = std::path::PathBuf::from(path);
+    let menu = if local {
+        let folder = std::path::PathBuf::from(path);
+        menu.item(
+            menu_item(tt("common.action.revealInFinder"))
+                .icon("folder")
+                .on_click(move |_, _, cx| cx.reveal_path(&folder)),
+        )
+    } else {
+        menu
+    };
     let text = path.to_owned();
     menu.item(
-        menu_item(tt("common.action.revealInFinder"))
-            .icon("folder")
-            .on_click(move |_, _, cx| cx.reveal_path(&folder)),
-    )
-    .item(
         menu_item(tt("common.action.copyPath"))
             .icon("copy")
             .on_click(move |_, _, cx| {
@@ -116,7 +120,7 @@ impl Shell {
             && info.parent_session_id.is_empty()
             && std::path::Path::new(&info.cwd).is_absolute()
         {
-            folder_actions(actions, &info.cwd).separator()
+            folder_actions(actions, &info.cwd, self.active_host.is_none()).separator()
         } else {
             actions
         };

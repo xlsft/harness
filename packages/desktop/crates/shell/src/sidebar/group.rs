@@ -134,7 +134,7 @@ impl Shell {
                 }
                 cx.notify();
             }));
-        let actions = folder_actions(actions.item(pin), path);
+        let actions = folder_actions(actions.item(pin), path, self.active_host.is_none());
         let actions = if matches!(section, Section::Project(_)) {
             actions
         } else {
