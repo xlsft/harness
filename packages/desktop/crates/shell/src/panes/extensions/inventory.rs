@@ -1,13 +1,13 @@
 use gpui::{AnyElement, Context, Div, SharedString, div, prelude::*, px};
-use harness_locales::{format_tt, tt};
-use harness_ui::{Menu, Theme, button, column, icon, list_action, menu_item, pane, row, tooltip};
+use harness_locales::tt;
+use harness_ui::{Theme, button, column, icon, list_action, pane, tooltip};
 use harness_wire::harness::agent::v1::{
     GetSkillDetailRequest, ListExtensionPluginsResponse, ListExtensionSkillsResponse, Plugin,
     PluginContents, PluginStatus, SetPluginApprovalRequest, SetPluginEnabledRequest, SlashCommand,
 };
 use harness_workspace::slash;
 
-use super::{Extensions, Tab};
+use super::{Extensions, Tab, operation::Change};
 
 pub(super) struct Entry<'a> {
     pub id: &'a str,
@@ -46,11 +46,6 @@ impl Entry<'_> {
                 ))
             })
     }
-}
-
-enum Change {
-    Toggle(SetPluginEnabledRequest),
-    Approval(SetPluginApprovalRequest),
 }
 
 impl Extensions {
@@ -263,52 +258,6 @@ impl Extensions {
         body.into_any_element()
     }
 
-    fn plugin_action(
-        &self,
-        plugin: &Plugin,
-        label: &'static str,
-        change: Change,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Menu {
-        let id = plugin.id.clone();
-        let key = match change {
-            Change::Toggle(_) => "plugin-toggle",
-            Change::Approval(_) => "plugin-approval",
-        };
-        pane::select_menu(key, label, theme)
-            .disabled(self.save.loading())
-            .item(
-                menu_item(label)
-                    .description(format_tt(
-                        "extensions.connectors.confirmUpdate",
-                        &[&plugin.name],
-                    ))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.selected.as_ref() != Some(&id) || this.save.loading() {
-                            return;
-                        }
-                        let service = this.ctx.service.clone();
-                        match &change {
-                            Change::Toggle(request) => {
-                                let request = request.clone();
-                                this.mutate(
-                                    async move { service.set_plugin_enabled(request).await },
-                                    cx,
-                                );
-                            }
-                            Change::Approval(request) => {
-                                let request = request.clone();
-                                this.mutate(
-                                    async move { service.set_plugin_approval(request).await },
-                                    cx,
-                                );
-                            }
-                        }
-                    })),
-            )
-    }
-
     fn plugin_detail(&self, plugin: &Plugin, theme: Theme, cx: &Context<Self>) -> Div {
         let mut detail = column()
             .flex_none()
@@ -325,41 +274,21 @@ impl Extensions {
         ) {
             return detail;
         }
-        let mut actions = row().flex_wrap().gap(px(6.));
+        let mut actions = Vec::new();
         if !plugin.managed {
-            let request = SetPluginEnabledRequest {
+            actions.push(Change::Toggle(SetPluginEnabledRequest {
                 id: plugin.id.clone(),
                 enabled: !plugin.enabled,
-            };
-            let label = if plugin.enabled {
-                tt("common.action.disable")
-            } else {
-                tt("common.action.enable")
-            };
-            actions = actions.child(self.plugin_action(
-                plugin,
-                label,
-                Change::Toggle(request),
-                theme,
-                cx,
-            ));
+            }));
         }
         if let Some(request) = approval(plugin) {
-            let label = if plugin.approved {
-                tt("extensions.connectors.revokeTrust")
-            } else {
-                tt("extensions.plugins.approveDevice")
-            };
             detail = detail.child(plugin.content_hash.clone());
-            actions = actions.child(self.plugin_action(
-                plugin,
-                label,
-                Change::Approval(request),
-                theme,
-                cx,
-            ));
+            actions.push(Change::Approval(request));
         }
-        detail.child(actions)
+        if actions.is_empty() {
+            return detail;
+        }
+        detail.child(self.operations(&plugin.name, actions, theme, cx))
     }
 }
 
@@ -385,7 +314,7 @@ fn approval(plugin: &Plugin) -> Option<SetPluginApprovalRequest> {
     })
 }
 
-fn contents_text(contents: &PluginContents) -> Vec<String> {
+pub(super) fn contents_text(contents: &PluginContents) -> Vec<String> {
     let mut sections = Vec::new();
     for (name, values) in [
         (tt("session.context.category.skills"), &contents.skills),

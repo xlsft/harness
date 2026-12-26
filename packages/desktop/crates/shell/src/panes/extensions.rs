@@ -1,29 +1,30 @@
-//! Installed MCP connectors and the current session's command and resource lists.
+//! Installed extensions, discovery, and the current session’s MCP commands and resources.
 
 mod auth;
+mod catalog;
 mod changes;
 mod connectors;
 mod form;
 mod inventory;
+mod operation;
 
 use gpui::{AnyElement, AnyView, App, Context, Window, div, prelude::*};
 use harness_input::Confirmation;
 use harness_locales::tt;
 use harness_ui::{Theme, icon_button, menu_item, pane, spinner};
 use harness_wire::harness::agent::v1::{
-    InspectMcpServerResponse, ListExtensionConnectorsRequest, ListExtensionConnectorsResponse,
+    DiscoverExtensionsResponse, GetSkillDetailResponse, InspectMcpServerResponse,
+    ListExtensionConnectorsRequest, ListExtensionConnectorsResponse, ListExtensionPluginsRequest,
+    ListExtensionPluginsResponse, ListExtensionSkillsRequest, ListExtensionSkillsResponse,
     ListMcpCommandsRequest, ListMcpCommandsResponse, ListMcpResourcesRequest,
     ListMcpResourcesResponse,
 };
 
 use super::{PaneContext, resource::Resource};
-use harness_wire::harness::agent::v1::{
-    GetSkillDetailResponse, ListExtensionPluginsRequest, ListExtensionPluginsResponse,
-    ListExtensionSkillsRequest, ListExtensionSkillsResponse,
-};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
+    Discover,
     Skills,
     Plugins,
     Connectors,
@@ -32,6 +33,7 @@ enum Tab {
 }
 
 enum Listing {
+    Discover(Box<DiscoverExtensionsResponse>),
     Skills(ListExtensionSkillsResponse),
     Plugins(ListExtensionPluginsResponse),
     Connectors(ListExtensionConnectorsResponse),
@@ -41,6 +43,7 @@ enum Listing {
 
 struct Extensions {
     ctx: PaneContext,
+    catalog: catalog::Catalog,
     form: Option<form::Form>,
     tab: Tab,
     folder: String,
@@ -54,11 +57,12 @@ struct Extensions {
     login: Resource<()>,
 }
 
-pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
+pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
         let mut view = Extensions {
             tab: Tab::from_section(ctx.section.as_deref()),
             ctx,
+            catalog: catalog::Catalog::new(window, cx),
             form: None,
             folder: String::new(),
             revision: None,
@@ -79,6 +83,7 @@ pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
 impl Tab {
     fn from_section(section: Option<&str>) -> Self {
         match section {
+            Some("discover") => Self::Discover,
             Some("plugins") => Self::Plugins,
             Some("skills") => Self::Skills,
             Some("resources") => Self::Resources,
@@ -89,6 +94,7 @@ impl Tab {
 
     fn label(self) -> &'static str {
         match self {
+            Self::Discover => tt("extensions.tabs.discover"),
             Self::Skills => tt("session.context.category.skills"),
             Self::Plugins => tt("extensions.tabs.plugins"),
             Self::Connectors => tt("extensions.tabs.connectors"),
@@ -99,7 +105,7 @@ impl Tab {
 
     fn empty(self) -> &'static str {
         match self {
-            Self::Skills | Self::Plugins => tt("common.search.empty"),
+            Self::Discover | Self::Skills | Self::Plugins => tt("common.search.empty"),
             Self::Connectors => tt("extensions.connectors.empty"),
             Self::Commands => tt("commands.catalog.empty"),
             Self::Resources => tt("extensions.resources.empty"),
@@ -118,10 +124,15 @@ impl Extensions {
         self.save.clear();
         self.inspection.clear();
         self.skill.clear();
+        self.catalog.clear();
         self.selected = None;
         self.removal = None;
         self.folder = self.ctx.project_folder();
         let tab = self.tab;
+        if tab == Tab::Discover {
+            self.fetch_catalog(false, false, cx);
+            return;
+        }
         if matches!(tab, Tab::Commands | Tab::Resources) && self.ctx.session_id.is_empty() {
             self.listing.clear();
             cx.notify();
@@ -132,6 +143,7 @@ impl Extensions {
         let session_id = self.ctx.session_id.clone();
         self.listing.load(cx, |this| &mut this.listing, async move {
             match tab {
+                Tab::Discover => unreachable!("discovery owns its filters and requests"),
                 Tab::Skills => service
                     .list_extension_skills(ListExtensionSkillsRequest { cwd: folder })
                     .await
@@ -175,6 +187,7 @@ impl Extensions {
             .into_any_element();
         }
         match self.listing.data() {
+            Some(Listing::Discover(data)) => return self.discover(data, theme, cx),
             Some(Listing::Skills(data)) => return self.skills(data, theme, cx),
             Some(Listing::Plugins(data)) => return self.plugins(data, theme, cx),
             Some(Listing::Connectors(data)) => return self.connectors(data, theme, cx),
@@ -240,6 +253,7 @@ impl Render for Extensions {
             .disabled(self.save.loading() || self.form.is_some())
             .items(
                 [
+                    Tab::Discover,
                     Tab::Skills,
                     Tab::Plugins,
                     Tab::Connectors,
@@ -289,7 +303,13 @@ impl Render for Extensions {
                                     || self.save.loading()
                                     || self.form.is_some(),
                             )
-                            .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.tab == Tab::Discover {
+                                    this.fetch_catalog(false, true, cx);
+                                } else {
+                                    this.load(cx);
+                                }
+                            })),
                     ),
             )
             .when_some(
@@ -298,6 +318,9 @@ impl Render for Extensions {
                     view.child(div().text_color(theme.bad).p_2().child(message.to_owned()))
                 },
             )
+            .when(self.tab == Tab::Discover && self.form.is_none(), |view| {
+                view.child(self.catalog_search(theme, cx))
+            })
             .child(self.listing(theme, cx))
     }
 }

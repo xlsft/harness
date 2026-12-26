@@ -7,7 +7,9 @@ use harness_links::browser_address;
 use harness_locales::{format_tt, tt};
 use harness_ui::{Theme, button, menu_item, pane, row};
 use harness_wire::harness::{
-    agent::v1::{CreateMcpServerRequest, McpServerSource, UpdateMcpServerRequest},
+    agent::v1::{
+        ConnectorRequiredValue, CreateMcpServerRequest, McpServerSource, UpdateMcpServerRequest,
+    },
     mcp::v1::{Server, Transport},
 };
 use secrets::Secrets;
@@ -17,6 +19,7 @@ use super::{Extensions, Listing};
 pub(super) struct Form {
     base: Server,
     secrets: Secrets,
+    required: Vec<ConnectorRequiredValue>,
     advanced: bool,
     require_confirmation: bool,
     env: Entity<TextInput>,
@@ -76,6 +79,18 @@ fn valid_url(address: &str, transport: Transport) -> bool {
 }
 
 impl Form {
+    pub(super) fn requirements(
+        &mut self,
+        values: &[ConnectorRequiredValue],
+        window: &mut Window,
+        cx: &mut Context<Extensions>,
+    ) {
+        self.required = values.to_owned();
+        for value in values.iter().filter(|v| v.secret) {
+            self.secrets.add(&value.name, window, cx);
+        }
+    }
+
     fn server(&self, cx: &App) -> Option<Server> {
         let read = |field: &Entity<TextInput>| {
             let input = field.read(cx);
@@ -232,6 +247,7 @@ impl Extensions {
             require_confirmation: remote.requires_user_interaction,
             advanced: false,
             secrets: Secrets::default(),
+            required: Vec::new(),
             transport: base.transport(),
             source,
             always_load: base.always_load,
@@ -241,15 +257,21 @@ impl Extensions {
         cx.notify();
     }
 
+    fn connector_admin(&self) -> bool {
+        match self.listing.data() {
+            Some(Listing::Connectors(data)) => data.can_manage_org,
+            Some(Listing::Discover(_)) => self.catalog.admin.data() == Some(&true),
+            _ => false,
+        }
+    }
+
     fn submit_server(&mut self, cx: &mut Context<Self>) {
         let Some(form) = &self.form else {
             return;
         };
-        let Some(Listing::Connectors(data)) = self.listing.data() else {
-            return;
-        };
+        let admin = self.connector_admin();
         if self.save.loading()
-            || !destinations(form.transport, data.can_manage_org).any(|(s, _)| s == form.source)
+            || !destinations(form.transport, admin).any(|(s, _)| s == form.source)
         {
             return;
         }
@@ -290,8 +312,7 @@ impl Extensions {
         theme: Theme,
         cx: &Context<Self>,
     ) -> gpui::Stateful<Div> {
-        let admin =
-            matches!(self.listing.data(), Some(Listing::Connectors(data)) if data.can_manage_org);
+        let admin = self.connector_admin();
         let transport = transports()
             .into_iter()
             .find(|(t, _)| *t == form.transport)
@@ -314,6 +335,11 @@ impl Extensions {
         let mut editor = pane::body("create-connector", theme)
             .gap(px(10.))
             .child(pane::section(title, theme))
+            .children(
+                form.required
+                    .iter()
+                    .map(|v| pane::caption(v.name.clone(), v.description.clone(), theme)),
+            )
             .child(pane::field(
                 tt("common.field.name"),
                 form.name.clone(),
