@@ -7,12 +7,12 @@ pub use annotations::{DiffAnchor, DiffAnnotations, DiffSide};
 use std::{fmt, ops::Range, rc::Rc};
 
 use gpui::{
-    App, Div, ElementId, KeyDownEvent, ListHorizontalSizingBehavior, SharedString, Stateful,
-    Window, div, prelude::*, px, uniform_list,
+    App, AvailableSpace, Bounds, Div, ElementId, KeyDownEvent, ListHorizontalSizingBehavior,
+    Pixels, SharedString, Stateful, Window, canvas, div, prelude::*, px, size, uniform_list,
 };
 use harness_locales::tt;
 
-use crate::{Theme, icon, mono, pane, panel, row, tooltip};
+use crate::{Theme, column, icon, mono, pane, panel, row, tooltip};
 
 const LINE_HEIGHT: f32 = 20.4;
 const INLINE_HEIGHT: f32 = 320.;
@@ -356,40 +356,33 @@ impl Diff {
                 .max()
                 .unwrap_or(0),
         });
-        let list = uniform_list("patch-lines", count, move |range, _, _| {
-            range
-                .map(|index| {
-                    let Some(rows) = &pairs else {
-                        let index = index + start;
-                        let line = &lines[index];
-                        return line
-                            .cell(None, actions.as_ref(), index)
-                            .when(index > 0 && line.header.is_some(), |view| {
-                                view.border_t_1().border_color(theme.line)
-                            });
-                    };
-                    let pair = rows[index];
-                    row()
-                        .h(px(LINE_HEIGHT))
-                        .when(
-                            index > 0 && pair.iter().flatten().any(|&i| lines[i].header.is_some()),
-                            |view| view.border_t_1().border_color(theme.line),
-                        )
-                        .children(pair.into_iter().enumerate().map(|(side, cell)| {
-                            cell.map_or_else(
-                                || div().bg(theme.hover).h_full(),
-                                |i| lines[i].cell(Some(side), None, i),
-                            )
-                            .flex_1()
-                            .overflow_hidden()
-                            .when(side == 0, |view| view.border_r_1().border_color(theme.line))
-                        }))
-                })
-                .collect()
-        })
-        .with_width_from_item(widest)
-        .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
-        .size_full();
+        let render = move |index: usize| {
+            let Some(rows) = &pairs else {
+                let index = index + start;
+                let line = &lines[index];
+                return line
+                    .cell(None, actions.as_ref(), index)
+                    .when(index > 0 && line.header.is_some(), |view| {
+                        view.border_t_1().border_color(theme.line)
+                    });
+            };
+            let pair = rows[index];
+            row()
+                .h(px(LINE_HEIGHT))
+                .when(
+                    index > 0 && pair.iter().flatten().any(|&i| lines[i].header.is_some()),
+                    |view| view.border_t_1().border_color(theme.line),
+                )
+                .children(pair.into_iter().enumerate().map(|(side, cell)| {
+                    cell.map_or_else(
+                        || div().bg(theme.hover).h_full(),
+                        |i| lines[i].cell(Some(side), None, i),
+                    )
+                    .flex_1()
+                    .overflow_hidden()
+                    .when(side == 0, |view| view.border_r_1().border_color(theme.line))
+                }))
+        };
         code_style(div(), cx)
             .id(id)
             .h(px(count as f32 * LINE_HEIGHT))
@@ -397,7 +390,7 @@ impl Diff {
             .min_w_0()
             .overflow_hidden()
             .bg(theme.surface)
-            .child(list)
+            .child(patch_viewport(count, widest, render))
     }
 
     /// Render a bounded tool card with its own persistent layout choice.
@@ -412,6 +405,71 @@ impl Diff {
             title: title.into(),
         }
     }
+}
+
+fn visible_rows(count: usize, bounds: Bounds<Pixels>, mask: Bounds<Pixels>) -> Range<usize> {
+    let visible = bounds.intersect(&mask);
+    if visible.is_empty() {
+        return 0..0;
+    }
+    let first = ((visible.top() - bounds.top()) / px(LINE_HEIGHT)).floor() as usize;
+    let end = ((visible.bottom() - bounds.top()) / px(LINE_HEIGHT)).ceil() as usize;
+    first..end.min(count)
+}
+
+// A GPUI uniform list virtualizes against its own bounds. Full-height file patches
+// also need the ancestor's clip, while capped tool cards own their vertical scroll.
+fn patch_viewport(
+    count: usize,
+    widest: Option<usize>,
+    render: impl Fn(usize) -> Div + 'static,
+) -> impl IntoElement {
+    canvas(
+        move |mut bounds, window, cx| {
+            let widest = widest?;
+            let rows = visible_rows(count, bounds, window.content_mask().bounds);
+            if rows.is_empty() {
+                return None;
+            }
+            let mut list = if bounds.size.height + px(1.) < px(LINE_HEIGHT) * count {
+                uniform_list("patch-lines", count, move |range, _, _| {
+                    range.map(&render).collect()
+                })
+                .with_width_from_item(Some(widest))
+                .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
+                .size_full()
+                .into_any_element()
+            } else {
+                // Measure one line independently so scrolling cannot shrink the horizontal extent.
+                let measured = render(widest).into_any_element().layout_as_root(
+                    size(AvailableSpace::MinContent, AvailableSpace::MinContent),
+                    window,
+                    cx,
+                );
+                bounds.origin.y += px(LINE_HEIGHT) * rows.start;
+                bounds.size.height = px(LINE_HEIGHT) * rows.len();
+                div()
+                    .id("patch-lines")
+                    .size_full()
+                    .overflow_x_scroll()
+                    .child(
+                        column()
+                            .w(bounds.size.width.max(measured.width))
+                            .flex_none()
+                            .children(rows.map(render)),
+                    )
+                    .into_any_element()
+            };
+            list.prepaint_as_root(bounds.origin, bounds.size.into(), window, cx);
+            Some(list)
+        },
+        |_, list, window, cx| {
+            if let Some(mut list) = list {
+                list.paint(window, cx);
+            }
+        },
+    )
+    .size_full()
 }
 
 #[derive(IntoElement)]
@@ -475,6 +533,45 @@ impl RenderOnce for Inline {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_patches_limit_rows_to_the_parent_viewport() {
+        let bounds =
+            |y, height| Bounds::new(gpui::point(px(0.), px(y)), gpui::size(px(400.), px(height)));
+        let patch = bounds(-2041., LINE_HEIGHT * 1000.);
+        assert_eq!(visible_rows(1000, patch, bounds(0., 610.)), 100..130);
+        assert_eq!(visible_rows(1000, patch, bounds(18350., 610.)), 999..1000);
+        assert!(visible_rows(1000, patch, bounds(19000., 610.)).is_empty());
+    }
+
+    #[gpui::test]
+    fn a_full_height_patch_only_constructs_visible_rows_and_a_width_sample(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        struct Example(Rc<std::cell::RefCell<Vec<usize>>>);
+
+        impl Render for Example {
+            fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+                let rendered = self.0.clone();
+                rendered.borrow_mut().clear();
+                div().w_full().h(px(204.)).overflow_hidden().child(
+                    div()
+                        .h(px(LINE_HEIGHT) * 1000usize)
+                        .flex_none()
+                        .child(patch_viewport(1000, Some(999), move |index| {
+                            rendered.borrow_mut().push(index);
+                            div().h(px(LINE_HEIGHT))
+                        })),
+                )
+            }
+        }
+
+        let rendered = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let (_, cx) = cx.add_window_view(|_, _| Example(rendered.clone()));
+        cx.simulate_resize(size(px(790.), px(600.)));
+        cx.run_until_parked();
+        assert_eq!(*rendered.borrow(), [999, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    }
 
     #[gpui::test]
     fn toggling_the_inline_patch_reflows_its_capped_viewport(cx: &mut gpui::TestAppContext) {
