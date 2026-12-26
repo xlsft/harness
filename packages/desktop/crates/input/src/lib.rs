@@ -229,9 +229,15 @@ impl TextInput {
         if self.value().is_empty() {
             return StyledText::new(self.placeholder.clone());
         }
-        let (range, style) = if let Some(range) = self.buffer.marked.clone() {
+        StyledText::new(self.display_text()).with_highlights(self.highlights(theme))
+    }
+
+    fn highlights(&self, theme: Theme) -> impl Iterator<Item = (Range<usize>, HighlightStyle)> {
+        let display =
+            |range: Range<usize>| self.display_index(range.start)..self.display_index(range.end);
+        let marked = self.buffer.marked.clone().map(|range| {
             (
-                range,
+                display(range),
                 HighlightStyle {
                     underline: Some(UnderlineStyle {
                         thickness: px(1.),
@@ -240,19 +246,16 @@ impl TextInput {
                     ..Default::default()
                 },
             )
-        } else {
-            (
-                self.buffer.selection(),
-                HighlightStyle {
-                    background_color: Some(theme.accent.into()),
-                    color: Some(theme.on_accent.into()),
-                    ..Default::default()
-                },
-            )
-        };
-        let range = self.display_index(range.start)..self.display_index(range.end);
-        StyledText::new(self.display_text())
-            .with_highlights((!range.is_empty()).then_some((range, style)))
+        });
+        let selection = (
+            display(self.selection()),
+            HighlightStyle {
+                background_color: Some(theme.accent.into()),
+                color: Some(theme.on_accent.into()),
+                ..Default::default()
+            },
+        );
+        gpui::combine_highlights(marked, [selection])
     }
 
     fn scroll_to(&self, caret: Bounds<Pixels>, window: &Window) {
@@ -351,6 +354,23 @@ impl Render for TextInput {
 mod tests {
     use super::*;
     use gpui::{ClipboardItem, EntityInputHandler, TestAppContext, VisualContext};
+
+    #[gpui::test]
+    fn composition_preserves_selection_contrast_and_marked_underline(cx: &mut TestAppContext) {
+        let (input, cx) = cx.add_window_view(|window, cx| TextInput::new("", window, cx));
+        input.update_in(cx, |field, window, cx| {
+            field.replace_and_mark_text_in_range(None, "你🌍好", Some(1..3), window, cx);
+            let theme = Theme::dark();
+            let spans = field.highlights(theme).collect::<Vec<_>>();
+            assert_eq!(spans.len(), 3);
+            assert!(spans.iter().all(|(_, style)| style.underline.is_some()));
+            assert_eq!(&field.value()[spans[1].0.clone()], "🌍");
+            assert_eq!(spans[1].1.background_color, Some(theme.accent.into()));
+            assert_eq!(spans[1].1.color, Some(theme.on_accent.into()));
+            assert!(spans[0].1.background_color.is_none());
+            assert!(spans[2].1.background_color.is_none());
+        });
+    }
 
     #[gpui::test]
     fn password_layout_and_clipboard_do_not_expose_the_secret(cx: &mut TestAppContext) {
