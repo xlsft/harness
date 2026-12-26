@@ -1,0 +1,136 @@
+#[path = "test/fixtures/profile.rs"]
+mod profile;
+#[path = "test/fixtures/replay.rs"]
+mod replay;
+
+use gpui::TestAppContext;
+use harness_links::DeepLink;
+use harness_shell::Command;
+use replay::Replay;
+use uuid::Uuid;
+
+#[gpui::test]
+fn first_submit_waits_for_replay_then_retries_with_the_same_uuid(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_keystrokes("h i shift-enter o k");
+    assert!(app.commands.is_empty());
+    cx.simulate_keystrokes("enter enter");
+    assert!(matches!(app.commands.try_recv(), Ok(Command::Create(path)) if path.is_empty()));
+    assert!(app.commands.is_empty());
+    app.open(cx);
+    assert!(app.commands.is_empty());
+    app.finish(cx);
+    let Command::Send {
+        session_id,
+        text,
+        uuid,
+    } = app.commands.try_recv().unwrap()
+    else {
+        panic!("expected the first message");
+    };
+    assert_eq!(session_id, "chat");
+    assert_eq!(text, "hi\nok");
+    assert!(Uuid::parse_str(&uuid).is_ok());
+    app.fail(cx);
+    assert!(app.commands.is_empty());
+    cx.simulate_keystrokes("enter");
+    assert!(matches!(
+        app.commands.try_recv(),
+        Ok(Command::Send { uuid: retry, text: draft, session_id: id })
+            if retry == uuid && draft == text && id == session_id
+    ));
+    app.acknowledge(cx);
+    cx.simulate_keystrokes("enter");
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
+fn link_prompt_remains_an_editable_draft_until_enter(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    app.shell.update_in(cx, |shell, window, cx| {
+        shell.open_link(
+            DeepLink::New {
+                prompt: "review".into(),
+                folder: String::new(),
+                folder_dropped: false,
+            },
+            window,
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    assert!(app.commands.is_empty());
+    cx.simulate_keystrokes("space i t");
+    assert!(app.commands.is_empty());
+    cx.simulate_keystrokes("enter");
+    assert!(matches!(app.commands.try_recv(), Ok(Command::Create(path)) if path.is_empty()));
+    app.open(cx);
+    app.finish(cx);
+    assert!(matches!(
+        app.commands.try_recv(),
+        Ok(Command::Send { session_id, text, .. })
+            if session_id == "chat" && text == "review it"
+    ));
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
+fn opening_a_linked_session_never_submits_during_or_after_replay(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    app.list(cx);
+    app.shell.update_in(cx, |shell, window, cx| {
+        shell.open_link(
+            DeepLink::Session {
+                id: "chat".into(),
+                prompt: "check logs".into(),
+            },
+            window,
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    assert!(matches!(app.commands.try_recv(), Ok(Command::Open(id)) if id == "chat"));
+    app.open(cx);
+    app.history(cx);
+    assert!(app.commands.is_empty());
+    app.finish(cx);
+    assert!(app.commands.is_empty());
+    cx.simulate_keystrokes("enter");
+    assert!(matches!(
+        app.commands.try_recv(),
+        Ok(Command::Send { session_id, text, .. })
+            if session_id == "chat" && text == "check logs"
+    ));
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
+fn submission_locks_navigation_and_decisions_until_acknowledged(cx: &mut TestAppContext) {
+    use gpui::{point, px, size};
+    use harness_wire::harness::agent::v1::respond_to_permission_request::Decision;
+
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.simulate_keystrokes("h i enter");
+    assert!(matches!(app.commands.try_recv(), Ok(Command::Create(_))));
+    app.open(cx);
+    app.finish(cx);
+    assert!(matches!(app.commands.try_recv(), Ok(Command::Send { .. })));
+    app.permission(cx);
+    let new_session = cx.debug_bounds("sidebar-new").unwrap().center();
+    let actions = cx.debug_bounds("permission-actions").unwrap();
+    let deny = point(actions.left() + px(12.), actions.center().y);
+    cx.simulate_click(new_session, Default::default());
+    cx.simulate_click(deny, Default::default());
+    assert!(app.commands.is_empty());
+
+    app.acknowledge(cx);
+    cx.simulate_click(deny, Default::default());
+    assert!(
+        matches!(app.commands.try_recv(), Ok(Command::Permission(request))
+        if request.request_id == "permission" && request.decision() == Decision::Deny)
+    );
+    cx.simulate_click(deny, Default::default());
+    cx.simulate_click(new_session, Default::default());
+    assert!(app.commands.is_empty());
+}

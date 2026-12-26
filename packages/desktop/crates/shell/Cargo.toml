@@ -1,0 +1,23 @@
+[package]
+name = "harness-shell"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+async-channel = "2"
+gpui.workspace = true
+harness-input = { path = "../input" }
+harness-session = { path = "../session" }
+harness-transcript = { path = "../transcript" }
+harness-ui = { path = "../ui" }
+harness-wire = { path = "../wire" }
+harness-workspace = { path = "../workspace" }
+harness-locales = { path = "../locales" }
+harness-actions = { path = "../actions" }
+harness-links = { path = "../links" }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }

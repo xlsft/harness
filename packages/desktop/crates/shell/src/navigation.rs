@@ -1,0 +1,297 @@
+use gpui::{Context, Div, Focusable, KeyDownEvent, Window, div, prelude::*, px};
+use harness_locales::tt;
+use harness_ui::{SANS, Theme, button, column, row};
+use harness_wire::harness::agent::v1::SessionInfo;
+
+use super::{Command, Screen, Shell};
+
+pub(super) const SIDEBAR_WIDTH: f32 = 296.;
+const MIN_CONTENT_WIDTH: f32 = 450.;
+const CONTENT_WIDTH: f32 = 790.;
+const CONTENT_GUTTER: f32 = 20.;
+const HEADER_HEIGHT: f32 = 44.;
+
+pub(super) fn title(session: &SessionInfo) -> &str {
+    if session.title.is_empty() {
+        tt("Untitled session")
+    } else {
+        &session.title
+    }
+}
+
+// The first entry is the new-session screen. Only commit a history jump once opening succeeds.
+pub(super) struct History {
+    entries: Vec<Option<String>>,
+    current: usize,
+    pending: Option<usize>,
+}
+
+impl Default for History {
+    fn default() -> Self {
+        Self {
+            entries: vec![None],
+            current: 0,
+            pending: None,
+        }
+    }
+}
+
+impl History {
+    pub(super) fn visit(&mut self, id: Option<&str>) {
+        if let Some(index) = self.pending.take()
+            && self.entries[index].as_deref() == id
+        {
+            self.current = index;
+            return;
+        }
+        if self.entries[self.current].as_deref() != id {
+            self.current += 1;
+            self.entries.truncate(self.current);
+            self.entries.push(id.map(str::to_owned));
+        }
+    }
+
+    pub(super) fn cancel(&mut self) {
+        self.pending = None;
+    }
+}
+
+pub(super) fn narrow(window: &Window) -> bool {
+    window.viewport_size().width < px(SIDEBAR_WIDTH + MIN_CONTENT_WIDTH)
+}
+
+impl Shell {
+    pub(super) fn new_session(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.busy() || (self.selected.is_some() && !self.dispatch(Command::Deselect, cx)) {
+            return false;
+        }
+        self.pending_link = None;
+        self.sidebar.close_overlays();
+        self.select(None, window, cx);
+        self.show_sidebar = false;
+        cx.notify();
+        true
+    }
+
+    pub(super) fn navigate(&mut self, command: Command, cx: &mut Context<Self>) -> bool {
+        if self.busy() {
+            return false;
+        }
+        let opening = matches!(command, Command::Open(_));
+        if !self.dispatch(command, cx) {
+            self.history.cancel();
+            return false;
+        }
+        self.folder.cancel();
+        if opening {
+            self.pending_link = None;
+            self.show_sidebar = false;
+        }
+        self.navigating = true;
+        true
+    }
+
+    pub(super) fn can_go_back(&self) -> bool {
+        !self.busy() && self.history.current > 0
+    }
+
+    pub(super) fn can_go_forward(&self) -> bool {
+        !self.busy() && self.history.current + 1 < self.history.entries.len()
+    }
+
+    pub(super) fn go_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.can_go_back() {
+            self.visit(self.history.current - 1, window, cx);
+        }
+    }
+
+    pub(super) fn go_forward(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.can_go_forward() {
+            self.visit(self.history.current + 1, window, cx);
+        }
+    }
+
+    fn visit(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.history.pending = Some(index);
+        if let Some(id) = &self.history.entries[index] {
+            self.navigate(Command::Open(id.clone()), cx);
+        } else {
+            self.new_session(window, cx);
+            self.history.cancel();
+        }
+    }
+
+    pub(super) fn sidebar_visible(&self, window: &Window) -> bool {
+        if narrow(window) {
+            self.show_sidebar
+        } else {
+            !self.sidebar_collapsed
+        }
+    }
+
+    pub(super) fn toggle_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if narrow(window) {
+            self.show_sidebar = !self.show_sidebar;
+        } else {
+            self.sidebar_collapsed = !self.sidebar_collapsed;
+            self.show_sidebar = false;
+        }
+        cx.notify();
+    }
+
+    fn sessions(&self, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let visible = self.sidebar_visible(window);
+        let frame = column().flex_1().min_h_0().child(
+            self.header(theme, window, cx)
+                .h(px(HEADER_HEIGHT))
+                .flex_none(),
+        );
+        if visible && narrow(window) {
+            return frame.child(self.sidebar(theme, window, cx).w_full().flex_1().min_h_0());
+        }
+        let content = column()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .px(px(CONTENT_GUTTER))
+            .overflow_hidden()
+            .items_center();
+        let body = column()
+            .debug_selector(|| "session-content".into())
+            .w_full()
+            .max_w(px(CONTENT_WIDTH))
+            .flex_1()
+            .min_h_0();
+        let active = self.active.as_ref().and_then(|session| session.read().ok());
+        let body = if active.is_some() {
+            body.child(self.transcript.clone())
+        } else if self.navigating || self.selected.is_some() {
+            body.child(div().p_4().child(tt("Opening session…")))
+        } else {
+            body.child(
+                column()
+                    .id("session-start")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .child(
+                        column()
+                            .min_h_full()
+                            .justify_center()
+                            .items_center()
+                            .child(self.start(theme, window, cx)),
+                    ),
+            )
+        };
+        let body = body.when(active.is_some() || self.selected.is_none(), |body| {
+            body.child(
+                self.composer(active.as_deref(), theme, window, cx)
+                    .flex_none(),
+            )
+        });
+        frame.child(
+            row()
+                .flex_1()
+                .min_h_0()
+                .when(visible, |view| {
+                    view.child(
+                        self.sidebar(theme, window, cx)
+                            .w(px(SIDEBAR_WIDTH))
+                            .h_full()
+                            .flex_none(),
+                    )
+                })
+                .child(content.child(body)),
+        )
+    }
+
+    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let key = &event.keystroke;
+        if matches!(self.screen, Screen::Sessions) {
+            if self.sidebar_key(event, window, cx) {
+                cx.stop_propagation();
+                return;
+            }
+            if key.modifiers.secondary() && key.modifiers.number_of_modifiers() == 1 {
+                match key.key.as_str() {
+                    "b" => self.toggle_sidebar(window, cx),
+                    "[" => self.go_back(window, cx),
+                    "]" => self.go_forward(window, cx),
+                    _ => return,
+                }
+                cx.stop_propagation();
+                return;
+            }
+            if key.key == "escape" && self.show_sidebar {
+                self.show_sidebar = false;
+                self.editor.read(cx).focus_handle(cx).focus(window);
+                cx.stop_propagation();
+                cx.notify();
+                return;
+            }
+        }
+        if key.key == "tab" {
+            if key.modifiers.shift {
+                window.focus_prev();
+            } else {
+                window.focus_next();
+            }
+            cx.stop_propagation();
+        }
+    }
+}
+
+impl Render for Shell {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::dark();
+        column()
+            .size_full()
+            .bg(theme.ground)
+            .text_color(theme.text)
+            .font_family(SANS)
+            .text_size(px(13.))
+            .line_height(px(19.5))
+            .on_key_down(cx.listener(Self::key_down))
+            .when_some(self.error.as_ref(), |view, error| {
+                view.child(
+                    row()
+                        .p_2()
+                        .gap_2()
+                        .child(div().flex_1().text_color(theme.bad).child(error.clone()))
+                        .child(
+                            button("dismiss", tt("Dismiss"), theme).on_click(cx.listener(
+                                |this, _, _, cx| {
+                                    this.error = None;
+                                    cx.notify();
+                                },
+                            )),
+                        ),
+                )
+            })
+            .child(match self.screen {
+                Screen::Sessions => self.sessions(theme, window, cx),
+                _ => self.connection(theme, cx),
+            })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failed_navigation_preserves_history_and_new_paths_replace_forward_entries() {
+        let mut history = History::default();
+        history.visit(Some("A"));
+        history.visit(Some("A"));
+        history.visit(Some("B"));
+        history.pending = Some(1);
+        history.cancel();
+        assert_eq!(history.current, 2);
+        history.pending = Some(1);
+        history.visit(Some("A"));
+        assert_eq!(history.current, 1);
+        history.visit(None);
+        assert_eq!(history.entries, [None, Some("A".into()), None]);
+    }
+}

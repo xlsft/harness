@@ -1,0 +1,182 @@
+use std::collections::BTreeMap;
+
+use harness_locales::tt;
+use harness_wire::harness::agent::v1::SessionInfo;
+
+use crate::navigation::title;
+
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Grouping {
+    #[default]
+    Directory,
+    Project,
+    Flat,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Section<'a> {
+    Pinned,
+    Chats,
+    Folder(&'a str),
+    Flat,
+}
+
+fn basename(path: &str) -> &str {
+    path.rsplit(['/', '\\'])
+        .find(|s| !s.is_empty())
+        .unwrap_or(path)
+}
+
+pub(super) fn checkout(session: &SessionInfo) -> &str {
+    session
+        .worktree
+        .as_ref()
+        .map(|tree| tree.repository_path.as_str())
+        .filter(|path| !path.is_empty())
+        .unwrap_or(&session.cwd)
+}
+
+impl<'a> Section<'a> {
+    fn of(session: &'a SessionInfo, grouping: Grouping) -> Self {
+        if session.pinned {
+            return Self::Pinned;
+        }
+        if grouping == Grouping::Flat {
+            return Self::Flat;
+        }
+        if session.no_folder {
+            return Self::Chats;
+        }
+        if grouping == Grouping::Directory && !session.cwd.is_empty() {
+            return Self::Folder(&session.cwd);
+        }
+        Self::Folder(basename(if session.repo.is_empty() {
+            checkout(session)
+        } else {
+            &session.repo
+        }))
+    }
+
+    pub(super) fn label(self) -> &'a str {
+        match self {
+            Self::Pinned => tt("Pinned"),
+            Self::Chats => tt("Chats"),
+            Self::Folder("") => tt("No folder"),
+            Self::Folder(path) => basename(path),
+            Self::Flat => "",
+        }
+    }
+
+    pub(super) fn key(self) -> &'a str {
+        match self {
+            Self::Pinned => "\0pinned",
+            Self::Chats => "\0chats",
+            Self::Folder(path) => path,
+            Self::Flat => "\0flat",
+        }
+    }
+}
+
+pub(super) fn groups<'a>(
+    sessions: &'a [SessionInfo],
+    grouping: Grouping,
+    search: &str,
+) -> Vec<(Section<'a>, Vec<&'a SessionInfo>)> {
+    let query = search.trim().to_lowercase();
+    let mut grouped = BTreeMap::<_, Vec<_>>::new();
+    for info in sessions {
+        let section = Section::of(info, grouping);
+        if info.archived
+            || (!query.is_empty()
+                && !title(info).to_lowercase().contains(&query)
+                && !section.label().to_lowercase().contains(&query))
+        {
+            continue;
+        }
+        grouped.entry(section).or_default().push(info);
+    }
+    let mut sections: Vec<_> = grouped.into_iter().collect();
+    for (_, items) in &mut sections {
+        items.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+    }
+    // The first session created in a directory determines the group's place in history.
+    sections.sort_by_key(|(section, items)| {
+        (
+            *section != Section::Pinned,
+            *section != Section::Chats,
+            std::cmp::Reverse(items.last().map(|info| info.created_at.as_str())),
+        )
+    });
+    sections
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use harness_wire::harness::agent::v1::Worktree;
+
+    #[test]
+    fn directory_history_prioritizes_pins_and_chats_without_exposing_private_folders() {
+        let history = [
+            SessionInfo {
+                archived: true,
+                pinned: true,
+                ..Default::default()
+            },
+            SessionInfo {
+                cwd: "/work/example".into(),
+                ..Default::default()
+            },
+            SessionInfo {
+                cwd: "/private/chats/id".into(),
+                no_folder: true,
+                ..Default::default()
+            },
+            SessionInfo {
+                cwd: "/other/example".into(),
+                pinned: true,
+                ..Default::default()
+            },
+        ];
+        let visible = groups(&history, Grouping::Directory, "");
+        assert_eq!(
+            visible,
+            [
+                (Section::Pinned, vec![&history[3]]),
+                (Section::Chats, vec![&history[2]]),
+                (Section::Folder("/work/example"), vec![&history[1]]),
+            ]
+        );
+        assert!(groups(&history, Grouping::Directory, "private").is_empty());
+    }
+
+    #[test]
+    fn project_groups_worktrees_and_orders_recent_sessions_within_the_project() {
+        let history = [
+            SessionInfo {
+                cwd: "/work/example".into(),
+                created_at: "2026-06-12T10:00:00Z".into(),
+                ..Default::default()
+            },
+            SessionInfo {
+                cwd: "/tmp/branch".into(),
+                worktree: Some(Worktree {
+                    repository_path: "/work/example".into(),
+                    ..Default::default()
+                }),
+                created_at: "2026-06-12T11:00:00Z".into(),
+                title: "Проверка".into(),
+                ..Default::default()
+            },
+        ];
+        assert_eq!(groups(&history, Grouping::Directory, "").len(), 2);
+        assert_eq!(
+            groups(&history, Grouping::Project, ""),
+            [(Section::Folder("example"), vec![&history[1], &history[0]])]
+        );
+        assert_eq!(
+            groups(&history, Grouping::Flat, " ПРОВЕРКА "),
+            [(Section::Flat, vec![&history[1]])]
+        );
+    }
+}

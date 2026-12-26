@@ -1,0 +1,354 @@
+//! The desktop window owns navigation, focus and drafts. All operations cross a typed channel.
+
+mod composer;
+mod composer_view;
+mod decisions;
+mod files;
+mod folder;
+mod header;
+mod links;
+mod login;
+mod navigation;
+mod pet;
+mod sidebar;
+mod start;
+
+use std::collections::HashSet;
+use std::sync::{Arc, RwLock};
+
+use async_channel::{Receiver, Sender, TrySendError};
+use gpui::{Context, Entity, Focusable, Subscription, Task, Window, prelude::*};
+use harness_input::{Changed, Submit, TextInput};
+use harness_locales::tt;
+use harness_session::{Catalog, Session};
+use harness_transcript::{Invoke, Transcript};
+use harness_wire::harness::agent::v1::InitializeResponse;
+use harness_workspace::{Command as Action, Registry};
+
+use composer::Drafts;
+use decisions::Decision;
+pub use harness_actions::{Command, Update};
+
+enum Screen {
+    Connecting,
+    Login { managed: bool, pending: bool },
+    Verification { uri: String, code: String },
+    Offline(String),
+    Sessions,
+}
+
+/// A single window with its own draft, focus and session selection.
+pub struct Shell {
+    commands: Sender<Command>,
+    screen: Screen,
+    server: Entity<TextInput>,
+    sessions: Catalog,
+    profile: Option<Box<InitializeResponse>>,
+    sidebar: sidebar::Sidebar,
+    sidebar_collapsed: bool,
+    folder: folder::Folder,
+    history: navigation::History,
+    selected: Option<String>,
+    active: Option<Arc<RwLock<Session>>>,
+    transcript: Entity<Transcript>,
+    registry: Arc<Registry>,
+    resolve_path: files::ResolvePath,
+    revealing: bool,
+    editor: Entity<TextInput>,
+    drafts: Drafts,
+    decision: Option<Decision>,
+    pending_link: Option<harness_links::DeepLink>,
+    linked: HashSet<String>,
+    linked_draft: bool,
+    resolving: bool,
+    navigating: bool,
+    show_sidebar: bool,
+    focus_composer: bool,
+    error: Option<String>,
+    _updates: Task<()>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl Shell {
+    /// Connect one window to the app's command queue and ordered updates.
+    pub fn new(
+        commands: Sender<Command>,
+        updates: Receiver<Update>,
+        registry: Arc<Registry>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        resolve_path: files::ResolvePath,
+    ) -> Self {
+        let transcript = cx.new(|_| Transcript::new(registry.clone()));
+        let server = cx.new(|cx| TextInput::single_line(tt("Server URL"), window, cx));
+        let editor = cx
+            .new(|cx| TextInput::embedded(tt("Message agent · / commands · @ files"), window, cx));
+        let subscriptions = vec![
+            cx.subscribe(&transcript, |this, _, event: &Invoke, cx| {
+                this.invoke(event, cx)
+            }),
+            cx.subscribe(&editor, |this, _, _: &Submit, cx| this.send(cx)),
+            cx.subscribe(&server, |this, _, _: &Submit, cx| this.login(cx)),
+            cx.subscribe(&editor, |_, _, _: &Changed, cx| cx.notify()),
+            cx.subscribe(&server, |_, _, _: &Changed, cx| cx.notify()),
+        ];
+        let updates = cx.spawn_in(window, async move |view, cx| {
+            while let Ok(update) = updates.recv().await {
+                if view
+                    .update_in(cx, |this, window, cx| this.apply(update, window, cx))
+                    .is_err()
+                {
+                    return;
+                }
+            }
+            let _ = view.update(cx, |this, cx| {
+                this.screen = Screen::Offline(tt("The connection closed").into());
+                cx.notify();
+            });
+        });
+        Self {
+            commands,
+            screen: Screen::Connecting,
+            server,
+            sessions: Catalog::default(),
+            profile: None,
+            sidebar: Default::default(),
+            sidebar_collapsed: false,
+            folder: Default::default(),
+            history: Default::default(),
+            selected: None,
+            active: None,
+            transcript,
+            registry,
+            resolve_path,
+            revealing: false,
+            editor,
+            drafts: Drafts::default(),
+            decision: None,
+            pending_link: None,
+            linked: HashSet::new(),
+            linked_draft: false,
+            resolving: false,
+            navigating: false,
+            show_sidebar: false,
+            focus_composer: false,
+            error: None,
+            _updates: updates,
+            _subscriptions: subscriptions,
+        }
+    }
+
+    /// Whether quitting could interrupt known local work, including deselected sessions.
+    pub fn has_active_work(&self) -> bool {
+        let current = self.active.as_ref().and_then(|session| session.read().ok());
+        self.drafts.sending() || self.sessions.has_active_work(current.as_deref())
+    }
+
+    fn busy(&self) -> bool {
+        self.navigating || self.resolving || self.drafts.sending()
+    }
+
+    fn dispatch(&mut self, command: Command, cx: &mut Context<Self>) -> bool {
+        let locks_tools = self.active.is_some() && !matches!(command, Command::Deselect);
+        self.error = match self.commands.try_send(command) {
+            Ok(()) => None,
+            Err(TrySendError::Closed(_)) => Some(tt("The connection closed").into()),
+            Err(TrySendError::Full(_)) => Some(tt("Busy. Try again.").into()),
+        };
+        if self.error.is_none() && locks_tools {
+            self.transcript
+                .update(cx, |view, cx| view.set_busy(true, cx));
+        }
+        cx.notify();
+        self.error.is_none()
+    }
+
+    fn resolve(&mut self, command: Command, cx: &mut Context<Self>) {
+        if !self.busy() {
+            self.resolving = self.dispatch(command, cx);
+        }
+    }
+
+    fn invoke(&mut self, event: &Invoke, cx: &mut Context<Self>) {
+        let Some(session_id) = self.selected.clone() else {
+            return;
+        };
+        let command = match event.command {
+            Action::BackgroundToolCall => Command::Background {
+                session_id,
+                tool_use_id: event.tool_use_id.clone(),
+            },
+            Action::InterruptTurn => Command::Interrupt(session_id),
+            Action::OpenFile => return self.reveal(&event.tool_use_id, cx),
+        };
+        self.resolve(command, cx);
+    }
+
+    fn select(&mut self, id: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.editor.read(cx).value().is_empty() {
+            if let Some(id) = &self.selected {
+                self.linked.remove(id);
+            } else {
+                self.linked_draft = false;
+            }
+        }
+        let draft = self.drafts.switch(
+            self.selected.take(),
+            self.editor.read(cx).value(),
+            id.as_deref(),
+        );
+        self.history.visit(id.as_deref());
+        self.folder.cancel();
+        self.focus_composer = id.is_some();
+        self.selected = id;
+        self.editor.update(cx, |input, cx| {
+            input.set_placeholder(
+                if self.selected.is_some() {
+                    tt("Message agent · / commands · @ files · $ shell")
+                } else {
+                    tt("Message agent · / commands · @ files")
+                },
+                cx,
+            );
+            input.set_value(draft, window, cx);
+        });
+        if self.selected.is_none() && matches!(self.screen, Screen::Sessions) {
+            self.editor.read(cx).focus_handle(cx).focus(window);
+        }
+        self.revealing = false;
+        self.active = None;
+        self.decision = None;
+        self.transcript.update(cx, |view, cx| view.clear(cx));
+    }
+
+    fn apply(&mut self, update: Update, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(
+            update,
+            Update::Connecting | Update::Offline(_) | Update::SignedOut { .. }
+        ) {
+            self.select(None, window, cx);
+            self.profile = None;
+            self.folder.recent.clear();
+            self.history = Default::default();
+            self.pending_link = None;
+            self.navigating = false;
+            self.resolving = false;
+            self.show_sidebar = false;
+            self.error = None;
+            self.drafts.failed();
+        }
+        match update {
+            Update::SignedOut { server, managed } => {
+                self.sessions = Catalog::default();
+                self.sidebar = Default::default();
+                self.folder.reset();
+                self.editor
+                    .update(cx, |input, cx| input.set_value("", window, cx));
+                self.linked.clear();
+                self.linked_draft = false;
+                self.drafts = Drafts::default();
+                self.server
+                    .update(cx, |input, cx| input.set_value(server, window, cx));
+                self.screen = Screen::Login {
+                    managed,
+                    pending: false,
+                };
+                if !managed {
+                    self.server.read(cx).focus_handle(cx).focus(window);
+                }
+            }
+            Update::Code { uri, code } => {
+                cx.open_url(&uri);
+                self.screen = Screen::Verification { uri, code };
+            }
+            Update::Connecting => {
+                self.error = None;
+                self.screen = Screen::Connecting;
+            }
+            Update::Profile(profile) => self.profile = Some(profile),
+            Update::Folders(folders) => self.folder.recent = folders,
+            Update::Catalog(sessions) => self.sessions = sessions,
+            Update::Connected(sessions) => {
+                self.navigating = false;
+                self.sessions = sessions;
+                self.screen = Screen::Sessions;
+                self.editor.read(cx).focus_handle(cx).focus(window);
+            }
+            Update::Opening(id) => {
+                if self.drafts.sending() {
+                    self.folder.reset();
+                    if std::mem::take(&mut self.linked_draft) {
+                        self.linked.insert(id.clone());
+                    }
+                }
+                self.drafts.opened(&id);
+                self.select(Some(id), window, cx);
+                self.apply_link(window, cx);
+                self.navigating = false;
+            }
+            Update::Session(session) => {
+                let Ok(data) = session.read() else {
+                    self.apply(
+                        Update::Offline(tt("Session unavailable").into()),
+                        window,
+                        cx,
+                    );
+                    return;
+                };
+                if self.selected.as_deref() != Some(data.id())
+                    || !matches!(self.screen, Screen::Sessions)
+                {
+                    return;
+                }
+                let availability = files::availability(&data);
+                if self.focus_composer && data.writable() {
+                    self.focus_composer = false;
+                    self.editor.read(cx).focus_handle(cx).focus(window);
+                }
+                self.sync_decision(&data, window, cx);
+                drop(data);
+                self.transcript
+                    .update(cx, |view, cx| view.sync(session.clone(), availability, cx));
+                self.active = Some(session);
+                self.submit_opened(cx);
+            }
+            Update::Sent(id) => {
+                self.linked.remove(&id);
+                if self.drafts.acknowledge(
+                    &id,
+                    self.selected.as_deref(),
+                    self.editor.read(cx).value(),
+                ) {
+                    self.editor
+                        .update(cx, |input, cx| input.set_value("", window, cx));
+                    self.editor.read(cx).focus_handle(cx).focus(window);
+                }
+            }
+            Update::Resolved => self.resolving = false,
+            Update::Error(error) => {
+                self.history.cancel();
+                if matches!(
+                    self.pending_link,
+                    Some(harness_links::DeepLink::Session { .. })
+                ) {
+                    self.pending_link = None;
+                }
+                self.resolving = false;
+                self.navigating = false;
+                self.drafts.failed();
+                if let Screen::Login { pending, .. } = &mut self.screen {
+                    *pending = false;
+                }
+                self.error = Some(error);
+            }
+            Update::Offline(error) => {
+                self.screen = Screen::Offline(error);
+            }
+        }
+        if !self.busy() && !self.revealing {
+            self.transcript
+                .update(cx, |view, cx| view.set_busy(false, cx));
+        }
+        cx.notify();
+    }
+}
