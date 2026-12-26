@@ -1,0 +1,16 @@
+[package]
+name = "harness-smoke"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dev-dependencies]
+async-channel.workspace = true
+harness-actions = { path = "../actions" }
+harness-auth = { path = "../auth" }
+harness-platform = { path = "../platform" }
+harness-runtime = { path = "../runtime" }
+harness-session = { path = "../session" }
+harness-transport = { path = "../transport" }
+harness-wire = { path = "../wire" }
+tokio = { version = "1", features = ["macros", "rt", "time"] }

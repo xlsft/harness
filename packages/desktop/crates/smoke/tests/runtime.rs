@@ -1,0 +1,204 @@
+//! Drive the desktop worker through the same bounded channels as the native window.
+mod common;
+
+use async_channel::{Receiver, Sender, bounded};
+use harness_actions::{Command, Update};
+use harness_auth::Auth;
+use harness_platform::Supervisor;
+use harness_runtime::Desktop;
+use harness_session::Session;
+use harness_wire::harness::agent::v1::{SessionInfo, session_event::Event, turn_finished};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    time::Duration,
+};
+use tokio::time::timeout;
+
+const PROMPT_UUID: &str = "6f7d78da-eb91-4edb-a81b-b01c23c6d213";
+
+#[tokio::test]
+#[ignore = "run crates/smoke/run.sh to build and start the isolated Go fixture"]
+async fn sign_in_send_reconnect_and_sign_out() {
+    let dir = PathBuf::from(env::var("HARNESS_SMOKE_DIR").unwrap());
+    let binary = dir.join("harness-client");
+    let home = dir.join("runtime-profile");
+    let project = dir.join("project");
+    fs::create_dir(&project).unwrap();
+    let worker = Desktop {
+        auth: Auth::new(&binary, env!("CARGO_PKG_VERSION")).with_home(&home),
+        supervisor: Supervisor::new(&binary).with_home(&home),
+        registry: Default::default(),
+    };
+    let (commands, receiver) = bounded(1);
+    let (sender, updates) = bounded(2);
+    let window = Window { commands, updates };
+    timeout(Duration::from_secs(45), async {
+        let handle = tokio::spawn(worker.run(receiver, sender));
+        window.sign_in(common::gateway()).await;
+        let id = window.send_prompt(&project).await;
+        window.reconnect(id, &project).await;
+        window.submit(Command::Logout).await;
+        assert!(matches!(window.response().await, Update::Connecting));
+        assert!(matches!(window.response().await, Update::SignedOut { .. }));
+        assert!(!home.join("credentials.json").exists());
+        drop(window.updates);
+        handle.await.unwrap();
+        assert!(window.commands.is_closed());
+    })
+    .await
+    .expect("desktop did not finish the session lifecycle");
+}
+
+struct Window {
+    commands: Sender<Command>,
+    updates: Receiver<Update>,
+}
+
+impl Window {
+    async fn submit(&self, command: Command) {
+        self.commands.send(command).await.expect("worker stopped");
+    }
+
+    async fn response(&self) -> Update {
+        loop {
+            match self.updates.recv().await.expect("worker stopped") {
+                Update::Session(_) => continue,
+                Update::Offline(message) => panic!("agent went offline: {message}"),
+                response => return response,
+            }
+        }
+    }
+
+    async fn sign_in(&self, gateway: String) {
+        assert!(matches!(self.response().await, Update::Connecting));
+        assert!(matches!(
+            self.response().await,
+            Update::SignedOut { managed: false, .. }
+        ));
+        self.submit(Command::Login(gateway.clone())).await;
+        assert!(matches!(self.response().await, Update::Code { code, .. } if code == "TEST-CODE"));
+        self.submit(Command::CancelLogin).await;
+        assert!(matches!(self.response().await, Update::SignedOut { .. }));
+        self.submit(Command::Login(gateway)).await;
+        assert!(matches!(self.response().await, Update::Code { .. }));
+        assert!(self.connect(None).await.is_empty());
+    }
+
+    async fn connect(&self, project: Option<&Path>) -> Vec<SessionInfo> {
+        assert!(matches!(self.response().await, Update::Connecting));
+        assert!(matches!(self.response().await, Update::Profile(info)
+            if info.model_ids.iter().any(|model| model == "fake-model")));
+        let Update::Folders(recent) = self.response().await else {
+            panic!("missing recent folders");
+        };
+        if let Some(path) = project {
+            assert_eq!(recent.len(), 1);
+            assert!(recent[0].exists);
+            assert_eq!(
+                Path::new(&recent[0].path).canonicalize().unwrap(),
+                path.canonicalize().unwrap()
+            );
+        } else {
+            assert!(recent.is_empty());
+        }
+        let Update::Connected(sessions) = self.response().await else {
+            panic!("missing initial session list");
+        };
+        sessions
+    }
+
+    async fn send_prompt(&self, project: &Path) -> String {
+        self.submit(Command::Create(project.to_str().unwrap().into()))
+            .await;
+        let Update::Opening(id) = self.response().await else {
+            panic!("missing session selection");
+        };
+        self.wait_for(&id, Session::writable).await;
+        self.submit(Command::Send {
+            session_id: id.clone(),
+            uuid: PROMPT_UUID.into(),
+            text: "hello".into(),
+        })
+        .await;
+        // Acknowledgement and streamed events may arrive in either order.
+        let mut sent = false;
+        let mut finished = false;
+        while !sent || !finished {
+            match self.updates.recv().await.unwrap() {
+                Update::Sent(sent_id) => {
+                    assert_eq!(sent_id, id);
+                    sent = true;
+                }
+                Update::Session(shared) => finished = completed(&shared.read().unwrap()),
+                _ => panic!("unexpected worker response while sending"),
+            }
+        }
+        id
+    }
+
+    async fn reconnect(&self, id: String, project: &Path) {
+        self.submit(Command::Deselect).await;
+        self.submit(Command::Send {
+            session_id: id.clone(),
+            uuid: "a9d93815-23c8-49de-9d55-0c8f51beaa3a".into(),
+            text: "stale".into(),
+        })
+        .await;
+        assert!(matches!(self.response().await, Update::Error(_)));
+        self.submit(Command::Retry).await;
+        let sessions = self.connect(Some(project)).await;
+        assert_eq!(sessions.len(), 1);
+        assert_eq!(sessions[0].id, id);
+        self.submit(Command::Open("missing".into())).await;
+        assert!(matches!(self.response().await, Update::Error(_)));
+        self.submit(Command::Open(id.clone())).await;
+        assert!(matches!(self.response().await, Update::Opening(opened) if opened == id));
+        self.wait_for(&id, |session| session.caught_up() && completed(session))
+            .await;
+        self.submit(Command::Send {
+            session_id: "stale".into(),
+            uuid: "fa4ae481-c22e-47d0-9365-251beb413647".into(),
+            text: "wrong target".into(),
+        })
+        .await;
+        assert!(matches!(self.response().await, Update::Error(_)));
+    }
+
+    async fn wait_for(&self, id: &str, ready: impl Fn(&Session) -> bool) {
+        loop {
+            let Update::Session(shared) = self.updates.recv().await.unwrap() else {
+                panic!("expected a session update");
+            };
+            let session = shared.read().unwrap();
+            assert_eq!(session.id(), id);
+            if ready(&session) {
+                return;
+            }
+        }
+    }
+}
+
+fn completed(session: &Session) -> bool {
+    let mut prompts = 0;
+    let mut answers = 0;
+    let mut finished = false;
+    for frame in session.events() {
+        match &frame.event {
+            Some(Event::UserMessage(message)) => {
+                assert_eq!(message.client_uuids, [PROMPT_UUID]);
+                prompts += 1;
+            }
+            Some(Event::AssistantMessage(_)) => answers += 1,
+            Some(Event::TurnFinished(turn)) => {
+                assert_eq!(turn.result(), turn_finished::Result::Success);
+                finished = true;
+            }
+            _ => {}
+        }
+    }
+    if finished {
+        assert_eq!((prompts, answers), (1, 1));
+    }
+    finished
+}

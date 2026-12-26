@@ -2493,6 +2493,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-smoke"
+version = "0.1.0"
+dependencies = [
+ "async-channel 2.5.0",
+ "harness-actions",
+ "harness-auth",
+ "harness-platform",
+ "harness-runtime",
+ "harness-session",
+ "harness-transport",
+ "harness-wire",
+ "tokio",
+]
+
+[[package]]
 name = "harness-transport"
 version = "0.1.0"
 dependencies = [
