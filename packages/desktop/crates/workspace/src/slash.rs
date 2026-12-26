@@ -96,6 +96,28 @@ pub fn matches<'a>(
     query: &str,
     has_session: bool,
 ) -> Vec<&'a SlashCommand> {
+    ranked(
+        commands
+            .iter()
+            .filter(|command| eligible(command, has_session)),
+        query,
+        |command| &command.name,
+    )
+}
+
+/// Return only a trailing mention at a word boundary. Embedded email addresses stay literal.
+pub fn mention(draft: &str) -> Option<&str> {
+    let word = draft.rsplit(char::is_whitespace).next()?;
+    word.starts_with('@').then_some(word)
+}
+
+/// Rank commands from several catalogs in one pass while retaining original types.
+/// Names may include a leading slash, as in MCP prompts.
+pub fn ranked<T>(
+    commands: impl IntoIterator<Item = T>,
+    query: &str,
+    label: impl Fn(&T) -> &str,
+) -> Vec<T> {
     let Some(text) = token(query) else {
         return Vec::new();
     };
@@ -107,15 +129,15 @@ pub fn matches<'a>(
         _ => 2,
     };
     let mut hits: Vec<_> = commands
-        .iter()
-        .filter(|command| eligible(command, has_session))
+        .into_iter()
         .filter_map(|command| {
-            let name = command.name.to_ascii_lowercase();
+            let original = label(&command).trim_start_matches('/');
+            let name = original.to_ascii_lowercase();
             let rank = if name.starts_with(&word) {
                 (0, 0)
             } else if name.contains(&namespace) {
                 (1, 0)
-            } else if let Some(score) = score(&word, &command.name, &name) {
+            } else if let Some(score) = score(&word, original, &name) {
                 (2, -score)
             } else if edits > 0 {
                 let distance = distance(

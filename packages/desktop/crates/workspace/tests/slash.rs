@@ -81,3 +81,23 @@ fn restrictions_describe_hidden_entries() {
     assert!(!eligible(&cmd, true));
     assert_eq!(source("custom"), "custom");
 }
+
+#[test]
+fn mixed_catalogs_rank_together_and_keep_names_verbatim() {
+    use harness_workspace::slash::ranked;
+    let values = ["build:mcp", "/mcp__tasks__list", "mcp-help"];
+    assert_eq!(
+        ranked(values, "/mcp", |value| value),
+        ["/mcp__tasks__list", "mcp-help", "build:mcp"]
+    );
+}
+
+#[test]
+fn mentions_require_a_trailing_word_boundary() {
+    use harness_workspace::slash::mention;
+    assert_eq!(mention("check\n@src/文"), Some("@src/文"));
+    assert_eq!(mention("@"), Some("@"));
+    for text in ["foo@example.com", "ok @file ", "@file\n", "x @file y"] {
+        assert_eq!(mention(text), None);
+    }
+}
