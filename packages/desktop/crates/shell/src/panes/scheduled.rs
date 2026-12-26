@@ -1,42 +1,33 @@
 //! Scheduled tasks and their run history for the active connection.
 
 mod editor;
+#[cfg(test)]
+#[path = "scheduled/test/fixtures/flow.rs"]
+mod flow;
 mod list;
 mod timing;
+mod updates;
 
 use super::{PaneContext, resource::Resource};
 use editor::Editor;
-use gpui::{AnyView, App, Context, Div, Window, div, prelude::*, px};
+use gpui::{AnyView, App, Context, Div, Subscription, Window, div, prelude::*, px};
 use harness_input::Confirmation;
 use harness_locales::tt;
 use harness_ui::{Theme, button, column, pane, row, spinner};
 use harness_wire::harness::agent::v1::{
-    CreateScheduleRequest, DeleteScheduleRequest, ListScheduleRunsRequest,
-    ListScheduleRunsResponse, ListSchedulesRequest, ListSchedulesResponse,
+    CreateScheduleRequest, DeleteScheduleRequest, ListScheduleRunsResponse, ListSchedulesResponse,
     RotateScheduleWebhookRequest, RunScheduleNowRequest, Schedule, ScheduleTriggerKind,
     SetSchedulePausedRequest, TrustScheduleRequest, UpdateScheduleRequest,
     UpdateUserPreferencesRequest,
 };
 
-pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|cx| {
-        let mut scheduled = Scheduled {
-            ctx,
-            tasks: Resource::default(),
-            history: Resource::default(),
-            change: Resource::default(),
-            expanded: None,
-            templates: false,
-            editor: None,
-            confirmation: None,
-        };
-        scheduled.refresh(cx);
-        scheduled
-    })
-    .into()
+pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
+    cx.new(|cx| Scheduled::new(ctx, window, cx)).into()
 }
 
 struct Scheduled {
+    _observers: Vec<Subscription>,
+    dirty: bool,
     ctx: PaneContext,
     tasks: Resource<ListSchedulesResponse>,
     history: Resource<ListScheduleRunsResponse>,
@@ -108,34 +99,31 @@ impl Pending {
 }
 
 impl Scheduled {
+    fn new(ctx: PaneContext, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut scheduled = Self {
+            _observers: Scheduled::observe(&ctx, window, cx),
+            dirty: false,
+            ctx,
+            tasks: Resource::default(),
+            history: Resource::default(),
+            change: Resource::default(),
+            expanded: None,
+            templates: false,
+            editor: None,
+            confirmation: None,
+        };
+        scheduled.refresh(cx);
+        scheduled
+    }
+
     fn busy(&self) -> bool {
         self.change.loading() || self.tasks.loading()
     }
 
-    fn refresh(&mut self, cx: &mut Context<Self>) {
+    fn toggle_history(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.busy() {
             return;
         }
-        let service = self.ctx.service.clone();
-        self.tasks.refresh(cx, |this| &mut this.tasks, async move {
-            service.list_schedules(ListSchedulesRequest {}).await
-        });
-        if let Some(id) = self.expanded.clone() {
-            self.load_history(id, cx);
-        }
-    }
-
-    fn load_history(&mut self, id: String, cx: &mut Context<Self>) {
-        let service = self.ctx.service.clone();
-        self.history
-            .refresh(cx, |this| &mut this.history, async move {
-                service
-                    .list_schedule_runs(ListScheduleRunsRequest { id, limit: 0 })
-                    .await
-            });
-    }
-
-    fn toggle_history(&mut self, id: &str, cx: &mut Context<Self>) {
         self.history.clear();
         if self.expanded.as_deref() == Some(id) {
             self.expanded = None;
@@ -297,6 +285,9 @@ impl Scheduled {
                 this.confirmation = None;
                 this.editor = None;
                 this.change.clear();
+                if this.dirty {
+                    this.refresh(cx);
+                }
                 cx.notify();
             }))
     }

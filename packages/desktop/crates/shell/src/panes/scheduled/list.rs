@@ -372,6 +372,7 @@ impl Scheduled {
                 icon_button("history", "history", tt("scheduled.history.title"), theme)
                     .hit_size(26.)
                     .selected(expanded)
+                    .disabled(self.busy())
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_history(&id, cx))),
             )
             .child(action_button(Action::Delete, "trash").color(theme.bad));
