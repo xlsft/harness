@@ -10,6 +10,9 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> bool {
         let key = &event.keystroke;
+        if self.page.is_some() && key.key != "," {
+            return false;
+        }
         if key.key == "escape" && key.modifiers.number_of_modifiers() == 0 && !event.is_held {
             if let Some(active) = self.panes.active()
                 && self.panes.layout.expanded.remove(&active)

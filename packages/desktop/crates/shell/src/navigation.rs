@@ -7,7 +7,7 @@ use harness_session::Catalog;
 use harness_ui::{SANS, Theme, button, column, loading_mark, row};
 use harness_wire::harness::agent::v1::SessionInfo;
 
-use super::{Command, Screen, Shell};
+use super::{Command, Screen, Shell, panes::Pane};
 
 pub(super) const SIDEBAR_WIDTH: f32 = 240.;
 pub(super) const MIN_SIDEBAR_WIDTH: f32 = 220.;
@@ -28,9 +28,15 @@ pub(super) fn title(session: &SessionInfo) -> &str {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Destination {
+    Session(Option<String>),
+    Page(Pane, Option<String>),
+}
+
 // The first entry is the new-session screen. Only commit a history jump once opening succeeds.
 pub(super) struct History {
-    entries: Vec<Option<String>>,
+    entries: Vec<Destination>,
     current: usize,
     pending: Option<usize>,
 }
@@ -38,7 +44,7 @@ pub(super) struct History {
 impl Default for History {
     fn default() -> Self {
         Self {
-            entries: vec![None],
+            entries: vec![Destination::Session(None)],
             current: 0,
             pending: None,
         }
@@ -47,16 +53,24 @@ impl Default for History {
 
 impl History {
     pub(super) fn visit(&mut self, id: Option<&str>) {
+        self.record(Destination::Session(id.map(str::to_owned)));
+    }
+
+    pub(super) fn page(&mut self, route: Pane, target: Option<String>) {
+        self.record(Destination::Page(route, target));
+    }
+
+    fn record(&mut self, next: Destination) {
         if let Some(index) = self.pending.take()
-            && self.entries[index].as_deref() == id
+            && self.entries[index] == next
         {
             self.current = index;
             return;
         }
-        if self.entries[self.current].as_deref() != id {
+        if self.entries[self.current] != next {
             self.current += 1;
             self.entries.truncate(self.current);
-            self.entries.push(id.map(str::to_owned));
+            self.entries.push(next);
         }
     }
 
@@ -66,9 +80,12 @@ impl History {
             index = index.checked_add_signed(direction)?;
             let entry = self.entries.get(index)?;
             if entry != &self.entries[self.current]
-                && entry
-                    .as_deref()
-                    .is_none_or(|id| sessions.get(id).is_some_and(|info| !info.archived))
+                && match entry {
+                    Destination::Session(Some(id)) => {
+                        sessions.get(id).is_some_and(|info| !info.archived)
+                    }
+                    _ => true,
+                }
             {
                 return Some(index);
             }
@@ -141,11 +158,22 @@ impl Shell {
 
     fn visit(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.history.pending = Some(index);
-        if let Some(id) = &self.history.entries[index] {
-            self.navigate(Command::Open(id.clone()), cx);
-        } else {
-            self.new_session(window, cx);
-            self.history.cancel();
+        match self.history.entries[index].clone() {
+            Destination::Page(route, target) => {
+                self.show_pane(route, target, window, cx);
+                self.history.cancel();
+            }
+            Destination::Session(id) if self.page.is_some() && self.selected == id => {
+                self.return_to_session(cx);
+                self.editor.read(cx).focus_handle(cx).focus(window);
+            }
+            Destination::Session(Some(id)) => {
+                self.navigate(Command::Open(id), cx);
+            }
+            Destination::Session(None) => {
+                self.new_session(window, cx);
+                self.history.cancel();
+            }
         }
     }
 
@@ -191,6 +219,50 @@ impl Shell {
         if visible && narrow(window) {
             return frame.child(self.sidebar(window, cx).w_full().flex_1().min_h_0());
         }
+        let content = match &self.page {
+            Some(page) => page.content(),
+            None => self.session_content(window, cx),
+        };
+        let frame = frame.child(
+            row()
+                .flex_1()
+                .min_h_0()
+                .when(visible, |view| {
+                    view.child(
+                        div()
+                            .relative()
+                            .w(self.visible_sidebar_width(window))
+                            .h_full()
+                            .flex_none()
+                            .child(self.sidebar(window, cx).w_full())
+                            .child(
+                                harness_ui::pane::resize_handle("sidebar-resize")
+                                    .debug_selector(|| "sidebar-resize".into())
+                                    .absolute()
+                                    .right(px(-3.))
+                                    .top_0()
+                                    .on_drag(SidebarResize, |_, _, _, cx| cx.new(|_| Empty))
+                                    .on_drag_move(cx.listener(
+                                        |this, event: &DragMoveEvent<SidebarResize>, _, cx| {
+                                            this.sidebar_width = event.event.position.x.clamp(
+                                                px(MIN_SIDEBAR_WIDTH),
+                                                px(MAX_SIDEBAR_WIDTH),
+                                            );
+                                            cx.notify();
+                                        },
+                                    )),
+                            ),
+                    )
+                })
+                .child(content),
+        );
+        if self.page.is_some() {
+            return frame;
+        }
+        self.pane_workspace(frame, window, cx)
+    }
+
+    fn session_content(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let content = column()
             .flex_1()
             .min_w_0()
@@ -241,41 +313,7 @@ impl Shell {
         let body = body.when(!loading, |body| {
             body.child(self.composer(active.as_deref(), window, cx).flex_none())
         });
-        drop(active);
-        let frame = frame.child(
-            row()
-                .flex_1()
-                .min_h_0()
-                .when(visible, |view| {
-                    view.child(
-                        div()
-                            .relative()
-                            .w(self.visible_sidebar_width(window))
-                            .h_full()
-                            .flex_none()
-                            .child(self.sidebar(window, cx).w_full())
-                            .child(
-                                harness_ui::pane::resize_handle("sidebar-resize")
-                                    .debug_selector(|| "sidebar-resize".into())
-                                    .absolute()
-                                    .right(px(-3.))
-                                    .top_0()
-                                    .on_drag(SidebarResize, |_, _, _, cx| cx.new(|_| Empty))
-                                    .on_drag_move(cx.listener(
-                                        |this, event: &DragMoveEvent<SidebarResize>, _, cx| {
-                                            this.sidebar_width = event.event.position.x.clamp(
-                                                px(MIN_SIDEBAR_WIDTH),
-                                                px(MAX_SIDEBAR_WIDTH),
-                                            );
-                                            cx.notify();
-                                        },
-                                    )),
-                            ),
-                    )
-                })
-                .child(content.child(body)),
-        );
-        self.pane_workspace(frame, window, cx)
+        content.child(body)
     }
 
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -399,6 +437,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn pages_and_session_drafts_share_navigation_without_faking_session_ids() {
+        let mut history = History::default();
+        history.page(Pane::Artifacts, None);
+        history.page(Pane::Artifacts, None);
+        history.page(Pane::Extensions, Some("plugins".into()));
+        assert_eq!(history.destination(&Catalog::default(), -1), Some(1));
+        history.pending = Some(1);
+        history.page(Pane::Artifacts, None);
+        assert_eq!(history.destination(&Catalog::default(), -1), Some(0));
+        assert_eq!(history.destination(&Catalog::default(), 1), Some(2));
+        history.visit(None);
+        assert_eq!(history.destination(&Catalog::default(), 1), None);
+    }
+
+    #[test]
     fn navigation_skips_archived_sessions_and_duplicate_destinations() {
         let sessions = Catalog::new(vec![
             SessionInfo {
@@ -435,6 +488,9 @@ mod tests {
         history.visit(Some("A"));
         assert_eq!(history.current, 1);
         history.visit(None);
-        assert_eq!(history.entries, [None, Some("A".into()), None]);
+        assert_eq!(
+            history.entries,
+            [None, Some("A".into()), None].map(Destination::Session)
+        );
     }
 }

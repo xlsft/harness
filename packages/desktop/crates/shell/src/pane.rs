@@ -230,7 +230,7 @@ impl Shell {
     pub(super) fn pane_item(&self, pane: Pane, cx: &Context<Self>) -> harness_ui::MenuItem {
         harness_ui::menu_item(pane.title())
             .icon(pane.icon())
-            .selected(self.panes.active() == Some(pane))
+            .selected(self.current_destination() == Some(pane))
             .disabled(!self.pane_available(pane))
             .on_click(cx.listener(move |this, _, window, cx| this.toggle_pane(pane, window, cx)))
     }
@@ -295,7 +295,13 @@ impl Shell {
         {
             self.panes.reconcile(&session);
         }
-        self.show_requested(window, cx);
+        if let Some(page) = &self.page {
+            if page.route.uses_session() {
+                App::notify(cx, page.view.entity_id());
+            }
+        } else {
+            self.show_requested(window, cx);
+        }
         for pane in self.panes.layout.tabs() {
             if !self.pane_available(pane) {
                 continue;
@@ -321,6 +327,11 @@ impl Shell {
         }
         self.show_sidebar = false;
         self.sidebar.close_overlays();
+        if pane.is_page() {
+            self.show_page(pane, section, window, cx);
+            return;
+        }
+        self.return_to_session(cx);
         let available = window.viewport_size().width - self.visible_sidebar_width(window);
         self.panes.layout.show(pane, available, &self.panes.widths);
         self.panes.focus.focus(window);
@@ -366,6 +377,14 @@ impl Shell {
         source: gpui::EntityId,
         cx: &mut Context<Self>,
     ) {
+        if self
+            .page
+            .as_ref()
+            .is_some_and(|page| page.route == pane && page.view.entity_id() == source)
+        {
+            self.return_to_session(cx);
+            return;
+        }
         // A late completion must neither close a replacement view nor steal keyboard focus.
         if self
             .panes

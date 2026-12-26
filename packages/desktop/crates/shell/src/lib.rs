@@ -14,6 +14,7 @@ mod layout;
 mod links;
 mod login;
 mod navigation;
+mod page;
 mod pane;
 mod panes;
 pub(crate) use panes::resource;
@@ -71,6 +72,7 @@ pub struct Shell {
     sidebar: sidebar::Sidebar,
     sidebar_collapsed: bool,
     sidebar_width: gpui::Pixels,
+    page: Option<page::Page>,
     panes: pane::Host,
     folder: folder::Folder,
     history: navigation::History,
@@ -187,6 +189,7 @@ impl Shell {
                 this.sidebar.disconnect();
                 this.dictation.cancel();
                 this.stop_speech(cx);
+                this.page = None;
                 this.screen = Screen::Offline(tt("connection.error.closed").into());
                 cx.notify();
             });
@@ -206,6 +209,7 @@ impl Shell {
             sidebar: Default::default(),
             sidebar_collapsed: false,
             sidebar_width: gpui::px(navigation::SIDEBAR_WIDTH),
+            page: None,
             panes: pane::Host::new(cx),
             folder: Default::default(),
             history: Default::default(),
@@ -310,6 +314,7 @@ impl Shell {
             }
         }
         self.goal = Default::default();
+        self.page = None;
         self.panes.switch(self.selected.as_deref(), id.as_deref());
         let draft = self.drafts.switch(
             self.selected.take(),

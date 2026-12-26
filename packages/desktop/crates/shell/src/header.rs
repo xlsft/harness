@@ -165,9 +165,11 @@ impl Shell {
         let current = self
             .selected
             .as_deref()
-            .filter(|_| !self.navigating)
+            .filter(|_| self.page.is_none() && !self.navigating)
             .and_then(|id| self.sessions.get(id));
-        let heading = if self.navigating || self.selected.is_some() {
+        let heading = if let Some(page) = &self.page {
+            page.route.title()
+        } else if self.navigating || self.selected.is_some() {
             ""
         } else {
             tt("session.action.create")

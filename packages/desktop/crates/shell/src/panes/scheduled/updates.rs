@@ -40,7 +40,7 @@ impl Scheduled {
         vec![
             cx.observe(&shell, move |this, shell, cx| {
                 let shell = shell.read(cx);
-                let active = shell.panes.active() == Some(Pane::Scheduled);
+                let active = shell.current_destination() == Some(Pane::Scheduled);
                 let entering = !std::mem::replace(&mut visible, active) && active;
                 let next = &shell.sessions;
                 let affected = catalog.as_ref().is_some_and(|old| {
@@ -59,11 +59,9 @@ impl Scheduled {
             }),
             cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active()
-                    && this
-                        .ctx
-                        .shell
-                        .upgrade()
-                        .is_some_and(|shell| shell.read(cx).panes.active() == Some(Pane::Scheduled))
+                    && this.ctx.shell.upgrade().is_some_and(|shell| {
+                        shell.read(cx).current_destination() == Some(Pane::Scheduled)
+                    })
                 {
                     this.invalidate(cx);
                 }

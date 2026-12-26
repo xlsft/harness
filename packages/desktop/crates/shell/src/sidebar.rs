@@ -107,7 +107,7 @@ impl Shell {
             (Some(Pane::Issues), "tasks", true),
             (Pane::from_id("knowledge"), "page", true),
         ];
-        let current = self.panes.active();
+        let current = self.current_destination();
         let trigger = item("sidebar-more")
             .debug_selector(|| "sidebar-more".into())
             .w_full()
@@ -183,7 +183,7 @@ impl Shell {
                     .children(shortcuts.iter().copied().map(|pane| {
                         interactive(item(("shortcut", pane as usize)))
                             .debug_selector(move || format!("shortcut-{pane:?}"))
-                            .when(self.panes.active() == Some(pane), |row| {
+                            .when(self.current_destination() == Some(pane), |row| {
                                 row.bg(theme.raised)
                             })
                             .child(icon(pane.icon(), 15., theme.text))

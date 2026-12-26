@@ -211,7 +211,7 @@ impl Shell {
             return view.ml(px(2. + inset)).mr(px(2.)).h(px(28.));
         }
         let id = info.id.clone();
-        let selected = self.selected.as_ref() == Some(&id);
+        let selected = self.page.is_none() && self.selected.as_ref() == Some(&id);
         let control = item(SharedString::from(format!("session-{id}")))
             .debug_selector(|| format!("session-{id}"))
             .group("session-row")
@@ -318,7 +318,9 @@ impl Shell {
                     this.rename(&id, Location::Sidebar, window, cx);
                     return;
                 }
-                if !selected || this.active.is_none() {
+                if this.page.is_some() && this.selected.as_ref() == Some(&id) {
+                    this.return_to_session(cx);
+                } else if !selected || this.active.is_none() {
                     this.navigate(Command::Open(id.clone()), cx);
                 }
                 this.show_sidebar = false;
