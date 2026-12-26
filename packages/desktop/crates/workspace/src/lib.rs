@@ -3,6 +3,7 @@
 mod action;
 mod label;
 mod registry;
+pub mod slash;
 mod text;
 
 pub use action::{Action, Command, Context, FileTarget};
