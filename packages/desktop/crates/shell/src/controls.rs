@@ -56,21 +56,30 @@ impl<'a> Target<'a> {
     }
 
     fn effort(self, profile: Option<&InitializeResponse>) -> Option<Effort> {
+        let id = self.model(profile);
+        let model = profile.and_then(|profile| profile.models.iter().find(|model| model.id == id));
         match self {
-            Self::Draft(request, _) if request.effort() == Effort::Unspecified => {
-                let model_id = self.model(profile);
-                profile?
-                    .models
-                    .iter()
-                    .find(|m| m.id == model_id)
-                    .map(|m| m.default_effort())
-            }
             Self::Draft(request, _) => {
-                let id = self.model(profile);
-                let model = profile?.models.iter().find(|m| m.id == id)?;
-                fit_effort(request.effort(), model)
+                let model = model?;
+                let chosen = request.effort();
+                if chosen != Effort::Unspecified {
+                    return fit_effort(chosen, model);
+                }
+                let recommended = model.default_effort();
+                if recommended != Effort::Unspecified
+                    && (model.efforts.is_empty()
+                        || model.efforts().any(|level| level == recommended))
+                {
+                    return Some(recommended);
+                }
+                fit_effort(Effort::Medium, model)
             }
-            Self::Active(info) => parse_effort(&info.effort),
+            Self::Active(info) => {
+                let chosen = parse_effort(&info.effort)?;
+                model
+                    .and_then(|model| fit_effort(chosen, model))
+                    .or(Some(chosen))
+            }
         }
     }
 
@@ -401,6 +410,35 @@ mod tests {
             .map(|(mode, _)| mode)
             .collect::<Vec<_>>();
         assert_eq!(modes, [PermissionMode::Default, Plan, BypassPermissions]);
+    }
+
+    #[test]
+    fn effort_fits_supported_levels_without_overriding_an_existing_choice() {
+        let profile = InitializeResponse {
+            default_model: "m".into(),
+            models: vec![ModelInfo {
+                id: "m".into(),
+                efforts: vec![Effort::Medium.into(), Effort::High.into()],
+                default_effort: Effort::Max.into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let draft = CreateSessionRequest::default();
+        assert_eq!(
+            Target::Draft(&draft, None).effort(Some(&profile)),
+            Some(Effort::Medium)
+        );
+        assert_eq!(draft.effort(), Effort::Unspecified);
+        let info = SessionInfo {
+            model: "m".into(),
+            effort: "max".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            Target::Active(&info).effort(Some(&profile)),
+            Some(Effort::High)
+        );
     }
 
     #[test]
