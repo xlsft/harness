@@ -76,6 +76,9 @@ impl Shell {
             Action::OpenCustomize => self.open_pane(Pane::Extensions, window, cx),
             Action::OpenPlugins => self.open_target(Pane::Extensions, "plugins", window, cx),
             Action::OpenScheduled => self.open_pane(Pane::Scheduled, window, cx),
+            Action::OpenAttempts if !result.attempt_group_id.is_empty() => {
+                self.open_target(Pane::Attempts, &result.attempt_group_id, window, cx);
+            }
             Action::OpenSession if !result.new_session_id.is_empty() => {
                 self.navigate(Command::Open(result.new_session_id), cx);
             }
