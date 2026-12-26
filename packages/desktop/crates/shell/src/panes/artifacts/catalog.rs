@@ -43,6 +43,44 @@ fn updated(item: &Artifact) -> String {
     format!("{owner} · {elapsed}")
 }
 
+pub(super) struct Grid {
+    pub(super) columns: u16,
+    pub(super) gap: f32,
+    pub(super) cell: f32,
+}
+
+impl Grid {
+    pub(super) fn presets(width: f32) -> Self {
+        let columns = if width >= 896. {
+            6
+        } else if width >= 512. {
+            3
+        } else {
+            2
+        };
+        Self::new(width, columns, if width >= 1024. { 20. } else { 14. })
+    }
+
+    fn cards(width: f32) -> Self {
+        let columns = if width >= 896. {
+            3
+        } else if width >= 576. {
+            2
+        } else {
+            1
+        };
+        Self::new(width, columns, 14.)
+    }
+
+    fn new(width: f32, columns: u16, gap: f32) -> Self {
+        Self {
+            columns,
+            gap,
+            cell: ((width + gap) / f32::from(columns) - gap).max(0.),
+        }
+    }
+}
+
 impl Gallery {
     pub(super) fn gallery(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
         let global = self.ctx.session_id.is_empty();
@@ -50,12 +88,30 @@ impl Gallery {
         if self.busy() {
             return frame.child(pane::loading(theme));
         }
-        let frame = frame.when(global, |frame| frame.child(self.filters(theme, cx)));
         let mut body = pane::body("artifacts", theme).gap(px(12.));
         if global {
+            let gallery = cx.weak_entity();
             body = body
-                .child(pane::section(tt("artifacts.presets.title"), theme))
-                .child(self.presets(theme, cx));
+                .child(
+                    column()
+                        .flex_none()
+                        .gap(px(12.))
+                        .min_w_0()
+                        .on_children_prepainted(move |bounds, _, cx| {
+                            if let Some(first) = bounds.first() {
+                                let width = f32::from(first.size.width).floor();
+                                let _ = gallery.update(cx, |gallery, cx| {
+                                    if width > 0. && gallery.width != width {
+                                        gallery.width = width;
+                                        cx.notify();
+                                    }
+                                });
+                            }
+                        })
+                        .child(pane::section(tt("artifacts.presets.title"), theme).w_full())
+                        .child(self.presets(theme, cx)),
+                )
+                .child(self.filters(theme, cx));
         }
         if let Some(error) = self.catalog.error() {
             return frame.child(body.child(pane::retry(
@@ -77,11 +133,13 @@ impl Gallery {
             };
             return frame.child(body.child(pane::empty("copy", message, "", theme)));
         }
-        let mut items = div().flex().flex_none().min_w_0();
+        let cards = Grid::cards(self.width);
+        let preview_height = (cards.cell - 2.) * 0.5;
+        let mut items = div().flex_none().min_w_0();
         items = if self.grid {
-            items.flex_wrap().gap(px(14.))
+            items.grid().grid_cols(cards.columns).gap(px(cards.gap))
         } else {
-            items.flex_col()
+            items.flex().flex_col()
         };
         for item in &data.artifacts {
             let (label, glyph, color) = appearance(item.kind(), theme);
@@ -95,7 +153,7 @@ impl Gallery {
                 .justify_center()
                 .bg(Rgba { a: 0.1, ..color })
                 .when(grid, |view| {
-                    view.h(px(120.))
+                    view.h(px(preview_height.max(1.)))
                         .w_full()
                         .border_b_1()
                         .border_color(theme.line)
@@ -109,13 +167,6 @@ impl Gallery {
                         .into_any_element(),
                     None => icon(glyph, if grid { 34. } else { 16. }, color).into_any_element(),
                 });
-            let detail = if grid {
-                format!("{label} · {}", updated(item))
-            } else if global && let Some(size) = file_label(item.current.as_ref(), false) {
-                format!("{size} · {}", updated(item))
-            } else {
-                updated(item)
-            };
             let caption = row()
                 .min_w_0()
                 .flex_1()
@@ -138,14 +189,42 @@ impl Gallery {
                                 .text_color(theme.strong)
                                 .child(item.title.clone()),
                         )
-                        .child(
-                            div()
-                                .truncate()
-                                .text_size(px(11.5))
-                                .text_color(theme.muted)
-                                .child(detail),
-                        ),
+                        .when(grid || !global, |view| {
+                            view.child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(11.5))
+                                    .text_color(theme.muted)
+                                    .child(if grid {
+                                        format!("{label} · {}", updated(item))
+                                    } else {
+                                        updated(item)
+                                    }),
+                            )
+                        }),
                 )
+                .when(!grid && global && self.width >= 512., |view| {
+                    view.child(
+                        div()
+                            .w(px(70.))
+                            .flex_none()
+                            .truncate()
+                            .text_size(px(11.5))
+                            .text_color(theme.muted)
+                            .children(file_label(item.current.as_ref(), false)),
+                    )
+                })
+                .when(!grid && global && self.width >= 672., |view| {
+                    view.child(
+                        div()
+                            .w(px(150.))
+                            .flex_none()
+                            .truncate()
+                            .text_size(px(11.5))
+                            .text_color(theme.muted)
+                            .child(updated(item)),
+                    )
+                })
                 .when(shared, |view| {
                     view.child(icon("globe-share", 14., theme.text))
                 });
@@ -184,7 +263,6 @@ impl Gallery {
                 div()
                     .relative()
                     .min_w_0()
-                    .when(grid, |view| view.flex_1().min_w(px(240.)))
                     .child(open)
                     .when(self.thumbnails.failed(&item.id), |view| {
                         let id = item.id.clone();
@@ -299,45 +377,30 @@ impl Gallery {
                     ),
             )
     }
+}
 
-    fn presets(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
-        row().flex_none().gap(px(14.)).flex_wrap().children(
-            [
-                ("page", tt("artifacts.kind.page")),
-                ("doc", tt("artifacts.presets.docs")),
-                ("grid", tt("artifacts.presets.sheets")),
-                ("slides", tt("artifacts.presets.slides")),
-                ("design", tt("artifacts.presets.design")),
-                ("chart", tt("artifacts.presets.dashboard")),
-            ]
-            .map(|(glyph, label)| {
-                let enabled = glyph == "page";
-                let item = column()
-                    .id(SharedString::from(format!("preset-{glyph}")))
-                    .flex_1()
-                    .min_w(px(104.))
-                    .p(px(10.))
-                    .gap(px(8.))
-                    .rounded(px(8.))
-                    .bg(theme.surface)
-                    .tooltip(tooltip(if enabled {
-                        tt("artifacts.presets.pageHint")
-                    } else {
-                        tt("common.status.comingSoon")
-                    }))
-                    .child(icon(
-                        glyph,
-                        20.,
-                        if enabled { theme.accent } else { theme.muted },
-                    ))
-                    .child(label);
-                if !enabled {
-                    return item.text_color(theme.muted);
-                }
-                list_action(item, theme).on_click(cx.listener(|this, _, window, cx| {
-                    this.ctx.new_draft("/artifact page ", window, cx)
-                }))
-            }),
-        )
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gallery_sizes_follow_container_breakpoints() {
+        for (width, presets, cards) in [
+            (300., 2, 1),
+            (511., 2, 1),
+            (512., 3, 1),
+            (575., 3, 1),
+            (576., 3, 2),
+            (895., 3, 2),
+            (896., 6, 3),
+            (1024., 6, 3),
+        ] {
+            for (layout, expected) in [(Grid::presets(width), presets), (Grid::cards(width), cards)]
+            {
+                assert_eq!(layout.columns, expected);
+                let cols = f32::from(layout.columns);
+                assert!((layout.cell * cols + layout.gap * (cols - 1.) - width).abs() < 0.001);
+            }
+        }
     }
 }

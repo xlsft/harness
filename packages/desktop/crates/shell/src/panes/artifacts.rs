@@ -5,6 +5,7 @@ mod catalog;
 mod download;
 mod editor;
 mod images;
+mod presets;
 mod viewer;
 
 use gpui::{AnyView, App, Context, Div, Entity, Render, Subscription, Window, div, prelude::*, px};
@@ -46,6 +47,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             },
             ctx,
             grid: global,
+            width: 320.,
             search,
             _submit: submit,
             catalog: Resource::default(),
@@ -81,6 +83,7 @@ struct Gallery {
     ctx: PaneContext,
     request: ListArtifactsRequest,
     grid: bool,
+    width: f32,
     search: Entity<TextInput>,
     _submit: Subscription,
     catalog: Resource<ListArtifactsResponse>,
