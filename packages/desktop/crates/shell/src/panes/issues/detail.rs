@@ -3,27 +3,50 @@ use harness_locales::tt;
 use harness_ui::{Theme, button, icon_button, list_action, pane, row};
 use harness_wire::harness::{
     agent::v1::GetLocalTrackerIssueRequest,
+    auth::v1::GetMeRequest,
     library::v1::{
-        Board, GetBoardRequest, GetCardRequest, GetCardResponse, ListProjectMembersRequest,
-        ProjectMember, TrackerConnectionScope,
+        Board, DeleteCardCommentRequest, GetBoardRequest, GetCardRequest, GetCardResponse,
+        ListProjectMembersRequest, ProjectMember, TrackerConnectionScope,
     },
 };
 
-use super::{Issues, Resource, filters::priority};
+use super::{Issues, Resource, actions::Effect, filters::priority};
 
 #[derive(Default)]
 pub(super) struct Detail {
     pub(super) read: Resource<GetCardResponse>,
     board: Resource<Option<Board>>,
     members: Resource<Vec<ProjectMember>>,
+    caller: Resource<Option<String>>,
+    confirming: Option<String>,
+}
+
+pub(super) fn can_remove_comment(configure: bool, author: &str, caller: Option<&str>) -> bool {
+    configure || (!author.is_empty() && Some(author) == caller)
 }
 
 impl Issues {
+    fn remove_comment(&mut self, id: &str, cx: &mut Context<Self>) {
+        if self.detail.confirming.as_deref() != Some(id) {
+            self.detail.confirming = Some(id.to_owned());
+            cx.notify();
+            return;
+        }
+        self.detail.confirming = None;
+        let request = DeleteCardCommentRequest { id: id.to_owned() };
+        let service = self.ctx.service.clone();
+        self.submit(cx, async move {
+            service.delete_card_comment(request).await?;
+            Ok(Effect::Refresh)
+        });
+    }
+
     pub(super) fn select_card(&mut self, id: String, cx: &mut Context<Self>) {
         if id != self.route.card {
             self.detail = Detail::default();
             self.route.card = id.clone();
         }
+        self.detail.confirming = None;
         let service = self.ctx.service.clone();
         self.detail.read.refresh_then(
             cx,
@@ -70,6 +93,24 @@ impl Issues {
         let members = ListProjectMembersRequest {
             id: card.project_id.clone(),
         };
+        if self
+            .detail
+            .read
+            .data()
+            .is_some_and(|result| !result.comments.is_empty())
+            && self.detail.caller.data().is_none()
+        {
+            let service = self.ctx.service.clone();
+            self.detail
+                .caller
+                .load(cx, |this| &mut this.detail.caller, async move {
+                    Ok(service
+                        .get_me(GetMeRequest {})
+                        .await?
+                        .user
+                        .map(|user| user.id))
+                });
+        }
         let service = self.ctx.service.clone();
         self.detail
             .board
@@ -194,7 +235,14 @@ impl Issues {
                     .on_click(cx.listener(move |this, _, _, cx| this.select_card(id.clone(), cx)))
             }))
             .child(pane::section(tt("issues.detail.comments"), theme))
-            .children(detail.comments.iter().map(|comment| {
+            .children(detail.comments.iter().enumerate().map(|(index, comment)| {
+                let allowed = can_remove_comment(
+                    board.is_some_and(|board| board.can_configure),
+                    &comment.author_id,
+                    self.detail.caller.data().and_then(Option::as_deref),
+                );
+                let confirming = self.detail.confirming.as_deref() == Some(&comment.id);
+                let id = comment.id.clone();
                 div()
                     .child(pane::caption(
                         comment.author_name.clone(),
@@ -202,6 +250,40 @@ impl Issues {
                         theme,
                     ))
                     .child(div().child(comment.text.clone()))
+                    .when(allowed, |body| {
+                        body.child(
+                            row()
+                                .child(
+                                    button(
+                                        ("remove-comment", index),
+                                        if confirming {
+                                            tt("common.action.confirm")
+                                        } else {
+                                            tt("common.action.delete")
+                                        },
+                                        theme,
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| this.remove_comment(&id, cx),
+                                    )),
+                                )
+                                .when(confirming, |row| {
+                                    row.child(
+                                        button(
+                                            ("cancel-comment", index),
+                                            tt("common.action.cancel"),
+                                            theme,
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.detail.confirming = None;
+                                                cx.notify();
+                                            }),
+                                        ),
+                                    )
+                                }),
+                        )
+                    })
             }))
             .child(pane::section(tt("issues.detail.history"), theme))
             .children(detail.activity.iter().map(|activity| {
@@ -212,5 +294,19 @@ impl Issues {
                 ))
             }));
         frame.child(body)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::can_remove_comment;
+
+    #[test]
+    fn only_board_managers_or_authenticated_authors_can_remove_a_comment() {
+        assert!(can_remove_comment(true, "", None));
+        assert!(can_remove_comment(false, "alice", Some("alice")));
+        assert!(!can_remove_comment(false, "alice", Some("bob")));
+        assert!(!can_remove_comment(false, "", Some("")));
+        assert!(!can_remove_comment(false, "alice", None));
     }
 }
