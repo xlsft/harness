@@ -333,6 +333,7 @@ macro_rules! feature_queries {
                 get_usage GET_USAGE GetUsage GetUsageRequest GetUsageResponse;
             }
             auth::device_auth_service {
+                change_password CHANGE_PASSWORD ChangePassword ChangePasswordRequest ChangePasswordResponse;
                 get_me GET_ME GetMe GetMeRequest GetMeResponse;
                 update_me UPDATE_ME UpdateMe UpdateMeRequest UpdateMeResponse;
                 list_devices LIST_DEVICES ListDevices ListDevicesRequest ListDevicesResponse;
@@ -354,6 +355,13 @@ macro_rules! feature_queries {
                 forget_ssh_host_key FORGET_SSH_HOST_KEY ForgetSshHostKey ForgetSshHostKeyRequest ForgetSshHostKeyResponse;
                 disconnect_ssh_host DISCONNECT_SSH_HOST DisconnectSshHost DisconnectSshHostRequest DisconnectSshHostResponse;
                 list_ssh_connections LIST_SSH_CONNECTIONS ListSshConnections ListSshConnectionsRequest ListSshConnectionsResponse;
+            }
+            auth::mfa_service {
+                get_mfa_status GET_MFA_STATUS GetMfaStatus GetMfaStatusRequest GetMfaStatusResponse;
+                start_mfa_enrollment START_MFA_ENROLLMENT StartMfaEnrollment StartMfaEnrollmentRequest StartMfaEnrollmentResponse;
+                confirm_mfa_enrollment CONFIRM_MFA_ENROLLMENT ConfirmMfaEnrollment ConfirmMfaEnrollmentRequest ConfirmMfaEnrollmentResponse;
+                disable_mfa DISABLE_MFA DisableMfa DisableMfaRequest DisableMfaResponse;
+                regenerate_recovery_codes REGENERATE_RECOVERY_CODES RegenerateRecoveryCodes RegenerateRecoveryCodesRequest RegenerateRecoveryCodesResponse;
             }
             llm::provider_service {
                 get_search GET_SEARCH GetSearch GetSearchRequest GetSearchResponse;
