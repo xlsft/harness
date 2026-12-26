@@ -2,6 +2,7 @@
 
 mod composer;
 mod composer_view;
+mod controls;
 mod decisions;
 mod files;
 mod folder;

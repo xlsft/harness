@@ -1,17 +1,12 @@
+use super::controls::labels;
+use super::{Command, Shell, folder::Picker};
 use gpui::{Context, Div, Focusable, Window, div, prelude::*, px};
 use harness_locales::tt;
 use harness_session::Session;
 use harness_ui::{
     Theme, button, column, icon, icon_button, keycap, primary_shortcut, row, tooltip,
 };
-use harness_wire::harness::{
-    agent::v1::{
-        InitializeResponse, PermissionMode, RemoveQueuedMessageRequest, SessionFeature, SessionInfo,
-    },
-    llm::v1::{Effort, content_block::Block},
-};
-
-use super::{Command, Shell, folder::Picker};
+use harness_wire::harness::{agent::v1::RemoveQueuedMessageRequest, llm::v1::content_block::Block};
 
 impl Shell {
     pub(super) fn composer(
@@ -184,9 +179,7 @@ impl Shell {
                 )
                 .child(self.folder_picker(Picker::Compact, theme, cx));
         }
-        let info = session.and_then(Session::info);
-        let (model, effort, mode) = labels(self.profile.as_deref(), info);
-        row()
+        let footer = row()
             .w_full()
             .h(px(24.))
             .gap(px(12.))
@@ -194,7 +187,12 @@ impl Shell {
             .text_size(px(11.5))
             .text_color(theme.muted)
             .whitespace_nowrap()
-            .child(left)
+            .child(left);
+        if let Some(info) = session.and_then(Session::info) {
+            return footer.child(self.session_controls(info, theme, cx));
+        }
+        let (model, effort, mode) = labels(self.profile.as_deref(), None);
+        footer
             .when(!model.is_empty(), |view| {
                 view.child(
                     div()
@@ -221,108 +219,4 @@ impl Shell {
 
 fn key_hint(keys: Div, label: &'static str) -> Div {
     row().gap(px(4.)).flex_none().child(keys).child(label)
-}
-
-fn labels<'a>(
-    profile: Option<&'a InitializeResponse>,
-    info: Option<&'a SessionInfo>,
-) -> (&'a str, &'a str, &'a str) {
-    if let Some(agent) = info.and_then(|i| i.acp.as_ref()) {
-        let model = agent.models.iter().find(|m| m.id == agent.current_model_id);
-        let effort = agent
-            .efforts
-            .iter()
-            .find(|e| e.id == agent.current_effort_id);
-        let mode = agent.modes.iter().find(|m| m.id == agent.current_mode_id);
-        return (
-            model.map_or(&agent.current_model_id, |m| &m.name),
-            effort.map_or(&agent.current_effort_id, |e| &e.name),
-            mode.map_or(&agent.current_mode_id, |m| &m.name),
-        );
-    }
-    let id = info
-        .map(|i| i.model.as_str())
-        .or_else(|| profile.map(|p| p.default_model.as_str()))
-        .unwrap_or_default();
-    let model = profile.and_then(|p| p.models.iter().find(|m| m.id == id));
-    let name = model
-        .map(|m| m.display_name.as_str())
-        .filter(|name| !name.is_empty())
-        .unwrap_or(id);
-    let (default, current) = match info {
-        Some(info)
-            if info
-                .unsupported_features
-                .contains(&(SessionFeature::Effort as i32)) =>
-        {
-            (Effort::Unspecified, "")
-        }
-        Some(info) => (Effort::Unspecified, info.effort.as_str()),
-        None => (model.map(|m| m.default_effort()).unwrap_or_default(), ""),
-    };
-    let effort = match (default, current) {
-        (Effort::Low, _) | (_, "low") => tt("Low"),
-        (Effort::Medium, _) | (_, "medium") => tt("Medium"),
-        (Effort::High, _) | (_, "high") => tt("High"),
-        (Effort::Xhigh, _) | (_, "xhigh") => tt("Extra high"),
-        (Effort::Max, _) | (_, "max") => tt("Max"),
-        (Effort::Unspecified, other) => other,
-    };
-    let mode = match info.map(SessionInfo::permission_mode).unwrap_or_default() {
-        PermissionMode::Unspecified | PermissionMode::Default => tt("Ask"),
-        PermissionMode::AcceptEdits => tt("Accept edits"),
-        PermissionMode::Plan => tt("Plan"),
-        PermissionMode::DontAsk => tt("Don't ask"),
-        PermissionMode::BypassPermissions => tt("Bypass"),
-        PermissionMode::Auto => tt("Auto"),
-    };
-    (name, effort, mode)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use harness_wire::harness::agent::v1::{AcpSessionState, ModelInfo};
-
-    #[test]
-    fn defaults_come_from_the_selected_catalog_entry() {
-        let profile = InitializeResponse {
-            default_model: "m".into(),
-            models: vec![ModelInfo {
-                id: "m".into(),
-                display_name: "Selected".into(),
-                default_effort: Effort::High as i32,
-                ..Default::default()
-            }],
-            ..Default::default()
-        };
-        assert_eq!(
-            labels(Some(&profile), None),
-            ("Selected", tt("High"), tt("Ask"))
-        );
-        let info = SessionInfo {
-            model: "m".into(),
-            effort: "low".into(),
-            permission_mode: PermissionMode::Plan as i32,
-            ..Default::default()
-        };
-        assert_eq!(
-            labels(Some(&profile), Some(&info)),
-            ("Selected", tt("Low"), tt("Plan"))
-        );
-    }
-
-    #[test]
-    fn agent_specific_choices_are_never_replaced_with_harness_defaults() {
-        let info = SessionInfo {
-            acp: Some(AcpSessionState {
-                current_model_id: "agent".into(),
-                current_mode_id: "manual".into(),
-                current_effort_id: "custom".into(),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
-        assert_eq!(labels(None, Some(&info)), ("agent", "custom", "manual"));
-    }
 }
