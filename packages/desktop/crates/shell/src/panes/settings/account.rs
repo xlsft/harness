@@ -1,5 +1,6 @@
 mod devices;
 mod language;
+mod mfa;
 mod password;
 mod profile;
 
@@ -14,6 +15,7 @@ struct Account {
     ctx: PaneContext,
     profile: Resource<User>,
     password: password::Password,
+    mfa: mfa::Mfa,
     editor: Entity<TextInput>,
     editing: bool,
     _submit: Subscription,
@@ -36,6 +38,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
         let mut account = Account {
             ctx,
             profile: Resource::default(),
+            mfa: mfa::Mfa::default(),
             password: password::Password::new(window, cx),
             _submit: cx.subscribe(&editor, |this: &mut Account, _, _: &Submit, cx| {
                 this.save_name(cx)
@@ -50,6 +53,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
         };
         account.load_profile(cx);
         account.load_devices(cx);
+        account.load_mfa(cx);
         account
     })
     .into()
@@ -63,6 +67,9 @@ impl Render for Account {
             .child(pane::section(tt("settings.account.title"), theme))
             .child(self.profile_view(theme, cx))
             .child(self.language(theme, cx))
+            .when(self.profile.data().is_some(), |body| {
+                body.child(self.factor_view(theme, cx))
+            })
             .when(self.local_password(), |body| {
                 body.child(self.password.view(theme, cx))
             })
