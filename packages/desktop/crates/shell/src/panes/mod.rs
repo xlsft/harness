@@ -10,6 +10,7 @@ mod file_actions;
 mod files;
 mod hooks;
 mod inbox;
+mod issues;
 mod providers;
 pub(crate) mod resource;
 mod scheduled;
@@ -157,6 +158,7 @@ panes! {
     Settings("settings","settings",tt("pane.settings.title"),false,settings::open),
     Speech("speech","speaker",tt("settings.speech.title"),false,speech::open),
     Inbox("inbox","list",tt("workspace.pane.inbox"),false,inbox::open),
+    Issues("issues","tasks",tt("issues.title"),false,issues::open),
     Scheduled("scheduled","clock",tt("workspace.pane.scheduled"),false,scheduled::open),
     Extensions("extensions","sliders",tt("workspace.pane.extensions"),false,extensions::open),
     Diagnostics("diagnostics","monitor",tt("workspace.pane.diagnostics"),false,diagnostics::open),
@@ -175,6 +177,7 @@ impl Pane {
         match section {
             "providers" | "models" => Self::Providers,
             "speech" | "stt" | "tts" => Self::Speech,
+            "trackers" | "issues" => Self::Issues,
             "hooks" => Self::Hooks,
             "diagnostics" | "about" => Self::Diagnostics,
             _ => Self::Settings,
