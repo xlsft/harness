@@ -1,3 +1,5 @@
+mod remote;
+
 use std::{path::Path, rc::Rc};
 
 use gpui::{App, Context, Div, KeyDownEvent, PathPromptOptions, div, prelude::*, px, relative};
@@ -20,6 +22,7 @@ pub(super) struct Folder {
     pub(super) recent: Vec<RecentFolder>,
     path: String,
     picker: Option<Rc<()>>,
+    browser: Option<remote::Browser>,
 }
 
 impl Folder {
@@ -43,6 +46,7 @@ impl Folder {
 
     pub(super) fn cancel(&mut self) {
         self.picker = None;
+        self.browser = None;
     }
 
     pub(super) fn reset(&mut self) {
@@ -136,7 +140,7 @@ impl Shell {
         self.with_directory(cx, |this, path, cx| this.choose_folder(path, cx));
     }
 
-    /// Deliver a local directory only while this selection and connection are current.
+    /// Deliver a directory only while this selection and connection are current.
     pub(super) fn with_directory(
         &mut self,
         cx: &mut Context<Self>,
@@ -145,7 +149,7 @@ impl Shell {
         let Some(picker) = self.folder.begin() else {
             return;
         };
-        let paths = pick_directory(cx);
+        let paths = self.pick_directory(cx);
         cx.notify();
         cx.spawn(async move |view, cx| {
             let result = paths.await;
@@ -299,6 +303,7 @@ impl Shell {
         };
         let button = row()
             .id(id)
+            .debug_selector(move || id.into())
             .tooltip(tooltip(hint.to_owned()))
             .min_w_0()
             .when(enabled, |view| {

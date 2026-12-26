@@ -28,7 +28,19 @@ impl Shell {
         if !self.can_navigate() {
             return;
         }
-        let link = destination(link, |id| self.sessions.get(id).is_some());
+        let mut link = destination(link, |id| self.sessions.get(id).is_some());
+        // The OS validated the path on this computer, never on the active tunnel.
+        if self.active_host.is_some()
+            && let DeepLink::New {
+                folder,
+                folder_dropped,
+                ..
+            } = &mut link
+            && !folder.is_empty()
+        {
+            folder.clear();
+            *folder_dropped = true;
+        }
         match &link {
             DeepLink::Session { id, prompt } => {
                 if self.selected.as_ref() == Some(id) {

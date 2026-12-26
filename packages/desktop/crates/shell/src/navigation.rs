@@ -354,6 +354,7 @@ impl Render for Shell {
                 Screen::Sessions => self.sessions(theme, window, cx),
                 _ => self.connection(theme, cx),
             })
+            .children(self.directory_dialog(theme, cx))
     }
 }
 
