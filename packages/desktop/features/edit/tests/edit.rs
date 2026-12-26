@@ -64,3 +64,28 @@ fn falls_back_to_plain_output_for_unsuccessful_or_malformed_results() {
         assert_eq!(card.body.as_deref(), Some("plain output"));
     }
 }
+
+#[test]
+fn edit_title_uses_valid_paths_and_falls_back_to_the_tool_name() {
+    let registry = Registry::new(&[TOOLS]).unwrap();
+    for (input, expected) in [
+        (
+            r#"{"file_path":"src/name with spaces.rs"}"#,
+            "Edit src/name with spaces.rs",
+        ),
+        (r#"{"file_path":"   "}"#, "Edit"),
+        (r#"{"file_path":"src/a\u0000.rs"}"#, "Edit"),
+        (r#"{"file_path":4}"#, "Edit"),
+    ] {
+        let started = ToolCallStarted {
+            name: "Edit".into(),
+            input_json: input.into(),
+            ..Default::default()
+        };
+        let call = ToolCall {
+            started: Some(&started),
+            ..Default::default()
+        };
+        assert_eq!(registry.present(call, Context::default()).title, expected);
+    }
+}

@@ -2474,7 +2474,6 @@ version = "0.1.0"
 dependencies = [
  "harness-wire",
  "harness-workspace",
- "serde_json",
 ]
 
 [[package]]
@@ -2561,6 +2560,7 @@ version = "0.1.0"
 dependencies = [
  "harness-session",
  "harness-wire",
+ "serde_json",
 ]
 
 [[package]]

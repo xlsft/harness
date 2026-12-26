@@ -100,3 +100,24 @@ fn replay_uses_reference_input_without_coercing_paths_or_wrapping_offsets() {
         );
     }
 }
+
+#[test]
+fn oversized_read_input_neither_changes_the_title_nor_exposes_a_destination() {
+    let registry = Registry::new(&[TOOLS]).unwrap();
+    let started = ToolCallStarted {
+        name: "Read".into(),
+        input_json: format!(
+            r#"{{"file_path":"a.rs","padding":"{}"}}"#,
+            "a".repeat(1024 * 1024)
+        ),
+        ..Default::default()
+    };
+    let finished = ToolCallFinished::default();
+    let call = ToolCall {
+        started: Some(&started),
+        finished: Some(&finished),
+        ..Default::default()
+    };
+    assert_eq!(registry.present(call, EDITOR).title, "Read");
+    assert_eq!(registry.file_target(call, EDITOR), None);
+}

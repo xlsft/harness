@@ -7,3 +7,4 @@ publish = false
 [dependencies]
 harness-session = { path = "../session" }
 harness-wire = { path = "../wire" }
+serde_json.workspace = true

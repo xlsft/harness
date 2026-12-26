@@ -1,4 +1,4 @@
-use crate::ToolCall;
+use crate::{ToolCall, input_json};
 
 /// Operations a tool row can request from the host.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +21,26 @@ pub struct Context {
 pub struct FileTarget {
     pub path: String,
     pub line: Option<u32>,
+}
+
+impl FileTarget {
+    /// Extract a file path and optional one-based offset from bounded tool input.
+    /// Preserve path spelling. The host still checks the resolved path against its workspace.
+    pub fn from_input(call: ToolCall<'_>) -> Option<Self> {
+        let input: serde_json::Value = serde_json::from_str(input_json(call)?).ok()?;
+        let path = input["file_path"].as_str()?;
+        if path.trim().is_empty() || path.chars().any(char::is_control) {
+            return None;
+        }
+        let line = input["offset"]
+            .as_u64()
+            .and_then(|line| u32::try_from(line).ok())
+            .filter(|line| *line > 0);
+        Some(Self {
+            path: path.into(),
+            line,
+        })
+    }
 }
 
 /// An operation with a feature-owned eligibility or destination function.

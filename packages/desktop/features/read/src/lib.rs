@@ -1,9 +1,6 @@
 //! File read cards and optional navigation to the requested line.
 
-use harness_workspace::{
-    Action, FileTarget, Icon, Matcher, ToolCall, ToolPresentation, input_json,
-};
-use serde_json::Value;
+use harness_workspace::{Action, FileTarget, Icon, Matcher, ToolCall, ToolPresentation};
 
 /// Register Read independently of the file viewer or editor provider.
 pub const TOOLS: &[ToolPresentation] = &[ToolPresentation {
@@ -20,7 +17,7 @@ pub const TOOLS: &[ToolPresentation] = &[ToolPresentation {
 fn title(call: ToolCall<'_>) -> Option<String> {
     let mut label = match call.started.filter(|start| !start.summary.is_empty()) {
         Some(start) => start.summary.clone(),
-        None => format!("Read {}", target(call)?.path),
+        None => format!("Read {}", FileTarget::from_input(call)?.path),
     };
     if let Some(result) = call.finished
         && !result.is_error
@@ -39,26 +36,10 @@ fn title(call: ToolCall<'_>) -> Option<String> {
     Some(label)
 }
 
-fn target(call: ToolCall<'_>) -> Option<FileTarget> {
-    let input: Value = serde_json::from_str(input_json(call)?).ok()?;
-    let path = input["file_path"].as_str()?;
-    if path.trim().is_empty() || path.chars().any(char::is_control) {
-        return None;
-    }
-    let line = input["offset"]
-        .as_u64()
-        .and_then(|line| u32::try_from(line).ok())
-        .filter(|line| *line > 0);
-    Some(FileTarget {
-        path: path.into(),
-        line,
-    })
-}
-
 fn open_file(call: ToolCall<'_>) -> Option<FileTarget> {
     let result = call.finished?;
     if result.is_error || result.interrupted {
         return None;
     }
-    target(call)
+    FileTarget::from_input(call)
 }

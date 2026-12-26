@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use harness_workspace::{Icon, Matcher, ToolCall, ToolPresentation, input_json, result_json};
+use harness_workspace::{FileTarget, Icon, Matcher, ToolCall, ToolPresentation, result_json};
 use serde_json::Value;
 
 /// Present successful Edit calls as a unified patch in the transcript.
@@ -21,9 +21,7 @@ fn title(call: ToolCall<'_>) -> Option<String> {
     if let Some(start) = call.started.filter(|start| !start.summary.is_empty()) {
         return Some(start.summary.clone());
     }
-    let input: Value = serde_json::from_str(input_json(call)?).ok()?;
-    let path = input["file_path"].as_str()?;
-    (!path.trim().is_empty() && !path.chars().any(char::is_control)).then(|| format!("Edit {path}"))
+    Some(format!("Edit {}", FileTarget::from_input(call)?.path))
 }
 
 fn diff(call: ToolCall<'_>) -> Option<String> {

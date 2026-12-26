@@ -6,7 +6,6 @@ publish = false
 
 [dependencies]
 harness-workspace = { path = "../../crates/workspace" }
-serde_json.workspace = true
 
 [dev-dependencies]
 harness-wire = { path = "../../crates/wire" }
