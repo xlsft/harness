@@ -16,6 +16,8 @@ use super::{
 
 pub(super) enum Effect {
     Refresh,
+    Board(String),
+    Close,
     Session(PrepareIssueSessionResponse, AnyWindowHandle),
 }
 
@@ -54,21 +56,35 @@ impl Issues {
             cx,
             |this| &mut this.save,
             task,
-            |this, cx| match this.save.take() {
-                Some(Effect::Session(draft, handle)) => {
-                    let _ = handle.update(cx, |_, window, cx| {
-                        this.ctx
-                            .new_folder_draft(&draft.folder, &draft.prompt, window, cx);
-                    });
-                }
-                Some(Effect::Refresh) => {
-                    if !this.route.card.is_empty() {
-                        this.select_card(this.route.card.clone(), cx);
+            |this, cx| {
+                this.editor = None;
+                match this.save.take() {
+                    Some(Effect::Board(id)) => {
+                        this.route.board = id;
+                        this.board.clear();
+                        this.select_project(this.route.project.clone(), cx);
                     }
-                    this.select_board(this.route.board.clone(), cx);
-                    this.load_list(cx);
+                    Some(Effect::Close) => {
+                        this.route.card.clear();
+                        this.detail = Default::default();
+                        this.select_board(this.route.board.clone(), cx);
+                        this.load_list(cx);
+                    }
+                    Some(Effect::Session(draft, handle)) => {
+                        let _ = handle.update(cx, |_, window, cx| {
+                            this.ctx
+                                .new_folder_draft(&draft.folder, &draft.prompt, window, cx);
+                        });
+                    }
+                    Some(Effect::Refresh) => {
+                        if !this.route.card.is_empty() {
+                            this.select_card(this.route.card.clone(), cx);
+                        }
+                        this.select_board(this.route.board.clone(), cx);
+                        this.load_list(cx);
+                    }
+                    None => {}
                 }
-                None => {}
             },
         );
     }
@@ -127,7 +143,7 @@ impl Issues {
         });
     }
 
-    fn patch(&mut self, patch: UpdateCardRequest, cx: &mut Context<Self>) {
+    pub(super) fn patch(&mut self, patch: UpdateCardRequest, cx: &mut Context<Self>) {
         let service = self.ctx.service.clone();
         self.submit(cx, async move {
             service.update_card(patch).await?;
@@ -216,6 +232,21 @@ impl Issues {
             }),
         );
         bar.child(stages)
+            .child(
+                button("edit-issue", tt("common.action.edit"), theme).on_click(cx.listener(
+                    |this, _, window, cx| this.edit(super::editor::Edit::Card, window, cx),
+                )),
+            )
+            .child(
+                button("add-comment", tt("issues.card.comment"), theme).on_click(cx.listener(
+                    |this, _, window, cx| this.edit(super::editor::Edit::Comment, window, cx),
+                )),
+            )
+            .child(
+                button("delete-issue", tt("common.action.delete"), theme).on_click(cx.listener(
+                    |this, _, window, cx| this.edit(super::editor::Edit::Delete, window, cx),
+                )),
+            )
             .child(priorities)
             .when(!members.is_empty(), |bar| bar.child(assignees))
             .when(

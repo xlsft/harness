@@ -43,3 +43,31 @@ fn movement_targets_only_editable_stages_and_carries_the_seen_version() {
     board.can_edit = false;
     assert!(movement(&card, &board, "s", "").is_none());
 }
+
+#[test]
+fn editing_only_clears_the_selected_metadata() {
+    use harness_wire::harness::library::v1::Card;
+    let card = Card {
+        id: "id".into(),
+        title: "title".into(),
+        description: "note".into(),
+        due_at: "2027-01-01".into(),
+        labels: vec!["release".into()],
+        assignee_ids: vec!["user".into()],
+        ..Default::default()
+    };
+    let patch = super::editor::changes(&card, "title", "note", "", Vec::new());
+    assert_eq!(patch.due_at.as_deref(), Some(""));
+    assert!(patch.set_labels && patch.labels.is_empty());
+    assert!(patch.title.is_none() && patch.description.is_none() && !patch.set_assignees);
+}
+
+#[test]
+fn due_days_follow_the_legacy_utc_date_input_and_validate_leap_years() {
+    assert_eq!(
+        super::editor::due_time("2024-02-29").as_deref(),
+        Some("2024-02-29T00:00:00.000Z")
+    );
+    assert_eq!(super::editor::due_time("2025-02-29"), None);
+    assert_eq!(super::editor::due_time("").as_deref(), Some(""));
+}

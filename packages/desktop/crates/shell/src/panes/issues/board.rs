@@ -1,9 +1,9 @@
 use gpui::{Context, Div, SharedString, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Theme, button, column, list_action, menu_item, pane, row, tooltip};
-use harness_wire::harness::library::v1::{Board, BoardScope, Card, CardOutputStatus};
+use harness_wire::harness::library::v1::{Board, BoardScope, Card, CardOutputStatus, ProjectLevel};
 
-use super::{Issues, filters::priority};
+use super::{Issues, editor::Edit, filters::priority};
 
 struct Drag(SharedString);
 
@@ -40,18 +40,44 @@ impl Issues {
                     .on_click(cx.listener(move |this, _, _, cx| this.select_board(id.clone(), cx)))
             }));
         let frame = pane::frame(theme).child(
-            pane::toolbar(theme).child(menu).when(
-                self.board
-                    .data()
-                    .and_then(|data| data.board.as_ref())
-                    .is_some_and(|board| board.can_configure),
-                |bar| {
-                    bar.child(
-                        button("sync", tt("issues.board.sync"), theme)
-                            .on_click(cx.listener(|this, _, _, cx| this.sync_board(cx))),
-                    )
-                },
-            ),
+            pane::toolbar(theme)
+                .child(menu)
+                .child(
+                    pane::select_menu("new-board", tt("issues.board.create"), theme).items(
+                        [BoardScope::Personal, BoardScope::Shared]
+                            .into_iter()
+                            .filter(|scope| {
+                                *scope == BoardScope::Personal
+                                    || self
+                                        .current_project()
+                                        .is_some_and(|p| p.level() == ProjectLevel::Manage)
+                            })
+                            .map(|scope| {
+                                menu_item(if scope == BoardScope::Personal {
+                                    tt("issues.board.private")
+                                } else {
+                                    tt("issues.board.shared")
+                                })
+                                .on_click(cx.listener(
+                                    move |this, _, window, cx| {
+                                        this.edit(Edit::Board(scope), window, cx)
+                                    },
+                                ))
+                            }),
+                    ),
+                )
+                .when(
+                    self.board
+                        .data()
+                        .and_then(|data| data.board.as_ref())
+                        .is_some_and(|board| board.can_configure),
+                    |bar| {
+                        bar.child(
+                            button("sync", tt("issues.board.sync"), theme)
+                                .on_click(cx.listener(|this, _, _, cx| this.sync_board(cx))),
+                        )
+                    },
+                ),
         );
         let Some(response) = self.board.data() else {
             return if self.loading() {
@@ -70,7 +96,7 @@ impl Issues {
                 .flex_1()
                 .min_h_0()
                 .overflow_x_scroll()
-                .children(board.stages.iter().map(|stage| {
+                .children(board.stages.iter().enumerate().map(|(index, stage)| {
                     let cards = response
                         .cards
                         .iter()
@@ -85,7 +111,22 @@ impl Issues {
                             })
                             .child(
                                 pane::section(stage.name.clone(), theme)
-                                    .child(cards.clone().count().to_string()),
+                                    .child(cards.clone().count().to_string())
+                                    .when(board.can_edit, |section| {
+                                        let id = stage.id.clone();
+                                        section.child(
+                                            button(
+                                                ("add-issue", index),
+                                                tt("issues.card.create"),
+                                                theme,
+                                            )
+                                            .on_click(
+                                                cx.listener(move |this, _, window, cx| {
+                                                    this.edit(Edit::New(id.clone()), window, cx)
+                                                }),
+                                            ),
+                                        )
+                                    }),
                             )
                             .children(stage.inputs.iter().map(|source| {
                                 if source.last_error.is_empty() {

@@ -3,6 +3,7 @@
 mod actions;
 mod board;
 mod detail;
+mod editor;
 mod filters;
 #[cfg(test)]
 mod tests;
@@ -63,6 +64,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             filters: Filters::new(window, cx),
             detail: Detail::default(),
             save: Resource::default(),
+            editor: None,
         };
         issues.refresh(cx);
         issues
@@ -79,6 +81,7 @@ struct Issues {
     filters: Filters,
     detail: Detail,
     save: Resource<actions::Effect>,
+    editor: Option<editor::Editor>,
 }
 
 impl Issues {
@@ -259,6 +262,9 @@ impl Render for Issues {
                     }),
                 ),
             ));
+        }
+        if let Some(editor) = &self.editor {
+            return editor.render(theme, cx);
         }
         if !self.route.card.is_empty() {
             return self.render_detail(theme, cx);
