@@ -1,4 +1,8 @@
-//! Process boundary for the desktop's private AgentService.
+//! Native file and process boundaries for the desktop.
+
+mod reveal;
+
+pub use reveal::resolve_reveal_path;
 
 use std::io::{self, BufRead, BufReader};
 use std::path::PathBuf;
