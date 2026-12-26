@@ -118,6 +118,12 @@ impl Transcript {
                 Some(Block::Text(text)) if author == Author::Assistant => body.child(
                     harness_markdown::blocks(("markdown", part_index), &text.text, &theme),
                 ),
+                Some(Block::Text(text))
+                    if parts.len() == 1
+                        && let Some((id, output)) = harness_workspace::task::parse(&text.text) =>
+                {
+                    crate::task::output(id, output, theme, cx)
+                }
                 Some(Block::Text(text)) => match attachment(&text.text) {
                     Some(name) => body.child(name.to_owned()),
                     None => body.children(user::sections(&text.text, theme)),

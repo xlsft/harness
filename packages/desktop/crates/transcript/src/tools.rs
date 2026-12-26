@@ -1,7 +1,7 @@
 use gpui::{Context, Div, Rgba, div, prelude::*, px};
 use harness_locales::tt;
 use harness_ui::{
-    Diff, Theme, column, copy_button, icon, icon_button, mono, panel, row, spinner, tooltip,
+    Diff, Theme, column, copy_button, icon, icon_button, panel, row, spinner, tooltip,
 };
 use harness_wire::harness::agent::v1::SubagentState;
 use harness_workspace::{Command, Icon, ToolCall};
@@ -208,20 +208,9 @@ impl Transcript {
             )));
         } else if open && let Some(body) = card.body {
             view = view.child(
-                div()
-                    .id(("tool-output", index))
-                    .max_h(px(360.))
-                    .overflow_scroll()
-                    .whitespace_nowrap()
+                crate::task::output_body(("tool-output", index), &body, theme, cx)
                     .border_t_1()
-                    .border_color(theme.line)
-                    .bg(theme.ground)
-                    .font_family(mono(cx))
-                    .text_size(px(12.))
-                    .line_height(px(18.))
-                    .px(px(12.))
-                    .py(px(8.))
-                    .child(body),
+                    .border_color(theme.line),
             );
         }
         if open && has_images {

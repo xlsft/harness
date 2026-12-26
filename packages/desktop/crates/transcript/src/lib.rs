@@ -4,6 +4,7 @@ mod content;
 mod message;
 mod preview;
 mod speech;
+mod task;
 mod thought;
 mod time;
 mod timeline;
