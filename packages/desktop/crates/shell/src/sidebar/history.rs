@@ -376,7 +376,12 @@ fn mark(info: &SessionInfo) -> Option<Div> {
             .text_color(theme.bad)
             .child(tt("session.history.failureBadge")),
         SessionStatus::Working => mark.child(loading_mark("working", LoaderSize::Compact)),
-        SessionStatus::NeedsInput => mark.child(loading_mark("waiting", LoaderSize::Compact)),
+        SessionStatus::NeedsInput => mark.child(
+            div()
+                .id("needs-input")
+                .tooltip(tooltip(tt("scheduled.run.needsInput")))
+                .child(icon("alert", 12., theme.warn)),
+        ),
         _ => {
             if let Some(pr) = &info.pull_request {
                 mark.text_color(theme.muted)
