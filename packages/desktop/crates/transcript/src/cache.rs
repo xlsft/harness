@@ -37,7 +37,7 @@ type Playback = Option<(Arc<ReadAloud>, Option<&'static str>)>;
 
 #[derive(Default)]
 pub(super) struct Cache {
-    appearance: Option<(Theme, &'static str)>,
+    appearance: Option<(u64, &'static str)>,
     markdown: Visible<(usize, usize, usize), Prepared>,
     pub sources: Visible<usize, Arc<str>>,
     pub playback: Visible<usize, Playback>,
@@ -66,7 +66,7 @@ impl Cache {
     }
 
     pub fn begin(&mut self) {
-        let appearance = (Theme::current(), harness_locales::locale());
+        let appearance = (Theme::revision(), harness_locales::locale());
         if self.appearance != Some(appearance) {
             *self = Self {
                 appearance: Some(appearance),
@@ -132,15 +132,10 @@ mod tests {
         let mut cache = Cache::default();
         cache.begin();
         assert!(cache.playback.get(1, || None).is_none());
-        cache.appearance = Some((Theme::current(), "old-locale"));
+        cache.appearance = Some((Theme::revision(), "old-locale"));
         cache.begin();
         assert!(cache.playback.0.borrow().is_empty());
-        let theme = if Theme::current() == Theme::light() {
-            Theme::dark()
-        } else {
-            Theme::light()
-        };
-        cache.appearance = Some((theme, harness_locales::locale()));
+        cache.appearance = Some((Theme::revision().wrapping_sub(1), harness_locales::locale()));
         assert!(cache.playback.get(1, || None).is_none());
         cache.begin();
         assert!(cache.playback.0.borrow().is_empty());
