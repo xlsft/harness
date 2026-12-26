@@ -166,3 +166,19 @@ fn shift_tab_uses_the_agent_cycle_in_acp_sessions(cx: &mut TestAppContext) {
     assert!(matches!(cycle(&app, cx), Command::SetAcpMode(request)
         if request.session_id == "chat" && request.mode_id == "review"));
 }
+
+#[gpui::test]
+fn favorite_reorders_the_menu_without_switching_the_active_model(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    app.finish(cx);
+    click(cx, "composer-model");
+    click(cx, "pin-other");
+    assert!(app.commands.is_empty());
+    app.shell
+        .read_with(cx, |shell, _| assert_eq!(shell.pinned_models(), &["other"]));
+    click(cx, "menu-item-0");
+    assert!(
+        matches!(app.commands.try_recv(), Ok(Command::SetModel(request)) if request.model == "other")
+    );
+    assert!(app.commands.is_empty());
+}

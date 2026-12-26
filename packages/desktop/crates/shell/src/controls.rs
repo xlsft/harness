@@ -1,5 +1,8 @@
 mod catalog;
 mod cycle;
+mod models;
+
+pub(super) use models::Models;
 
 pub(crate) use catalog::{
     effort_items, effort_label, fit_effort, model_items, parse_effort, picker,
@@ -11,7 +14,7 @@ use harness_ui::{MenuItem, Theme, row};
 use harness_wire::harness::{
     agent::v1::{
         CreateSessionRequest, InitializeResponse, PermissionMode, SessionFeature, SessionInfo,
-        SetAcpModeRequest, SetEffortRequest, SetModelRequest, SetPermissionModeRequest,
+        SetAcpModeRequest, SetEffortRequest, SetPermissionModeRequest,
     },
     llm::v1::Effort,
 };
@@ -175,60 +178,6 @@ fn fallback<'a>(value: &'a str, id: &'a str) -> &'a str {
     if value.is_empty() { id } else { value }
 }
 
-fn model_choices(
-    target: Target<'_>,
-    profile: Option<&InitializeResponse>,
-    cx: &Context<Shell>,
-) -> Vec<MenuItem> {
-    let engine = target.session().map(|info| info.engine.clone());
-    let select = on_choice(target, move |this, model: String, cx| {
-        if let Some(session_id) = &this.selected {
-            this.resolve(
-                Command::SetModel(SetModelRequest {
-                    session_id: session_id.clone(),
-                    model,
-                    engine: engine.clone().unwrap_or_default(),
-                }),
-                cx,
-            );
-        } else {
-            this.drafts.options.model = model;
-            this.drafts.options.effort = Effort::Unspecified as i32;
-        }
-    });
-    let item = |id: &str, name: &str, detail: &str, current: &str| {
-        catalog::option(
-            fallback(name, id),
-            detail,
-            id.to_owned(),
-            current == id,
-            cx,
-            select.clone(),
-        )
-    };
-    if let Some(agent) = target.session().and_then(|info| info.acp.as_ref()) {
-        return agent
-            .models
-            .iter()
-            .map(|m| item(&m.id, &m.name, &m.description, &agent.current_model_id))
-            .collect();
-    }
-    let Some(profile) = profile.filter(|_| target.supports(SessionFeature::ModelCatalog)) else {
-        return Vec::new();
-    };
-    let remote = target.session().is_some_and(|info| info.remote);
-    let current = target.model(Some(profile));
-    if profile.models.is_empty() {
-        return profile
-            .model_ids
-            .iter()
-            .filter(|id| !remote || !id.starts_with("local:"))
-            .map(|id| item(id, id, "", current))
-            .collect();
-    }
-    model_items(&profile.models, current, remote, cx, select)
-}
-
 fn effort_choices(
     target: Target<'_>,
     profile: Option<&InitializeResponse>,
@@ -382,14 +331,7 @@ impl Shell {
                     info.map_or("", |s| &s.id)
                 )))
                 .min_w_0()
-                .child(picker(
-                    "composer-model",
-                    model,
-                    tt("Model"),
-                    model_choices(target, profile, cx),
-                    self.busy(),
-                    theme,
-                ))
+                .child(self.model_picker(target, model, theme, cx))
                 .when(!efforts.is_empty(), |row| {
                     row.child(picker(
                         "composer-effort",

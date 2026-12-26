@@ -47,6 +47,28 @@ pub(super) fn option<T: 'static, V: Clone + 'static>(
     }))
 }
 
+pub(super) fn model_item<T: 'static>(
+    model: &ModelInfo,
+    current: &str,
+    cx: &Context<T>,
+    on_select: impl Fn(&mut T, String, &mut Context<T>) + 'static,
+) -> MenuItem {
+    let name = fallback(&model.display_name, &model.id);
+    let detail = if name == model.id {
+        ""
+    } else {
+        fallback(&model.display_id, &model.id)
+    };
+    option(
+        name,
+        detail,
+        model.id.clone(),
+        model.id == current,
+        cx,
+        on_select,
+    )
+}
+
 pub(crate) fn model_items<T: 'static>(
     models: &[ModelInfo],
     current: &str,
@@ -57,16 +79,7 @@ pub(crate) fn model_items<T: 'static>(
     models
         .iter()
         .filter(|m| !remote || !m.local)
-        .map(|model| {
-            option(
-                fallback(&model.display_name, &model.id),
-                fallback(&model.provider_name, &model.provider),
-                model.id.clone(),
-                model.id == current,
-                cx,
-                on_select.clone(),
-            )
-        })
+        .map(|model| model_item(model, current, cx, on_select.clone()))
         .collect()
 }
 
