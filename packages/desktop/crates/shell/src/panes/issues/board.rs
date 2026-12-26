@@ -73,6 +73,13 @@ impl Issues {
                         .is_some_and(|board| board.can_configure),
                     |bar| {
                         bar.child(
+                            button("board-settings", tt("issues.board.settings"), theme).on_click(
+                                cx.listener(|this, _, window, cx| {
+                                    this.edit(Edit::Settings, window, cx)
+                                }),
+                            ),
+                        )
+                        .child(
                             button("sync", tt("issues.board.sync"), theme)
                                 .on_click(cx.listener(|this, _, _, cx| this.sync_board(cx))),
                         )

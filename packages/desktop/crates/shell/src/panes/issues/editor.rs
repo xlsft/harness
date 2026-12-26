@@ -1,3 +1,4 @@
+mod board;
 use super::{Issues, actions::Effect, filters::split_labels};
 use gpui::{App, Context, Div, Entity, Focusable, Subscription, Window, prelude::*};
 use harness_input::{Confirmation, TextInput};
@@ -5,11 +6,13 @@ use harness_locales::tt;
 use harness_ui::{Theme, button, pane};
 use harness_wire::harness::library::v1::{
     BoardScope, Card, CardRelationKind, CommentCardRequest, CreateBoardRequest, CreateCardRequest,
-    DeleteCardRequest, RelateCardRequest, UpdateCardRequest,
+    DeleteBoardRequest, DeleteCardRequest, RelateCardRequest, UpdateCardRequest,
 };
 
 pub(super) enum Edit {
     Board(BoardScope),
+    Settings,
+    DeleteBoard,
     New(String),
     Card,
     Comment,
@@ -19,6 +22,8 @@ pub(super) enum Edit {
 
 pub(super) enum Editor {
     Board(CreateBoardRequest, Field),
+    Settings(Box<board::Settings>),
+    DeleteBoard(DeleteBoardRequest, Confirmation),
     New(CreateCardRequest, CardFields),
     Card(UpdateCardRequest, CardFields),
     Comment(CommentCardRequest, Field),
@@ -146,7 +151,8 @@ impl Editor {
                         .iter()
                         .all(|f| !f.input.read(cx).composing())
             }
-            Self::Delete(_, check) => check.valid(cx),
+            Self::Settings(form) => form.ready(cx),
+            Self::DeleteBoard(_, check) | Self::Delete(_, check) => check.valid(cx),
         }
     }
     pub(super) fn render(&self, theme: Theme, cx: &Context<Issues>) -> Div {
@@ -169,9 +175,15 @@ impl Editor {
                         .map(|field| field.render(theme)),
                 ),
             ),
-            Self::Delete(_, check) => (tt("common.action.delete"), body.child(check.field(theme))),
+            Self::Settings(form) => (
+                tt("issues.board.settings"),
+                body.child(form.render(theme, cx)),
+            ),
+            Self::DeleteBoard(_, check) | Self::Delete(_, check) => {
+                (tt("common.action.delete"), body.child(check.field(theme)))
+            }
         };
-        let caption = if matches!(self, Self::Delete(..)) {
+        let caption = if matches!(self, Self::Delete(..) | Self::DeleteBoard(..)) {
             tt("common.action.delete")
         } else {
             tt("common.action.save")
@@ -203,6 +215,34 @@ impl Issues {
     }
     pub(super) fn edit(&mut self, edit: Edit, window: &mut Window, cx: &mut Context<Self>) {
         let editor = match edit {
+            Edit::Settings | Edit::DeleteBoard => {
+                let Some(data) = self.board.data() else {
+                    return;
+                };
+                let Some(board) = data.board.as_ref().filter(|board| board.can_configure) else {
+                    return;
+                };
+                if matches!(edit, Edit::Settings) {
+                    Editor::Settings(Box::new(board::Settings::new(
+                        board,
+                        &data.cards,
+                        window,
+                        cx,
+                    )))
+                } else {
+                    let target = if board.name.is_empty() {
+                        board.id.clone()
+                    } else {
+                        board.name.clone()
+                    };
+                    Editor::DeleteBoard(
+                        DeleteBoardRequest {
+                            id: board.id.clone(),
+                        },
+                        Confirmation::new(target, window, cx),
+                    )
+                }
+            }
             Edit::Board(scope) => Editor::Board(
                 CreateBoardRequest {
                     project_id: self.route.project.clone(),
@@ -259,7 +299,8 @@ impl Issues {
                 Some(field)
             }
             Editor::Card(_, form) | Editor::New(_, form) => Some(&form.title),
-            Editor::Delete(..) => None,
+            Editor::Settings(form) => Some(&form.name),
+            Editor::DeleteBoard(..) | Editor::Delete(..) => None,
         };
         if let Some(field) = first {
             window.focus(&field.input.read(cx).focus_handle(cx));
@@ -274,6 +315,21 @@ impl Issues {
         };
         let service = self.ctx.service.clone();
         match editor {
+            Editor::Settings(form) => {
+                let request = form.request(cx);
+                self.submit(cx, async move {
+                    let id = request.id.clone();
+                    service.update_board(request).await?;
+                    Ok(Effect::Board(id))
+                });
+            }
+            Editor::DeleteBoard(request, _) => {
+                let request = request.clone();
+                self.submit(cx, async move {
+                    service.delete_board(request).await?;
+                    Ok(Effect::Board(String::new()))
+                });
+            }
             Editor::Board(request, field) => {
                 let request = CreateBoardRequest {
                     name: field.text(cx).into(),
