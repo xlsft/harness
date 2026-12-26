@@ -10,7 +10,11 @@ impl Transcript {
             if thinking {
                 body = body.child(self.thought(stream.first, part, text, true, cx));
             } else {
-                body = body.child(harness_markdown::blocks(("markdown", part), text));
+                body = body.child(
+                    self.cache
+                        .markdown(stream.first, part, text)
+                        .render(("markdown", part), None),
+                );
             }
         }
         div().child(body)

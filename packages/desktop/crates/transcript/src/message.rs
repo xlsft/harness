@@ -117,13 +117,11 @@ impl Transcript {
                 Some(Block::Text(text)) if text.object.is_some() => {
                     body.child(tt("common.label.attachment"))
                 }
-                Some(Block::Text(text)) if author == Author::Assistant => {
-                    body.child(harness_markdown::decorated_blocks(
-                        ("markdown", part_index),
-                        &text.text,
-                        Some(layer.markdown(part_index)),
-                    ))
-                }
+                Some(Block::Text(text)) if author == Author::Assistant => body.child(
+                    self.cache
+                        .markdown(index, part_index, &text.text)
+                        .render(("markdown", part_index), Some(layer.markdown(part_index))),
+                ),
                 Some(Block::Text(text))
                     if parts.len() == 1
                         && let Some((id, output)) = harness_workspace::task::parse(&text.text) =>

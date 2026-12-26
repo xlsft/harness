@@ -53,7 +53,7 @@ fn message(title: &'static str) -> Div {
         .child(div().text_xs().text_color(theme.muted).child(title))
 }
 
-pub(super) fn event(index: usize, event: Option<&Event>) -> Div {
+pub(super) fn event(index: usize, event: Option<&Event>, cache: &crate::cache::Cache) -> Div {
     let theme = Theme::current();
 
     match event {
@@ -94,8 +94,11 @@ pub(super) fn event(index: usize, event: Option<&Event>) -> Div {
             .child(request.reason.clone()),
         Some(Event::Question(question)) => message(tt("transcript.prompt.question"))
             .children(question.items.iter().map(|item| item.question.clone())),
-        Some(Event::PlanProposed(plan)) => message(tt("common.label.plan"))
-            .child(harness_markdown::blocks(("plan", index), &plan.plan)),
+        Some(Event::PlanProposed(plan)) => message(tt("common.label.plan")).child(
+            cache
+                .markdown(index, 0, &plan.plan)
+                .render(("plan", index), None),
+        ),
         Some(Event::Rewound(_)) => {
             notice_line("history", theme.muted, tt("transcript.event.rewound"))
         }

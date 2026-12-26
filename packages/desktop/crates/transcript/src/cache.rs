@@ -6,6 +6,7 @@ use std::{
     sync::Arc,
 };
 
+use harness_markdown::Prepared;
 use harness_ui::{Diff, Theme};
 use harness_workspace::Card;
 
@@ -37,6 +38,7 @@ type Playback = Option<(Arc<ReadAloud>, Option<&'static str>)>;
 #[derive(Default)]
 pub(super) struct Cache {
     appearance: Option<(Theme, &'static str)>,
+    markdown: Visible<(usize, usize, usize), Prepared>,
     pub sources: Visible<usize, Arc<str>>,
     pub playback: Visible<usize, Playback>,
     pub tools: Visible<usize, (Rc<Card>, Option<Diff>)>,
@@ -44,6 +46,13 @@ pub(super) struct Cache {
 }
 
 impl Cache {
+    /// Durable frames are immutable. A stream only appends to its blocks and the
+    /// final message has its own event index, even when it replaces a virtual row.
+    pub fn markdown(&self, event: usize, part: usize, text: &str) -> Prepared {
+        self.markdown
+            .get((event, part, text.len()), || Prepared::new(text))
+    }
+
     // Tool rows can move on rewind or when an inline presentation is replaced.
     pub fn invalidate_tools(
         &mut self,
@@ -65,6 +74,7 @@ impl Cache {
             };
             return;
         }
+        self.markdown.advance();
         self.sources.advance();
         self.playback.advance();
         self.tools.advance();
@@ -84,6 +94,22 @@ mod tests {
         entries.advance();
         entries.advance();
         assert_eq!(entries.get(7, || "revisited"), "revisited");
+    }
+
+    #[test]
+    fn deltas_and_the_final_frame_each_get_their_own_revision() {
+        let mut cache = Cache::default();
+        cache.begin();
+        cache.markdown(2, 0, "a");
+        cache.markdown(2, 0, "a");
+        assert_eq!(cache.markdown.0.borrow().len(), 1);
+        cache.begin();
+        cache.markdown(2, 0, "ab");
+        cache.begin();
+        cache.markdown(5, 0, "xy");
+        assert!(cache.markdown.0.borrow().contains_key(&(5, 0, 2)));
+        cache.begin();
+        assert_eq!(cache.markdown.0.borrow().len(), 1);
     }
 
     #[test]

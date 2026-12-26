@@ -302,7 +302,7 @@ impl Transcript {
                 {
                     self.message(*i, frame, &current, window, cx)
                 }
-                Some(frame) => content::event(*i, frame.event.as_ref()),
+                Some(frame) => content::event(*i, frame.event.as_ref(), &self.cache),
                 None => div(),
             },
             Some(Row::Presentation { module, event }) => current
