@@ -9,20 +9,6 @@ pub(super) struct Page {
     focus: FocusHandle,
 }
 
-impl Pane {
-    pub(super) fn is_page(self) -> bool {
-        matches!(
-            self,
-            Self::Artifacts
-                | Self::Extensions
-                | Self::Inbox
-                | Self::Issues
-                | Self::Scheduled
-                | Self::Attempts
-        ) || self.id() == "knowledge"
-    }
-}
-
 impl Page {
     pub(super) fn content(&self) -> Div {
         column()
