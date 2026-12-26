@@ -36,10 +36,10 @@ fn streaming_fragments_are_replaced_in_place_by_the_authoritative_message() {
     let mut timeline = Timeline::default();
     let mut events = vec![fragment("Hel"), fragment("lo")];
     timeline.append(&events, &Default::default(), &[]);
-    let [Row::Streaming(blocks)] = &timeline.rows[..] else {
+    let [Row::Streaming(stream)] = &timeline.rows[..] else {
         panic!("expected one assistant row")
     };
-    assert_eq!(blocks[&(0, false)], "Hello");
+    assert_eq!(stream.blocks[&(0, false)], "Hello");
     events.push(finish(Block::Text(TextBlock {
         text: "Final".into(),
         ..Default::default()
@@ -106,10 +106,10 @@ fn conversation_rewind_discards_the_old_checkpoint_and_streaming_indexes() {
     ];
     timeline.append(&events[..2], &Default::default(), &[]);
     timeline.append(&events, &Default::default(), &[]);
-    let [Row::Event(2), Row::Streaming(blocks)] = &timeline.rows[..] else {
+    let [Row::Event(2), Row::Streaming(stream)] = &timeline.rows[..] else {
         panic!("expected rewind then new answer")
     };
-    assert_eq!(blocks[&(0, false)], "new");
+    assert_eq!(stream.blocks[&(0, false)], "new");
 }
 
 #[test]
@@ -224,4 +224,38 @@ fn pinned_updates_after_a_rewound_prompt_are_removed() {
     timeline.append(&events[..2], &Default::default(), &presenters);
     timeline.append(&events, &Default::default(), &presenters);
     assert!(matches!(timeline.rows[..], [Row::Event(2)]));
+}
+
+#[test]
+fn reasoning_keeps_its_disclosure_identity_and_duration_after_finalization() {
+    let mut timeline = Timeline::default();
+    let mut events = vec![
+        frame(Event::AssistantDelta(AssistantDelta {
+            message_id: "message".into(),
+            delta: Some(Delta::Thinking("Working".into())),
+            ..Default::default()
+        })),
+        finish(Block::Thinking(
+            harness_wire::harness::llm::v1::ThinkingBlock {
+                thinking: "Complete".into(),
+                ..Default::default()
+            },
+        )),
+    ];
+    events[0].timestamp = "2026-11-03T12:00:00Z".into();
+    events[1].timestamp = "2026-11-03T12:00:02.900Z".into();
+    timeline.append(&events[..1], &Default::default(), &[]);
+    assert_eq!(timeline.position(0), Some(0));
+    timeline.append(&events, &Default::default(), &[]);
+    assert_eq!(timeline.origin(1), 0);
+    assert_eq!(timeline.position(0), Some(0));
+    assert_eq!(timeline.elapsed((0, 0)), Some(3));
+}
+
+#[test]
+fn opaque_reasoning_does_not_leave_an_empty_row() {
+    let mut timeline = Timeline::default();
+    let events = [finish(Block::Thinking(Default::default()))];
+    timeline.append(&events, &Default::default(), &[]);
+    assert!(timeline.rows.is_empty());
 }

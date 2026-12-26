@@ -87,11 +87,9 @@ impl Transcript {
                 Some(Block::Text(text)) => {
                     body.child(attachment(&text.text).unwrap_or(&text.text).to_owned())
                 }
-                Some(Block::Thinking(thinking)) if !thinking.thinking.is_empty() => body.child(
-                    div()
-                        .text_color(theme.muted)
-                        .child(thinking.thinking.clone()),
-                ),
+                Some(Block::Thinking(thought)) if !thought.thinking.is_empty() => {
+                    body.child(self.thought(index, part_index, &thought.thinking, false, theme, cx))
+                }
                 Some(Block::Image(image)) => {
                     body.child(previews.render(index, image, theme, window, cx))
                 }

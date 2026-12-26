@@ -3,6 +3,7 @@
 mod content;
 mod message;
 mod preview;
+mod thought;
 mod time;
 mod timeline;
 mod tools;
@@ -60,6 +61,7 @@ pub struct Transcript {
     timeline: Timeline,
     list: ListState,
     expanded: HashSet<String>,
+    collapsed: HashSet<(usize, usize)>,
     clock: Option<Task<()>>,
     busy: bool,
 }
@@ -85,6 +87,7 @@ impl Transcript {
             timeline: Timeline::default(),
             list: ListState::new(0, ListAlignment::Bottom, px(240.)),
             expanded: HashSet::new(),
+            collapsed: HashSet::new(),
             clock: None,
             busy: false,
         }
@@ -146,6 +149,7 @@ impl Transcript {
         if reset {
             self.timeline = Timeline::default();
             self.expanded.clear();
+            self.collapsed.clear();
             self.clock = None;
             self.log_id = current.log_id().to_owned();
         }
@@ -234,7 +238,7 @@ impl Transcript {
                 .and_then(|frame| frame.event.as_ref())
                 .map(|event| (self.presenters[*module].render)(event, &current, theme))
                 .unwrap_or_else(div),
-            Some(Row::Streaming(blocks)) => content::streaming(blocks, theme),
+            Some(Row::Streaming(stream)) => self.streaming(stream, theme, cx),
             Some(Row::Tool(id)) => current
                 .tool(id)
                 .map(|call| self.card(index, id, call, theme, window, cx))

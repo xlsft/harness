@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use gpui::{Div, Rgba, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Theme, column, icon, row};
@@ -22,13 +20,6 @@ fn notice_line(name: &'static str, color: Rgba, text: impl Into<gpui::SharedStri
 
 pub(super) fn warning(text: String, theme: Theme) -> Div {
     notice_line("alert", theme.warn, text)
-}
-
-fn markdown(text: &str, theme: Theme) -> Div {
-    column()
-        .w_full()
-        .gap(px(10.))
-        .children(harness_markdown::paragraphs(text, &theme))
 }
 
 pub(super) fn metadata(message: &AssistantMessage) -> String {
@@ -80,19 +71,6 @@ pub(super) fn event(index: usize, event: Option<&Event>, theme: Theme) -> Div {
         Some(Event::Rewound(_)) => notice_line("history", theme.muted, tt("Conversation rewound")),
         _ => div(),
     }
-}
-
-pub(super) fn streaming(blocks: &BTreeMap<(i32, bool), String>, theme: Theme) -> Div {
-    column()
-        .w_full()
-        .gap(px(10.))
-        .children(blocks.iter().map(|((_, thinking), text)| {
-            if *thinking {
-                div().text_color(theme.muted).child(text.clone())
-            } else {
-                markdown(text, theme)
-            }
-        }))
 }
 
 #[cfg(test)]

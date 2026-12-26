@@ -12,13 +12,41 @@ use harness_workspace::{Placement, Registry};
 
 pub(super) enum Row {
     Event(usize),
-    Streaming(BTreeMap<(i32, bool), String>),
+    Streaming(Stream),
     Tool(String),
     Presentation { module: usize, event: usize },
 }
 
+pub(super) struct Stream {
+    pub first: usize,
+    pub blocks: BTreeMap<(usize, bool), String>,
+    thought: Option<(usize, usize)>,
+}
+
+impl Stream {
+    fn finish(
+        &mut self,
+        events: &[SessionEvent],
+        end: usize,
+        durations: &mut HashMap<(usize, usize), i64>,
+    ) {
+        let Some((part, start)) = self.thought.take() else {
+            return;
+        };
+        let parse = |index: usize| chrono::DateTime::parse_from_rfc3339(&events[index].timestamp);
+        if let (Ok(start), Ok(end)) = (parse(start), parse(end)) {
+            let millis = (end - start).num_milliseconds();
+            if millis > 0 {
+                durations.insert((self.first, part), ((millis + 500) / 1000).max(1));
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Timeline {
+    origins: HashMap<usize, usize>,
+    durations: HashMap<(usize, usize), i64>,
     pub rows: Vec<Row>,
     pub seen: usize,
     tools: HashMap<String, usize>,
@@ -55,16 +83,30 @@ impl Timeline {
                         Some(Delta::Thinking(text)) => (true, text),
                         _ => continue,
                     };
+                    let Ok(part) = usize::try_from(delta.index) else {
+                        continue;
+                    };
                     let row = *self
                         .streaming
                         .entry(delta.message_id.clone())
                         .or_insert_with(|| {
-                            self.rows.push(Row::Streaming(BTreeMap::new()));
+                            self.rows.push(Row::Streaming(Stream {
+                                first: index,
+                                blocks: BTreeMap::new(),
+                                thought: None,
+                            }));
                             self.rows.len() - 1
                         });
-                    if let Row::Streaming(blocks) = &mut self.rows[row] {
-                        blocks
-                            .entry((delta.index, thinking))
+                    if let Row::Streaming(stream) = &mut self.rows[row] {
+                        if !stream.blocks.contains_key(&(part, thinking)) {
+                            stream.finish(events, index, &mut self.durations);
+                            if thinking {
+                                stream.thought = Some((part, index));
+                            }
+                        }
+                        stream
+                            .blocks
+                            .entry((part, thinking))
                             .or_default()
                             .push_str(text);
                     }
@@ -76,13 +118,18 @@ impl Timeline {
                             part.block,
                             Some(
                                 Block::Text(_)
-                                    | Block::Thinking(_)
                                     | Block::Image(_)
                                     | Block::Document(_)
                             )
-                        )
+                        ) || matches!(&part.block, Some(Block::Thinking(thought)) if !thought.thinking.is_empty())
                     });
                     if let Some(row) = self.streaming.remove(&message.message_id) {
+                        if let Row::Streaming(stream) = &mut self.rows[row] {
+                            stream.finish(events, index, &mut self.durations);
+                            if visible {
+                                self.origins.insert(index, stream.first);
+                            }
+                        }
                         if visible {
                             self.rows[row] = Row::Event(index);
                             dirty.insert(row);
@@ -184,6 +231,22 @@ impl Timeline {
         );
         self.seen = events.len();
         dirty
+    }
+
+    pub fn origin(&self, event: usize) -> usize {
+        self.origins.get(&event).copied().unwrap_or(event)
+    }
+
+    pub fn elapsed(&self, key: (usize, usize)) -> Option<i64> {
+        self.durations.get(&key).copied()
+    }
+
+    pub fn position(&self, origin: usize) -> Option<usize> {
+        self.rows.iter().position(|row| match row {
+            Row::Streaming(stream) => stream.first == origin,
+            Row::Event(index) => self.origin(*index) == origin,
+            _ => false,
+        })
     }
 
     fn checkpoint(&self, events: &[SessionEvent], id: &str) -> Option<(usize, usize)> {
