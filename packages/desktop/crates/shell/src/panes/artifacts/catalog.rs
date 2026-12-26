@@ -6,7 +6,7 @@ use harness_wire::harness::library::v1::{
     Artifact, ArtifactKind, ArtifactVisibility, GetArtifactRequest, list_artifacts_request::Filter,
 };
 
-use super::Gallery;
+use super::{Gallery, file_label};
 
 pub(super) fn appearance(kind: ArtifactKind, theme: Theme) -> (&'static str, &'static str, Rgba) {
     match kind {
@@ -100,6 +100,8 @@ impl Gallery {
                 .child(icon(glyph, if grid { 34. } else { 16. }, color));
             let detail = if grid {
                 format!("{label} · {}", updated(item))
+            } else if global && let Some(size) = file_label(item.current.as_ref(), false) {
+                format!("{size} · {}", updated(item))
             } else {
                 updated(item)
             };

@@ -7,7 +7,7 @@ use harness_wire::harness::library::v1::{
     Artifact, ArtifactKind, GetArtifactRequest, GetArtifactResponse, OpenArtifactRequest,
 };
 
-use super::{Gallery, catalog::appearance};
+use super::{Gallery, catalog::appearance, file_label};
 
 mod editor;
 pub(super) use editor::Editor;
@@ -117,9 +117,17 @@ impl Gallery {
                 ),
             );
         }
+        let selected = if latest {
+            item.current.as_ref()
+        } else {
+            details
+                .versions
+                .iter()
+                .find(|version| version.number == request.version)
+        };
         frame.child(body.child(pane::empty(
             glyph,
-            item.title.clone(),
+            file_label(selected, true).unwrap_or_else(|| item.title.clone()),
             if latest {
                 tt("Open in browser")
             } else {

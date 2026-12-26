@@ -8,9 +8,11 @@ use harness_input::{Submit, TextInput};
 use harness_locales::tt;
 use harness_ui::Theme;
 use harness_wire::harness::library::v1::{
-    GetArtifactRequest, GetArtifactResponse, ListArtifactsRequest, ListArtifactsResponse,
-    list_artifacts_request::Filter,
+    ArtifactVersion, GetArtifactRequest, GetArtifactResponse, ListArtifactsRequest,
+    ListArtifactsResponse, list_artifacts_request::Filter,
 };
+
+use harness_workspace::size::Precision;
 
 use super::{PaneContext, resource::Resource};
 use viewer::Editor;
@@ -42,6 +44,15 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
         gallery
     })
     .into()
+}
+
+fn file_label(version: Option<&ArtifactVersion>, include_name: bool) -> Option<String> {
+    let file = version?.r#ref.as_ref()?;
+    let size = Precision::Detailed.format(file.size.try_into().ok()?);
+    if include_name && !file.name.is_empty() {
+        return Some(format!("{} · {size}", file.name));
+    }
+    Some(size)
 }
 
 struct Gallery {
@@ -108,5 +119,27 @@ impl Render for Gallery {
             Some(request) => self.viewer(request, theme, cx),
             None => self.gallery(theme, cx),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use harness_wire::harness::common::v1::ObjectRef;
+
+    #[test]
+    fn file_labels_preserve_missing_metadata_and_show_fractional_sizes() {
+        let mut version = ArtifactVersion::default();
+        assert_eq!(file_label(Some(&version), true), None);
+        version.r#ref = Some(ObjectRef {
+            name: "img.jpg".into(),
+            size: 1536,
+            ..Default::default()
+        });
+        assert_eq!(
+            file_label(Some(&version), true).as_deref(),
+            Some("img.jpg · 1.5 KB")
+        );
+        assert_eq!(file_label(Some(&version), false).as_deref(), Some("1.5 KB"));
     }
 }
