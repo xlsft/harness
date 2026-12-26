@@ -4,7 +4,7 @@ mod profile;
 pub mod replay;
 
 use gpui::{TestAppContext, px, size};
-use harness_ui::pane::ShowActivity;
+use harness_intents::ShowActivity;
 use replay::Replay;
 
 #[gpui::test]

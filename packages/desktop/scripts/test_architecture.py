@@ -88,6 +88,14 @@ class ArchitectureTests(unittest.TestCase):
             """,
         }), ["crates/shell/Cargo.toml cannot depend on harness-runtime"])
 
+    def test_features_share_window_intents_with_shell_without_involving_ui(self):
+        self.assertEqual(self.check({
+            "crates/intents": '[dependencies]\ngpui = "0.2"',
+            "crates/shell": '[dependencies]\nharness-intents = { path = "../intents" }',
+            "features/todo": '[dependencies]\nharness-intents = { path = "../../crates/intents" }',
+            "crates/ui": '[dependencies]\nharness-intents = { path = "../intents" }',
+        }), ["crates/ui/Cargo.toml cannot depend on harness-intents"])
+
     def test_minimal_app_can_omit_every_feature(self):
         self.assertEqual(self.check({
             "app": '[dependencies]\nharness-search = { path = "../features/search" }',

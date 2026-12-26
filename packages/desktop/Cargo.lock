@@ -2593,6 +2593,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-intents"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+]
+
+[[package]]
 name = "harness-issues"
 version = "0.1.0"
 dependencies = [
@@ -2717,6 +2724,7 @@ dependencies = [
  "gpui",
  "harness-actions",
  "harness-input",
+ "harness-intents",
  "harness-links",
  "harness-locales",
  "harness-markdown",
@@ -2761,6 +2769,7 @@ name = "harness-todo"
 version = "0.1.0"
 dependencies = [
  "gpui",
+ "harness-intents",
  "harness-locales",
  "harness-session",
  "harness-ui",

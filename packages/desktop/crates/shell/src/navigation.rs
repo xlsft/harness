@@ -332,7 +332,7 @@ impl Render for Shell {
             .text_size(px(13.))
             .line_height(px(19.5))
             .on_action(cx.listener(
-                |this, action: &harness_ui::pane::ShowActivity, window, cx| {
+                |this, action: &harness_intents::ShowActivity, window, cx| {
                     if this.selected.as_deref() != Some(action.session_id.as_str()) {
                         return;
                     }

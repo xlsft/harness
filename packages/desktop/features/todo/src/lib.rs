@@ -1,9 +1,10 @@
 //! Session plan and task tracking presentations.
 
 use gpui::{Div, div, prelude::*, px};
+use harness_intents::ShowActivity;
 use harness_locales::{format_tt, tt};
 use harness_session::Session;
-use harness_ui::{Theme, column, icon, list_action, pane::ShowActivity, panel, row, spinner};
+use harness_ui::{Theme, column, icon, list_action, panel, row, spinner};
 use harness_wire::harness::agent::v1::{session_event::Event, todo::Status};
 use harness_workspace::{Action, Placement, ToolPresentation, tool_summary};
 

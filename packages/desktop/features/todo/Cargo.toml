@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 gpui.workspace = true
+harness-intents = { path = "../../crates/intents" }
 harness-locales = { path = "../../crates/locales" }
 harness-session = { path = "../../crates/session" }
 harness-ui = { path = "../../crates/ui" }

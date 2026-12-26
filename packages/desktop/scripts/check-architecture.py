@@ -16,6 +16,7 @@ ALLOWED = {
     "auth": set(),
     "platform": {"links", "auth"},
     "locales": set(),
+    "intents": set(),
     "ui": {"locales"},
     "input": {"ui", "locales"},
     "workspace": {"session", "wire", "locales"},
@@ -23,15 +24,15 @@ ALLOWED = {
     "runtime": {"actions", "auth", "platform", "transport", "session", "wire", "workspace", "locales"},
     "markdown": {"ui", "locales"},
     "transcript": {"workspace", "session", "wire", "ui", "locales", "markdown"},
-    "shell": {"workspace", "session", "wire", "transcript", "input", "ui", "locales", "actions", "links", "markdown"},
-    "feature": {"workspace", "session", "wire", "ui", "input", "locales", "actions"},
+    "shell": {"intents", "workspace", "session", "wire", "transcript", "input", "ui", "locales", "actions", "links", "markdown"},
+    "feature": {"intents", "workspace", "session", "wire", "ui", "input", "locales", "actions"},
     "smoke": {"platform", "auth", "session", "transport", "wire"},
     "app": {
         "auth", "links", "platform", "transport", "session", "wire", "workspace",
         "ui", "input", "transcript", "shell", "feature", "runtime", "actions", "locales",
     },
 }
-GPUI_OWNERS = {"app", "shell", "transcript", "ui", "input", "feature", "markdown"}
+GPUI_OWNERS = {"intents", "app", "shell", "transcript", "ui", "input", "feature", "markdown"}
 
 # Only declarations and low-level interaction builders count. Calling a shared
 # control from multiple places (including domain-specific actions) is expected.
