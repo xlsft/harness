@@ -1,0 +1,181 @@
+//! The pane registry owns stable routes. Views receive scoped operations and weak navigation.
+mod artifacts;
+mod browser;
+mod changes;
+mod checkpoints;
+mod context;
+mod diagnostics;
+mod extensions;
+mod files;
+mod hooks;
+mod inbox;
+mod providers;
+pub(crate) mod resource;
+mod scheduled;
+mod settings;
+mod side_chats;
+pub(super) fn append_quote(view: &AnyView, text: &str, window: &mut Window, cx: &mut App) {
+    side_chats::append_quote(view, text, window, cx);
+}
+mod tasks;
+mod terminal;
+mod tools;
+
+use super::Shell;
+use gpui::{AnyView, App, WeakEntity, Window};
+use harness_actions::{Command, Service};
+use harness_locales::tt;
+use harness_session::Session;
+use harness_wire::harness::agent::v1::InitializeResponse;
+use std::sync::{Arc, RwLock};
+
+#[derive(Clone)]
+pub(crate) struct PaneContext {
+    pub(crate) shell: WeakEntity<Shell>,
+    pub(crate) service: Service,
+    pub(crate) session_id: String,
+    pub(crate) session: Option<Arc<RwLock<Session>>>,
+    pub(crate) section: Option<String>,
+}
+
+impl PaneContext {
+    pub(super) fn profile(&self, cx: &App) -> Option<Arc<InitializeResponse>> {
+        self.shell
+            .upgrade()?
+            .read(cx)
+            .profile
+            .as_deref()
+            .cloned()
+            .map(Arc::new)
+    }
+
+    fn update_models(&self, response: InitializeResponse, cx: &mut App) {
+        let _ = self.shell.update(cx, |shell, cx| {
+            if let Some(profile) = shell.profile.as_mut()
+                && profile.user_email == response.user_email
+            {
+                profile.models = response.models;
+                profile.model_ids = response.model_ids;
+                profile.default_model = response.default_model;
+                cx.notify();
+            }
+        });
+    }
+
+    fn open_session(&self, id: &str, cx: &mut App) {
+        let _ = self.shell.update(cx, |shell, cx| {
+            if !id.is_empty() && shell.can_navigate() {
+                shell.navigate(Command::Open(id.to_owned()), cx);
+            }
+        });
+    }
+
+    fn mcp_revision(&self) -> Option<(String, u64)> {
+        let session = self.session.as_ref()?.read().ok()?;
+        (session.id() == self.session_id)
+            .then(|| (session.log_id().to_owned(), session.mcp_revision()))
+    }
+
+    fn attach(&self, path: &str, window: &mut Window, cx: &mut App) {
+        self.append_draft(&format!("@{path} "), window, cx);
+    }
+
+    fn can_open(&self, pane: Pane, cx: &App) -> bool {
+        self.shell
+            .upgrade()
+            .is_some_and(|shell| shell.read(cx).pane_available(pane))
+    }
+
+    fn open_pane(&self, pane: Pane, window: &mut Window, cx: &mut App) {
+        let _ = self
+            .shell
+            .update(cx, |shell, cx| shell.open_pane(pane, window, cx));
+    }
+
+    fn append_draft(&self, text: &str, window: &mut Window, cx: &mut App) {
+        let _ = self.shell.update(cx, |shell, cx| {
+            if shell.can_navigate() && shell.selected.as_deref() == Some(&self.session_id) {
+                shell.append_draft(text, window, cx);
+                shell.focus_composer = true;
+                cx.notify();
+            }
+        });
+    }
+
+    fn new_draft(&self, text: &str, window: &mut Window, cx: &mut App) {
+        let _ = self.shell.update(cx, |shell, cx| {
+            if shell.new_session(window, cx) {
+                shell.append_draft(text, window, cx);
+            }
+        });
+    }
+}
+
+macro_rules! panes {
+    ($($name:ident($id:literal, $icon:literal, $title:expr, $session:literal, $open:path)),+ $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub(crate) enum Pane { $($name),+ }
+        impl Pane {
+            pub(crate) const ALL:&[Self]=&[$(Self::$name),+];
+            pub(crate) fn id(self)-> &'static str { match self { $(Self::$name => $id),+ } }
+            pub(crate) fn from_id(id:&str)->Option<Self> { Self::ALL.iter().copied().find(|pane|pane.id()==id) }
+            pub(crate) fn title(self)-> &'static str { match self { $(Self::$name => $title),+ } }
+            pub(crate) fn icon(self)-> &'static str { match self { $(Self::$name => $icon),+ } }
+            pub(crate) fn session(self)->bool { match self { $(Self::$name => $session),+ } }
+            pub(crate) fn open(self,ctx:PaneContext,window:&mut Window,cx:&mut App)->AnyView {
+                match self { $(Self::$name => $open(ctx,window,cx)),+ }
+            }
+        }
+    }
+}
+
+panes! {
+    Tasks("tasks","tasks",tt("Tasks"),true,tasks::open),
+    Agents("agents","agent",tt("Agents"),true,tasks::open_agents),
+    Files("files","folder",tt("Files"),true,files::open),
+    Changes("diff","diff",tt("Changes"),true,changes::open),
+    Context("context","chart",tt("Context"),true,context::open),
+    Checkpoints("checkpoints","history",tt("Checkpoints"),true,checkpoints::open),
+    SideChats("sidechat","chat",tt("Side chat"),true,side_chats::open),
+    Terminal("terminal","terminal",tt("Terminal"),true,terminal::open),
+    Browser("browser","globe",tt("Browser"),true,browser::open),
+    Settings("settings","settings",tt("Settings"),false,settings::open),
+    Inbox("inbox","list",tt("Inbox"),false,inbox::open),
+    Scheduled("scheduled","clock",tt("Scheduled"),false,scheduled::open),
+    Extensions("extensions","sliders",tt("Extensions"),false,extensions::open),
+    Diagnostics("diagnostics","monitor",tt("Diagnostics"),false,diagnostics::open),
+    Providers("providers","server",tt("Providers"),false,providers::open),
+    Hooks("hooks","hook",tt("Hooks"),false,hooks::open),
+    Tools("tools","box",tt("Tools"),true,tools::open),
+    Artifacts("artifact","copy",tt("Artifacts"),false,artifacts::open),
+}
+
+impl Pane {
+    pub(crate) fn uses_session(self) -> bool {
+        self.session() || matches!(self, Self::Extensions | Self::Hooks)
+    }
+
+    pub(crate) fn settings(section: &str) -> Self {
+        match section {
+            "providers" | "models" => Self::Providers,
+            "hooks" => Self::Hooks,
+            "diagnostics" | "about" => Self::Diagnostics,
+            _ => Self::Settings,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::AssetSource;
+    #[test]
+    fn persisted_routes_resolve_without_collisions() {
+        for &pane in Pane::ALL {
+            assert_eq!(Pane::from_id(pane.id()), Some(pane));
+            let mask = format!("icons/{}.svg", pane.icon());
+            assert!(harness_ui::Icons.load(&mask).unwrap().is_some(), "{mask}");
+        }
+        assert_eq!(Pane::from_id("removed"), None);
+    }
+}
