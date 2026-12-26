@@ -238,7 +238,7 @@ impl Shell {
                         model.id.clone(),
                         selected,
                         cx,
-                        on_choice(target, move |this, model, _| {
+                        on_choice(target, move |this, model, cx| {
                             this.controls.stop_watching();
                             if this.selected.is_none() {
                                 super::acp::choose_model(
@@ -246,6 +246,7 @@ impl Shell {
                                     owner.clone(),
                                     model,
                                 );
+                                this.refresh_slash(cx);
                             }
                         }),
                     );
@@ -310,6 +311,7 @@ impl Shell {
                 );
             } else {
                 super::acp::choose_model(&mut this.drafts.options, String::new(), model);
+                this.refresh_slash(cx);
             }
         });
         let remote = target.session().is_some_and(|info| info.remote);

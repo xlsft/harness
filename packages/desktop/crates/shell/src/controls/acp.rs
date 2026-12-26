@@ -108,12 +108,14 @@ impl Shell {
                     return;
                 }
                 reconcile(&mut this.drafts.options, response);
-                if !this.controls.watching
-                    || !response
-                        .agents
-                        .iter()
-                        .any(|agent| agent.models_status() == AcpModelsStatus::Probing)
-                {
+                let probing = response
+                    .agents
+                    .iter()
+                    .any(|agent| agent.models_status() == AcpModelsStatus::Probing);
+                if this.suggestions_changed() {
+                    this.refresh_slash(cx);
+                }
+                if !this.controls.watching || !probing {
                     return;
                 }
                 let delay = cx.background_executor().timer(PROBE_INTERVAL);
