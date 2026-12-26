@@ -4,7 +4,13 @@ Build one usable session end to end before porting the rest of the interface. Ke
 
 This is a proposed implementation sequence for [v1.1.0](https://github.com/xlsft/harness/pull/14). It does not switch the shipping client. Start [the future Nuxt 5 client](#handoff-to-web) after the desktop contracts have been exercised.
 
-## What exists today
+## Implementation status
+
+The [development client](README.md#gpui-development-client) runs independently of the shipping host. Its Rust workspace includes generated bindings, a real Go sidecar connection, event replay, session navigation, text submission and permission prompts. The [application](app/src/lib.rs) installs optional presentations. A tool card alone does not complete its corresponding workspace pane. Interactive hosts, broad settings coverage, file and media workflows and release cutover remain open.
+
+The first visual baseline is the running Tauri window on macOS at 1440 × 900 logical pixels. [Layout tests](crates/shell/tests/layout.rs) check the new-session view and a narrow window. Require matching screenshot pairs at the same scale, appearance, locale, content and focus before accepting pixel parity.
+
+## Original migration baseline
 
 | Evidence | Decision |
 | --- | --- |
@@ -18,7 +24,7 @@ Use the running desktop as the behavior reference and the [artboards](../../docs
 
 ## Boundaries
 
-Proposed Cargo workspace under this directory. Use crates for dependency boundaries and ordinary Rust modules inside them. Split heavy optional integrations into separate crates as needed.
+The Cargo workspace lives under this directory. Use crates for dependency boundaries and ordinary Rust modules inside them. Split heavy optional integrations into separate crates as needed.
 
 | Owner | Responsibility | Allowed dependencies |
 | --- | --- | --- |
