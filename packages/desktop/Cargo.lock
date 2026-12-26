@@ -2815,6 +2815,8 @@ dependencies = [
  "gpui",
  "harness-locales",
  "image",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

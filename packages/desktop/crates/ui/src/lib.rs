@@ -35,7 +35,7 @@ pub use progress::{download_percent, download_progress};
 pub use rows::{RowFocus, folder_action, group_action, list_action, list_row};
 pub use selection::{closest_index, selection_style};
 pub use surface::Surface;
-pub use theme::Theme;
+pub use theme::{PALETTES, Palette, Theme};
 pub use tooltip::tooltip;
 
 /// Build a horizontal group with vertically centered controls.

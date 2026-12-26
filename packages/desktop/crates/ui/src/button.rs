@@ -242,6 +242,7 @@ mod tests {
 
     #[test]
     fn an_existing_control_follows_the_current_palette() {
+        Theme::use_contrast_palettes();
         let previous = Theme::mode();
         Theme::set_mode("light");
         let button = button("submit", "Send").primary();

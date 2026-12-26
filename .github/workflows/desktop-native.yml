@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['packages/desktop/**', 'packages/client/**', 'packages/legacy/web/app/assets/mascot-cat-animated.svg', 'packages/legacy/web/modules/ui/**', 'proto/**', '.github/workflows/desktop-native.yml']
+    paths: ['packages/desktop/**', 'packages/client/**', 'packages/legacy/web/app/assets/mascot-cat-animated.svg', 'packages/legacy/web/app/themes/**', 'packages/legacy/web/modules/ui/**', 'proto/**', '.github/workflows/desktop-native.yml']
   pull_request:
-    paths: ['packages/desktop/**', 'packages/client/**', 'packages/legacy/web/app/assets/mascot-cat-animated.svg', 'packages/legacy/web/modules/ui/**', 'proto/**', '.github/workflows/desktop-native.yml']
+    paths: ['packages/desktop/**', 'packages/client/**', 'packages/legacy/web/app/assets/mascot-cat-animated.svg', 'packages/legacy/web/app/themes/**', 'packages/legacy/web/modules/ui/**', 'proto/**', '.github/workflows/desktop-native.yml']
 
 permissions:
   contents: read

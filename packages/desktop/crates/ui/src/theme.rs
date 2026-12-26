@@ -1,37 +1,75 @@
-use gpui::{App, Rgba, Subscription, Window, WindowAppearance, rgb};
+mod catalog;
+
+pub use catalog::{PALETTES, Palette};
+
+use gpui::{App, Rgba, Subscription, Window, WindowAppearance};
 use std::cell::Cell;
 
 #[derive(Clone, Copy)]
 struct ThemeStore {
     mode: &'static str,
     system_dark: bool,
+    light: &'static Palette,
+    dark: &'static Palette,
     palette: Theme,
     revision: u64,
 }
 
 thread_local! {
     // The application owns one GPUI thread. Independent test apps run on separate threads.
-    static STORE: Cell<ThemeStore> = Cell::new(ThemeStore {
-        mode: "system",
-        system_dark: false,
-        palette: Theme::light(),
-        revision: 0,
-    });
+    static STORE: Cell<ThemeStore> = Cell::new(ThemeStore::default());
+}
+
+impl Default for ThemeStore {
+    fn default() -> Self {
+        let light = Palette::find("light", "xlsft-light").expect("built-in light palette");
+        let dark = Palette::find("dark", "xlsft-dark").expect("built-in dark palette");
+        Self {
+            mode: "system",
+            system_dark: false,
+            light,
+            dark,
+            palette: light.tokens(),
+            revision: 0,
+        }
+    }
 }
 
 impl ThemeStore {
+    fn selected(&self, mode: &str) -> &'static Palette {
+        match mode {
+            "light" => self.light,
+            "dark" => self.dark,
+            _ if self.system_dark => self.dark,
+            _ => self.light,
+        }
+    }
+
+    fn select(mode: &str, id: &str) -> bool {
+        let Some(next) = Palette::find(mode, id) else {
+            return false;
+        };
+        if Palette::active(mode).id == id {
+            return false;
+        }
+        Self::update(|store| {
+            if mode == "light" {
+                store.light = next;
+            } else {
+                store.dark = next;
+            }
+        });
+        true
+    }
+
     fn update(change: impl FnOnce(&mut Self)) -> bool {
         let mut store = STORE.get();
-        let previous = store.palette;
+        let previous = store.selected(store.mode);
         change(&mut store);
-        store.palette = match store.mode {
-            "dark" => Theme::dark(),
-            "light" => Theme::light(),
-            _ if store.system_dark => Theme::dark(),
-            _ => Theme::light(),
-        };
-        let changed = previous != store.palette;
+        let selected = store.selected(store.mode);
+        let changed = previous.id != selected.id;
         if changed {
+            store.palette = selected.tokens();
             store.revision = store.revision.wrapping_add(1);
         }
         STORE.set(store);
@@ -84,11 +122,7 @@ impl Theme {
     /// Serialize public presentation tokens for standalone Harness pages.
     pub fn page_tokens() -> impl Iterator<Item = (&'static str, String)> {
         let theme = Self::current();
-        let scheme = if theme == Self::dark() {
-            "dark"
-        } else {
-            "light"
-        };
+        let scheme = Self::kind();
         let font = r#"-apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, "Helvetica Neue", sans-serif"#;
         let colors = [
             ("ground", theme.ground),
@@ -161,71 +195,96 @@ impl Theme {
         });
     }
 
+    /// Resolve the effective mode after applying the system appearance.
+    pub fn kind() -> &'static str {
+        let store = STORE.get();
+        store.selected(store.mode).mode
+    }
+
+    /// Return the selected scheme identifier for a light or dark slot.
+    pub fn palette(mode: &str) -> &'static str {
+        Palette::active(mode).id
+    }
+
+    /// Select a matching built-in scheme. Reject unknown IDs and mismatched modes.
+    pub fn set_palette(mode: &str, id: &str, cx: &mut App) -> bool {
+        let changed = ThemeStore::select(mode, id);
+        if changed {
+            cx.refresh_windows();
+        }
+        changed
+    }
+
     /// Return the macOS dark palette with small-label contrast corrections.
     pub fn dark() -> Self {
-        Self {
-            ground: rgb(0x1e1e1e),
-            surface: rgb(0x282828),
-            hover: rgb(0x323232),
-            raised: rgb(0x3c3c3c),
-            line: rgb(0x333333),
-            line_strong: rgb(0x484848),
-            divider: rgb(0x2c2c2c),
-            text: rgb(0xe5e5e5),
-            // Selected rows use the raised surface.
-            muted: rgb(0xa6a6ab),
-            dimmed: rgb(0x7c7c80),
-            strong: rgb(0xffffff),
-            disabled: rgb(0x58585c),
-            // Accent and error text need 4.5:1 on the panel surface.
-            accent: rgb(0x1690ff),
-            accent_hover: rgb(0x409cff),
-            // White labels lose contrast on the blue hover surface.
-            on_accent: rgb(0x000000),
-            ok: rgb(0x30d158),
-            bad: rgb(0xff4e43),
-            warn: rgb(0xffd60a),
-            orange: rgb(0xff9f0a),
-            cyan: rgb(0x64d2ff),
-            pink: rgb(0xff375f),
-            violet: rgb(0xbf5af2),
-        }
+        Palette::find("dark", "macos-contrast-dark")
+            .expect("macOS contrast palette")
+            .tokens()
     }
 
     /// Return the macOS light palette with small-label contrast corrections.
     pub fn light() -> Self {
-        Self {
-            ground: rgb(0xececec),
-            surface: rgb(0xf6f6f6),
-            hover: rgb(0xe3e3e3),
-            raised: rgb(0xffffff),
-            line: rgb(0xd9d9d9),
-            line_strong: rgb(0xc2c2c2),
-            divider: rgb(0xe0e0e0),
-            text: rgb(0x1d1d1f),
-            // Small muted labels sit on hover surfaces as well as white.
-            muted: rgb(0x65656a),
-            dimmed: rgb(0x8e8e93),
-            strong: rgb(0x000000),
-            disabled: rgb(0xb0b0b5),
-            // Accent and success labels need 4.5:1 on the panel surface.
-            accent: rgb(0x006de4),
-            accent_hover: rgb(0x0062cc),
-            on_accent: rgb(0xffffff),
-            ok: rgb(0x1f8236),
-            bad: rgb(0xd70015),
-            warn: rgb(0xb25000),
-            orange: rgb(0xc93400),
-            cyan: rgb(0x0071a4),
-            pink: rgb(0xd30f45),
-            violet: rgb(0x8944ab),
-        }
+        Palette::find("light", "macos-contrast-light")
+            .expect("macOS contrast palette")
+            .tokens()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn use_contrast_palettes() {
+        ThemeStore::select("dark", "macos-contrast-dark");
+        ThemeStore::select("light", "macos-contrast-light");
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn built_in_schemes_preserve_names_and_original_colors() {
+        let mut ids = std::collections::BTreeSet::new();
+        for palette in PALETTES.iter() {
+            assert!(ids.insert(palette.id));
+            assert!(!palette.name.is_empty());
+            assert!(matches!(palette.mode, "dark" | "light"));
+            let colors = palette.tokens();
+            assert_eq!(
+                palette.swatches,
+                [colors.ground, colors.surface, colors.text, colors.accent]
+            );
+            assert!(palette.color("chart-5").is_some());
+            assert!(palette.color("graphite-950").is_some());
+        }
+        assert_eq!(ids.len(), 12);
+        let original = Palette::find("dark", "macos-dark").unwrap().tokens();
+        assert_eq!(original.accent, gpui::rgb(0x0a84ff));
+        assert_eq!(original.on_accent, gpui::rgb(0xffffff));
+        assert_ne!(original.accent, Theme::dark().accent);
+    }
+
+    #[test]
+    fn selection_tracks_both_slots_without_invalidating_the_inactive_one() {
+        assert_eq!(Theme::palette("light"), "xlsft-light");
+        assert_eq!(Theme::palette("dark"), "xlsft-dark");
+        Theme::set_mode("light");
+        assert_eq!(Theme::kind(), "light");
+        assert_eq!(Theme::current().accent, gpui::rgb(0x1f6feb));
+        let before = Theme::revision();
+        assert!(!ThemeStore::select("dark", "macos-light"));
+        assert!(!ThemeStore::select("light", "missing"));
+        assert!(!ThemeStore::select("system", "xlsft-light"));
+        assert!(ThemeStore::select("dark", "macos-dark"));
+        assert!(!ThemeStore::select("dark", "macos-dark"));
+        assert_eq!(Theme::revision(), before);
+        ThemeStore::appearance(WindowAppearance::Dark);
+        Theme::set_mode("system");
+        assert_eq!(Theme::kind(), "dark");
+        assert_eq!(Theme::current().accent, gpui::rgb(0x0a84ff));
+        assert_eq!(Theme::revision(), before.wrapping_add(1));
+        assert!(ThemeStore::select("dark", "xlsft-dark"));
+        assert_eq!(Theme::current().accent, gpui::rgb(0x2b7fff));
+        assert_eq!(Theme::revision(), before.wrapping_add(2));
+    }
 
     fn luminance(color: Rgba) -> f32 {
         let linear = |value: f32| {
@@ -283,6 +342,7 @@ mod tests {
 
     #[test]
     fn device_mode_can_override_and_release_the_system_appearance() {
+        Theme::use_contrast_palettes();
         Theme::set_mode("system");
         ThemeStore::appearance(WindowAppearance::Dark);
         assert_eq!(Theme::current(), Theme::dark());
