@@ -200,60 +200,78 @@ impl Files {
             );
         }
         let font = mono(cx);
-        let key = SharedString::from(format!("file-source-{path}"));
-        let source = uniform_list(
-            key,
-            self.lines.len(),
-            cx.processor(move |this, range: std::ops::Range<usize>, _, _| {
-                let Some(file) = this.content.data() else {
-                    return Vec::new();
-                };
-                range
-                    .filter_map(|index| {
-                        let text = line(&file.text, &this.lines, index)?;
-                        Some(
-                            row()
-                                .h(px(20.))
-                                .when(
-                                    this.nav
-                                        .highlight
-                                        .as_ref()
-                                        .is_some_and(|range| range.contains(&(index + 1))),
-                                    |row| {
-                                        row.bg(theme.raised).border_l_2().border_color(theme.accent)
-                                    },
-                                )
-                                .font_family(font)
-                                .text_size(px(12.))
-                                .whitespace_nowrap()
-                                .child(
-                                    div()
-                                        .flex_none()
-                                        .w(px(64.))
-                                        .pr(px(10.))
-                                        .text_right()
-                                        .text_color(theme.dimmed)
-                                        .child((index + 1).to_string()),
-                                )
-                                .child(
-                                    div()
-                                        .flex_none()
-                                        .pr(px(12.))
-                                        .child(text.replace('\t', "    ")),
-                                ),
-                        )
-                    })
-                    .collect()
-            }),
-        )
-        .track_scroll(self.nav.source.clone())
-        .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
-        .flex_1()
-        .min_h_0();
+        let source = if let Some(state) = &self.nav.wrapped {
+            gpui::list(
+                state.clone(),
+                cx.processor(move |this, index, _, _| {
+                    this.source_row(index, font).into_any_element()
+                }),
+            )
+            .flex_1()
+            .min_h_0()
+            .into_any_element()
+        } else {
+            uniform_list(
+                SharedString::from(format!("file-source-{path}")),
+                self.lines.len(),
+                cx.processor(move |this, range: std::ops::Range<usize>, _, _| {
+                    range
+                        .map(|index| this.source_row(index, font))
+                        .collect::<Vec<_>>()
+                }),
+            )
+            .track_scroll(self.nav.source.clone())
+            .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
+            .flex_1()
+            .min_h_0()
+            .into_any_element()
+        };
         view.when(file.truncated, |view| {
             view.child(pane::section(tt("files.viewer.truncated")).text_color(theme.warn))
         })
         .child(source)
+    }
+
+    fn source_row(&self, index: usize, font: &'static str) -> Div {
+        let theme = Theme::current();
+        let wrap = self.nav.wrapped.is_some();
+        let Some(text) = self
+            .content
+            .data()
+            .and_then(|file| line(&file.text, &self.lines, index))
+        else {
+            return div();
+        };
+        row()
+            .items_start()
+            .min_h(px(20.))
+            .line_height(px(20.))
+            .when(!wrap, |view| view.h(px(20.)).whitespace_nowrap())
+            .when(
+                self.nav
+                    .highlight
+                    .as_ref()
+                    .is_some_and(|range| range.contains(&(index + 1))),
+                |row| row.bg(theme.raised).border_l_2().border_color(theme.accent),
+            )
+            .font_family(font)
+            .text_size(px(12.))
+            .child(
+                div()
+                    .flex_none()
+                    .w(px(64.))
+                    .pr(px(10.))
+                    .text_right()
+                    .text_color(theme.dimmed)
+                    .child((index + 1).to_string()),
+            )
+            .child(
+                div()
+                    .when(wrap, |line| line.flex_1().min_w_0())
+                    .when(!wrap, |line| line.flex_none())
+                    .pr(px(12.))
+                    .child(text.replace('\t', self.nav.indent())),
+            )
     }
 }
 

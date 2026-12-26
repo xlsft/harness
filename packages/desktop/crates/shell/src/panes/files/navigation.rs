@@ -3,7 +3,7 @@ use std::{
     path::{Component, Path},
 };
 
-use gpui::{Context, ScrollStrategy, UniformListScrollHandle};
+use gpui::{Context, ListState, ScrollStrategy, UniformListScrollHandle};
 use harness_wire::harness::agent::v1::FileRoot;
 
 use super::Files;
@@ -13,6 +13,8 @@ pub(super) struct Navigation {
     pub pending: Option<(String, Option<RangeInclusive<usize>>)>,
     pub highlight: Option<RangeInclusive<usize>>,
     pub source: UniformListScrollHandle,
+    pub wrapped: Option<ListState>,
+    indent: Option<&'static str>,
     pub show_source: bool,
     pub reveal: Option<String>,
     pub tree: UniformListScrollHandle,
@@ -40,10 +42,36 @@ impl Navigation {
         }
     }
 
+    pub fn toggle_wrap(&mut self, count: usize) {
+        self.wrapped = self
+            .wrapped
+            .is_none()
+            .then(|| ListState::new(0, gpui::ListAlignment::Top, gpui::px(160.)));
+        self.show_lines(count);
+    }
+
+    pub fn indent(&self) -> &'static str {
+        self.indent.unwrap_or("    ")
+    }
+
+    pub fn set_indent(&mut self, indent: &'static str) {
+        self.indent = Some(indent);
+        if let Some(list) = &self.wrapped {
+            list.reset(list.item_count());
+        }
+    }
+
     pub fn show_lines(&self, count: usize) {
+        if let Some(wrapped) = &self.wrapped {
+            wrapped.reset(count);
+        }
         if let Some(range) = &self.highlight
             && *range.start() <= count
         {
+            if let Some(wrapped) = &self.wrapped {
+                wrapped.scroll_to_reveal_item(range.start() - 1);
+                return;
+            }
             self.source
                 .scroll_to_item_strict(range.start() - 1, ScrollStrategy::Center);
         }
@@ -156,6 +184,20 @@ mod tests {
         ] {
             assert!(resolve(invalid, &roots).is_none());
         }
+    }
+
+    #[test]
+    fn wrapped_rows_follow_current_content_and_preserve_the_selected_indent() {
+        let mut nav = Navigation::default();
+        assert_eq!(nav.indent().len(), 4);
+        nav.toggle_wrap(38);
+        nav.set_indent("  ");
+        assert_eq!(nav.wrapped.as_ref().unwrap().item_count(), 38);
+        nav.show_lines(12);
+        assert_eq!(nav.wrapped.as_ref().unwrap().item_count(), 12);
+        nav.toggle_wrap(12);
+        assert!(nav.wrapped.is_none());
+        assert_eq!(nav.indent().len(), 2);
     }
 
     #[test]

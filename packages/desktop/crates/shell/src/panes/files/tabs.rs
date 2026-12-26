@@ -125,7 +125,29 @@ impl Files {
                         }
                         cx.notify();
                     })),
-            );
+            )
+            .separator()
+            .item(
+                menu_item(tt("files.settings.wrap"))
+                    .selected(self.nav.wrapped.is_some())
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.nav.toggle_wrap(this.lines.len());
+                        cx.notify();
+                    })),
+            )
+            .separator()
+            .items(["  ", "    ", "        "].map(|indent| {
+                let mut item = menu_item(indent.len().to_string())
+                    .selected(indent == self.nav.indent())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.nav.set_indent(indent);
+                        cx.notify();
+                    }));
+                if indent.len() == 2 {
+                    item = item.section(tt("files.settings.tabSize"));
+                }
+                item
+            }));
         let header = pane::workspace_header(Some(tt("pane.files.title")))
             .child(
                 row()
