@@ -149,16 +149,18 @@ impl Files {
                 item
             }));
         let header = pane::workspace_header(Some(tt("pane.files.title")))
-            .child(
-                row()
-                    .id("file-tabs")
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .overflow_x_scroll()
-                    .track_scroll(&scroll)
-                    .children(tabs),
-            )
+            .when(!ordered.is_empty(), |header| {
+                header.strip(
+                    row()
+                        .id("file-tabs")
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .overflow_x_scroll()
+                        .track_scroll(&scroll)
+                        .children(tabs),
+                )
+            })
             .child(
                 row()
                     .flex_none()

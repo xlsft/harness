@@ -279,7 +279,7 @@ impl Browser {
             Some(self.tab_item(tab, index, &ordered, cx))
         });
         let header = pane::workspace_header(None)
-            .child(pane::workspace_strip(
+            .strip(pane::workspace_strip(
                 "browser-tabs",
                 &scroll,
                 tabs,

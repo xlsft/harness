@@ -146,9 +146,9 @@ impl Terminal {
         });
         let header = pane::workspace_header(Some(tt("workspace.pane.terminal")));
         let header = if self.remote.is_some() {
-            header.child(gpui::div().flex_1())
+            header
         } else {
-            header.child(pane::workspace_strip(
+            header.strip(pane::workspace_strip(
                 "terminal-tabs",
                 &scroll,
                 tabs,

@@ -16,19 +16,29 @@ struct Move(Pane);
 struct Resize(usize);
 
 impl PaneContext {
-    pub(crate) fn workspace_header(&self, id: Pane, header: Div, cx: &App) -> Stateful<Div> {
+    pub(crate) fn workspace_header(
+        &self,
+        id: Pane,
+        header: pane::WorkspaceHeader,
+        cx: &App,
+    ) -> Stateful<Div> {
         let expanded = self
             .shell
             .upgrade()
             .is_some_and(|shell| shell.read(cx).panes.layout.expanded.contains(&id));
-        workspace_header(self.shell.clone(), id, header, expanded)
+        workspace_header(
+            self.shell.clone(),
+            id,
+            |controls| header.controls(id.title(), controls),
+            expanded,
+        )
     }
 }
 
 fn workspace_header(
     shell: WeakEntity<Shell>,
     id: Pane,
-    header: Div,
+    header: impl FnOnce(Div) -> Div,
     expanded: bool,
 ) -> Stateful<Div> {
     let controls = row()
@@ -57,13 +67,12 @@ fn workspace_header(
                     let _ = shell.update(cx, |this, cx| this.close_pane(id, window, cx));
                 }),
         );
-    header
+    header(controls)
         .id("pane-title")
         .debug_selector(move || format!("pane-title-{}", id.id()))
         .when(!expanded, |header| {
             header.on_drag(Move(id), |_, _, _, cx| cx.new(|_| Empty))
         })
-        .child(controls)
 }
 
 pub(super) fn divider(id: impl Into<ElementId>, horizontal: bool) -> Stateful<Div> {
@@ -242,7 +251,7 @@ impl Shell {
                 view.child(workspace_header(
                     cx.weak_entity(),
                     id,
-                    pane::header(id.title()),
+                    |controls| pane::header(id.title()).child(controls),
                     expanded,
                 ))
             })

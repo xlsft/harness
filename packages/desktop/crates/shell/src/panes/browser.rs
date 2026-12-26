@@ -235,7 +235,7 @@ impl Render for Browser {
             |frame| {
                 frame.child(self.ctx.workspace_header(
                     super::Pane::Browser,
-                    pane::workspace_header(None).child(div().flex_1()),
+                    pane::workspace_header(None),
                     cx,
                 ))
             },

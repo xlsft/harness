@@ -98,9 +98,9 @@ impl SideChats {
         });
         let header = pane::workspace_header(None);
         let header = if self.remote {
-            header.child(div().flex_1())
+            header
         } else {
-            header.child(pane::workspace_strip(
+            header.strip(pane::workspace_strip(
                 "side-tabs",
                 &scroll,
                 tabs,

@@ -7,8 +7,10 @@ use gpui::{
 };
 use harness_locales::tt;
 
+mod header;
 mod suggestion;
 mod tabs;
+pub use header::{WorkspaceHeader, workspace_header};
 pub use suggestion::{Suggestion, suggestion};
 pub use tabs::{TabCommand, TabMenu};
 
@@ -54,22 +56,6 @@ pub fn header(title: impl Into<SharedString>) -> Div {
             .text_color(theme.strong)
             .child(title),
     )
-}
-
-/// Keep the session pane controls and the workspace tabs on the same 44px header.
-pub fn workspace_header(title: Option<&'static str>) -> Div {
-    let theme = Theme::current();
-    bar().pr(px(6.)).when_some(title, |header, title| {
-        header.child(
-            div()
-                .min_w_0()
-                .px(px(12.))
-                .text_size(px(14.))
-                .text_color(theme.strong)
-                .truncate()
-                .child(title),
-        )
-    })
 }
 
 /// Keep the new-tab affordance immediately after the scrolling list, before flexible space.
@@ -493,9 +479,7 @@ mod tests {
         impl Render for Example {
             fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
                 workspace_header(None)
-                    .w(px(600.))
-                    .debug_selector(|| "header".into())
-                    .child(workspace_strip(
+                    .strip(workspace_strip(
                         "tabs",
                         &gpui::ScrollHandle::new(),
                         [workspace_tab(
@@ -509,7 +493,11 @@ mod tests {
                         false,
                         |_, _, _| {},
                     ))
-                    .child(div().size(px(30.)).debug_selector(|| "last-control".into()))
+                    .controls(
+                        "Example",
+                        div().size(px(30.)).debug_selector(|| "last-control".into()),
+                    )
+                    .debug_selector(|| "header".into())
             }
         }
         let (_, cx) = cx.add_window_view(|_, _| Example);
@@ -525,6 +513,15 @@ mod tests {
         assert_eq!(add.size.width, px(36.));
         assert_eq!(add.size.height, px(43.));
         assert_eq!(header.right() - last.right(), px(6.));
+        for (width, height) in [(319., 80.), (320., 44.)] {
+            cx.simulate_resize(gpui::size(px(width), px(600.)));
+            cx.run_until_parked();
+            let header = cx.debug_bounds("header").unwrap();
+            let tab = cx.debug_bounds("first-tab").unwrap();
+            let control = cx.debug_bounds("last-control").unwrap();
+            assert_eq!(header.size.height, px(height));
+            assert_eq!(tab.top() >= control.bottom(), width < 320.);
+        }
     }
 
     #[gpui::test]
