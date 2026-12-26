@@ -7,7 +7,7 @@ use harness_wire::harness::{
         DeleteMcpServerRequest, McpServerEntry, McpServerSource, McpServerState, McpToolInfo,
         SetMcpServerApprovalRequest, SetMcpToolRuleRequest, UpdateMcpServerRequest,
     },
-    mcp::v1::{ApprovalState, Server},
+    mcp::v1::{ApprovalState, RevokeAuthRequest, Server},
 };
 
 use super::Extensions;
@@ -19,6 +19,8 @@ enum Action {
     Revoke,
     Toggle,
     Remove,
+    SignIn,
+    SignOut,
 }
 
 impl Action {
@@ -35,6 +37,8 @@ impl Action {
             }
             Self::Toggle => entry.can_edit,
             Self::Remove => entry.can_remove,
+            Self::SignIn => super::auth::can_sign_in(entry),
+            Self::SignOut => super::auth::can_sign_out(entry),
         }
     }
 
@@ -46,6 +50,9 @@ impl Action {
             Self::Toggle if server.enabled => tt("Turn off"),
             Self::Toggle => tt("Turn on"),
             Self::Remove => tt("Remove"),
+            Self::SignIn if super::auth::connected(server) => tt("Reconnect"),
+            Self::SignIn => tt("Sign in"),
+            Self::SignOut => tt("Sign out"),
         }
     }
 }
@@ -87,6 +94,19 @@ impl Extensions {
         theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
+        if self.login.loading() {
+            return row()
+                .gap(gpui::px(6.))
+                .child(tt("Waiting for sign-in…"))
+                .child(
+                    button("cancel-login", tt("Cancel"), theme).on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.login.clear();
+                            cx.notify();
+                        },
+                    )),
+                );
+        }
         if let Some(confirmation) = &self.removal {
             let id = server.id.clone();
             return column()
@@ -118,6 +138,8 @@ impl Extensions {
             Action::Approve,
             Action::Deny,
             Action::Revoke,
+            Action::SignIn,
+            Action::SignOut,
             Action::Toggle,
             Action::Remove,
         ];
@@ -156,7 +178,7 @@ impl Extensions {
     }
 
     fn change(&mut self, id: &str, action: Action, cx: &mut Context<Self>) {
-        if self.save.loading() || self.selected.as_deref() != Some(id) {
+        if self.login.loading() || self.save.loading() || self.selected.as_deref() != Some(id) {
             return;
         }
         let Some(entry) = self.entry(id).filter(|entry| action.available(entry)) else {
@@ -173,40 +195,63 @@ impl Extensions {
             return;
         }
         let service = self.ctx.service.clone();
-        let folder = self.folder.clone();
-        let server = server.clone();
-        self.save.load_then(
-            cx,
-            |this| &mut this.save,
-            async move {
-                match action {
-                    Action::Remove => {
-                        service
-                            .delete_mcp_server(DeleteMcpServerRequest {
-                                server_id: server.id,
-                            })
-                            .await?;
-                    }
-                    Action::Toggle => {
-                        let result = service.update_mcp_server(toggle(server)).await?;
+        let server_id = id.to_owned();
+        match action {
+            Action::SignIn => self.sign_in(server_id, cx),
+            Action::SignOut => self.mutate(
+                async move { service.revoke_auth(RevokeAuthRequest { server_id }).await },
+                cx,
+            ),
+            Action::Remove => self.mutate(
+                async move {
+                    service
+                        .delete_mcp_server(DeleteMcpServerRequest { server_id })
+                        .await
+                },
+                cx,
+            ),
+            Action::Toggle => {
+                let request = toggle(server.clone());
+                self.mutate(
+                    async move {
+                        let result = service.update_mcp_server(request).await?;
                         if result.conflict.is_some() {
                             return Err(
                                 tt("The server changed. Refresh before trying again.").into()
                             );
                         }
-                    }
-                    Action::Approve | Action::Deny | Action::Revoke => {
-                        service
-                            .set_mcp_server_approval(SetMcpServerApprovalRequest {
-                                server_id: server.id,
-                                folder,
-                                approved: action == Action::Approve,
-                            })
-                            .await?;
-                    }
-                }
-                Ok(())
-            },
+                        Ok(())
+                    },
+                    cx,
+                )
+            }
+            Action::Approve | Action::Deny | Action::Revoke => {
+                let request = SetMcpServerApprovalRequest {
+                    server_id,
+                    folder: self.folder.clone(),
+                    approved: action == Action::Approve,
+                };
+                self.mutate(
+                    async move { service.set_mcp_server_approval(request).await },
+                    cx,
+                )
+            }
+        }
+    }
+
+    pub(super) fn mutate<T: 'static>(
+        &mut self,
+        request: impl Future<Output = Result<T, String>> + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        if self.save.loading() || self.login.loading() {
+            return;
+        }
+        self.login.clear();
+        self.save.load_then(
+            cx,
+            |this| &mut this.save,
+            async move { request.await.map(drop) },
             |this, cx| this.load(cx),
         );
     }
@@ -236,7 +281,7 @@ impl Extensions {
             value,
             theme,
         )
-        .disabled(self.save.loading())
+        .disabled(self.save.loading() || self.login.loading())
         .items(options.into_iter().filter_map(|(rule, label)| {
             let request = rule_request(entry, tool, rule)?;
             let id = server.id.clone();
@@ -250,7 +295,10 @@ impl Extensions {
                     .selected(rule == current)
                     .confirm(format_tt("Confirm changes to {0}?", &[&target]))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.save.loading() || this.selected.as_ref() != Some(&id) {
+                        if this.login.loading()
+                            || this.save.loading()
+                            || this.selected.as_ref() != Some(&id)
+                        {
                             return;
                         }
                         let service = this.ctx.service.clone();

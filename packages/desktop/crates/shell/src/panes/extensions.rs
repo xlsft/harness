@@ -1,5 +1,6 @@
 //! Installed MCP connectors and the current session's command and resource lists.
 
+mod auth;
 mod changes;
 mod connectors;
 
@@ -38,6 +39,7 @@ struct Extensions {
     removal: Option<Confirmation>,
     inspection: Resource<InspectMcpServerResponse>,
     save: Resource<()>,
+    login: Resource<()>,
 }
 
 pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
@@ -52,6 +54,7 @@ pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
             removal: None,
             inspection: Resource::default(),
             save: Resource::default(),
+            login: Resource::default(),
         };
         view.load(cx);
         view
@@ -91,6 +94,7 @@ impl Extensions {
             return;
         }
         self.revision = self.ctx.mcp_revision();
+        self.login.clear();
         self.save.clear();
         self.inspection.clear();
         self.selected = None;
@@ -234,9 +238,12 @@ impl Render for Extensions {
                             .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
                     ),
             )
-            .when_some(self.save.error(), |view, message| {
-                view.child(div().text_color(theme.bad).p_2().child(message.to_owned()))
-            })
+            .when_some(
+                self.save.error().or_else(|| self.login.error()),
+                |view, message| {
+                    view.child(div().text_color(theme.bad).p_2().child(message.to_owned()))
+                },
+            )
             .child(self.listing(theme, cx))
     }
 }

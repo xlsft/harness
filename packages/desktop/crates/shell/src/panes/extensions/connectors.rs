@@ -44,6 +44,7 @@ impl Extensions {
         self.selected = Some(id.to_owned());
         self.removal = None;
         self.inspection.clear();
+        self.login.clear();
         self.save.clear();
         cx.notify();
         // Inspection may start a local process. Listing connectors never inspects them.
@@ -137,6 +138,7 @@ impl Extensions {
                         this.selected = None;
                         this.removal = None;
                         this.inspection.clear();
+                        this.login.clear();
                         this.save.clear();
                         cx.notify();
                     } else {
