@@ -185,6 +185,8 @@ impl Shell {
         let frame = column()
             .flex_1()
             .min_h_0()
+            .min_w_0()
+            .h_full()
             .child(self.header(window, cx).h(px(HEADER_HEIGHT)).flex_none());
         if visible && narrow(window) {
             return frame.child(self.sidebar(window, cx).w_full().flex_1().min_h_0());
@@ -240,7 +242,7 @@ impl Shell {
             body.child(self.composer(active.as_deref(), window, cx).flex_none())
         });
         drop(active);
-        frame.child(
+        let frame = frame.child(
             row()
                 .flex_1()
                 .min_h_0()
@@ -271,8 +273,9 @@ impl Shell {
                             ),
                     )
                 })
-                .child(self.pane_workspace(content.child(body), window, cx)),
-        )
+                .child(content.child(body)),
+        );
+        self.pane_workspace(frame, window, cx)
     }
 
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {

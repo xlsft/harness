@@ -9,12 +9,13 @@ use replay::{Replay, click};
 #[gpui::test]
 fn opening_and_closing_session_tabs_restores_transcript_width(cx: &mut TestAppContext) {
     let (app, cx) = Replay::start(cx);
-    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.simulate_resize(size(px(1800.), px(900.)));
     app.open(cx);
     app.finish(cx);
     let initial = cx.debug_bounds("session-content").unwrap();
     click(cx, "tool-Tasks");
     assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(600.));
+    assert_eq!(cx.debug_bounds("pane-host").unwrap().top(), px(0.));
     assert_eq!(cx.debug_bounds("pane-resize").unwrap().size.width, px(6.));
     click(cx, "tool-Files");
     assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(640.));
@@ -41,7 +42,7 @@ fn dragging_both_dividers_changes_preferred_widths(cx: &mut TestAppContext) {
         cx.run_until_parked();
     }
     let (app, cx) = Replay::start(cx);
-    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.simulate_resize(size(px(1800.), px(900.)));
     app.open(cx);
     app.finish(cx);
     drag(cx, "sidebar-resize", 40.);
@@ -57,7 +58,7 @@ fn dragging_both_dividers_changes_preferred_widths(cx: &mut TestAppContext) {
 #[gpui::test]
 fn restoring_a_session_reopens_its_tabs_after_the_draft_view(cx: &mut TestAppContext) {
     let (app, cx) = Replay::start(cx);
-    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.simulate_resize(size(px(1800.), px(900.)));
     app.open(cx);
     app.finish(cx);
     click(cx, "tool-Tasks");
@@ -75,8 +76,8 @@ fn restoring_a_session_reopens_its_tabs_after_the_draft_view(cx: &mut TestAppCon
     assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(600.));
     cx.simulate_resize(size(px(640.), px(900.)));
     cx.run_until_parked();
-    assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(400.));
-    cx.simulate_resize(size(px(1440.), px(900.)));
+    assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(640.));
+    cx.simulate_resize(size(px(1800.), px(900.)));
     cx.run_until_parked();
     assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(600.));
 }

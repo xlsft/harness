@@ -20,7 +20,7 @@ fn drag(cx: &mut VisualTestContext, selector: &'static str, target: Point<Pixels
 #[gpui::test]
 fn reordering_resizing_and_stacking_preserve_mounted_tabs(cx: &mut TestAppContext) {
     let (app, cx) = Replay::start(cx);
-    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.simulate_resize(size(px(1800.), px(900.)));
     app.open(cx);
     app.finish(cx);
     click(cx, "tool-Tasks");
