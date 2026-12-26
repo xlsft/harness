@@ -8,3 +8,6 @@ publish = false
 gpui.workspace = true
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 harness-locales = { path = "../locales" }
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }

@@ -77,7 +77,7 @@ impl Transcript {
                 .py(px(9.)),
             Author::Assistant => view.w_full(),
         });
-        let mut previews = crate::preview::Previews::default();
+        let mut previews = harness_ui::Previews::default();
         for (part_index, part) in parts.iter().enumerate() {
             body = match part.block.as_ref() {
                 Some(Block::Text(text)) if text.object.is_some() => body.child(tt("Attachment")),
@@ -90,9 +90,14 @@ impl Transcript {
                 Some(Block::Thinking(thought)) if !thought.thinking.is_empty() => {
                     body.child(self.thought(index, part_index, &thought.thinking, false, theme, cx))
                 }
-                Some(Block::Image(image)) => {
-                    body.child(previews.render(index, image, theme, window, cx))
-                }
+                Some(Block::Image(image)) => body.child(previews.render(
+                    index,
+                    &image.media_type,
+                    &image.data,
+                    theme,
+                    window,
+                    cx,
+                )),
                 Some(Block::Document(document)) if !document.title.is_empty() => {
                     body.child(document.title.clone())
                 }

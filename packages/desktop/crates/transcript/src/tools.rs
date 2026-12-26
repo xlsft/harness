@@ -154,14 +154,16 @@ impl Transcript {
             );
         }
         if open && has_images {
-            let mut previews = crate::preview::Previews::default();
+            let mut previews = harness_ui::Previews::default();
             view = view.child(
                 column()
                     .gap(px(6.))
                     .p(px(8.))
                     .border_t_1()
                     .border_color(theme.line)
-                    .children(images.map(|image| previews.render(index, image, theme, window, cx))),
+                    .children(images.map(|image| {
+                        previews.render(index, &image.media_type, &image.data, theme, window, cx)
+                    })),
             );
         }
         view

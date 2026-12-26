@@ -20,7 +20,7 @@ pub use fonts::{MONO, SANS, mono};
 pub use icons::{Icons, icon, spinner, wordmark};
 pub use keycap::{keycap, primary_shortcut};
 pub use menu::{Menu, MenuAnchor, MenuItem, menu, menu_item};
-pub use preview::{PREVIEW_BYTES, decode_frame, decode_preview};
+pub use preview::{PREVIEW_BYTES, Previews, decode_frame, decode_preview};
 pub use rows::{RowFocus, folder_action, group_action, list_action, list_row};
 pub use theme::Theme;
 pub use tooltip::tooltip;
