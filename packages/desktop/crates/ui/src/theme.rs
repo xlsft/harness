@@ -36,32 +36,34 @@ impl Theme {
         }
     }
 
-    /// Return the xlsft dark palette.
+    /// Return the macOS dark palette with small-label contrast corrections.
     pub fn dark() -> Self {
         Self {
-            ground: rgb(0x000000),
-            surface: rgb(0x0a0a0a),
-            hover: rgb(0x131313),
-            raised: rgb(0x1c1c1c),
-            line: rgb(0x2b2b2b),
-            line_strong: rgb(0x454545),
-            divider: rgb(0x5c5c5c),
-            text: rgb(0xd4d4d4),
-            muted: rgb(0x8f8f8f),
-            dimmed: rgb(0x737373),
+            ground: rgb(0x1e1e1e),
+            surface: rgb(0x282828),
+            hover: rgb(0x323232),
+            raised: rgb(0x3c3c3c),
+            line: rgb(0x333333),
+            line_strong: rgb(0x484848),
+            divider: rgb(0x2c2c2c),
+            text: rgb(0xe5e5e5),
+            // Selected rows use the raised surface.
+            muted: rgb(0xa6a6ab),
+            dimmed: rgb(0x7c7c80),
             strong: rgb(0xffffff),
-            disabled: rgb(0x5c5c5c),
-            accent: rgb(0x2b7fff),
-            accent_hover: rgb(0x8ec5ff),
-            // White labels lose contrast on the bright blue hover surface.
+            disabled: rgb(0x58585c),
+            // Accent and error text need 4.5:1 on the panel surface.
+            accent: rgb(0x1690ff),
+            accent_hover: rgb(0x409cff),
+            // White labels lose contrast on the blue hover surface.
             on_accent: rgb(0x000000),
-            ok: rgb(0x00bc7d),
-            bad: rgb(0xff2056),
-            warn: rgb(0xfe9a00),
-            orange: rgb(0xfe6e00),
-            cyan: rgb(0x00b8db),
-            pink: rgb(0xf6339a),
-            violet: rgb(0x8e51ff),
+            ok: rgb(0x30d158),
+            bad: rgb(0xff4e43),
+            warn: rgb(0xffd60a),
+            orange: rgb(0xff9f0a),
+            cyan: rgb(0x64d2ff),
+            pink: rgb(0xff375f),
+            violet: rgb(0xbf5af2),
         }
     }
 

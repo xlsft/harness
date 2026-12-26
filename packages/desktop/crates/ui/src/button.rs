@@ -1,35 +1,104 @@
-use crate::{Theme, row};
-use gpui::{App, ClickEvent, ElementId, SharedString, Window, prelude::*, px};
+use crate::{Theme, icon, row, tooltip};
+use gpui::{
+    App, ClickEvent, ElementId, Rgba, SharedString, Window, prelude::*, px, transparent_black,
+};
 
 type Handler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// A labeled control with pointer, focus and keyboard states.
+#[derive(Clone, Copy)]
+enum Content {
+    Label,
+    Icon(&'static str),
+}
+
+#[derive(Clone, Copy)]
+enum Variant {
+    Outline,
+    Ghost,
+    Primary,
+    Inverted,
+}
+
+/// A labeled or icon-only action with shared pointer, focus and keyboard behavior.
 #[derive(IntoElement)]
 pub struct Button {
     id: ElementId,
     label: SharedString,
+    content: Content,
+    variant: Variant,
     theme: Theme,
-    primary: bool,
+    size: f32,
+    hit_size: f32,
+    color: Option<Rgba>,
+    selected: bool,
     disabled: bool,
     handler: Option<Handler>,
 }
 
-/// Create an outlined button with a stable element ID and a localized label.
+/// Create an outlined action with a stable ID and localized label.
 pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, theme: Theme) -> Button {
     Button {
         id: id.into(),
         label: label.into(),
+        content: Content::Label,
+        variant: Variant::Outline,
         theme,
-        primary: false,
+        size: 12.,
+        hit_size: 30.,
+        color: None,
+        selected: false,
         disabled: false,
         handler: None,
     }
 }
 
+/// Create a toolbar action with a localized tooltip and a 15px icon in a 28px target.
+pub fn icon_button(
+    id: impl Into<ElementId>,
+    name: &'static str,
+    label: impl Into<SharedString>,
+    theme: Theme,
+) -> Button {
+    Button {
+        content: Content::Icon(name),
+        variant: Variant::Ghost,
+        size: 15.,
+        hit_size: 28.,
+        ..button(id, label, theme)
+    }
+}
+
 impl Button {
+    /// Set the font or glyph size in pixels.
+    pub fn size(mut self, size: f32) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Set the control height and, for an icon, the width in pixels.
+    pub fn hit_size(mut self, size: f32) -> Self {
+        self.hit_size = size;
+        self
+    }
+
+    /// Override the default label or icon tint.
+    pub fn color(mut self, color: Rgba) -> Self {
+        self.color = Some(color);
+        self
+    }
+
+    /// Keep the current selection visible when the pointer leaves.
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
     /// Emphasize the main action in a group.
     pub fn primary(mut self) -> Self {
-        self.primary = true;
+        self.variant = match self.content {
+            Content::Label => Variant::Primary,
+            Content::Icon(_) => Variant::Inverted,
+        };
         self
     }
 
@@ -47,46 +116,110 @@ impl Button {
         self.handler = Some(Box::new(handler));
         self
     }
+
+    fn take_handler(&mut self) -> Option<Handler> {
+        self.handler.take().filter(|_| !self.disabled)
+    }
+
+    fn colors(&self, enabled: bool) -> (Rgba, Rgba) {
+        let theme = self.theme;
+        let clear = transparent_black().into();
+        match (self.variant, enabled) {
+            (Variant::Inverted, false) => (theme.disabled, theme.ground),
+            (_, false) => (clear, theme.disabled),
+            (Variant::Inverted, true) => (theme.strong, theme.ground),
+            (Variant::Primary, true) => (theme.accent, theme.on_accent),
+            (_, true) if self.selected => (theme.raised, theme.strong),
+            (Variant::Ghost, true) => (clear, theme.muted),
+            (Variant::Outline, true) => (clear, theme.strong),
+        }
+    }
 }
 
 impl RenderOnce for Button {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+    fn render(mut self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let theme = self.theme;
+        let handler = self.take_handler();
+        let (fill, tint) = self.colors(handler.is_some());
+        let tint = self.color.unwrap_or(tint);
         let control = row()
             .id(self.id)
             .flex_none()
             .justify_center()
-            .border_1()
-            .border_color(theme.line)
-            .text_size(px(12.))
-            .h(px(30.))
-            .px_3()
-            .whitespace_nowrap()
-            .child(self.label);
-        let Some(handler) = self.handler.filter(|_| !self.disabled) else {
-            return control.text_color(theme.disabled);
+            .h(px(self.hit_size))
+            .bg(fill)
+            .border_1();
+        let control = match self.content {
+            Content::Label => control
+                .border_color(theme.line)
+                .text_size(px(self.size))
+                .text_color(tint)
+                .px_3()
+                .whitespace_nowrap()
+                .child(self.label),
+            Content::Icon(name) => control
+                .border_color(transparent_black())
+                .w(px(self.hit_size))
+                .rounded(px(6.))
+                .tooltip(tooltip(self.label))
+                .child(icon(name, self.size, tint)),
+        };
+        let Some(handler) = handler else {
+            return control;
         };
 
-        control
-            .cursor_pointer()
-            .tab_index(0)
-            .map(|control| {
-                if self.primary {
-                    control
-                        .bg(theme.accent)
-                        .border_color(theme.accent)
-                        .text_color(theme.on_accent)
-                        .hover(|s| s.bg(theme.accent_hover))
-                        .active(|s| s.bg(theme.strong).text_color(theme.ground))
-                        .focus(|s| s.border_color(theme.strong))
-                } else {
-                    control
-                        .text_color(theme.strong)
-                        .hover(|s| s.bg(theme.hover))
-                        .active(|s| s.bg(theme.raised))
-                        .focus(|s| s.border_color(theme.accent))
-                }
-            })
-            .on_click(handler)
+        let control = control.cursor_pointer().tab_index(0).on_click(handler);
+        match self.variant {
+            Variant::Primary => control
+                .border_color(theme.accent)
+                .hover(|s| s.bg(theme.accent_hover))
+                .active(|s| s.bg(theme.strong).text_color(theme.ground))
+                .focus(|s| s.border_color(theme.strong)),
+            Variant::Inverted => control
+                .hover(|s| s.bg(theme.text))
+                .active(|s| s.bg(theme.muted))
+                .focus(|s| s.border_color(theme.accent)),
+            Variant::Outline | Variant::Ghost => control
+                .hover(|s| s.bg(theme.hover))
+                .active(|s| s.bg(theme.raised))
+                .focus(|s| s.border_color(theme.accent)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disabled_controls_never_register_handlers() {
+        let theme = Theme::dark();
+        for mut control in [
+            button("text", "Copy", theme),
+            icon_button("icon", "copy", "Copy", theme),
+        ] {
+            assert!(control.take_handler().is_none());
+            let mut control = control.on_click(|_, _, _| {});
+            assert!(control.take_handler().is_some());
+            let mut control = control.disabled(true).on_click(|_, _, _| {});
+            assert!(control.take_handler().is_none());
+            assert_eq!(control.colors(false).1, theme.disabled);
+        }
+    }
+
+    #[test]
+    fn primary_and_selected_controls_keep_their_own_tints() {
+        let theme = Theme::light();
+        let label = button("label", "Send", theme);
+        let icon = icon_button("icon", "up", "Send", theme);
+        assert_eq!(
+            label.primary().colors(true),
+            (theme.accent, theme.on_accent)
+        );
+        let icon = icon.selected(true);
+        assert_eq!(icon.colors(true), (theme.raised, theme.strong));
+        let icon = icon.primary();
+        assert_eq!(icon.colors(true), (theme.strong, theme.ground));
+        assert_eq!(icon.colors(false), (theme.disabled, theme.ground));
     }
 }
