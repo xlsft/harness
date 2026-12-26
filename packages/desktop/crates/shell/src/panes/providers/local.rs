@@ -15,12 +15,7 @@ fn details(model: &agent::LocalModel) -> String {
             (model.size_bytes as f64 / 1e6).round().max(1.)
         ));
     }
-    if model.context_window >= 1000 {
-        parts.push(format_tt(
-            "providers.model.contextThousands",
-            &[&((model.context_window as f64 / 1e3).round())],
-        ));
-    }
+    parts.extend(context_size(model.context_window));
     if model.tools == Some(false) {
         parts.push(tt("providers.model.noToolSupport").into());
     }

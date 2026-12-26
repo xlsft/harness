@@ -40,6 +40,15 @@ impl Tab {
     }
 }
 
+fn context_size(window: i64) -> Option<String> {
+    (window >= 1000).then(|| {
+        format_tt(
+            "providers.model.contextThousands",
+            &[&((window as f64 / 1e3).round())],
+        )
+    })
+}
+
 enum Catalog {
     Api(llm::ListProvidersResponse),
     Local(agent::ListLocalProvidersResponse),

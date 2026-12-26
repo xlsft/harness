@@ -24,6 +24,19 @@ impl Plan<'_> {
             Self::Other(plan) => &plan.name,
         }
     }
+    fn usage(&self) -> Option<&'static str> {
+        match self.id() {
+            CHATGPT => Some("https://chatgpt.com/settings/usage"),
+            "kimi-code" => Some("https://www.kimi.com/code/console"),
+            "kimi-code-global" => Some("https://www.kimi.ai/code/console"),
+            "zai-coding" => Some("https://z.ai/manage-apikey/coding-plan/personal/usage"),
+            "huggingface" => Some("https://huggingface.co/settings/billing"),
+            "minimax-plan" => Some("https://platform.minimax.io/user-center/payment/token-plan"),
+            "ollama-cloud" => Some("https://ollama.com/settings"),
+            _ => None,
+        }
+    }
+
     fn connected(&self) -> bool {
         match self {
             Self::Chat(plan) => plan.connected,
@@ -281,23 +294,49 @@ impl Providers {
         body = body.child(Self::header(
             "box",
             &name,
-            tt("extensions.scope.device"),
+            if plan.connected() {
+                tt("providers.subscription.device")
+            } else {
+                tt("extensions.scope.device")
+            },
             theme,
         ));
         if plan.connected() {
             let prefix = format!("local:{}/", plan.id());
             body = body.child(pane::section(tt("models.catalog.title"), theme));
+            let mut empty = true;
             if let Some(profile) = self.ctx.profile(cx) {
-                for model in profile.models.iter().filter(|m| m.id.starts_with(&prefix)) {
-                    let name = if model.display_name.is_empty() {
-                        model.id.trim_start_matches(&prefix)
-                    } else {
-                        &model.display_name
-                    };
-                    body = body.child(self.model(name, model.id.clone(), theme));
+                for model in profile
+                    .models
+                    .iter()
+                    .filter(|model| model.id.starts_with(&prefix))
+                {
+                    let name = [model.display_name.as_str(), model.display_id.as_str()]
+                        .into_iter()
+                        .find(|value| !value.is_empty())
+                        .unwrap_or_else(|| model.id.trim_start_matches(&prefix));
+                    body = body.child(self.model(
+                        name,
+                        context_size(model.context_window).unwrap_or_default(),
+                        theme,
+                    ));
+                    empty = false;
                 }
             }
-            return body.child(self.remove(name, Change::Disconnect, theme, cx));
+            if empty {
+                body = body.child(format_tt("providers.models.count", &[&0]));
+            }
+            let mut controls =
+                row()
+                    .justify_between()
+                    .child(self.remove(name, Change::Disconnect, theme, cx));
+            if let Some(url) = plan.usage() {
+                controls = controls.child(
+                    button("usage", tt("providers.subscription.usage"), theme)
+                        .on_click(move |_, _, cx| cx.open_url(url)),
+                );
+            }
+            return body.child(controls);
         }
         if plan.disabled() {
             return body.child(tt("providers.subscription.disabled"));
@@ -352,6 +391,21 @@ impl Providers {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn usage_links_come_from_the_catalog_mapping_only() {
+        let mut plan = SubscriptionProvider {
+            id: "huggingface".into(),
+            key_url: "https://example.org".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            Plan::Other(&plan).usage(),
+            Some("https://huggingface.co/settings/billing")
+        );
+        plan.id = "unknown".into();
+        assert!(Plan::Other(&plan).usage().is_none());
+    }
+
     #[test]
     fn authorization_requires_the_selected_provider_and_its_exact_endpoint() {
         let chat = "https://auth.openai.com/api/accounts/authorize?state=a";
