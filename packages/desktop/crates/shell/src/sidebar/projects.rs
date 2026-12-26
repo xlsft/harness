@@ -1,5 +1,8 @@
 //! Device-local folder bindings for the active issue workspace.
 
+mod editor;
+mod save;
+
 use std::{collections::HashMap, path::Path};
 
 use gpui::Context;
@@ -18,6 +21,7 @@ use crate::{Shell, panes::resource::Resource};
 #[derive(Default)]
 pub(crate) struct Projects {
     active: String,
+    editor: Option<editor::Editor>,
     catalog: Resource<Catalog>,
     binding: Resource<SetFolderProjectResponse>,
 }
@@ -98,7 +102,19 @@ impl Catalog {
     }
 }
 
+pub(super) fn editor_title(existing: bool) -> &'static str {
+    if existing {
+        tt("issues.project.manageFolders")
+    } else {
+        tt("issues.project.create")
+    }
+}
+
 impl Projects {
+    pub(super) fn editing(&self) -> bool {
+        self.editor.is_some()
+    }
+
     pub(super) fn catalog(&self) -> Option<&Catalog> {
         self.catalog.data()
     }

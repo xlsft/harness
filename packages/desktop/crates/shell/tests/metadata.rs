@@ -251,3 +251,103 @@ fn reconnect_replaces_the_pending_project_catalog(cx: &mut TestAppContext) {
     click(cx, "group-actions-\0project:project");
     assert!(cx.debug_bounds("group-create").is_some());
 }
+
+fn accept_folders(app: &Replay, cx: &mut VisualTestContext) {
+    let Ok(Command::Query(Query::ListFolderProjects(call))) = app.commands.try_recv() else {
+        panic!("expected link conflict check");
+    };
+    call.reply.try_send(Ok(Default::default())).unwrap();
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn retry_project_creation_does_not_recreate_the_project_or_board(cx: &mut TestAppContext) {
+    use harness_wire::harness::library::v1::{BoardScope, CreateProjectResponse, ProjectScope};
+    let (app, cx) = sidebar(cx);
+    app.catalog(
+        vec![SessionInfo {
+            id: "local".into(),
+            cwd: "/work/spec".into(),
+            ..Default::default()
+        }],
+        cx,
+    );
+    select_projects(cx);
+    load_projects(&app, &[], cx);
+    click(cx, "group-actions-spec");
+    load_projects(&app, &[], cx);
+    click(cx, "group-project");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    accept_folders(&app, cx);
+    let Ok(Command::Query(Query::ListProjects(call))) = app.commands.try_recv() else {
+        panic!("expected ticker reservation");
+    };
+    call.reply.try_send(Ok(Default::default())).unwrap();
+    cx.run_until_parked();
+    let Ok(Command::Query(Query::CreateProject(call))) = app.commands.try_recv() else {
+        panic!("expected project");
+    };
+    assert_eq!(call.request.scope(), ProjectScope::Personal);
+    let metadata = call.request.metadata.unwrap();
+    assert_eq!(metadata.name, "spec");
+    assert_eq!(metadata.ticker, "SPEC");
+    call.reply
+        .try_send(Ok(CreateProjectResponse {
+            project: Some(Project {
+                id: "project".into(),
+                ..Default::default()
+            }),
+        }))
+        .unwrap();
+    cx.run_until_parked();
+    for failure in [true, false] {
+        let Ok(Command::Query(Query::CreateBoard(call))) = app.commands.try_recv() else {
+            panic!("expected board");
+        };
+        assert_eq!(call.request.project_id, "project");
+        assert_eq!(call.request.scope(), BoardScope::Personal);
+        call.reply
+            .try_send(if failure {
+                Err("offline".into())
+            } else {
+                Ok(Default::default())
+            })
+            .unwrap();
+        cx.run_until_parked();
+        if failure {
+            click(cx, "save-project");
+            accept_folders(&app, cx);
+        }
+    }
+    for failure in [true, false] {
+        let Ok(Command::Query(Query::SetFolderProject(call))) = app.commands.try_recv() else {
+            panic!("expected binding");
+        };
+        assert_eq!(call.request.folder, "/work/spec");
+        assert_eq!(call.request.project_id, "project");
+        call.reply
+            .try_send(if failure {
+                Err("offline".into())
+            } else {
+                Ok(Default::default())
+            })
+            .unwrap();
+        cx.run_until_parked();
+        if failure {
+            click(cx, "save-project");
+            accept_folders(&app, cx);
+        }
+    }
+    load_projects(&app, &["/work/spec"], cx);
+    click(cx, "group-actions-\0project:project");
+    click(cx, "group-project");
+    click(cx, "save-project");
+    let Ok(Command::Query(Query::ListFolderProjects(read))) = app.commands.try_recv() else {
+        panic!("expected device read");
+    };
+    app.reconnect(cx);
+    assert!(read.reply.is_closed());
+    load_projects(&app, &[], cx);
+    assert!(app.commands.is_empty());
+}

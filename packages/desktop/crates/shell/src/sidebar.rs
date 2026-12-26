@@ -56,6 +56,9 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        if self.sidebar.projects.editing() {
+            return true;
+        }
         let key = &event.keystroke;
         if key.modifiers.secondary() && key.modifiers.number_of_modifiers() == 1 && key.key == "n" {
             self.new_session(window, cx);
@@ -83,6 +86,7 @@ impl Shell {
             .child(self.shortcuts(theme, cx))
             .child(self.history(theme, cx))
             .child(self.account(theme, cx))
+            .children(self.project_dialog(theme, cx))
     }
 
     fn shortcuts(&self, theme: Theme, cx: &mut Context<Self>) -> Div {

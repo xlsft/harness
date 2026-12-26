@@ -134,7 +134,24 @@ impl Shell {
                 }
                 cx.notify();
             }));
-        let actions = folder_actions(actions.item(pin), path, self.active_host.is_none());
+        let mut actions = actions.item(pin);
+        if self.can_edit_projects() && !path.is_empty() {
+            let id = match section {
+                Section::Project(entry) => Some(entry.project.id.clone()),
+                _ => None,
+            };
+            let label = super::projects::editor_title(id.is_some());
+            let seed = path.to_owned();
+            actions = actions.item(
+                menu_item(label)
+                    .debug_id("group-project")
+                    .icon("folder")
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.edit_project(id.as_deref(), &seed, window, cx);
+                    })),
+            );
+        }
+        let actions = folder_actions(actions, path, self.active_host.is_none());
         let actions = if matches!(section, Section::Project(_)) {
             actions
         } else {

@@ -74,6 +74,18 @@ impl Shell {
             .py(px(11.))
             .gap(px(14.))
             .child(header)
+            .when(self.can_edit_projects(), |view| {
+                view.child(
+                    interactive(item("create-project", theme), theme)
+                        .debug_selector(|| "create-project".into())
+                        .gap(px(6.))
+                        .child(icon("folder", 13., theme.muted))
+                        .child(tt("issues.project.create"))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.edit_project(None, "", window, cx);
+                        })),
+                )
+            })
             .when(groups.is_empty(), |view| {
                 view.child(
                     div()
