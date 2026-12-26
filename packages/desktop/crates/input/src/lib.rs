@@ -14,7 +14,7 @@ use gpui::{
     Render, ScrollHandle, SharedString, StyledText, TextLayout, UnderlineStyle, Window, canvas,
     div, fill, point, prelude::*, px, size,
 };
-use harness_ui::{MONO, Theme, closest_index, selection_style};
+use harness_ui::{SANS, Theme, closest_index, mono, selection_style};
 
 pub use confirmation::Confirmation;
 pub use keys::{Direction, Edit, Key, init};
@@ -322,7 +322,7 @@ impl Render for TextInput {
         let entity = cx.entity();
         let focused = self.focus.is_focused(window);
         let reveal = std::mem::take(&mut self.reveal);
-        let height = px(20.);
+        let height = px(if self.embedded { 20. } else { 16. });
         div()
             .w_full()
             .min_w_0()
@@ -333,20 +333,34 @@ impl Render for TextInput {
                 keys::CONTEXT
             })
             .cursor_text()
-            .text_size(px(13.))
+            .text_size(px(if self.embedded { 13. } else { 12. }))
             .line_height(height)
             .text_color(if self.value().is_empty() {
                 theme.muted
             } else {
-                theme.text
+                theme.strong
             })
             .when(!self.embedded, |field| {
                 field
-                    .font_family(MONO)
-                    .bg(theme.surface)
-                    .border_1()
-                    .border_color(if focused { theme.accent } else { theme.line })
-                    .p_2()
+                    .font_family(if self.multiline { mono(cx) } else { SANS })
+                    .when_else(
+                        self.menu_search,
+                        |field| field.border_b_1().px(px(10.)).py(px(6.)),
+                        |field| {
+                            field
+                                .border_1()
+                                .px_2()
+                                .py(px(if self.multiline { 6. } else { 5. }))
+                        },
+                    )
+                    .when(self.multiline, |field| field.bg(theme.surface))
+                    .border_color(if focused {
+                        theme.accent
+                    } else if self.multiline {
+                        theme.line_strong
+                    } else {
+                        theme.line
+                    })
             })
             .when(self.embedded, |field| field.py(px(3.)))
             .on_action(cx.listener(Self::edit))
@@ -376,7 +390,13 @@ impl Render for TextInput {
                     .when(!self.multiline || self.value().is_empty(), |field| {
                         field.whitespace_nowrap()
                     })
-                    .child(text)
+                    .when(!self.multiline, |field| field.flex())
+                    .child(if self.multiline {
+                        text.into_any_element()
+                    } else {
+                        // The nonshrinking run includes the caret in horizontal scroll bounds.
+                        div().flex_none().pr(px(1.)).child(text).into_any_element()
+                    })
                     .child(
                         canvas(
                             |_, _, _| (),
@@ -408,7 +428,13 @@ impl Render for TextInput {
                                         input.scroll_to(caret, window);
                                     }
                                     if focused && input.buffer.selection().is_empty() {
-                                        window.paint_quad(fill(caret, theme.text));
+                                        let ink = px(16.);
+                                        let origin =
+                                            point(origin.x, origin.y + (height - ink) / 2.);
+                                        window.paint_quad(fill(
+                                            Bounds::new(origin, size(px(1.), ink)),
+                                            theme.strong,
+                                        ));
                                     }
                                 }
                             },
@@ -424,6 +450,35 @@ impl Render for TextInput {
 mod tests {
     use super::*;
     use gpui::{ClipboardItem, EntityInputHandler, TestAppContext, VisualContext};
+
+    #[gpui::test]
+    fn single_line_uses_the_compact_sans_metrics_and_scrolls_to_the_caret(cx: &mut TestAppContext) {
+        let (input, cx) = cx.add_window_view(|window, cx| TextInput::single_line("", window, cx));
+        cx.simulate_resize(size(px(120.), px(80.)));
+        input.update_in(cx, |field, window, cx| {
+            field.set_value("abcdefghijklmnop".repeat(4), window, cx)
+        });
+        cx.run_until_parked();
+        input.update_in(cx, |_, _, cx| cx.notify());
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let field = input.read(cx);
+            let bounds = field.scroll.bounds();
+            assert_eq!(bounds.top(), px(6.));
+            assert_eq!(bounds.size.height, px(16.));
+            let caret = field
+                .layout
+                .as_ref()
+                .unwrap()
+                .position_for_index(field.cursor())
+                .unwrap();
+            assert!(field.scroll.offset().x < px(0.));
+            assert!(
+                caret.x >= bounds.left() && caret.x <= bounds.right(),
+                "caret {caret:?}, bounds {bounds:?}"
+            );
+        });
+    }
 
     #[gpui::test]
     fn composition_preserves_selection_contrast_and_marked_underline(cx: &mut TestAppContext) {
