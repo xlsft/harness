@@ -384,14 +384,18 @@ impl Shell {
             Update::Profile(profile) => self.profile = Some(Arc::from(profile)),
             Update::Folders(folders) => self.folder.recent = folders,
             Update::Catalog(sessions) => {
+                let removed = sessions.len() < self.sessions.len();
                 self.sessions = sessions;
                 if self
                     .selected
-                    .as_deref()
-                    .and_then(|id| self.sessions.get(id))
-                    .is_some_and(|info| info.archived)
+                    .as_ref()
+                    .is_some_and(|id| self.sessions.get(id).is_none_or(|info| info.archived))
                 {
                     self.select(None, window, cx);
+                }
+                if removed {
+                    self.drafts.retain_sessions(&self.sessions);
+                    self.linked.retain(|id| self.sessions.get(id).is_some());
                 }
             }
             Update::Connected(sessions) => {

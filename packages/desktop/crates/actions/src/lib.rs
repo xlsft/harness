@@ -35,6 +35,8 @@ pub enum Command {
     Send(SendUserMessageRequest),
     /// Apply the specified metadata fields. Archiving also archives listed descendants.
     UpdateSession(UpdateSessionRequest),
+    /// Permanently remove one session after detaching its immediate children.
+    DeleteSession(harness_wire::harness::agent::v1::DeleteSessionRequest),
     SetModel(SetModelRequest),
     SetEffort(SetEffortRequest),
     SetPermissionMode(SetPermissionModeRequest),

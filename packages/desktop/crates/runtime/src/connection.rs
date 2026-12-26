@@ -143,6 +143,7 @@ impl Connection {
                 }
                 Command::Create(request) => self.open(None, *request, updates, &redraw).await,
                 Command::UpdateSession(request) => self.update_session(request, updates).await,
+                Command::DeleteSession(request) => self.delete_session(request, updates).await,
                 command => self.apply(command).await,
             };
             let update = response.unwrap_or_else(|error| Update::Error(describe(error).into()));

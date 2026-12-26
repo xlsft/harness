@@ -865,6 +865,8 @@
   "session.history.archiveWarning": "Активные сессии будут остановлены.",
   "session.history.collapseChildren": "Скрыть дочерние сессии",
   "session.history.continueHere": "Продолжить здесь…",
+  "session.history.deleteConfirm": "Удалить навсегда?",
+  "session.history.deleteWarning": "Дочерние сессии останутся в истории как самостоятельные сессии.",
   "session.history.detach": "Переместить на верхний уровень",
   "session.history.device.controllable": "Работает на {0} · в сети, доступно удалённое управление",
   "session.history.device.host": "Работает на {0}",

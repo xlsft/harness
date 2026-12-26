@@ -865,6 +865,8 @@
   "session.history.archiveWarning": "正在运行的会话将停止。",
   "session.history.collapseChildren": "隐藏子会话",
   "session.history.continueHere": "在此处继续…",
+  "session.history.deleteConfirm": "永久删除？",
+  "session.history.deleteWarning": "子会话将作为独立会话保留在历史记录中。",
   "session.history.detach": "移至顶层",
   "session.history.device.controllable": "在 {0} 上运行 · 在线，可远程控制",
   "session.history.device.host": "在 {0} 上运行",

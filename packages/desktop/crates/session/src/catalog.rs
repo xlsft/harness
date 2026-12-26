@@ -71,6 +71,23 @@ impl Catalog {
         descendants
     }
 
+    /// Drop an acknowledged deletion from this snapshot, preserving child
+    /// activity gathered from streams and the agent's listing order.
+    pub fn remove(&mut self, id: &str) -> bool {
+        if !self.positions.contains_key(id) {
+            return false;
+        }
+        self.sessions = self
+            .sessions
+            .iter()
+            .filter(|info| info.id != id)
+            .cloned()
+            .collect();
+        self.positions = Arc::new(positions(&self.sessions));
+        self.set_active(id, false);
+        true
+    }
+
     /// Incorporate a create or resume response. Publish only on actual changes.
     pub fn upsert(&mut self, info: &SessionInfo) -> bool {
         if !self.update(info) {
@@ -279,5 +296,20 @@ mod tests {
             sessions.archive_descendants("a"),
             [sessions.get("c").unwrap()]
         );
+    }
+    #[test]
+    fn confirmed_deletion_preserves_old_snapshots_and_reindexes_survivors() {
+        let mut catalog = Catalog::new(vec![
+            info("a", SessionStatus::Working),
+            info("b", SessionStatus::Idle),
+        ]);
+        let old = catalog.clone();
+        assert!(catalog.remove("a"));
+        assert!(!catalog.remove("a"));
+        assert!(catalog.get("a").is_none());
+        assert_eq!(catalog.get("b"), old.get("b"));
+        assert!(!catalog.has_active_work(None));
+        assert!(old.has_active_work(None));
+        assert!(old.get("a").is_some());
     }
 }

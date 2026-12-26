@@ -7,7 +7,7 @@ use harness_locales::{format_tt, tt};
 use harness_ui::{
     Menu, MenuAnchor, MenuItem, Theme, icon, icon_button, menu, menu_item, row, tooltip,
 };
-use harness_wire::harness::agent::v1::{SessionInfo, UpdateSessionRequest};
+use harness_wire::harness::agent::v1::{DeleteSessionRequest, SessionInfo, UpdateSessionRequest};
 
 use crate::{Command, Shell};
 
@@ -180,20 +180,45 @@ impl Shell {
                     })),
             )
         };
-        actions.separator().item(
-            menu_item(tt("session.history.archive"))
-                .debug_id("session-archive")
-                .icon("archive")
-                .description(if affected == 0 {
-                    tt("session.history.archiveWarning").to_owned()
-                } else {
-                    format_tt("session.history.archiveDescendants", &[&affected])
-                })
-                .confirm(tt("session.history.archiveConfirm"))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.archive_session(&id, cx);
-                })),
-        )
+        let delete = id.clone();
+        actions
+            .separator()
+            .item(
+                menu_item(tt("session.history.archive"))
+                    .debug_id("session-archive")
+                    .icon("archive")
+                    .description(if affected == 0 {
+                        tt("session.history.archiveWarning").to_owned()
+                    } else {
+                        format_tt("session.history.archiveDescendants", &[&affected])
+                    })
+                    .confirm(tt("session.history.archiveConfirm"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.archive_session(&id, cx);
+                    })),
+            )
+            .item(
+                menu_item(tt("common.action.delete"))
+                    .debug_id("session-delete")
+                    .icon("trash")
+                    .danger()
+                    .description(tt("session.history.deleteWarning"))
+                    .confirm(tt("session.history.deleteConfirm"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if this
+                            .sessions
+                            .get(&delete)
+                            .is_some_and(|info| !info.archived)
+                        {
+                            this.resolve(
+                                Command::DeleteSession(DeleteSessionRequest {
+                                    session_id: delete.to_string(),
+                                }),
+                                cx,
+                            );
+                        }
+                    })),
+            )
     }
 
     fn pin_session(&mut self, id: &str, pinned: bool, cx: &mut Context<Self>) {

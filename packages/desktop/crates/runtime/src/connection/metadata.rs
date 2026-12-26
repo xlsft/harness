@@ -4,9 +4,51 @@ use harness_actions::Update;
 use harness_locales::tt;
 use harness_session::Catalog;
 use harness_transport::Error;
-use harness_wire::harness::agent::v1::UpdateSessionRequest;
+use harness_wire::harness::agent::v1::{
+    DeleteSessionRequest, DeleteSessionResponse, UpdateSessionRequest, agent_service,
+};
 
 impl Connection {
+    pub(super) async fn delete_session(
+        &mut self,
+        request: DeleteSessionRequest,
+        updates: &Sender<Update>,
+    ) -> Result<Update, Error> {
+        let id = request.session_id.clone();
+        if id.is_empty() || self.catalog.get(&id).is_none_or(|info| info.archived) {
+            return Ok(Update::Error(tt("common.error.staleAction").into()));
+        }
+        // Detach only direct children. Their own descendants stay attached.
+        // Publish each acknowledgement even if the next operation fails.
+        for child in detachments(&self.catalog, &id) {
+            let key = child.session_id.clone();
+            if self.update_one(child).await? {
+                self.publish(updates).await?;
+            }
+            if self
+                .catalog
+                .get(&key)
+                .is_none_or(|info| !info.parent_session_id.is_empty())
+            {
+                return Err(Error::Protocol);
+            }
+        }
+        let selected = match &self.active {
+            Some(active) => active.read().map_err(|_| Error::Protocol)?.id() == id,
+            None => false,
+        };
+        self.client
+            .unary::<DeleteSessionResponse>(agent_service::DELETE_SESSION, request)
+            .await?;
+        if selected {
+            self.readers.shutdown().await;
+            self.active = None;
+        }
+        self.catalog.remove(&id);
+        self.publish(updates).await?;
+        Ok(Update::Resolved)
+    }
+
     pub(super) async fn update_session(
         &mut self,
         request: UpdateSessionRequest,
@@ -64,6 +106,18 @@ impl Connection {
         }
         Ok(self.catalog.upsert(&info))
     }
+}
+
+fn detachments(catalog: &Catalog, id: &str) -> Vec<UpdateSessionRequest> {
+    catalog
+        .iter()
+        .filter(|info| info.parent_session_id == id && info.id != id)
+        .map(|info| UpdateSessionRequest {
+            session_id: info.id.clone(),
+            detach_from_parent: Some(true),
+            ..Default::default()
+        })
+        .collect()
 }
 
 fn operations(catalog: &Catalog, request: UpdateSessionRequest) -> Vec<UpdateSessionRequest> {
@@ -138,5 +192,15 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(operations(&tree(), request.clone()), vec![request]);
+    }
+    #[test]
+    fn deletion_detaches_only_direct_children_including_archived_ones() {
+        let expected = ["child", "hidden"].map(|id| UpdateSessionRequest {
+            session_id: id.into(),
+            detach_from_parent: Some(true),
+            ..Default::default()
+        });
+        assert_eq!(detachments(&tree(), "root"), expected);
+        assert!(detachments(&tree(), "other").is_empty());
     }
 }

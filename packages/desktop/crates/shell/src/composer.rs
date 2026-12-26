@@ -38,6 +38,11 @@ enum Submission {
 }
 
 impl Drafts {
+    pub(super) fn retain_sessions(&mut self, sessions: &harness_session::Catalog) {
+        self.saved.retain(|id, _| sessions.get(id).is_some());
+        self.attempts.retain(|id, _| sessions.get(id).is_some());
+    }
+
     pub(super) fn sending(&self) -> bool {
         self.pending.is_some() || self.shell.loading()
     }
