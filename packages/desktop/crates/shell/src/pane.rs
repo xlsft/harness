@@ -105,6 +105,14 @@ impl Host {
         self.layout.active
     }
 
+    fn dismiss(&mut self, pane: Pane) {
+        self.views.remove(&pane);
+        self.layout.close(pane);
+        if self.active().is_none() {
+            self.expanded = false;
+        }
+    }
+
     pub(super) fn clear(&mut self) {
         self.requests = show::Requests::default();
         self.saved.clear();
@@ -212,9 +220,10 @@ impl Shell {
                 super::panes::reveal_terminal(view, id, window, cx);
             }
         }
-        if let Some(pane) = self.panes.active()
-            && self.pane_available(pane)
-        {
+        for pane in self.panes.layout.tabs.clone() {
+            if !self.pane_available(pane) {
+                continue;
+            }
             self.mount_pane(pane, None, window, cx);
             if pane.uses_session()
                 && let Some(view) = self.panes.views.get(&pane)
@@ -287,13 +296,29 @@ impl Shell {
         self.show_pane(pane, section, window, cx);
     }
 
+    pub(super) fn close_pane_source(
+        &mut self,
+        pane: Pane,
+        source: gpui::EntityId,
+        cx: &mut Context<Self>,
+    ) {
+        // A late completion must neither close a replacement view nor steal keyboard focus.
+        if self
+            .panes
+            .views
+            .get(&pane)
+            .is_some_and(|view| view.entity_id() == source)
+        {
+            self.panes.dismiss(pane);
+            cx.notify();
+        }
+    }
+
     fn close_pane(&mut self, pane: Pane, window: &mut Window, cx: &mut Context<Self>) {
-        self.panes.views.remove(&pane);
-        self.panes.layout.close(pane);
+        self.panes.dismiss(pane);
         if let Some(next) = self.panes.active() {
             self.open_pane(next, window, cx);
         } else {
-            self.panes.expanded = false;
             self.editor.read(cx).focus_handle(cx).focus(window);
         }
         cx.notify();
