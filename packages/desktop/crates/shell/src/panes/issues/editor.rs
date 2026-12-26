@@ -1,12 +1,12 @@
 mod board;
-use super::{Issues, actions::Effect, filters::split_labels};
+use super::{Issues, Resource, actions::Effect, filters::split_labels};
 use gpui::{App, Context, Div, Entity, Focusable, Subscription, Window, prelude::*};
 use harness_input::{Confirmation, TextInput};
 use harness_locales::tt;
 use harness_ui::{Theme, button, pane};
 use harness_wire::harness::library::v1::{
     BoardScope, Card, CardRelationKind, CommentCardRequest, CreateBoardRequest, CreateCardRequest,
-    DeleteBoardRequest, DeleteCardRequest, RelateCardRequest, UpdateCardRequest,
+    DeleteBoardRequest, DeleteCardRequest, RelateCardRequest, TrackerConnection, UpdateCardRequest,
 };
 
 pub(super) enum Edit {
@@ -155,7 +155,12 @@ impl Editor {
             Self::DeleteBoard(_, check) | Self::Delete(_, check) => check.valid(cx),
         }
     }
-    pub(super) fn render(&self, theme: Theme, cx: &Context<Issues>) -> Div {
+    pub(super) fn render(
+        &self,
+        connections: &Resource<Vec<TrackerConnection>>,
+        theme: Theme,
+        cx: &Context<Issues>,
+    ) -> Div {
         let body = pane::body("issue-editor", theme);
         let (title, body) = match self {
             Self::Board(_, field) => (tt("issues.board.create"), body.child(field.render(theme))),
@@ -177,7 +182,14 @@ impl Editor {
             ),
             Self::Settings(form) => (
                 tt("issues.board.settings"),
-                body.child(form.render(theme, cx)),
+                body.when_some(connections.error(), |body, error| {
+                    body.child(pane::error(error.to_owned(), theme))
+                })
+                .child(form.render(
+                    connections.data().map_or(&[], Vec::as_slice),
+                    theme,
+                    cx,
+                )),
             ),
             Self::DeleteBoard(_, check) | Self::Delete(_, check) => {
                 (tt("common.action.delete"), body.child(check.field(theme)))
@@ -223,12 +235,10 @@ impl Issues {
                     return;
                 };
                 if matches!(edit, Edit::Settings) {
-                    Editor::Settings(Box::new(board::Settings::new(
-                        board,
-                        &data.cards,
-                        window,
-                        cx,
-                    )))
+                    let scope = board.scope();
+                    let form = board::Settings::new(board, &data.cards, window, cx);
+                    self.load_connections(scope, cx);
+                    Editor::Settings(Box::new(form))
                 } else {
                     let target = if board.name.is_empty() {
                         board.id.clone()

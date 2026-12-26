@@ -15,7 +15,7 @@ use harness_locales::tt;
 use harness_ui::{Theme, icon_button, menu_item, pane, spinner};
 use harness_wire::harness::library::v1::{
     Board, EnsureDefaultProjectRequest, GetBoardRequest, GetBoardResponse, ListBoardsRequest,
-    ListBoardsResponse, ListProjectsRequest, Project,
+    ListBoardsResponse, ListProjectsRequest, Project, TrackerConnection,
 };
 
 use super::{PaneContext, resource::Resource};
@@ -70,6 +70,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             detail: Detail::default(),
             save: Resource::default(),
             editor: None,
+            connections: Resource::default(),
             views: views::Views::new(window, cx),
         };
         issues.refresh(cx);
@@ -88,6 +89,7 @@ struct Issues {
     detail: Detail,
     save: Resource<actions::Effect>,
     editor: Option<editor::Editor>,
+    connections: Resource<Vec<TrackerConnection>>,
     views: views::Views,
 }
 
@@ -272,7 +274,7 @@ impl Render for Issues {
             ));
         }
         if let Some(editor) = &self.editor {
-            return editor.render(theme, cx);
+            return editor.render(&self.connections, theme, cx);
         }
         if !self.route.card.is_empty() {
             return self.render_detail(theme, cx);

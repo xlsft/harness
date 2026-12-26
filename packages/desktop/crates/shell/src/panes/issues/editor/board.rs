@@ -1,16 +1,20 @@
+mod bindings;
+use bindings::Stage;
 use std::collections::HashSet;
 
 use gpui::{App, Context, Div, Window, prelude::*, px};
 use harness_locales::tt;
 use harness_ui::{Theme, button, column, row};
-use harness_wire::harness::library::v1::{Board, BoardStage, Card, UpdateBoardRequest};
+use harness_wire::harness::library::v1::{
+    Board, BoardStage, Card, TrackerConnection, UpdateBoardRequest,
+};
 
 use super::{Edit, Editor, Field, Issues};
 
 pub(in crate::panes::issues) struct Settings {
     request: UpdateBoardRequest,
     pub(super) name: Field,
-    names: Vec<Field>,
+    stages: Vec<Stage>,
     occupied: HashSet<String>,
 }
 
@@ -33,14 +37,14 @@ impl Settings {
             name: board.name.clone(),
             stages: board.stages.clone(),
         };
-        let names = request
+        let stages = request
             .stages
             .iter()
-            .map(|stage| Field::new(tt("issues.card.stage"), &stage.name, false, window, cx))
+            .map(|stage| Stage::new(stage, window, cx))
             .collect();
         Self {
             name: Field::new(tt("common.field.name"), &board.name, false, window, cx),
-            names,
+            stages,
             request,
             occupied: cards
                 .iter()
@@ -52,30 +56,35 @@ impl Settings {
 
     pub(super) fn ready(&self, cx: &App) -> bool {
         self.name.ready(cx)
-            && !self.names.is_empty()
-            && self.names.iter().all(|field| field.ready(cx))
+            && !self.stages.is_empty()
+            && self.stages.iter().all(|field| field.ready(cx))
     }
 
     pub(super) fn request(&self, cx: &App) -> UpdateBoardRequest {
         let mut request = self.request.clone();
         request.name = self.name.text(cx).into();
-        for (stage, name) in request.stages.iter_mut().zip(&self.names) {
-            stage.name = name.text(cx).into();
+        for (stage, name) in request.stages.iter_mut().zip(&self.stages) {
+            name.apply(stage, cx);
         }
         request
     }
 
-    pub(super) fn render(&self, theme: Theme, cx: &Context<Issues>) -> Div {
+    pub(super) fn render(
+        &self,
+        items: &[TrackerConnection],
+        theme: Theme,
+        cx: &Context<Issues>,
+    ) -> Div {
         column()
             .flex_none()
             .gap(px(10.))
             .child(self.name.render(theme))
-            .children(self.names.iter().enumerate().map(|(i, name)| {
+            .children(self.stages.iter().enumerate().map(|(i, name)| {
                 let removable = removable(&self.request.stages, i, &self.occupied);
                 column()
                     .flex_none()
                     .gap(px(6.))
-                    .child(name.render(theme))
+                    .child(name.render(i, items, theme, cx))
                     .child(
                         row()
                             .gap(px(6.))
@@ -87,7 +96,7 @@ impl Settings {
                                 .map(|(delta, label)| {
                                     let next = i
                                         .checked_add_signed(delta)
-                                        .filter(|idx| *idx < self.names.len());
+                                        .filter(|idx| *idx < self.stages.len());
                                     button(
                                         (if delta > 0 { "later" } else { "earlier" }, i),
                                         label,
@@ -98,11 +107,11 @@ impl Settings {
                                         move |this, _, _, cx| {
                                             if let (Some(Editor::Settings(form)), Some(next)) =
                                                 (&mut this.editor, next)
-                                                && next < form.names.len()
-                                                && i < form.names.len()
+                                                && next < form.stages.len()
+                                                && i < form.stages.len()
                                             {
                                                 form.request.stages.swap(i, next);
-                                                form.names.swap(i, next);
+                                                form.stages.swap(i, next);
                                                 cx.notify();
                                             }
                                         },
@@ -121,7 +130,7 @@ impl Settings {
                                             )
                                         {
                                             form.request.stages.remove(i);
-                                            form.names.remove(i);
+                                            form.stages.remove(i);
                                             cx.notify();
                                         }
                                     })),
@@ -135,13 +144,8 @@ impl Settings {
                         cx.listener(|this, _, window, cx| {
                             if let Some(Editor::Settings(form)) = &mut this.editor {
                                 form.request.stages.push(BoardStage::default());
-                                form.names.push(Field::new(
-                                    tt("issues.card.stage"),
-                                    "",
-                                    false,
-                                    window,
-                                    cx,
-                                ));
+                                form.stages
+                                    .push(Stage::new(&BoardStage::default(), window, cx));
                                 cx.notify();
                             }
                         }),
