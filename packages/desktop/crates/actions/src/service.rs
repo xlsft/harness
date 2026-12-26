@@ -85,6 +85,7 @@ macro_rules! feature_queries {
     ($define:ident) => {
         $define! {
             agent::agent_service {
+                set_keep_awake SET_KEEP_AWAKE SetKeepAwake SetKeepAwakeRequest SetKeepAwakeResponse;
                 set_output_style SET_OUTPUT_STYLE SetOutputStyle SetOutputStyleRequest SetOutputStyleResponse;
                 scan_claude_import SCAN_CLAUDE_IMPORT ScanClaudeImport ScanClaudeImportRequest ScanClaudeImportResponse;
                 scan_project_import SCAN_PROJECT_IMPORT ScanProjectImport ScanProjectImportRequest ScanProjectImportResponse;
