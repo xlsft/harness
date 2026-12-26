@@ -46,7 +46,11 @@ fn updated(item: &Artifact) -> String {
 impl Gallery {
     pub(super) fn gallery(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
         let global = self.ctx.session_id.is_empty();
-        let frame = pane::frame(theme).when(global, |frame| frame.child(self.filters(theme, cx)));
+        let frame = pane::frame(theme).children(self.feedback(theme));
+        if self.busy() {
+            return frame.child(pane::loading(theme));
+        }
+        let frame = frame.when(global, |frame| frame.child(self.filters(theme, cx)));
         let mut body = pane::body("artifacts", theme).gap(px(12.));
         if global {
             body = body
@@ -116,7 +120,8 @@ impl Gallery {
                 .min_w_0()
                 .flex_1()
                 .gap(px(8.))
-                .when(grid, |view| view.w_full().px(px(14.)).py(px(12.)))
+                .when(grid, |view| view.w_full().pl(px(14.)).py(px(12.)))
+                .pr(px(42.))
                 .child(
                     column()
                         .min_w_0()
@@ -148,8 +153,6 @@ impl Gallery {
                 .border_color(theme.line)
                 .when(grid, |view| {
                     view.flex_col()
-                        .flex_1()
-                        .min_w(px(240.))
                         .border_1()
                         .rounded(px(10.))
                         .bg(theme.surface)
@@ -164,17 +167,29 @@ impl Gallery {
                 })
                 .child(preview)
                 .child(caption);
-            items = items.child(list_action(card, theme).on_click(cx.listener(
-                move |this, _, _, cx| {
-                    this.select(
-                        Some(GetArtifactRequest {
-                            id: id.clone(),
-                            version: 0,
-                        }),
-                        cx,
-                    )
-                },
-            )));
+            let open = list_action(card, theme).on_click(cx.listener(move |this, _, _, cx| {
+                this.select(
+                    Some(GetArtifactRequest {
+                        id: id.clone(),
+                        version: 0,
+                    }),
+                    cx,
+                )
+            }));
+            items = items.child(
+                div()
+                    .relative()
+                    .min_w_0()
+                    .when(grid, |view| view.flex_1().min_w(px(240.)))
+                    .child(open)
+                    .child(
+                        div()
+                            .absolute()
+                            .right(px(8.))
+                            .bottom(px(15.))
+                            .child(self.actions(item, theme, cx)),
+                    ),
+            );
         }
         body = body.child(items);
         if !data.next_page_token.is_empty() || !self.request.page_token.is_empty() {

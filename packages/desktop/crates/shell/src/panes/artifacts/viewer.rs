@@ -1,17 +1,13 @@
 use gpui::{Context, Div, Window, div, prelude::*, px};
-use harness_links::browser_address;
 use harness_locales::{format_tt, tt};
 use harness_ui::{
     Theme, copy_button, icon, icon_button, menu, menu_item, mono, pane, row, tooltip,
 };
 use harness_wire::harness::library::v1::{
-    Artifact, ArtifactKind, GetArtifactRequest, GetArtifactResponse, OpenArtifactRequest,
+    Artifact, ArtifactKind, GetArtifactRequest, GetArtifactResponse,
 };
 
-use super::{Gallery, artifact_appearance, download::selected, file_label};
-
-mod editor;
-pub(super) use editor::Editor;
+use super::{Gallery, actions::share_link, artifact_appearance, download::selected, file_label};
 
 impl Gallery {
     pub(super) fn viewer(
@@ -24,7 +20,7 @@ impl Gallery {
         let frame = pane::frame(theme);
         let header = pane::toolbar(theme).child(
             icon_button("back", "arrow-left", tt("common.action.back"), theme)
-                .disabled(self.save.loading() || self.download.loading())
+                .disabled(self.busy())
                 .on_click(cx.listener(|this, _, _, cx| this.select(None, cx))),
         );
         if let Some(error) = self.details.error() {
@@ -45,6 +41,8 @@ impl Gallery {
         let (_, glyph, color) = artifact_appearance(item.kind(), theme);
         let latest = request.version == 0;
         let busy = self.busy();
+        let id = item.id.clone();
+        let open_id = item.id.clone();
         let header = header
             .child(icon(glyph, 14., color))
             .child(
@@ -57,8 +55,8 @@ impl Gallery {
                     .tooltip(tooltip(item.title.clone()))
                     .child(item.title.clone()),
             )
-            .when(item.mine && !item.share_url.is_empty(), |header| {
-                let link = item.share_url.clone();
+            .when_some(share_link(item), |header, link| {
+                let link = link.to_owned();
                 header.child(copy_button(
                     "share",
                     "link",
@@ -70,45 +68,23 @@ impl Gallery {
             .child(
                 icon_button("download", "download", tt("common.action.download"), theme)
                     .disabled(busy || selected(details, request.version).is_none())
-                    .on_click(cx.listener(|this, _, _, cx| this.download(cx))),
+                    .on_click(cx.listener(move |this, _, _, cx| this.download(&id, cx))),
             )
             .when(latest, |header| {
                 header.child(
                     icon_button("open", "external", tt("common.action.openInBrowser"), theme)
                         .disabled(busy)
-                        .on_click(cx.listener(|this, _, _, cx| this.open_browser(cx))),
+                        .on_click(
+                            cx.listener(move |this, _, _, cx| this.open_browser(&open_id, cx)),
+                        ),
                 )
             })
             .when(item.mine, |header| {
                 header.child(self.actions(item, theme, cx))
             });
-        let mut frame = frame.child(header);
-        if self.editor.is_some() {
-            frame = frame.child(self.editor(item, theme, cx));
-        }
+        let frame = frame.child(header).children(self.feedback(theme));
         if busy {
             return frame.child(pane::loading(theme));
-        }
-        if self.download.data() == Some(&true) {
-            frame = frame.child(
-                div()
-                    .px(px(12.))
-                    .text_color(theme.ok)
-                    .child(tt("common.status.saved")),
-            );
-        }
-        if let Some(error) = self
-            .save
-            .error()
-            .or_else(|| self.browser.error())
-            .or_else(|| self.download.error())
-        {
-            frame = frame.child(
-                div()
-                    .text_color(theme.bad)
-                    .px(px(12.))
-                    .child(error.to_owned()),
-            );
         }
         let mut body = pane::body("artifact-viewer", theme);
         if details.versions.len() > 1 {
@@ -209,60 +185,5 @@ impl Gallery {
                         )
                     }))
             }))
-    }
-
-    fn open_browser(&mut self, cx: &mut Context<Self>) {
-        let Some(request) = self
-            .selection
-            .as_ref()
-            .filter(|request| request.version == 0)
-        else {
-            return;
-        };
-        if self.busy() {
-            return;
-        }
-        let request = OpenArtifactRequest {
-            id: request.id.clone(),
-        };
-        let service = self.ctx.service.clone();
-        self.browser.load_then(
-            cx,
-            |this| &mut this.browser,
-            async move {
-                let response = service.open_artifact(request).await?;
-                if !browser_address(&response.url) {
-                    return Err(tt("artifacts.error.open").to_owned());
-                }
-                Ok(response.url)
-            },
-            |this, cx| {
-                // This is a one-use browser navigation. Only the owner's share_url is copyable.
-                if let Some(url) = this.browser.take() {
-                    cx.open_url(&url);
-                }
-            },
-        );
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::browser_address;
-
-    #[test]
-    fn browser_navigation_rejects_local_files_and_other_protocols() {
-        assert!(browser_address("https://server.example/one-time?t=1"));
-        assert!(browser_address("http://localhost:8080/artifacts"));
-        for invalid in [
-            "file:///tmp/x",
-            "javascript:x",
-            "https:///x",
-            "harness://new",
-            "https://evil@host",
-            "http://\n",
-        ] {
-            assert!(!browser_address(invalid));
-        }
     }
 }

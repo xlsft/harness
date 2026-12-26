@@ -1,16 +1,18 @@
 //! Global artifact gallery and the session-scoped published files list.
 
+mod actions;
 mod catalog;
 mod download;
+mod editor;
 mod images;
 mod viewer;
 
-use gpui::{AnyView, App, Context, Entity, Render, Subscription, Window, prelude::*};
+use gpui::{AnyView, App, Context, Div, Entity, Render, Subscription, Window, div, prelude::*, px};
 use harness_input::{Placeholder, Submit, TextInput};
 use harness_locales::tt;
-use harness_ui::Theme;
+use harness_ui::{Theme, pane};
 use harness_wire::harness::library::v1::{
-    ArtifactVersion, GetArtifactRequest, GetArtifactResponse, ListArtifactsRequest,
+    Artifact, ArtifactVersion, GetArtifactRequest, GetArtifactResponse, ListArtifactsRequest,
     ListArtifactsResponse, list_artifacts_request::Filter,
 };
 
@@ -18,7 +20,7 @@ use harness_workspace::size::Precision;
 
 use super::{PaneContext, resource::Resource};
 pub(crate) use catalog::appearance as artifact_appearance;
-use viewer::Editor;
+use editor::Editor;
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx: &mut Context<Gallery>| {
@@ -50,6 +52,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             selection: None,
             details: Resource::default(),
             editor: None,
+            copied: false,
             save: Resource::default(),
             browser: Resource::default(),
             download: Resource::default(),
@@ -83,7 +86,8 @@ struct Gallery {
     catalog: Resource<ListArtifactsResponse>,
     selection: Option<GetArtifactRequest>,
     details: Resource<GetArtifactResponse>,
-    editor: Option<Editor>,
+    editor: Option<(String, Editor)>,
+    copied: bool,
     save: Resource<()>,
     browser: Resource<String>,
     download: Resource<bool>,
@@ -92,11 +96,60 @@ struct Gallery {
 }
 
 impl Gallery {
+    fn artifact(&self, id: &str) -> Option<&Artifact> {
+        if let Some(request) = &self.selection {
+            return self
+                .details
+                .data()?
+                .artifact
+                .as_ref()
+                .filter(|item| request.id == id && item.id == id);
+        }
+        self.catalog
+            .data()?
+            .artifacts
+            .iter()
+            .find(|item| item.id == id)
+    }
+
+    fn owner(&self, id: &str) -> Option<&Artifact> {
+        self.artifact(id).filter(|item| item.mine)
+    }
+
+    fn clear_feedback(&mut self) {
+        self.copied = false;
+        self.browser.clear();
+        self.download.clear();
+        self.save.clear();
+    }
+
+    fn feedback(&self, theme: Theme) -> Option<Div> {
+        let (message, color) = if let Some(error) = self
+            .save
+            .error()
+            .or_else(|| self.browser.error())
+            .or_else(|| self.download.error())
+        {
+            (error.to_owned(), theme.bad)
+        } else if self.copied {
+            (tt("common.status.copied").to_owned(), theme.ok)
+        } else if self.download.data() == Some(&true) {
+            (tt("common.status.saved").to_owned(), theme.ok)
+        } else {
+            return None;
+        };
+        Some(div().px(px(12.)).text_color(color).child(message))
+    }
+
     fn busy(&self) -> bool {
         self.save.loading() || self.browser.loading() || self.download.loading()
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {
+        if self.busy() || self.editor.is_some() {
+            return;
+        }
+        self.clear_feedback();
         let service = self.ctx.service.clone();
         let request = self.request.clone();
         self.thumbnails.clear(None, cx);
@@ -115,14 +168,12 @@ impl Gallery {
     }
 
     fn select(&mut self, selection: Option<GetArtifactRequest>, cx: &mut Context<Self>) {
-        if self.save.loading() || self.download.loading() {
+        if self.busy() {
             return;
         }
         self.selection = selection;
         self.editor = None;
-        self.browser.clear();
-        self.download.clear();
-        self.save.clear();
+        self.clear_feedback();
         self.details.clear();
         self.image.clear();
         cx.notify();
@@ -152,6 +203,16 @@ impl Gallery {
 impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::from_appearance(window.appearance());
+        if let Some((id, editor)) = &self.editor
+            && let Some(item) = self.owner(id)
+        {
+            return pane::frame(theme).child(
+                pane::body("artifact-editor", theme)
+                    .child(self.editor(item, editor, theme, cx))
+                    .children(self.feedback(theme))
+                    .when(self.busy(), |body| body.child(pane::loading(theme))),
+            );
+        }
         match self.selection.as_ref() {
             Some(request) => self.viewer(request, theme, window, cx),
             None => self.gallery(theme, cx),

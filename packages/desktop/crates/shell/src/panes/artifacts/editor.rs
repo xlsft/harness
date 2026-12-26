@@ -1,23 +1,24 @@
-use gpui::{App, Context, Div, Entity, Focusable, Subscription, Window, prelude::*, px};
-use harness_input::{Changed, Confirmation, Placeholder, TextInput};
-use harness_locales::tt;
-use harness_ui::{Menu, Theme, button, column, icon, menu, menu_item, pane, row, tooltip};
-use harness_wire::harness::library::v1::{
-    Artifact, ArtifactVisibility, DeleteArtifactRequest, UpdateArtifactRequest,
+use gpui::{
+    App, Context, Div, Entity, Focusable, KeyDownEvent, Subscription, Window, prelude::*, px,
 };
+use harness_input::{Changed, Confirmation, Placeholder, Submit, TextInput};
+use harness_locales::tt;
+use harness_ui::{Theme, button, column, pane, row};
+use harness_wire::harness::library::v1::{Artifact, DeleteArtifactRequest, UpdateArtifactRequest};
 
 use super::Gallery;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Edit {
+pub(super) enum Edit {
     Rename,
     Delete,
 }
 
-pub(in crate::panes::artifacts) enum Editor {
+pub(super) enum Editor {
     Rename {
         field: Entity<TextInput>,
         _change: Subscription,
+        _submit: Subscription,
     },
     Delete(Confirmation),
 }
@@ -36,104 +37,34 @@ impl Editor {
     }
 }
 
+// Match the browser input's maxlength in UTF-16 code units.
+fn too_long(title: &str) -> bool {
+    title.encode_utf16().count() > 200
+}
+
 fn can_submit(item: &Artifact, mode: Edit, value: &str) -> bool {
     if !item.mine || value.trim().is_empty() {
         return false;
     }
     match mode {
-        Edit::Rename => item.title != value.trim(),
+        Edit::Rename => !too_long(value) && item.title != value.trim(),
         Edit::Delete => Confirmation::matches(value, &item.title),
     }
 }
 
 impl Gallery {
-    pub(super) fn actions(&self, item: &Artifact, theme: Theme, cx: &mut Context<Self>) -> Menu {
-        let trigger = row()
-            .id("actions-trigger")
-            .size(px(26.))
-            .justify_center()
-            .tooltip(tooltip(tt("artifacts.editor.actions")))
-            .child(icon("more", 16., theme.text));
-        let current = item.visibility();
-        let mut actions = menu("artifact-actions", trigger, theme)
-            .disabled(self.busy() || self.editor.is_some())
-            .item(menu_item(tt("common.action.rename")).icon("edit").on_click(
-                cx.listener(|this, _, window, cx| this.start_edit(Edit::Rename, window, cx)),
-            ))
-            .separator()
-            .items(
-                [
-                    (
-                        ArtifactVisibility::Private,
-                        tt("artifacts.visibility.private"),
-                        tt("common.visibility.private"),
-                    ),
-                    (
-                        ArtifactVisibility::Shared,
-                        tt("artifacts.access.organization"),
-                        tt("artifacts.access.organizationHint"),
-                    ),
-                    (
-                        ArtifactVisibility::Public,
-                        tt("artifacts.access.public"),
-                        tt("artifacts.access.publicHint"),
-                    ),
-                ]
-                .map(|(visibility, label, hint)| {
-                    let request = UpdateArtifactRequest {
-                        id: item.id.clone(),
-                        visibility: Some(visibility as i32),
-                        ..Default::default()
-                    };
-                    menu_item(label)
-                        .description(hint)
-                        .selected(visibility == current)
-                        .disabled(visibility == current)
-                        .confirm(tt("artifacts.access.confirm"))
-                        .on_click(
-                            cx.listener(move |this, _, _, cx| this.update(request.clone(), cx)),
-                        )
-                }),
-            );
-        if current == ArtifactVisibility::Public {
-            let request = UpdateArtifactRequest {
-                id: item.id.clone(),
-                visibility: Some(ArtifactVisibility::Public as i32),
-                indexable: Some(!item.indexable),
-                ..Default::default()
-            };
-            actions = actions.item(
-                menu_item(tt("artifacts.access.indexable"))
-                    .selected(item.indexable)
-                    .description(tt("artifacts.access.indexableHint"))
-                    .confirm(tt("artifacts.access.confirm"))
-                    .on_click(cx.listener(move |this, _, _, cx| this.update(request.clone(), cx))),
-            );
-        }
-        actions.separator().item(
-            menu_item(tt("common.action.delete"))
-                .icon("trash")
-                .danger()
-                .on_click(
-                    cx.listener(|this, _, window, cx| this.start_edit(Edit::Delete, window, cx)),
-                ),
-        )
-    }
-
-    fn owner(&self) -> Option<&Artifact> {
-        self.details
-            .data()?
-            .artifact
-            .as_ref()
-            .filter(|item| item.mine)
-    }
-
-    fn start_edit(&mut self, mode: Edit, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(item) = self.owner() else { return };
-        if self.busy() {
+    pub(super) fn start_edit(
+        &mut self,
+        id: &str,
+        mode: Edit,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(item) = self.owner(id) else { return };
+        if self.busy() || self.editor.is_some() {
             return;
         }
-        self.editor = Some(match mode {
+        let editor = match mode {
             Edit::Delete => Editor::Delete(Confirmation::new(item.title.clone(), window, cx)),
             Edit::Rename => {
                 let field = cx.new(|cx| {
@@ -148,23 +79,40 @@ impl Gallery {
                 field.read(cx).focus_handle(cx).focus(window);
                 let change = cx.subscribe(&field, |_, _, _: &Changed, cx| cx.notify());
                 Editor::Rename {
-                    field,
+                    field: field.clone(),
                     _change: change,
+                    _submit: cx.subscribe(&field, |this, _, _: &Submit, cx| this.submit(cx)),
                 }
             }
-        });
-        self.save.clear();
+        };
+        self.clear_feedback();
+        self.editor = Some((id.to_owned(), editor));
         cx.notify();
     }
 
-    pub(super) fn editor(&self, item: &Artifact, theme: Theme, cx: &mut Context<Self>) -> Div {
-        let Some(editor) = self.editor.as_ref() else {
-            return column();
-        };
+    fn dismiss(&mut self, cx: &mut Context<Self>) {
+        if self.busy() {
+            return;
+        }
+        self.editor = None;
+        self.clear_feedback();
+        cx.notify();
+    }
+
+    pub(super) fn editor(
+        &self,
+        item: &Artifact,
+        editor: &Editor,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let enabled = !self.busy() && editor.valid(item, cx);
         let (control, action, color) = match editor {
             Editor::Rename { field, .. } => (
-                pane::field(tt("artifacts.editor.title"), field.clone(), theme),
+                pane::field(tt("artifacts.editor.title"), field.clone(), theme)
+                    .when(too_long(field.read(cx).value()), |view| {
+                        view.child(pane::error(tt("artifacts.editor.titleTooLong"), theme))
+                    }),
                 tt("common.action.save"),
                 theme.strong,
             ),
@@ -181,6 +129,13 @@ impl Gallery {
         column()
             .gap(px(6.))
             .p(px(12.))
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                if event.keystroke.key == "escape" {
+                    this.dismiss(cx);
+                    cx.stop_propagation();
+                }
+            }))
+            .child(pane::section(item.title.clone(), theme))
             .flex_none()
             .child(control)
             .child(
@@ -189,11 +144,7 @@ impl Gallery {
                     .child(
                         button("cancel", tt("common.action.cancel"), theme)
                             .disabled(self.busy())
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.editor = None;
-                                this.save.clear();
-                                cx.notify();
-                            })),
+                            .on_click(cx.listener(|this, _, _, cx| this.dismiss(cx))),
                     )
                     .child(
                         button("save", action, theme)
@@ -205,7 +156,10 @@ impl Gallery {
     }
 
     fn submit(&mut self, cx: &mut Context<Self>) {
-        let (Some(item), Some(editor)) = (self.owner(), self.editor.as_ref()) else {
+        let Some((id, editor)) = self.editor.as_ref() else {
+            return;
+        };
+        let Some(item) = self.owner(id) else {
             return;
         };
         if self.busy() || !editor.valid(item, cx) {
@@ -224,6 +178,7 @@ impl Gallery {
             );
             return;
         }
+        self.clear_feedback();
         let service = self.ctx.service.clone();
         self.save.load_then(
             cx,
@@ -242,10 +197,11 @@ impl Gallery {
         );
     }
 
-    fn update(&mut self, request: UpdateArtifactRequest, cx: &mut Context<Self>) {
-        if self.busy() || self.owner().is_none_or(|item| item.id != request.id) {
+    pub(super) fn update(&mut self, request: UpdateArtifactRequest, cx: &mut Context<Self>) {
+        if self.busy() || self.owner(&request.id).is_none() {
             return;
         }
+        self.clear_feedback();
         let service = self.ctx.service.clone();
         self.save.load_then(
             cx,
@@ -282,5 +238,7 @@ mod tests {
         assert!(!can_submit(&item, Edit::Rename, " Report "));
         assert!(!can_submit(&item, Edit::Rename, " "));
         assert!(can_submit(&item, Edit::Rename, "New title"));
+        assert!(can_submit(&item, Edit::Rename, &"🙂".repeat(100)));
+        assert!(!can_submit(&item, Edit::Rename, &"🙂".repeat(101)));
     }
 }

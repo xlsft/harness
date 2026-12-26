@@ -3,7 +3,9 @@
 use super::Gallery;
 use gpui::Context;
 use harness_locales::tt;
-use harness_wire::harness::library::v1::{ArtifactVersion, GetArtifactResponse};
+use harness_wire::harness::library::v1::{
+    ArtifactVersion, GetArtifactRequest, GetArtifactResponse,
+};
 use std::{fs::File, io::Write, path::Path};
 
 pub(super) fn selected(details: &GetArtifactResponse, number: i32) -> Option<&ArtifactVersion> {
@@ -36,20 +38,34 @@ fn save(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 impl Gallery {
-    pub(super) fn download(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn download(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.busy() {
             return;
         }
-        let (Some(mut request), Some(details)) = (self.selection.clone(), self.details.data())
-        else {
+        let Some(item) = self.artifact(id) else {
             return;
         };
-        let Some(version) = selected(details, request.version) else {
+        let Some(version) = (match &self.selection {
+            Some(request) => self
+                .details
+                .data()
+                .and_then(|details| selected(details, request.version)),
+            None => item.current.as_ref(),
+        }) else {
             return;
         };
-        request.version = version.number;
-        let name = version.r#ref.as_ref().map_or("", |file| file.name.as_str());
+        let request = GetArtifactRequest {
+            id: id.to_owned(),
+            version: version.number,
+        };
+        let name = version
+            .r#ref
+            .as_ref()
+            .map(|file| file.name.as_str())
+            .filter(|name| !name.is_empty())
+            .unwrap_or(&item.title);
         let dialog = cx.prompt_for_new_path(Path::new(""), Some(suggested_name(name)));
+        self.clear_feedback();
         let service = self.ctx.service.clone();
         let executor = cx.background_executor().clone();
         self.download
