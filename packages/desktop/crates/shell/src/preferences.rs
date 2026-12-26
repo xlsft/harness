@@ -1,11 +1,15 @@
 //! Keep device preferences current independently of which settings pane is mounted.
 
-use gpui::{App, Context, Global, Task};
+use gpui::{App, AppContext, Context, Entity, Global};
+use harness_actions::Service;
+use harness_locales::tt;
 use harness_session::Session;
 use harness_ui::Theme;
-use harness_wire::harness::agent::v1::{DeviceSettings, GetDeviceSettingsRequest};
+use harness_wire::harness::agent::v1::{
+    DeviceSettings, GetDeviceSettingsRequest, UpdateDeviceSettingsRequest,
+};
 
-use super::Shell;
+use super::{Shell, resource::Resource};
 
 /// Notifies host controls outside the render tree after a saved language change.
 pub struct LanguageChanged;
@@ -14,23 +18,100 @@ impl Global for LanguageChanged {}
 pub(crate) struct LocaleWriter(pub fn(&str) -> std::io::Result<()>);
 impl Global for LocaleWriter {}
 
-pub(crate) struct Device(pub DeviceSettings, u64);
-impl Global for Device {}
+// The connection owns the request, including when its last settings pane closes.
+struct ActiveDevice(Entity<Device>);
+impl Global for ActiveDevice {}
+
+#[derive(Default)]
+pub(crate) struct Device {
+    pub(crate) settings: Resource<DeviceSettings>,
+    saving: bool,
+    invalidated: bool,
+}
 
 impl Device {
-    fn revision(cx: &App) -> u64 {
-        cx.try_global::<Self>().map_or(0, |device| device.1)
+    pub(crate) fn shared(cx: &mut App) -> Entity<Self> {
+        if let Some(active) = cx.try_global::<ActiveDevice>() {
+            return active.0.clone();
+        }
+        let device = cx.new(|_| Self::default());
+        cx.set_global(ActiveDevice(device.clone()));
+        device
     }
 
-    pub(crate) fn apply(settings: DeviceSettings, cx: &mut App) {
-        Theme::apply(&settings.theme, cx);
-        cx.set_global(Self(settings, Self::revision(cx) + 1));
+    fn disconnect(cx: &mut App) {
+        if cx.has_global::<ActiveDevice>() {
+            let device = cx.remove_global::<ActiveDevice>().0;
+            device.update(cx, |device, _| device.settings.clear());
+        }
+    }
+
+    pub(crate) fn load(
+        &mut self,
+        service: &Service,
+        patch: Option<UpdateDeviceSettingsRequest>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.settings.loading()
+            || (patch.is_none()
+                && self.settings.data().is_some()
+                && self.settings.error().is_none())
+        {
+            return;
+        }
+        self.request(service, patch, cx);
+    }
+
+    fn refresh(&mut self, service: &Service, cx: &mut Context<Self>) {
+        // A settings write can publish its own invalidation before its reply arrives.
+        if self.settings.loading() && self.saving {
+            self.invalidated = true;
+            return;
+        }
+        self.request(service, None, cx);
+    }
+
+    fn request(
+        &mut self,
+        service: &Service,
+        patch: Option<UpdateDeviceSettingsRequest>,
+        cx: &mut Context<Self>,
+    ) {
+        self.saving = patch.is_some();
+        self.invalidated = false;
+        let client = service.clone();
+        let follow_up = service.clone();
+        self.settings.refresh_then(
+            cx,
+            |this| &mut this.settings,
+            async move {
+                let value = match patch {
+                    Some(request) => client.update_device_settings(request).await?.settings,
+                    None => {
+                        client
+                            .get_device_settings(GetDeviceSettingsRequest {})
+                            .await?
+                            .settings
+                    }
+                };
+                value.ok_or_else(|| tt("settings.appearance.loadError").to_owned())
+            },
+            move |this, cx| {
+                if let Some(settings) = this.settings.data()
+                    && !settings.theme.is_empty()
+                {
+                    Theme::apply(&settings.theme, cx);
+                }
+                if this.invalidated {
+                    this.refresh(&follow_up, cx);
+                }
+            },
+        );
     }
 }
 
 #[derive(Default)]
 pub(super) struct Preferences {
-    read: Option<Task<()>>,
     log: String,
     consumed: u64,
 }
@@ -61,10 +142,8 @@ impl Shell {
     pub(super) fn reset_preferences(&mut self, cx: &mut Context<Self>) {
         if let Some(preferences) = self.preferences.as_mut() {
             *preferences = Preferences::default();
-            if cx.has_global::<Device>() {
-                cx.remove_global::<Device>();
-            }
         }
+        Device::disconnect(cx);
     }
 
     pub(super) fn observe_preferences(&mut self, session: &Session, cx: &mut Context<Self>) {
@@ -79,27 +158,13 @@ impl Shell {
     }
 
     pub(super) fn refresh_preferences(&mut self, cx: &mut Context<Self>) {
-        let service = self.service();
-        let Some(preferences) = self.preferences.as_mut() else {
-            return;
-        };
-        let revision = Device::revision(cx);
-        preferences.read = Some(cx.spawn(async move |view, cx| {
-            // Older clients may lack this RPC. Keep the last theme until a successful refresh.
-            let Ok(response) = service
-                .get_device_settings(GetDeviceSettingsRequest {})
-                .await
-            else {
-                return;
-            };
-            if let Some(settings) = response.settings {
-                let _ = view.update(cx, |_, cx| {
-                    // An intervening save from the settings pane supersedes this read.
-                    if Device::revision(cx) == revision {
-                        Device::apply(settings, cx);
-                    }
-                });
-            }
-        }));
+        if self.preferences.is_some() {
+            let service = self.service();
+            Device::shared(cx).update(cx, |device, cx| device.refresh(&service, cx));
+        }
     }
 }
+
+#[cfg(test)]
+#[path = "preferences/test/fixtures/device.rs"]
+mod tests;

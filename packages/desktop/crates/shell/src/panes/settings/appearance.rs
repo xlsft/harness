@@ -1,9 +1,8 @@
 use super::Settings;
-use crate::preferences::Device;
 use gpui::{Context, Div, div, prelude::*, px};
 use harness_locales::tt;
 use harness_ui::{Theme, column, menu_item, pane};
-use harness_wire::harness::agent::v1::{GetDeviceSettingsRequest, UpdateDeviceSettingsRequest};
+use harness_wire::harness::agent::v1::UpdateDeviceSettingsRequest;
 
 impl Settings {
     pub(super) fn load_device(
@@ -11,55 +10,24 @@ impl Settings {
         patch: Option<UpdateDeviceSettingsRequest>,
         cx: &mut Context<Self>,
     ) {
-        if self.device.loading() {
-            return;
-        }
-        if patch.is_none() && cx.try_global::<Device>().is_some() {
-            self.device.clear();
-            cx.notify();
-            return;
-        }
-        let service = self.ctx.service.clone();
-        let reading = patch.is_none();
-        self.device.load_then(
-            cx,
-            |this| &mut this.device,
-            async move {
-                let settings = match patch {
-                    Some(request) => service.update_device_settings(request).await?.settings,
-                    None => {
-                        service
-                            .get_device_settings(GetDeviceSettingsRequest {})
-                            .await?
-                            .settings
-                    }
-                };
-                settings.ok_or_else(|| tt("settings.appearance.loadError").into())
-            },
-            move |this, cx| {
-                if let Some(settings) = this.device.data()
-                    && (!reading || cx.try_global::<Device>().is_none())
-                {
-                    Device::apply(settings.clone(), cx);
-                }
-                this.device.clear();
-            },
-        );
+        self.device
+            .update(cx, |device, cx| device.load(&self.ctx.service, patch, cx));
     }
 
     pub(super) fn device_options(&self, cx: &mut Context<Self>) -> Div {
         let theme = Theme::current();
 
-        if let Some(error) = self.device.error() {
+        let settings = &self.device.read(cx).settings;
+        if let Some(error) = settings.error() {
             return pane::retry(
                 error.to_owned(),
                 cx.listener(|this, _, _, cx| this.load_device(None, cx)),
             );
         }
-        if self.device.loading() {
+        if settings.loading() {
             return pane::loading();
         }
-        let Some(device) = cx.try_global::<Device>().map(|value| &value.0) else {
+        let Some(device) = settings.data() else {
             return pane::loading();
         };
         let body = column().min_w_0().flex_none().gap(px(8.));

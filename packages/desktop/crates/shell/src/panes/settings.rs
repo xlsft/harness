@@ -22,7 +22,7 @@ use gpui::{
 use harness_input::{Changed, Placeholder, TextInput};
 use harness_locales::tt;
 use harness_ui::{Theme, column, icon, list_action, menu_item, pane};
-use harness_wire::harness::agent::v1::{DeviceSettings, GetSandboxStatusResponse, UserPreferences};
+use harness_wire::harness::agent::v1::{GetSandboxStatusResponse, UserPreferences};
 
 use super::{Pane, PaneContext, resource::Resource};
 
@@ -258,7 +258,7 @@ struct Settings {
     _changed: Subscription,
     _device_changed: Subscription,
     child: Option<AnyView>,
-    device: Resource<DeviceSettings>,
+    device: Entity<crate::preferences::Device>,
     preferences: Resource<UserPreferences>,
     notes: Option<Entity<memory::Notes>>,
     edit: Option<limits::Edit>,
@@ -275,14 +275,15 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
                 cx,
             )
         });
+        let device = crate::preferences::Device::shared(cx);
         let mut settings = Settings {
             section: initial_section(ctx.section.as_deref()).into(),
             ctx,
             _changed: cx.subscribe(&search, |_, _, _: &Changed, cx| cx.notify()),
-            _device_changed: cx.observe_global::<crate::preferences::Device>(|_, cx| cx.notify()),
+            _device_changed: cx.observe(&device, |_, _, cx| cx.notify()),
             child: None,
             search,
-            device: Resource::default(),
+            device,
             preferences: Resource::default(),
             notes: None,
             edit: None,
