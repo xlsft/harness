@@ -201,7 +201,7 @@ impl Speech {
                 .child(pane::caption(name, parts.join(" · "), theme));
             let progress = self.downloads.get(&id);
             if let Some(item) = progress.filter(|item| item.operation.loading()) {
-                line = line.child(format!("{}%", item.percent));
+                line = line.child(harness_ui::download_progress(item.percent, theme));
             } else if model.installed {
                 line = line.child(
                     button(("delete", index), tt("common.action.delete"), theme)

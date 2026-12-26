@@ -239,11 +239,11 @@ impl Speech {
                     if frame.done {
                         return Ok(());
                     }
-                    if frame.total_bytes <= 0 {
+                    let Some(percent) =
+                        harness_ui::download_percent(frame.downloaded_bytes, frame.total_bytes)
+                    else {
                         continue;
-                    }
-                    let percent = (frame.downloaded_bytes.clamp(0, frame.total_bytes) as f64 * 100.
-                        / frame.total_bytes as f64) as u8;
+                    };
                     let _ = owner.update(&mut app, |this, cx| {
                         if let Some(item) = this.downloads.get_mut(&id)
                             && item.percent != percent
