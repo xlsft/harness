@@ -27,6 +27,12 @@ impl Change {
 }
 
 pub(super) enum Form {
+    Pull {
+        input: Entity<TextInput>,
+        _watch: Subscription,
+        status: String,
+        percent: u8,
+    },
     Endpoint {
         protocol: String,
         name: Entity<TextInput>,
@@ -156,6 +162,9 @@ impl Providers {
         }
         let service = self.ctx.service.clone();
         match &self.form {
+            Some(Form::Pull { input, .. }) => {
+                self.pull(input.read(cx).value().trim().into(), cx);
+            }
             Some(Form::Endpoint {
                 name,
                 url,
@@ -244,9 +253,41 @@ impl Providers {
     ) -> Stateful<Div> {
         let body = pane::body("provider-form", theme).gap(px(12.));
         if self.save.loading() {
+            if let Form::Pull {
+                input,
+                status,
+                percent,
+                ..
+            } = form
+            {
+                return body
+                    .child(pane::caption(
+                        input.read(cx).value().to_owned(),
+                        format!("{status} · {percent}%"),
+                        theme,
+                    ))
+                    .child(
+                        button("cancel-pull", tt("Cancel"), theme).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.save.clear();
+                                this.form = None;
+                                this.load(true, cx);
+                            },
+                        )),
+                    );
+            }
             return body.child(pane::loading(theme));
         }
         let (body, label, enabled) = match form {
+            Form::Pull { input, .. } => (
+                body.child(pane::field(
+                    tt("Ollama model to pull"),
+                    input.clone(),
+                    theme,
+                )),
+                tt("Pull"),
+                !input.read(cx).value().trim().is_empty(),
+            ),
             Form::Endpoint {
                 name,
                 url,

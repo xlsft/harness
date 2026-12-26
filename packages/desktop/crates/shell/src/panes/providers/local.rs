@@ -115,6 +115,16 @@ impl Providers {
                 body = body.child(item);
             }
         }
+        if provider.kind() == agent::LocalProviderKind::Ollama
+            && provider.enabled
+            && provider.reachable
+        {
+            body = body.child(
+                button("pull-model", tt("Pull"), theme)
+                    .disabled(self.busy())
+                    .on_click(cx.listener(|this, _, window, cx| this.start_pull(window, cx))),
+            );
+        }
         if !provider.builtin {
             let name = if provider.name.is_empty() {
                 provider.base_url.clone()

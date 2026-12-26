@@ -2,6 +2,7 @@
 
 mod form;
 mod local;
+mod pull;
 mod remote;
 
 use super::{PaneContext, resource::Resource};
