@@ -2,7 +2,7 @@ use super::Connection;
 use crate::describe;
 use harness_actions::{Call, Query};
 use harness_locales::tt;
-use harness_wire::harness::{agent, auth, library, llm, mcp, speech};
+use harness_wire::harness::{agent, auth, library, llm, mcp, speech, sync};
 use std::time::Instant;
 use tokio::task::JoinSet;
 
@@ -97,6 +97,11 @@ impl Connection {
                 !call.request.group_id.is_empty() && call.request.index >= 0
             }
             Query::DiscardAttempts(call) => !call.request.group_id.is_empty(),
+            Query::SetOutputStyle(call) => self.selected(&call.request.session_id),
+            Query::PutDocument(call) => call.request.base_version.is_some(),
+            Query::DeleteDocument(call) => {
+                !call.request.id.is_empty() && call.request.base_version.is_some_and(|v| v > 0)
+            }
             Query::StopTask(call) => {
                 self.selected(&call.request.session_id) && !call.request.task_id.is_empty()
             }

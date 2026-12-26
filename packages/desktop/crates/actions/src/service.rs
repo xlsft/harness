@@ -3,7 +3,7 @@
 use crate::Command;
 use async_channel::{Receiver, Sender};
 use harness_locales::tt;
-use harness_wire::harness::{agent, auth, library, llm, mcp, speech};
+use harness_wire::harness::{agent, auth, library, llm, mcp, speech, sync};
 use std::time::Instant;
 
 /// A handle to the window worker. No service endpoint or token enters a feature.
@@ -85,6 +85,7 @@ macro_rules! feature_queries {
     ($define:ident) => {
         $define! {
             agent::agent_service {
+                set_output_style SET_OUTPUT_STYLE SetOutputStyle SetOutputStyleRequest SetOutputStyleResponse;
                 scan_claude_import SCAN_CLAUDE_IMPORT ScanClaudeImport ScanClaudeImportRequest ScanClaudeImportResponse;
                 scan_project_import SCAN_PROJECT_IMPORT ScanProjectImport ScanProjectImportRequest ScanProjectImportResponse;
                 run_project_import RUN_PROJECT_IMPORT RunProjectImport RunProjectImportRequest RunProjectImportResponse;
@@ -362,6 +363,11 @@ macro_rules! feature_queries {
                 confirm_mfa_enrollment CONFIRM_MFA_ENROLLMENT ConfirmMfaEnrollment ConfirmMfaEnrollmentRequest ConfirmMfaEnrollmentResponse;
                 disable_mfa DISABLE_MFA DisableMfa DisableMfaRequest DisableMfaResponse;
                 regenerate_recovery_codes REGENERATE_RECOVERY_CODES RegenerateRecoveryCodes RegenerateRecoveryCodesRequest RegenerateRecoveryCodesResponse;
+            }
+            sync::sync_service {
+                list_changes LIST_CHANGES ListChanges ListChangesRequest ListChangesResponse;
+                put_document PUT_DOCUMENT PutDocument PutDocumentRequest PutDocumentResponse;
+                delete_document DELETE_DOCUMENT DeleteDocument DeleteDocumentRequest DeleteDocumentResponse;
             }
             llm::provider_service {
                 get_search GET_SEARCH GetSearch GetSearchRequest GetSearchResponse;
