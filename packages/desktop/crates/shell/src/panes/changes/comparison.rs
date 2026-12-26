@@ -1,11 +1,8 @@
-use gpui::{
-    Context, Div, Entity, Focusable, KeyDownEvent, Subscription, Window, div, prelude::*, px,
-};
+use gpui::{Context, Div, Entity, Subscription, Window, div, prelude::*, px};
 use harness_input::{Changed, TextInput};
 use harness_locales::{format_tt, tt};
 use harness_ui::{
-    MenuAnchor, MenuItem, Theme, column, icon, icon_button, list_action, menu, menu_item, pane,
-    row, tooltip,
+    MenuAnchor, MenuItem, Theme, icon, icon_button, menu, menu_item, pane, row, tooltip,
 };
 use harness_wire::harness::agent::v1::{DiffBase, DiffBaseKind};
 
@@ -14,6 +11,17 @@ use super::Changes;
 pub(super) struct Filter {
     input: Entity<TextInput>,
     _changed: Subscription,
+}
+
+impl Filter {
+    pub(super) fn new(window: &mut Window, cx: &mut Context<Changes>) -> Self {
+        let input = cx.new(|cx| TextInput::single_line(tt("Filter branches"), window, cx));
+        let changed = cx.subscribe(&input, |_, _, _: &Changed, cx| cx.notify());
+        Self {
+            input,
+            _changed: changed,
+        }
+    }
 }
 
 pub(super) fn branch(name: &str) -> DiffBase {
@@ -55,76 +63,10 @@ impl Changes {
             .on_click(cx.listener(move |this, _, _, cx| this.select(base.clone(), cx)))
     }
 
-    fn filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let input = cx.new(|cx| TextInput::single_line(tt("Filter branches"), window, cx));
-        let changed = cx.subscribe(&input, |_, _, _: &Changed, cx| cx.notify());
-        input.read(cx).focus_handle(cx).focus(window);
-        self.filter = Some(Filter {
-            input,
-            _changed: changed,
-        });
-        cx.notify();
-    }
-
-    pub(super) fn branches(&self, filter: &Filter, theme: Theme, cx: &mut Context<Self>) -> Div {
-        let query = filter.input.read(cx).value().trim().to_lowercase();
-        let mut rows = pane::body("branches", theme);
-        let mut matches = 0;
-        if let Some(bases) = self.bases.data() {
-            for (index, item) in bases.branches.iter().enumerate() {
-                if !item.name.to_lowercase().contains(&query) {
-                    continue;
-                }
-                matches += 1;
-                let base = branch(&item.name);
-                rows = rows.child(
-                    list_action(pane::item(("branch", index), theme), theme)
-                        .tooltip(tooltip(item.name.clone()))
-                        .child(icon("branch", 14., theme.muted))
-                        .child(div().flex_1().truncate().child(item.name.clone()))
-                        .when(self.base == base, |row| {
-                            row.child(icon("check", 13., theme.accent))
-                        })
-                        .on_click(cx.listener(move |this, _, _, cx| this.select(base.clone(), cx))),
-                );
-            }
-            if bases.branches_truncated {
-                rows = rows.child(pane::section(
-                    format_tt("Showing the first {0} branches", &[&bases.branches.len()]),
-                    theme,
-                ));
-            }
-        }
-        column()
-            .min_h_0()
-            .flex_1()
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" {
-                    this.filter = None;
-                    cx.stop_propagation();
-                    cx.notify();
-                }
-            }))
-            .child(
-                pane::toolbar(theme)
-                    .child(div().flex_1().min_w_0().child(filter.input.clone()))
-                    .child(
-                        icon_button("close-filter", "close", tt("Close"), theme).on_click(
-                            cx.listener(|this, _, _, cx| {
-                                this.filter = None;
-                                cx.notify();
-                            }),
-                        ),
-                    ),
-            )
-            .child(rows.when(matches == 0, |rows| {
-                rows.child(pane::empty("branch", tt("No matching branches"), "", theme))
-            }))
-    }
-
     pub(super) fn toolbar(&self, theme: Theme, cx: &Context<Self>) -> Div {
         let bases = self.bases.data();
         let trigger = row()
+            .debug_selector(|| "changes-compare".into())
             .gap(px(6.))
             .min_w_0()
             .child(
@@ -141,6 +83,12 @@ impl Changes {
         let mut compare = menu("comparison", trigger, theme)
             .anchor(MenuAnchor::BottomLeft)
             .width(320.)
+            .on_open(cx.listener(|this, _, window, cx| {
+                this.filter
+                    .input
+                    .update(cx, |input, cx| input.set_value("", window, cx));
+                this.load_bases(cx);
+            }))
             .item(self.option(
                 all,
                 DiffBase {
@@ -150,7 +98,9 @@ impl Changes {
                 cx,
             ));
         if let Some(data) = bases.filter(|data| data.in_git) {
+            let query = self.filter.input.read(cx).value().trim().to_lowercase();
             compare = compare
+                .search(self.filter.input.clone())
                 .item(self.option(
                     menu_item(tt("Uncommitted changes")),
                     DiffBase {
@@ -160,26 +110,45 @@ impl Changes {
                     cx,
                 ))
                 .separator()
-                .item(
-                    menu_item(tt("Compare against"))
-                        .icon("branch")
-                        .disabled(data.branches.is_empty())
-                        .on_click(cx.listener(|this, _, window, cx| this.filter(window, cx))),
+                .item(menu_item(tt("Compare against")));
+            let mut branches = data
+                .branches
+                .iter()
+                .filter(|item| query.is_empty() || item.name.to_lowercase().contains(&query))
+                .peekable();
+            if branches.peek().is_none() {
+                compare = compare.item(menu_item(tt("No matching branches")));
+            }
+            compare = compare.items(branches.map(|item| {
+                self.option(
+                    menu_item(item.name.clone()).icon("branch"),
+                    branch(&item.name),
+                    cx,
                 )
-                .item(menu_item(tt("Commits")))
-                .items(data.commits.iter().map(|item| {
-                    self.option(
-                        menu_item(item.subject.clone())
-                            .description(item.sha.chars().take(7).collect::<String>()),
-                        commit(&item.sha),
-                        cx,
-                    )
-                }));
-            if data.commits_truncated {
+            }));
+            if data.branches_truncated {
                 compare = compare.item(menu_item(format_tt(
-                    "Showing the first {0} commits",
-                    &[&data.commits.len()],
+                    "Showing the first {0} branches",
+                    &[&data.branches.len()],
                 )));
+            }
+            if query.is_empty() && !data.commits.is_empty() {
+                compare = compare.separator().item(menu_item(tt("Commits"))).items(
+                    data.commits.iter().map(|item| {
+                        self.option(
+                            menu_item(item.subject.clone())
+                                .description(item.sha.chars().take(7).collect::<String>()),
+                            commit(&item.sha),
+                            cx,
+                        )
+                    }),
+                );
+                if data.commits_truncated {
+                    compare = compare.item(menu_item(format_tt(
+                        "Showing the first {0} commits",
+                        &[&data.commits.len()],
+                    )));
+                }
             }
         }
         let owner = cx.weak_entity();

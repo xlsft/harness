@@ -22,7 +22,7 @@ use super::{PaneContext, resource::Resource};
 use comparison::Filter;
 use file::Review;
 
-pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
+pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
         let mut view = Changes {
             ctx,
@@ -38,7 +38,7 @@ pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
             review: HashMap::new(),
             list: ListState::new(0, ListAlignment::Top, px(120.)),
             mode: DiffMode::default(),
-            filter: None,
+            filter: Filter::new(window, cx),
             timer: None,
             delay: Rc::default(),
         };
@@ -61,7 +61,7 @@ struct Changes {
     review: HashMap<String, Review>,
     list: ListState,
     mode: DiffMode,
-    filter: Option<Filter>,
+    filter: Filter,
     timer: Option<Task<()>>,
     delay: Rc<Cell<i32>>,
 }
@@ -80,6 +80,14 @@ impl Changes {
     }
 
     fn refresh(&mut self, cx: &mut Context<Self>) {
+        self.load_bases(cx);
+        self.measure(cx);
+    }
+
+    fn load_bases(&mut self, cx: &mut Context<Self>) {
+        if self.bases.loading() || !self.local() {
+            return;
+        }
         let ctx = self.ctx.clone();
         self.bases.refresh(cx, |this| &mut this.bases, async move {
             ctx.service
@@ -88,7 +96,6 @@ impl Changes {
                 })
                 .await
         });
-        self.measure(cx);
     }
 
     fn measure(&mut self, cx: &mut Context<Self>) {
@@ -122,7 +129,6 @@ impl Changes {
     }
 
     fn select(&mut self, base: DiffBase, cx: &mut Context<Self>) {
-        self.filter = None;
         if self.base == base {
             cx.notify();
             return;
@@ -240,9 +246,6 @@ impl Render for Changes {
             ));
         }
         view = view.child(self.toolbar(theme, cx));
-        if let Some(filter) = &self.filter {
-            return view.child(self.branches(filter, theme, cx));
-        }
         if let Some(error) = self
             .diff
             .error()
