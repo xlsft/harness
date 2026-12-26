@@ -1,7 +1,8 @@
 use harness_session::{Catalog, Session};
 use harness_wire::harness::agent::v1::{
     AnswerQuestionRequest, InitializeResponse, RecentFolder, RemoveQueuedMessageRequest,
-    RespondToPermissionRequest, RespondToPlanRequest,
+    RespondToPermissionRequest, RespondToPlanRequest, SetAcpModeRequest, SetEffortRequest,
+    SetModelRequest, SetPermissionModeRequest,
 };
 use std::sync::{Arc, RwLock};
 
@@ -21,6 +22,10 @@ pub enum Command {
         session_id: String,
         text: String,
     },
+    SetModel(SetModelRequest),
+    SetEffort(SetEffortRequest),
+    SetPermissionMode(SetPermissionModeRequest),
+    SetAcpMode(SetAcpModeRequest),
     Interrupt(String),
     Background {
         session_id: String,

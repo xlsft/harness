@@ -107,6 +107,20 @@ impl Client {
         RemoveQueuedMessageRequest,
         RemoveQueuedMessageResponse
     );
+    unary!(set_model, SET_MODEL, SetModelRequest, SetModelResponse);
+    unary!(set_effort, SET_EFFORT, SetEffortRequest, SetEffortResponse);
+    unary!(
+        set_permission_mode,
+        SET_PERMISSION_MODE,
+        SetPermissionModeRequest,
+        SetPermissionModeResponse
+    );
+    unary!(
+        set_acp_mode,
+        SET_ACP_MODE,
+        SetAcpModeRequest,
+        SetAcpModeResponse
+    );
     unary!(interrupt, INTERRUPT, InterruptRequest, InterruptResponse);
     unary!(
         respond_to_permission,

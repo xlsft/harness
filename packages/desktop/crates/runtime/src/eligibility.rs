@@ -1,6 +1,9 @@
 use harness_actions::Command;
 use harness_session::Session;
-use harness_wire::harness::agent::v1::session_event::Event;
+use harness_wire::harness::{
+    agent::v1::{PermissionMode, SessionFeature, session_event::Event},
+    llm::v1::Effort,
+};
 use harness_workspace::{Command as Action, Context, Registry};
 
 /// Revalidate a window command against the active session immediately before dispatch.
@@ -8,16 +11,49 @@ pub(super) fn eligible(session: &Session, command: &Command, registry: &Registry
     if !session.writable() {
         return false;
     }
+    let Some(info) = session.info() else {
+        return false;
+    };
     let id = session.id();
+    let harness = matches!(info.engine.as_str(), "" | "harness");
+    let supports =
+        |feature: SessionFeature| !info.unsupported_features().any(|item| item == feature);
     match command {
         Command::Send { session_id, uuid, text } => !uuid.is_empty() && session_id == id && !text.trim().is_empty(),
+        Command::SetModel(request) => {
+            request.session_id == id
+                && !request.model.trim().is_empty()
+                && (request.engine.is_empty() || request.engine == info.engine || (harness && request.engine == "harness"))
+                && if harness {
+                    supports(SessionFeature::ModelCatalog)
+                } else {
+                    info.acp.as_ref().is_some_and(|acp| acp.models.iter().any(|model| model.id == request.model))
+                }
+        }
+        Command::SetEffort(request) => {
+            request.session_id == id
+                && supports(SessionFeature::Effort)
+                && if harness {
+                    request.level_id.is_empty() && request.effort() != Effort::Unspecified
+                } else {
+                    info.acp.as_ref().is_some_and(|acp| acp.efforts.iter().any(|level| level.id == request.level_id))
+                }
+        }
+        Command::SetPermissionMode(request) => {
+            request.session_id == id && harness && request.mode() != PermissionMode::Unspecified
+                && (request.mode() != PermissionMode::Auto || supports(SessionFeature::Classifier))
+        }
+        Command::SetAcpMode(request) => {
+            request.session_id == id && !info.remote &&
+                info.acp.as_ref().is_some_and(|acp| acp.modes.iter().any(|mode| mode.id == request.mode_id))
+        }
         Command::Interrupt(session_id) => session_id == id && session.turn_running(),
         Command::Background { session_id, tool_use_id } => {
             session_id == id && session.tool(tool_use_id).is_some_and(|call| {
                 registry.allows(
                     call,
                     Context {
-                        remote: session.info().is_some_and(|info| info.remote),
+                        remote: info.remote,
                         interruptible: session.turn_running(),
                         can_open_file: false,
                     },
@@ -112,6 +148,56 @@ mod tests {
         );
         assert!(remote.caught_up());
         assert!(!eligible(&remote, &prompt, &registry));
+    }
+
+    #[test]
+    fn choices_are_scoped_to_the_active_engine_and_capabilities() {
+        let mut session = connected();
+        let registry = Registry::default();
+        let model = Command::SetModel(SetModelRequest {
+            session_id: "selected".into(),
+            model: "example".into(),
+            engine: "harness".into(),
+        });
+        let effort = Command::SetEffort(SetEffortRequest {
+            session_id: "selected".into(),
+            effort: Effort::High.into(),
+            ..Default::default()
+        });
+        let mode = Command::SetPermissionMode(SetPermissionModeRequest {
+            session_id: "selected".into(),
+            mode: PermissionMode::Plan.into(),
+        });
+        let acp_mode = Command::SetAcpMode(SetAcpModeRequest {
+            session_id: "selected".into(),
+            mode_id: "review".into(),
+        });
+        for command in [&model, &effort, &mode] {
+            assert!(eligible(&session, command, &registry));
+        }
+        assert!(!eligible(&session, &acp_mode, &registry));
+        publish(
+            &mut session,
+            Event::SessionUpdated(Box::new(SessionInfo {
+                id: "selected".into(),
+                engine: "acp:other".into(),
+                unsupported_features: vec![SessionFeature::Effort.into()],
+                acp: Some(AcpSessionState {
+                    modes: vec![AcpMode {
+                        id: "review".into(),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                }),
+                ..Default::default()
+            })),
+        );
+        assert!(eligible(&session, &acp_mode, &registry));
+        for command in [&model, &effort, &mode] {
+            assert!(!eligible(&session, command, &registry));
+        }
+        session.subscribe();
+        assert!(!eligible(&session, &acp_mode, &registry));
     }
 
     #[test]

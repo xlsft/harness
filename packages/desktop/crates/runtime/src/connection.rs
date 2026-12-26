@@ -226,6 +226,18 @@ impl Connection {
                     .await?;
                 return Ok(Update::Sent(session_id));
             }
+            Command::SetModel(request) => {
+                self.client.set_model(request).await?;
+            }
+            Command::SetEffort(request) => {
+                self.client.set_effort(request).await?;
+            }
+            Command::SetPermissionMode(request) => {
+                self.client.set_permission_mode(request).await?;
+            }
+            Command::SetAcpMode(request) => {
+                self.client.set_acp_mode(request).await?;
+            }
             Command::Interrupt(session_id) => {
                 self.client
                     .interrupt(InterruptRequest { session_id })
