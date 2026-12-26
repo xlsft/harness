@@ -1516,6 +1516,7 @@ dependencies = [
  "base64 0.22.1",
  "flate2",
  "getrandom 0.2.17",
+ "harness-links",
  "minisign",
  "semver",
  "serde",
@@ -1528,6 +1529,13 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tauri-plugin-updater",
+]
+
+[[package]]
+name = "harness-links"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
