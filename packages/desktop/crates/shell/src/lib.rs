@@ -39,6 +39,7 @@ use decisions::Decision;
 pub use dictation::Recording;
 pub use harness_actions::{Command, Update};
 pub use layout::Layout;
+pub use preferences::LanguageChanged;
 
 enum Screen {
     Connecting,

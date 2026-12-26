@@ -145,6 +145,7 @@ impl Settings {
                     this.search.update(cx, |input, cx| {
                         input.set_placeholder(tt("common.action.search"), cx)
                     });
+                    cx.set_global(crate::LanguageChanged);
                     cx.refresh_windows();
                 }
             },

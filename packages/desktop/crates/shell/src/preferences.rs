@@ -7,6 +7,10 @@ use harness_wire::harness::agent::v1::{DeviceSettings, GetDeviceSettingsRequest}
 
 use super::Shell;
 
+/// Notifies host controls outside the render tree after a saved language change.
+pub struct LanguageChanged;
+impl Global for LanguageChanged {}
+
 pub(crate) struct LocaleWriter(pub fn(&str) -> std::io::Result<()>);
 impl Global for LocaleWriter {}
 

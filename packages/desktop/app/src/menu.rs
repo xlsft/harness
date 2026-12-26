@@ -6,8 +6,14 @@ use harness_input::Edit;
 use harness_locales::tt;
 
 /// Install after registering shortcuts so AppKit can display their key equivalents.
-pub(super) fn install(cx: &App) {
-    cx.set_menus(vec![
+pub(super) fn install(cx: &mut App) {
+    cx.set_menus(menus());
+    cx.observe_global::<harness_shell::LanguageChanged>(|cx| cx.set_menus(menus()))
+        .detach();
+}
+
+fn menus() -> Vec<Menu> {
+    vec![
         Menu {
             name: "Harness".into(),
             items: vec![MenuItem::action(tt("common.action.quit"), Quit)],
@@ -28,5 +34,20 @@ pub(super) fn install(cx: &App) {
                 ),
             ],
         },
-    ]);
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use harness_locales::set_locale;
+
+    #[test]
+    fn edit_menu_is_a_heading_in_the_selected_language() {
+        assert!(set_locale("ru"));
+        let russian = menus();
+        assert!(set_locale("en"));
+        assert_eq!(russian[1].name.as_ref(), "Правка");
+        assert_eq!(menus()[1].name.as_ref(), "Edit");
+    }
 }
