@@ -294,6 +294,7 @@ impl Menu {
 struct State {
     focus: FocusHandle,
     bounds: Rc<Cell<Bounds<Pixels>>>,
+    context_point: Option<gpui::Point<Pixels>>,
     scroll: ScrollHandle,
     open: bool,
     active: Option<usize>,
@@ -311,6 +312,7 @@ impl State {
     fn close(&mut self, cx: &mut gpui::Context<Self>) {
         if self.open {
             self.open = false;
+            self.context_point = None;
             self.confirming = None;
             self.active = None;
             self.dragging = None;
@@ -493,6 +495,7 @@ impl RenderOnce for Menu {
             State {
                 focus,
                 bounds: Rc::default(),
+                context_point: None,
                 scroll: ScrollHandle::new(),
                 open: false,
                 active: None,
@@ -518,7 +521,13 @@ impl RenderOnce for Menu {
         let current = state.read(cx);
         let slider = self.range.is_some();
         let panel = current.open.then(|| {
-            let rect = current.bounds.get();
+            let rect = current.context_point.map_or_else(
+                || current.bounds.get(),
+                |origin| Bounds {
+                    origin,
+                    size: Default::default(),
+                },
+            );
             let above = matches!(self.anchor, MenuAnchor::TopLeft | MenuAnchor::TopRight);
             let right = matches!(self.anchor, MenuAnchor::TopRight | MenuAnchor::BottomRight);
             let top = rect.top() - px(4.);
@@ -653,8 +662,10 @@ impl RenderOnce for Menu {
         }
         if self.context {
             let open = open.clone();
-            trigger = trigger.on_mouse_down(gpui::MouseButton::Right, move |_, window, cx| {
+            let state = state.clone();
+            trigger = trigger.on_mouse_down(gpui::MouseButton::Right, move |event, window, cx| {
                 cx.stop_propagation();
+                state.update(cx, |menu, _| menu.context_point = Some(event.position));
                 open(&ClickEvent::default(), first, window, cx);
             });
         } else {

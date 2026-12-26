@@ -202,4 +202,12 @@ fn closed_context_menu_preserves_navigation_inside_its_trigger(cx: &mut gpui::Te
     cx.run_until_parked();
     assert_eq!(keys.get(), 4);
     assert!(cx.debug_bounds("menu-panel").is_none());
+    let origin = point(px(110.), px(120.));
+    cx.simulate_mouse_move(origin, None, Default::default());
+    cx.simulate_mouse_down(origin, gpui::MouseButton::Right, Default::default());
+    cx.simulate_mouse_up(origin, gpui::MouseButton::Right, Default::default());
+    cx.run_until_parked();
+    let popup = cx.debug_bounds("menu-panel").unwrap();
+    assert_eq!(popup.origin, origin + point(px(0.), px(4.)));
+    assert!(popup.size.height >= px(28.));
 }
