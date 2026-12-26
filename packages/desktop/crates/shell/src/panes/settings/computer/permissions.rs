@@ -19,22 +19,18 @@ fn settings_url(permission: &ComputerUsePermission) -> Option<&str> {
 }
 
 impl Computer {
-    pub(super) fn permissions(
-        &self,
-        status: &ComputerUseStatus,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Div {
+    pub(super) fn permissions(&self, status: &ComputerUseStatus, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let app = Path::new(&status.app_path);
         column()
             .flex_none()
             .gap(px(8.))
             .child(pane::setting(
                 tt("settings.computer.permissions.title"),
-                button("check-permissions", tt("diagnostics.health.retry"), theme)
+                button("check-permissions", tt("diagnostics.health.retry"))
                     .disabled(self.status.loading())
                     .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
-                theme,
             ))
             .child(tt("settings.computer.permissions.description"))
             .children(status.permissions.iter().enumerate().map(|(index, p)| {
@@ -51,10 +47,11 @@ impl Computer {
                 let mut item = row()
                     .gap(px(12.))
                     .p(px(12.))
-                    .child(monogram(
-                        icon(glyph, 16., if p.granted { theme.text } else { theme.muted }),
-                        theme,
-                    ))
+                    .child(monogram(icon(
+                        glyph,
+                        16.,
+                        if p.granted { theme.text } else { theme.muted },
+                    )))
                     .child(
                         column()
                             .flex_1()
@@ -76,7 +73,6 @@ impl Computer {
                         button(
                             ("open-permission", index),
                             tt("settings.computer.permissions.open"),
-                            theme,
                         )
                         .disabled(self.status.loading())
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -110,7 +106,6 @@ impl Computer {
                                             button(
                                                 ("show-app", index),
                                                 tt("settings.computer.permissions.finder"),
-                                                theme,
                                             )
                                             .on_click(move |_, _, cx| cx.reveal_path(&path)),
                                         )

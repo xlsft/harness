@@ -204,28 +204,25 @@ impl Scheduled {
         cx.notify();
     }
 
-    pub(super) fn form(&self, editor: &Editor, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn form(&self, editor: &Editor, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let new = editor.base.id.is_empty();
         let title = if new {
             tt("scheduled.editor.createTitle")
         } else {
             tt("scheduled.editor.editTitle")
         };
-        let frame = pane::frame(theme).child(pane::toolbar(theme).child(title));
+        let frame = pane::frame().child(pane::toolbar().child(title));
         if self.busy() {
-            return frame.child(pane::loading(theme));
+            return frame.child(pane::loading());
         }
-        let mut body = pane::body("schedule-editor", theme)
+        let mut body = pane::body("schedule-editor")
             .gap(px(16.))
-            .child(pane::field(
-                tt("common.field.name"),
-                editor.name.clone(),
-                theme,
-            ))
+            .child(pane::field(tt("common.field.name"), editor.name.clone()))
             .child(pane::field(
                 tt("scheduled.editor.instructions"),
                 editor.prompt.clone(),
-                theme,
             ))
             .child(pane::field(
                 tt("scheduled.editor.trigger"),
@@ -240,10 +237,8 @@ impl Scheduled {
                     ],
                     trigger_label,
                     |editor, kind| editor.kind = kind,
-                    theme,
                     cx,
                 ),
-                theme,
             ));
         match editor.kind {
             ScheduleTriggerKind::Cron => {
@@ -261,10 +256,8 @@ impl Scheduled {
                         ],
                         Frequency::label,
                         |editor, frequency| editor.frequency = frequency,
-                        theme,
                         cx,
                     ),
-                    theme,
                 ));
                 if editor.frequency == Frequency::Weekly {
                     body = body.child(pane::field(
@@ -275,10 +268,8 @@ impl Scheduled {
                             0..7,
                             timing::day_name,
                             |editor, day| editor.day = day,
-                            theme,
                             cx,
                         ),
-                        theme,
                     ));
                 }
                 let (label, field) = match editor.frequency {
@@ -286,20 +277,18 @@ impl Scheduled {
                     Frequency::Custom => (tt("scheduled.editor.cronHint"), &editor.cron),
                     _ => (tt("scheduled.editor.time"), &editor.time),
                 };
-                body = body.child(pane::field(label, field.clone(), theme));
+                body = body.child(pane::field(label, field.clone()));
             }
             ScheduleTriggerKind::Once => {
                 body = body.child(pane::field(
                     tt("scheduled.editor.onceAt"),
                     editor.at.clone(),
-                    theme,
                 ))
             }
             ScheduleTriggerKind::Interval => {
                 body = body.child(pane::field(
                     tt("scheduled.editor.intervalMinutes"),
                     editor.minutes.clone(),
-                    theme,
                 ))
             }
             ScheduleTriggerKind::Webhook => body = body.child(tt("scheduled.editor.webhookHint")),
@@ -321,7 +310,7 @@ impl Scheduled {
             );
         }
         body = body.child(
-            button("advanced", tt("scheduled.editor.advanced"), theme)
+            button("advanced", tt("scheduled.editor.advanced"))
                 .selected(editor.advanced)
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(editor) = &mut this.editor {
@@ -334,7 +323,7 @@ impl Scheduled {
             let label = tt("scheduled.editor.catchUp");
             body = body.child(pane::setting(
                 label,
-                pane::switch("catch-up", label, editor.base.catch_up, theme).on_click(cx.listener(
+                pane::switch("catch-up", label, editor.base.catch_up).on_click(cx.listener(
                     |this, _, _, cx| {
                         if let Some(editor) = &mut this.editor {
                             editor.base.catch_up = !editor.base.catch_up;
@@ -342,27 +331,22 @@ impl Scheduled {
                         }
                     },
                 )),
-                theme,
             ));
         }
         frame.child(body).child(
-            pane::toolbar(theme)
-                .justify_end()
-                .child(self.cancel(theme, cx))
-                .child(
-                    button(
-                        "save-schedule",
-                        if new {
-                            tt("common.action.create")
-                        } else {
-                            tt("common.action.save")
-                        },
-                        theme,
-                    )
-                    .primary()
-                    .disabled(editor.prompt.read(cx).value().trim().is_empty() || invalid_trigger)
-                    .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
-                ),
+            pane::toolbar().justify_end().child(self.cancel(cx)).child(
+                button(
+                    "save-schedule",
+                    if new {
+                        tt("common.action.create")
+                    } else {
+                        tt("common.action.save")
+                    },
+                )
+                .primary()
+                .disabled(editor.prompt.read(cx).value().trim().is_empty() || invalid_trigger)
+                .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
+            ),
         )
     }
 }
@@ -373,10 +357,9 @@ fn choice<T: Copy + Eq + 'static>(
     options: impl IntoIterator<Item = T>,
     label: fn(T) -> &'static str,
     apply: fn(&mut Editor, T),
-    theme: Theme,
     cx: &Context<Scheduled>,
 ) -> impl IntoElement {
-    pane::select_menu(id, label(selected), theme).items(options.into_iter().map(|option| {
+    pane::select_menu(id, label(selected)).items(options.into_iter().map(|option| {
         menu_item(label(option))
             .selected(selected == option)
             .on_click(cx.listener(move |this, _, _, cx| {

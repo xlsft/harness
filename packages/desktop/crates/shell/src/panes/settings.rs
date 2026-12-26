@@ -310,14 +310,16 @@ impl Settings {
         }
     }
 
-    fn navigation(&self, theme: Theme, cx: &mut Context<Self>) -> AnyElement {
+    fn navigation(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = Theme::current();
+
         if !self.wide {
             let choices = sections();
             let label = choices
                 .iter()
                 .find(|item| item.key == self.section)
                 .map_or(tt("pane.settings.title"), |item| item.label);
-            let mut menu = pane::select_menu("settings-sections", label, theme);
+            let mut menu = pane::select_menu("settings-sections", label);
             let mut group = None;
             for item in choices {
                 if group.is_some_and(|previous| item.group != previous) {
@@ -337,10 +339,10 @@ impl Settings {
                     cx.listener(move |this, _, window, cx| this.select(item.key, window, cx)),
                 ));
             }
-            return pane::toolbar(theme).child(menu).into_any_element();
+            return pane::toolbar().child(menu).into_any_element();
         }
         let query = self.search.read(cx).value();
-        let mut list = pane::body("settings-sections", theme)
+        let mut list = pane::body("settings-sections")
             .flex_none()
             .w(px(200.))
             .h_full()
@@ -357,7 +359,7 @@ impl Settings {
             let current = item.key == self.section;
             let enabled = self.ctx.can_open(Pane::settings(item.key), cx);
             list = list.child(
-                pane::item(item.key, theme)
+                pane::item(item.key)
                     .when(current, |view| {
                         view.bg(theme.raised).text_color(theme.strong)
                     })
@@ -371,9 +373,9 @@ impl Settings {
                     .when_else(
                         enabled,
                         |view| {
-                            list_action(view, theme).on_click(cx.listener(
-                                move |this, _, window, cx| this.select(item.key, window, cx),
-                            ))
+                            list_action(view).on_click(cx.listener(move |this, _, window, cx| {
+                                this.select(item.key, window, cx)
+                            }))
                         },
                         |view| view.text_color(theme.disabled),
                     ),
@@ -385,27 +387,26 @@ impl Settings {
         .into_any_element()
     }
 
-    fn content(&mut self, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if let Some(child) = &self.child {
             return child.clone().into_any_element();
         }
-        let body = pane::body(SharedString::from(self.section.clone()), theme)
+        let body = pane::body(SharedString::from(self.section.clone()))
             .px(px(if self.wide { 28. } else { 16. }))
             .pt(px(20.))
             .pb(px(32.));
         match self.section.as_str() {
-            "appearance" => body.child(self.device_options(theme, cx)),
-            "sandbox" => body.child(self.sandbox_options(theme, window, cx)),
+            "appearance" => body.child(self.device_options(cx)),
+            "sandbox" => body.child(self.sandbox_options(window, cx)),
             "sessions" | "memory" => body
                 .when(self.section == "sessions", |body| {
-                    body.child(self.device_options(theme, cx))
+                    body.child(self.device_options(cx))
                 })
-                .child(self.preference_options(theme, cx)),
+                .child(self.preference_options(cx)),
             _ => body.child(pane::empty(
                 "settings",
                 tt("common.status.unsupportedBuild"),
                 tt("settings.section.unavailable"),
-                theme,
             )),
         }
         .into_any_element()
@@ -414,10 +415,9 @@ impl Settings {
 
 impl Render for Settings {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
         let owner = cx.weak_entity();
         let wide = self.wide;
-        pane::frame(theme)
+        pane::frame()
             .relative()
             .when(wide, |view| view.flex_row())
             .child(
@@ -438,8 +438,8 @@ impl Render for Settings {
                 .absolute()
                 .inset_0(),
             )
-            .child(self.navigation(theme, cx))
-            .child(self.content(theme, window, cx))
+            .child(self.navigation(cx))
+            .child(self.content(window, cx))
     }
 }
 

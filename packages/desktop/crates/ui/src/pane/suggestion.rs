@@ -1,4 +1,4 @@
-use crate::{Button, Theme, copy_button, icon_button, row, tooltip};
+use crate::{Button, copy_button, icon_button, row, tooltip};
 use gpui::{App, ClickEvent, Div, ElementId, SharedString, Stateful, Window, prelude::*, px};
 use harness_locales::tt;
 
@@ -15,12 +15,11 @@ pub fn suggestion(
     id: impl Into<ElementId>,
     text: impl Into<SharedString>,
     description: impl Into<SharedString>,
-    theme: Theme,
 ) -> Suggestion {
     let text = text.into();
     let description = description.into();
     let empty = text.is_empty();
-    let caption = super::caption(text.clone(), description.clone(), theme);
+    let caption = super::caption(text.clone(), description.clone());
     let details = if description.is_empty() {
         text.clone()
     } else {
@@ -33,15 +32,14 @@ pub fn suggestion(
         .tooltip(tooltip(details))
         .child(caption)
         .child(
-            copy_button("copy", "copy", tt("common.action.copy"), theme, move || {
+            copy_button("copy", "copy", tt("common.action.copy"), move || {
                 text.to_string()
             })
             .disabled(empty),
         );
     Suggestion {
         view,
-        insert: icon_button("insert", "plus", tt("composer.suggestion.insert"), theme)
-            .disabled(empty),
+        insert: icon_button("insert", "plus", tt("composer.suggestion.insert")).disabled(empty),
         actionable: false,
     }
 }

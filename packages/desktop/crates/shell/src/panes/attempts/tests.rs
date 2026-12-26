@@ -58,22 +58,23 @@ fn replacing_a_branch_or_choosing_another_winner_invalidates_confirmation() {
 
 #[test]
 fn test_policy_and_deadlines_override_exit_code() {
-    let theme = Theme::dark();
+    Theme::set_mode("dark");
+    let theme = Theme::current();
     let mut check = AttemptCheck {
         refused: true,
         timed_out: true,
         ..Default::default()
     };
-    let refused = status::check(&check, theme);
+    let refused = status::check(&check);
     assert_eq!(refused.1, theme.bad);
     check.refused = false;
-    let timeout = status::check(&check, theme);
+    let timeout = status::check(&check);
     assert_ne!(refused.0, timeout.0);
     assert_eq!(timeout.1, theme.bad);
     check.timed_out = false;
-    assert_eq!(status::check(&check, theme).1, theme.ok);
+    assert_eq!(status::check(&check).1, theme.ok);
     check.exit_code = 2;
-    assert_eq!(status::check(&check, theme).1, theme.bad);
+    assert_eq!(status::check(&check).1, theme.bad);
 }
 
 #[path = "test/fixtures/watch.rs"]

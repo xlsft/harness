@@ -3,7 +3,7 @@ use std::time::Duration;
 use gpui::{App, ClipboardItem, ElementId, Task, Timer, Window, prelude::*};
 use harness_locales::tt;
 
-use crate::{Theme, icon_button};
+use crate::icon_button;
 
 const COPY_FEEDBACK: Duration = Duration::from_millis(1200);
 
@@ -13,7 +13,6 @@ pub struct CopyButton {
     id: ElementId,
     glyph: &'static str,
     label: &'static str,
-    theme: Theme,
     source: Box<dyn Fn() -> String>,
     disabled: bool,
 }
@@ -23,14 +22,12 @@ pub fn copy_button(
     id: impl Into<ElementId>,
     glyph: &'static str,
     label: &'static str,
-    theme: Theme,
     source: impl Fn() -> String + 'static,
 ) -> CopyButton {
     CopyButton {
         id: id.into(),
         glyph,
         label,
-        theme,
         source: Box::new(source),
         disabled: false,
     }
@@ -55,7 +52,7 @@ impl RenderOnce for CopyButton {
         } else {
             (self.glyph, self.label)
         };
-        icon_button(self.id, glyph, label, self.theme)
+        icon_button(self.id, glyph, label)
             .size(14.)
             .hit_size(26.)
             .selected(copied)
@@ -89,7 +86,7 @@ mod tests {
     fn resolving_a_clipboard_payload_is_deferred_until_activation() {
         let reads = Rc::new(Cell::new(0));
         let count = reads.clone();
-        let control = copy_button("copy", "clipboard", "Copy", Theme::dark(), move || {
+        let control = copy_button("copy", "clipboard", "Copy", move || {
             count.set(count.get() + 1);
             "actual text".into()
         });

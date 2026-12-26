@@ -249,9 +249,10 @@ fn effort_choices(
 fn mode_choices(
     target: Target<'_>,
     profile: Option<&InitializeResponse>,
-    theme: Theme,
     cx: &Context<Shell>,
 ) -> Vec<MenuItem> {
+    let theme = Theme::current();
+
     if let Some((modes, current)) = target.acp_modes() {
         return modes
             .iter()
@@ -329,12 +330,7 @@ impl Shell {
         !self.folder.path().is_empty() && self.draft_target().supports(SessionFeature::Worktree)
     }
 
-    pub(super) fn session_controls(
-        &self,
-        info: Option<&SessionInfo>,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Div {
+    pub(super) fn session_controls(&self, info: Option<&SessionInfo>, cx: &Context<Self>) -> Div {
         let requested = self.controls.requested.take();
         let profile = self.profile.as_deref();
         if info.is_some_and(|info| {
@@ -346,7 +342,7 @@ impl Shell {
         let acp = target.acp_modes().is_some();
         let (model, effort, mode) = labels(profile, target);
         let efforts = effort_choices(target, profile, cx);
-        let modes = mode_choices(target, profile, theme, cx);
+        let modes = mode_choices(target, profile, cx);
         row().min_w_0().child(
             row()
                 .id(SharedString::from(format!(
@@ -355,7 +351,7 @@ impl Shell {
                 )))
                 .min_w_0()
                 .child(
-                    self.model_picker(target, model, theme, cx)
+                    self.model_picker(target, model, cx)
                         .request_open(requested == Some(models::Picker::Model)),
                 )
                 .when(!efforts.is_empty(), |row| {
@@ -366,7 +362,6 @@ impl Shell {
                             tt("composer.effort.label"),
                             efforts,
                             self.busy(),
-                            theme,
                         )
                         .request_open(requested == Some(models::Picker::Effort)),
                     )
@@ -382,7 +377,6 @@ impl Shell {
                         },
                         modes,
                         self.busy() || acp && info.is_some_and(|info| info.remote),
-                        theme,
                     ))
                 }),
         )

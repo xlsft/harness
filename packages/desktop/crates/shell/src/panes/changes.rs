@@ -243,12 +243,13 @@ impl Changes {
 }
 
 impl Render for Changes {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let mut view = pane::frame(theme);
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        let mut view = pane::frame();
         self.project_history(cx);
         self.sync_comments();
-        view = view.child(self.toolbar(theme, cx));
+        view = view.child(self.toolbar(cx));
         if let Some(error) = self
             .diff
             .error()
@@ -257,7 +258,6 @@ impl Render for Changes {
         {
             view = view.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| {
                     this.version = None;
                     this.refresh(cx);
@@ -268,14 +268,13 @@ impl Render for Changes {
             .listing()
             .filter(|data| !data.files.is_empty() || !self.diff.loading())
         else {
-            return view.when(self.diff.loading(), |view| view.child(pane::loading(theme)));
+            return view.when(self.diff.loading(), |view| view.child(pane::loading()));
         };
         if data.files.is_empty() {
             return view.child(pane::empty(
                 "diff",
                 tt("session.changes.empty"),
                 tt("session.changes.emptyHint"),
-                theme,
             ));
         }
         view.child(
@@ -308,19 +307,18 @@ impl Render for Changes {
                 .child(diff_stats(
                     data.additions.max(0) as usize,
                     data.deletions.max(0) as usize,
-                    theme,
                 )),
         )
         .when(data.truncated, |view| {
-            view.child(pane::section(
-                format_tt("session.changes.fileLimit", &[&data.files.len()]),
-                theme,
-            ))
+            view.child(pane::section(format_tt(
+                "session.changes.fileLimit",
+                &[&data.files.len()],
+            )))
         })
         .child(
             list(
                 self.list.clone(),
-                cx.processor(move |this, index, _, cx| this.file_row(index, theme, cx)),
+                cx.processor(move |this, index, _, cx| this.file_row(index, cx)),
             )
             .flex_1()
             .min_h_0()

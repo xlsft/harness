@@ -148,8 +148,9 @@ pub(crate) fn picker(
     title: &'static str,
     choices: Vec<MenuItem>,
     disabled: bool,
-    theme: Theme,
 ) -> Menu {
+    let theme = Theme::current();
+
     let disabled = disabled || choices.is_empty();
     let effort = id.ends_with("-effort");
     let maximum = effort && choices.len() > 1 && choices.last().is_some_and(MenuItem::is_selected);
@@ -173,21 +174,17 @@ pub(crate) fn picker(
         .when(!disabled, |view| view.hover(|view| view.bg(theme.hover)))
         .tooltip(tooltip(title))
         .child(div().truncate().child(fallback(label, title).to_owned()));
-    let menu = menu(
-        gpui::SharedString::from(format!("picker-{id}")),
-        trigger,
-        theme,
-    )
-    .width(if id.ends_with("-model") {
-        420.
-    } else if effort {
-        240.
-    } else {
-        340.
-    })
-    .anchor(MenuAnchor::TopRight)
-    .disabled(disabled)
-    .items(choices);
+    let menu = menu(gpui::SharedString::from(format!("picker-{id}")), trigger)
+        .width(if id.ends_with("-model") {
+            420.
+        } else if effort {
+            240.
+        } else {
+            340.
+        })
+        .anchor(MenuAnchor::TopRight)
+        .disabled(disabled)
+        .items(choices);
     if effort { menu.range(title) } else { menu }
 }
 

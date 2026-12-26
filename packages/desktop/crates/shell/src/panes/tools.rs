@@ -112,30 +112,28 @@ impl Tools {
         });
     }
 
-    fn content(&self, theme: Theme, cx: &Context<Self>) -> AnyElement {
+    fn content(&self, cx: &Context<Self>) -> AnyElement {
+        let theme = Theme::current();
+
         if let Some(error) = self.catalog.error() {
             return pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             )
             .into_any_element();
         }
         let Some(catalog) = self.catalog.data() else {
-            return pane::loading(theme).into_any_element();
+            return pane::loading().into_any_element();
         };
         let query = self.search.read(cx).value().trim().to_lowercase();
-        let mut body = pane::body(("tool-list", self.tab as usize), theme);
+        let mut body = pane::body(("tool-list", self.tab as usize));
         let (empty, rows): (_, Vec<AnyElement>) = match catalog {
             Catalog::Tools(report) => {
                 if !report.prompt_bundle_version.is_empty() {
-                    body = body.child(pane::section(
-                        format_tt(
-                            "tools.catalog.promptBundle",
-                            &[&report.prompt_bundle_version],
-                        ),
-                        theme,
-                    ));
+                    body = body.child(pane::section(format_tt(
+                        "tools.catalog.promptBundle",
+                        &[&report.prompt_bundle_version],
+                    )));
                 }
                 if !report.sync_off.is_empty() {
                     body = body.child(
@@ -150,7 +148,7 @@ impl Tools {
                         .tools
                         .iter()
                         .enumerate()
-                        .filter_map(|(i, tool)| tool_row(i, tool, &query, theme))
+                        .filter_map(|(i, tool)| tool_row(i, tool, &query))
                         .collect(),
                 )
             }
@@ -163,13 +161,10 @@ impl Tools {
                     );
                 }
                 if report.listing_budget_chars > 0 {
-                    body = body.child(pane::section(
-                        format_tt(
-                            "tools.catalog.modelListingSize",
-                            &[&report.listing_used_chars, &report.listing_budget_chars],
-                        ),
-                        theme,
-                    ));
+                    body = body.child(pane::section(format_tt(
+                        "tools.catalog.modelListingSize",
+                        &[&report.listing_used_chars, &report.listing_budget_chars],
+                    )));
                 }
                 (
                     tt("commands.catalog.empty"),
@@ -177,9 +172,7 @@ impl Tools {
                         .commands
                         .iter()
                         .enumerate()
-                        .filter_map(|(i, command)| {
-                            command_row(i, command, &query, theme, &self.ctx)
-                        })
+                        .filter_map(|(i, command)| command_row(i, command, &query, &self.ctx))
                         .collect(),
                 )
             }
@@ -194,7 +187,7 @@ impl Tools {
                 )
             };
             return body
-                .child(pane::empty("search", title, details, theme))
+                .child(pane::empty("search", title, details))
                 .into_any_element();
         }
         body.children(rows).into_any_element()
@@ -202,17 +195,16 @@ impl Tools {
 }
 
 impl Render for Tools {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let unavailable = self.unavailable();
-        let toolbar = pane::toolbar(theme)
+        let toolbar = pane::toolbar()
             .children(
                 [
                     (Tab::Tools, tt("tools.catalog.title")),
                     (Tab::Commands, tt("tools.catalog.slashCommands")),
                 ]
                 .map(|(tab, label)| {
-                    pane::tab(("tool-tab", tab as usize), label, tab == self.tab, theme).on_click(
+                    pane::tab(("tool-tab", tab as usize), label, tab == self.tab).on_click(
                         cx.listener(move |this, _, _, cx| {
                             if this.tab != tab {
                                 this.tab = tab;
@@ -228,26 +220,20 @@ impl Render for Tools {
                     "refresh-tools",
                     "refresh",
                     unavailable.unwrap_or(tt("common.action.refresh")),
-                    theme,
                 )
                 .disabled(self.catalog.loading() || unavailable.is_some())
                 .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
             );
-        let frame = pane::frame(theme).child(toolbar);
+        let frame = pane::frame().child(toolbar);
         if let Some(reason) = unavailable {
-            return frame.child(pane::empty(
-                "box",
-                tt("common.status.unavailable"),
-                reason,
-                theme,
-            ));
+            return frame.child(pane::empty("box", tt("common.status.unavailable"), reason));
         }
         frame
             .child(
-                pane::field(tt("common.action.search"), self.search.clone(), theme)
+                pane::field(tt("common.action.search"), self.search.clone())
                     .px(px(12.))
                     .pt(px(8.)),
             )
-            .child(self.content(theme, cx))
+            .child(self.content(cx))
     }
 }

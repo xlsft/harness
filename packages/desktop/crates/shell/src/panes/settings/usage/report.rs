@@ -38,7 +38,9 @@ pub(super) fn priced(report: &UsageReport) -> bool {
         .is_some_and(|t| t.unpriced_tokens < t.total_tokens)
 }
 
-pub(super) fn tile(theme: Theme) -> Div {
+pub(super) fn tile() -> Div {
+    let theme = Theme::current();
+
     column()
         .min_w_0()
         .flex_none()
@@ -48,7 +50,9 @@ pub(super) fn tile(theme: Theme) -> Div {
         .p(px(12.))
 }
 
-pub(super) fn summary(report: &UsageReport, theme: Theme) -> Div {
+pub(super) fn summary(report: &UsageReport) -> Div {
+    let theme = Theme::current();
+
     let t = report.totals.unwrap_or_default();
     let count = report.models.len();
     let tiles = [
@@ -93,7 +97,7 @@ pub(super) fn summary(report: &UsageReport, theme: Theme) -> Div {
         .gap(px(8.))
         .flex_wrap()
         .children(tiles.map(|(label, value, detail)| {
-            tile(theme)
+            tile()
                 .flex_1()
                 .min_w(px(136.))
                 .text_size(px(11.5))
@@ -120,7 +124,9 @@ fn number(text: impl Into<gpui::SharedString>) -> Div {
     div().w(px(76.)).truncate().text_right().child(text.into())
 }
 
-fn table(user: bool, theme: Theme) -> Div {
+fn table(user: bool) -> Div {
+    let theme = Theme::current();
+
     let (title, hint, label) = if user {
         (
             tt("settings.usage.byUser"),
@@ -137,7 +143,7 @@ fn table(user: bool, theme: Theme) -> Div {
     column()
         .flex_none()
         .text_size(px(12.))
-        .child(pane::caption(title, hint, theme).flex_none())
+        .child(pane::caption(title, hint).flex_none())
         .child(
             row()
                 .text_color(theme.muted)
@@ -159,7 +165,9 @@ pub(super) fn label(color: Rgba, title: &str) -> Div {
         .child(div().truncate().child(title.to_owned()))
 }
 
-fn entry(label: Div, t: UsageTotals, priced: bool, theme: Theme) -> Div {
+fn entry(label: Div, t: UsageTotals, priced: bool) -> Div {
+    let theme = Theme::current();
+
     row()
         .border_t_1()
         .border_color(theme.line)
@@ -175,16 +183,18 @@ fn entry(label: Div, t: UsageTotals, priced: bool, theme: Theme) -> Div {
 }
 
 impl Chart {
-    pub(super) fn models(&self, report: &UsageReport, theme: Theme) -> Div {
-        table(false, theme).children(report.models.iter().enumerate().map(|(index, model)| {
+    pub(super) fn models(&self, report: &UsageReport) -> Div {
+        let theme = Theme::current();
+
+        table(false).children(report.models.iter().enumerate().map(|(index, model)| {
             let t = model.totals.unwrap_or_default();
-            let label = label(self.color(index, theme), &model.display_name).child(
+            let label = label(self.color(index), &model.display_name).child(
                 div()
                     .truncate()
                     .text_color(theme.dimmed)
                     .child(model.provider_name.clone()),
             );
-            entry(label, t, model.priced, theme)
+            entry(label, t, model.priced)
                 .id(("usage-model", index))
                 .when(!model.priced || t.unpriced_tokens > 0, |item| {
                     item.tooltip(tooltip(if model.priced {
@@ -197,8 +207,10 @@ impl Chart {
     }
 }
 
-pub(super) fn users(users: &[UsageUser], theme: Theme, cx: &Context<Usage>) -> Div {
-    table(true, theme).children(users.iter().enumerate().map(|(index, user)| {
+pub(super) fn users(users: &[UsageUser], cx: &Context<Usage>) -> Div {
+    let theme = Theme::current();
+
+    table(true).children(users.iter().enumerate().map(|(index, user)| {
         let id = user.user_id.clone();
         let label = row()
             .gap(px(8.))
@@ -212,10 +224,9 @@ pub(super) fn users(users: &[UsageUser], theme: Theme, cx: &Context<Usage>) -> D
                 )
             });
         harness_ui::list_action(
-            entry(label, user.totals.unwrap_or_default(), true, theme)
+            entry(label, user.totals.unwrap_or_default(), true)
                 .child(number(activity(&user.last_active_at, true)).text_color(theme.muted))
                 .id(("usage-user", index)),
-            theme,
         )
         .on_click(
             cx.listener(move |this, _, _, cx| this.filter(this.days, Scope::User(id.clone()), cx)),
@@ -223,7 +234,9 @@ pub(super) fn users(users: &[UsageUser], theme: Theme, cx: &Context<Usage>) -> D
     }))
 }
 
-pub(super) fn classes(report: &UsageReport, theme: Theme) -> Div {
+pub(super) fn classes(report: &UsageReport) -> Div {
+    let theme = Theme::current();
+
     let peak = report
         .request_classes
         .iter()
@@ -235,12 +248,7 @@ pub(super) fn classes(report: &UsageReport, theme: Theme) -> Div {
         .flex_none()
         .gap(px(8.))
         .child(
-            pane::caption(
-                tt("settings.usage.byKind"),
-                tt("settings.usage.kindHint"),
-                theme,
-            )
-            .flex_none(),
+            pane::caption(tt("settings.usage.byKind"), tt("settings.usage.kindHint")).flex_none(),
         )
         .children(report.request_classes.iter().map(|class| {
             let label = match class.request_class.as_str() {

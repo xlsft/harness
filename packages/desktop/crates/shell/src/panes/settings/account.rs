@@ -60,23 +60,24 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
 }
 
 impl Render for Account {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        pane::body("settings-account", theme)
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        pane::body("settings-account")
             .gap(px(12.))
-            .child(pane::section(tt("settings.account.title"), theme))
-            .child(self.profile_view(theme, cx))
-            .child(self.language(theme, cx))
+            .child(pane::section(tt("settings.account.title")))
+            .child(self.profile_view(cx))
+            .child(self.language(cx))
             .when(self.profile.data().is_some(), |body| {
-                body.child(self.factor_view(theme, cx))
+                body.child(self.factor_view(cx))
             })
             .when(self.local_password(), |body| {
-                body.child(self.password.view(theme, cx))
+                body.child(self.password.view(cx))
             })
-            .child(self.devices_view(theme, cx))
+            .child(self.devices_view(cx))
             .child(pane::setting(
                 tt("account.devices.localSignOut"),
-                button("local-sign-out", tt("account.signOut"), theme)
+                button("local-sign-out", tt("account.signOut"))
                     .color(theme.bad)
                     .on_click(cx.listener(|this, _, _, cx| {
                         let _ = this.ctx.shell.update(cx, |shell, cx| {
@@ -85,7 +86,6 @@ impl Render for Account {
                             }
                         });
                     })),
-                theme,
             ))
     }
 }

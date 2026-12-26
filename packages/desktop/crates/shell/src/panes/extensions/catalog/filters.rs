@@ -1,6 +1,6 @@
 use gpui::{Context, Div, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Theme, menu_item, pane, row};
+use harness_ui::{menu_item, pane, row};
 use harness_wire::harness::agent::v1::{
     DiscoverExtensionsRequest, DiscoverExtensionsResponse, ExtensionKind,
 };
@@ -8,7 +8,7 @@ use harness_wire::harness::agent::v1::{
 use super::{Extensions, Tab};
 
 impl Extensions {
-    pub(in super::super) fn catalog_search(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(in super::super) fn catalog_search(&self, cx: &Context<Self>) -> Div {
         let kind = self.catalog.request.kind();
         let kinds = [
             (ExtensionKind::Skill, Tab::Skills.label()),
@@ -19,9 +19,9 @@ impl Extensions {
             .iter()
             .find(|(k, _)| *k == kind)
             .map_or("", |(_, s)| *s);
-        pane::toolbar(theme)
+        pane::toolbar()
             .child(
-                pane::select_menu("catalog-kind", label, theme)
+                pane::select_menu("catalog-kind", label)
                     .disabled(self.save.loading())
                     .items(kinds.map(|(k, label)| {
                         menu_item(label).selected(kind == k).on_click(cx.listener(
@@ -42,12 +42,7 @@ impl Extensions {
             .child(div().flex_1().min_w_0().child(self.catalog.search.clone()))
     }
 
-    pub(super) fn filters(
-        &self,
-        data: &DiscoverExtensionsResponse,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Div {
+    pub(super) fn filters(&self, data: &DiscoverExtensionsResponse, cx: &Context<Self>) -> Div {
         let query = &self.catalog.request;
         let mut bar = row().flex_wrap().gap(px(6.)).flex_none();
         let mut filters = vec![(
@@ -91,7 +86,7 @@ impl Extensions {
                 .map_or(current, |(_, l)| *l)
                 .to_owned();
             bar = bar.child(
-                pane::select_menu(id, label, theme)
+                pane::select_menu(id, label)
                     .disabled(self.save.loading())
                     .items(options.into_iter().map(|(value, label)| {
                         let value = value.to_owned();
@@ -115,14 +110,13 @@ impl Extensions {
         let label = tt("extensions.catalog.hideInstalled");
         bar.child(pane::setting(
             label,
-            pane::switch("catalog-installed", label, query.hide_installed, theme)
+            pane::switch("catalog-installed", label, query.hide_installed)
                 .disabled(self.save.loading())
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.catalog.request.hide_installed = !this.catalog.request.hide_installed;
                     this.catalog.reset_pages();
                     this.fetch_catalog(false, false, cx);
                 })),
-            theme,
         ))
     }
 }

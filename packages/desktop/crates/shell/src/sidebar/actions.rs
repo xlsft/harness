@@ -62,9 +62,10 @@ impl Shell {
         &self,
         info: &SessionInfo,
         location: Location,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Menu {
+        let theme = Theme::current();
+
         let trigger = row()
             .id("trigger")
             .justify_center()
@@ -104,7 +105,7 @@ impl Shell {
             .as_ref()
             .filter(|(target, _)| target == &info.id)
             .map_or(0, |(_, count)| *count);
-        let actions = menu(SharedString::from(format!("actions-{id}")), trigger, theme)
+        let actions = menu(SharedString::from(format!("actions-{id}")), trigger)
             .anchor(anchor)
             .on_open(cx.listener(move |this, _, _, cx| {
                 this.sidebar.context_menu = None;
@@ -320,7 +321,6 @@ impl Shell {
         &self,
         info: &SessionInfo,
         location: Location,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Option<Stateful<Div>> {
         let Rename {
@@ -332,7 +332,7 @@ impl Shell {
         if *id != info.id || location != *current {
             return None;
         }
-        let cancel = icon_button("dismiss", "x", tt("common.action.cancel"), theme)
+        let cancel = icon_button("dismiss", "x", tt("common.action.cancel"))
             .hit_size(22.)
             .size(13.)
             .on_click(cx.listener(|this, _, _, cx| {
@@ -353,7 +353,7 @@ impl Shell {
                         .child(field.clone()),
                 )
                 .child(
-                    icon_button("save", "check", tt("common.action.save"), theme)
+                    icon_button("save", "check", tt("common.action.save"))
                         .hit_size(22.)
                         .size(13.)
                         .disabled(self.busy())

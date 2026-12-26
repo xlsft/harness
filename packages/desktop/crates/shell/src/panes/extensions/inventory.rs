@@ -26,12 +26,13 @@ pub(super) struct Entry<'a> {
 impl Entry<'_> {
     pub(super) fn render(
         self,
-        theme: Theme,
         interactive: bool,
         hint: Option<String>,
         status: Option<Div>,
     ) -> gpui::Stateful<Div> {
-        pane::item(SharedString::from(self.id.to_owned()), theme)
+        let theme = Theme::current();
+
+        pane::item(SharedString::from(self.id.to_owned()))
             .h(px(44.))
             .tooltip(tooltip(hint.unwrap_or_else(|| {
                 format!("{}\n{}", self.title, self.description)
@@ -41,11 +42,10 @@ impl Entry<'_> {
             .child(pane::caption(
                 self.title.to_owned(),
                 self.description.to_owned(),
-                theme,
             ))
             .children(status)
             .when(interactive, |view| {
-                list_action(view, theme).child(icon(
+                list_action(view).child(icon(
                     if self.selected { "down" } else { "right" },
                     12.,
                     theme.muted,
@@ -65,10 +65,11 @@ impl Extensions {
     pub(super) fn skills(
         &self,
         data: &ListExtensionSkillsResponse,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let mut body = pane::body("extension-skills", theme);
+        let theme = Theme::current();
+
+        let mut body = pane::body("extension-skills");
         if data.project_skipped_untrusted {
             body = body.child(
                 div()
@@ -81,34 +82,25 @@ impl Extensions {
         }
         if data.groups.is_empty() && data.waiting.is_empty() {
             return body
-                .child(pane::empty("page", Tab::Skills.empty(), "", theme))
+                .child(pane::empty("page", Tab::Skills.empty(), ""))
                 .into_any_element();
         }
         for group in &data.groups {
-            body = body.child(pane::section(group.title.clone(), theme));
+            body = body.child(pane::section(group.title.clone()));
             for skill in &group.skills {
-                body = body.child(self.skill_row(skill, &group.key, theme, cx));
+                body = body.child(self.skill_row(skill, &group.key, cx));
             }
         }
         if !data.waiting.is_empty() {
-            body = body.child(pane::section(
-                tt("extensions.connection.needsApproval"),
-                theme,
-            ));
+            body = body.child(pane::section(tt("extensions.connection.needsApproval")));
             for skill in &data.waiting {
-                body = body.child(self.skill_row(skill, "waiting", theme, cx));
+                body = body.child(self.skill_row(skill, "waiting", cx));
             }
         }
         body.into_any_element()
     }
 
-    fn skill_row(
-        &self,
-        skill: &ExtensionSkill,
-        group: &str,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Div {
+    fn skill_row(&self, skill: &ExtensionSkill, group: &str, cx: &Context<Self>) -> Div {
         let mut view = column().flex_none();
         let external = skill.external.as_ref();
         let command = skill.command.as_ref();
@@ -144,7 +136,7 @@ impl Extensions {
             glyph: "page",
             selected,
         }
-        .render(theme, !self.save.loading(), None, None);
+        .render(!self.save.loading(), None, None);
         let read = request.clone();
         view = view.child(trigger.on_click(cx.listener(move |this, _, _, cx| {
             if this.save.loading() {
@@ -163,27 +155,17 @@ impl Extensions {
         }
         if let Some(item) = external {
             view = view
-                .child(pane::caption(
-                    item.source.clone(),
-                    item.description.clone(),
-                    theme,
-                ))
+                .child(pane::caption(item.source.clone(), item.description.clone()))
                 .child(item.content_hash.clone())
                 .children(audits(&item.audits))
                 .children(item.files.iter().cloned());
         }
         if let (Some(command), Some(request)) = (command, request) {
-            view = view.child(self.skill_detail(
-                command,
-                request,
-                !skill.blocked_by_policy,
-                theme,
-                cx,
-            ));
+            view = view.child(self.skill_detail(command, request, !skill.blocked_by_policy, cx));
         }
         let actions = skill_actions(skill, &self.folder);
         if !actions.is_empty() {
-            view = view.child(self.operations(name, actions, theme, cx));
+            view = view.child(self.operations(name, actions, cx));
         }
         view
     }
@@ -193,16 +175,14 @@ impl Extensions {
         command: &SlashCommand,
         request: GetSkillDetailRequest,
         allowed: bool,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
         if self.skill.loading() {
-            return pane::loading(theme);
+            return pane::loading();
         }
         if let Some(error) = self.skill.error() {
             return pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(move |this, _, _, cx| this.load_skill(request.clone(), cx)),
             );
         }
@@ -214,7 +194,7 @@ impl Extensions {
         let name = format!("/{}", command.name);
         if allowed && slash::eligible(command, !self.ctx.session_id.is_empty()) {
             view = view.child(
-                button("use-skill", tt("composer.suggestion.insert"), theme).on_click(cx.listener(
+                button("use-skill", tt("composer.suggestion.insert")).on_click(cx.listener(
                     move |this, _, window, cx| {
                         if this.ctx.session_id.is_empty() {
                             this.ctx.new_draft(&name, window, cx);
@@ -225,30 +205,25 @@ impl Extensions {
                 )),
             );
         }
-        view.child(harness_markdown::blocks(
-            "extension-skill",
-            &info.body,
-            &theme,
-        ))
-        .when(info.truncated, |view| view.child("…"))
-        .children(info.files.iter().cloned())
+        view.child(harness_markdown::blocks("extension-skill", &info.body))
+            .when(info.truncated, |view| view.child("…"))
+            .children(info.files.iter().cloned())
     }
 
     pub(super) fn plugins(
         &self,
         data: &ListExtensionPluginsResponse,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> AnyElement {
         if data.groups.is_empty()
             && data.marketplaces.is_empty()
             && data.suggested_marketplaces.is_empty()
         {
-            return pane::empty("box", Tab::Plugins.empty(), "", theme).into_any_element();
+            return pane::empty("box", Tab::Plugins.empty(), "").into_any_element();
         }
-        let mut body = pane::body("extension-plugins", theme);
+        let mut body = pane::body("extension-plugins");
         for group in &data.groups {
-            body = body.child(pane::section(group.title.clone(), theme));
+            body = body.child(pane::section(group.title.clone()));
             for row in &group.plugins {
                 let Some(plugin) = row.plugin.as_ref() else {
                     continue;
@@ -273,7 +248,7 @@ impl Extensions {
                         glyph: "box",
                         selected,
                     }
-                    .render(theme, true, None, None)
+                    .render(true, None, None)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if this.save.loading() {
                             return;
@@ -284,24 +259,20 @@ impl Extensions {
                     })),
                 );
                 if selected {
-                    body = body.child(self.plugin_detail(plugin, theme, cx));
+                    body = body.child(self.plugin_detail(plugin, cx));
                 }
             }
         }
         if !data.marketplaces.is_empty() || !data.suggested_marketplaces.is_empty() {
-            body = body.child(pane::section(tt("extensions.plugins.marketplaces"), theme));
+            body = body.child(pane::section(tt("extensions.plugins.marketplaces")));
             for market in &data.marketplaces {
                 let actions = marketplace_actions(market);
                 body = body.child(
                     row()
                         .gap(px(6.))
-                        .child(pane::caption(
-                            market.name.clone(),
-                            market.source.clone(),
-                            theme,
-                        ))
+                        .child(pane::caption(market.name.clone(), market.source.clone()))
                         .when(!actions.is_empty(), |row| {
-                            row.child(self.operations(&market.name, actions, theme, cx))
+                            row.child(self.operations(&market.name, actions, cx))
                         }),
                 );
                 for text in [&market.refusal, &market.problem] {
@@ -319,15 +290,15 @@ impl Extensions {
                 body = body.child(
                     row()
                         .gap(px(6.))
-                        .child(pane::caption(name.clone(), source.clone(), theme))
-                        .child(self.operations(name, vec![action], theme, cx)),
+                        .child(pane::caption(name.clone(), source.clone()))
+                        .child(self.operations(name, vec![action], cx)),
                 );
             }
         }
         body.into_any_element()
     }
 
-    fn plugin_detail(&self, plugin: &Plugin, theme: Theme, cx: &Context<Self>) -> Div {
+    fn plugin_detail(&self, plugin: &Plugin, cx: &Context<Self>) -> Div {
         let mut detail = column()
             .flex_none()
             .gap(px(6.))
@@ -344,7 +315,7 @@ impl Extensions {
         if actions.is_empty() {
             return detail;
         }
-        detail.child(self.operations(&plugin.name, actions, theme, cx))
+        detail.child(self.operations(&plugin.name, actions, cx))
     }
 }
 

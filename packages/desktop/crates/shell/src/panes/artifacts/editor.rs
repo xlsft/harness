@@ -96,21 +96,17 @@ impl Gallery {
         cx.notify();
     }
 
-    pub(super) fn editor(
-        &self,
-        item: &Artifact,
-        editor: &Editor,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> Modal {
+    pub(super) fn editor(&self, item: &Artifact, editor: &Editor, cx: &mut Context<Self>) -> Modal {
+        let theme = Theme::current();
+
         let enabled = !self.busy() && editor.valid(item, cx);
         let (title, focus, control, action, color) = match editor {
             Editor::Rename { field, .. } => (
                 tt("common.action.rename"),
                 field.read(cx).focus_handle(cx),
-                pane::field(tt("artifacts.editor.title"), field.clone(), theme)
+                pane::field(tt("artifacts.editor.title"), field.clone())
                     .when(too_long(field.read(cx).value()), |view| {
-                        view.child(pane::error(tt("artifacts.editor.titleTooLong"), theme))
+                        view.child(pane::error(tt("artifacts.editor.titleTooLong")))
                     }),
                 tt("common.action.save"),
                 theme.strong,
@@ -122,39 +118,35 @@ impl Gallery {
                     .gap(px(6.))
                     .text_color(theme.bad)
                     .child(tt("artifacts.delete.confirmHint"))
-                    .child(confirmation.field(theme)),
+                    .child(confirmation.field()),
                 tt("artifacts.delete.permanent"),
                 theme.bad,
             ),
         };
-        modal(
-            "artifact-editor",
-            format!("{title} · {}", item.title),
-            theme,
-        )
-        .width(384.)
-        .initial_focus(focus)
-        .when(!self.busy(), |dialog| {
-            dialog.on_dismiss(cx.listener(|this, _, _, cx| this.dismiss(cx)))
-        })
-        .child(control)
-        .children(self.feedback(theme))
-        .when(self.busy(), |dialog| dialog.child(pane::loading(theme)))
-        .footer(
-            row()
-                .gap(px(8.))
-                .child(
-                    button("cancel", tt("common.action.cancel"), theme)
-                        .disabled(self.busy())
-                        .on_click(cx.listener(|this, _, _, cx| this.dismiss(cx))),
-                )
-                .child(
-                    button("save", action, theme)
-                        .disabled(!enabled)
-                        .color(color)
-                        .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
-                ),
-        )
+        modal("artifact-editor", format!("{title} · {}", item.title))
+            .width(384.)
+            .initial_focus(focus)
+            .when(!self.busy(), |dialog| {
+                dialog.on_dismiss(cx.listener(|this, _, _, cx| this.dismiss(cx)))
+            })
+            .child(control)
+            .children(self.feedback())
+            .when(self.busy(), |dialog| dialog.child(pane::loading()))
+            .footer(
+                row()
+                    .gap(px(8.))
+                    .child(
+                        button("cancel", tt("common.action.cancel"))
+                            .disabled(self.busy())
+                            .on_click(cx.listener(|this, _, _, cx| this.dismiss(cx))),
+                    )
+                    .child(
+                        button("save", action)
+                            .disabled(!enabled)
+                            .color(color)
+                            .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
+                    ),
+            )
     }
 
     fn submit(&mut self, cx: &mut Context<Self>) {

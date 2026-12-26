@@ -3,7 +3,7 @@ use std::{collections::HashSet, hash::Hash, rc::Rc};
 use gpui::{App, ElementId, IntoElement, Window};
 use harness_locales::{format_tt, tt};
 
-use crate::{Menu, Theme, menu, menu_item};
+use crate::{Menu, menu, menu_item};
 
 /// Pane-local pinning state. The owner keeps its native tab order.
 pub struct TabMenu<Id> {
@@ -77,7 +77,6 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
         trigger: impl IntoElement,
         target: Id,
         ordered: &[Id],
-        theme: Theme,
         on_command: impl Fn(&TabCommand<Id>, &mut Window, &mut App) + 'static,
     ) -> Menu {
         let pinned = self.pinned(&target);
@@ -88,7 +87,7 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
                 on_command(&command, window, cx)
             }
         };
-        let mut panel = menu(id, trigger, theme).context().item(
+        let mut panel = menu(id, trigger).context().item(
             menu_item(if pinned {
                 tt("common.tabs.unpin")
             } else {
@@ -173,7 +172,6 @@ mod tests {
                 trigger,
                 3,
                 &order,
-                Theme::dark(),
                 cx.listener(|this, command: &TabCommand<_>, _, _| {
                     this.commands.push(command.clone())
                 }),

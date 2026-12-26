@@ -47,13 +47,9 @@ pub(super) fn destination(input: &str) -> String {
 }
 
 impl Browser {
-    fn tab_item(
-        &self,
-        tab: &BrowserTab,
-        index: usize,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> impl IntoElement {
+    fn tab_item(&self, tab: &BrowserTab, index: usize, cx: &Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         let title = if !tab.title.is_empty() {
             &tab.title
         } else if !tab.url.is_empty() && tab.url != "about:blank" {
@@ -64,7 +60,7 @@ impl Browser {
         let id = tab.tab_id.clone();
         let selected = self.tab().is_some_and(|current| current.tab_id == id);
         let close = id.clone();
-        pane::tab(("browser-tab", index), title.to_owned(), selected, theme)
+        pane::tab(("browser-tab", index), title.to_owned(), selected)
             .when(tab.loading, |item| {
                 item.child(spinner(("browser-progress", index), 13., theme.accent))
             })
@@ -79,31 +75,28 @@ impl Browser {
                 this.send(json!({"type":"switchTab","tab":id}), cx);
             }))
             .child(
-                icon_button(
-                    ("close-tab", index),
-                    "close",
-                    tt("browser.tab.close"),
-                    theme,
-                )
-                .size(12.)
-                .hit_size(22.)
-                .disabled(self.busy())
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    cx.stop_propagation();
-                    if this
-                        .state
-                        .as_ref()
-                        .is_some_and(|state| state.tabs.len() == 1)
-                    {
-                        this.stop(cx);
-                    } else {
-                        this.send(json!({"type":"closeTab","tab":close}), cx);
-                    }
-                })),
+                icon_button(("close-tab", index), "close", tt("browser.tab.close"))
+                    .size(12.)
+                    .hit_size(22.)
+                    .disabled(self.busy())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        if this
+                            .state
+                            .as_ref()
+                            .is_some_and(|state| state.tabs.len() == 1)
+                        {
+                            this.stop(cx);
+                        } else {
+                            this.send(json!({"type":"closeTab","tab":close}), cx);
+                        }
+                    })),
             )
     }
 
-    pub(super) fn navigation(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn navigation(&self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let Some(state) = self.state.as_ref() else {
             return column();
         };
@@ -143,7 +136,6 @@ impl Browser {
                 .justify_center()
                 .tooltip(tooltip(tt("browser.viewport.title")))
                 .child(icon("phone", 15., theme.muted)),
-            theme,
         )
         .disabled(busy || state.real_chrome)
         .items(
@@ -166,7 +158,6 @@ impl Browser {
                 .justify_center()
                 .tooltip(tooltip(tt("browser.settings.title")))
                 .child(icon("more", 15., theme.muted)),
-            theme,
         )
         .disabled(busy)
         .item(
@@ -210,7 +201,7 @@ impl Browser {
             .flex_none()
             .min_w_0()
             .child(
-                pane::toolbar(theme)
+                pane::toolbar()
                     .px_0()
                     .child(
                         row()
@@ -224,11 +215,11 @@ impl Browser {
                                     .tabs
                                     .iter()
                                     .enumerate()
-                                    .map(|(index, tab)| self.tab_item(tab, index, theme, cx)),
+                                    .map(|(index, tab)| self.tab_item(tab, index, cx)),
                             ),
                     )
                     .child(
-                        icon_button("add-tab", "plus", tt("browser.tab.create"), theme)
+                        icon_button("add-tab", "plus", tt("browser.tab.create"))
                             .disabled(busy)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.send(json!({"type":"newTab"}), cx);
@@ -240,10 +231,10 @@ impl Browser {
                     .child(settings),
             )
             .child(
-                pane::toolbar(theme)
+                pane::toolbar()
                     .gap(px(2.))
                     .children(controls.map(|(glyph, label, command, enabled)| {
-                        icon_button(command, glyph, label, theme)
+                        icon_button(command, glyph, label)
                             .hit_size(30.)
                             .disabled(!enabled || busy)
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -252,13 +243,9 @@ impl Browser {
                     }))
                     .child(div().flex_1().min_w_0().child(self.address.clone()))
                     .child(
-                        copy_button(
-                            "copy-page",
-                            "copy",
-                            tt("browser.address.copy"),
-                            theme,
-                            move || url.clone(),
-                        )
+                        copy_button("copy-page", "copy", tt("browser.address.copy"), move || {
+                            url.clone()
+                        })
                         .disabled(no_address),
                     )
                     .child(
@@ -270,7 +257,6 @@ impl Browser {
                             } else {
                                 tt("browser.record.start")
                             },
-                            theme,
                         )
                         .hit_size(30.)
                         .disabled(busy || !state.running)

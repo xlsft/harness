@@ -73,7 +73,9 @@ impl Mode {
             })
     }
 
-    pub(crate) fn color(self, theme: Theme) -> Option<gpui::Rgba> {
+    pub(crate) fn color(self) -> Option<gpui::Rgba> {
+        let theme = Theme::current();
+
         match self {
             Self::Shell => Some(theme.orange),
             Self::Memory(_) => Some(theme.pink),
@@ -155,16 +157,12 @@ impl Shell {
         cx.stop_propagation();
     }
 
-    pub(crate) fn mode_badge(
-        &self,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Option<harness_ui::IconButton> {
+    pub(crate) fn mode_badge(&self, cx: &Context<Self>) -> Option<harness_ui::IconButton> {
         let mode = self.drafts.mode;
-        let color = mode.color(theme)?;
+        let color = mode.color()?;
         let glyph = if mode.shell() { "term" } else { "page" };
         Some(
-            icon_button("exit-composer-mode", glyph, tt("composer.mode.exit"), theme)
+            icon_button("exit-composer-mode", glyph, tt("composer.mode.exit"))
                 .color(color)
                 .disabled(self.busy())
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -175,7 +173,9 @@ impl Shell {
         )
     }
 
-    pub(crate) fn mode_options(&self, theme: Theme, cx: &Context<Self>) -> Option<Div> {
+    pub(crate) fn mode_options(&self, cx: &Context<Self>) -> Option<Div> {
+        let theme = Theme::current();
+
         match self.drafts.mode {
             Mode::Message => None,
             Mode::Shell => Some(
@@ -204,7 +204,7 @@ impl Shell {
                             .into_iter()
                             .enumerate()
                             .map(|(index, target)| {
-                                button(("memory-target", index), target.label(), theme)
+                                button(("memory-target", index), target.label())
                                     .selected(selected == target)
                                     .disabled(self.busy())
                                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -268,7 +268,9 @@ impl Shell {
             });
     }
 
-    pub(crate) fn stop_feedback(&self, theme: Theme) -> Option<Div> {
+    pub(crate) fn stop_feedback(&self) -> Option<Div> {
+        let theme = Theme::current();
+
         self.drafts
             .stop
             .error()

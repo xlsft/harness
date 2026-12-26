@@ -200,16 +200,14 @@ impl Shell {
         cx.notify();
     }
 
-    pub(in crate::sidebar) fn project_dialog(
-        &self,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Option<AnyElement> {
+    pub(in crate::sidebar) fn project_dialog(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let theme = Theme::current();
+
         let editor = self.sidebar.projects.editor.as_ref()?;
         let creating = !editor.existing;
         let pending = editor.locked();
         let title = super::editor_title(editor.existing);
-        let mut dialog = modal("project-editor", title, theme)
+        let mut dialog = modal("project-editor", title)
             .width(480.)
             .when(!pending, |dialog| {
                 dialog.on_dismiss(cx.listener(|this, _: &(), _, cx| this.dismiss_project(cx)))
@@ -226,13 +224,12 @@ impl Shell {
         let body = column()
             .debug_selector(|| "project-dialog".into())
             .gap(px(8.))
-            .child(pane::field(tt("issues.project.name"), name, theme))
+            .child(pane::field(tt("issues.project.name"), name))
             .child(pane::setting(
                 tt("issues.folder.sources"),
-                button("add-project-folder", tt("issues.folder.add"), theme)
+                button("add-project-folder", tt("issues.folder.add"))
                     .disabled(pending)
                     .on_click(cx.listener(|this, _, _, cx| this.add_project_folder(cx))),
-                theme,
             ))
             .child(
                 div()
@@ -241,7 +238,7 @@ impl Shell {
                     .child(tt("issues.folder.localHint")),
             )
             .when(editor.folders.is_empty(), |v| {
-                v.child(pane::caption(tt("issues.folder.empty"), "", theme))
+                v.child(pane::caption(tt("issues.folder.empty"), ""))
             })
             .children(editor.folders.iter().enumerate().map(|(index, path)| {
                 row()
@@ -262,7 +259,6 @@ impl Shell {
                             ("remove-project-folder", index),
                             "x",
                             format_tt("issues.folder.remove", &[path]),
-                            theme,
                         )
                         .disabled(pending)
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -277,14 +273,12 @@ impl Shell {
                         })),
                     )
             }))
-            .when_some(editor.error.clone(), |v, error| {
-                v.child(pane::error(error, theme))
-            });
+            .when_some(editor.error.clone(), |v, error| v.child(pane::error(error)));
         let footer = row()
             .gap(px(8.))
             .justify_end()
             .child(
-                button("cancel-project", tt("common.action.cancel"), theme)
+                button("cancel-project", tt("common.action.cancel"))
                     .disabled(pending)
                     .on_click(cx.listener(|this, _, _, cx| this.dismiss_project(cx))),
             )
@@ -297,7 +291,6 @@ impl Shell {
                         } else {
                             tt("common.action.save")
                         },
-                        theme,
                     )
                     .primary()
                     .disabled(pending)

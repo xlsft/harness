@@ -99,7 +99,9 @@ impl Shell {
         );
     }
 
-    pub(crate) fn worktree_controls(&self, theme: Theme, cx: &Context<Self>) -> Option<Div> {
+    pub(crate) fn worktree_controls(&self, cx: &Context<Self>) -> Option<Div> {
+        let theme = Theme::current();
+
         if self.selected.is_some() || !self.can_use_worktree() {
             return None;
         }
@@ -111,7 +113,7 @@ impl Shell {
             .text_size(px(12.))
             .text_color(theme.muted)
             .child(
-                switch("draft-worktree", label, tree.is_some(), theme)
+                switch("draft-worktree", label, tree.is_some())
                     .disabled(self.busy())
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.set_worktree(this.drafts.launch.worktree.source.is_none(), window, cx);
@@ -155,13 +157,12 @@ impl Shell {
                     tt("composer.worktree.branches"),
                     items,
                     self.busy(),
-                    theme,
                 ));
             }
             line = line
                 .child(div().flex_1().min_w_0().child(source.input().clone()))
                 .child(
-                    button("draft-pr", tt("composer.worktree.fromPr"), theme)
+                    button("draft-pr", tt("composer.worktree.fromPr"))
                         .selected(source.from_pr)
                         .disabled(self.busy())
                         .on_click(cx.listener(|this, _, window, cx| {

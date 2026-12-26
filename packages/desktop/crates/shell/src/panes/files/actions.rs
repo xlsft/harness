@@ -16,9 +16,10 @@ impl Files {
         path: &str,
         directory: bool,
         deleted: bool,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Menu {
+        let theme = Theme::current();
+
         let trigger = row()
             .id("file-options")
             .size(px(20.))
@@ -27,11 +28,7 @@ impl Files {
             .tooltip(tooltip(tt("session.changes.file.actions")))
             .hover(|row| row.bg(theme.raised))
             .child(icon("more", 13., theme.muted));
-        let mut actions = menu(
-            SharedString::from(format!("options-{path}")),
-            trigger,
-            theme,
-        );
+        let mut actions = menu(SharedString::from(format!("options-{path}")), trigger);
         let Some(roots) = self.roots.data() else {
             return actions.disabled(true);
         };

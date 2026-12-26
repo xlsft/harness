@@ -27,7 +27,9 @@ fn access(
 }
 
 impl Gallery {
-    pub(super) fn actions(&self, item: &Artifact, theme: Theme, cx: &mut Context<Self>) -> Menu {
+    pub(super) fn actions(&self, item: &Artifact, cx: &mut Context<Self>) -> Menu {
+        let theme = Theme::current();
+
         let hint = if self.selection.is_none() {
             format_tt("artifacts.editor.actionsFor", &[&item.title])
         } else {
@@ -44,7 +46,6 @@ impl Gallery {
         let mut actions = menu(
             SharedString::from(format!("artifact-actions-{}", item.id)),
             trigger,
-            theme,
         )
         .width(288.)
         .disabled(self.busy() || self.editor.is_some());

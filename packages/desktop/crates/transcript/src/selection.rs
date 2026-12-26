@@ -5,7 +5,7 @@ use gpui::{
     ClipboardItem, Context, Div, FocusHandle, KeyDownEvent, MouseButton, MouseMoveEvent,
     SharedString, StyledText, TextRun, WeakEntity, div, prelude::*,
 };
-use harness_ui::{Theme, closest_index, selection_style};
+use harness_ui::{closest_index, selection_style};
 
 use crate::Transcript;
 
@@ -121,22 +121,15 @@ pub(super) struct Layer {
     span: Option<Span>,
     document: Document,
     owner: WeakEntity<Transcript>,
-    theme: Theme,
 }
 
 impl Layer {
-    pub fn new(
-        event: usize,
-        selection: &Selection,
-        theme: Theme,
-        cx: &Context<Transcript>,
-    ) -> Self {
+    pub fn new(event: usize, selection: &Selection, cx: &Context<Transcript>) -> Self {
         Self {
             event,
             span: selection.span.filter(|span| span.event == event),
             document: Default::default(),
             owner: cx.weak_entity(),
-            theme,
         }
     }
 
@@ -146,11 +139,10 @@ impl Layer {
             let block = (part, index);
             let range = layer.range(block, text.len());
             let styled = if runs.is_empty() {
-                StyledText::new(text.clone()).with_highlights(
-                    (!range.is_empty()).then(|| (range, selection_style(layer.theme))),
-                )
+                StyledText::new(text.clone())
+                    .with_highlights((!range.is_empty()).then(|| (range, selection_style())))
             } else {
-                StyledText::new(text.clone()).with_runs(mark(runs, range, layer.theme))
+                StyledText::new(text.clone()).with_runs(mark(runs, range))
             };
             layer.wrap(block, text, styled, padding)
         })
@@ -223,11 +215,11 @@ impl Layer {
     }
 }
 
-fn mark(runs: Vec<TextRun>, range: Range<usize>, theme: Theme) -> Vec<TextRun> {
+fn mark(runs: Vec<TextRun>, range: Range<usize>) -> Vec<TextRun> {
     if range.is_empty() {
         return runs;
     }
-    let style = selection_style(theme);
+    let style = selection_style();
     let mut start = 0;
     let mut result = Vec::with_capacity(runs.len() + 2);
     for run in runs {
@@ -364,7 +356,7 @@ mod tests {
     #[test]
     fn selection_keeps_the_original_font_and_byte_count() {
         let style = gpui::TextStyle::default();
-        let runs = mark(vec![style.to_run(3), style.to_run(5)], 1..5, Theme::dark());
+        let runs = mark(vec![style.to_run(3), style.to_run(5)], 1..5);
         assert_eq!(
             runs.iter().map(|run| run.len).collect::<Vec<_>>(),
             [1, 2, 2, 3]

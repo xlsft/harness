@@ -8,9 +8,9 @@ use super::{Issues, editor::Edit, filters::priority};
 struct Drag(SharedString);
 
 impl Render for Drag {
-    fn render(&mut self, window: &mut gpui::Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut gpui::Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
-            .bg(Theme::from_appearance(window.appearance()).surface)
+            .bg(Theme::current().surface)
             .p_2()
             .child(self.0.clone())
     }
@@ -24,14 +24,16 @@ fn board_name(board: &Board) -> String {
 }
 
 impl Issues {
-    pub(super) fn render_board(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn render_board(&self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let label = self
             .board_rows()
             .iter()
             .find(|board| board.id == self.route.board)
             .map(board_name)
             .unwrap_or_else(|| tt("issues.board.title").into());
-        let menu = pane::select_menu("issue-board", label, theme)
+        let menu = pane::select_menu("issue-board", label)
             .disabled(self.board_rows().is_empty())
             .items(self.board_rows().iter().map(|board| {
                 let id = board.id.clone();
@@ -39,11 +41,11 @@ impl Issues {
                     .selected(self.route.board == id)
                     .on_click(cx.listener(move |this, _, _, cx| this.select_board(id.clone(), cx)))
             }));
-        let frame = pane::frame(theme).child(
-            pane::toolbar(theme)
+        let frame = pane::frame().child(
+            pane::toolbar()
                 .child(menu)
                 .child(
-                    pane::select_menu("new-board", tt("issues.board.create"), theme).items(
+                    pane::select_menu("new-board", tt("issues.board.create")).items(
                         [BoardScope::Personal, BoardScope::Shared]
                             .into_iter()
                             .filter(|scope| {
@@ -73,14 +75,14 @@ impl Issues {
                         .is_some_and(|board| board.can_configure),
                     |bar| {
                         bar.child(
-                            button("board-settings", tt("issues.board.settings"), theme).on_click(
+                            button("board-settings", tt("issues.board.settings")).on_click(
                                 cx.listener(|this, _, window, cx| {
                                     this.edit(Edit::Settings, window, cx)
                                 }),
                             ),
                         )
                         .child(
-                            button("sync", tt("issues.board.sync"), theme)
+                            button("sync", tt("issues.board.sync"))
                                 .on_click(cx.listener(|this, _, _, cx| this.sync_board(cx))),
                         )
                     },
@@ -88,13 +90,13 @@ impl Issues {
         );
         let Some(response) = self.board.data() else {
             return if self.loading() {
-                frame.child(pane::loading(theme))
+                frame.child(pane::loading())
             } else {
-                frame.child(pane::empty("tasks", tt("issues.board.empty"), "", theme))
+                frame.child(pane::empty("tasks", tt("issues.board.empty"), ""))
             };
         };
         let Some(board) = &response.board else {
-            return frame.child(pane::empty("tasks", tt("issues.board.empty"), "", theme));
+            return frame.child(pane::empty("tasks", tt("issues.board.empty"), ""));
         };
         frame.child(
             row()
@@ -109,7 +111,7 @@ impl Issues {
                         .iter()
                         .filter(|card| card.stage_id == stage.id);
                     column().w(px(280.)).flex_none().h_full().min_h_0().child(
-                        pane::body(SharedString::from(stage.id.clone()), theme)
+                        pane::body(SharedString::from(stage.id.clone()))
                             .when(board.can_edit, |view| {
                                 let id = stage.id.clone();
                                 view.on_drop(cx.listener(move |this, card: &Card, _, cx| {
@@ -117,21 +119,17 @@ impl Issues {
                                 }))
                             })
                             .child(
-                                pane::section(stage.name.clone(), theme)
+                                pane::section(stage.name.clone())
                                     .child(cards.clone().count().to_string())
                                     .when(board.can_edit, |section| {
                                         let id = stage.id.clone();
                                         section.child(
-                                            button(
-                                                ("add-issue", index),
-                                                tt("issues.card.create"),
-                                                theme,
-                                            )
-                                            .on_click(
-                                                cx.listener(move |this, _, window, cx| {
-                                                    this.edit(Edit::New(id.clone()), window, cx)
-                                                }),
-                                            ),
+                                            button(("add-issue", index), tt("issues.card.create"))
+                                                .on_click(cx.listener(
+                                                    move |this, _, window, cx| {
+                                                        this.edit(Edit::New(id.clone()), window, cx)
+                                                    },
+                                                )),
                                         )
                                     }),
                             )
@@ -147,18 +145,15 @@ impl Issues {
                                     ))
                                 }
                             }))
-                            .children(cards.map(|card| self.card_row(card, theme, cx))),
+                            .children(cards.map(|card| self.card_row(card, cx))),
                     )
                 })),
         )
     }
 
-    pub(super) fn card_row(
-        &self,
-        card: &Card,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> impl IntoElement + use<> {
+    pub(super) fn card_row(&self, card: &Card, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let theme = Theme::current();
+
         let id = card.id.clone();
         let mut tags = vec![card.key.clone(), priority(card.priority()).to_owned()];
         tags.extend(card.labels.iter().cloned());
@@ -173,7 +168,7 @@ impl Issues {
             .filter(|value| !value.is_empty())
             .collect::<Vec<_>>()
             .join(" · ");
-        list_action(column().id(SharedString::from(id.clone())), theme)
+        list_action(column().id(SharedString::from(id.clone())))
             .flex_none()
             .min_w_0()
             .gap(px(4.))

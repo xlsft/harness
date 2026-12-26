@@ -115,7 +115,9 @@ impl Shell {
         cx.stop_propagation();
     }
 
-    pub(super) fn slash_menu(&self, theme: Theme, cx: &mut Context<Self>) -> Option<Div> {
+    pub(super) fn slash_menu(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let theme = Theme::current();
+
         if self.slash_token(cx) != Some(&self.slash.query) {
             return None;
         }
@@ -144,7 +146,7 @@ impl Shell {
                 .children(rows.iter().enumerate().map(|(index, command)| {
                     let name = command.text();
                     let detail = command.detail();
-                    group_action(list_row(("slash", index), theme), theme)
+                    group_action(list_row(("slash", index)))
                         .when(index == self.slash.selected, |view| view.bg(theme.raised))
                         .when_some(command.icon(), |view, glyph| {
                             view.child(harness_ui::icon(glyph, 14., theme.muted))
@@ -206,14 +208,11 @@ impl Shell {
                             .text_size(px(11.))
                             .text_color(theme.muted)
                             .child(key_hint(
-                                row()
-                                    .gap(px(2.))
-                                    .child(keycap("↑", theme))
-                                    .child(keycap("↓", theme)),
+                                row().gap(px(2.)).child(keycap("↑")).child(keycap("↓")),
                                 tt("common.shortcut.navigate"),
                             ))
-                            .child(key_hint(keycap("↵", theme), tt("common.shortcut.select")))
-                            .child(key_hint(keycap("Esc", theme), tt("common.shortcut.close"))),
+                            .child(key_hint(keycap("↵"), tt("common.shortcut.select")))
+                            .child(key_hint(keycap("Esc"), tt("common.shortcut.close"))),
                     )
                 })
                 .when(rows.is_empty(), |view| {

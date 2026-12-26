@@ -44,7 +44,7 @@ pub struct EventPresentation {
     /// Return None when this event belongs to a different contribution.
     pub placement: fn(&Event) -> Option<Placement>,
     /// Render the original event using current session data.
-    pub render: fn(&Event, &Session, Theme) -> gpui::Div,
+    pub render: fn(&Event, &Session) -> gpui::Div,
 }
 
 /// Text explicitly selected for editing or quoting, never a request to send.
@@ -272,7 +272,6 @@ impl Transcript {
     }
 
     fn render_row(&self, index: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let theme = Theme::from_appearance(window.appearance());
         let Some(current) = self
             .session
             .as_ref()
@@ -289,22 +288,22 @@ impl Transcript {
                         Some(Event::AssistantMessage(_) | Event::UserMessage(_))
                     ) =>
                 {
-                    self.message(*i, frame, &current, theme, window, cx)
+                    self.message(*i, frame, &current, window, cx)
                 }
-                Some(frame) => content::event(*i, frame.event.as_ref(), theme),
+                Some(frame) => content::event(*i, frame.event.as_ref()),
                 None => div(),
             },
             Some(Row::Presentation { module, event }) => current
                 .events()
                 .get(*event)
                 .and_then(|frame| frame.event.as_ref())
-                .map(|event| (self.presenters[*module].render)(event, &current, theme))
+                .map(|event| (self.presenters[*module].render)(event, &current))
                 .unwrap_or_else(div),
-            Some(Row::Shell(run)) => run.render(index, &current, theme, cx),
-            Some(Row::Streaming(stream)) => self.streaming(stream, theme, cx),
+            Some(Row::Shell(run)) => run.render(index, &current, cx),
+            Some(Row::Streaming(stream)) => self.streaming(stream, cx),
             Some(Row::Tool(id)) => current
                 .tool(id)
-                .map(|call| self.card(index, id, call, theme, window, cx))
+                .map(|call| self.card(index, id, call, window, cx))
                 .unwrap_or_else(div),
             None => div(),
         };
@@ -321,8 +320,9 @@ impl Transcript {
 }
 
 impl Render for Transcript {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         let focus = self
             .selection
             .focus

@@ -91,16 +91,17 @@ impl Account {
         );
     }
 
-    pub(super) fn profile_view(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    pub(super) fn profile_view(&self, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let Some(user) = self.profile.data() else {
             if let Some(error) = self.profile.error() {
                 return pane::retry(
                     error.to_owned(),
-                    theme,
                     cx.listener(|this, _, _, cx| this.load_profile(cx)),
                 );
             }
-            return pane::loading(theme);
+            return pane::loading();
         };
         let name = [&user.name, &user.username, &user.email]
             .into_iter()
@@ -122,13 +123,13 @@ impl Account {
                         .gap_2()
                         .child(div().flex_1().min_w_0().child(self.editor.clone()))
                         .child(
-                            button("save-name", tt("common.action.save"), theme)
+                            button("save-name", tt("common.action.save"))
                                 .primary()
                                 .disabled(busy || too_long)
                                 .on_click(cx.listener(|this, _, _, cx| this.save_name(cx))),
                         )
                         .child(
-                            button("cancel-name", tt("common.action.cancel"), theme)
+                            button("cancel-name", tt("common.action.cancel"))
                                 .disabled(busy)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.editing = false;
@@ -137,15 +138,15 @@ impl Account {
                         ),
                 )
                 .when(too_long, |body| {
-                    body.child(pane::error(tt("account.profile.tooLong"), theme))
+                    body.child(pane::error(tt("account.profile.tooLong")))
                 })
         } else {
             row()
                 .gap_2()
-                .child(pane::caption(name, detail, theme))
+                .child(pane::caption(name, detail))
                 .when(can_rename(user), |body| {
                     body.child(
-                        icon_button("rename-user", "edit", tt("account.profile.editName"), theme)
+                        icon_button("rename-user", "edit", tt("account.profile.editName"))
                             .disabled(busy)
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.edit_name(window, cx)),
@@ -162,7 +163,7 @@ impl Account {
             .gap(px(6.))
             .child(title)
             .when_some(self.profile.error(), |body, error| {
-                body.child(pane::error(error.to_owned(), theme))
+                body.child(pane::error(error.to_owned()))
             })
             .child(
                 row().flex_wrap().gap_2().children(
@@ -181,12 +182,10 @@ impl Account {
             .child(pane::setting(
                 tt("account.profile.signIn"),
                 div().child(method),
-                theme,
             ))
             .child(pane::setting(
                 tt("account.profile.joined"),
                 div().child(super::super::activity::date(&user.created_at)),
-                theme,
             ))
             .child(pane::setting(
                 tt("account.profile.lastSignIn"),
@@ -194,7 +193,6 @@ impl Account {
                     &user.last_sign_in_at,
                     false,
                 )),
-                theme,
             ))
     }
 }

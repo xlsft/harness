@@ -112,9 +112,10 @@ impl Providers {
         &self,
         mut body: Stateful<Div>,
         provider: &llm::Provider,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let theme = Theme::current();
+
         if !provider.editable {
             return body;
         }
@@ -125,26 +126,26 @@ impl Providers {
             row()
                 .gap(px(8.))
                 .child(
-                    button("test-provider", tt("providers.discovery.test"), theme)
+                    button("test-provider", tt("providers.discovery.test"))
                         .disabled(self.busy() || testing)
                         .on_click(cx.listener(|this, _, _, cx| this.test_provider(cx))),
                 )
                 .when(provider.group == "llm", |row| {
                     row.child(
-                        button("discover-models", tt("providers.discovery.list"), theme)
+                        button("discover-models", tt("providers.discovery.list"))
                             .disabled(self.busy() || loading)
                             .on_click(cx.listener(|this, _, window, cx| this.discover(window, cx))),
                     )
                 }),
         );
         if loading || testing {
-            body = body.child(pane::loading(theme));
+            body = body.child(pane::loading());
         }
         for error in [discovery.test.error(), discovery.candidates.error()]
             .into_iter()
             .flatten()
         {
-            body = body.child(pane::error(error.to_owned(), theme));
+            body = body.child(pane::error(error.to_owned()));
         }
         if let Some(test) = discovery.test.data() {
             body = body.child(
@@ -169,7 +170,7 @@ impl Providers {
                 .gap(px(8.))
                 .child(div().flex_1().child(manual.clone()))
                 .child(
-                    button("add-manual", tt("common.action.add"), theme)
+                    button("add-manual", tt("common.action.add"))
                         .disabled(invalid || self.busy())
                         .on_click(cx.listener(move |this, _, _, cx| this.add_model(&id, cx))),
                 ),
@@ -200,8 +201,8 @@ impl Providers {
                 &model.display_name
             };
             body = body.child(
-                self.model(name, id.clone(), theme).child(
-                    icon_button(("add-model", index), "plus", tt("common.action.add"), theme)
+                self.model(name, id.clone()).child(
+                    icon_button(("add-model", index), "plus", tt("common.action.add"))
                         .disabled(self.busy())
                         .on_click(cx.listener(move |this, _, _, cx| this.add_model(&id, cx))),
                 ),

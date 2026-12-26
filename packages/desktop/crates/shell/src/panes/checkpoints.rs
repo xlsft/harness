@@ -182,13 +182,9 @@ impl Checkpoints {
         );
     }
 
-    fn preview(
-        &self,
-        point: &Checkpoint,
-        selected: Mode,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> impl IntoElement {
+    fn preview(&self, point: &Checkpoint, selected: Mode, cx: &Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         let choices = [
             (
                 Mode::CodeAndConversation,
@@ -200,8 +196,8 @@ impl Checkpoints {
             ),
             (Mode::Code, tt("session.checkpoints.restoreFiles")),
         ];
-        pane::body("rewind-preview", theme)
-            .child(pane::section(point.created_at.clone(), theme))
+        pane::body("rewind-preview")
+            .child(pane::section(point.created_at.clone()))
             .child(
                 div()
                     .text_color(theme.strong)
@@ -212,7 +208,7 @@ impl Checkpoints {
                     .into_iter()
                     .filter(|(mode, _)| allows(point, *mode))
                     .map(|(mode, label)| {
-                        list_action(pane::item(("rewind-mode", mode as usize), theme), theme)
+                        list_action(pane::item(("rewind-mode", mode as usize)))
                             .child(icon(
                                 if selected == mode { "check" } else { "dot" },
                                 14.,
@@ -233,35 +229,31 @@ impl Checkpoints {
                 row()
                     .gap(px(8.))
                     .child(
-                        button("cancel-rewind", tt("common.action.cancel"), theme).on_click(
-                            cx.listener(|this, _, _, cx| {
+                        button("cancel-rewind", tt("common.action.cancel")).on_click(cx.listener(
+                            |this, _, _, cx| {
                                 this.preview = None;
                                 cx.notify();
-                            }),
-                        ),
+                            },
+                        )),
                     )
                     .child(
-                        button("confirm-rewind", tt("session.checkpoints.rewind"), theme)
+                        button("confirm-rewind", tt("session.checkpoints.rewind"))
                             .color(theme.bad)
                             .on_click(cx.listener(|this, _, window, cx| this.confirm(window, cx))),
                     ),
             )
     }
 
-    fn content(
-        &self,
-        theme: Theme,
-        current: Option<(String, usize)>,
-        cx: &Context<Self>,
-    ) -> AnyElement {
+    fn content(&self, current: Option<(String, usize)>, cx: &Context<Self>) -> AnyElement {
+        let theme = Theme::current();
+
         if self.list.loading() || self.rewind.loading() {
-            return pane::loading(theme).into_any_element();
+            return pane::loading().into_any_element();
         }
         if let Some(error) = self.rewind.error().or(self.list.error()) {
             // A lost reply does not mean the server rejected the rewind. Retry only the read.
             return pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.refresh(cx)),
             )
             .into_any_element();
@@ -271,31 +263,28 @@ impl Checkpoints {
                 "history",
                 tt("session.checkpoints.unavailable"),
                 tt("session.checkpoints.requirements"),
-                theme,
             )
             .into_any_element();
         }
         if self.revision != current {
             return pane::retry(
                 tt("session.checkpoints.stale"),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             )
             .into_any_element();
         }
         if let Some((point, mode)) = self.selected() {
-            return self.preview(point, mode, theme, cx).into_any_element();
+            return self.preview(point, mode, cx).into_any_element();
         }
         let Some(list) = self.list.data().filter(|list| !list.checkpoints.is_empty()) else {
             return pane::empty(
                 "history",
                 tt("session.checkpoints.empty"),
                 tt("session.checkpoints.emptyHint"),
-                theme,
             )
             .into_any_element();
         };
-        pane::body("checkpoint-list", theme)
+        pane::body("checkpoint-list")
             .children(
                 list.checkpoints
                     .iter()
@@ -312,7 +301,7 @@ impl Checkpoints {
                         } else {
                             tt("session.checkpoints.noTrackedChanges")
                         };
-                        let item = pane::item(("checkpoint", index), theme)
+                        let item = pane::item(("checkpoint", index))
                             .tooltip(tooltip(format!(
                                 "{}\n{}\n{}",
                                 label, point.created_at, hint
@@ -331,7 +320,7 @@ impl Checkpoints {
                         if point.id.is_empty() {
                             return item;
                         }
-                        list_action(item, theme)
+                        list_action(item)
                             .on_click(cx.listener(move |this, _, _, cx| this.select(index, cx)))
                     }),
             )
@@ -340,8 +329,7 @@ impl Checkpoints {
 }
 
 impl Render for Checkpoints {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let current = self.current();
         if self.revision != current
             && self.preview.is_none()
@@ -351,15 +339,14 @@ impl Render for Checkpoints {
         {
             self.load(cx);
         }
-        pane::frame(theme)
+        pane::frame()
             .child(
-                pane::toolbar(theme)
+                pane::toolbar()
                     .child(
                         icon_button(
                             "refresh-checkpoints",
                             "refresh",
                             tt("common.action.refresh"),
-                            theme,
                         )
                         .disabled(self.list.loading() || self.rewind.loading())
                         .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
@@ -371,6 +358,6 @@ impl Render for Checkpoints {
                         ))
                     }),
             )
-            .child(self.content(theme, current, cx))
+            .child(self.content(current, cx))
     }
 }

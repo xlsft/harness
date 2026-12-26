@@ -2,7 +2,7 @@ use super::{Extensions, Form, values};
 use gpui::{App, Context, Div, Entity, Subscription, Window, prelude::*, px};
 use harness_input::{Changed, TextInput};
 use harness_locales::tt;
-use harness_ui::{Theme, button, column, pane, row};
+use harness_ui::{button, column, pane, row};
 use harness_wire::harness::mcp::v1::SecretChanges;
 
 struct Secret {
@@ -62,7 +62,7 @@ impl Secrets {
 }
 
 impl Extensions {
-    pub(super) fn secret_fields(&self, form: &Form, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn secret_fields(&self, form: &Form, cx: &Context<Self>) -> Div {
         let busy = self.save.loading();
         let mut view = column().gap(px(6.)).flex_none();
         for (index, stored) in form.base.secrets.iter().enumerate() {
@@ -75,7 +75,7 @@ impl Extensions {
             };
             view = view.child(pane::setting(
                 name.clone(),
-                button(("secret-toggle", index), label, theme)
+                button(("secret-toggle", index), label)
                     .disabled(busy)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(form) = &mut this.form {
@@ -87,7 +87,6 @@ impl Extensions {
                             cx.notify();
                         }
                     })),
-                theme,
             ));
         }
         for (index, field) in form.secrets.fields.iter().enumerate() {
@@ -97,7 +96,7 @@ impl Extensions {
                     .child(field.name.clone())
                     .child(field.value.clone())
                     .child(
-                        button(("secret-remove", index), tt("common.action.remove"), theme)
+                        button(("secret-remove", index), tt("common.action.remove"))
                             .disabled(busy)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if let Some(form) = &mut this.form
@@ -111,7 +110,7 @@ impl Extensions {
             );
         }
         view.child(
-            button("secret-add", tt("extensions.server.addSecret"), theme)
+            button("secret-add", tt("extensions.server.addSecret"))
                 .disabled(busy)
                 .on_click(cx.listener(|this, _, window, cx| {
                     if let Some(form) = &mut this.form {

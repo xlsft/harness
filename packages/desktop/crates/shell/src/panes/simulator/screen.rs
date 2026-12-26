@@ -50,11 +50,13 @@ impl Simulator {
         Some(format_tt("simulator.status.agent", &[&activity.action]))
     }
 
-    pub(super) fn screen(&mut self, theme: Theme, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn screen(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         let up = || cx.listener(|this, event: &MouseUpEvent, _, cx| this.up(event.position, cx));
         let stage =
             self.surface
-                .stage("simulator-screen", &self.focus, theme)
+                .stage("simulator-screen", &self.focus)
                 .tooltip(tooltip(tt("simulator.screen.instructions")))
                 .on_mouse_down(
                     MouseButton::Left,

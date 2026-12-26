@@ -74,7 +74,9 @@ pub(super) fn selectable(entry: &FileEntry) -> Option<FileKind> {
     }
 }
 
-fn git(status: GitFileStatus, theme: Theme) -> Option<(&'static str, &'static str, Rgba)> {
+fn git(status: GitFileStatus) -> Option<(&'static str, &'static str, Rgba)> {
+    let theme = Theme::current();
+
     use GitFileStatus::*;
     Some(match status {
         Added => ("A", tt("files.status.added"), theme.ok),
@@ -87,7 +89,9 @@ fn git(status: GitFileStatus, theme: Theme) -> Option<(&'static str, &'static st
     })
 }
 
-fn file_icon(entry: &FileEntry, theme: Theme) -> (&'static str, Rgba) {
+fn file_icon(entry: &FileEntry) -> (&'static str, Rgba) {
+    let theme = Theme::current();
+
     if entry.kind() == FileKind::Symlink {
         return ("link", theme.muted);
     }
@@ -144,9 +148,10 @@ impl Files {
         &self,
         roots: &ListFileRootsResponse,
         private: bool,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Div {
+        let theme = Theme::current();
+
         let nodes = flatten(&roots.roots, &self.expanded);
         div().flex_1().min_h_0().p(px(4.)).child(
             uniform_list(
@@ -156,7 +161,7 @@ impl Files {
                     range
                         .filter_map(|i| {
                             let (node, depth) = &nodes[i];
-                            let base = pane::item(("file-entry", i), theme)
+                            let base = pane::item(("file-entry", i))
                                 .h(px(26.))
                                 .gap(px(7.))
                                 .pl(px(6. + 14. * (*depth).min(16) as f32));
@@ -181,7 +186,7 @@ impl Files {
                                             error.to_owned()
                                         };
                                         return Some(
-                                            list_action(base, theme)
+                                            list_action(base)
                                                 .child(icon("refresh", 13., theme.bad))
                                                 .child(tt("common.action.retry"))
                                                 .child(
@@ -209,7 +214,7 @@ impl Files {
                                     );
                                 }
                             };
-                            Some(this.tree_item(item, base, private, theme, cx))
+                            Some(this.tree_item(item, base, private, cx))
                         })
                         .collect()
                 }),
@@ -224,9 +229,10 @@ impl Files {
         item: Item<'_>,
         base: gpui::Stateful<Div>,
         private: bool,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let theme = Theme::current();
+
         let (name, path, kind) = match item {
             Item::Root(root) => (
                 if private {
@@ -263,7 +269,7 @@ impl Files {
             };
             view = view.child(icon("folder", 14., theme.muted));
         } else if let Item::Entry(entry) = item {
-            let (glyph, color) = file_icon(entry, theme);
+            let (glyph, color) = file_icon(entry);
             view = view.child(div().w(px(12.))).child(icon(glyph, 14., color));
         }
         view = view.child(div().flex_1().min_w_0().truncate().child(name.to_owned()));
@@ -276,7 +282,7 @@ impl Files {
             }
             Item::Entry(entry) => {
                 view = view.when(entry.ignored || entry.deleted, |v| v.opacity(0.6));
-                if let Some((letter, label, color)) = git(entry.git_status(), theme) {
+                if let Some((letter, label, color)) = git(entry.git_status()) {
                     view = view.child(
                         div()
                             .id("status")
@@ -291,13 +297,13 @@ impl Files {
         }
         let deleted = matches!(item, Item::Entry(entry) if entry.deleted);
         if kind.is_some() || deleted {
-            view = view.child(self.actions(path, directory, deleted, theme, cx));
+            view = view.child(self.actions(path, directory, deleted, cx));
         }
         let path = path.clone();
         match kind {
-            Some(FileKind::Directory) => list_action(view, theme)
+            Some(FileKind::Directory) => list_action(view)
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle(path.clone(), cx))),
-            Some(FileKind::File) => list_action(view, theme)
+            Some(FileKind::File) => list_action(view)
                 .on_click(cx.listener(move |this, _, _, cx| this.read(path.clone(), cx))),
             _ => view.text_color(theme.disabled),
         }

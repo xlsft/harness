@@ -122,13 +122,9 @@ impl Preview {
         );
     }
 
-    fn server(
-        &self,
-        index: usize,
-        server: &PreviewServer,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> impl IntoElement {
+    fn server(&self, index: usize, server: &PreviewServer, cx: &Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         let id = server.server_id.clone();
         let active = self.filter.server_id == id;
         let (color, label) = match server.status() {
@@ -139,7 +135,7 @@ impl Preview {
                 format_tt("browser.preview.exitCode", &[&server.exit_code]),
             ),
         };
-        pane::item(("preview", index), theme)
+        pane::item(("preview", index))
             .tooltip(tooltip(server.command_line.clone()))
             .child(icon("term", 13., color))
             .child(
@@ -152,7 +148,7 @@ impl Preview {
             .child(format!(":{}", server.port))
             .child(div().flex_1().truncate().child(label))
             .child(
-                button(("logs", index), tt("browser.preview.logs"), theme)
+                button(("logs", index), tt("browser.preview.logs"))
                     .selected(active)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.select(
@@ -170,7 +166,6 @@ impl Preview {
                         menu(
                             ("stop-preview", index),
                             div().text_color(theme.bad).child(tt("common.action.stop")),
-                            theme,
                         )
                         .disabled(self.stop.loading())
                         .item(
@@ -187,8 +182,9 @@ impl Preview {
 }
 
 impl Render for Preview {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         let servers = self
             .list
             .data()
@@ -209,14 +205,12 @@ impl Render for Preview {
                     .iter()
                     .filter(|s| visible(s))
                     .enumerate()
-                    .map(|(index, server)| self.server(index, server, theme, cx)),
+                    .map(|(index, server)| self.server(index, server, cx)),
             )
             .when(self.stop.loading(), |bar| {
                 bar.child(spinner("stopping-preview", 14., theme.warn))
             })
-            .when_some(error, |bar, error| {
-                bar.child(pane::error(error.to_owned(), theme))
-            });
+            .when_some(error, |bar, error| bar.child(pane::error(error.to_owned())));
         if !self.filter.server_id.is_empty() {
             let lines = self
                 .logs
@@ -226,7 +220,7 @@ impl Render for Preview {
             bar = bar
                 .child(
                     row().px(px(12.)).child(
-                        button("errors", tt("browser.preview.errorsOnly"), theme)
+                        button("errors", tt("browser.preview.errorsOnly"))
                             .selected(self.filter.errors_only)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.select(

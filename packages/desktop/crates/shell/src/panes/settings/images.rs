@@ -149,7 +149,6 @@ impl Images {
         &self,
         catalog: &GetImageSettingsResponse,
         personal: Option<&str>,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
         let global = personal.is_none();
@@ -168,7 +167,6 @@ impl Images {
         let menu = pane::select_menu(
             if global { "server" } else { "personal" },
             current.to_owned(),
-            theme,
         )
         .disabled(self.busy())
         .items(
@@ -198,7 +196,6 @@ impl Images {
                 tt("settings.images.personal")
             },
             menu,
-            theme,
         )
     }
 
@@ -223,7 +220,7 @@ impl Images {
         );
     }
 
-    fn model(&self, index: usize, model: &ImageModel, theme: Theme, cx: &Context<Self>) -> Div {
+    fn model(&self, index: usize, model: &ImageModel, cx: &Context<Self>) -> Div {
         let trailing = row().gap(px(4.)).when(model.editable, |controls| {
             let enabled = model.enabled;
             let toggle = model.id.clone();
@@ -231,7 +228,7 @@ impl Images {
             let edit = model.id.clone();
             controls
                 .child(
-                    pane::switch(("enabled", index), label(model).to_owned(), enabled, theme)
+                    pane::switch(("enabled", index), label(model).to_owned(), enabled)
                         .disabled(self.busy())
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.update(
@@ -247,13 +244,7 @@ impl Images {
                 .child(
                     menu(
                         ("options", index),
-                        icon_button(
-                            ("more", index),
-                            "more",
-                            tt("settings.images.options"),
-                            theme,
-                        ),
-                        theme,
+                        icon_button(("more", index), "more", tt("settings.images.options")),
                     )
                     .disabled(self.busy())
                     .item(menu_item(tt("settings.images.edit")).icon("edit").on_click(
@@ -272,16 +263,16 @@ impl Images {
         pane::setting(
             format!("{} · {}", label(model), model.provider_name),
             trailing,
-            theme,
         )
     }
 }
 
 impl Render for Images {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let mut body = pane::body("images-settings", theme)
-            .child(pane::section(tt("settings.images.title"), theme));
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        let mut body =
+            pane::body("images-settings").child(pane::section(tt("settings.images.title")));
         if let Some(error) = self
             .catalog
             .error()
@@ -291,7 +282,6 @@ impl Render for Images {
         {
             body = body.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
         }
@@ -299,28 +289,26 @@ impl Render for Images {
             body = body.child(div().text_color(theme.bad).child(error.to_owned()));
         }
         if let Some(edit) = &self.edit {
-            return body.child(self.editor(edit, theme, cx));
+            return body.child(self.editor(edit, cx));
         }
-        if let Some(picker) = self.local_picker(theme, cx) {
+        if let Some(picker) = self.local_picker(cx) {
             body = body.child(picker)
         }
         let Some(catalog) = self.catalog.data() else {
-            return body.when(self.catalog.loading(), |body| {
-                body.child(pane::loading(theme))
-            });
+            return body.when(self.catalog.loading(), |body| body.child(pane::loading()));
         };
         if let Some(prefs) = self.preferences.data() {
-            body = body.child(self.picker(catalog, Some(&prefs.image_model), theme, cx));
+            body = body.child(self.picker(catalog, Some(&prefs.image_model), cx));
         }
         if catalog.can_manage {
-            body = body.child(self.picker(catalog, None, theme, cx));
+            body = body.child(self.picker(catalog, None, cx));
         }
         body = body.children(
             catalog
                 .models
                 .iter()
                 .enumerate()
-                .map(|(index, model)| self.model(index, model, theme, cx)),
+                .map(|(index, model)| self.model(index, model, cx)),
         );
         for (index, provider) in catalog.providers.iter().filter(|p| p.editable).enumerate() {
             let id = provider.id.clone();
@@ -328,14 +316,13 @@ impl Render for Images {
                 button(
                     ("add-provider-model", index),
                     format_tt("settings.images.add", &[&provider.display_name]),
-                    theme,
                 )
                 .disabled(self.busy())
                 .on_click(cx.listener(move |this, _, window, cx| this.add_model(&id, window, cx))),
             );
         }
         body.child(
-            button("manage", tt("workspace.pane.providers"), theme).on_click(cx.listener(
+            button("manage", tt("workspace.pane.providers")).on_click(cx.listener(
                 |this, _, window, cx| this.ctx.open_target(Pane::Providers, "image", window, cx),
             )),
         )

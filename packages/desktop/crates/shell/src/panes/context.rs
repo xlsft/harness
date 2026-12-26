@@ -179,10 +179,12 @@ impl Usage {
         );
     }
 
-    fn controls(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    fn controls(&self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let mut controls = column().gap(px(6.)).text_size(px(12.));
         if let Some(error) = self.compact.error() {
-            controls = controls.child(pane::error(error.to_owned(), theme));
+            controls = controls.child(pane::error(error.to_owned()));
         } else if let Some(result) = self.compact.data() {
             controls = controls.child(format_tt(
                 "session.context.compact.result",
@@ -197,15 +199,15 @@ impl Usage {
                     row()
                         .gap(px(6.))
                         .child(
-                            button("cancel", tt("common.action.cancel"), theme).on_click(
-                                cx.listener(|this, _, _, cx| {
+                            button("cancel", tt("common.action.cancel")).on_click(cx.listener(
+                                |this, _, _, cx| {
                                     this.confirming = false;
                                     cx.notify();
-                                }),
-                            ),
+                                },
+                            )),
                         )
                         .child(
-                            button("confirm", tt("session.context.compact.action"), theme)
+                            button("confirm", tt("session.context.compact.action"))
                                 .primary()
                                 .on_click(cx.listener(|this, _, _, cx| this.compact(cx))),
                         ),
@@ -231,7 +233,7 @@ impl Usage {
                 )
             })
             .child(
-                button("compact", label, theme)
+                button("compact", label)
                     .disabled(!self.eligible())
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.confirming = this.eligible();
@@ -243,8 +245,7 @@ impl Usage {
 
 impl Render for Usage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let frame = pane::frame(theme);
+        let frame = pane::frame();
         let access = self.access();
         let reason = match access {
             Access::Missing => Some(tt("session.context.breakdown.noSession")),
@@ -260,7 +261,6 @@ impl Render for Usage {
                 "",
                 tt("session.context.breakdown.unavailable"),
                 reason,
-                theme,
             ));
         }
         if let Some(session) = self
@@ -276,8 +276,8 @@ impl Render for Usage {
         }
         self.confirming &= self.eligible();
         let frame = frame.child(
-            pane::toolbar(theme).child(
-                icon_button("refresh", "refresh", tt("common.action.refresh"), theme)
+            pane::toolbar().child(
+                icon_button("refresh", "refresh", tt("common.action.refresh"))
                     .disabled(self.usage.loading() || self.compact.loading())
                     .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
             ),
@@ -285,25 +285,23 @@ impl Render for Usage {
         if let Some(error) = self.usage.error() {
             return frame.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
         }
         let Some(data) = self.usage.data() else {
-            return frame.child(pane::loading(theme));
+            return frame.child(pane::loading());
         };
         let Some(usage) = &data.usage else {
             return frame.child(pane::retry(
                 tt("session.context.breakdown.unavailable"),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
         };
         frame.child(
-            pane::body("usage", theme)
-                .child(self.breakdown(usage, theme, cx))
+            pane::body("usage")
+                .child(self.breakdown(usage, cx))
                 .when(access != Access::ReadOnly, |body| {
-                    body.child(self.controls(theme, cx))
+                    body.child(self.controls(cx))
                 }),
         )
     }

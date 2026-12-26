@@ -110,12 +110,6 @@ impl Theme {
         });
     }
 
-    /// Resolve an appearance for callers that have not mounted the root view yet.
-    pub fn from_appearance(appearance: WindowAppearance) -> Self {
-        ThemeStore::appearance(appearance);
-        Self::current()
-    }
-
     /// Return the macOS dark palette with small-label contrast corrections.
     pub fn dark() -> Self {
         Self {

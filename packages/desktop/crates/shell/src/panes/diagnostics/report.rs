@@ -71,7 +71,9 @@ impl Diagnostics {
         );
     }
 
-    pub(super) fn troubleshooting(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn troubleshooting(&self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let copy = if self.copied {
             tt("common.status.copied")
         } else {
@@ -86,7 +88,7 @@ impl Diagnostics {
             .gap(px(8.))
             .flex_wrap()
             .children(controls.map(|(id, label, action)| {
-                button(id, label, theme)
+                button(id, label)
                     .disabled(self.report.loading())
                     .on_click(cx.listener(move |this, _, _, cx| this.export(action, cx)))
             }))
@@ -96,15 +98,15 @@ impl Diagnostics {
         column()
             .flex_none()
             .gap(px(8.))
-            .child(pane::section(tt("diagnostics.report.title"), theme))
+            .child(pane::section(tt("diagnostics.report.title")))
             .child(
-                panel(theme)
+                panel()
                     .p(px(16.))
                     .gap(px(12.))
                     .child(description)
                     .child(actions)
                     .when_some(self.report.error(), |view, message| {
-                        view.child(pane::error(message.to_owned(), theme))
+                        view.child(pane::error(message.to_owned()))
                     }),
             )
     }

@@ -126,7 +126,6 @@ impl Trackers {
         entry: &TrackerConnection,
         provider: Option<&TrackerCapabilities>,
         editable: bool,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
         let status = if !entry.enabled {
@@ -145,7 +144,6 @@ impl Trackers {
                 .filter(|s| !s.is_empty())
                 .collect::<Vec<_>>()
                 .join(" · "),
-            theme,
         ));
         if !editable {
             return card;
@@ -166,20 +164,19 @@ impl Trackers {
                         ("tracker-enabled", index),
                         tt("common.status.enabled"),
                         entry.enabled,
-                        theme,
                     )
                     .disabled(busy)
                     .on_click(cx.listener(move |this, _, _, cx| this.save(update.clone(), cx))),
                 )
                 .child(
-                    button(("tracker-edit", index), tt("common.action.edit"), theme)
+                    button(("tracker-edit", index), tt("common.action.edit"))
                         .disabled(busy)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.edit(&capability, Some(&saved), window, cx)
                         })),
                 )
                 .child(
-                    button(("tracker-test", index), tt("trackers.action.test"), theme)
+                    button(("tracker-test", index), tt("trackers.action.test"))
                         .disabled(busy)
                         .on_click(
                             cx.listener(move |this, _, _, cx| this.test(key.clone(), None, cx)),
@@ -188,7 +185,7 @@ impl Trackers {
             if entry.auth() == TrackerAuthMethod::Oauth {
                 let key = entry.id.clone();
                 controls = controls.child(
-                    button(("tracker-login", index), tt("account.action.signIn"), theme)
+                    button(("tracker-login", index), tt("account.action.signIn"))
                         .disabled(busy)
                         .on_click(
                             cx.listener(move |this, _, _, cx| this.authorize(key.clone(), cx)),
@@ -198,7 +195,7 @@ impl Trackers {
         }
         card = card.child(
             controls.child(
-                button(("tracker-remove", index), tt("common.action.remove"), theme)
+                button(("tracker-remove", index), tt("common.action.remove"))
                     .disabled(busy)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.reset(cx);
@@ -212,12 +209,13 @@ impl Trackers {
 }
 
 impl Render for Trackers {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         let busy = self.change.loading();
-        let mut frame = pane::frame(theme);
+        let mut frame = pane::frame();
         if self.editor.is_none() && self.removal.is_none() {
-            let mut tabs = pane::toolbar(theme);
+            let mut tabs = pane::toolbar();
             for (scope, label) in [
                 (TrackerConnectionScope::Device, tt("trackers.scope.device")),
                 (TrackerConnectionScope::Admin, tt("common.label.server")),
@@ -227,7 +225,6 @@ impl Render for Trackers {
                         ("tracker-scope", scope as usize),
                         label,
                         scope == self.scope,
-                        theme,
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if this.scope != scope && !this.change.loading() {
@@ -240,42 +237,36 @@ impl Render for Trackers {
             }
             frame = frame.child(
                 tabs.child(
-                    icon_button(
-                        "trackers-refresh",
-                        "refresh",
-                        tt("common.action.refresh"),
-                        theme,
-                    )
-                    .disabled(busy || self.directory.loading())
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.reset(cx);
-                        this.load(cx)
-                    })),
+                    icon_button("trackers-refresh", "refresh", tt("common.action.refresh"))
+                        .disabled(busy || self.directory.loading())
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.reset(cx);
+                            this.load(cx)
+                        })),
                 ),
             );
         }
         if let Some(error) = self.directory.error() {
             return frame.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
         }
         let Some(directory) = self.directory.data() else {
-            return frame.child(pane::loading(theme));
+            return frame.child(pane::loading());
         };
-        let mut body = pane::body("trackers-body", theme);
+        let mut body = pane::body("trackers-body");
         if busy {
-            body = body.child(pane::loading(theme));
+            body = body.child(pane::loading());
             if self.authorizing {
                 body = body.child(
-                    button("tracker-stop", tt("common.action.cancel"), theme)
+                    button("tracker-stop", tt("common.action.cancel"))
                         .on_click(cx.listener(|this, _, _, cx| this.reset(cx))),
                 );
             }
         }
         if let Some(error) = self.change.error() {
-            body = body.child(pane::error(error.to_owned(), theme));
+            body = body.child(pane::error(error.to_owned()));
         }
         if let Some(note) = self.change.data().filter(|s| !s.is_empty()) {
             body = body.child(div().child(note.clone()));
@@ -287,17 +278,17 @@ impl Render for Trackers {
                         .text_color(theme.warn)
                         .child(tt("trackers.remove.warning")),
                 )
-                .child(confirm.field(theme))
+                .child(confirm.field())
                 .child(
                     row()
                         .gap(px(6.))
                         .child(
-                            button("tracker-cancel", tt("common.action.cancel"), theme)
+                            button("tracker-cancel", tt("common.action.cancel"))
                                 .disabled(busy)
                                 .on_click(cx.listener(|this, _, _, cx| this.reset(cx))),
                         )
                         .child(
-                            button("tracker-delete", tt("common.action.remove"), theme)
+                            button("tracker-delete", tt("common.action.remove"))
                                 .disabled(busy || !confirm.valid(cx))
                                 .on_click(cx.listener(|this, _, _, cx| this.remove(cx))),
                         ),
@@ -306,10 +297,8 @@ impl Render for Trackers {
         }
         if let Some(editor) = &self.editor {
             return frame.child(body.when(!busy, |body| {
-                body.when(self.hosts.loading(), |body| {
-                    body.child(pane::loading(theme))
-                })
-                .child(editor.render(self.hosts.data(), theme, cx))
+                body.when(self.hosts.loading(), |body| body.child(pane::loading()))
+                    .child(editor.render(self.hosts.data(), cx))
             }));
         }
         let (providers, entries) = directory.entries();
@@ -320,17 +309,17 @@ impl Render for Trackers {
         }));
         for (index, entry) in entries.iter().enumerate() {
             let provider = providers.iter().find(|p| p.provider == entry.provider);
-            body = body.child(self.entry(index, entry, provider, directory.editable(), theme, cx));
+            body = body.child(self.entry(index, entry, provider, directory.editable(), cx));
         }
         if entries.is_empty() {
             body = body.child(div().child(tt("trackers.status.empty")));
         }
         if directory.editable() && !providers.is_empty() {
-            body = body.child(pane::section(tt("common.action.add"), theme));
+            body = body.child(pane::section(tt("common.action.add")));
             for (index, provider) in providers.iter().enumerate() {
                 let provider = provider.clone();
                 body = body.child(
-                    button(("tracker-add", index), provider.display_name.clone(), theme)
+                    button(("tracker-add", index), provider.display_name.clone())
                         .disabled(busy)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.edit(&provider, None, window, cx)

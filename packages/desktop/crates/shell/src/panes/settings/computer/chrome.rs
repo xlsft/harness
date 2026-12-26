@@ -26,15 +26,16 @@ impl Computer {
             });
     }
 
-    pub(super) fn chrome_options(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn chrome_options(&self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let mut body = column()
             .gap(px(8.))
             .flex_none()
-            .child(pane::section(tt("settings.computer.chrome.title"), theme));
+            .child(pane::section(tt("settings.computer.chrome.title")));
         if let Some(error) = self.chrome.error() {
             body = body.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load_chrome(None, cx)),
             ));
         }
@@ -57,17 +58,12 @@ impl Computer {
             let host = site.clone();
             pane::setting(
                 site.clone(),
-                button(
-                    ("revoke", index),
-                    tt("settings.computer.chrome.revoke"),
-                    theme,
-                )
-                .color(theme.bad)
-                .disabled(self.chrome.loading())
-                .on_click(
-                    cx.listener(move |this, _, _, cx| this.load_chrome(Some(host.clone()), cx)),
-                ),
-                theme,
+                button(("revoke", index), tt("settings.computer.chrome.revoke"))
+                    .color(theme.bad)
+                    .disabled(self.chrome.loading())
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| this.load_chrome(Some(host.clone()), cx)),
+                    ),
             )
         }))
     }

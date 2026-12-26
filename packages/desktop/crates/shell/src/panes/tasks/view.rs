@@ -35,13 +35,14 @@ impl Item<'_> {
 }
 
 impl Render for Activity {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         let Some(handle) = self.context.session.clone() else {
-            return pane::empty("session", tt("session.tasks.openSession"), "", theme);
+            return pane::empty("session", tt("session.tasks.openSession"), "");
         };
         let Ok(session) = handle.read() else {
-            return pane::error(tt("session.error.unavailable"), theme);
+            return pane::error(tt("session.error.unavailable"));
         };
         self.sync(&session, cx);
         let events = session.events();
@@ -57,7 +58,7 @@ impl Render for Activity {
             .into_iter()
             .filter(|item| item.running() || !self.cleared.contains(&item.target()))
             .partition(Item::running);
-        let mut frame = pane::frame(theme);
+        let mut frame = pane::frame();
         let writable = self.writable(&session);
         let workflows: Vec<_> = self
             .index
@@ -71,17 +72,17 @@ impl Render for Activity {
         let graph = self.index.graph(events);
         let removable = !finished.is_empty() || workflows.iter().any(|run| !workflow_running(run));
         frame = frame.child(
-            pane::toolbar(theme)
+            pane::toolbar()
                 .justify_end()
                 .when(self.mode == Mode::Tasks, |bar| {
                     bar.child(
-                        icon_button("refresh", "refresh", tt("common.action.refresh"), theme)
+                        icon_button("refresh", "refresh", tt("common.action.refresh"))
                             .disabled(self.snapshot.loading())
                             .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
                     )
                 })
                 .child(
-                    icon_button("clear", "trash", tt("session.tasks.clearFinished"), theme)
+                    icon_button("clear", "trash", tt("session.tasks.clearFinished"))
                         .disabled(!removable)
                         .on_click(cx.listener(|this, _, _, cx| this.clear_finished(cx))),
                 ),
@@ -96,7 +97,6 @@ impl Render for Activity {
         if let Some(error) = self.snapshot.error() {
             frame = frame.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
             if empty {
@@ -106,48 +106,46 @@ impl Render for Activity {
         if empty {
             self.clock = None;
             return frame.child(if self.snapshot.loading() || !session.caught_up() {
-                pane::loading(theme)
+                pane::loading()
             } else {
                 match self.mode {
                     Mode::Agents => pane::empty(
                         "ai",
                         tt("session.agents.empty"),
                         tt("session.agents.emptyHint"),
-                        theme,
                     ),
                     Mode::Tasks => pane::empty(
                         "term",
                         tt("session.tasks.empty"),
                         tt("session.tasks.emptyHint"),
-                        theme,
                     ),
                 }
             });
         }
-        let mut body = pane::body("activity-scroll", theme);
+        let mut body = pane::body("activity-scroll");
         if !workflows.is_empty() {
             body = body
-                .child(count(tt("session.workflows.title"), workflows.len(), theme))
+                .child(count(tt("session.workflows.title"), workflows.len()))
                 .children(
                     workflows
                         .into_iter()
-                        .map(|run| self.workflow(run, events, writable, theme, cx)),
+                        .map(|run| self.workflow(run, events, writable, cx)),
                 );
         }
-        body = body.child(count(tt("common.status.running"), active.len(), theme));
+        body = body.child(count(tt("common.status.running"), active.len()));
         let first = active.first().map(Item::target);
         let timed = !active.is_empty();
         let add = |item: Item<'_>| {
             let auto = self.mode == Mode::Tasks && first.as_ref() == Some(&item.target());
-            self.card(item, auto, &session, theme, cx)
+            self.card(item, auto, &session, cx)
         };
         body = body.children(active.into_iter().map(add));
         if self.mode == Mode::Tasks && !graph.is_empty() {
-            body = body.child(super::workflows::graph(graph, theme));
+            body = body.child(super::workflows::graph(graph));
         }
         if !finished.is_empty() {
             body = body.child(
-                list_action(row().id("finished"), theme)
+                list_action(row().id("finished"))
                     .pt(px(12.))
                     .gap(px(6.))
                     .child(icon(
@@ -155,7 +153,7 @@ impl Render for Activity {
                         11.,
                         theme.muted,
                     ))
-                    .child(count(tt("common.status.finished"), finished.len(), theme))
+                    .child(count(tt("common.status.finished"), finished.len()))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.collapsed = !this.collapsed;
                         cx.notify();
@@ -170,25 +168,22 @@ impl Render for Activity {
     }
 }
 
-fn count(label: &'static str, n: usize, theme: Theme) -> Div {
-    pane::section(label, theme).child(div().text_color(theme.strong).child(n.to_string()))
+fn count(label: &'static str, n: usize) -> Div {
+    let theme = Theme::current();
+
+    pane::section(label).child(div().text_color(theme.strong).child(n.to_string()))
 }
 
 impl Activity {
-    fn card(
-        &self,
-        item: Item<'_>,
-        auto: bool,
-        session: &Session,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Div {
+    fn card(&self, item: Item<'_>, auto: bool, session: &Session, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let target = item.target();
         let active = item.running();
         let open = self.expanded.get(&target).copied().unwrap_or(auto);
         let key = SharedString::from(format!("activity-{target:?}"));
         let toggle = target.clone();
-        let mut header = list_action(row().id(key.clone()), theme)
+        let mut header = list_action(row().id(key.clone()))
             .h_full()
             .flex_1()
             .min_w_0()
@@ -227,7 +222,7 @@ impl Activity {
                         time(task.started(), "")
                     }
                 };
-                details = open.then(|| self.process(id, task, session, theme, cx));
+                details = open.then(|| self.process(id, task, session, cx));
             }
             Item::Agent(agent) => {
                 label = &agent.name;
@@ -255,7 +250,7 @@ impl Activity {
                     )
                 }
                 .into_any_element();
-                details = self.agent_details(agent, open, theme, cx);
+                details = self.agent_details(agent, open, cx);
             }
         }
         header = header
@@ -275,7 +270,7 @@ impl Activity {
                     .map(|part| div().min_w_0().truncate().text_size(px(11.)).child(part)),
             )
             .child(div().flex_none().text_size(px(11.5)).child(duration));
-        panel(theme)
+        panel()
             .flex_none()
             .child(
                 row()
@@ -286,18 +281,13 @@ impl Activity {
                     .text_color(theme.muted)
                     .child(header)
                     .when(active && self.writable(session), |row| {
-                        row.child(self.stop_button(target, theme, cx))
+                        row.child(self.stop_button(target, cx))
                     }),
             )
             .children(details)
     }
 
-    pub(super) fn stop_button(
-        &self,
-        target: Target,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> AnyElement {
+    pub(super) fn stop_button(&self, target: Target, cx: &Context<Self>) -> AnyElement {
         let label = if matches!(target, Target::Agent(_)) {
             tt("session.agents.stop")
         } else {
@@ -312,7 +302,6 @@ impl Activity {
             } else {
                 label
             },
-            theme,
         )
         .size(12.)
         .hit_size(24.)
@@ -323,14 +312,9 @@ impl Activity {
         .into_any_element()
     }
 
-    fn process(
-        &self,
-        id: &str,
-        task: Run<'_>,
-        session: &Session,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Div {
+    fn process(&self, id: &str, task: Run<'_>, session: &Session, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let mut meta = vec![home(session.info().map_or("", |info| info.cwd.as_str()))];
         if task.running() {
             if task.pid() > 0 {
@@ -359,7 +343,7 @@ impl Activity {
                     .join(" · "),
             );
         if !task.tail.is_empty() {
-            view = view.child(output(tail(task.tail).to_owned(), theme, cx));
+            view = view.child(output(tail(task.tail).to_owned(), cx));
         }
         if task.running() {
             let writable = self.writable(session);
@@ -383,7 +367,7 @@ impl Activity {
                                 view.tooltip(tooltip(tt("session.tasks.terminalUnavailable")))
                             })
                             .child(
-                                button("open", tt("session.tasks.openTerminal"), theme)
+                                button("open", tt("session.tasks.openTerminal"))
                                     .disabled(!terminal)
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.context.open_pane(Pane::Terminal, window, cx)
@@ -396,7 +380,7 @@ impl Activity {
                         } else {
                             tt("session.tasks.sendOutput")
                         };
-                        let send = button("share", label, theme)
+                        let send = button("share", label)
                             .disabled(!writable || sending)
                             .on_click(cx.listener(move |this, _, _, cx| this.send_output(&id, cx)));
                         actions.child(
@@ -423,7 +407,9 @@ impl Activity {
     }
 }
 
-pub(super) fn output(text: String, theme: Theme, cx: &Context<Activity>) -> Div {
+pub(super) fn output(text: String, cx: &Context<Activity>) -> Div {
+    let theme = Theme::current();
+
     div()
         .font_family(mono(cx))
         .text_size(px(11.5))

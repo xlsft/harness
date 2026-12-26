@@ -1,7 +1,7 @@
 use gpui::{Context, Div, Entity, Subscription, Window, prelude::*, px};
 use harness_input::TextInput;
 use harness_locales::tt;
-use harness_ui::{Theme, button, menu_item, pane, row};
+use harness_ui::{button, menu_item, pane, row};
 use harness_wire::harness::library::v1::{
     CardFilter, DeleteSavedViewRequest, ListSavedViewsRequest, ListSavedViewsResponse,
     SaveViewRequest,
@@ -75,7 +75,7 @@ impl Issues {
         });
     }
 
-    pub(super) fn view_controls(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn view_controls(&self, cx: &Context<Self>) -> Div {
         let rows = self
             .views
             .list
@@ -87,7 +87,7 @@ impl Issues {
             .flex_wrap()
             .gap(px(8.))
             .child(
-                pane::select_menu("apply-view", tt("issues.view.title"), theme)
+                pane::select_menu("apply-view", tt("issues.view.title"))
                     .disabled(rows.is_empty())
                     .items(rows.iter().map(|view| {
                         let filter = view.filter.clone().unwrap_or_default();
@@ -110,7 +110,7 @@ impl Issues {
                     .child(self.views.name.clone()),
             )
             .child(
-                button("save-view", tt("common.action.save"), theme)
+                button("save-view", tt("common.action.save"))
                     .disabled(field.composing() || field.value().trim().is_empty())
                     .on_click(cx.listener(|this, _, _, cx| this.save_view(cx))),
             );
@@ -119,10 +119,10 @@ impl Issues {
             .find(|view| self.views.confirming.as_ref() == Some(&view.id))
         {
             let id = view.id.clone();
-            controls = controls
-                .child(view.name.clone())
-                .child(
-                    button("delete-view", tt("common.action.confirm"), theme).on_click(
+            controls =
+                controls
+                    .child(view.name.clone())
+                    .child(button("delete-view", tt("common.action.confirm")).on_click(
                         cx.listener(move |this, _, _, cx| {
                             if this.views.confirming.as_ref() != Some(&id) {
                                 return;
@@ -134,19 +134,16 @@ impl Issues {
                                 Ok(Effect::Views)
                             });
                         }),
-                    ),
-                )
-                .child(
-                    button("cancel-view", tt("common.action.cancel"), theme).on_click(cx.listener(
-                        |this, _, _, cx| {
+                    ))
+                    .child(button("cancel-view", tt("common.action.cancel")).on_click(
+                        cx.listener(|this, _, _, cx| {
                             this.views.confirming = None;
                             cx.notify();
-                        },
-                    )),
-                );
+                        }),
+                    ));
         } else if !rows.is_empty() {
             controls = controls.child(
-                pane::select_menu("remove-view", tt("common.action.delete"), theme).items(
+                pane::select_menu("remove-view", tt("common.action.delete")).items(
                     rows.iter().map(|view| {
                         let id = view.id.clone();
                         menu_item(view.name.clone()).on_click(cx.listener(move |this, _, _, cx| {

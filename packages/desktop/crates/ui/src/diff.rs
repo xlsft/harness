@@ -27,7 +27,7 @@ pub enum DiffMode {
 
 impl DiffMode {
     /// Render the shared mode selector inside the owning toolbar.
-    pub fn tabs(self, theme: Theme, select: impl Fn(Self, &mut Window, &mut App) + 'static) -> Div {
+    pub fn tabs(self, select: impl Fn(Self, &mut Window, &mut App) + 'static) -> Div {
         let select = Rc::new(select);
         let keys = select.clone();
         row()
@@ -53,7 +53,7 @@ impl DiffMode {
                 ]
                 .map(|(mode, id, label)| {
                     let select = select.clone();
-                    pane::tab(id, label, mode == self, theme)
+                    pane::tab(id, label, mode == self)
                         .debug_selector(move || id.into())
                         .h(px(26.))
                         .on_click(move |_, window, cx| select(mode, window, cx))
@@ -63,7 +63,9 @@ impl DiffMode {
 }
 
 /// Show additions and deletions even when only file totals are available.
-pub fn diff_stats(add: usize, del: usize, theme: Theme) -> Div {
+pub fn diff_stats(add: usize, del: usize) -> Div {
+    let theme = Theme::current();
+
     row()
         .flex_none()
         .gap(px(9.))
@@ -92,10 +94,11 @@ impl Line {
     fn cell(
         &self,
         side: Option<usize>,
-        theme: Theme,
         actions: Option<&annotations::Actions>,
         line_index: usize,
     ) -> Div {
+        let theme = Theme::current();
+
         let marker = self.marker();
         let color = match marker {
             "+" => theme.ok,
@@ -123,7 +126,7 @@ impl Line {
             cell = if let Some(actions) = actions
                 && (index == 1) == self.new.is_some()
             {
-                cell.child(actions.number(gutter, line_index, self, theme))
+                cell.child(actions.number(gutter, line_index, self))
             } else {
                 cell.child(gutter)
             };
@@ -144,7 +147,7 @@ impl Line {
         })
         .child(self.code.clone())
         .when_some(actions, |cell, actions| {
-            actions.decorate(cell, line_index, self, theme)
+            actions.decorate(cell, line_index, self)
         })
     }
 }
@@ -157,7 +160,7 @@ fn code_style(view: Div, cx: &App) -> Div {
 }
 
 /// Render an isolated review line with the same gutters and markers as its patch.
-pub fn diff_line(line: u32, sign: char, code: &str, theme: Theme, cx: &App) -> Div {
+pub fn diff_line(line: u32, sign: char, code: &str, cx: &App) -> Div {
     let source = Line {
         hunk: 0,
         header: None,
@@ -165,7 +168,7 @@ pub fn diff_line(line: u32, sign: char, code: &str, theme: Theme, cx: &App) -> D
         new: (sign != '-').then_some(line),
         code: code.to_owned().into(),
     };
-    code_style(source.cell(None, theme, None, 0), cx).overflow_hidden()
+    code_style(source.cell(None, None, 0), cx).overflow_hidden()
 }
 
 /// A numbered presentation of one file's changes.
@@ -279,11 +282,10 @@ impl Diff {
     }
 
     /// Display the counts of added and deleted lines in this patch.
-    pub fn stats(&self, theme: Theme) -> Div {
+    pub fn stats(&self) -> Div {
         diff_stats(
             self.lines.iter().filter(|l| l.old.is_none()).count(),
             self.lines.iter().filter(|l| l.new.is_none()).count(),
-            theme,
         )
     }
 
@@ -314,14 +316,8 @@ impl Diff {
     }
 
     /// Render only patch lines beneath the owner's file controls.
-    pub fn body(
-        &self,
-        id: impl Into<ElementId>,
-        mode: DiffMode,
-        theme: Theme,
-        cx: &App,
-    ) -> Stateful<Div> {
-        self.body_prefix(id, mode, theme, cx, self.line_count())
+    pub fn body(&self, id: impl Into<ElementId>, mode: DiffMode, cx: &App) -> Stateful<Div> {
+        self.body_prefix(id, mode, cx, self.line_count())
     }
 
     /// Limit display to the first raw lines while keeping the complete patch available for copying.
@@ -329,23 +325,23 @@ impl Diff {
         &self,
         id: impl Into<ElementId>,
         mode: DiffMode,
-        theme: Theme,
         cx: &App,
         line_count: usize,
     ) -> Stateful<Div> {
         let limit = self.line_count().min(line_count);
-        self.chunk(id, mode, theme, cx, 0..limit, None)
+        self.chunk(id, mode, cx, 0..limit, None)
     }
 
     fn chunk(
         &self,
         id: impl Into<ElementId>,
         mode: DiffMode,
-        theme: Theme,
         cx: &App,
         range: Range<usize>,
         actions: Option<annotations::Actions>,
     ) -> Stateful<Div> {
+        let theme = Theme::current();
+
         let start = range.start;
         let limit = range.len();
         let pairs = (mode == DiffMode::Split && !self.creates_file()).then(|| self.pairs(limit));
@@ -367,7 +363,7 @@ impl Diff {
                         let index = index + start;
                         let line = &lines[index];
                         return line
-                            .cell(None, theme, actions.as_ref(), index)
+                            .cell(None, actions.as_ref(), index)
                             .when(index > 0 && line.header.is_some(), |view| {
                                 view.border_t_1().border_color(theme.line)
                             });
@@ -382,7 +378,7 @@ impl Diff {
                         .children(pair.into_iter().enumerate().map(|(side, cell)| {
                             cell.map_or_else(
                                 || div().bg(theme.hover).h_full(),
-                                |i| lines[i].cell(Some(side), theme, None, i),
+                                |i| lines[i].cell(Some(side), None, i),
                             )
                             .flex_1()
                             .overflow_hidden()
@@ -409,13 +405,11 @@ impl Diff {
         self,
         id: impl Into<ElementId>,
         title: impl Into<SharedString>,
-        theme: Theme,
     ) -> impl IntoElement {
         Inline {
             diff: self,
             id: id.into(),
             title: title.into(),
-            theme,
         }
     }
 }
@@ -425,12 +419,12 @@ struct Inline {
     diff: Diff,
     id: ElementId,
     title: SharedString,
-    theme: Theme,
 }
 
 impl RenderOnce for Inline {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = self.theme;
+        let theme = Theme::current();
+
         let state = window.with_element_namespace(self.id.clone(), |window| {
             window.use_keyed_state("diff-mode", cx, |_, _| DiffMode::Unified)
         });
@@ -455,23 +449,23 @@ impl RenderOnce for Inline {
                     .text_color(theme.strong)
                     .child(self.title),
             )
-            .child(self.diff.stats(theme))
+            .child(self.diff.stats())
             .when(!self.diff.creates_file(), |view| {
-                view.child(mode.tabs(theme, move |mode, _, cx| {
+                view.child(mode.tabs(move |mode, _, cx| {
                     state.update(cx, |current, cx| {
                         *current = mode;
                         cx.notify();
                     });
                 }))
             });
-        panel(theme)
+        panel()
             .id(self.id)
             .min_w_0()
             .overflow_hidden()
             .child(header)
             .child(
                 self.diff
-                    .body("patch-body", mode, theme, cx)
+                    .body("patch-body", mode, cx)
                     .debug_selector(|| "inline-patch".into())
                     .max_h(px(INLINE_HEIGHT)),
             )
@@ -488,9 +482,7 @@ mod tests {
 
         impl Render for Example {
             fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
-                self.0
-                    .clone()
-                    .inline("example", "Edit note.md", Theme::dark())
+                self.0.clone().inline("example", "Edit note.md")
             }
         }
 

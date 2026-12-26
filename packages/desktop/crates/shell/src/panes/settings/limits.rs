@@ -146,16 +146,13 @@ impl Settings {
         }
     }
 
-    pub(super) fn limits(
-        &self,
-        prefs: &UserPreferences,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    pub(super) fn limits(&self, prefs: &UserPreferences, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let mut body = column().min_w_0().flex_none();
         for limit in limits() {
             if limit.key == "subagent_max_depth" {
-                body = body.child(pane::section(tt("agents.title"), theme));
+                body = body.child(pane::section(tt("agents.title")));
             }
             if let Some(edit) = self
                 .edit
@@ -173,24 +170,22 @@ impl Settings {
                             cx.notify();
                         }
                     }));
-                body = body.child(pane::setting(limit.label, field, theme)).when(
-                    edit.invalid,
-                    |body| {
+                body = body
+                    .child(pane::setting(limit.label, field))
+                    .when(edit.invalid, |body| {
                         body.child(div().text_color(theme.bad).child(format_tt(
                             "common.validation.numberRange",
                             &[&limit.min, &limit.max],
                         )))
-                    },
-                );
+                    });
             } else {
                 body = body.child(pane::setting(
                     limit.label,
-                    button(limit.key, (limit.value)(prefs).to_string(), theme)
+                    button(limit.key, (limit.value)(prefs).to_string())
                         .disabled(self.preferences.loading())
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.edit_limit(limit, window, cx)
                         })),
-                    theme,
                 ));
             }
         }

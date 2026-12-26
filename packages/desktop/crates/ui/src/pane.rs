@@ -28,7 +28,9 @@ pub struct ShowActivity {
 }
 
 /// Create a full-height content area whose children can shrink independently.
-pub fn frame(theme: Theme) -> Div {
+pub fn frame() -> Div {
+    let theme = Theme::current();
+
     column()
         .size_full()
         .min_w_0()
@@ -39,7 +41,9 @@ pub fn frame(theme: Theme) -> Div {
         .text_size(px(13.))
 }
 
-fn bar(theme: Theme) -> Div {
+fn bar() -> Div {
+    let theme = Theme::current();
+
     row()
         .flex_none()
         .min_w_0()
@@ -49,9 +53,11 @@ fn bar(theme: Theme) -> Div {
 }
 
 /// Draw the pane title with trailing space for owner-provided window controls.
-pub fn header(title: impl Into<SharedString>, theme: Theme) -> Div {
+pub fn header(title: impl Into<SharedString>) -> Div {
+    let theme = Theme::current();
+
     let title = title.into();
-    bar(theme).gap(px(2.)).pl(px(12.)).pr(px(6.)).child(
+    bar().gap(px(2.)).pl(px(12.)).pr(px(6.)).child(
         div()
             .flex_1()
             .min_w_0()
@@ -63,12 +69,14 @@ pub fn header(title: impl Into<SharedString>, theme: Theme) -> Div {
 }
 
 /// Create a secondary toolbar beneath the window controls.
-pub fn toolbar(theme: Theme) -> Div {
-    bar(theme).px(px(8.)).gap(px(8.))
+pub fn toolbar() -> Div {
+    bar().px(px(8.)).gap(px(8.))
 }
 
 /// Create a vertical scroll region with a stable ID and room for stacked sections.
-pub fn body(id: impl Into<ElementId>, theme: Theme) -> Stateful<Div> {
+pub fn body(id: impl Into<ElementId>) -> Stateful<Div> {
+    let theme = Theme::current();
+
     column()
         .id(id)
         .flex_1()
@@ -81,7 +89,9 @@ pub fn body(id: impl Into<ElementId>, theme: Theme) -> Stateful<Div> {
 }
 
 /// Start a section with a compact heading and optional trailing count or controls.
-pub fn section(title: impl Into<SharedString>, theme: Theme) -> Div {
+pub fn section(title: impl Into<SharedString>) -> Div {
+    let theme = Theme::current();
+
     let title = title.into();
     row()
         .flex_none()
@@ -96,11 +106,9 @@ pub fn section(title: impl Into<SharedString>, theme: Theme) -> Div {
 }
 
 /// Display a short title with an optional second line of supporting text.
-pub fn caption(
-    title: impl Into<SharedString>,
-    detail: impl Into<SharedString>,
-    theme: Theme,
-) -> Div {
+pub fn caption(title: impl Into<SharedString>, detail: impl Into<SharedString>) -> Div {
+    let theme = Theme::current();
+
     let text = title.into();
     let description = detail.into();
     column()
@@ -119,8 +127,8 @@ pub fn caption(
 }
 
 /// Align a control to the right of its visible setting label.
-pub fn setting(label: impl Into<SharedString>, control: impl IntoElement, theme: Theme) -> Div {
-    setting_detail(label, "", control, theme)
+pub fn setting(label: impl Into<SharedString>, control: impl IntoElement) -> Div {
+    setting_detail(label, "", control)
 }
 
 /// Pair a setting with wrapping supporting text below its label.
@@ -128,8 +136,9 @@ pub fn setting_detail(
     label: impl Into<SharedString>,
     description: impl Into<SharedString>,
     control: impl IntoElement,
-    theme: Theme,
 ) -> Div {
+    let theme = Theme::current();
+
     let label = label.into();
     let description = description.into();
     let surface = theme.ground.blend(gpui::Rgba {
@@ -172,11 +181,9 @@ pub fn setting_detail(
 }
 
 /// Use a consistent chevron trigger for choosing one value from a menu.
-pub fn select_menu(
-    id: impl Into<ElementId>,
-    label: impl Into<SharedString>,
-    theme: Theme,
-) -> crate::Menu {
+pub fn select_menu(id: impl Into<ElementId>, label: impl Into<SharedString>) -> crate::Menu {
+    let theme = Theme::current();
+
     let label = label.into();
     crate::menu(
         id,
@@ -185,12 +192,13 @@ pub fn select_menu(
             .gap(px(8.))
             .child(div().min_w_0().truncate().child(label))
             .child(icon("down", 12., theme.muted)),
-        theme,
     )
 }
 
 /// Pair a localized visible label with a control owned by the form.
-pub fn field(label: impl Into<SharedString>, control: impl IntoElement, theme: Theme) -> Div {
+pub fn field(label: impl Into<SharedString>, control: impl IntoElement) -> Div {
+    let theme = Theme::current();
+
     let label = label.into();
     column()
         .flex_none()
@@ -204,10 +212,11 @@ fn tab_label(
     id: impl Into<ElementId>,
     title: impl Into<SharedString>,
     selected: bool,
-    theme: Theme,
 ) -> Stateful<Div> {
+    let theme = Theme::current();
+
     let title = title.into();
-    list_action(row().id(id), theme)
+    list_action(row().id(id))
         .min_w_0()
         .px(px(12.))
         .gap(px(8.))
@@ -227,9 +236,10 @@ pub fn filter_tab(
     id: impl Into<ElementId>,
     title: impl Into<SharedString>,
     selected: bool,
-    theme: Theme,
 ) -> Stateful<Div> {
-    tab_label(id, title, selected, theme)
+    let theme = Theme::current();
+
+    tab_label(id, title, selected)
         .py(px(4.))
         .border_1()
         .border_color(gpui::transparent_black())
@@ -243,9 +253,10 @@ pub fn tab(
     id: impl Into<ElementId>,
     title: impl Into<SharedString>,
     selected: bool,
-    theme: Theme,
 ) -> Stateful<Div> {
-    tab_label(id, title, selected, theme)
+    let theme = Theme::current();
+
+    tab_label(id, title, selected)
         .relative()
         .flex_none()
         .h_full()
@@ -266,7 +277,9 @@ pub fn tab(
 }
 
 /// Draw a horizontal drag target. The layout owner handles sizing and persistence.
-pub fn resize_handle(id: impl Into<ElementId>, theme: Theme) -> Stateful<Div> {
+pub fn resize_handle(id: impl Into<ElementId>) -> Stateful<Div> {
+    let theme = Theme::current();
+
     row()
         .id(id)
         .flex_none()
@@ -279,7 +292,9 @@ pub fn resize_handle(id: impl Into<ElementId>, theme: Theme) -> Stateful<Div> {
         .child(div().w(px(1.)).h_full().bg(theme.divider))
 }
 
-fn status(theme: Theme) -> Div {
+fn status() -> Div {
+    let theme = Theme::current();
+
     column()
         .flex_1()
         .min_h_0()
@@ -294,8 +309,10 @@ fn status(theme: Theme) -> Div {
 }
 
 /// Indicate an initial load without replacing an existing pane toolbar.
-pub fn loading(theme: Theme) -> Div {
-    status(theme)
+pub fn loading() -> Div {
+    let theme = Theme::current();
+
+    status()
         .child(spinner("pane-loading", 14., theme.muted))
         .child(tt("common.status.loading"))
 }
@@ -305,11 +322,12 @@ pub fn empty(
     glyph: &str,
     title: impl Into<SharedString>,
     description: impl Into<SharedString>,
-    theme: Theme,
 ) -> Div {
+    let theme = Theme::current();
+
     let title = title.into();
     let description = description.into();
-    status(theme)
+    status()
         .when(!glyph.is_empty(), |view| {
             view.child(icon(glyph, 26., theme.muted))
         })
@@ -325,19 +343,19 @@ pub fn empty(
 }
 
 /// Show an already translated domain error without triggering a request.
-pub fn error(message: impl Into<SharedString>, theme: Theme) -> Div {
+pub fn error(message: impl Into<SharedString>) -> Div {
+    let theme = Theme::current();
+
     let message = message.into();
-    status(theme).child(div().text_color(theme.bad).child(message))
+    status().child(div().text_color(theme.bad).child(message))
 }
 
 /// Show a translated error with a keyboard-accessible retry action.
 pub fn retry(
     message: impl Into<SharedString>,
-    theme: Theme,
     handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Div {
-    error(message, theme)
-        .child(button("pane-retry", tt("common.action.retry"), theme).on_click(handler))
+    error(message).child(button("pane-retry", tt("common.action.retry")).on_click(handler))
 }
 
 #[cfg(test)]
@@ -352,7 +370,7 @@ mod tests {
                 filter_tabs()
                     .w(px(120.))
                     .children(["first", "second"].map(|id| {
-                        filter_tab(id, id, id == "first", Theme::dark())
+                        filter_tab(id, id, id == "first")
                             .w(px(80.))
                             .debug_selector(move || id.to_string())
                     }))
@@ -370,15 +388,13 @@ mod tests {
 
     #[test]
     fn pane_chrome_stays_aligned_when_body_space_is_limited() {
-        for theme in [Theme::dark(), Theme::light()] {
-            for mut bar in [header("Title", theme), toolbar(theme)] {
+        for mode in ["dark", "light"] {
+            Theme::set_mode(mode);
+            for mut bar in [header("Title"), toolbar()] {
                 assert_eq!(bar.style().size.height, Some(px(44.).into()));
                 assert_eq!(bar.style().flex_shrink, Some(0.));
             }
-            assert_eq!(
-                body("body", theme).style().min_size.height,
-                Some(px(0.).into())
-            );
+            assert_eq!(body("body").style().min_size.height, Some(px(0.).into()));
         }
     }
 }

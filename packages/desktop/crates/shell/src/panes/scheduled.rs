@@ -275,8 +275,8 @@ impl Scheduled {
         });
     }
 
-    fn cancel(&self, theme: Theme, cx: &Context<Self>) -> impl IntoElement {
-        button("cancel-schedule", tt("common.action.cancel"), theme)
+    fn cancel(&self, cx: &Context<Self>) -> impl IntoElement {
+        button("cancel-schedule", tt("common.action.cancel"))
             .disabled(self.busy())
             .on_click(cx.listener(|this, _, _, cx| {
                 if this.busy() {
@@ -292,7 +292,9 @@ impl Scheduled {
             }))
     }
 
-    fn confirm(&self, confirm: &Pending, theme: Theme, cx: &Context<Self>) -> Div {
+    fn confirm(&self, confirm: &Pending, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let id = confirm.id.clone();
         let action = confirm.action;
         let mut content = column().gap(px(12.)).p(px(12.)).child(
@@ -308,11 +310,11 @@ impl Scheduled {
             content = content.child(list::name(task)).child(task.prompt.clone());
         }
         if let Some(typed) = &confirm.typed {
-            content = content.child(typed.field(theme));
+            content = content.child(typed.field());
         }
         content.child(
-            row().gap(px(8.)).child(self.cancel(theme, cx)).child(
-                button("confirm-schedule", action.label(), theme)
+            row().gap(px(8.)).child(self.cancel(cx)).child(
+                button("confirm-schedule", action.label())
                     .color(if confirm.typed.is_some() {
                         theme.bad
                     } else {
@@ -328,9 +330,10 @@ impl Scheduled {
 }
 
 impl Render for Scheduled {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let mut frame = pane::frame(theme);
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        let mut frame = pane::frame();
         if self.busy() && self.tasks.data().is_some() && self.editor.is_none() {
             frame = frame.child(spinner("schedule-busy", 14., theme.accent));
         }
@@ -341,25 +344,20 @@ impl Render for Scheduled {
             frame = frame.child(div().text_color(theme.accent).child(*message));
         }
         if let Some(confirm) = &self.confirmation {
-            return frame.child(
-                pane::body("confirm-change", theme).child(self.confirm(confirm, theme, cx)),
-            );
+            return frame.child(pane::body("confirm-change").child(self.confirm(confirm, cx)));
         }
         if let Some(editor) = &self.editor {
-            return frame.child(self.form(editor, theme, cx));
+            return frame.child(self.form(editor, cx));
         }
         if let Some(error) = self.tasks.error() {
             frame = frame.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.refresh(cx)),
             ));
         }
         let Some(data) = self.tasks.data() else {
-            return frame.when(self.tasks.loading(), |frame| {
-                frame.child(pane::loading(theme))
-            });
+            return frame.when(self.tasks.loading(), |frame| frame.child(pane::loading()));
         };
-        self.list(frame, data, theme, cx)
+        self.list(frame, data, cx)
     }
 }

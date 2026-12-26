@@ -27,7 +27,7 @@ impl Render for Example {
             .when(self.open, |view| {
                 let field = div().track_focus(&self.field).h(px(40.)).child("Field");
                 view.child(
-                    modal("test-dialog", "Settings", Theme::dark())
+                    modal("test-dialog", "Settings")
                         .when(self.top, |modal| modal.top())
                         .initial_focus(self.field.clone())
                         .child(field)

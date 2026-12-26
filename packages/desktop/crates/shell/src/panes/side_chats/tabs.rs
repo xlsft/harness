@@ -37,7 +37,9 @@ impl SideChats {
         cx.notify();
     }
 
-    pub(super) fn toolbar(&mut self, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn toolbar(&mut self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let order = self
             .menu
             .order(self.tabs.iter().map(|(tab, _)| tab.entity_id()));
@@ -55,7 +57,6 @@ impl SideChats {
                 ("side-tab", id),
                 self.menu.label(&id, title),
                 self.selected == index,
-                theme,
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(index) = this.index(id) {
@@ -64,19 +65,14 @@ impl SideChats {
             }))
             .when(chat.info.is_some(), |tab| {
                 tab.child(
-                    icon_button(
-                        ("close-chat", id),
-                        "close",
-                        tt("session.sideChat.close"),
-                        theme,
-                    )
-                    .size(11.)
-                    .hit_size(20.)
-                    .disabled(disabled)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.command(&TabCommand::Close(vec![id]), cx);
-                    })),
+                    icon_button(("close-chat", id), "close", tt("session.sideChat.close"))
+                        .size(11.)
+                        .hit_size(20.)
+                        .disabled(disabled)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.command(&TabCommand::Close(vec![id]), cx);
+                        })),
                 )
             });
             Some(
@@ -86,13 +82,12 @@ impl SideChats {
                         tab,
                         id,
                         &order,
-                        theme,
                         cx.listener(|this, command, _, cx| this.command(command, cx)),
                     )
                     .disabled(disabled),
             )
         });
-        pane::toolbar(theme)
+        pane::toolbar()
             .child(harness_ui::icon("chat", 13., theme.muted))
             .child(
                 row()
@@ -105,7 +100,7 @@ impl SideChats {
                     .children(tabs),
             )
             .child(
-                icon_button("new-chat", "plus", tt("session.sideChat.create"), theme)
+                icon_button("new-chat", "plus", tt("session.sideChat.create"))
                     .disabled(locked || self.tabs[self.selected].0.read(cx).saving())
                     .on_click(cx.listener(|this, _, _, cx| this.new_chat(String::new(), cx))),
             )

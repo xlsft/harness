@@ -47,7 +47,9 @@ pub fn column() -> Div {
 }
 
 /// Build a square, outlined surface with the current theme's text colors.
-pub fn panel(theme: Theme) -> Div {
+pub fn panel() -> Div {
+    let theme = Theme::current();
+
     column()
         .border_1()
         .border_color(theme.line)

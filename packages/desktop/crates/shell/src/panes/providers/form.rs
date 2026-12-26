@@ -230,12 +230,8 @@ impl Providers {
         cx.notify();
     }
 
-    pub(super) fn cancel_transfer(
-        &self,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> harness_ui::Button {
-        button("cancel-transfer", tt("common.action.cancel"), theme).on_click(cx.listener(
+    pub(super) fn cancel_transfer(&self, cx: &mut Context<Self>) -> harness_ui::Button {
+        button("cancel-transfer", tt("common.action.cancel")).on_click(cx.listener(
             |this, _, _, cx| {
                 this.save.clear();
                 this.form = None;
@@ -383,56 +379,38 @@ impl Providers {
         }
     }
 
-    pub(super) fn render_form(
-        &self,
-        form: &Form,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        let body = pane::body("provider-form", theme).gap(px(12.));
+    pub(super) fn render_form(&self, form: &Form, cx: &mut Context<Self>) -> Stateful<Div> {
+        let theme = Theme::current();
+
+        let body = pane::body("provider-form").gap(px(12.));
         if self.save.loading() {
             if let Form::Pull { input, .. } = form {
-                return body.child(self.transfer_status(
-                    input.read(cx).value().to_owned(),
-                    theme,
-                    cx,
-                ));
+                return body.child(self.transfer_status(input.read(cx).value().to_owned(), cx));
             }
-            return body.child(pane::loading(theme));
+            return body.child(pane::loading());
         }
         let (body, label, enabled) = match form {
-            Form::Preset(draft) => self.preset_fields(body, draft, theme, cx),
+            Form::Preset(draft) => self.preset_fields(body, draft, cx),
             Form::Secret {
                 input,
                 target,
                 label,
                 ..
             } => (
-                body.child(pane::section(
-                    if matches!(target, Target::Subscription) {
-                        tt("extensions.scope.device")
-                    } else {
-                        tt("providers.keys.title")
-                    },
-                    theme,
-                ))
+                body.child(pane::section(if matches!(target, Target::Subscription) {
+                    tt("extensions.scope.device")
+                } else {
+                    tt("providers.keys.title")
+                }))
                 .when_some(label.clone(), |body, label| {
-                    body.child(pane::field(tt("common.field.name"), label, theme))
+                    body.child(pane::field(tt("common.field.name"), label))
                 })
-                .child(pane::field(
-                    tt("providers.form.apiKey"),
-                    input.clone(),
-                    theme,
-                )),
+                .child(pane::field(tt("providers.form.apiKey"), input.clone())),
                 tt("common.action.save"),
                 !input.read(cx).composing() && !input.read(cx).value().trim().is_empty(),
             ),
             Form::Pull { input, .. } => (
-                body.child(pane::field(
-                    tt("providers.pull.modelLabel"),
-                    input.clone(),
-                    theme,
-                )),
+                body.child(pane::field(tt("providers.pull.modelLabel"), input.clone())),
                 tt("providers.action.pull"),
                 !input.read(cx).value().trim().is_empty(),
             ),
@@ -444,20 +422,16 @@ impl Providers {
                 ..
             } => {
                 let local = self.tab == Tab::Local;
-                let mut body = body.child(pane::section(
-                    self.endpoint_label().unwrap_or_default(),
-                    theme,
-                ));
+                let mut body = body.child(pane::section(self.endpoint_label().unwrap_or_default()));
                 if !local && self.group() != "search" {
                     if let Some(error) = self.presets.error() {
                         return body.child(pane::retry(
                             error.to_owned(),
-                            theme,
                             cx.listener(|this, _, _, cx| this.load_protocols(cx)),
                         ));
                     }
                     let Some(data) = self.presets.data() else {
-                        return body.child(pane::loading(theme));
+                        return body.child(pane::loading());
                     };
                     let protocols = data.protocols.iter().filter(|p| p.group == self.group());
                     let Some(current) = protocols.clone().find(|p| p.id == *protocol) else {
@@ -465,7 +439,6 @@ impl Providers {
                             "server",
                             tt("providers.search.noMatches"),
                             "",
-                            theme,
                         ));
                     };
                     let choices = protocols.map(|p| {
@@ -482,9 +455,7 @@ impl Providers {
                     body = body
                         .child(pane::setting(
                             tt("providers.connection.protocol"),
-                            pane::select_menu("protocol", current.label.clone(), theme)
-                                .items(choices),
-                            theme,
+                            pane::select_menu("protocol", current.label.clone()).items(choices),
                         ))
                         .child(
                             div()
@@ -493,14 +464,10 @@ impl Providers {
                         );
                 }
                 (
-                    body.child(pane::field(tt("common.field.name"), name.clone(), theme))
-                        .child(pane::field(
-                            tt("providers.form.baseUrl"),
-                            url.clone(),
-                            theme,
-                        ))
+                    body.child(pane::field(tt("common.field.name"), name.clone()))
+                        .child(pane::field(tt("providers.form.baseUrl"), url.clone()))
                         .when(self.group() != "search", |body| {
-                            body.child(pane::field(tt("providers.form.apiKey"), key.clone(), theme))
+                            body.child(pane::field(tt("providers.form.apiKey"), key.clone()))
                         }),
                     if local {
                         tt("common.action.add")
@@ -515,7 +482,7 @@ impl Providers {
                 change,
             } => (
                 body.child(div().text_color(theme.warn).child(change.warning()))
-                    .child(confirmation.field(theme)),
+                    .child(confirmation.field()),
                 tt("common.action.confirm"),
                 confirmation.valid(cx),
             ),
@@ -525,7 +492,7 @@ impl Providers {
                 .justify_end()
                 .gap(px(8.))
                 .child(
-                    button("cancel", tt("common.action.cancel"), theme).on_click(cx.listener(
+                    button("cancel", tt("common.action.cancel")).on_click(cx.listener(
                         |this, _, _, cx| {
                             this.form = None;
                             this.save.clear();
@@ -534,7 +501,7 @@ impl Providers {
                     )),
                 )
                 .child(
-                    button("submit", label, theme)
+                    button("submit", label)
                         .primary()
                         .disabled(!enabled)
                         .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),

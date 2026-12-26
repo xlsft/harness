@@ -2,7 +2,9 @@ use gpui::{Div, HighlightStyle, StyledText, div, prelude::*, px, relative};
 use harness_ui::{Theme, column};
 
 /// Right-aligned author content shared by the main transcript and side conversations.
-pub fn user_bubble(theme: Theme) -> Div {
+pub fn user_bubble() -> Div {
+    let theme = Theme::current();
+
     column()
         .max_w(relative(0.78))
         .gap(px(7.))
@@ -16,11 +18,13 @@ pub fn user_bubble(theme: Theme) -> Div {
 }
 
 /// A quoted passage in a conversation or draft.
-pub fn message_quote(text: &str, theme: Theme) -> Div {
-    quote_frame(theme).child(text.to_owned())
+pub fn message_quote(text: &str) -> Div {
+    quote_frame().child(text.to_owned())
 }
 
-fn quote_frame(theme: Theme) -> Div {
+fn quote_frame() -> Div {
+    let theme = Theme::current();
+
     div()
         .min_w_0()
         .border_l_2()
@@ -63,10 +67,11 @@ fn mentions(text: &str) -> impl Iterator<Item = std::ops::Range<usize>> + '_ {
 
 pub(super) fn sections(
     text: &str,
-    theme: Theme,
     part: usize,
     layer: crate::selection::Layer,
 ) -> impl Iterator<Item = Div> {
+    let theme = Theme::current();
+
     passages(text)
         .into_iter()
         .enumerate()
@@ -84,13 +89,12 @@ pub(super) fn sections(
                 )
             });
             let range = layer.range(block, text.len());
-            let selection =
-                (!range.is_empty()).then(|| (range, harness_ui::selection_style(theme)));
+            let selection = (!range.is_empty()).then(|| (range, harness_ui::selection_style()));
             let styled = StyledText::new(text.clone())
                 .with_highlights(gpui::combine_highlights(highlights, selection));
             let body = layer.wrap(block, text.into(), styled, vec![]);
             if quoted {
-                quote_frame(theme).child(body)
+                quote_frame().child(body)
             } else {
                 body
             }

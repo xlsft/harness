@@ -93,20 +93,21 @@ impl Extensions {
         &self,
         entry: &McpServerEntry,
         server: &Server,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
+        let theme = Theme::current();
+
         if self.login.loading() {
             return row()
                 .gap(gpui::px(6.))
                 .child(tt("auth.device.waiting"))
                 .child(
-                    button("cancel-login", tt("common.action.cancel"), theme).on_click(
-                        cx.listener(|this, _, _, cx| {
+                    button("cancel-login", tt("common.action.cancel")).on_click(cx.listener(
+                        |this, _, _, cx| {
                             this.login.clear();
                             cx.notify();
-                        }),
-                    ),
+                        },
+                    )),
                 );
         }
         if let Some(confirmation) = &self.removal {
@@ -117,12 +118,12 @@ impl Extensions {
                     "extensions.connectors.confirmRemoval",
                     &[&server.name],
                 ))
-                .child(confirmation.field(theme))
+                .child(confirmation.field())
                 .child(
                     row()
                         .gap(gpui::px(6.))
                         .child(
-                            button("cancel-removal", tt("common.action.cancel"), theme)
+                            button("cancel-removal", tt("common.action.cancel"))
                                 .disabled(self.save.loading())
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.removal = None;
@@ -130,7 +131,7 @@ impl Extensions {
                                 })),
                         )
                         .child(
-                            button("remove-connector", tt("common.action.remove"), theme)
+                            button("remove-connector", tt("common.action.remove"))
                                 .color(theme.bad)
                                 .disabled(self.save.loading() || !confirmation.valid(cx))
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -160,7 +161,6 @@ impl Extensions {
             pane::select_menu(
                 SharedString::from(format!("mcp-actions-{}", server.id)),
                 tt("common.action.menu"),
-                theme,
             )
             .disabled(self.save.loading())
             .items(items.map(|action| {
@@ -280,7 +280,6 @@ impl Extensions {
         entry: &McpServerEntry,
         server: &Server,
         tool: Option<&McpToolInfo>,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Menu {
         let options = [
@@ -298,7 +297,6 @@ impl Extensions {
         pane::select_menu(
             SharedString::from(format!("mcp-rule-{}-{name}", server.id)),
             value,
-            theme,
         )
         .disabled(self.save.loading() || self.login.loading())
         .items(options.into_iter().filter_map(|(rule, label)| {

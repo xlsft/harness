@@ -25,16 +25,18 @@ fn metadata(message: &SideChatMessage) -> String {
     label
 }
 
-fn message(index: usize, message: &SideChatMessage, theme: Theme) -> Div {
+fn message(index: usize, message: &SideChatMessage) -> Div {
+    let theme = Theme::current();
+
     if message.role == "user" {
         return row().flex_none().justify_end().child(
-            user_bubble(theme)
+            user_bubble()
                 .max_w(relative(0.85))
                 .px(px(11.))
                 .py(px(8.))
                 .gap(px(6.))
                 .when(!message.quote.is_empty(), |bubble| {
-                    bubble.child(message_quote(&message.quote, theme))
+                    bubble.child(message_quote(&message.quote))
                 })
                 .child(message.text.clone()),
         );
@@ -43,11 +45,7 @@ fn message(index: usize, message: &SideChatMessage, theme: Theme) -> Div {
         .gap(px(8.))
         .flex_none()
         .when(!message.text.is_empty(), |view| {
-            view.child(message_text(
-                ("side-markdown", index),
-                &message.text,
-                &theme,
-            ))
+            view.child(message_text(("side-markdown", index), &message.text))
         })
         .when(!message.error.is_empty(), |view| {
             view.child(
@@ -76,7 +74,6 @@ fn message(index: usize, message: &SideChatMessage, theme: Theme) -> Div {
                         ("copy-side-message", index),
                         "copy",
                         tt("common.action.copy"),
-                        theme,
                         move || text.clone(),
                     ))
                     .child(div().flex_1())
@@ -86,7 +83,9 @@ fn message(index: usize, message: &SideChatMessage, theme: Theme) -> Div {
 }
 
 impl Chat {
-    fn selectors(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    fn selectors(&self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let footer = row()
             .gap(px(2.))
             .min_w_0()
@@ -111,7 +110,6 @@ impl Chat {
             tt("session.sideChat.model"),
             choices,
             locked,
-            theme,
         ));
         let Some(selected) = profile.models.iter().find(|m| m.id == model) else {
             return footer;
@@ -126,11 +124,12 @@ impl Chat {
             tt("session.sideChat.effort"),
             choices,
             locked,
-            theme,
         ))
     }
 
-    fn composer(&mut self, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    fn composer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let answering = self.stream.is_some();
         let pending = self.saving();
         let mut composer = column()
@@ -150,7 +149,7 @@ impl Chat {
                         .p(px(8.))
                         .child(icon("quote", 13., theme.accent))
                         .child(
-                            message_quote(&self.quote, theme)
+                            message_quote(&self.quote)
                                 .flex_1()
                                 .border_color(theme.accent),
                         )
@@ -159,7 +158,6 @@ impl Chat {
                                 "remove-quote",
                                 "close",
                                 tt("session.sideChat.removeQuote"),
-                                theme,
                             )
                             .disabled(answering || pending)
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -179,7 +177,7 @@ impl Chat {
                         .child(tt("session.sideChat.answering")),
                 )
                 .child(
-                    icon_button("stop-side-chat", "stop", tt("common.action.stop"), theme)
+                    icon_button("stop-side-chat", "stop", tt("common.action.stop"))
                         .primary()
                         .hit_size(26.)
                         .disabled(self.stop.loading() || self.stop.data().is_some())
@@ -209,28 +207,26 @@ impl Chat {
             let empty = input.read(cx).value().trim().is_empty();
             bar.child(div().flex_1().min_w_0().child(input.clone()))
                 .child(
-                    icon_button("send-side-chat", "enter", tt("common.action.send"), theme)
+                    icon_button("send-side-chat", "enter", tt("common.action.send"))
                         .hit_size(26.)
                         .disabled(empty)
                         .on_click(cx.listener(|this, _, _, cx| this.send(cx))),
                 )
         };
         composer = composer.child(bar);
-        composer.child(self.selectors(theme, cx))
+        composer.child(self.selectors(cx))
     }
 }
 
 impl Render for Chat {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let frame = pane::frame(theme);
+        let frame = pane::frame();
         if self.history.loading() {
-            return frame.child(pane::loading(theme));
+            return frame.child(pane::loading());
         }
         if let Some(error) = self.history.error() {
             return frame.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
         }
@@ -239,11 +235,10 @@ impl Render for Chat {
                 "",
                 tt("session.sideChat.empty"),
                 tt("session.sideChat.emptyHint"),
-                theme,
             ))
         } else {
             frame.child(
-                pane::body("side-thread", theme)
+                pane::body("side-thread")
                     .px(px(16.))
                     .py(px(18.))
                     .gap(px(14.))
@@ -254,13 +249,13 @@ impl Render for Chat {
                         self.messages
                             .iter()
                             .enumerate()
-                            .map(|(index, item)| message(index, item, theme)),
+                            .map(|(index, item)| message(index, item)),
                     )
                     .when_some(self.partial.as_ref(), |thread, text| {
-                        thread.child(message_text("stream-answer", text, &theme))
+                        thread.child(message_text("stream-answer", text))
                     }),
             )
         };
-        frame.child(self.composer(theme, window, cx))
+        frame.child(self.composer(window, cx))
     }
 }

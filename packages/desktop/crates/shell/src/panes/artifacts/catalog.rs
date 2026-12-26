@@ -8,7 +8,9 @@ use harness_wire::harness::library::v1::{
 
 use super::{Gallery, file_label};
 
-pub(crate) fn appearance(kind: ArtifactKind, theme: Theme) -> (&'static str, &'static str, Rgba) {
+pub(crate) fn appearance(kind: ArtifactKind) -> (&'static str, &'static str, Rgba) {
+    let theme = Theme::current();
+
     match kind {
         ArtifactKind::Page => (tt("artifacts.kind.page"), "page", theme.accent),
         ArtifactKind::Markdown => (tt("common.label.document"), "doc", theme.ok),
@@ -93,13 +95,15 @@ impl Grid {
 }
 
 impl Gallery {
-    pub(super) fn gallery(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    pub(super) fn gallery(&self, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let global = self.ctx.session_id.is_empty();
-        let frame = pane::frame(theme);
+        let frame = pane::frame();
         if self.busy() {
-            return frame.child(pane::loading(theme));
+            return frame.child(pane::loading());
         }
-        let mut body = pane::body("artifacts", theme).gap(px(12.));
+        let mut body = pane::body("artifacts").gap(px(12.));
         if global {
             let gallery = cx.weak_entity();
             body = body
@@ -119,20 +123,19 @@ impl Gallery {
                                 });
                             }
                         })
-                        .child(pane::section(tt("artifacts.presets.title"), theme).w_full())
-                        .child(self.presets(theme, cx)),
+                        .child(pane::section(tt("artifacts.presets.title")).w_full())
+                        .child(self.presets(cx)),
                 )
-                .child(self.filters(theme, cx));
+                .child(self.filters(cx));
         }
         if let Some(error) = self.catalog.error() {
             return frame.child(body.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             )));
         }
         let Some(data) = self.catalog.data() else {
-            return frame.child(body.child(pane::loading(theme)));
+            return frame.child(body.child(pane::loading()));
         };
         if data.artifacts.is_empty() {
             let message = if !global {
@@ -142,7 +145,7 @@ impl Gallery {
             } else {
                 tt("artifacts.catalog.emptyHint")
             };
-            return frame.child(body.child(pane::empty("copy", message, "", theme)));
+            return frame.child(body.child(pane::empty("copy", message, "")));
         }
         let cards = Grid::cards(self.width);
         let preview_height = (cards.cell - 2.) * 0.5;
@@ -153,7 +156,7 @@ impl Gallery {
             items.flex().flex_col()
         };
         for item in &data.artifacts {
-            let (label, glyph, color) = appearance(item.kind(), theme);
+            let (label, glyph, color) = appearance(item.kind());
             let grid = self.grid;
             let id = item.id.clone();
             let shared = matches!(
@@ -261,7 +264,7 @@ impl Gallery {
                 })
                 .child(preview)
                 .child(caption);
-            let open = list_action(card, theme).on_click(cx.listener(move |this, _, _, cx| {
+            let open = list_action(card).on_click(cx.listener(move |this, _, _, cx| {
                 this.select(
                     Some(GetArtifactRequest {
                         id: id.clone(),
@@ -287,7 +290,6 @@ impl Gallery {
                                         SharedString::from(format!("retry-{}", id)),
                                         "retry",
                                         tt("common.action.retry"),
-                                        theme,
                                     )
                                     .on_click(cx.listener(
                                         move |this, _, _, cx| this.retry_thumbnail(&id, cx),
@@ -300,7 +302,7 @@ impl Gallery {
                             .absolute()
                             .right(px(8.))
                             .bottom(px(15.))
-                            .child(self.actions(item, theme, cx)),
+                            .child(self.actions(item, cx)),
                     ),
             );
         }
@@ -312,26 +314,24 @@ impl Gallery {
                     .gap(px(6.))
                     .when(!self.request.page_token.is_empty(), |view| {
                         view.child(
-                            button("first", tt("common.pagination.first"), theme)
+                            button("first", tt("common.pagination.first"))
                                 .on_click(cx.listener(|this, _, _, cx| this.first_page(cx))),
                         )
                     })
                     .when(!next.is_empty(), |view| {
-                        view.child(
-                            button("next", tt("common.pagination.next"), theme).on_click(
-                                cx.listener(move |this, _, _, cx| {
-                                    this.request.page_token.clone_from(&next);
-                                    this.load(cx)
-                                }),
-                            ),
-                        )
+                        view.child(button("next", tt("common.pagination.next")).on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                this.request.page_token.clone_from(&next);
+                                this.load(cx)
+                            }),
+                        ))
                     }),
             );
         }
         frame.child(body)
     }
 
-    fn filters(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    fn filters(&self, cx: &mut Context<Self>) -> Div {
         let (glyph, hint) = if self.grid {
             ("list", tt("common.view.list"))
         } else {
@@ -353,7 +353,6 @@ impl Gallery {
                             ("artifact-filter", filter as usize),
                             label,
                             self.request.filter() == filter,
-                            theme,
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.request.filter = filter as i32;
@@ -364,7 +363,7 @@ impl Gallery {
             )
             .child(div().flex_1())
             .child(
-                icon_button("search", "search", tt("artifacts.catalog.search"), theme).on_click(
+                icon_button("search", "search", tt("artifacts.catalog.search")).on_click(
                     cx.listener(|this, _, window, cx| {
                         let _ = this.ctx.shell.update(cx, |shell, cx| {
                             shell.open_search(crate::search::Scope::Artifacts, window, cx)
@@ -373,12 +372,10 @@ impl Gallery {
                 ),
             )
             .child(
-                icon_button("toggle", glyph, hint, theme).on_click(cx.listener(
-                    |this, _, _, cx| {
-                        this.grid = !this.grid;
-                        cx.notify();
-                    },
-                )),
+                icon_button("toggle", glyph, hint).on_click(cx.listener(|this, _, _, cx| {
+                    this.grid = !this.grid;
+                    cx.notify();
+                })),
             )
     }
 }

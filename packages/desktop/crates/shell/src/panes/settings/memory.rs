@@ -91,41 +91,37 @@ impl Editor {
         &self,
         project: &AutoMemoryProject,
         pending: bool,
-        theme: Theme,
         cx: &mut Context<Notes>,
     ) -> gpui::Div {
+        let theme = Theme::current();
+
         let mut body = column().gap(px(8.)).flex_none();
         if let Some(name) = &self.existing {
             body = body.child(name.clone());
         } else {
             body = body
-                .child(pane::field(
-                    tt("settings.memory.name"),
-                    self.name.clone(),
-                    theme,
-                ))
+                .child(pane::field(tt("settings.memory.name"), self.name.clone()))
                 .when(existing_file(self.name(cx), project).is_some(), |body| {
-                    body.child(pane::error(tt("settings.memory.duplicate"), theme))
+                    body.child(pane::error(tt("settings.memory.duplicate")))
                 });
         }
         body = body.child(pane::field(
             tt("settings.memory.note"),
             self.content.clone(),
-            theme,
         ));
         let mut actions = row().flex_wrap().gap(px(6.));
         if let Some(confirm) = &self.confirmation {
-            body = body.child(confirm.field(theme));
+            body = body.child(confirm.field());
         } else {
             actions = actions.child(
-                button("save-note", tt("common.action.save"), theme)
+                button("save-note", tt("common.action.save"))
                     .primary()
                     .disabled(pending || !self.valid(project, cx))
                     .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
             );
         }
         actions = actions.child(
-            button("cancel-note", tt("common.action.cancel"), theme)
+            button("cancel-note", tt("common.action.cancel"))
                 .disabled(pending)
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(editor) = &mut this.editor
@@ -141,7 +137,7 @@ impl Editor {
         );
         if let Some(name) = self.existing.clone() {
             actions = actions.child(
-                button("delete-note", tt("common.action.delete"), theme)
+                button("delete-note", tt("common.action.delete"))
                     .color(theme.bad)
                     .disabled(
                         pending
@@ -268,17 +264,17 @@ impl Notes {
 }
 
 impl Render for Notes {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         if let Some(error) = self.list.error() {
             return pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             );
         }
         if self.list.loading() {
-            return pane::loading(theme);
+            return pane::loading();
         }
         let mut body = column().gap(px(8.)).flex_none().min_w_0();
         let Some(project) = self.projects.get(self.selected) else {
@@ -304,12 +300,12 @@ impl Render for Notes {
                 .flex_wrap()
                 .min_w_0()
                 .child(
-                    pane::select_menu("project-notes", project.project_key.clone(), theme)
+                    pane::select_menu("project-notes", project.project_key.clone())
                         .disabled(pending)
                         .items(choices),
                 )
                 .child(
-                    button("new-note", tt("settings.memory.new"), theme)
+                    button("new-note", tt("settings.memory.new"))
                         .disabled(pending)
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.write.clear();
@@ -317,7 +313,6 @@ impl Render for Notes {
                             cx.notify();
                         })),
                 ),
-            theme,
         ));
         if project.files.is_empty() {
             body = body.child(
@@ -328,12 +323,8 @@ impl Render for Notes {
         }
         for (index, file) in project.files.iter().enumerate() {
             body = body.child(
-                list_action(pane::item(("note", index), theme), theme)
-                    .child(pane::caption(
-                        file.name.clone(),
-                        file.description.clone(),
-                        theme,
-                    ))
+                list_action(pane::item(("note", index)))
+                    .child(pane::caption(file.name.clone(), file.description.clone()))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         if !this.write.loading() {
                             this.write.clear();
@@ -348,10 +339,10 @@ impl Render for Notes {
             );
         }
         body.when_some(self.write.error(), |body, error| {
-            body.child(pane::error(error.to_owned(), theme))
+            body.child(pane::error(error.to_owned()))
         })
         .when_some(self.editor.as_ref(), |body, editor| {
-            body.child(editor.view(project, pending, theme, cx))
+            body.child(editor.view(project, pending, cx))
         })
     }
 }

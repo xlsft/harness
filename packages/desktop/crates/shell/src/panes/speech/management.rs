@@ -32,21 +32,23 @@ impl Form {
         }
     }
 
-    pub(super) fn controls(&self, busy: bool, theme: Theme, cx: &Context<Speech>) -> Div {
+    pub(super) fn controls(&self, busy: bool, cx: &Context<Speech>) -> Div {
+        let theme = Theme::current();
+
         let (warning, field, label) = match self {
             Self::Key { input, .. } => (
                 tt("speech.keys.saveWarning"),
-                pane::field(tt("speech.keys.placeholder"), input.clone(), theme),
+                pane::field(tt("speech.keys.placeholder"), input.clone()),
                 tt("common.action.save"),
             ),
             Self::RemoveKey(confirmation) => (
                 tt("speech.keys.removeWarning"),
-                confirmation.field(theme),
+                confirmation.field(),
                 tt("speech.keys.remove"),
             ),
             Self::Delete { confirmation, .. } => (
                 tt("providers.remove.localModelWarning"),
-                confirmation.field(theme),
+                confirmation.field(),
                 tt("common.action.delete"),
             ),
         };
@@ -59,7 +61,7 @@ impl Form {
                 row()
                     .gap(px(6.))
                     .child(
-                        button("cancel", tt("common.action.cancel"), theme)
+                        button("cancel", tt("common.action.cancel"))
                             .disabled(busy)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.form = None;
@@ -67,7 +69,7 @@ impl Form {
                             })),
                     )
                     .child(
-                        button("apply", label, theme)
+                        button("apply", label)
                             .disabled(busy || !self.valid(cx))
                             .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
                     ),

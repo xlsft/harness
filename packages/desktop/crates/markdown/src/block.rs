@@ -9,7 +9,6 @@ use crate::document::{Document, Kind};
 pub(super) struct Block {
     pub index: usize,
     pub part: Document,
-    pub theme: Theme,
     pub layer: Option<crate::TextLayer>,
 }
 
@@ -24,7 +23,6 @@ impl RenderOnce for Block {
                     self.index,
                     info,
                     part.text,
-                    self.theme,
                     mono(cx),
                     self.layer,
                 ));
@@ -109,10 +107,11 @@ fn code_panel(
     index: usize,
     info: &str,
     source: String,
-    theme: Theme,
     family: &'static str,
     layer: Option<crate::TextLayer>,
 ) -> impl IntoElement {
+    let theme = Theme::current();
+
     let (language, filename) = code_info(info);
     let shell = matches!(language, "bash" | "sh" | "zsh" | "shell" | "console");
     let empty = source.is_empty();
@@ -187,12 +186,11 @@ fn code_panel(
                 } else {
                     tt("markdown.code.copy")
                 },
-                theme,
                 move || source.clone(),
             )
             .disabled(empty),
         );
-    panel(theme)
+    panel()
         .id(("code", index))
         .w_full()
         .min_w_0()

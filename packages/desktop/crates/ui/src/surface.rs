@@ -41,12 +41,9 @@ impl Surface {
     }
 
     /// Paint the frame and share its measured bounds with the input adapter.
-    pub fn stage(
-        &self,
-        id: impl Into<ElementId>,
-        focus: &FocusHandle,
-        theme: Theme,
-    ) -> Stateful<Div> {
+    pub fn stage(&self, id: impl Into<ElementId>, focus: &FocusHandle) -> Stateful<Div> {
+        let theme = Theme::current();
+
         let bounds = self.bounds.clone();
         div()
             .id(id)

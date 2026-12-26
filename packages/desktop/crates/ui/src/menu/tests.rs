@@ -31,12 +31,12 @@ impl Render for Example {
         let action = events.clone();
         let trigger = div().debug_selector(|| "trigger".into()).child("Choose");
         let trailing = div().debug_selector(|| "action".into()).child(
-            crate::button("save", "Save", Theme::dark())
+            crate::button("save", "Save")
                 .hit_size(22.)
                 .on_click(move |_, _, _| action.set(2)),
         );
         column().child(
-            menu("menu", trigger, Theme::dark())
+            menu("menu", trigger)
                 .request_open(std::mem::take(&mut self.requested))
                 .search(self.input.clone())
                 .on_open(move |_, _, _| events.set(1))
@@ -131,7 +131,7 @@ fn requested_menu_focuses_search_and_activates_through_the_same_handler(
 #[test]
 fn separated_choices_omit_leading_dividers_and_keep_keyboard_navigation() {
     let choice = || menu_item("Choice").separated().on_click(|_, _, _| {});
-    let picker = menu("choices", div(), Theme::dark()).items([choice(), choice()]);
+    let picker = menu("choices", div()).items([choice(), choice()]);
     assert_eq!(picker.items.len(), 3);
     assert!(picker.items[1].is_none());
     assert_eq!(navigate(&picker.items, Some(0), "down"), Some(2));

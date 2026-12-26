@@ -20,7 +20,9 @@ pub(super) fn state(a: &Attempt) -> String {
     .into()
 }
 
-pub(super) fn check(c: &AttemptCheck, theme: Theme) -> (String, Rgba) {
+pub(super) fn check(c: &AttemptCheck) -> (String, Rgba) {
+    let theme = Theme::current();
+
     if c.refused {
         (tt("attempts.check.refused").into(), theme.bad)
     } else if c.timed_out {
@@ -36,12 +38,9 @@ pub(super) fn check(c: &AttemptCheck, theme: Theme) -> (String, Rgba) {
 }
 
 impl Shell {
-    pub(crate) fn attempt_banner(
-        &self,
-        session: &Session,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> Option<Div> {
+    pub(crate) fn attempt_banner(&self, session: &Session, cx: &mut Context<Self>) -> Option<Div> {
+        let theme = Theme::current();
+
         let attempt = session
             .info()
             .filter(|info| !info.remote)?
@@ -72,13 +71,13 @@ impl Shell {
                         .attempt_check()
                         .filter(|c| c.group_id == id && c.index == attempt.index),
                     |row, c| {
-                        let (text, color) = check(c, theme);
+                        let (text, color) = check(c);
                         row.child(div().text_color(color).child(text))
                     },
                 )
                 .child(div().flex_1())
                 .child(
-                    button("compare-attempts", tt("attempts.title"), theme)
+                    button("compare-attempts", tt("attempts.title"))
                         .color(theme.accent)
                         .hit_size(20.)
                         .on_click(cx.listener(move |this, _, window, cx| {

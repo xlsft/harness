@@ -30,7 +30,9 @@ fn drag_region() -> Div {
 }
 
 impl Shell {
-    fn session_tools(&self, theme: Theme, compact: bool, cx: &Context<Self>) -> Div {
+    fn session_tools(&self, compact: bool, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let buttons = [
             Pane::Tasks,
             Pane::Terminal,
@@ -57,22 +59,17 @@ impl Shell {
                         div()
                             .debug_selector(move || format!("tool-{pane:?}"))
                             .child(
-                                icon_button(
-                                    ("tool", pane as usize),
-                                    pane.icon(),
-                                    pane.title(),
-                                    theme,
-                                )
-                                .selected(self.panes.active() == Some(pane))
-                                .disabled(!self.pane_available(pane))
-                                .on_click(cx.listener(
-                                    move |this, _, window, cx| this.toggle_pane(pane, window, cx),
-                                )),
+                                icon_button(("tool", pane as usize), pane.icon(), pane.title())
+                                    .selected(self.panes.active() == Some(pane))
+                                    .disabled(!self.pane_available(pane))
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.toggle_pane(pane, window, cx)
+                                    })),
                             )
                     }),
             )
             .child(
-                menu("session-tools", more, theme).items(
+                menu("session-tools", more).items(
                     Pane::ALL
                         .iter()
                         .copied()
@@ -84,7 +81,9 @@ impl Shell {
             )
     }
 
-    pub(super) fn header(&self, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    pub(super) fn header(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let expanded = self.sidebar_visible(window);
         let sidebar_only = expanded && narrow(window);
         let left = if cfg!(target_os = "macos") && !window.is_fullscreen() {
@@ -99,13 +98,8 @@ impl Shell {
             .h_full()
             .pl(px(left))
             .child(
-                icon_button(
-                    "sidebar",
-                    "sidebar",
-                    tt("session.header.toggleSidebar"),
-                    theme,
-                )
-                .on_click(cx.listener(|this, _, window, cx| this.toggle_sidebar(window, cx))),
+                icon_button("sidebar", "sidebar", tt("session.header.toggleSidebar"))
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_sidebar(window, cx))),
             )
             .when(expanded, |view| {
                 view.when(sidebar_only, |view| view.w_full())
@@ -118,14 +112,14 @@ impl Shell {
                     .gap(px(2.))
                     .child(drag_region())
                     .child(
-                        icon_button("back", "left", tt("common.action.back"), theme)
+                        icon_button("back", "left", tt("common.action.back"))
                             .size(14.)
                             .hit_size(26.)
                             .disabled(!self.can_go_back())
                             .on_click(cx.listener(|this, _, window, cx| this.go_back(window, cx))),
                     )
                     .child(
-                        icon_button("forward", "right", tt("common.action.forward"), theme)
+                        icon_button("forward", "right", tt("common.action.forward"))
                             .size(14.)
                             .hit_size(26.)
                             .disabled(!self.can_go_forward())
@@ -158,7 +152,7 @@ impl Shell {
             .min_w_0()
             .gap(px(8.));
         let label = if let Some(editor) =
-            current.and_then(|info| self.rename_row(info, Location::Header, theme, cx))
+            current.and_then(|info| self.rename_row(info, Location::Header, cx))
         {
             label.child(editor.w(px(260.)).min_w_0())
         } else {
@@ -176,7 +170,7 @@ impl Shell {
                         .child(heading.to_owned()),
                 )
                 .when_some(current, |view, info| {
-                    view.child(self.session_actions(info, Location::Header, theme, cx))
+                    view.child(self.session_actions(info, Location::Header, cx))
                 })
         };
         header
@@ -184,7 +178,7 @@ impl Shell {
             .child(label)
             .child(drag_region())
             .when(current.is_some(), |view| {
-                view.child(self.session_tools(theme, compact, cx))
+                view.child(self.session_tools(compact, cx))
             })
     }
 }

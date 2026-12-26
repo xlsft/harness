@@ -127,10 +127,12 @@ impl Styles {
         );
     }
 
-    fn defaults(&self, theme: Theme, cx: &Context<Self>) -> gpui::Div {
+    fn defaults(&self, cx: &Context<Self>) -> gpui::Div {
+        let theme = Theme::current();
+
         let scope = self.scope;
         let Ok(selected) = self.catalog.selected(scope) else {
-            return pane::error(conflict(), theme);
+            return pane::error(conflict());
         };
         let mut options = vec![];
         if scope == Scope::User {
@@ -150,7 +152,7 @@ impl Styles {
             .iter()
             .position(|(key, _)| key == &selected)
             .unwrap_or_default();
-        let menu = pane::select_menu("style-default", options[index].1.clone(), theme)
+        let menu = pane::select_menu("style-default", options[index].1.clone())
             .disabled(self.save.loading())
             .items(options.into_iter().enumerate().map(|(i, (key, label))| {
                 menu_item(label).selected(index == i).on_click(cx.listener(
@@ -168,7 +170,7 @@ impl Styles {
         column()
             .gap(px(6.))
             .flex_none()
-            .child(pane::section(tt("speech.defaults.title"), theme))
+            .child(pane::section(tt("speech.defaults.title")))
             .child(
                 div()
                     .text_color(theme.muted)
@@ -178,34 +180,34 @@ impl Styles {
                         tt("settings.styles.serverHint")
                     }),
             )
-            .child(pane::setting(tt("settings.styles.label"), menu, theme))
+            .child(pane::setting(tt("settings.styles.label"), menu))
     }
 }
 
 impl Render for Styles {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let mut body = pane::body("styles", theme).gap(px(8.));
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        let mut body = pane::body("styles").gap(px(8.));
         if self.read.loading() {
-            return body.child(pane::loading(theme));
+            return body.child(pane::loading());
         }
         if let Some(error) = self.read.error() {
             return body.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
         }
         if self.admin() {
             body = body.child(
-                pane::toolbar(theme).children(
+                pane::toolbar().children(
                     [
                         (Scope::User, "styles-user", tt("slash.source.personal")),
                         (Scope::Org, "styles-server", tt("common.label.server")),
                     ]
                     .into_iter()
                     .map(|(scope, id, label)| {
-                        pane::tab(id, label, self.scope == scope, theme).on_click(cx.listener(
+                        pane::tab(id, label, self.scope == scope).on_click(cx.listener(
                             move |this, _, _, cx| {
                                 if !this.save.loading() && this.editor.is_none() {
                                     this.scope = scope;
@@ -224,28 +226,22 @@ impl Render for Styles {
             if let Some(error) = self.save.error() {
                 body = body.child(pane::retry(
                     error.to_owned(),
-                    theme,
                     cx.listener(|this, _, _, cx| this.load(cx)),
                 ));
             } else if self.saved {
                 body = body.child(div().text_color(theme.ok).child(tt("common.status.saved")));
             }
         }
-        body = body.child(self.defaults(theme, cx)).child(
-            pane::section(tt("settings.styles.title"), theme)
+        body = body.child(self.defaults(cx)).child(
+            pane::section(tt("settings.styles.title"))
                 .child(div().flex_1())
                 .child(
-                    icon_button(
-                        "styles-refresh",
-                        "refresh",
-                        tt("common.action.refresh"),
-                        theme,
-                    )
-                    .disabled(busy)
-                    .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
+                    icon_button("styles-refresh", "refresh", tt("common.action.refresh"))
+                        .disabled(busy)
+                        .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
                 )
                 .child(
-                    button("style-add", tt("settings.styles.add"), theme)
+                    button("style-add", tt("settings.styles.add"))
                         .disabled(busy)
                         .on_click(cx.listener(|this, _, window, cx| this.edit(None, window, cx))),
                 ),
@@ -257,7 +253,7 @@ impl Render for Styles {
                     .gap(px(10.))
                     .p(px(10.))
                     .child(icon(glyph, 16., theme.muted))
-                    .child(pane::caption(label, "", theme))
+                    .child(pane::caption(label, ""))
                     .child(
                         div()
                             .text_color(theme.muted)
@@ -273,11 +269,11 @@ impl Render for Styles {
                 tt("common.filter.owned")
             };
             body = body.child(
-                list_action(pane::item(("style", index), theme), theme)
+                list_action(pane::item(("style", index)))
                     .h(px(44.))
                     .gap(px(10.))
                     .child(icon("doc", 16., theme.muted))
-                    .child(pane::caption(document.key.clone(), "", theme))
+                    .child(pane::caption(document.key.clone(), ""))
                     .child(div().text_color(theme.muted).child(label))
                     .child(icon("right", 14., theme.muted))
                     .on_click(
@@ -286,7 +282,7 @@ impl Render for Styles {
             );
         }
         body.when_some(self.editor.as_ref(), |body, editor| {
-            body.child(self.dialog(editor, theme, cx))
+            body.child(self.dialog(editor, cx))
         })
     }
 }

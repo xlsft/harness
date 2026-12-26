@@ -136,13 +136,7 @@ impl Search {
             .unwrap_or_else(|| id.to_owned())
     }
 
-    fn picker(
-        &self,
-        settings: &SearchSettings,
-        global: bool,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> gpui::Div {
+    fn picker(&self, settings: &SearchSettings, global: bool, cx: &Context<Self>) -> gpui::Div {
         let (label, id) = if global {
             (
                 tt("settings.search.server"),
@@ -173,7 +167,7 @@ impl Search {
                 .filter(|provider| eligible(provider, global) && provider.id != BUILTIN)
                 .map(|provider| provider.id.as_str()),
         );
-        let menu = pane::select_menu(if global { "global" } else { "personal" }, name(id), theme)
+        let menu = pane::select_menu(if global { "global" } else { "personal" }, name(id))
             .disabled(self.settings.loading())
             .items(options.map(|option| {
                 let action = menu_item(name(option)).selected(option == id);
@@ -185,15 +179,16 @@ impl Search {
                 let option = option.to_owned();
                 action.on_click(cx.listener(move |this, _, _, cx| this.select(&option, global, cx)))
             }));
-        pane::setting(label, menu, theme)
+        pane::setting(label, menu)
     }
 }
 
 impl Render for Search {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let mut body = pane::body("search-settings", theme)
-            .child(pane::section(tt("settings.search.title"), theme));
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        let mut body =
+            pane::body("search-settings").child(pane::section(tt("settings.search.title")));
         if let Some(error) = self
             .settings
             .error()
@@ -202,14 +197,11 @@ impl Render for Search {
         {
             body = body.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
         }
         let Some(settings) = self.settings.data() else {
-            return body.when(self.settings.loading(), |body| {
-                body.child(pane::loading(theme))
-            });
+            return body.when(self.settings.loading(), |body| body.child(pane::loading()));
         };
         let active = self.label(&settings.effective_provider_id);
         body = body
@@ -218,9 +210,9 @@ impl Render for Search {
                     .text_color(theme.muted)
                     .child(format_tt("settings.search.active", &[&active])),
             )
-            .child(self.picker(settings, false, theme, cx))
+            .child(self.picker(settings, false, cx))
             .when(settings.editable, |body| {
-                body.child(self.picker(settings, true, theme, cx))
+                body.child(self.picker(settings, true, cx))
             });
         let providers = std::iter::once(BUILTIN).chain(
             self.providers
@@ -234,10 +226,9 @@ impl Render for Search {
             let provider = id.to_owned();
             body = body.child(pane::setting(
                 self.label(id),
-                button(("test", index), tt("settings.search.test"), theme)
+                button(("test", index), tt("settings.search.test"))
                     .disabled(self.test.loading())
                     .on_click(cx.listener(move |this, _, _, cx| this.check(provider.clone(), cx))),
-                theme,
             ));
             if self.testing == id {
                 if let Some(error) = self.test.error() {
@@ -253,7 +244,7 @@ impl Render for Search {
             }
         }
         body.child(
-            button("manage", tt("workspace.pane.providers"), theme).on_click(cx.listener(
+            button("manage", tt("workspace.pane.providers")).on_click(cx.listener(
                 |this, _, window, cx| this.ctx.open_target(Pane::Providers, "search", window, cx),
             )),
         )

@@ -15,7 +15,9 @@ const GROUP_LIMIT: usize = 5;
 const FLAT_LIMIT: usize = 50;
 
 impl Shell {
-    pub(super) fn history(&self, theme: Theme, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn history(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         let groups = groups(
             &self.sessions,
             self.sidebar.grouping,
@@ -48,7 +50,7 @@ impl Shell {
                     (Grouping::Flat, "list", tt("session.history.grouping.none")),
                 ]
                 .map(|(mode, name, label)| {
-                    icon_button(name, name, label, theme)
+                    icon_button(name, name, label)
                         .hit_size(20.)
                         .size(13.)
                         .color(if self.sidebar.grouping == mode {
@@ -76,7 +78,7 @@ impl Shell {
             .child(header)
             .when(self.can_edit_projects(), |view| {
                 view.child(
-                    interactive(item("create-project", theme), theme)
+                    interactive(item("create-project"))
                         .debug_selector(|| "create-project".into())
                         .gap(px(6.))
                         .child(icon("folder", 13., theme.muted))
@@ -98,17 +100,13 @@ impl Shell {
             .children(
                 groups
                     .into_iter()
-                    .map(|(section, items)| self.section(section, &items, theme, cx)),
+                    .map(|(section, items)| self.section(section, &items, cx)),
             )
     }
 
-    fn section(
-        &self,
-        section: Section<'_>,
-        items: &[&SessionInfo],
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    fn section(&self, section: Section<'_>, items: &[&SessionInfo], cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let key = section.key();
         let closed = section != Section::Pinned && self.sidebar.closed.contains(key);
         let mut group = column().flex_none().min_w_0();
@@ -161,15 +159,15 @@ impl Shell {
                 let toggle = key.to_owned();
                 heading
                     .group("history-group")
-                    .child(interactive(header, theme).on_click(cx.listener(
-                        move |this, _, _, cx| {
+                    .child(
+                        interactive(header).on_click(cx.listener(move |this, _, _, cx| {
                             if !this.sidebar.closed.remove(&toggle) {
                                 this.sidebar.closed.insert(toggle.clone());
                             }
                             cx.notify();
-                        },
-                    )))
-                    .children(self.group_actions(section, items, theme, cx))
+                        })),
+                    )
+                    .children(self.group_actions(section, items, cx))
             };
             group = group.child(header);
         }
@@ -188,38 +186,33 @@ impl Shell {
         };
         let (visible, more) = tree(items, &self.sidebar.folded, limit);
         group
-            .children(
-                visible
-                    .into_iter()
-                    .map(|entry| self.session_row(entry, theme, cx)),
-            )
+            .children(visible.into_iter().map(|entry| self.session_row(entry, cx)))
             .when(more, |view| {
                 let key = key.to_owned();
                 view.child(
-                    interactive(
-                        item(SharedString::from(format!("more-{key}")), theme),
-                        theme,
-                    )
-                    .text_color(theme.muted)
-                    .text_size(px(11.))
-                    .child(tt("session.history.showMore"))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.sidebar.expanded.insert(key.clone());
-                        cx.notify();
-                    })),
+                    interactive(item(SharedString::from(format!("more-{key}"))))
+                        .text_color(theme.muted)
+                        .text_size(px(11.))
+                        .child(tt("session.history.showMore"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.sidebar.expanded.insert(key.clone());
+                            cx.notify();
+                        })),
                 )
             })
     }
 
-    fn session_row(&self, entry: Entry<'_>, theme: Theme, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn session_row(&self, entry: Entry<'_>, cx: &mut Context<Self>) -> Stateful<Div> {
+        let theme = Theme::current();
+
         let info = entry.info;
         let inset = 26. * entry.depth.min(7) as f32;
-        if let Some(view) = self.rename_row(info, Location::Sidebar, theme, cx) {
+        if let Some(view) = self.rename_row(info, Location::Sidebar, cx) {
             return view.ml(px(2. + inset)).mr(px(2.)).h(px(28.));
         }
         let id = info.id.clone();
         let selected = self.selected.as_ref() == Some(&id);
-        let control = item(SharedString::from(format!("session-{id}")), theme)
+        let control = item(SharedString::from(format!("session-{id}")))
             .debug_selector(|| format!("session-{id}"))
             .group("session-row")
             .relative()
@@ -249,7 +242,6 @@ impl Shell {
                             } else {
                                 tt("session.history.collapseChildren")
                             },
-                            theme,
                         )
                         .size(11.)
                         .hit_size(16.)
@@ -295,7 +287,7 @@ impl Shell {
                         .child(name.to_owned()),
                 )
             })
-            .children(mark(info, theme).map(|badge| {
+            .children(mark(info).map(|badge| {
                 badge.when(!self.busy(), |view| {
                     view.group_hover("session-row", |style| style.opacity(0.))
                 })
@@ -316,11 +308,11 @@ impl Shell {
             )
             .child(
                 div().absolute().right(px(5.)).top(px(4.)).child(
-                    self.session_actions(info, Location::Sidebar, theme, cx)
+                    self.session_actions(info, Location::Sidebar, cx)
                         .request_open(self.sidebar.context_menu.as_deref() == Some(&id)),
                 ),
             );
-        interactive(control, theme).on_click(cx.listener(
+        interactive(control).on_click(cx.listener(
             move |this, event: &gpui::ClickEvent, window, cx| {
                 if event.click_count() == 2 {
                     this.rename(&id, Location::Sidebar, window, cx);
@@ -345,7 +337,9 @@ fn device_title(info: &SessionInfo, name: &str) -> String {
     }
 }
 
-fn mark(info: &SessionInfo, theme: Theme) -> Option<Div> {
+fn mark(info: &SessionInfo) -> Option<Div> {
+    let theme = Theme::current();
+
     let mark = row().mr(px(4.)).text_size(px(10.5)).flex_none();
     if info.unread {
         return Some(mark.size(px(6.)).rounded_full().bg(theme.accent));

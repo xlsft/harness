@@ -137,31 +137,32 @@ impl Styles {
         );
     }
 
-    pub(super) fn dialog(&self, editor: &Editor, theme: Theme, cx: &Context<Self>) -> Modal {
+    pub(super) fn dialog(&self, editor: &Editor, cx: &Context<Self>) -> Modal {
+        let theme = Theme::current();
+
         let busy = self.save.loading();
         let title = editor.original.as_ref().map_or_else(
             || tt("settings.styles.add").to_owned(),
             |doc| doc.key.clone(),
         );
-        let mut dialog =
-            modal("style-dialog", title, theme).on_dismiss(cx.listener(|this, _, _, cx| {
-                if !this.save.loading() {
-                    this.editor = None;
-                    this.save.clear();
-                    cx.notify();
-                }
-            }));
+        let mut dialog = modal("style-dialog", title).on_dismiss(cx.listener(|this, _, _, cx| {
+            if !this.save.loading() {
+                this.editor = None;
+                this.save.clear();
+                cx.notify();
+            }
+        }));
         if busy {
-            return dialog.child(pane::loading(theme));
+            return dialog.child(pane::loading());
         }
         if let Some(error) = self.save.error() {
-            dialog = dialog.child(pane::error(error.to_owned(), theme));
+            dialog = dialog.child(pane::error(error.to_owned()));
         }
         if !self.editable(editor.scope) {
             return dialog.child(div().child(editor.content.read(cx).value().to_owned()));
         }
         let delete = |disabled| {
-            button("style-delete", tt("common.action.delete"), theme)
+            button("style-delete", tt("common.action.delete"))
                 .color(theme.bad)
                 .disabled(disabled)
                 .on_click(cx.listener(|this, _, window, cx| this.remove(window, cx)))
@@ -169,22 +170,18 @@ impl Styles {
         if let Some(confirmation) = &editor.confirmation {
             return dialog
                 .child(tt("settings.styles.removeWarning"))
-                .child(confirmation.field(theme))
+                .child(confirmation.field())
                 .footer(delete(!confirmation.valid(cx)));
         }
         let mut fields = column().gap(px(12.));
         let focus = if editor.original.is_none() {
-            fields = fields.child(pane::field(
-                tt("common.field.name"),
-                editor.name.clone(),
-                theme,
-            ));
+            fields = fields.child(pane::field(tt("common.field.name"), editor.name.clone()));
             let name = editor.name.read(cx);
             if !name.composing()
                 && !name.value().trim().is_empty()
                 && !self.catalog.unique(name.value())
             {
-                fields = fields.child(pane::error(tt("settings.styles.invalidName"), theme));
+                fields = fields.child(pane::error(tt("settings.styles.invalidName")));
             }
             if self.admin() {
                 let scopes = [
@@ -194,19 +191,16 @@ impl Styles {
                 let label = scopes[usize::from(editor.scope == Scope::Org)].1;
                 fields = fields.child(pane::setting(
                     tt("settings.styles.availableTo"),
-                    pane::select_menu("style-scope", label, theme).items(scopes.map(
-                        |(scope, label)| {
-                            menu_item(label)
-                                .selected(scope == editor.scope)
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    if let Some(editor) = this.editor.as_mut() {
-                                        editor.scope = scope;
-                                        cx.notify();
-                                    }
-                                }))
-                        },
-                    )),
-                    theme,
+                    pane::select_menu("style-scope", label).items(scopes.map(|(scope, label)| {
+                        menu_item(label)
+                            .selected(scope == editor.scope)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if let Some(editor) = this.editor.as_mut() {
+                                    editor.scope = scope;
+                                    cx.notify();
+                                }
+                            }))
+                    })),
                 ));
             }
             name.focus_handle(cx)
@@ -216,7 +210,6 @@ impl Styles {
         fields = fields.child(pane::field(
             tt("settings.styles.instructions"),
             editor.content.clone(),
-            theme,
         ));
         let mut actions = row().gap(px(8.)).justify_end();
         if let Some(original) = &editor.original {
@@ -232,7 +225,7 @@ impl Styles {
         }
         dialog.initial_focus(focus).child(fields).footer(
             actions.child(
-                button("style-save", tt("common.action.save"), theme)
+                button("style-save", tt("common.action.save"))
                     .primary()
                     .disabled(!self.valid(editor, cx))
                     .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),

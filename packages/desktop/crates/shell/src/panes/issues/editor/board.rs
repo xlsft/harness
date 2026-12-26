@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use gpui::{App, Context, Div, Window, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Theme, button, column, row};
+use harness_ui::{button, column, row};
 use harness_wire::harness::library::v1::{
     Board, BoardStage, Card, TrackerConnection, UpdateBoardRequest,
 };
@@ -69,22 +69,17 @@ impl Settings {
         request
     }
 
-    pub(super) fn render(
-        &self,
-        items: &[TrackerConnection],
-        theme: Theme,
-        cx: &Context<Issues>,
-    ) -> Div {
+    pub(super) fn render(&self, items: &[TrackerConnection], cx: &Context<Issues>) -> Div {
         column()
             .flex_none()
             .gap(px(10.))
-            .child(self.name.render(theme))
+            .child(self.name.render())
             .children(self.stages.iter().enumerate().map(|(i, name)| {
                 let removable = removable(&self.request.stages, i, &self.occupied);
                 column()
                     .flex_none()
                     .gap(px(6.))
-                    .child(name.render(i, items, theme, cx))
+                    .child(name.render(i, items, cx))
                     .child(
                         row()
                             .gap(px(6.))
@@ -97,14 +92,9 @@ impl Settings {
                                     let next = i
                                         .checked_add_signed(delta)
                                         .filter(|idx| *idx < self.stages.len());
-                                    button(
-                                        (if delta > 0 { "later" } else { "earlier" }, i),
-                                        label,
-                                        theme,
-                                    )
-                                    .disabled(next.is_none())
-                                    .on_click(cx.listener(
-                                        move |this, _, _, cx| {
+                                    button((if delta > 0 { "later" } else { "earlier" }, i), label)
+                                        .disabled(next.is_none())
+                                        .on_click(cx.listener(move |this, _, _, cx| {
                                             if let (Some(Editor::Settings(form)), Some(next)) =
                                                 (&mut this.editor, next)
                                                 && next < form.stages.len()
@@ -114,12 +104,11 @@ impl Settings {
                                                 form.stages.swap(i, next);
                                                 cx.notify();
                                             }
-                                        },
-                                    ))
+                                        }))
                                 }),
                             )
                             .child(
-                                button(("remove-stage", i), tt("common.action.remove"), theme)
+                                button(("remove-stage", i), tt("common.action.remove"))
                                     .disabled(!removable)
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if let Some(Editor::Settings(form)) = &mut this.editor
@@ -140,23 +129,24 @@ impl Settings {
             .child(
                 row()
                     .gap(px(6.))
-                    .child(button("new-stage", tt("issues.stage.add"), theme).on_click(
-                        cx.listener(|this, _, window, cx| {
-                            if let Some(Editor::Settings(form)) = &mut this.editor {
-                                form.request.stages.push(BoardStage::default());
-                                form.stages
-                                    .push(Stage::new(&BoardStage::default(), window, cx));
-                                cx.notify();
-                            }
-                        }),
-                    ))
                     .child(
-                        button("delete-board", tt("common.action.delete"), theme).on_click(
-                            cx.listener(|this, _, window, cx| {
-                                this.edit(Edit::DeleteBoard, window, cx)
-                            }),
-                        ),
-                    ),
+                        button("new-stage", tt("issues.stage.add")).on_click(cx.listener(
+                            |this, _, window, cx| {
+                                if let Some(Editor::Settings(form)) = &mut this.editor {
+                                    form.request.stages.push(BoardStage::default());
+                                    form.stages.push(Stage::new(
+                                        &BoardStage::default(),
+                                        window,
+                                        cx,
+                                    ));
+                                    cx.notify();
+                                }
+                            },
+                        )),
+                    )
+                    .child(button("delete-board", tt("common.action.delete")).on_click(
+                        cx.listener(|this, _, window, cx| this.edit(Edit::DeleteBoard, window, cx)),
+                    )),
             )
     }
 }

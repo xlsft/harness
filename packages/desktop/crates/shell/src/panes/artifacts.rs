@@ -113,7 +113,9 @@ impl Gallery {
         self.save.clear();
     }
 
-    fn feedback(&self, theme: Theme) -> Option<Div> {
+    fn feedback(&self) -> Option<Div> {
+        let theme = Theme::current();
+
         let (message, color) = if let Some(error) = self
             .save
             .error()
@@ -191,17 +193,16 @@ impl Gallery {
 
 impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
         let page = match self.selection.as_ref() {
-            Some(request) => self.viewer(request, theme, window, cx),
-            None => self.gallery(theme, cx),
+            Some(request) => self.viewer(request, window, cx),
+            None => self.gallery(cx),
         };
         if let Some((id, editor)) = &self.editor
             && let Some(item) = self.owner(id)
         {
-            return page.child(self.editor(item, editor, theme, cx));
+            return page.child(self.editor(item, editor, cx));
         }
-        page.children(self.feedback(theme))
+        page.children(self.feedback())
     }
 }
 

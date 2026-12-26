@@ -144,11 +144,13 @@ impl Issues {
             });
     }
 
-    pub(super) fn render_detail(&self, theme: Theme, cx: &Context<Self>) -> Div {
-        let frame = pane::frame(theme).child(
-            pane::toolbar(theme)
+    pub(super) fn render_detail(&self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
+        let frame = pane::frame().child(
+            pane::toolbar()
                 .child(
-                    button("back", tt("common.action.back"), theme).on_click(cx.listener(
+                    button("back", tt("common.action.back")).on_click(cx.listener(
                         |this, _, _, cx| {
                             this.route.card.clear();
                             this.detail = Detail::default();
@@ -157,7 +159,7 @@ impl Issues {
                     )),
                 )
                 .child(
-                    icon_button("reload", "refresh", tt("common.action.refresh"), theme)
+                    icon_button("reload", "refresh", tt("common.action.refresh"))
                         .disabled(self.detail.read.loading())
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.select_card(this.route.card.clone(), cx)
@@ -167,15 +169,14 @@ impl Issues {
         if let Some(error) = self.detail.read.error() {
             return frame.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.select_card(this.route.card.clone(), cx)),
             ));
         }
         let Some(detail) = self.detail.read.data() else {
-            return frame.child(pane::loading(theme));
+            return frame.child(pane::loading());
         };
         let Some(card) = &detail.card else {
-            return frame.child(pane::error(tt("issues.card.missing"), theme));
+            return frame.child(pane::error(tt("issues.card.missing")));
         };
         let board = self.detail.board.data().and_then(Option::as_ref);
         let stage = board
@@ -203,8 +204,8 @@ impl Issues {
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()
         .join(" · ");
-        let mut body = pane::body("issue-detail", theme)
-            .child(pane::section(card.key.clone(), theme))
+        let mut body = pane::body("issue-detail")
+            .child(pane::section(card.key.clone()))
             .child(
                 div()
                     .text_size(px(16.))
@@ -212,11 +213,11 @@ impl Issues {
                     .child(card.title.clone()),
             )
             .child(div().text_color(theme.muted).child(meta))
-            .child(self.actions(card, board, members.map_or(&[], Vec::as_slice), theme, cx))
+            .child(self.actions(card, board, members.map_or(&[], Vec::as_slice), cx))
             .when(!card.labels.is_empty(), |v| v.child(card.labels.join(", ")))
             .child(div().child(card.description.clone()))
             .when_some(detail.issue.as_ref(), |view, issue| {
-                view.child(pane::section(issue.title.clone(), theme))
+                view.child(pane::section(issue.title.clone()))
                     .child(issue.description.clone())
             })
             .when(!detail.issue_error.is_empty(), |v| {
@@ -228,7 +229,7 @@ impl Issues {
             })
             .children(card.session_ids.iter().enumerate().map(|(i, id)| {
                 let id = id.clone();
-                button(("issue-session", i), id.clone(), theme)
+                button(("issue-session", i), id.clone())
                     .on_click(cx.listener(move |this, _, _, cx| this.ctx.open_session(&id, cx)))
             }));
         for (i, url) in card
@@ -240,7 +241,7 @@ impl Issues {
         {
             let url = url.clone();
             body = body.child(
-                list_action(pane::item(("issue-link", i), theme), theme)
+                list_action(pane::item(("issue-link", i)))
                     .child(div().truncate().child(url.clone()))
                     .on_click(move |_, _, cx| cx.open_url(&url)),
             );
@@ -248,9 +249,9 @@ impl Issues {
         let editable = board.is_some_and(|board| board.can_edit && board.id == card.board_id);
         body = body
             .child(
-                pane::section(tt("issues.card.relations"), theme).when(editable, |section| {
+                pane::section(tt("issues.card.relations")).when(editable, |section| {
                     section.child(
-                        pane::select_menu("add-relation", tt("common.action.add"), theme).items(
+                        pane::select_menu("add-relation", tt("common.action.add")).items(
                             [
                                 CardRelationKind::BlockedBy,
                                 CardRelationKind::Blocks,
@@ -272,11 +273,11 @@ impl Issues {
                 let id = link.card_id.clone();
                 row()
                     .child(
-                        list_action(pane::item(("related", i), theme), theme)
+                        list_action(pane::item(("related", i)))
                             .flex_1()
                             .min_w_0()
                             .child(relation_label(link.kind()))
-                            .child(pane::caption(link.key.clone(), link.title.clone(), theme))
+                            .child(pane::caption(link.key.clone(), link.title.clone()))
                             .on_click(
                                 cx.listener(move |this, _, _, cx| this.select_card(id.clone(), cx)),
                             ),
@@ -289,14 +290,13 @@ impl Issues {
                             remove: true,
                         };
                         row.child(
-                            button(("remove-relation", i), tt("common.action.unlink"), theme)
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.relate(request.clone(), cx)
-                                })),
+                            button(("remove-relation", i), tt("common.action.unlink")).on_click(
+                                cx.listener(move |this, _, _, cx| this.relate(request.clone(), cx)),
+                            ),
                         )
                     })
             }))
-            .child(pane::section(tt("issues.detail.comments"), theme))
+            .child(pane::section(tt("issues.detail.comments")))
             .children(detail.comments.iter().enumerate().map(|(index, comment)| {
                 let allowed = can_remove_comment(
                     board.is_some_and(|board| board.can_configure),
@@ -309,7 +309,6 @@ impl Issues {
                     .child(pane::caption(
                         comment.author_name.clone(),
                         comment.created_at.clone(),
-                        theme,
                     ))
                     .child(div().child(comment.text.clone()))
                     .when(allowed, |body| {
@@ -323,7 +322,6 @@ impl Issues {
                                         } else {
                                             tt("common.action.delete")
                                         },
-                                        theme,
                                     )
                                     .on_click(cx.listener(
                                         move |this, _, _, cx| this.remove_comment(&id, cx),
@@ -334,7 +332,6 @@ impl Issues {
                                         button(
                                             ("cancel-comment", index),
                                             tt("common.action.cancel"),
-                                            theme,
                                         )
                                         .on_click(
                                             cx.listener(|this, _, _, cx| {
@@ -347,12 +344,11 @@ impl Issues {
                         )
                     })
             }))
-            .child(pane::section(tt("issues.detail.history"), theme))
+            .child(pane::section(tt("issues.detail.history")))
             .children(detail.activity.iter().map(|activity| {
                 row().child(pane::caption(
                     activity.summary.clone(),
                     format!("{} · {}", activity.actor_name, activity.created_at),
-                    theme,
                 ))
             }));
         frame.child(body)

@@ -195,7 +195,9 @@ impl Usage {
         self.export.load(cx, |this| &mut this.export, task);
     }
 
-    fn filters(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    fn filters(&self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let choices = [1, 7, 30, DIRECTORY_DAYS].into_iter().map(|days| {
             menu_item(period(days))
                 .selected(self.days == days)
@@ -209,7 +211,7 @@ impl Usage {
             .gap(px(8.))
             .flex_none()
             .child(
-                pane::select_menu("usage-range", period(self.days), theme)
+                pane::select_menu("usage-range", period(self.days))
                     .items(choices)
                     .disabled(disabled),
             )
@@ -229,13 +231,13 @@ impl Usage {
                         }))
                 });
                 bar.child(
-                    pane::select_menu("usage-scope", self.scope.label(users).to_owned(), theme)
+                    pane::select_menu("usage-scope", self.scope.label(users).to_owned())
                         .items(choices)
                         .disabled(disabled),
                 )
             })
             .child(
-                button("usage-export", tt("settings.usage.export"), theme)
+                button("usage-export", tt("settings.usage.export"))
                     .disabled(disabled)
                     .on_click(cx.listener(|this, _, _, cx| this.export(cx))),
             )
@@ -255,11 +257,12 @@ impl Usage {
                                 ("usage-cost", tt("settings.usage.cost"), true),
                             ]
                             .map(|(id, label, cost)| {
-                                pane::filter_tab(id, label, self.chart.cost == cost, theme)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                pane::filter_tab(id, label, self.chart.cost == cost).on_click(
+                                    cx.listener(move |this, _, _, cx| {
                                         this.chart.cost = cost;
                                         cx.notify()
-                                    }))
+                                    }),
+                                )
                             }),
                         ),
                     )
@@ -269,21 +272,18 @@ impl Usage {
 }
 
 impl Render for Usage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let mut view = pane::body("usage-report", theme)
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        let mut view = pane::body("usage-report")
             .gap(px(12.))
             .child(
-                pane::caption(
-                    tt("settings.usage.title"),
-                    tt("settings.usage.description"),
-                    theme,
-                )
-                .flex_none(),
+                pane::caption(tt("settings.usage.title"), tt("settings.usage.description"))
+                    .flex_none(),
             )
-            .child(self.filters(theme, cx))
+            .child(self.filters(cx))
             .when_some(self.export.error(), |view, error| {
-                view.child(pane::error(error.to_owned(), theme))
+                view.child(pane::error(error.to_owned()))
             })
             .when_some(self.export.data().copied().flatten(), |view, rows| {
                 view.child(
@@ -295,27 +295,26 @@ impl Render for Usage {
         if let Some(error) = self.report.error() {
             return view.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
         }
         let Some(result) = self.report.data() else {
-            return view.child(pane::loading(theme));
+            return view.child(pane::loading());
         };
         if let Some(report) = &result.report {
             view = view
-                .child(report::summary(report, theme))
-                .child(self.chart.render(report, theme, cx));
+                .child(report::summary(report))
+                .child(self.chart.render(report, cx));
             if !report.models.is_empty() {
                 view = view
-                    .child(self.chart.models(report, theme))
-                    .child(report::classes(report, theme));
+                    .child(self.chart.models(report))
+                    .child(report::classes(report));
             }
         } else {
             view = view.child(tt("settings.usage.empty"));
         }
         if !result.users.is_empty() && self.can_read_all() {
-            view = view.child(report::users(&result.users, theme, cx));
+            view = view.child(report::users(&result.users, cx));
         }
         view
     }

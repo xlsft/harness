@@ -56,9 +56,10 @@ impl Editor {
         &self,
         mut content: Div,
         hosts: Option<&ListConnectionsResponse>,
-        theme: Theme,
         cx: &Context<Trackers>,
     ) -> Div {
+        let theme = Theme::current();
+
         for (i, (option, field)) in visible(&self.provider, self.scope)
             .zip(&self.options)
             .enumerate()
@@ -66,7 +67,7 @@ impl Editor {
             let selected = field.read(cx).value();
             let values = choices(option, hosts, selected);
             if values.is_empty() {
-                content = content.child(pane::field(option.label.clone(), field.clone(), theme));
+                content = content.child(pane::field(option.label.clone(), field.clone()));
             } else {
                 let mut controls = row().flex_wrap().gap(px(4.));
                 for (n, (value, label)) in values.into_iter().enumerate() {
@@ -75,7 +76,6 @@ impl Editor {
                         button(
                             (gpui::SharedString::from(format!("tracker-option-{i}")), n),
                             label.to_owned(),
-                            theme,
                         )
                         .selected(selected == value)
                         .on_click(cx.listener(
@@ -90,7 +90,7 @@ impl Editor {
                         )),
                     );
                 }
-                content = content.child(pane::field(option.label.clone(), controls, theme));
+                content = content.child(pane::field(option.label.clone(), controls));
             }
             if !option.help.is_empty() {
                 content = content.child(div().text_color(theme.muted).child(option.help.clone()));

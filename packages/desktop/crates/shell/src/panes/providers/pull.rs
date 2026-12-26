@@ -35,12 +35,7 @@ impl Providers {
             cx,
         )
     }
-    pub(super) fn transfer_status(
-        &self,
-        name: String,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    pub(super) fn transfer_status(&self, name: String, cx: &mut Context<Self>) -> Div {
         let (status, percent) = self
             .progress
             .as_ref()
@@ -48,9 +43,9 @@ impl Providers {
             .unwrap_or((tt("browser.preview.starting"), 0));
         harness_ui::column()
             .gap(px(6.))
-            .child(pane::caption(name, status.to_owned(), theme))
-            .child(harness_ui::download_progress(percent, theme))
-            .child(self.cancel_transfer(theme, cx))
+            .child(pane::caption(name, status.to_owned()))
+            .child(harness_ui::download_progress(percent))
+            .child(self.cancel_transfer(cx))
     }
 
     pub(super) fn transfer<T: 'static>(

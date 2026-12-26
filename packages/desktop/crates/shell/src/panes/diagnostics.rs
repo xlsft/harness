@@ -34,7 +34,9 @@ struct Diagnostics {
 }
 
 impl Diagnostics {
-    fn about(&self, theme: Theme, cx: &App) -> Div {
+    fn about(&self, cx: &App) -> Div {
+        let theme = Theme::current();
+
         let profile = self.ctx.profile(cx);
         let client = profile
             .as_ref()
@@ -76,7 +78,7 @@ impl Diagnostics {
             .gap(px(8.))
             .flex_none()
             .child(
-                panel(theme)
+                panel()
                     .px(px(24.))
                     .py(px(28.))
                     .gap(px(12.))
@@ -94,7 +96,7 @@ impl Diagnostics {
                     .flex_wrap()
                     .gap(px(8.))
                     .children(facts.map(|(label, value)| {
-                        panel(theme)
+                        panel()
                             .flex_1()
                             .min_w(px(130.))
                             .px(px(16.))
@@ -118,7 +120,9 @@ impl Diagnostics {
     }
 }
 
-fn links(theme: Theme) -> Div {
+fn links() -> Div {
+    let theme = Theme::current();
+
     let items = [
         (
             "globe",
@@ -143,9 +147,9 @@ fn links(theme: Theme) -> Div {
     ];
     column()
         .flex_none()
-        .child(pane::section(tt("about.links.title"), theme))
+        .child(pane::section(tt("about.links.title")))
         .children(items.map(|(glyph, label, url)| {
-            list_action(pane::item(glyph, theme), theme)
+            list_action(pane::item(glyph))
                 .child(icon(glyph, 14., theme.muted))
                 .child(div().flex_1().truncate().child(label))
                 .child(icon("arrow-up-right", 13., theme.muted))
@@ -154,15 +158,14 @@ fn links(theme: Theme) -> Div {
 }
 
 impl Render for Diagnostics {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        pane::frame(theme).child(
-            pane::body("diagnostics", theme)
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        pane::frame().child(
+            pane::body("diagnostics")
                 .gap(px(32.))
-                .child(self.about(theme, cx))
-                .child(self.troubleshooting(theme, cx))
-                .child(self.health(theme, cx))
-                .child(links(theme)),
+                .child(self.about(cx))
+                .child(self.troubleshooting(cx))
+                .child(self.health(cx))
+                .child(links()),
         )
     }
 }

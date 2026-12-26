@@ -52,7 +52,6 @@ impl Imports {
     pub(super) fn folder_controls(
         &self,
         source: &agent::ImportSourceInfo,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Div {
         let mut controls = column().gap(px(6.)).child(self.entry.clone()).child(
@@ -61,7 +60,7 @@ impl Imports {
                 .flex_wrap()
                 .when(source.user_level, |row| {
                     row.child(
-                        button("import-machine", tt("host.label.local"), theme)
+                        button("import-machine", tt("host.label.local"))
                             .selected(self.folder.is_empty() && !self.dirty(cx))
                             .disabled(self.picker.loading())
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -73,7 +72,7 @@ impl Imports {
                     )
                 })
                 .child(
-                    button("import-folder", tt("session.folder.browse"), theme)
+                    button("import-folder", tt("session.folder.browse"))
                         .disabled(self.picker.loading())
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.edit_path("", window, cx);
@@ -81,7 +80,7 @@ impl Imports {
                         })),
                 )
                 .child(
-                    button("import-path", tt("settings.import.scan"), theme)
+                    button("import-path", tt("settings.import.scan"))
                         .disabled(
                             self.entry.read(cx).value().trim().is_empty() || self.picker.loading(),
                         )
@@ -107,7 +106,7 @@ impl Imports {
                         .id(("import-recent-path", index))
                         .tooltip(tooltip(path.clone()))
                         .child(
-                            button(("import-recent", index), folder.name.clone(), theme).on_click(
+                            button(("import-recent", index), folder.name.clone()).on_click(
                                 cx.listener(move |this, _, window, cx| {
                                     this.edit_path(&path, window, cx);
                                     this.manual(cx);

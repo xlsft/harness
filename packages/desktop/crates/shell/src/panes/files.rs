@@ -149,19 +149,15 @@ impl Files {
 
 impl Render for Files {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let frame = pane::frame(theme);
+        let theme = Theme::current();
+
+        let frame = pane::frame();
         let Some(private) = self.local() else {
-            return frame.child(pane::empty(
-                "folder",
-                tt("files.localSessionRequired"),
-                "",
-                theme,
-            ));
+            return frame.child(pane::empty("folder", tt("files.localSessionRequired"), ""));
         };
-        let controls = pane::toolbar(theme)
+        let controls = pane::toolbar()
             .child(
-                icon_button("tree", "list", tt("files.tree.toggle"), theme)
+                icon_button("tree", "list", tt("files.tree.toggle"))
                     .selected(self.show_tree)
                     .disabled(self.selected.is_none())
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -171,7 +167,7 @@ impl Render for Files {
             )
             .child(div().flex_1().min_w_0().child(self.search.field.clone()))
             .child(
-                icon_button("ignored", "filter", tt("files.tree.showIgnored"), theme)
+                icon_button("ignored", "filter", tt("files.tree.showIgnored"))
                     .selected(self.ignored)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.ignored = !this.ignored;
@@ -182,7 +178,7 @@ impl Render for Files {
                     })),
             )
             .child(
-                icon_button("refresh", "refresh", tt("common.action.refresh"), theme)
+                icon_button("refresh", "refresh", tt("common.action.refresh"))
                     .disabled(self.roots.loading())
                     .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
             );
@@ -194,32 +190,29 @@ impl Render for Files {
                 } else {
                     error.to_owned()
                 },
-                theme,
                 cx.listener(|this, _, _, cx| this.refresh(cx)),
             ));
         }
         let Some(roots) = self.roots.data() else {
-            return frame.child(pane::loading(theme));
+            return frame.child(pane::loading());
         };
         if roots.roots.is_empty() {
-            return frame.child(pane::empty("folder", tt("files.tree.empty"), "", theme));
+            return frame.child(pane::empty("folder", tt("files.tree.empty"), ""));
         }
         frame
             .when(self.nav.invalid, |view| {
-                view.child(
-                    pane::section(tt("files.error.unavailable"), theme).text_color(theme.bad),
-                )
+                view.child(pane::section(tt("files.error.unavailable")).text_color(theme.bad))
             })
             .when(self.show_tree, |frame| {
                 let tree = if self.search.field.read(cx).value().trim().is_empty() {
-                    self.tree(roots, private, theme, cx)
+                    self.tree(roots, private, cx)
                 } else {
-                    self.results(theme, cx)
+                    self.results(cx)
                 };
                 frame.child(tree.when(self.selected.is_some(), |tree| tree.max_h(px(240.))))
             })
             .when_some(self.selected.as_deref(), |frame, path| {
-                frame.child(self.viewer(path, private, theme, window, cx))
+                frame.child(self.viewer(path, private, window, cx))
             })
     }
 }

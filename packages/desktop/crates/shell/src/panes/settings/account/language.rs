@@ -2,7 +2,7 @@ use super::Account;
 use crate::preferences::LocaleWriter;
 use gpui::{Context, Div, prelude::*, px};
 use harness_locales::{SUPPORTED, locale, native_name, set_locale, tt};
-use harness_ui::{Theme, column, menu_item, pane};
+use harness_ui::{column, menu_item, pane};
 
 impl Account {
     fn choose_locale(&mut self, tag: &'static str, cx: &mut Context<Self>) {
@@ -31,7 +31,7 @@ impl Account {
         );
     }
 
-    pub(super) fn language(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    pub(super) fn language(&self, cx: &mut Context<Self>) -> Div {
         let choices = SUPPORTED.iter().map(|&tag| {
             menu_item(native_name(tag))
                 .selected(locale() == tag)
@@ -41,16 +41,15 @@ impl Account {
             .gap(px(8.))
             .child(pane::setting(
                 tt("settings.language.label"),
-                pane::select_menu("settings-language", native_name(locale()), theme)
+                pane::select_menu("settings-language", native_name(locale()))
                     .disabled(self.language_save.loading())
                     .items(choices),
-                theme,
             ))
             .when(self.language_save.loading(), |body| {
-                body.child(pane::loading(theme))
+                body.child(pane::loading())
             })
             .when_some(self.language_save.error(), |body, error| {
-                body.child(pane::error(error.to_owned(), theme))
+                body.child(pane::error(error.to_owned()))
             })
     }
 }

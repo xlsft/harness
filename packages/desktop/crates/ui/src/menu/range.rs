@@ -46,7 +46,9 @@ pub(super) fn key(items: &Items, key: &str, window: &mut Window, cx: &mut App) -
     true
 }
 
-fn maximum_fill(bounds: Bounds<Pixels>, window: &mut Window, theme: Theme) {
+fn maximum_fill(bounds: Bounds<Pixels>, window: &mut Window) {
+    let theme = Theme::current();
+
     static START: LazyLock<Instant> = LazyLock::new(Instant::now);
     const PARTICLES: usize = 26;
 
@@ -84,8 +86,9 @@ pub(super) fn panel(
     items: &Rc<Items>,
     state: &Entity<State>,
     current: &State,
-    theme: Theme,
 ) -> AnyElement {
+    let theme = Theme::current();
+
     let last = items.len().saturating_sub(1);
     let index = current
         .dragging
@@ -195,7 +198,7 @@ pub(super) fn panel(
                         size(center(index) - rect.left(), px(20.)),
                     );
                     if maximum {
-                        maximum_fill(filled, window, theme);
+                        maximum_fill(filled, window);
                     } else {
                         window.paint_quad(fill(filled, theme.accent));
                         for i in 0..=last {
@@ -263,7 +266,6 @@ mod tests {
                 menu(
                     "range",
                     div().debug_selector(|| "levels".into()).child("Levels"),
-                    Theme::dark(),
                 )
                 .range("Levels")
                 .items(levels),

@@ -69,7 +69,9 @@ impl Chart {
         }
     }
 
-    pub(super) fn color(&self, index: usize, theme: Theme) -> Rgba {
+    pub(super) fn color(&self, index: usize) -> Rgba {
+        let theme = Theme::current();
+
         self.order
             .get(index)
             .map_or(theme.dimmed, |slot| rgb(COLORS[*slot]))
@@ -105,7 +107,9 @@ impl Chart {
         values
     }
 
-    pub(super) fn render(&self, report: &UsageReport, theme: Theme, cx: &Context<Usage>) -> Div {
+    pub(super) fn render(&self, report: &UsageReport, cx: &Context<Usage>) -> Div {
+        let theme = Theme::current();
+
         let hours = report.bucket() == UsageBucket::Hour;
         let buckets = &report.buckets;
         let max = axis_top(
@@ -120,9 +124,9 @@ impl Chart {
                 .get(index)
                 .filter(|_| index < LIMIT)
                 .map_or(tt("settings.usage.other"), |m| m.display_name.as_str());
-            label(self.color(index, theme), title)
+            label(self.color(index), title)
         };
-        let mut chart = tile(theme)
+        let mut chart = tile()
             .relative()
             .p(px(16.))
             .text_size(px(11.5))
@@ -168,7 +172,7 @@ impl Chart {
                             div()
                                 .min_h(px(1.))
                                 .h(relative((value / max) as f32))
-                                .bg(self.color(index, theme))
+                                .bg(self.color(index))
                                 .border_b_1()
                                 .border_color(theme.surface)
                         }),
@@ -269,10 +273,10 @@ mod tests {
             ..Default::default()
         };
         chart.update(&report);
-        let first = chart.color(0, Theme::dark());
+        let first = chart.color(0);
         report.models.swap(0, 4);
         chart.update(&report);
-        assert_eq!(chart.color(4, Theme::dark()), first);
+        assert_eq!(chart.color(4), first);
         let bucket = UsageBucketPoint {
             models: report
                 .models

@@ -35,7 +35,9 @@ impl Speech {
         cx.notify();
     }
 
-    fn directory(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    fn directory(&self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let mut list = column().flex_none().gap(px(6.));
         let mut add = false;
         let mut count = 0;
@@ -64,10 +66,10 @@ impl Speech {
             };
             let active = self.active().is_some_and(|active| active.id == p.id);
             list = list.child(
-                list_action(list_row(("provider", index), theme), theme)
+                list_action(list_row(("provider", index)))
                     .h(px(46.))
                     .child(icon(glyph, 14., theme.muted))
-                    .child(pane::caption(p.display_name.clone(), scope, theme))
+                    .child(pane::caption(p.display_name.clone(), scope))
                     .when(active, |row| {
                         row.child(
                             div()
@@ -88,38 +90,34 @@ impl Speech {
                     .child(tt("speech.providers.empty")),
             );
         }
-        let mut title = pane::section(
-            if self.adding {
-                tt("speech.providers.add")
-            } else {
-                tt("workspace.pane.providers")
-            },
-            theme,
-        )
+        let mut title = pane::section(if self.adding {
+            tt("speech.providers.add")
+        } else {
+            tt("workspace.pane.providers")
+        })
         .justify_between();
         if !self.adding && add {
-            title = title.child(
-                button("add-provider", tt("speech.providers.add"), theme).on_click(cx.listener(
-                    |this, _, _, cx| {
-                        this.adding = true;
-                        cx.notify();
-                    },
-                )),
-            );
+            title = title.child(button("add-provider", tt("speech.providers.add")).on_click(
+                cx.listener(|this, _, _, cx| {
+                    this.adding = true;
+                    cx.notify();
+                }),
+            ));
         }
         column().flex_none().child(title).child(list)
     }
 
-    fn details(&self, p: &SpeechProvider, theme: Theme, cx: &Context<Self>) -> Div {
+    fn details(&self, p: &SpeechProvider, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let mut body = column()
             .flex_none()
             .gap(px(8.))
-            .child(pane::section(p.display_name.clone(), theme))
+            .child(pane::section(p.display_name.clone()))
             .child(div().child(p.description.clone()));
         if let Some(form) = &self.form {
             return body.child(form.controls(
                 self.change.loading() || self.providers.loading() || self.models.loading(),
-                theme,
                 cx,
             ));
         }
@@ -134,7 +132,7 @@ impl Speech {
             let url = p.docs_url.clone();
             body = body.child(
                 row().child(
-                    button("speech-docs", tt("speech.providers.docs"), theme)
+                    button("speech-docs", tt("speech.providers.docs"))
                         .on_click(move |_, _, cx| cx.open_url(&url)),
                 ),
             );
@@ -154,7 +152,7 @@ impl Speech {
             };
             body = body.child(
                 row().child(
-                    button("provider-key", label, theme)
+                    button("provider-key", label)
                         .on_click(cx.listener(|this, _, window, cx| this.edit_key(window, cx))),
                 ),
             );
@@ -175,12 +173,11 @@ impl Speech {
             let label = tt("speech.providers.useLocally");
             body = body.child(pane::setting(
                 label,
-                pane::switch("use-local", label, enabled, theme)
+                pane::switch("use-local", label, enabled)
                     .disabled(self.settings.loading())
                     .on_click(
                         cx.listener(move |this, _, _, cx| this.select(Field::Device, &id, cx)),
                     ),
-                theme,
             ));
         }
         for (index, model) in self.models(&p.id).enumerate() {
@@ -198,13 +195,13 @@ impl Speech {
             }
             let mut line = row()
                 .gap(px(6.))
-                .child(pane::caption(name, parts.join(" · "), theme));
+                .child(pane::caption(name, parts.join(" · ")));
             let progress = self.downloads.get(&id);
             if let Some(item) = progress.filter(|item| item.operation.loading()) {
-                line = line.child(harness_ui::download_progress(item.percent, theme));
+                line = line.child(harness_ui::download_progress(item.percent));
             } else if model.installed {
                 line = line.child(
-                    button(("delete", index), tt("common.action.delete"), theme)
+                    button(("delete", index), tt("common.action.delete"))
                         .disabled(model.downloading)
                         .on_click(
                             cx.listener(move |this, _, window, cx| this.delete(&id, window, cx)),
@@ -218,7 +215,7 @@ impl Speech {
                 );
             } else {
                 line = line.child(
-                    button(("download", index), tt("common.action.download"), theme)
+                    button(("download", index), tt("common.action.download"))
                         .on_click(cx.listener(move |this, _, _, cx| this.download(&id, cx))),
                 );
             }
@@ -232,12 +229,13 @@ impl Speech {
 }
 
 impl Render for Speech {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let mut toolbar = pane::toolbar(theme);
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        let mut toolbar = pane::toolbar();
         if self.adding || self.selected.is_some() {
             toolbar = toolbar.child(
-                button("back", tt("common.action.back"), theme)
+                button("back", tt("common.action.back"))
                     .disabled(self.change.loading())
                     .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
             );
@@ -247,26 +245,22 @@ impl Render for Speech {
                 (Kind::Tts, tt("speech.readAloud.title")),
             ] {
                 toolbar = toolbar.child(
-                    pane::tab(
-                        ("speech-tab", kind as usize),
-                        label,
-                        self.kind == kind,
-                        theme,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.kind = kind;
-                        this.discover(cx);
-                        cx.notify();
-                    })),
+                    pane::tab(("speech-tab", kind as usize), label, self.kind == kind).on_click(
+                        cx.listener(move |this, _, _, cx| {
+                            this.kind = kind;
+                            this.discover(cx);
+                            cx.notify();
+                        }),
+                    ),
                 );
             }
             toolbar = toolbar.child(
-                icon_button("reload", "refresh", tt("common.action.refresh"), theme)
+                icon_button("reload", "refresh", tt("common.action.refresh"))
                     .disabled(self.settings.loading())
                     .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
             );
         }
-        let mut body = pane::body("speech", theme).text_size(px(12.));
+        let mut body = pane::body("speech").text_size(px(12.));
         if let Some(message) = self
             .settings
             .error()
@@ -275,7 +269,6 @@ impl Render for Speech {
         {
             body = body.child(pane::retry(
                 message.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
         }
@@ -291,9 +284,9 @@ impl Render for Speech {
             )));
         }
         if let Some(provider) = self.current() {
-            body = body.child(self.details(provider, theme, cx));
+            body = body.child(self.details(provider, cx));
         } else if self.providers.loading() && self.providers.data().is_none() {
-            body = body.child(pane::loading(theme));
+            body = body.child(pane::loading());
         } else {
             let description = if self.kind == Kind::Stt {
                 tt("speech.dictation.description")
@@ -302,13 +295,13 @@ impl Render for Speech {
             };
             body = body
                 .child(div().text_color(theme.muted).child(description))
-                .child(self.directory(theme, cx));
+                .child(self.directory(cx));
             if !self.adding
                 && let Some(settings) = self.settings.data()
             {
-                body = body.child(self.defaults(settings, theme, cx));
+                body = body.child(self.defaults(settings, cx));
             }
         }
-        pane::frame(theme).child(toolbar).child(body)
+        pane::frame().child(toolbar).child(body)
     }
 }

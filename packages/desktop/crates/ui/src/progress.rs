@@ -7,7 +7,9 @@ pub fn download_percent(completed: i64, total: i64) -> Option<u8> {
 }
 
 /// Draw a download track with a numeric value for compact and expanded panes.
-pub fn download_progress(percent: u8, theme: Theme) -> Div {
+pub fn download_progress(percent: u8) -> Div {
+    let theme = Theme::current();
+
     let percent = percent.min(100);
     row()
         .min_w(px(64.))

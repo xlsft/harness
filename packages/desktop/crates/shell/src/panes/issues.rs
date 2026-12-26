@@ -187,12 +187,14 @@ impl Issues {
         });
     }
 
-    fn toolbar(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    fn toolbar(&self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let project = self
             .current_project()
             .map(project_name)
             .unwrap_or_else(|| tt("common.scope.project").into());
-        let projects = pane::select_menu("issue-project", project, theme)
+        let projects = pane::select_menu("issue-project", project)
             .disabled(self.project_rows().is_empty())
             .items(self.project_rows().iter().map(|project| {
                 let id = project.id.clone();
@@ -202,7 +204,7 @@ impl Issues {
                         cx.listener(move |this, _, _, cx| this.select_project(id.clone(), cx)),
                     )
             }));
-        pane::toolbar(theme)
+        pane::toolbar()
             .children(
                 [
                     (false, tt("issues.board.title")),
@@ -213,7 +215,6 @@ impl Issues {
                         ("issue-mode", usize::from(list)),
                         title,
                         self.filters.active == list,
-                        theme,
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.filters.active = list;
@@ -227,14 +228,9 @@ impl Issues {
                 bar.child(spinner("issues-loading", 14., theme.muted))
             })
             .child(
-                icon_button(
-                    "issues-refresh",
-                    "refresh",
-                    tt("common.action.refresh"),
-                    theme,
-                )
-                .disabled(self.loading())
-                .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
+                icon_button("issues-refresh", "refresh", tt("common.action.refresh"))
+                    .disabled(self.loading())
+                    .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
             )
     }
 
@@ -258,28 +254,27 @@ fn project_name(project: &Project) -> String {
 }
 
 impl Render for Issues {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.save.loading() {
-            return pane::frame(theme).child(pane::loading(theme));
+            return pane::frame().child(pane::loading());
         }
         if let Some(error) = self.save.error() {
-            return pane::frame(theme).child(pane::error(error.to_owned(), theme).child(
-                harness_ui::button("return", tt("common.action.back"), theme).on_click(
-                    cx.listener(|this, _, _, cx| {
+            return pane::frame().child(pane::error(error.to_owned()).child(
+                harness_ui::button("return", tt("common.action.back")).on_click(cx.listener(
+                    |this, _, _, cx| {
                         this.save.clear();
                         this.refresh(cx);
-                    }),
-                ),
+                    },
+                )),
             ));
         }
         if let Some(editor) = &self.editor {
-            return editor.render(&self.connections, theme, cx);
+            return editor.render(&self.connections, cx);
         }
         if !self.route.card.is_empty() {
-            return self.render_detail(theme, cx);
+            return self.render_detail(cx);
         }
-        let frame = pane::frame(theme).child(self.toolbar(theme, cx));
+        let frame = pane::frame().child(self.toolbar(cx));
         let error = self
             .projects
             .error()
@@ -292,19 +287,18 @@ impl Render for Issues {
         if let Some(error) = error {
             return frame.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.refresh(cx)),
             ));
         }
         if self.projects.data().is_none() {
-            return frame.child(pane::loading(theme));
+            return frame.child(pane::loading());
         }
         if self.project_rows().is_empty() {
-            return frame.child(pane::empty("tasks", tt("issues.project.empty"), "", theme));
+            return frame.child(pane::empty("tasks", tt("issues.project.empty"), ""));
         }
         if self.filters.active {
-            return frame.child(self.render_list(theme, cx));
+            return frame.child(self.render_list(cx));
         }
-        frame.child(self.render_board(theme, cx))
+        frame.child(self.render_board(cx))
     }
 }

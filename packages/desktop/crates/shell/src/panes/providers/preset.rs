@@ -144,18 +144,16 @@ impl Providers {
         data: &llm::ListProvidersResponse,
         query: &str,
         empty: bool,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         if let Some(error) = self.presets.error() {
             return body.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load_protocols(cx)),
             ));
         }
         let Some(catalog) = self.presets.data() else {
-            return body.child(pane::loading(theme));
+            return body.child(pane::loading());
         };
         let mut initial = true;
         for preset in catalog.presets.iter().filter(|p| {
@@ -166,7 +164,7 @@ impl Providers {
                     .any(|scope| offered(p, data, *scope))
         }) {
             if initial {
-                body = body.child(pane::section(tt("speech.providers.add"), theme));
+                body = body.child(pane::section(tt("speech.providers.add")));
                 initial = false;
             }
             let id = preset.id.clone();
@@ -177,7 +175,6 @@ impl Providers {
                     div().text_size(px(11.)).child(preset.icon.clone()),
                     &preset.description,
                     "",
-                    theme,
                 )
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.open_preset(&id, window, cx)),
@@ -185,12 +182,7 @@ impl Providers {
             );
         }
         body.when(empty && initial, |body| {
-            body.child(pane::empty(
-                "search",
-                tt("providers.search.noMatches"),
-                "",
-                theme,
-            ))
+            body.child(pane::empty("search", tt("providers.search.noMatches"), ""))
         })
     }
 
@@ -252,7 +244,6 @@ impl Providers {
         &self,
         mut body: Stateful<Div>,
         form: &PresetForm,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> (Stateful<Div>, &'static str, bool) {
         let label = tt("speech.providers.add");
@@ -270,11 +261,10 @@ impl Providers {
                 "box",
                 &preset.display_name,
                 &preset.description,
-                theme,
             ))
             .child(pane::setting(
                 tt("providers.scope.global"),
-                pane::switch("share", tt("providers.scope.global"), global, theme)
+                pane::switch("share", tt("providers.scope.global"), global)
                     .disabled(!offered(preset, data, other))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         let Some(Form::Preset(form)) = &mut this.form else {
@@ -296,7 +286,6 @@ impl Providers {
                         }
                         cx.notify();
                     })),
-                theme,
             ));
         let mode = form.value("credential_mode", cx).to_owned();
         for field in preset
@@ -305,7 +294,7 @@ impl Providers {
             .filter(|field| applies(&field.modes, &mode))
         {
             if let Some(input) = form.fields.get(&field.name) {
-                body = body.child(pane::field(field.label.clone(), input.clone(), theme));
+                body = body.child(pane::field(field.label.clone(), input.clone()));
             }
         }
         for (index, spec) in preset
@@ -318,7 +307,7 @@ impl Providers {
                 continue;
             };
             if spec.kind != "select" {
-                body = body.child(pane::field(spec.label.clone(), input.clone(), theme));
+                body = body.child(pane::field(spec.label.clone(), input.clone()));
                 continue;
             }
             let current = form.value(&spec.name, cx).to_owned();
@@ -331,8 +320,8 @@ impl Providers {
                 .find(|choice| choice.value == current)
                 .map(|choice| choice.label.clone())
                 .unwrap_or_default();
-            let menu = pane::select_menu(("preset-option", index), title, theme).items(
-                choices.map(|choice| {
+            let menu =
+                pane::select_menu(("preset-option", index), title).items(choices.map(|choice| {
                     let input = input.clone();
                     let value = choice.value.clone();
                     harness_ui::menu_item(choice.label.clone())
@@ -340,11 +329,10 @@ impl Providers {
                         .on_click(move |_, window, cx| {
                             input.update(cx, |input, cx| input.set_value(value.clone(), window, cx))
                         })
-                }),
-            );
-            body = body.child(pane::setting(spec.label.clone(), menu, theme));
+                }));
+            body = body.child(pane::setting(spec.label.clone(), menu));
         }
-        body = body.children(Self::get_key(&preset.key_url, theme));
+        body = body.children(Self::get_key(&preset.key_url));
         (body, label, form.accepts(preset, cx))
     }
 }

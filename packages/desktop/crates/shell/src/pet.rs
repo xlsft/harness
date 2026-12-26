@@ -82,7 +82,9 @@ struct Playback {
 }
 
 /// Paint the 51-point resting sprite, allowing the typing frames to extend to its left.
-pub(super) fn pet(theme: Theme) -> Div {
+pub(super) fn pet() -> Div {
+    let theme = Theme::current();
+
     div().size(px(SIDE)).flex_none().child(
         canvas(
             |_, window, cx| {

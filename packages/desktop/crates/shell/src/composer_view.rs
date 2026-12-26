@@ -9,10 +9,11 @@ impl Shell {
     pub(super) fn composer(
         &self,
         session: Option<&Session>,
-        theme: Theme,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
+        let theme = Theme::current();
+
         let mut view = column().w_full().flex_none().pb(px(11.)).gap(px(7.));
         if let Some(active) = session {
             if !active.writable() {
@@ -26,31 +27,31 @@ impl Shell {
                     });
             }
             view = view
-                .children(self.attempt_banner(active, theme, cx))
-                .children(self.goal_banner(active, theme, cx))
-                .children(self.link_notice(theme, cx))
-                .children(self.render_decision(active, theme, cx));
+                .children(self.attempt_banner(active, cx))
+                .children(self.goal_banner(active, cx))
+                .children(self.link_notice(cx))
+                .children(self.render_decision(active, cx));
             if !active.queued().is_empty() {
-                view = view.child(self.queued_messages(active, theme, cx));
+                view = view.child(self.queued_messages(active, cx));
             }
         }
         view.capture_action(cx.listener(Self::mode_action))
             .capture_key_down(cx.listener(Self::mode_key))
-            .children(self.mode_options(theme, cx))
-            .children(self.stop_feedback(theme))
+            .children(self.mode_options(cx))
+            .children(self.stop_feedback())
             .capture_action(cx.listener(Self::slash_action))
             .capture_key_down(cx.listener(Self::slash_key))
-            .children(self.slash_menu(theme, cx))
+            .children(self.slash_menu(cx))
             .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
                 this.attach_files(Some(paths.paths().to_vec()), cx)
             }))
-            .children(self.worktree_controls(theme, cx))
-            .children(self.attachment_list(theme, cx))
-            .child(self.message_box(session, theme, window, cx))
-            .child(self.composer_footer(session, theme, cx))
+            .children(self.worktree_controls(cx))
+            .children(self.attachment_list(cx))
+            .child(self.message_box(session, window, cx))
+            .child(self.composer_footer(session, cx))
     }
 
-    fn attachment_list(&self, theme: Theme, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+    fn attachment_list(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let attachments = &self.drafts.attachments;
         if attachments.is_empty() && !attachments.loading() {
             return None;
@@ -69,7 +70,6 @@ impl Shell {
                                 ("remove-attachment", index),
                                 "close",
                                 tt("composer.attachments.remove"),
-                                theme,
                             )
                             .disabled(!self.can_attach())
                             .on_click(
@@ -85,12 +85,9 @@ impl Shell {
         )
     }
 
-    fn queued_messages(
-        &self,
-        session: &Session,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    fn queued_messages(&self, session: &Session, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         column()
             .id("queued")
             .overflow_y_scroll()
@@ -117,7 +114,7 @@ impl Shell {
                     )
                     .child(div().flex_1().truncate().child(text))
                     .child(
-                        button(("withdraw", i), tt("composer.queue.withdraw"), theme)
+                        button(("withdraw", i), tt("composer.queue.withdraw"))
                             .disabled(self.busy())
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.resolve(Command::Withdraw(request.clone()), cx)
@@ -129,10 +126,11 @@ impl Shell {
     fn message_box(
         &self,
         session: Option<&Session>,
-        theme: Theme,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Div {
+        let theme = Theme::current();
+
         let editor = self.editor.read(cx);
         let focused = editor.focus_handle(cx).is_focused(window);
         let running = session.filter(|active| active.turn_running());
@@ -161,7 +159,7 @@ impl Shell {
             .py(px(7.))
             .bg(theme.surface)
             .border_1()
-            .border_color(if let Some(color) = self.drafts.mode.color(theme) {
+            .border_color(if let Some(color) = self.drafts.mode.color() {
                 color
             } else if focused {
                 theme.divider
@@ -170,24 +168,24 @@ impl Shell {
             })
             .rounded(px(10.));
         if self.dictation.active() {
-            return self.dictation_view(field, theme, cx);
+            return self.dictation_view(field, cx);
         }
         field = field
-            .children(self.mode_badge(theme, cx))
+            .children(self.mode_badge(cx))
             .when(self.drafts.mode.normal(), |field| {
                 field.child(
-                    icon_button("add", "plus", tt("composer.attachments.add"), theme)
+                    icon_button("add", "plus", tt("composer.attachments.add"))
                         .disabled(!self.can_attach())
                         .on_click(cx.listener(|this, _, _, cx| this.attach_files(None, cx))),
                 )
             })
             .child(div().flex_1().min_w_0().child(self.editor.clone()));
         if self.drafts.mode.normal() && running.is_none() && !editor.value().contains('\n') {
-            field = field.child(self.dictation_button(theme, cx));
+            field = field.child(self.dictation_button(cx));
         }
         if running.is_none() || !empty {
             field = field.child(
-                icon_button("send", if sending { "loading" } else { "up" }, label, theme)
+                icon_button("send", if sending { "loading" } else { "up" }, label)
                     .primary()
                     .disabled(!enabled)
                     .on_click(cx.listener(|this, _, _, cx| this.send(cx))),
@@ -196,35 +194,32 @@ impl Shell {
         if let Some(active) = running {
             let id = active.id().to_owned();
             field = field.child(
-                icon_button("interrupt", "stop", tt("session.turn.interrupt"), theme)
+                icon_button("interrupt", "stop", tt("session.turn.interrupt"))
                     .disabled(self.busy())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.resolve(Command::Interrupt(id.clone()), cx)
                     })),
             );
         }
-        self.dictation_feedback(field, theme)
+        self.dictation_feedback(field)
     }
 
-    fn composer_footer(
-        &self,
-        session: Option<&Session>,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    fn composer_footer(&self, session: Option<&Session>, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let mut left = row().flex_1().min_w_0().overflow_hidden().gap(px(10.));
         if let Some(active) = session {
             if !active.turn_running() {
-                left = left.child(key_hint(keycap("↵", theme), tt("composer.shortcut.send")));
+                left = left.child(key_hint(keycap("↵"), tt("composer.shortcut.send")));
             }
             left = left.child(key_hint(
-                primary_shortcut("↵", theme),
+                primary_shortcut("↵"),
                 tt("composer.shortcut.enqueue"),
             ));
         } else {
             left = left
-                .child(self.environment_picker(Picker::Compact, theme, cx))
-                .child(self.folder_picker(Picker::Compact, theme, cx));
+                .child(self.environment_picker(Picker::Compact, cx))
+                .child(self.folder_picker(Picker::Compact, cx));
         }
         let footer = row()
             .w_full()
@@ -235,7 +230,7 @@ impl Shell {
             .text_color(theme.muted)
             .whitespace_nowrap()
             .child(left);
-        footer.child(self.session_controls(session.and_then(Session::info), theme, cx))
+        footer.child(self.session_controls(session.and_then(Session::info), cx))
     }
 }
 

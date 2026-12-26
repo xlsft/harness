@@ -178,22 +178,24 @@ impl Files {
         self.jump(hit.path.clone(), hit.directory, None, cx);
     }
 
-    pub(super) fn results(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn results(&self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let hits = self.hits(cx);
         if hits.is_empty() {
             if self.search.suggestions.loading() {
-                return pane::loading(theme);
+                return pane::loading();
             }
-            return pane::empty("search", tt("common.search.noResults"), "", theme);
+            return pane::empty("search", tt("common.search.noResults"), "");
         }
         div().flex_1().min_h_0().child(
-            pane::body("file-search", theme)
+            pane::body("file-search")
                 .gap(px(0.))
                 .when(self.search.suggestions.loading(), |body| {
                     body.child(spinner("file-matches", 12., theme.muted))
                 })
                 .children(hits.into_iter().enumerate().map(|(index, hit)| {
-                    list_action(pane::item(("file-match", index), theme), theme)
+                    list_action(pane::item(("file-match", index)))
                         .child(icon(
                             if hit.directory { "folder" } else { "file" },
                             14.,

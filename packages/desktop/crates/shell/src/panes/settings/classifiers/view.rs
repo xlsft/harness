@@ -98,7 +98,6 @@ impl Classifiers {
         label: String,
         selected: Change,
         options: Vec<(Change, String)>,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
         let display = options
@@ -128,14 +127,15 @@ impl Classifiers {
             .collect::<Vec<_>>();
         pane::field(
             label,
-            pane::select_menu(("classifier", id), display, theme)
+            pane::select_menu(("classifier", id), display)
                 .disabled(self.write.loading() || self.confirmation.is_some())
                 .items(items),
-            theme,
         )
     }
 
-    fn choices(&self, data: &Catalog, theme: Theme, cx: &Context<Self>) -> Div {
+    fn choices(&self, data: &Catalog, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let personal = data.personal.mine.clone().unwrap_or_default();
         let current = Change::Personal(
             personal.choice(),
@@ -153,7 +153,6 @@ impl Classifiers {
                 tt("settings.classifiers.personal").into(),
                 current,
                 data.providers(false),
-                theme,
                 cx,
             ))
             .child(self.picker(
@@ -161,7 +160,6 @@ impl Classifiers {
                 tt("settings.classifiers.personalModel").into(),
                 Change::PersonalModel(personal.llm_model),
                 data.fallbacks(false),
-                theme,
                 cx,
             ))
             .child(div().text_color(theme.muted).child(format_tt(
@@ -178,7 +176,7 @@ impl Classifiers {
                 String::new()
             };
             form = form
-                .child(pane::section(tt("settings.classifiers.server"), theme))
+                .child(pane::section(tt("settings.classifiers.server")))
                 .child(
                     div()
                         .text_color(theme.muted)
@@ -189,7 +187,6 @@ impl Classifiers {
                     tt("settings.classifiers.title").into(),
                     Change::Server(selected),
                     data.providers(true),
-                    theme,
                     cx,
                 ))
                 .child(self.picker(
@@ -197,7 +194,6 @@ impl Classifiers {
                     tt("settings.classifiers.serverModel").into(),
                     Change::ServerModel(server.llm_model.clone()),
                     data.fallbacks(true),
-                    theme,
                     cx,
                 ));
         }
@@ -224,7 +220,6 @@ impl Classifiers {
                 ),
                 choice(&provider.models[0]),
                 options,
-                theme,
                 cx,
             ));
         }
@@ -233,15 +228,16 @@ impl Classifiers {
 }
 
 impl Render for Classifiers {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let mut body = pane::body("classifiers", theme)
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        let mut body = pane::body("classifiers")
             .text_size(px(12.))
             .child(
-                pane::section(tt("settings.classifiers.title"), theme)
+                pane::section(tt("settings.classifiers.title"))
                     .justify_between()
                     .child(
-                        icon_button("refresh", "refresh", tt("common.action.refresh"), theme)
+                        icon_button("refresh", "refresh", tt("common.action.refresh"))
                             .disabled(self.write.loading())
                             .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
                     ),
@@ -263,15 +259,15 @@ impl Render for Classifiers {
                     row()
                         .gap(px(6.))
                         .child(
-                            button("cancel", tt("common.action.cancel"), theme).on_click(
-                                cx.listener(|this, _, _, cx| {
+                            button("cancel", tt("common.action.cancel")).on_click(cx.listener(
+                                |this, _, _, cx| {
                                     this.confirmation = None;
                                     cx.notify();
-                                }),
-                            ),
+                                },
+                            )),
                         )
                         .child(
-                            button("confirm", tt("common.action.confirm"), theme)
+                            button("confirm", tt("common.action.confirm"))
                                 .on_click(cx.listener(|this, _, _, cx| this.confirm(cx))),
                         ),
                 );
@@ -279,7 +275,6 @@ impl Render for Classifiers {
         if let Some(message) = self.catalog.error() {
             return body.child(pane::retry(
                 message.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
         }
@@ -287,8 +282,8 @@ impl Render for Classifiers {
             body = body.child(div().text_color(theme.bad).child(message.to_owned()));
         }
         match self.catalog.data() {
-            Some(data) => body.child(self.choices(data, theme, cx)),
-            None => body.child(pane::loading(theme)),
+            Some(data) => body.child(self.choices(data, cx)),
+            None => body.child(pane::loading()),
         }
     }
 }

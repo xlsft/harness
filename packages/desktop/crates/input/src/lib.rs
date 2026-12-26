@@ -287,14 +287,14 @@ impl TextInput {
         }
     }
 
-    fn styled_text(&self, theme: Theme) -> StyledText {
+    fn styled_text(&self) -> StyledText {
         if self.value().is_empty() {
             return StyledText::new(self.placeholder.resolve());
         }
-        StyledText::new(self.display_text()).with_highlights(self.highlights(theme))
+        StyledText::new(self.display_text()).with_highlights(self.highlights())
     }
 
-    fn highlights(&self, theme: Theme) -> impl Iterator<Item = (Range<usize>, HighlightStyle)> {
+    fn highlights(&self) -> impl Iterator<Item = (Range<usize>, HighlightStyle)> {
         let display =
             |range: Range<usize>| self.display_index(range.start)..self.display_index(range.end);
         let marked = self.buffer.marked.clone().map(|range| {
@@ -309,7 +309,7 @@ impl TextInput {
                 },
             )
         });
-        let selection = (display(self.selection()), selection_style(theme));
+        let selection = (display(self.selection()), selection_style());
         gpui::combine_highlights(marked, [selection])
     }
 
@@ -328,8 +328,9 @@ impl TextInput {
 
 impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let text = self.styled_text(theme);
+        let theme = Theme::current();
+
+        let text = self.styled_text();
         let layout = text.layout().clone();
         self.layout = Some(layout.clone());
         let entity = cx.entity();
@@ -495,11 +496,13 @@ mod tests {
 
     #[gpui::test]
     fn composition_preserves_selection_contrast_and_marked_underline(cx: &mut TestAppContext) {
+        let theme = Theme::current();
+
         let (input, cx) = cx.add_window_view(|window, cx| TextInput::new("", window, cx));
         input.update_in(cx, |field, window, cx| {
             field.replace_and_mark_text_in_range(None, "你🌍好", Some(1..3), window, cx);
-            let theme = Theme::dark();
-            let spans = field.highlights(theme).collect::<Vec<_>>();
+            Theme::set_mode("dark");
+            let spans = field.highlights().collect::<Vec<_>>();
             assert_eq!(spans.len(), 3);
             assert!(spans.iter().all(|(_, style)| style.underline.is_some()));
             assert_eq!(&field.value()[spans[1].0.clone()], "🌍");

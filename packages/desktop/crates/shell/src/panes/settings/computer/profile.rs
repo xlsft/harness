@@ -70,12 +70,11 @@ impl Computer {
         &self,
         index: usize,
         current: ComputerAccessTier,
-        theme: Theme,
         cx: &Context<Self>,
         apply: impl Fn(&mut ComputerUseProfile, ComputerAccessTier) + Clone + 'static,
     ) -> Menu {
         use ComputerAccessTier::{Blocked, Click, Full, Read};
-        pane::select_menu(("tier", index), tier_label(current), theme)
+        pane::select_menu(("tier", index), tier_label(current))
             .disabled(self.status.loading())
             .items([Blocked, Read, Click, Full].into_iter().map(|tier| {
                 let apply = apply.clone();
@@ -91,13 +90,14 @@ impl Computer {
         &self,
         status: &ComputerUseStatus,
         profile: &ComputerUseProfile,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
+        let theme = Theme::current();
+
         let mut body = column()
             .flex_none()
             .gap(px(8.))
-            .child(pane::section(tt("settings.computer.category.title"), theme))
+            .child(pane::section(tt("settings.computer.category.title")))
             .child(tt("settings.computer.category.description"));
         let categories: [(_, _, fn(&mut ComputerUseProfile, ComputerAccessTier)); 3] = [
             (
@@ -117,23 +117,19 @@ impl Computer {
             ),
         ];
         for (index, (label, tier, set)) in categories.into_iter().enumerate() {
-            body = body.child(pane::setting(
-                label,
-                self.tiers(index, tier, theme, cx, set),
-                theme,
-            ));
+            body = body.child(pane::setting(label, self.tiers(index, tier, cx, set)));
         }
         body = body
-            .child(pane::section(tt("settings.computer.apps.title"), theme))
+            .child(pane::section(tt("settings.computer.apps.title")))
             .child(tt("settings.computer.apps.description"))
-            .child(self.overrides(profile, categories.len(), theme, cx))
-            .child(pane::section(tt("settings.computer.blocks.title"), theme))
+            .child(self.overrides(profile, categories.len(), cx))
+            .child(pane::section(tt("settings.computer.blocks.title")))
             .child(tt("settings.computer.blocks.description"));
         let busy = self.status.loading();
         for (index, entry) in status.block_entries.iter().enumerate() {
             let id = entry.id.clone();
             let lifted = profile.lifted_blocks.contains(&id);
-            let control = pane::switch(("block", index), entry.label.clone(), lifted, theme)
+            let control = pane::switch(("block", index), entry.label.clone(), lifted)
                 .disabled(busy)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.edit(cx, |profile| {
@@ -144,11 +140,11 @@ impl Computer {
                     })
                 }));
             body = body
-                .child(pane::setting(entry.label.clone(), control, theme))
+                .child(pane::setting(entry.label.clone(), control))
                 .child(div().text_color(theme.warn).child(entry.warning.clone()));
         }
         body = body
-            .child(pane::section(tt("settings.computer.rules.title"), theme))
+            .child(pane::section(tt("settings.computer.rules.title")))
             .child(tt("settings.computer.rules.description"));
         let rules: [(_, _, _, fn(&mut ComputerUseProfile, bool)); 4] = [
             (
@@ -177,25 +173,19 @@ impl Computer {
             ),
         ];
         for (index, (label, warning, checked, set)) in rules.into_iter().enumerate() {
-            let control = pane::switch(("rule", index), label, checked, theme)
+            let control = pane::switch(("rule", index), label, checked)
                 .disabled(busy)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.edit(cx, |profile| set(profile, !checked))
                 }));
             body = body
-                .child(pane::setting(label, control, theme))
+                .child(pane::setting(label, control))
                 .child(div().text_color(theme.warn).child(warning));
         }
         body
     }
 
-    fn overrides(
-        &self,
-        profile: &ComputerUseProfile,
-        start: usize,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Div {
+    fn overrides(&self, profile: &ComputerUseProfile, start: usize, cx: &Context<Self>) -> Div {
         let mut body = column().flex_none().gap(px(8.));
         let installed = self
             .apps
@@ -217,15 +207,11 @@ impl Computer {
             };
             let name = names.get(&id).copied().unwrap_or(fallback).clone();
             let label = name.clone();
-            let menu = self.tiers(
-                index + start,
-                app.tier(),
-                theme,
-                cx,
-                move |profile, tier| set_app(profile, &id, &name, Some(tier)),
-            );
+            let menu = self.tiers(index + start, app.tier(), cx, move |profile, tier| {
+                set_app(profile, &id, &name, Some(tier))
+            });
             let id = app.app_id.clone();
-            let remove = button(("remove-app", index), tt("common.action.remove"), theme)
+            let remove = button(("remove-app", index), tt("common.action.remove"))
                 .disabled(self.status.loading())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.edit(cx, |profile| set_app(profile, &id, "", None))
@@ -234,12 +220,11 @@ impl Computer {
                 .child(pane::setting(
                     label,
                     row().gap(px(8.)).child(menu).child(remove),
-                    theme,
                 ))
                 .child(app.app_id.clone());
         }
         let available = installed.iter().filter(|app| !taken.contains(&app.id));
-        let add = pane::select_menu("add-app", tt("settings.computer.apps.add"), theme)
+        let add = pane::select_menu("add-app", tt("settings.computer.apps.add"))
             .disabled(
                 self.status.loading() || self.apps.loading() || available.clone().next().is_none(),
             )

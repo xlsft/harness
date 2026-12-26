@@ -121,33 +121,31 @@ impl Computer {
 }
 
 impl Render for Computer {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let mut body = pane::body("computer-settings", theme)
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        let mut body = pane::body("computer-settings")
             .gap(px(8.))
             .text_size(px(12.))
             .text_color(theme.muted)
-            .child(self.chrome_options(theme, cx))
-            .child(pane::section(tt("settings.computer.title"), theme).mt(px(16.)))
+            .child(self.chrome_options(cx))
+            .child(pane::section(tt("settings.computer.title")).mt(px(16.)))
             .child(tt("settings.computer.description"));
         if let Some(error) = self.status.error().or(self.apps.error()) {
             body = body.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
         }
         let Some(status) = self.status.data() else {
-            return body.when(self.status.loading(), |body| {
-                body.child(pane::loading(theme))
-            });
+            return body.when(self.status.loading(), |body| body.child(pane::loading()));
         };
         let busy = self.status.loading();
         let enabled = status.enabled;
         let title = tt("settings.computer.enabled");
         body = body.child(pane::setting(
             title,
-            pane::switch("enabled", title, enabled, theme)
+            pane::switch("enabled", title, enabled)
                 .disabled(busy || !status.supported)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.request(
@@ -155,7 +153,6 @@ impl Render for Computer {
                         cx,
                     )
                 })),
-            theme,
         ));
         let current = status
             .profiles
@@ -167,7 +164,6 @@ impl Render for Computer {
                 || status.active_profile_id.clone(),
                 |profile| profile.name.clone(),
             ),
-            theme,
         )
         .disabled(busy)
         .items(status.profiles.iter().map(|profile| {
@@ -184,11 +180,7 @@ impl Render for Computer {
                     );
                 }))
         }));
-        body = body.child(pane::setting(
-            tt("settings.computer.profile.title"),
-            menu,
-            theme,
-        ));
+        body = body.child(pane::setting(tt("settings.computer.profile.title"), menu));
         let note = match status.active_profile_id.as_str() {
             "strict" => tt("settings.computer.profile.strict"),
             "standard" => tt("settings.computer.profile.standard"),
@@ -198,13 +190,13 @@ impl Render for Computer {
         };
         body.when(!note.is_empty(), |body| body.child(note))
             .when_some(self.custom(), |body, profile| {
-                body.child(self.custom_options(status, profile, theme, cx))
+                body.child(self.custom_options(status, profile, cx))
             })
             .when(!status.unavailable_reason.is_empty(), |body| {
                 body.child(status.unavailable_reason.clone())
             })
             .when(!status.permissions.is_empty(), |body| {
-                body.child(self.permissions(status, theme, cx))
+                body.child(self.permissions(status, cx))
             })
     }
 }

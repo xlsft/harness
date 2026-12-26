@@ -35,7 +35,9 @@ fn detail(check: &DoctorCheck) -> &str {
     }
 }
 
-fn check_card(check: &DoctorCheck, theme: Theme) -> Div {
+fn check_card(check: &DoctorCheck) -> Div {
+    let theme = Theme::current();
+
     let (label, color) = match check.status() {
         DoctorStatus::Pass => (tt("diagnostics.health.pass"), theme.ok),
         DoctorStatus::Warn => (tt("diagnostics.health.warn"), theme.warn),
@@ -57,14 +59,13 @@ fn check_card(check: &DoctorCheck, theme: Theme) -> Div {
                 | "server"
                 | "keychain"
         );
-    panel(theme)
+    panel()
         .px(px(16.))
         .py(px(4.))
         .gap(px(3.))
         .child(pane::setting(
             title(&check.id),
             div().text_size(px(12.)).text_color(color).child(label),
-            theme,
         ))
         .when(!description.is_empty(), |view| {
             view.child(div().text_color(theme.muted).child(description.to_owned()))
@@ -89,7 +90,9 @@ impl Diagnostics {
         });
     }
 
-    pub(super) fn health(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn health(&self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let report = self.doctor.data();
         let heading = if let Some(result) = report.filter(|r| !r.checks.is_empty()) {
             let count = result.checks.iter().filter(|item| problem(item)).count();
@@ -110,13 +113,13 @@ impl Diagnostics {
         let view = column()
             .flex_none()
             .gap(px(8.))
-            .child(pane::section(heading, theme))
+            .child(pane::section(heading))
             .child(tt("diagnostics.health.description"))
             .child(
                 row()
                     .gap(px(8.))
                     .child(
-                        button("doctor", action, theme)
+                        button("doctor", action)
                             .disabled(self.doctor.loading())
                             .on_click(cx.listener(|this, _, _, cx| this.run(true, cx))),
                     )
@@ -127,7 +130,6 @@ impl Diagnostics {
         if self.doctor.error().is_some() {
             return view.child(pane::retry(
                 tt("diagnostics.health.runFailed"),
-                theme,
                 cx.listener(|this, _, _, cx| this.run(this.with_mcp, cx)),
             ));
         }
@@ -135,7 +137,7 @@ impl Diagnostics {
         if result.checks.is_empty() {
             return view.child(tt("diagnostics.health.empty"));
         }
-        view.child(column().children(result.checks.iter().map(|check| check_card(check, theme))))
+        view.child(column().children(result.checks.iter().map(check_card)))
     }
 }
 

@@ -53,19 +53,21 @@ pub(super) struct Actions {
 }
 
 impl Actions {
-    pub(super) fn number(&self, view: Div, index: usize, line: &Line, theme: Theme) -> AnyElement {
+    pub(super) fn number(&self, view: Div, index: usize, line: &Line) -> AnyElement {
         let Some(open) = self.open.clone() else {
             return view.into_any_element();
         };
         let anchor = line.anchor();
-        list_action(view.id(("patch-open", index)), theme)
+        list_action(view.id(("patch-open", index)))
             .debug_selector(move || format!("patch-open-{index}"))
             .tooltip(tooltip(format_tt("diff.action.openLine", &[&anchor.line])))
             .on_click(move |_, window, cx| open(anchor.clone(), window, cx))
             .into_any_element()
     }
 
-    pub(super) fn decorate(&self, cell: Div, index: usize, line: &Line, theme: Theme) -> Div {
+    pub(super) fn decorate(&self, cell: Div, index: usize, line: &Line) -> Div {
+        let theme = Theme::current();
+
         if self.read_only {
             return cell;
         }
@@ -83,7 +85,6 @@ impl Actions {
                         ("comment", index),
                         "plus",
                         format_tt("diff.action.commentLine", &[&anchor.line]),
-                        theme,
                     )
                     .size(11.)
                     .hit_size(16.)
@@ -171,11 +172,12 @@ impl Diff {
         &self,
         id: impl Into<ElementId>,
         mode: DiffMode,
-        theme: Theme,
         cx: &App,
         line_count: usize,
         annotations: DiffAnnotations,
     ) -> Stateful<Div> {
+        let theme = Theme::current();
+
         let limit = self.line_count().min(line_count);
         let mut view = column().id(id).min_w_0().flex_none();
         if mode == DiffMode::Split && !self.creates_file() {
@@ -191,7 +193,7 @@ impl Diff {
                         .child(tt("diff.review.unifiedHint")),
                 );
             }
-            return view.child(self.body_prefix("split", mode, theme, cx, limit));
+            return view.child(self.body_prefix("split", mode, cx, limit));
         }
 
         let mut slots: BTreeMap<usize, Vec<AnyElement>> = BTreeMap::new();
@@ -228,7 +230,6 @@ impl Diff {
                 view = view.child(self.chunk(
                     ("patch-block", start),
                     mode,
-                    theme,
                     cx,
                     start..end,
                     Some(annotations.actions.clone()),
@@ -287,14 +288,8 @@ mod tests {
                     div().h(px(30.)).debug_selector(|| "thread".into()),
                 )
                 .draft(detached, div().h(px(60.)).debug_selector(|| "draft".into()));
-                self.diff.annotated_prefix(
-                    "test-patch",
-                    DiffMode::Unified,
-                    Theme::dark(),
-                    cx,
-                    3,
-                    slots,
-                )
+                self.diff
+                    .annotated_prefix("test-patch", DiffMode::Unified, cx, 3, slots)
             }
         }
 

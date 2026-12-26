@@ -6,12 +6,9 @@ use harness_wire::harness::agent::v1::{InboxItem, respond_to_permission_request:
 use super::{Inbox, actions::Write, text};
 
 impl Inbox {
-    pub(super) fn card(
-        &self,
-        item: &InboxItem,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> impl IntoElement + use<> {
+    pub(super) fn card(&self, item: &InboxItem, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let theme = Theme::current();
+
         let title = if item.title.is_empty() {
             &item.session_id
         } else {
@@ -55,9 +52,7 @@ impl Inbox {
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .child(title.clone()),
             )
-            .when(!reading, |heading| {
-                list_action(heading, theme).on_click(open())
-            });
+            .when(!reading, |heading| list_action(heading).on_click(open()));
 
         let name = text::device(item);
         let hint = if item.device_id.is_empty() {
@@ -94,7 +89,7 @@ impl Inbox {
             .py(px(12.))
             .bg(theme.surface)
             .child(heading)
-            .child(self.description(item, theme, cx))
+            .child(self.description(item, cx))
             .when(!item.agents.is_empty(), |card| {
                 card.child(
                     row().flex_wrap().gap(px(6.)).children(
@@ -114,14 +109,14 @@ impl Inbox {
             })
             .when(!replies.is_empty(), |card| {
                 card.child(
-                    row()
-                        .flex_wrap()
-                        .gap(px(6.))
-                        .children(replies.into_iter().enumerate().map(
-                            |(index, (label, write))| {
-                                self.action(index, label, write, item, theme, cx)
-                            },
-                        )),
+                    row().flex_wrap().gap(px(6.)).children(
+                        replies
+                            .into_iter()
+                            .enumerate()
+                            .map(|(index, (label, write))| {
+                                self.action(index, label, write, item, cx)
+                            }),
+                    ),
                 )
             })
             .child(
@@ -131,14 +126,7 @@ impl Inbox {
                     .justify_end()
                     .child(device)
                     .when_some(Write::stop(item), |bar, stop| {
-                        bar.child(self.action(
-                            0,
-                            tt("common.action.stop").into(),
-                            stop,
-                            item,
-                            theme,
-                            cx,
-                        ))
+                        bar.child(self.action(0, tt("common.action.stop").into(), stop, item, cx))
                     })
                     .child(
                         self.action(
@@ -151,12 +139,11 @@ impl Inbox {
                             .into(),
                             mark.clone(),
                             item,
-                            theme,
                             cx,
                         ),
                     )
                     .child(
-                        button("open", tt("common.action.open"), theme)
+                        button("open", tt("common.action.open"))
                             .hit_size(26.)
                             .disabled(reading)
                             .on_click(open()),
@@ -170,12 +157,13 @@ impl Inbox {
         label: String,
         write: Write,
         item: &InboxItem,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
+        let theme = Theme::current();
+
         let key = write.lock(item);
         let busy = self.busy(&key);
-        let mut action = button("action", label, theme).hit_size(26.).disabled(busy);
+        let mut action = button("action", label).hit_size(26.).disabled(busy);
         let mut hint = None;
         match &write {
             Write::Stop(_) => action = action.color(theme.bad),
@@ -205,7 +193,9 @@ impl Inbox {
             })))
     }
 
-    fn description(&self, item: &InboxItem, theme: Theme, cx: &Context<Self>) -> Div {
+    fn description(&self, item: &InboxItem, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let line = text::line(item);
         let body = column()
             .text_size(px(12.))
@@ -217,7 +207,7 @@ impl Inbox {
         let id = item.session_id.clone();
         let expanded = self.expanded.contains(&id);
         body.child(
-            list_action(row().id("summary"), theme)
+            list_action(row().id("summary"))
                 .gap(px(6.))
                 .child(icon(
                     if expanded { "down" } else { "right" },

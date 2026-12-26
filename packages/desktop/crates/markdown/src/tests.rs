@@ -3,14 +3,16 @@ use harness_ui::Theme;
 
 use super::{document, paragraphs, render};
 
-fn parse(source: &str, theme: &Theme) -> document::Document {
-    document::parse(source, theme, |_| {})
+fn parse(source: &str) -> document::Document {
+    document::parse(source, |_| {})
 }
 
 #[test]
 fn nested_emphasis_and_code_use_ordered_utf8_ranges() {
-    for theme in [Theme::dark(), Theme::light()] {
-        let doc = parse("∑ **one *二* `🦀`** ~~done~~", &theme);
+    for mode in ["dark", "light"] {
+        Theme::set_mode(mode);
+        let theme = Theme::current();
+        let doc = parse("∑ **one *二* `🦀`** ~~done~~");
         assert_eq!(doc.text, "∑ one 二 🦀 done");
         let runs = doc.highlights;
         assert!(runs.windows(2).all(|pair| pair[0].0.end <= pair[1].0.start));
@@ -33,7 +35,7 @@ fn nested_emphasis_and_code_use_ordered_utf8_ranges() {
 fn lists_keep_numbering_and_tables_keep_cell_boundaries() {
     let source =
         "# Tasks\n\n3. Build\n   - [x] Check\n4. Verify\n\nTool | Status\n--- | ---\nTest | OK";
-    let doc = parse(source, &Theme::dark());
+    let doc = parse(source);
     assert_eq!(
         doc.text,
         "Tasks\n\n3. Build\n  • [x] Check\n4. Verify\n\nTool │ Status\nTest │ OK"
@@ -43,33 +45,33 @@ fn lists_keep_numbering_and_tables_keep_cell_boundaries() {
 #[test]
 fn markup_and_destinations_stay_inert() {
     let source = "[label](javascript:alert) ![alt](file:///private) <b>text</b>";
-    let doc = parse(source, &Theme::light());
+    let doc = parse(source);
     assert_eq!(doc.text, "label alt <b>text</b>");
 }
 
 #[test]
 fn streamed_code_preserves_literal_whitespace_and_incomplete_markup() {
     let source = "> Result\n\n```text\n  **raw**\n\n🦀";
-    let theme = Theme::dark();
+    Theme::set_mode("dark");
     for (index, _) in source.char_indices() {
-        render(&source[..index], &theme);
+        render(&source[..index]);
     }
-    assert_eq!(parse(source, &theme).text, "│ Result\n\n  **raw**\n\n🦀");
+    assert_eq!(parse(source).text, "│ Result\n\n  **raw**\n\n🦀");
 }
 
 #[test]
 fn paragraph_spacing_does_not_split_code_or_lists() {
-    let theme = Theme::light();
+    Theme::set_mode("light");
     let source = "Hello\n\n```\na\n\nb\n```\n\n- one\n- two\n\n**end**";
-    assert_eq!(paragraphs(source, &theme).len(), 4);
-    assert!(paragraphs("", &theme).is_empty());
+    assert_eq!(paragraphs(source).len(), 4);
+    assert!(paragraphs("").is_empty());
 }
 
 #[test]
 fn fenced_copy_excludes_headers_line_numbers_and_neighboring_text() {
     let source =
         "Before\n\n```rust [src/main.rs]\n  fn main() {}\n\n```\n\nAfter\n\n```sh\n$ echo hello";
-    let blocks = document::split(source, &Theme::light());
+    let blocks = document::split(source);
     assert_eq!(blocks.len(), 4);
     let document::Kind::Code(info) = &blocks[1].kind else {
         panic!("expected a fenced block");
@@ -82,7 +84,7 @@ fn fenced_copy_excludes_headers_line_numbers_and_neighboring_text() {
 #[test]
 fn empty_fences_and_nested_fences_keep_distinct_copy_targets() {
     let source = "```\n```\n\n- Check\n\n  ```rust\n  let a = 42;\n  ```\n";
-    let codes = document::split(source, &Theme::dark())
+    let codes = document::split(source)
         .into_iter()
         .filter(|part| matches!(part.kind, document::Kind::Code(_)))
         .map(|part| part.text)
@@ -93,10 +95,10 @@ fn empty_fences_and_nested_fences_keep_distinct_copy_targets() {
 #[test]
 fn only_inline_code_uses_fixed_width_runs_and_padding_is_visual() {
     let source = "**a** `🦀` b";
-    let theme = Theme::dark();
+    Theme::set_mode("dark");
     let (text, runs, padding) =
-        super::block::inline_runs(parse(source, &theme), gpui::TextStyle::default(), "Mono");
-    assert_eq!(super::plain_text(source, &theme), "a 🦀 b");
+        super::block::inline_runs(parse(source), gpui::TextStyle::default(), "Mono");
+    assert_eq!(super::plain_text(source), "a 🦀 b");
     assert_eq!(text, "a  🦀  b");
     assert_eq!(padding, [2, 7]);
     let mut offset = 0;

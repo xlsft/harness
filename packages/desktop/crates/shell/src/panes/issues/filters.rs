@@ -120,7 +120,9 @@ impl Issues {
             });
     }
 
-    pub(super) fn render_list(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn render_list(&self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let filter = &self.filters.filter;
         let current = filter.priorities().next().unwrap_or_default();
         let priority_label = |value| {
@@ -130,7 +132,7 @@ impl Issues {
                 priority(value)
             }
         };
-        let priorities = pane::select_menu("issue-priority", priority_label(current), theme).items(
+        let priorities = pane::select_menu("issue-priority", priority_label(current)).items(
             std::iter::once(CardPriority::Unspecified)
                 .chain(PRIORITIES)
                 .map(|value| {
@@ -155,7 +157,6 @@ impl Issues {
                 .find(|(id, _)| *id == filter.sort)
                 .unwrap_or(&sorts[0])
                 .1,
-            theme,
         )
         .items(sorts.map(|(id, label)| {
             menu_item(label)
@@ -166,17 +167,15 @@ impl Issues {
                 }))
         }));
         let mine = filter.assignee_ids.iter().any(|id| id == "me");
-        let body = pane::body("issue-list", theme)
-            .child(self.view_controls(theme, cx))
+        let body = pane::body("issue-list")
+            .child(self.view_controls(cx))
             .child(pane::field(
                 tt("issues.list.search"),
                 self.filters.query.clone(),
-                theme,
             ))
             .child(pane::field(
                 tt("issues.card.labels"),
                 self.filters.labels.clone(),
-                theme,
             ))
             .child(
                 row()
@@ -186,7 +185,7 @@ impl Issues {
                     .child(priorities)
                     .child(sort)
                     .child(
-                        button("issue-mine", tt("issues.list.mine"), theme)
+                        button("issue-mine", tt("issues.list.mine"))
                             .selected(mine)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let ids = &mut this.filters.filter.assignee_ids;
@@ -203,11 +202,11 @@ impl Issues {
             .cards
             .data()
             .map_or(&[][..], |data| data.cards.as_slice());
-        pane::frame(theme).child(
+        pane::frame().child(
             body.when(!self.filters.cards.loading() && rows.is_empty(), |view| {
                 view.child(div().text_color(theme.muted).child(tt("issues.list.empty")))
             })
-            .children(rows.iter().map(|card| self.card_row(card, theme, cx))),
+            .children(rows.iter().map(|card| self.card_row(card, cx))),
         )
     }
 }

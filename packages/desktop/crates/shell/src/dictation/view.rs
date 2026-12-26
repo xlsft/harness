@@ -5,7 +5,7 @@ use harness_ui::{Button, Theme, column, icon_button, row, spinner};
 use super::{Clip, Shell};
 
 impl Shell {
-    pub(crate) fn dictation_button(&self, theme: Theme, cx: &Context<Self>) -> Button {
+    pub(crate) fn dictation_button(&self, cx: &Context<Self>) -> Button {
         let label = if self.dictation.request.is_none() {
             tt("composer.dictation.unavailable")
         } else if !self.can_dictate(cx) {
@@ -13,22 +13,19 @@ impl Shell {
         } else {
             tt("dictation.action.start")
         };
-        icon_button("voice", "mic", label, theme)
+        icon_button("voice", "mic", label)
             .disabled(self.dictation.request.is_none() || !self.can_dictate(cx))
             .on_click(cx.listener(|this, _, _, cx| this.begin_dictation(cx)))
     }
 
-    pub(crate) fn dictation_view(&self, field: Div, theme: Theme, cx: &Context<Self>) -> Div {
-        let cancel = icon_button(
-            "cancel-dictation",
-            "close",
-            tt("dictation.action.cancel"),
-            theme,
-        )
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.dictation.cancel();
-            cx.notify();
-        }));
+    pub(crate) fn dictation_view(&self, field: Div, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
+        let cancel = icon_button("cancel-dictation", "close", tt("dictation.action.cancel"))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.dictation.cancel();
+                cx.notify();
+            }));
         let field = field.gap(px(10.));
         let Some(clip) = &self.dictation.recording else {
             let label = if self.dictation.transcription.loading() {
@@ -56,29 +53,26 @@ impl Shell {
                     .text_color(theme.strong)
                     .child(format!("{}:{:02}", seconds / 60, seconds % 60)),
             )
-            .child(waveform(clip, theme))
+            .child(waveform(clip))
             .child(
                 row()
                     .gap(px(4.))
                     .child(cancel)
                     .child(
-                        icon_button(
-                            "insert-dictation",
-                            "check",
-                            tt("dictation.action.insert"),
-                            theme,
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| this.transcribe(false, cx))),
+                        icon_button("insert-dictation", "check", tt("dictation.action.insert"))
+                            .on_click(cx.listener(|this, _, _, cx| this.transcribe(false, cx))),
                     )
                     .child(
-                        icon_button("send-dictation", "up", tt("dictation.action.send"), theme)
+                        icon_button("send-dictation", "up", tt("dictation.action.send"))
                             .primary()
                             .on_click(cx.listener(|this, _, _, cx| this.transcribe(true, cx))),
                     ),
             )
     }
 
-    pub(crate) fn dictation_feedback(&self, field: Div, theme: Theme) -> Div {
+    pub(crate) fn dictation_feedback(&self, field: Div) -> Div {
+        let theme = Theme::current();
+
         let error = self
             .dictation
             .settings
@@ -92,7 +86,9 @@ impl Shell {
     }
 }
 
-fn waveform(clip: &Clip, theme: Theme) -> Div {
+fn waveform(clip: &Clip) -> Div {
+    let theme = Theme::current();
+
     row()
         .flex_1()
         .min_w_0()

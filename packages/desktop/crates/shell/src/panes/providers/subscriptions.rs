@@ -215,9 +215,10 @@ impl Providers {
         mut body: Stateful<Div>,
         data: &agent::ListSubscriptionsResponse,
         query: &str,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let theme = Theme::current();
+
         if self.plans.unconfirmed {
             body = body.child(
                 div()
@@ -228,15 +229,14 @@ impl Providers {
         if let Some(error) = self.plans.chat.error() {
             body = body.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load_chat(cx)),
             ));
         }
         if let Some(plan) = self.plan() {
-            return self.plan_details(body, plan, theme, cx);
+            return self.plan_details(body, plan, cx);
         }
         if self.plans.chat.loading() {
-            body = body.child(pane::loading(theme));
+            body = body.child(pane::loading());
         }
         let mut empty = true;
         let plans = self.plans.chat.data().map(Plan::Chat).into_iter().chain(
@@ -253,7 +253,7 @@ impl Providers {
             } else {
                 ""
             };
-            body = body.child(self.entry(plan.id(), plan.name(), "box", status, theme, cx));
+            body = body.child(self.entry(plan.id(), plan.name(), "box", status, cx));
             empty = false;
         }
         if "github copilot".contains(query) {
@@ -264,7 +264,6 @@ impl Providers {
                     icon("agent", 16., theme.strong),
                     tt("providers.subscription.copilot"),
                     "",
-                    theme,
                 )
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.switch(Tab::Acp, window, cx);
@@ -274,12 +273,7 @@ impl Providers {
             empty = false;
         }
         body.when(empty && !self.plans.chat.loading(), |body| {
-            body.child(pane::empty(
-                "search",
-                tt("providers.search.noMatches"),
-                "",
-                theme,
-            ))
+            body.child(pane::empty("search", tt("providers.search.noMatches"), ""))
         })
     }
 
@@ -287,9 +281,10 @@ impl Providers {
         &self,
         mut body: Stateful<Div>,
         plan: Plan<'_>,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let theme = Theme::current();
+
         let name = plan.name().to_owned();
         body = body.child(Self::header(
             "box",
@@ -299,11 +294,10 @@ impl Providers {
             } else {
                 tt("extensions.scope.device")
             },
-            theme,
         ));
         if plan.connected() {
             let prefix = format!("local:{}/", plan.id());
-            body = body.child(pane::section(tt("models.catalog.title"), theme));
+            body = body.child(pane::section(tt("models.catalog.title")));
             let mut empty = true;
             if let Some(profile) = self.ctx.profile(cx) {
                 for model in profile
@@ -315,11 +309,9 @@ impl Providers {
                         .into_iter()
                         .find(|value| !value.is_empty())
                         .unwrap_or_else(|| model.id.trim_start_matches(&prefix));
-                    body = body.child(self.model(
-                        name,
-                        context_size(model.context_window).unwrap_or_default(),
-                        theme,
-                    ));
+                    body = body.child(
+                        self.model(name, context_size(model.context_window).unwrap_or_default()),
+                    );
                     empty = false;
                 }
             }
@@ -329,10 +321,10 @@ impl Providers {
             let mut controls =
                 row()
                     .justify_between()
-                    .child(self.remove(name, Change::Disconnect, theme, cx));
+                    .child(self.remove(name, Change::Disconnect, cx));
             if let Some(url) = plan.usage() {
                 controls = controls.child(
-                    button("usage", tt("providers.subscription.usage"), theme)
+                    button("usage", tt("providers.subscription.usage"))
                         .on_click(move |_, _, cx| cx.open_url(url)),
                 );
             }
@@ -351,22 +343,22 @@ impl Providers {
         if self.save.loading() {
             if let Some(url) = self.plans.authorization.clone() {
                 body = body.child(tt("auth.device.waiting")).child(
-                    button("reopen", tt("auth.device.signIn"), theme)
+                    button("reopen", tt("auth.device.signIn"))
                         .on_click(move |_, _, cx| cx.open_url(&url)),
                 );
             }
-            return body.child(self.cancel_transfer(theme, cx));
+            return body.child(self.cancel_transfer(cx));
         }
         if plan.oauth() {
             body = body.child(
-                button("connect", tt("auth.device.signIn"), theme)
+                button("connect", tt("auth.device.signIn"))
                     .primary()
                     .disabled(self.busy())
                     .on_click(cx.listener(|this, _, _, cx| this.connect(None, cx))),
             );
         }
         if let Plan::Other(provider) = plan {
-            body = body.children(Self::get_key(&provider.key_url, theme));
+            body = body.children(Self::get_key(&provider.key_url));
             body =
                 body.child(
                     button(
@@ -376,7 +368,6 @@ impl Providers {
                         } else {
                             tt("providers.form.apiKey")
                         },
-                        theme,
                     )
                     .disabled(self.busy())
                     .on_click(cx.listener(|this, _, window, cx| {

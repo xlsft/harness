@@ -32,7 +32,7 @@ impl Search {
                 self.choose(Scope::TABS[(scope as usize + delta) % n], window, cx);
             }
             Key::Move(Direction::Up | Direction::Down, false) | Key::Submit => {
-                let results = self.results(Theme::from_appearance(window.appearance()), cx);
+                let results = self.results(cx);
                 if matches!(key, Key::Submit) {
                     if let Some(index) = results.active(self.selected.as_ref()) {
                         self.activate(results.0[index].target().cloned(), window, cx);
@@ -51,16 +51,11 @@ impl Search {
         cx.stop_propagation();
     }
 
-    fn line(
-        &self,
-        line: Line,
-        index: usize,
-        active: bool,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> AnyElement {
+    fn line(&self, line: Line, index: usize, active: bool, cx: &Context<Self>) -> AnyElement {
+        let theme = Theme::current();
+
         match line {
-            Line::Heading(label) => pane::section(label, theme)
+            Line::Heading(label) => pane::section(label)
                 .px(px(20.))
                 .pt(px(if index == 0 { 16. } else { 8. }))
                 .pb(px(4.))
@@ -94,7 +89,7 @@ impl Search {
                 } else {
                     format!("{label}\n{hint}")
                 };
-                group_action(list_row(("search-result", index), theme), theme)
+                group_action(list_row(("search-result", index)))
                     .mx(px(8.))
                     .h(px(36.))
                     .gap(px(12.))
@@ -124,7 +119,7 @@ impl Search {
                     }))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         if this
-                            .results(theme, cx)
+                            .results(cx)
                             .0
                             .iter()
                             .any(|line| line.target() == Some(&target))
@@ -139,10 +134,11 @@ impl Search {
 }
 
 impl Render for Search {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         let (scope, _) = self.query(cx);
-        let results = self.results(theme, cx);
+        let results = self.results(cx);
         let active = results.active(self.selected.as_ref());
         let header = column()
             .flex_none()
@@ -155,15 +151,10 @@ impl Render for Search {
                     .child(icon("search", 15., theme.muted))
                     .child(div().min_w_0().flex_1().child(self.input.clone()))
                     .child(
-                        icon_button(
-                            "dismiss-search",
-                            "close",
-                            tt("search.shortcut.close"),
-                            theme,
-                        )
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.activate(None, window, cx)),
-                        ),
+                        icon_button("dismiss-search", "close", tt("search.shortcut.close"))
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.activate(None, window, cx)),
+                            ),
                     ),
             )
             .child(
@@ -173,15 +164,12 @@ impl Render for Search {
                     .px(px(16.))
                     .py(px(12.))
                     .children(Scope::TABS.map(|tab| {
-                        pane::filter_tab(
-                            ("search-scope", tab as usize),
-                            tab.label(),
-                            tab == scope,
-                            theme,
-                        )
-                        .on_click(
-                            cx.listener(move |this, _, window, cx| this.choose(tab, window, cx)),
-                        )
+                        pane::filter_tab(("search-scope", tab as usize), tab.label(), tab == scope)
+                            .on_click(
+                                cx.listener(move |this, _, window, cx| {
+                                    this.choose(tab, window, cx)
+                                }),
+                            )
                     })),
             );
         let footer = row()
@@ -195,22 +183,22 @@ impl Render for Search {
                 row()
                     .gap(px(6.))
                     .child(tt("search.shortcut.close"))
-                    .child(keycap("esc", theme)),
+                    .child(keycap("esc")),
             )
             .child(
                 row()
                     .gap(px(6.))
                     .child(tt("search.shortcut.scope"))
-                    .child(keycap("←", theme))
-                    .child(keycap("→", theme)),
+                    .child(keycap("←"))
+                    .child(keycap("→")),
             )
             .child(
                 row()
                     .gap(px(6.))
                     .child(tt("common.action.open"))
-                    .child(keycap("↵", theme)),
+                    .child(keycap("↵")),
             );
-        modal("global-search", tt("common.action.search"), theme)
+        modal("global-search", tt("common.action.search"))
             .width(640.)
             .top()
             .initial_focus(self.input.read(cx).focus_handle(cx))
@@ -221,7 +209,7 @@ impl Render for Search {
                     .0
                     .into_iter()
                     .enumerate()
-                    .map(|(i, line)| self.line(line, i, Some(i) == active, theme, cx)),
+                    .map(|(i, line)| self.line(line, i, Some(i) == active, cx)),
             )
             .footer(footer)
             .on_dismiss(cx.listener(|this, _, window, cx| this.activate(None, window, cx)))

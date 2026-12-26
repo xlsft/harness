@@ -55,11 +55,13 @@ fn running_label(count: usize) -> Option<String> {
 }
 
 /// Render the original checklist with live work counts from the owning session.
-pub fn render(event: &Event, session: &Session, theme: Theme) -> Div {
+pub fn render(event: &Event, session: &Session) -> Div {
+    let theme = Theme::current();
+
     let Event::TodosUpdated(update) = event else {
         return div();
     };
-    panel(theme)
+    panel()
         .relative()
         .border_l_0()
         .pl(px(16.))
@@ -121,7 +123,7 @@ pub fn render(event: &Event, session: &Session, theme: Theme) -> Div {
                         tasks: tasks > 0,
                     };
                     item.child(
-                        list_action(div().id(("todo-work", index)), theme)
+                        list_action(div().id(("todo-work", index)))
                             .on_click(move |_, window, cx| {
                                 window.dispatch_action(Box::new(action.clone()), cx)
                             })

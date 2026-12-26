@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use gpui::{Context, Div, Entity, Window, prelude::*, px};
 use harness_input::TextInput;
 use harness_locales::tt;
-use harness_ui::{Theme, button, column, pane, row};
+use harness_ui::{button, column, pane, row};
 use harness_wire::harness::llm::v1::{
     AddImageModelRequest, ProviderScope, RoleList, UpdateImageModelRequest,
 };
@@ -108,46 +108,36 @@ impl Images {
         }
     }
 
-    pub(super) fn editor(&self, edit: &Editor, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn editor(&self, edit: &Editor, cx: &Context<Self>) -> Div {
         let mut body = column().min_w_0().gap(px(8.));
         if let Target::Add { upstream, .. } = &edit.target {
-            body = body.child(pane::field(
-                tt("settings.images.modelId"),
-                upstream.clone(),
-                theme,
-            ));
+            body = body.child(pane::field(tt("settings.images.modelId"), upstream.clone()));
         }
         body = body.child(pane::field(
             tt("settings.images.display"),
             edit.display.clone(),
-            theme,
         ));
         if let Some(selected) = &edit.roles
             && let Some(catalog) = self.catalog.data()
             && !catalog.roles.is_empty()
         {
-            body = body.child(pane::section(tt("settings.images.roles"), theme));
+            body = body.child(pane::section(tt("settings.images.roles")));
             for (index, role) in catalog.roles.iter().enumerate() {
                 let key = role.clone();
                 body = body.child(pane::setting(
                     role.clone(),
-                    pane::switch(
-                        ("role", index),
-                        role.clone(),
-                        selected.contains(role),
-                        theme,
-                    )
-                    .disabled(self.busy())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if let Some(roles) = this.edit.as_mut().and_then(|edit| edit.roles.as_mut())
-                        {
-                            if !roles.remove(&key) {
-                                roles.insert(key.clone());
+                    pane::switch(("role", index), role.clone(), selected.contains(role))
+                        .disabled(self.busy())
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if let Some(roles) =
+                                this.edit.as_mut().and_then(|edit| edit.roles.as_mut())
+                            {
+                                if !roles.remove(&key) {
+                                    roles.insert(key.clone());
+                                }
+                                cx.notify();
                             }
-                            cx.notify();
-                        }
-                    })),
-                    theme,
+                        })),
                 ));
             }
         }
@@ -155,7 +145,7 @@ impl Images {
             row()
                 .gap(px(6.))
                 .child(
-                    button("cancel", tt("common.action.cancel"), theme)
+                    button("cancel", tt("common.action.cancel"))
                         .disabled(self.busy())
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.edit = None;
@@ -164,7 +154,7 @@ impl Images {
                         })),
                 )
                 .child(
-                    button("save", tt("common.action.save"), theme)
+                    button("save", tt("common.action.save"))
                         .primary()
                         .disabled(self.busy())
                         .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),

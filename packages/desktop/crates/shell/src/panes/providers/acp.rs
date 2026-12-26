@@ -127,11 +127,12 @@ impl Providers {
         mut body: Stateful<Div>,
         data: &agent::ListAcpAgentsResponse,
         query: &str,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let theme = Theme::current();
+
         if let Some(agent) = self.selected_agent() {
-            return self.agent_details(body, agent, theme, cx);
+            return self.agent_details(body, agent, cx);
         }
         if !data.registry_error.is_empty() {
             body = body.child(
@@ -149,16 +150,11 @@ impl Providers {
                         .any(|s| s.to_lowercase().contains(query))
             }) {
                 empty = false;
-                body = body.child(self.entry(&agent.id, &agent.name, "agent", "", theme, cx));
+                body = body.child(self.entry(&agent.id, &agent.name, "agent", "", cx));
             }
         }
         body.when(empty, |body| {
-            body.child(pane::empty(
-                "search",
-                tt("providers.search.noMatches"),
-                "",
-                theme,
-            ))
+            body.child(pane::empty("search", tt("providers.search.noMatches"), ""))
         })
     }
 
@@ -166,14 +162,15 @@ impl Providers {
         &self,
         mut body: Stateful<Div>,
         a: &AcpAgent,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let theme = Theme::current();
+
         body = body
-            .child(Self::header("agent", &a.name, status(a), theme))
+            .child(Self::header("agent", &a.name, status(a)))
             .child(div().text_color(theme.muted).child(a.description.clone()));
         if self.save.loading() {
-            return body.child(self.transfer_status(a.name.clone(), theme, cx));
+            return body.child(self.transfer_status(a.name.clone(), cx));
         }
         if !a.installed || a.update_available {
             let label = if a.installed {
@@ -182,7 +179,7 @@ impl Providers {
                 tt("providers.acp.install").to_owned()
             };
             body = body.child(
-                button("install", label, theme)
+                button("install", label)
                     .primary()
                     .disabled(self.busy() || !can_install(a))
                     .on_click(cx.listener(|this, _, _, cx| this.install(cx))),
@@ -191,9 +188,9 @@ impl Providers {
         if !a.installed {
             return body;
         }
-        body = body.child(pane::section(a.installed_version.clone(), theme));
+        body = body.child(pane::section(a.installed_version.clone()));
         if a.available && a.auth_state() == AcpAuthState::Required {
-            body = body.child(pane::section(tt("providers.acp.signIn"), theme));
+            body = body.child(pane::section(tt("providers.acp.signIn")));
             for (index, method) in a.auth_methods.iter().enumerate() {
                 let id = method.id.clone();
                 let name = if method.kind() == agent::acp_auth_method::Kind::Terminal {
@@ -202,7 +199,7 @@ impl Providers {
                     method.name.clone()
                 };
                 body = body.child(
-                    button(("auth", index), name, theme)
+                    button(("auth", index), name)
                         .disabled(self.busy())
                         .on_click(
                             cx.listener(move |this, _, _, cx| this.authenticate(Some(&id), cx)),
@@ -210,45 +207,41 @@ impl Providers {
                 );
             }
             if let Some(error) = self.login.error() {
-                body = body.child(pane::error(error.to_owned(), theme));
+                body = body.child(pane::error(error.to_owned()));
             }
             if let Some(login) = self.login.data() {
-                body = self.instructions(body, login, theme, cx);
+                body = self.instructions(body, login, cx);
             }
         }
         match a.models_status() {
             AcpModelsStatus::Probing => body = body.child(tt("providers.acp.probing")),
-            AcpModelsStatus::Failed => {
-                body = body.child(pane::error(tt("providers.acp.failed"), theme))
-            }
+            AcpModelsStatus::Failed => body = body.child(pane::error(tt("providers.acp.failed"))),
             _ => {}
         }
         for model in &a.models {
-            body = body.child(self.model(&model.name, model.description.clone(), theme));
+            body = body.child(self.model(&model.name, model.description.clone()));
         }
         if let Some(limits) = &a.limits {
             if !limits.plan_name.is_empty() {
-                body = body.child(pane::section(
-                    format_tt("providers.acp.plan", &[&limits.plan_name]),
-                    theme,
-                ));
+                body = body.child(pane::section(format_tt(
+                    "providers.acp.plan",
+                    &[&limits.plan_name],
+                )));
             }
             for limit in &limits.windows {
                 body = body.child(pane::setting(
                     limit.label.clone(),
                     div().child(format!("{:.0}% {}", limit.used_percent, limit.resets_at)),
-                    theme,
                 ));
             }
         }
-        body.child(self.remove(a.name.clone(), Change::Uninstall, theme, cx))
+        body.child(self.remove(a.name.clone(), Change::Uninstall, cx))
     }
 
     fn instructions(
         &self,
         mut body: Stateful<Div>,
         login: &AuthenticateAcpAgentResponse,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         if let Some(command) = login.terminal.as_ref().filter(|c| !c.shell_line.is_empty()) {
@@ -260,7 +253,6 @@ impl Providers {
                         "copy-login",
                         "copy",
                         tt("common.action.copy"),
-                        theme,
                         move || line.clone(),
                     )),
             );
@@ -272,7 +264,7 @@ impl Providers {
             ));
         }
         body.child(
-            button("verify", tt("diagnostics.health.retry"), theme)
+            button("verify", tt("diagnostics.health.retry"))
                 .disabled(self.busy())
                 .on_click(cx.listener(|this, _, _, cx| this.authenticate(None, cx))),
         )

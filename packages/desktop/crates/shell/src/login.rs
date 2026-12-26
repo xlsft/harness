@@ -64,8 +64,8 @@ impl Shell {
         self.screen = Screen::Verification { uri, code };
     }
 
-    fn cancel_login(&self, theme: Theme, cx: &mut Context<Self>) -> Button {
-        button("cancel", tt("common.action.cancel"), theme)
+    fn cancel_login(&self, cx: &mut Context<Self>) -> Button {
+        button("cancel", tt("common.action.cancel"))
             .hit_size(32.)
             .on_click(cx.listener(|this, _, _, cx| {
                 if matches!(
@@ -78,13 +78,9 @@ impl Shell {
             }))
     }
 
-    fn server_form(
-        &self,
-        managed: bool,
-        pending: bool,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    fn server_form(&self, managed: bool, pending: bool, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let server = self.server.read(cx).value();
         column()
             .gap_3()
@@ -124,7 +120,6 @@ impl Shell {
                         } else {
                             tt("account.action.signIn")
                         },
-                        theme,
                     )
                     .size(12.5)
                     .hit_size(36.)
@@ -133,11 +128,13 @@ impl Shell {
                     .on_click(cx.listener(|this, _, _, cx| this.login(cx))),
                 ),
             )
-            .when(pending, |form| form.child(self.cancel_login(theme, cx)))
+            .when(pending, |form| form.child(self.cancel_login(cx)))
     }
 
-    fn verification(&self, uri: String, code: &str, theme: Theme, cx: &mut Context<Self>) -> Div {
-        panel(theme)
+    fn verification(&self, uri: String, code: &str, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
+        panel()
             .debug_selector(|| "verification".into())
             .p_4()
             .gap_3()
@@ -170,7 +167,7 @@ impl Shell {
                             .flex_1()
                             .debug_selector(|| "verification-open".into())
                             .child(
-                                button("browser", tt("auth.device.reopen"), theme)
+                                button("browser", tt("auth.device.reopen"))
                                     .hit_size(32.)
                                     .on_click(move |_, _, cx| cx.open_url(&uri)),
                             ),
@@ -179,12 +176,14 @@ impl Shell {
                         column()
                             .flex_1()
                             .debug_selector(|| "verification-cancel".into())
-                            .child(self.cancel_login(theme, cx)),
+                            .child(self.cancel_login(cx)),
                     ),
             )
     }
 
-    pub(super) fn connection(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    pub(super) fn connection(&self, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         if let Screen::Upgrade(reason) = &self.screen {
             return column()
                 .flex_1()
@@ -212,13 +211,13 @@ impl Shell {
                                 .child(reason.clone()),
                         )
                         .when_some(self.error.as_ref(), |card, error| {
-                            card.child(failure(error, theme))
+                            card.child(failure(error))
                         })
                         .child(
                             row()
                                 .gap_2()
                                 .child(
-                                    button("releases", tt("common.action.download"), theme)
+                                    button("releases", tt("common.action.download"))
                                         .primary()
                                         .on_click(|_, _, cx| {
                                             cx.open_url(
@@ -227,12 +226,13 @@ impl Shell {
                                         }),
                                 )
                                 .child(
-                                    button("disconnect", tt("auth.upgrade.disconnect"), theme)
-                                        .on_click(cx.listener(|this, _, _, cx| {
+                                    button("disconnect", tt("auth.upgrade.disconnect")).on_click(
+                                        cx.listener(|this, _, _, cx| {
                                             if this.dispatch(Command::Logout, cx) {
                                                 this.screen = Screen::Connecting;
                                             }
-                                        })),
+                                        }),
+                                    ),
                                 ),
                         ),
                 );
@@ -265,24 +265,22 @@ impl Shell {
             );
         let card = match &self.screen {
             Screen::Login { managed, pending } => {
-                card.child(self.server_form(*managed, *pending, theme, cx))
+                card.child(self.server_form(*managed, *pending, cx))
             }
             Screen::Verification { uri, code } => {
-                card.child(self.verification(uri.clone(), code, theme, cx))
+                card.child(self.verification(uri.clone(), code, cx))
             }
             Screen::Offline(error) => card
-                .child(failure(error, theme))
+                .child(failure(error))
                 .when(self.active_host.is_some(), |card| {
-                    card.child(
-                        button("switch-local", tt("host.label.local"), theme).on_click(
-                            cx.listener(|this, _, _, cx| {
-                                this.switch_host(None, cx);
-                            }),
-                        ),
-                    )
+                    card.child(button("switch-local", tt("host.label.local")).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            this.switch_host(None, cx);
+                        }),
+                    ))
                 })
                 .child(
-                    button("retry", tt("common.action.retry"), theme)
+                    button("retry", tt("common.action.retry"))
                         .primary()
                         .on_click(cx.listener(|this, _, _, cx| {
                             if this.dispatch(Command::Retry, cx) {
@@ -297,14 +295,16 @@ impl Shell {
             .px(px(20.))
             .child(column().flex_1().justify_center().items_center().child(
                 card.when_some(self.error.as_ref(), |card, error| {
-                    card.child(failure(error, theme))
+                    card.child(failure(error))
                 }),
             ))
-            .child(links(theme))
+            .child(links())
     }
 }
 
-fn failure(message: &str, theme: Theme) -> Div {
+fn failure(message: &str) -> Div {
+    let theme = Theme::current();
+
     div()
         .debug_selector(|| "login-error".into())
         .border_1()
@@ -315,7 +315,9 @@ fn failure(message: &str, theme: Theme) -> Div {
         .child(message.to_owned())
 }
 
-fn links(theme: Theme) -> Div {
+fn links() -> Div {
+    let theme = Theme::current();
+
     let links = [
         ("harness.xlsft.com", "https://harness.xlsft.com"),
         ("GitHub", "https://github.com/xlsft/harness"),
@@ -332,7 +334,7 @@ fn links(theme: Theme) -> Div {
         .text_size(px(11.5))
         .text_color(theme.muted)
         .children(links.map(|(label, url)| {
-            list_action(row().id(url), theme)
+            list_action(row().id(url))
                 .gap_1()
                 .child(label)
                 .child(icon("arrow-up-right", 11., theme.muted))

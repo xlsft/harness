@@ -153,7 +153,6 @@ impl Speech {
         value: &str,
         choices: Vec<(String, String)>,
         disabled: bool,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
         let label = choices
@@ -180,19 +179,15 @@ impl Speech {
         });
         pane::setting(
             field.label(),
-            pane::select_menu(("speech-choice", field as usize), label, theme)
+            pane::select_menu(("speech-choice", field as usize), label)
                 .disabled(disabled || self.settings.loading())
                 .items(items),
-            theme,
         )
     }
 
-    pub(super) fn defaults(
-        &self,
-        settings: &agent::SpeechSettings,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Div {
+    pub(super) fn defaults(&self, settings: &agent::SpeechSettings, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let (synced, device, model) = if self.kind == Kind::Stt {
             (
                 settings.synced_stt.as_ref().map(|s| &s.provider_id),
@@ -208,7 +203,7 @@ impl Speech {
         };
         let mut body = column()
             .flex_none()
-            .child(pane::section(tt("speech.defaults.title"), theme));
+            .child(pane::section(tt("speech.defaults.title")));
         for (field, scope, current, empty) in [
             (
                 Field::Synced,
@@ -231,7 +226,7 @@ impl Speech {
                     .map(|p| (p.id.clone(), p.display_name.clone())),
             );
             let disabled = scope == Location::Global && !settings.synced_available;
-            body = body.child(self.choice(field, value, options, disabled, theme, cx));
+            body = body.child(self.choice(field, value, options, disabled, cx));
             if disabled {
                 body = body.child(
                     div()
@@ -241,7 +236,7 @@ impl Speech {
             }
         }
         let Some(active) = self.active() else {
-            return self.playback(body, theme, cx);
+            return self.playback(body, cx);
         };
         let local = active.location() == Location::Local;
         let locked = !local && !settings.synced_available;
@@ -255,7 +250,7 @@ impl Speech {
                     .filter(|m| !local || m.installed || m.id == model)
                     .map(|m| (m.id.clone(), m.display_name.clone())),
             );
-            body = body.child(self.choice(Field::Model, model, options, locked, theme, cx));
+            body = body.child(self.choice(Field::Model, model, options, locked, cx));
         }
         if self.kind == Kind::Stt {
             if active.supports_language
@@ -266,14 +261,7 @@ impl Speech {
                     tt("speech.dictation.detectLanguage").to_owned(),
                 )];
                 options.extend(LANGUAGES.map(|(id, name)| (id.to_owned(), name.to_owned())));
-                body = body.child(self.choice(
-                    Field::Language,
-                    &stt.language,
-                    options,
-                    locked,
-                    theme,
-                    cx,
-                ));
+                body = body.child(self.choice(Field::Language, &stt.language, options, locked, cx));
             }
         } else if let Some(tts) = &settings.tts {
             // Provider discovery can fail offline. The bundled voices remain selectable.
@@ -296,8 +284,7 @@ impl Speech {
                     }),
             );
             if options.len() > 1 {
-                body =
-                    body.child(self.choice(Field::Voice, &tts.voice, options, locked, theme, cx));
+                body = body.child(self.choice(Field::Voice, &tts.voice, options, locked, cx));
             }
             let speed = if tts.speed == 0. { 1. } else { tts.speed };
             let options = SPEEDS
@@ -309,11 +296,10 @@ impl Speech {
                 &speed.to_string(),
                 options,
                 locked || !active.supports_speed,
-                theme,
                 cx,
             ));
         }
-        self.playback(body, theme, cx)
+        self.playback(body, cx)
     }
 }
 

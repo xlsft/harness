@@ -172,7 +172,7 @@ fn a_contribution_moves_between_the_tail_and_the_latest_inline_position() {
             Event::SessionEnded(_) => Some(Placement::Remove),
             _ => None,
         },
-        render: |_, _, _| gpui::div(),
+        render: |_, _| gpui::div(),
     }];
     let events = [
         frame(Event::ToolCallStarted(ToolCallStarted {
@@ -230,7 +230,7 @@ fn pinned_updates_after_a_rewound_prompt_are_removed() {
     let presenters = [EventPresentation {
         id: "progress",
         placement: |event| matches!(event, Event::TaskStarted(_)).then_some(Placement::Pinned),
-        render: |_, _, _| gpui::div(),
+        render: |_, _| gpui::div(),
     }];
     let events = [
         frame(Event::UserMessage(UserMessage {

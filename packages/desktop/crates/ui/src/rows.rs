@@ -11,7 +11,9 @@ pub enum RowFocus {
 }
 
 /// Build a compact list item. Passive rows can still present a tooltip.
-pub fn list_row(id: impl Into<ElementId>, theme: Theme) -> Stateful<Div> {
+pub fn list_row(id: impl Into<ElementId>) -> Stateful<Div> {
+    let theme = Theme::current();
+
     row()
         .id(id)
         .h(px(28.))
@@ -25,27 +27,33 @@ pub fn list_row(id: impl Into<ElementId>, theme: Theme) -> Stateful<Div> {
         .text_color(theme.text)
 }
 
-fn focus(view: Stateful<Div>, theme: Theme) -> Stateful<Div> {
+fn focus(view: Stateful<Div>) -> Stateful<Div> {
+    let theme = Theme::current();
+
     view.tab_index(0)
         .focus(|style| style.bg(theme.raised).text_color(theme.strong))
 }
 
 /// Make a list item an independent tab stop.
-pub fn list_action(view: Stateful<Div>, theme: Theme) -> Stateful<Div> {
-    focus(group_action(view, theme), theme)
+pub fn list_action(view: Stateful<Div>) -> Stateful<Div> {
+    focus(group_action(view))
 }
 
 /// Give a grouped list or menu item pointer feedback while its parent handles keys.
-pub fn group_action(view: Stateful<Div>, theme: Theme) -> Stateful<Div> {
+pub fn group_action(view: Stateful<Div>) -> Stateful<Div> {
+    let theme = Theme::current();
+
     view.cursor_pointer()
         .hover(|style| style.bg(theme.hover))
         .active(|style| style.bg(theme.raised))
 }
 
 /// Highlight a folder choice or picker on hover, preserving the group's tab order.
-pub fn folder_action(view: Stateful<Div>, theme: Theme, owner: RowFocus) -> Stateful<Div> {
+pub fn folder_action(view: Stateful<Div>, owner: RowFocus) -> Stateful<Div> {
+    let theme = Theme::current();
+
     view.cursor_pointer()
-        .when(owner == RowFocus::Item, |view| focus(view, theme))
+        .when(owner == RowFocus::Item, focus)
         .hover(|style| style.bg(theme.raised).text_color(theme.strong))
         .active(|style| style.bg(theme.hover))
 }

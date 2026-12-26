@@ -93,7 +93,6 @@ struct Group<'a> {
 struct Sections<'a> {
     pinned: &'a [String],
     query: String,
-    theme: Theme,
     favorites: Vec<MenuItem>,
     groups: Vec<Group<'a>>,
 }
@@ -108,6 +107,8 @@ impl<'a> Sections<'a> {
         item: MenuItem,
         cx: &Context<Shell>,
     ) {
+        let theme = Theme::current();
+
         if !self.query.is_empty()
             && ![id, name, group]
                 .iter()
@@ -128,14 +129,9 @@ impl<'a> Sections<'a> {
             SharedString::from(format!("star-{key}")),
             if pinned { "star-filled" } else { "star" },
             hint,
-            self.theme,
         )
         .size(14.)
-        .color(if pinned {
-            self.theme.warn
-        } else {
-            self.theme.muted
-        })
+        .color(if pinned { theme.warn } else { theme.muted })
         .hit_size(24.)
         .on_click(cx.listener(move |this, _, _, cx| {
             cx.stop_propagation();
@@ -173,7 +169,7 @@ impl<'a> Sections<'a> {
 
     fn retry(&mut self, name: &'a str, engine: &'a str, error: &str, cx: &Context<Shell>) {
         let selector = format!("retry-{engine}");
-        let retry = button("retry", tt("common.action.tryAgain"), self.theme)
+        let retry = button("retry", tt("common.action.tryAgain"))
             .hit_size(22.)
             .on_click(cx.listener(|this, _, window, cx| {
                 this.controls.query.focus_handle(cx).focus(window);
@@ -283,17 +279,10 @@ impl Shell {
         }
     }
 
-    pub(super) fn model_picker(
-        &self,
-        target: Target<'_>,
-        label: &str,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Menu {
+    pub(super) fn model_picker(&self, target: Target<'_>, label: &str, cx: &Context<Self>) -> Menu {
         let mut sections = Sections {
             pinned: self.pinned_models(),
             query: self.controls.query.read(cx).value().trim().to_lowercase(),
-            theme,
             favorites: Vec::new(),
             groups: Vec::new(),
         };
@@ -389,7 +378,6 @@ impl Shell {
             tt("composer.model.label"),
             sections.finish(),
             self.busy(),
-            theme,
         )
         .search(self.controls.query.clone())
         .on_open(cx.listener(move |this, _, window, cx| {

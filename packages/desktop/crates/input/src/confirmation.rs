@@ -1,7 +1,7 @@
 use crate::TextInput;
 use gpui::{App, AppContext, Context, Div, Entity, Focusable, Subscription, Window};
 use harness_locales::format_tt;
-use harness_ui::{Theme, pane};
+use harness_ui::pane;
 
 /// Exact-name confirmation shared by destructive actions.
 pub struct Confirmation {
@@ -45,11 +45,10 @@ impl Confirmation {
     }
 
     /// Render the localized prompt with its single-line response field.
-    pub fn field(&self, theme: Theme) -> Div {
+    pub fn field(&self) -> Div {
         pane::field(
             format_tt("common.confirmation.typeName", &[&self.target]),
             self.input.clone(),
-            theme,
         )
     }
 }

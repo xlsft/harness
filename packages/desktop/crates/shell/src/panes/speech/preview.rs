@@ -14,7 +14,9 @@ impl Speech {
             .detach();
     }
 
-    pub(super) fn playback(&self, mut body: Div, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn playback(&self, mut body: Div, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         if self.kind != Kind::Tts || !playback::available(cx) {
             return body;
         }
@@ -30,7 +32,7 @@ impl Speech {
                 && (self.settings.loading()
                     || !self.active().is_some_and(|p| p.available)
                     || playback::active(cx).is_some());
-            let preview = button("preview-speech", label, theme)
+            let preview = button("preview-speech", label)
                 .disabled(disabled)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if playback::previewing(id, cx) {
@@ -50,13 +52,12 @@ impl Speech {
         let label = tt("speech.automatic.label");
         body.child(pane::setting(
             label,
-            pane::switch("auto-read", label, automatic(cx), theme)
+            pane::switch("auto-read", label, automatic(cx))
                 .disabled(!cx.has_global::<AutoRead>())
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.preference_failed = set_automatic(!automatic(cx), cx).is_err();
                     cx.notify();
                 })),
-            theme,
         ))
         .child(
             div()

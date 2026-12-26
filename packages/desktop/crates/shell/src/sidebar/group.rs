@@ -55,9 +55,10 @@ impl Shell {
         &self,
         section: Section<'_>,
         items: &[&SessionInfo],
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> [AnyElement; 2] {
+        let theme = Theme::current();
+
         let key = section.key().to_owned();
         let path = folder(section, items, self.sidebar.grouping);
         let create = SharedString::from(path.to_owned());
@@ -66,7 +67,6 @@ impl Shell {
             "trigger",
             "more",
             format_tt("session.group.actions", &[&section.label()]),
-            theme,
         )
         .hit_size(20.)
         .size(13.)
@@ -76,7 +76,6 @@ impl Shell {
             div()
                 .debug_selector(|| format!("group-actions-{key}"))
                 .child(trigger),
-            theme,
         )
         .anchor(MenuAnchor::BottomLeft)
         .disabled(self.busy())
@@ -102,7 +101,6 @@ impl Shell {
             SharedString::from(format!("group-create-{key}")),
             "plus",
             tt("session.action.create"),
-            theme,
         )
         .hit_size(20.)
         .size(13.)
@@ -111,7 +109,6 @@ impl Shell {
             Section::Project(entry) if entry.folders.len() > 1 => menu(
                 SharedString::from(format!("group-folders-{key}")),
                 button.color(theme.muted),
-                theme,
             )
             .anchor(MenuAnchor::BottomLeft)
             .disabled(self.busy())

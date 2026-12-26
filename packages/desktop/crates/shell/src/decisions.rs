@@ -87,12 +87,9 @@ impl Shell {
         });
     }
 
-    pub(super) fn render_decision(
-        &self,
-        session: &Session,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> Option<Div> {
+    pub(super) fn render_decision(&self, session: &Session, cx: &mut Context<Self>) -> Option<Div> {
+        let theme = Theme::current();
+
         let (id, event) = pending(session)?;
         let draft = self
             .decision
@@ -100,7 +97,7 @@ impl Shell {
             .filter(|d| d.id == id && d.log == session.log_id())?;
         let request_id = id.to_owned();
         let session_id = session.id().to_owned();
-        let card = panel(theme).p_3().gap_2();
+        let card = panel().p_3().gap_2();
         let body = column()
             .max_h(px(220.))
             .gap_2()
@@ -139,7 +136,7 @@ impl Shell {
                             .children(buttons.into_iter().map(|(choice, label)| {
                                 let mut request = request.clone();
                                 request.decision = choice as i32;
-                                button(("permission", choice as usize), label, theme)
+                                button(("permission", choice as usize), label)
                                     .disabled(self.busy())
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.resolve(Command::Permission(request.clone()), cx)
@@ -170,7 +167,7 @@ impl Shell {
                                 let mut request = request.clone();
                                 request.decision = choice as i32;
                                 let field = draft.fields[0].clone();
-                                button(("plan", choice as usize), label, theme)
+                                button(("plan", choice as usize), label)
                                     .disabled(self.busy())
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         let mut request = request.clone();
@@ -197,21 +194,21 @@ impl Shell {
                                 .items
                                 .iter()
                                 .enumerate()
-                                .map(|(i, item)| self.render_item(i, item, draft, theme, cx)),
+                                .map(|(i, item)| self.render_item(i, item, draft, cx)),
                         ),
                     )
                     .child(
                         row()
                             .gap_2()
                             .child(
-                                button("skip", tt("common.action.skip"), theme)
+                                button("skip", tt("common.action.skip"))
                                     .disabled(self.busy())
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.resolve(Command::Question(request.clone()), cx)
                                     })),
                             )
                             .child(
-                                button("answer", tt("session.question.submit"), theme)
+                                button("answer", tt("session.question.submit"))
                                     .primary()
                                     .disabled(self.busy())
                                     .on_click(cx.listener(|this, _, _, cx| this.answer(cx))),
@@ -228,9 +225,10 @@ impl Shell {
         i: usize,
         item: &QuestionItem,
         draft: &Decision,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Div {
+        let theme = Theme::current();
+
         let mut options: Vec<_> = item.options.iter().collect();
         options.sort_by_key(|option| !option.recommended);
         let text = item.allow_other || matches!(item.r#type(), Type::Text | Type::Unspecified);
@@ -248,28 +246,27 @@ impl Shell {
                 };
                 let id = (gpui::SharedString::from(format!("answer-{i}")), j);
                 let field = draft.fields[i].clone();
-                let control =
-                    button(id, action, theme)
-                        .disabled(self.busy())
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            let Some(draft) = &mut this.decision else {
-                                return;
-                            };
-                            if draft.fields.get(i) != Some(&field) {
-                                return;
-                            }
-                            let choices = &mut draft.answers[i].selected;
-                            if !multi {
-                                choices.clear();
-                                field.update(cx, |input, cx| input.set_value("", window, cx));
-                            }
-                            if selected {
-                                choices.retain(|choice| choice != &label);
-                            } else {
-                                choices.push(label.clone());
-                            }
-                            cx.notify();
-                        }));
+                let control = button(id, action)
+                    .disabled(self.busy())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let Some(draft) = &mut this.decision else {
+                            return;
+                        };
+                        if draft.fields.get(i) != Some(&field) {
+                            return;
+                        }
+                        let choices = &mut draft.answers[i].selected;
+                        if !multi {
+                            choices.clear();
+                            field.update(cx, |input, cx| input.set_value("", window, cx));
+                        }
+                        if selected {
+                            choices.retain(|choice| choice != &label);
+                        } else {
+                            choices.push(label.clone());
+                        }
+                        cx.notify();
+                    }));
                 row().gap_2().child(control).child(
                     column().flex_1().child(option.label.clone()).child(
                         div()

@@ -3,7 +3,9 @@ use gpui::{HighlightStyle, Pixels, Point, TextLayout, point};
 use crate::Theme;
 
 /// Match the active theme's foreground and background for selected text.
-pub fn selection_style(theme: Theme) -> HighlightStyle {
+pub fn selection_style() -> HighlightStyle {
+    let theme = Theme::current();
+
     HighlightStyle {
         background_color: Some(theme.accent.into()),
         color: Some(theme.on_accent.into()),

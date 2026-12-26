@@ -83,15 +83,16 @@ impl Files {
         &self,
         path: &str,
         private: bool,
-        theme: Theme,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
+        let theme = Theme::current();
+
         let title = Path::new(path)
             .file_name()
             .and_then(|name| name.to_str())
             .unwrap_or_else(|| tt("files.error.unavailable"));
-        let toolbar = pane::toolbar(theme)
+        let toolbar = pane::toolbar()
             .child(
                 div()
                     .id("filename")
@@ -105,19 +106,18 @@ impl Files {
                     }))
                     .child(title.to_owned()),
             )
-            .child(self.actions(path, false, false, theme, cx))
+            .child(self.actions(path, false, false, cx))
             .when(!private, |bar| {
                 let path = path.to_owned();
                 bar.child(copy_button(
                     "copy-path",
                     "copy",
                     tt("common.action.copyPath"),
-                    theme,
                     move || path.clone(),
                 ))
             })
             .child(
-                icon_button("close-file", "x", tt("files.viewer.close"), theme)
+                icon_button("close-file", "x", tt("files.viewer.close"))
                     .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
             );
         let view = column()
@@ -135,21 +135,19 @@ impl Files {
                 } else {
                     error.to_owned()
                 },
-                theme,
                 cx.listener(move |this, _, _, cx| this.read(path.clone(), cx)),
             ));
         }
         let Some(file) = self.content.data() else {
-            return view.child(pane::loading(theme));
+            return view.child(pane::loading());
         };
         if file.too_large {
-            return view.child(pane::empty("file", tt("files.viewer.tooLarge"), "", theme));
+            return view.child(pane::empty("file", tt("files.viewer.tooLarge"), ""));
         }
         if !file.data.is_empty() && file.mime.starts_with("image/") {
             return view.child(
-                pane::body("file-preview", theme).child(
-                    Previews::default().render(0, &file.mime, &file.data, theme, window, cx),
-                ),
+                pane::body("file-preview")
+                    .child(Previews::default().render(0, &file.mime, &file.data, window, cx)),
             );
         }
         if file.is_binary {
@@ -157,11 +155,10 @@ impl Files {
                 "file",
                 tt("files.viewer.unsupported"),
                 file.mime.clone(),
-                theme,
             ));
         }
         if file.text.is_empty() {
-            return view.child(pane::empty("file", tt("files.viewer.empty"), "", theme));
+            return view.child(pane::empty("file", tt("files.viewer.empty"), ""));
         }
         let font = mono(cx);
         let key = SharedString::from(format!("file-source-{path}"));
@@ -215,7 +212,7 @@ impl Files {
         .flex_1()
         .min_h_0();
         view.when(file.truncated, |view| {
-            view.child(pane::section(tt("files.viewer.truncated"), theme).text_color(theme.warn))
+            view.child(pane::section(tt("files.viewer.truncated")).text_color(theme.warn))
         })
         .child(source)
     }

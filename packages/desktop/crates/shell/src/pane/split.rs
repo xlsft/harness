@@ -15,17 +15,13 @@ struct Move(Pane);
 struct Resize(usize);
 
 impl Shell {
-    pub(super) fn pane_tab(
-        &self,
-        pane: Pane,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> impl IntoElement {
+    pub(super) fn pane_tab(&self, pane: Pane, cx: &Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         pane::tab(
             ("pane-tab", pane as usize),
             pane.title(),
             self.panes.active() == Some(pane),
-            theme,
         )
         .debug_selector(move || format!("pane-tab-{}", pane.id()))
         .on_click(cx.listener(move |this, _, window, cx| this.open_pane(pane, window, cx)))
@@ -37,13 +33,9 @@ impl Shell {
         }))
     }
 
-    pub(super) fn pane_tree(
-        &self,
-        node: &Tree,
-        path: usize,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> AnyElement {
+    pub(super) fn pane_tree(&self, node: &Tree, path: usize, cx: &Context<Self>) -> AnyElement {
+        let theme = Theme::current();
+
         let Tree::Split {
             row: horizontal,
             share,
@@ -52,11 +44,11 @@ impl Shell {
         } = node
         else {
             let Tree::Leaf(id) = node else { unreachable!() };
-            return self.pane_leaf(*id, true, theme, cx);
+            return self.pane_leaf(*id, true, cx);
         };
         let horizontal = *horizontal;
         let grip = if horizontal {
-            pane::resize_handle(("pane-divider", path), theme)
+            pane::resize_handle(("pane-divider", path))
         } else {
             column()
                 .id(("pane-divider", path))
@@ -105,7 +97,7 @@ impl Shell {
                     .min_w_0()
                     .min_h_0()
                     .overflow_hidden()
-                    .child(self.pane_tree(first, path * 2, theme, cx)),
+                    .child(self.pane_tree(first, path * 2, cx)),
             )
             .child(
                 grip.debug_selector(move || format!("pane-divider-{path}"))
@@ -117,20 +109,16 @@ impl Shell {
                     .min_w_0()
                     .min_h_0()
                     .overflow_hidden()
-                    .child(self.pane_tree(second, path * 2 + 1, theme, cx)),
+                    .child(self.pane_tree(second, path * 2 + 1, cx)),
             )
             .into_any_element()
     }
 
-    pub(super) fn pane_leaf(
-        &self,
-        id: Pane,
-        expandable: bool,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> AnyElement {
+    pub(super) fn pane_leaf(&self, id: Pane, expandable: bool, cx: &Context<Self>) -> AnyElement {
+        let theme = Theme::current();
+
         let expanded = self.panes.active() == Some(id) && self.panes.layout.expanded.contains(&id);
-        let header = pane::header(id.title(), theme)
+        let header = pane::header(id.title())
             .id("pane-title")
             .debug_selector(move || format!("pane-title-{}", id.id()))
             .on_drag(Move(id), |_, _, _, cx| cx.new(|_| Empty))
@@ -144,7 +132,6 @@ impl Shell {
                         } else {
                             tt("workspace.pane.expand")
                         },
-                        theme,
                     )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         if expanded {
@@ -157,7 +144,7 @@ impl Shell {
                 )
             })
             .child(
-                icon_button("close-pane", "x", tt("workspace.pane.close"), theme).on_click(
+                icon_button("close-pane", "x", tt("workspace.pane.close")).on_click(
                     cx.listener(move |this, _, window, cx| this.close_pane(id, window, cx)),
                 ),
             );

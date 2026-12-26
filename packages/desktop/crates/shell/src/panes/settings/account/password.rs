@@ -2,7 +2,7 @@ use super::{Account, Resource};
 use gpui::{Context, Div, Entity, Subscription, Window, prelude::*, px};
 use harness_input::{Changed, Placeholder, Submit, TextInput};
 use harness_locales::tt;
-use harness_ui::{Theme, button, column, pane, row};
+use harness_ui::{button, column, pane, row};
 use harness_wire::harness::auth::v1::{ChangePasswordRequest, ChangePasswordResponse, UserSource};
 
 pub(super) struct Password {
@@ -47,36 +47,30 @@ impl Password {
         valid(current, next, confirm) && !self.result.loading()
     }
 
-    pub(super) fn view(&self, theme: Theme, cx: &mut Context<Account>) -> Div {
+    pub(super) fn view(&self, cx: &mut Context<Account>) -> Div {
         let ready = self.ready(cx);
         let confirm = self.fields[2].read(cx).value();
         let mismatch = !confirm.is_empty() && confirm != self.fields[1].read(cx).value();
         column()
             .gap(px(8.))
             .flex_none()
-            .child(pane::section(tt("account.password.title"), theme))
+            .child(pane::section(tt("account.password.title")))
             .child(tt("account.password.hint"))
             .children(self.fields.clone())
             .child(pane::setting(
                 tt("account.password.others"),
-                pane::switch(
-                    "revoke-others",
-                    tt("account.password.others"),
-                    self.others,
-                    theme,
-                )
-                .disabled(self.result.loading())
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.password.others = !this.password.others;
-                    cx.notify();
-                })),
-                theme,
+                pane::switch("revoke-others", tt("account.password.others"), self.others)
+                    .disabled(self.result.loading())
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.password.others = !this.password.others;
+                        cx.notify();
+                    })),
             ))
             .when(mismatch, |body| {
-                body.child(pane::error(tt("account.password.mismatch"), theme))
+                body.child(pane::error(tt("account.password.mismatch")))
             })
             .when_some(self.result.error(), |body, error| {
-                body.child(pane::error(error.to_owned(), theme))
+                body.child(pane::error(error.to_owned()))
             })
             .child(
                 row()
@@ -86,7 +80,7 @@ impl Password {
                         line.child(tt("account.password.changed"))
                     })
                     .child(
-                        button("change-password", tt("account.password.change"), theme)
+                        button("change-password", tt("account.password.change"))
                             .disabled(!ready)
                             .primary()
                             .on_click(

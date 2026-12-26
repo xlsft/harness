@@ -20,7 +20,9 @@ fn avatar_color(seed: &str) -> Hsla {
 }
 
 impl Shell {
-    pub(super) fn account(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    pub(super) fn account(&self, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let email = self
             .profile
             .as_deref()
@@ -61,7 +63,7 @@ impl Shell {
                     .child(name.to_owned()),
             )
             .child(icon("down", 11., theme.muted));
-        let account = menu("account", trigger, theme)
+        let account = menu("account", trigger)
             .anchor(MenuAnchor::TopLeft)
             .items((!email.is_empty()).then(|| menu_item(email.to_owned())))
             .item(
@@ -91,7 +93,6 @@ impl Shell {
                 .justify_center()
                 .tooltip(tooltip(tt("common.label.server")))
                 .child(icon("server", 15., theme.muted)),
-            theme,
         )
         .anchor(MenuAnchor::TopRight)
         .disabled(self.busy())
@@ -115,7 +116,7 @@ impl Shell {
             .child(div().flex_1())
             .child(server)
             .child(
-                icon_button("settings", "settings", tt("pane.settings.title"), theme).on_click(
+                icon_button("settings", "settings", tt("pane.settings.title")).on_click(
                     cx.listener(|this, _, window, cx| this.open_settings(None, window, cx)),
                 ),
             )

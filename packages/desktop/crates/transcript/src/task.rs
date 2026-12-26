@@ -10,8 +10,10 @@ use harness_workspace::task::plain_text;
 use regex::Regex;
 use std::{ops::Range, sync::LazyLock};
 
-pub(super) fn output(id: &str, text: &str, theme: Theme, cx: &App) -> Div {
-    panel(theme)
+pub(super) fn output(id: &str, text: &str, cx: &App) -> Div {
+    let theme = Theme::current();
+
+    panel()
         .w_full()
         .min_w_0()
         .child(
@@ -32,22 +34,18 @@ pub(super) fn output(id: &str, text: &str, theme: Theme, cx: &App) -> Div {
         .child(output_body(
             SharedString::from(format!("task-{id}")),
             text,
-            theme,
             cx,
         ))
 }
 
-pub(super) fn output_body(
-    id: impl Into<ElementId>,
-    text: &str,
-    theme: Theme,
-    cx: &App,
-) -> Stateful<Div> {
+pub(super) fn output_body(id: impl Into<ElementId>, text: &str, cx: &App) -> Stateful<Div> {
+    let theme = Theme::current();
+
     let mut text = plain_text(text.to_owned());
     if text.ends_with('\n') {
         text.pop();
     }
-    let spans = highlights(&text, theme)
+    let spans = highlights(&text)
         .map(|(range, color)| {
             (
                 range,
@@ -76,7 +74,9 @@ static OUTPUT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)(^[^\S\n]*[✓✔]|[0-9]+ passed)|(^[^\S\n]*[↓⚠]|[0-9]+ skipped)|(\b(?:FAIL|failed|Error)\b)|\[skipped\]|\([0-9]+\)|^[^\S\n]*(?:Test Files|Tests|Duration)").unwrap()
 });
 
-fn highlights(text: &str, theme: Theme) -> impl Iterator<Item = (Range<usize>, Rgba)> + '_ {
+fn highlights(text: &str) -> impl Iterator<Item = (Range<usize>, Rgba)> + '_ {
+    let theme = Theme::current();
+
     OUTPUT.captures_iter(text).map(move |capture| {
         let color = if capture.get(1).is_some() {
             theme.ok
@@ -97,9 +97,11 @@ mod tests {
 
     #[test]
     fn runner_output_highlights_preserve_utf8_ranges_and_skip_partial_words() {
+        let theme = Theme::current();
+
         let text = "  ✓ café\nTests 2 passed, 1 skipped, 2 failed\nFAIL [skipped] Errors";
-        let theme = Theme::dark();
-        let spans = highlights(text, theme)
+        Theme::set_mode("dark");
+        let spans = highlights(text)
             .map(|(range, color)| (&text[range], color))
             .collect::<Vec<_>>();
         assert_eq!(

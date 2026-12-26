@@ -306,12 +306,9 @@ impl Extensions {
         self.mutate(async move { service.create_mcp_server(request).await }, cx);
     }
 
-    pub(super) fn editor(
-        &self,
-        form: &Form,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> gpui::Stateful<Div> {
+    pub(super) fn editor(&self, form: &Form, cx: &Context<Self>) -> gpui::Stateful<Div> {
+        let theme = Theme::current();
+
         let admin = self.connector_admin();
         let transport = transports()
             .into_iter()
@@ -332,22 +329,18 @@ impl Extensions {
         } else {
             tt("extensions.server.add")
         };
-        let mut editor = pane::body("create-connector", theme)
+        let mut editor = pane::body("create-connector")
             .gap(px(10.))
-            .child(pane::section(title, theme))
+            .child(pane::section(title))
             .children(
                 form.required
                     .iter()
-                    .map(|v| pane::caption(v.name.clone(), v.description.clone(), theme)),
+                    .map(|v| pane::caption(v.name.clone(), v.description.clone())),
             )
-            .child(pane::field(
-                tt("common.field.name"),
-                form.name.clone(),
-                theme,
-            ))
+            .child(pane::field(tt("common.field.name"), form.name.clone()))
             .child(pane::setting(
                 tt("extensions.server.transport"),
-                pane::select_menu("connector-transport", transport, theme)
+                pane::select_menu("connector-transport", transport)
                     .disabled(busy)
                     .items(
                         transports()
@@ -376,11 +369,10 @@ impl Extensions {
                                 )
                             }),
                     ),
-                theme,
             ))
             .child(pane::field(
                 tt("extensions.scope.label"),
-                pane::select_menu("connector-scope", destination, theme)
+                pane::select_menu("connector-scope", destination)
                     .disabled(busy || editing)
                     .items(destinations(form.transport, admin).map(|(value, label)| {
                         menu_item(label)
@@ -392,7 +384,6 @@ impl Extensions {
                                 }
                             }))
                     })),
-                theme,
             ));
         if form.source == McpServerSource::Device {
             editor = editor.child(
@@ -406,39 +397,27 @@ impl Extensions {
                 .child(pane::field(
                     tt("extensions.server.command"),
                     form.command.clone(),
-                    theme,
                 ))
                 .child(pane::field(
                     tt("extensions.server.argumentsHint"),
                     form.arguments.clone(),
-                    theme,
                 ))
-                .child(pane::field(
-                    tt("extensions.server.env"),
-                    form.env.clone(),
-                    theme,
-                ));
+                .child(pane::field(tt("extensions.server.env"), form.env.clone()));
         } else {
             editor = editor
-                .child(pane::field(
-                    tt("common.field.url"),
-                    form.address.clone(),
-                    theme,
-                ))
+                .child(pane::field(tt("common.field.url"), form.address.clone()))
                 .child(pane::field(
                     tt("extensions.server.headers"),
                     form.headers.clone(),
-                    theme,
                 ))
                 .when(form.source == McpServerSource::Device, |view| {
                     view.child(pane::field(
                         tt("extensions.server.headersHelper"),
                         form.helper.clone(),
-                        theme,
                     ))
                 });
         }
-        editor = editor.child(self.secret_fields(form, theme, cx)).child(
+        editor = editor.child(self.secret_fields(form, cx)).child(
             button(
                 "more-connector-options",
                 if form.advanced {
@@ -446,7 +425,6 @@ impl Extensions {
                 } else {
                     tt("extensions.server.more")
                 },
-                theme,
             )
             .on_click(cx.listener(|this, _, _, cx| {
                 if let Some(form) = &mut this.form {
@@ -459,7 +437,7 @@ impl Extensions {
             let label = tt("extensions.server.alwaysLoadTools");
             editor = editor.child(pane::setting(
                 label,
-                pane::switch("connector-load", label, form.always_load, theme)
+                pane::switch("connector-load", label, form.always_load)
                     .disabled(busy)
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(form) = &mut this.form {
@@ -467,7 +445,6 @@ impl Extensions {
                             cx.notify();
                         }
                     })),
-                theme,
             ));
             for (label, field) in [
                 (tt("extensions.server.timeout"), &form.timeout),
@@ -475,37 +452,29 @@ impl Extensions {
                 (tt("extensions.server.allowedTools"), &form.allowed),
                 (tt("extensions.server.deniedTools"), &form.denied),
             ] {
-                editor = editor.child(pane::field(label, field.clone(), theme));
+                editor = editor.child(pane::field(label, field.clone()));
             }
             if form.transport != Transport::Stdio {
                 let label = tt("extensions.server.interaction");
                 editor = editor
                     .child(pane::setting(
                         label,
-                        pane::switch(
-                            "connector-interaction",
-                            label,
-                            form.require_confirmation,
-                            theme,
-                        )
-                        .disabled(busy)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if let Some(form) = &mut this.form {
-                                form.require_confirmation = !form.require_confirmation;
-                                cx.notify();
-                            }
-                        })),
-                        theme,
+                        pane::switch("connector-interaction", label, form.require_confirmation)
+                            .disabled(busy)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Some(form) = &mut this.form {
+                                    form.require_confirmation = !form.require_confirmation;
+                                    cx.notify();
+                                }
+                            })),
                     ))
                     .child(pane::field(
                         tt("extensions.server.clientId"),
                         form.client_id.clone(),
-                        theme,
                     ))
                     .child(pane::field(
                         tt("extensions.server.scopes"),
                         form.scopes.clone(),
-                        theme,
                     ));
             }
         }
@@ -513,7 +482,6 @@ impl Extensions {
             submit,
             form.name.read(cx).value(),
             form.server(cx).is_some() && form.secrets.changes(cx).is_some(),
-            theme,
             cx,
         ))
     }

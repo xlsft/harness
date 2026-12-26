@@ -64,10 +64,11 @@ impl Terminal {
     pub(super) fn viewport(
         &self,
         tab: &Tab,
-        theme: Theme,
         window: &Window,
         cx: &Context<Self>,
     ) -> impl IntoElement {
+        let theme = Theme::current();
+
         let family = mono(cx);
         let system = cx.text_system();
         let width = system
@@ -221,11 +222,10 @@ impl Terminal {
                             r,
                             &tab.selection,
                             tab.hovered.as_ref(),
-                            theme,
                         ))
                     }))
                     .when(cursor, |grid| {
-                        grid.children(self.cursor.overlay(screen, width, theme))
+                        grid.children(self.cursor.overlay(screen, width))
                     }),
             )
     }

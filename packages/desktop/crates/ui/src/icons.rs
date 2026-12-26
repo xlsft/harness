@@ -37,8 +37,10 @@ pub fn icon(name: &str, size: f32, color: Rgba) -> Svg {
 }
 
 /// Frame a compact icon or logo at the standard size used by list rows.
-pub fn monogram(content: impl IntoElement, theme: Theme) -> Div {
-    crate::panel(theme)
+pub fn monogram(content: impl IntoElement) -> Div {
+    let theme = Theme::current();
+
+    crate::panel()
         .flex_none()
         .size(px(28.))
         .rounded(px(6.))
@@ -61,12 +63,12 @@ pub fn spinner(id: impl Into<ElementId>, size: f32, color: Rgba) -> impl IntoEle
 struct Mark;
 
 impl RenderOnce for Mark {
-    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         svg()
             .absolute()
             .size_full()
             .path("icons/mark.svg")
-            .text_color(Theme::from_appearance(window.appearance()).accent)
+            .text_color(Theme::current().accent)
     }
 }
 

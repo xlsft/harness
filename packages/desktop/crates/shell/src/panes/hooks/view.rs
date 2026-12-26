@@ -5,9 +5,10 @@ use harness_ui::{Theme, button, column, icon_button, mono, pane, panel, row};
 use super::{ConfiguredHook, Hooks, Status};
 
 impl Render for Hooks {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let frame = pane::frame(theme);
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        let frame = pane::frame();
         if let Some(hash) = &self.review
             && let Some(list) = self.list.data()
         {
@@ -16,14 +17,14 @@ impl Render for Hooks {
                 .hooks
                 .iter()
                 .filter(|hook| hook.trust_hash == hash)
-                .map(|hook| details(hook, theme, cx));
-            let cancel = button("cancel", tt("common.action.cancel"), theme).on_click(cx.listener(
+                .map(|hook| details(hook, cx));
+            let cancel = button("cancel", tt("common.action.cancel")).on_click(cx.listener(
                 |this, _, _, cx| {
                     this.review = None;
                     cx.notify();
                 },
             ));
-            let confirm = button("confirm", tt("hooks.trust.confirm"), theme)
+            let confirm = button("confirm", tt("hooks.trust.confirm"))
                 .disabled(!self.available(hash))
                 .on_click(cx.listener({
                     let hash = hash.to_owned();
@@ -31,7 +32,7 @@ impl Render for Hooks {
                 }));
             let warning = tt("hooks.trust.warning");
             return frame.child(
-                pane::body("hook-review", theme)
+                pane::body("hook-review")
                     .child(div().text_color(theme.warn).child(warning))
                     .children(affected)
                     .child(row().gap(px(6.)).child(cancel).child(confirm)),
@@ -39,8 +40,8 @@ impl Render for Hooks {
         }
 
         let frame = frame.child(
-            pane::toolbar(theme).justify_end().child(
-                icon_button("refresh", "refresh", tt("common.action.refresh"), theme)
+            pane::toolbar().justify_end().child(
+                icon_button("refresh", "refresh", tt("common.action.refresh"))
                     .disabled(self.preferences.loading())
                     .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
             ),
@@ -52,16 +53,15 @@ impl Render for Hooks {
             "hooks-enabled",
             tt("hooks.preferences.enabled"),
             enabled.unwrap_or(true),
-            theme,
         )
         .disabled(enabled.is_none() || self.preferences.loading())
         .on_click(cx.listener(|this, _, _, cx| this.toggle(cx)));
-        let mut body = pane::body("hooks", theme)
+        let mut body = pane::body("hooks")
             .text_size(px(12.))
             .text_color(theme.muted)
             .child(div().child(description))
             .child(
-                panel(theme)
+                panel()
                     .flex_none()
                     .p(px(10.))
                     .gap(px(4.))
@@ -76,22 +76,20 @@ impl Render for Hooks {
         if let Some(message) = self.preferences.error() {
             body = body.child(pane::retry(
                 message.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
         }
-        body = body.child(pane::section(tt("hooks.configuration.title"), theme));
+        body = body.child(pane::section(tt("hooks.configuration.title")));
         if let Some(message) = self.list.error()
             && self.preferences.error().is_none()
         {
             body = body.child(pane::retry(
                 message.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.refresh(cx)),
             ));
         }
         if self.list.loading() {
-            body = body.child(pane::loading(theme));
+            body = body.child(pane::loading());
         }
         if let Some(list) = self.list.data() {
             let scope = if list.cwd.is_empty() {
@@ -101,10 +99,10 @@ impl Render for Hooks {
             };
             body = body.child(div().child(scope));
             if list.hooks.is_empty() {
-                body = body.child(pane::empty("", tt("hooks.configuration.empty"), "", theme));
+                body = body.child(pane::empty("", tt("hooks.configuration.empty"), ""));
             }
             for (index, hook) in list.hooks.iter().enumerate() {
-                let mut item = details(hook, theme, cx);
+                let mut item = details(hook, cx);
                 if hook.status() == Status::NeedsDeviceTrust {
                     let hash = hook.trust_hash.clone();
                     if let Some(message) = self.trust.get(&hash).and_then(|save| save.error()) {
@@ -112,7 +110,7 @@ impl Render for Hooks {
                     }
                     item = item.child(
                         row().child(
-                            button(("trust-hook", index), tt("hooks.trust.grant"), theme)
+                            button(("trust-hook", index), tt("hooks.trust.grant"))
                                 .disabled(!self.ready(&hash))
                                 .on_click(
                                     cx.listener(move |this, _, _, cx| this.review(&hash, cx)),
@@ -127,7 +125,9 @@ impl Render for Hooks {
     }
 }
 
-fn details(hook: &ConfiguredHook, theme: Theme, cx: &Context<Hooks>) -> Div {
+fn details(hook: &ConfiguredHook, cx: &Context<Hooks>) -> Div {
+    let theme = Theme::current();
+
     let title = if hook.matcher.is_empty() {
         hook.event.clone()
     } else {
@@ -161,7 +161,7 @@ fn details(hook: &ConfiguredHook, theme: Theme, cx: &Context<Hooks>) -> Div {
         Status::BlockedByPolicy => (tt("hooks.status.policyBlocked"), theme.warn),
         Status::Unsupported | Status::Unspecified => (tt("hooks.status.inactive"), theme.warn),
     };
-    panel(theme)
+    panel()
         .flex_none()
         .min_w_0()
         .p(px(10.))

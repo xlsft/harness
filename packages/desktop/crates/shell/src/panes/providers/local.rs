@@ -49,9 +49,10 @@ impl Providers {
         &self,
         mut body: Stateful<Div>,
         provider: &agent::LocalProvider,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let theme = Theme::current();
+
         let enabled = provider.enabled;
         let status = if !enabled {
             tt("providers.local.off")
@@ -62,12 +63,11 @@ impl Providers {
         };
         body = body
             .child(
-                Self::header("server", &provider.name, &provider.base_url, theme).child(
+                Self::header("server", &provider.name, &provider.base_url).child(
                     pane::switch(
                         "enabled",
                         format_tt("providers.model.select", &[&provider.name]),
                         enabled,
-                        theme,
                     )
                     .disabled(self.busy())
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -75,7 +75,7 @@ impl Providers {
                     })),
                 ),
             )
-            .child(pane::section(status, theme).child(provider.version.clone()));
+            .child(pane::section(status).child(provider.version.clone()));
         if !provider.reachable && enabled {
             body = body.child(
                 div()
@@ -90,29 +90,22 @@ impl Providers {
                 } else {
                     &model.display_name
                 };
-                let mut item = self.model(name, details(model), theme);
+                let mut item = self.model(name, details(model));
                 if provider.kind() == agent::LocalProviderKind::Ollama {
                     let target = name.clone();
                     let name = model.name.clone();
                     item = item.child(
-                        icon_button(
-                            ("delete-model", index),
-                            "trash",
-                            tt("common.action.delete"),
-                            theme,
-                        )
-                        .disabled(self.busy())
-                        .color(theme.bad)
-                        .on_click(cx.listener(
-                            move |this, _, window, cx| {
+                        icon_button(("delete-model", index), "trash", tt("common.action.delete"))
+                            .disabled(self.busy())
+                            .color(theme.bad)
+                            .on_click(cx.listener(move |this, _, window, cx| {
                                 this.confirm(
                                     target.clone(),
                                     Change::Model(name.clone()),
                                     window,
                                     cx,
                                 )
-                            },
-                        )),
+                            })),
                     );
                 }
                 body = body.child(item);
@@ -123,7 +116,7 @@ impl Providers {
             && provider.reachable
         {
             body = body.child(
-                button("pull-model", tt("providers.action.pull"), theme)
+                button("pull-model", tt("providers.action.pull"))
                     .disabled(self.busy())
                     .on_click(cx.listener(|this, _, window, cx| this.start_pull(window, cx))),
             );
@@ -134,7 +127,7 @@ impl Providers {
             } else {
                 provider.name.clone()
             };
-            body = body.child(self.remove(name, Change::Endpoint, theme, cx));
+            body = body.child(self.remove(name, Change::Endpoint, cx));
         }
         body
     }

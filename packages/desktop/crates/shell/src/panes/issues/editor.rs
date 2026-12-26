@@ -3,7 +3,7 @@ use super::{Issues, Resource, actions::Effect, filters::split_labels};
 use gpui::{App, Context, Div, Entity, Focusable, Subscription, Window, prelude::*};
 use harness_input::{Confirmation, TextInput};
 use harness_locales::tt;
-use harness_ui::{Theme, button, pane};
+use harness_ui::{button, pane};
 use harness_wire::harness::library::v1::{
     BoardScope, Card, CardRelationKind, CommentCardRequest, CreateBoardRequest, CreateCardRequest,
     DeleteBoardRequest, DeleteCardRequest, RelateCardRequest, TrackerConnection, UpdateCardRequest,
@@ -60,8 +60,8 @@ impl Field {
             input,
         }
     }
-    fn render(&self, theme: Theme) -> Div {
-        pane::field(self.label, self.input.clone(), theme)
+    fn render(&self) -> Div {
+        pane::field(self.label, self.input.clone())
     }
     fn text<'a>(&'a self, cx: &'a App) -> &'a str {
         self.input.read(cx).value().trim()
@@ -158,17 +158,16 @@ impl Editor {
     pub(super) fn render(
         &self,
         connections: &Resource<Vec<TrackerConnection>>,
-        theme: Theme,
         cx: &Context<Issues>,
     ) -> Div {
-        let body = pane::body("issue-editor", theme);
+        let body = pane::body("issue-editor");
         let (title, body) = match self {
-            Self::Board(_, field) => (tt("issues.board.create"), body.child(field.render(theme))),
+            Self::Board(_, field) => (tt("issues.board.create"), body.child(field.render())),
             Self::Relation(req, field) => (
                 super::detail::relation_label(req.kind()),
-                body.child(field.render(theme)),
+                body.child(field.render()),
             ),
-            Self::Comment(_, field) => (tt("issues.card.comment"), body.child(field.render(theme))),
+            Self::Comment(_, field) => (tt("issues.card.comment"), body.child(field.render())),
             Self::Card(_, form) | Self::New(_, form) => (
                 if matches!(self, Self::New(..)) {
                     tt("issues.card.create")
@@ -177,22 +176,18 @@ impl Editor {
                 },
                 body.children(
                     [&form.title, &form.description, &form.due, &form.labels]
-                        .map(|field| field.render(theme)),
+                        .map(|field| field.render()),
                 ),
             ),
             Self::Settings(form) => (
                 tt("issues.board.settings"),
                 body.when_some(connections.error(), |body, error| {
-                    body.child(pane::error(error.to_owned(), theme))
+                    body.child(pane::error(error.to_owned()))
                 })
-                .child(form.render(
-                    connections.data().map_or(&[], Vec::as_slice),
-                    theme,
-                    cx,
-                )),
+                .child(form.render(connections.data().map_or(&[], Vec::as_slice), cx)),
             ),
             Self::DeleteBoard(_, check) | Self::Delete(_, check) => {
-                (tt("common.action.delete"), body.child(check.field(theme)))
+                (tt("common.action.delete"), body.child(check.field()))
             }
         };
         let caption = if matches!(self, Self::Delete(..) | Self::DeleteBoard(..)) {
@@ -200,19 +195,19 @@ impl Editor {
         } else {
             tt("common.action.save")
         };
-        pane::frame(theme)
+        pane::frame()
             .child(
-                pane::header(title, theme)
+                pane::header(title)
                     .child(
-                        button("cancel-edit", tt("common.action.cancel"), theme).on_click(
-                            cx.listener(|this, _, _, cx| {
+                        button("cancel-edit", tt("common.action.cancel")).on_click(cx.listener(
+                            |this, _, _, cx| {
                                 this.editor = None;
                                 cx.notify();
-                            }),
-                        ),
+                            },
+                        )),
                     )
                     .child(
-                        button("apply-edit", caption, theme)
+                        button("apply-edit", caption)
                             .disabled(!self.ready(cx))
                             .on_click(cx.listener(|this, _, _, cx| this.apply_edit(cx))),
                     ),

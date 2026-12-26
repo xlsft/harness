@@ -232,31 +232,30 @@ impl SideChats {
 
 impl Render for SideChats {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let frame = pane::frame(theme);
+        let theme = Theme::current();
+
+        let frame = pane::frame();
         if self.remote {
             return frame.child(pane::empty(
                 "chat",
                 tt("session.sideChat.remoteTitle"),
                 tt("session.sideChat.remoteHint"),
-                theme,
             ));
         }
         if let Some(error) = self.listing.error() {
             return frame.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
         }
         let Some((active, _)) = self.tabs.get(self.selected) else {
-            return frame.child(pane::loading(theme));
+            return frame.child(pane::loading());
         };
         let active = active.clone();
         let locked = self.deleting.loading();
-        let mut view = frame.child(self.toolbar(theme, cx));
+        let mut view = frame.child(self.toolbar(cx));
         if let Some(error) = self.deleting.error() {
-            view = view.child(pane::error(error.to_owned(), theme));
+            view = view.child(pane::error(error.to_owned()));
         }
         if let Some(index) = self.closing.front().and_then(|id| self.index(*id))
             && let Some(info) = &self.tabs[index].0.read(cx).info
@@ -272,18 +271,18 @@ impl Render for SideChats {
             let field = self.confirmation.as_ref().unwrap();
             return view
                 .child(
-                    pane::body("delete-chat", theme)
-                        .child(pane::section(tt("session.sideChat.deleteTitle"), theme))
+                    pane::body("delete-chat")
+                        .child(pane::section(tt("session.sideChat.deleteTitle")))
                         .child(
                             div()
                                 .text_color(theme.bad)
                                 .child(tt("session.sideChat.deleteWarning")),
                         )
-                        .child(field.field(theme))
+                        .child(field.field())
                         .child(
                             row()
                                 .child(
-                                    button("cancel-delete", tt("common.action.cancel"), theme)
+                                    button("cancel-delete", tt("common.action.cancel"))
                                         .disabled(locked)
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.cancel_close();
@@ -294,18 +293,14 @@ impl Render for SideChats {
                                         })),
                                 )
                                 .child(
-                                    button(
-                                        "delete-chat-confirm",
-                                        tt("common.action.delete"),
-                                        theme,
-                                    )
-                                    .color(theme.bad)
-                                    .disabled(locked || !field.valid(cx))
-                                    .on_click(cx.listener(|this, _, _, cx| this.delete(cx))),
+                                    button("delete-chat-confirm", tt("common.action.delete"))
+                                        .color(theme.bad)
+                                        .disabled(locked || !field.valid(cx))
+                                        .on_click(cx.listener(|this, _, _, cx| this.delete(cx))),
                                 ),
                         ),
                 )
-                .when(locked, |view| view.child(pane::loading(theme)));
+                .when(locked, |view| view.child(pane::loading()));
         }
         view.child(active)
     }

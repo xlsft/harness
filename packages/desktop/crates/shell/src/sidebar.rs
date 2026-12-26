@@ -74,7 +74,9 @@ impl Shell {
         true
     }
 
-    pub(super) fn sidebar(&self, theme: Theme, _: &mut Window, cx: &mut Context<Self>) -> Div {
+    pub(super) fn sidebar(&self, _: &mut Window, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         column()
             .debug_selector(|| "sidebar".into())
             .h_full()
@@ -83,13 +85,15 @@ impl Shell {
             .font_family(SANS)
             .border_r_1()
             .border_color(theme.divider)
-            .child(self.shortcuts(theme, cx))
-            .child(self.history(theme, cx))
-            .child(self.account(theme, cx))
-            .children(self.project_dialog(theme, cx))
+            .child(self.shortcuts(cx))
+            .child(self.history(cx))
+            .child(self.account(cx))
+            .children(self.project_dialog(cx))
     }
 
-    fn shortcuts(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    fn shortcuts(&self, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let brand = row()
             .flex_none()
             .h(px(36.))
@@ -100,20 +104,18 @@ impl Shell {
             .justify_between()
             .child(wordmark(125., theme.strong))
             .child(
-                icon_button("search", "search", tt("common.action.search"), theme).on_click(
-                    cx.listener(|this, _, window, cx| {
-                        this.open_search(crate::search::Scope::All, window, cx)
-                    }),
-                ),
+                icon_button("search", "search", tt("common.action.search")).on_click(cx.listener(
+                    |this, _, window, cx| this.open_search(crate::search::Scope::All, window, cx),
+                )),
             );
-        let create = item("new", theme)
+        let create = item("new")
             .debug_selector(|| "sidebar-new".into())
             .text_color(theme.strong)
             .child(icon("plus", 15., theme.strong))
             .child(div().flex_1().child(tt("session.action.create")))
-            .child(primary_shortcut("N", theme));
+            .child(primary_shortcut("N"));
         let shortcuts = [Pane::Artifacts, Pane::Scheduled, Pane::Extensions];
-        let more = item("sidebar-more", theme)
+        let more = item("sidebar-more")
             .w_full()
             .child(icon("more", 15., theme.text))
             .child(div().flex_1().child(tt("common.action.more")))
@@ -130,12 +132,12 @@ impl Shell {
                     .child(if self.busy() {
                         create.text_color(theme.muted)
                     } else {
-                        interactive(create, theme).on_click(cx.listener(|this, _, window, cx| {
+                        interactive(create).on_click(cx.listener(|this, _, window, cx| {
                             this.new_session(window, cx);
                         }))
                     })
                     .children(shortcuts.iter().copied().map(|pane| {
-                        interactive(item(("shortcut", pane as usize), theme), theme)
+                        interactive(item(("shortcut", pane as usize)))
                             .debug_selector(move || format!("shortcut-{pane:?}"))
                             .when(self.panes.active() == Some(pane), |row| {
                                 row.bg(theme.raised)
@@ -147,7 +149,7 @@ impl Shell {
                             }))
                     }))
                     .child(
-                        menu("sidebar-more-menu", more, theme)
+                        menu("sidebar-more-menu", more)
                             .anchor(MenuAnchor::BottomLeft)
                             .items(
                                 Pane::ALL

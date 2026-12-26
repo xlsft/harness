@@ -33,7 +33,9 @@ fn disabled_tint(tint: Rgba) -> Rgba {
 }
 
 impl Gallery {
-    pub(super) fn presets(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    pub(super) fn presets(&self, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let grid = Grid::presets(self.width);
         let width = grid.cell;
         let inset = if width >= 256. { 10. } else { 4. };
@@ -154,9 +156,9 @@ impl Gallery {
                                 .child(label),
                         );
                     if let Some(prompt) = prompt {
-                        list_action(item, theme).on_click(cx.listener(
-                            move |this, _, window, cx| this.ctx.new_draft(prompt, window, cx),
-                        ))
+                        list_action(item).on_click(cx.listener(move |this, _, window, cx| {
+                            this.ctx.new_draft(prompt, window, cx)
+                        }))
                     } else {
                         item
                     }

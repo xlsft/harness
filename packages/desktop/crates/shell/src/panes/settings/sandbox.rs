@@ -162,26 +162,21 @@ impl Settings {
         cx.notify();
     }
 
-    pub(super) fn sandbox_options(
-        &mut self,
-        theme: Theme,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    pub(super) fn sandbox_options(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         if self.sandbox.loading() || self.preferences.loading() {
-            return pane::loading(theme);
+            return pane::loading();
         }
         if let Some(error) = self.sandbox.error().or_else(|| self.preferences.error()) {
             return pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load_sandbox(cx)),
             );
         }
         let Some(status) = self.sandbox.data() else {
             return pane::retry(
                 tt("settings.appearance.loadError"),
-                theme,
                 cx.listener(|this, _, _, cx| this.load_sandbox(cx)),
             );
         };
@@ -190,16 +185,11 @@ impl Settings {
             .flex_none()
             .gap(px(8.))
             .child(
-                pane::section(tt("diagnostics.check.sandbox"), theme)
+                pane::section(tt("diagnostics.check.sandbox"))
                     .child(div().flex_1().child(status.platform.clone()))
                     .child(
-                        icon_button(
-                            "refresh-sandbox",
-                            "refresh",
-                            tt("common.action.refresh"),
-                            theme,
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| this.load_sandbox(cx))),
+                        icon_button("refresh-sandbox", "refresh", tt("common.action.refresh"))
+                            .on_click(cx.listener(|this, _, _, cx| this.load_sandbox(cx))),
                     ),
             )
             .when_some(availability(status), |body, message| {
@@ -219,7 +209,6 @@ impl Settings {
                 "box",
                 tt("diagnostics.check.sandbox"),
                 tt("session.history.grouping.none"),
-                theme,
             ));
         };
         let form = self
@@ -234,12 +223,11 @@ impl Settings {
                       change: fn(&mut SandboxPreferences)| {
             pane::setting(
                 label,
-                pane::switch(id, label, enabled, theme)
+                pane::switch(id, label, enabled)
                     .disabled(locked || disabled || dirty)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.confirm_sandbox(change, window, cx)
                     })),
-                theme,
             )
         };
         let field = |label: &'static str, input: &Entity<TextInput>| {
@@ -251,7 +239,7 @@ impl Settings {
             } else {
                 input.clone().into_any_element()
             };
-            pane::field(label, value, theme)
+            pane::field(label, value)
         };
         let hint = |text: &'static str| div().text_color(theme.muted).child(text);
         body.child(toggle(
@@ -278,7 +266,7 @@ impl Settings {
                 row()
                     .gap(px(8.))
                     .child(
-                        button("sandbox-save", tt("common.action.save"), theme)
+                        button("sandbox-save", tt("common.action.save"))
                             .primary()
                             .disabled(locked)
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -286,7 +274,7 @@ impl Settings {
                             })),
                     )
                     .child(
-                        button("sandbox-cancel", tt("common.action.cancel"), theme)
+                        button("sandbox-cancel", tt("common.action.cancel"))
                             .disabled(locked)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.sandbox_form = None;
@@ -295,7 +283,7 @@ impl Settings {
                     ),
             )
         })
-        .child(pane::section(tt("settings.sandbox.access"), theme))
+        .child(pane::section(tt("settings.sandbox.access")))
         .child(toggle(
             "sandbox-localhost",
             tt("settings.sandbox.localhost"),

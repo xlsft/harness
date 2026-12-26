@@ -92,7 +92,9 @@ impl Shell {
         }
     }
 
-    pub(super) fn link_notice(&self, theme: Theme, cx: &mut Context<Self>) -> Option<Div> {
+    pub(super) fn link_notice(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let theme = Theme::current();
+
         let linked = self
             .selected
             .as_ref()
@@ -115,7 +117,7 @@ impl Shell {
             _ => return None,
         };
         Some(
-            panel(theme)
+            panel()
                 .p_3()
                 .gap_2()
                 .w_full()
@@ -132,13 +134,13 @@ impl Shell {
                     view.child(div().truncate().child(folder.to_owned()))
                 })
                 .child(
-                    button("dismiss-link", tt("common.action.dismiss"), theme).on_click(
-                        cx.listener(|this, _, _, cx| {
+                    button("dismiss-link", tt("common.action.dismiss")).on_click(cx.listener(
+                        |this, _, _, cx| {
                             this.pending_link = None;
                             this.linked_draft = false;
                             cx.notify();
-                        }),
-                    ),
+                        },
+                    )),
                 ),
         )
     }

@@ -1,6 +1,6 @@
 use gpui::{AnyWindowHandle, Context, Div, Window, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Theme, button, menu_item, pane, row};
+use harness_ui::{button, menu_item, pane, row};
 use harness_wire::harness::{
     agent::v1::{PrepareIssueSessionRequest, PrepareIssueSessionResponse},
     library::v1::{
@@ -168,12 +168,11 @@ impl Issues {
         card: &Card,
         board: Option<&Board>,
         members: &[ProjectMember],
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
         let id = card.id.clone();
         let bar = row().flex_none().flex_wrap().gap(px(8.)).child(
-            button("start-issue", tt("issues.card.start"), theme).on_click(
+            button("start-issue", tt("issues.card.start")).on_click(
                 cx.listener(move |this, _, window, cx| this.start(id.clone(), window, cx)),
             ),
         );
@@ -185,7 +184,7 @@ impl Issues {
             .iter()
             .find(|stage| stage.id == card.stage_id)
             .map_or(tt("issues.card.stage"), |stage| &stage.name);
-        let stages = pane::select_menu("stage", stage.to_owned(), theme).items(
+        let stages = pane::select_menu("stage", stage.to_owned()).items(
             board.stages.iter().filter_map(|stage| {
                 let request = movement(card, board, &stage.id, "")?;
                 Some(
@@ -198,7 +197,7 @@ impl Issues {
                 )
             }),
         );
-        let priorities = pane::select_menu("priority", tt("issues.card.priority"), theme).items(
+        let priorities = pane::select_menu("priority", tt("issues.card.priority")).items(
             PRIORITIES.map(|value| {
                 let patch = UpdateCardRequest {
                     id: card.id.clone(),
@@ -211,7 +210,7 @@ impl Issues {
                     .on_click(cx.listener(move |this, _, _, cx| this.patch(patch.clone(), cx)))
             }),
         );
-        let assignees = pane::select_menu("assignees", tt("issues.card.assignees"), theme).items(
+        let assignees = pane::select_menu("assignees", tt("issues.card.assignees")).items(
             members.iter().map(|member| {
                 let mut ids = card.assignee_ids.clone();
                 let selected = ids.contains(&member.user_id);
@@ -233,18 +232,16 @@ impl Issues {
             }),
         );
         bar.child(stages)
+            .child(button("edit-issue", tt("common.action.edit")).on_click(
+                cx.listener(|this, _, window, cx| this.edit(super::editor::Edit::Card, window, cx)),
+            ))
             .child(
-                button("edit-issue", tt("common.action.edit"), theme).on_click(cx.listener(
-                    |this, _, window, cx| this.edit(super::editor::Edit::Card, window, cx),
-                )),
-            )
-            .child(
-                button("add-comment", tt("issues.card.comment"), theme).on_click(cx.listener(
+                button("add-comment", tt("issues.card.comment")).on_click(cx.listener(
                     |this, _, window, cx| this.edit(super::editor::Edit::Comment, window, cx),
                 )),
             )
             .child(
-                button("delete-issue", tt("common.action.delete"), theme).on_click(cx.listener(
+                button("delete-issue", tt("common.action.delete")).on_click(cx.listener(
                     |this, _, window, cx| this.edit(super::editor::Edit::Delete, window, cx),
                 )),
             )
@@ -256,20 +253,18 @@ impl Issues {
                     .is_some_and(|output| output.status() == CardOutputStatus::Failed),
                 |bar| {
                     let card_id = card.id.clone();
-                    bar.child(
-                        button("retry-output", tt("common.action.retry"), theme).on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                let service = this.ctx.service.clone();
-                                let request = RetryCardOutputRequest {
-                                    card_id: card_id.clone(),
-                                };
-                                this.submit(cx, async move {
-                                    service.retry_card_output(request).await?;
-                                    Ok(Effect::Refresh)
-                                });
-                            }),
-                        ),
-                    )
+                    bar.child(button("retry-output", tt("common.action.retry")).on_click(
+                        cx.listener(move |this, _, _, cx| {
+                            let service = this.ctx.service.clone();
+                            let request = RetryCardOutputRequest {
+                                card_id: card_id.clone(),
+                            };
+                            this.submit(cx, async move {
+                                service.retry_card_output(request).await?;
+                                Ok(Effect::Refresh)
+                            });
+                        }),
+                    ))
                 },
             )
     }

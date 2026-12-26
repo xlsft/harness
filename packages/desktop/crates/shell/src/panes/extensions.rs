@@ -176,40 +176,39 @@ impl Extensions {
         });
     }
 
-    fn listing(&self, theme: Theme, cx: &Context<Self>) -> AnyElement {
+    fn listing(&self, cx: &Context<Self>) -> AnyElement {
         if let Some(draft) = &self.draft {
-            return self.draft_editor(draft, theme, cx);
+            return self.draft_editor(draft, cx);
         }
         if let Some(form) = &self.form {
-            return self.editor(form, theme, cx).into_any_element();
+            return self.editor(form, cx).into_any_element();
         }
         if self.listing.loading() {
-            return pane::loading(theme).into_any_element();
+            return pane::loading().into_any_element();
         }
         if let Some(error) = self.listing.error() {
             return pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             )
             .into_any_element();
         }
         match self.listing.data() {
-            Some(Listing::Discover(data)) => return self.discover(data, theme, cx),
-            Some(Listing::Skills(data)) => return self.skills(data, theme, cx),
-            Some(Listing::Plugins(data)) => return self.plugins(data, theme, cx),
-            Some(Listing::Connectors(data)) => return self.connectors(data, theme, cx),
+            Some(Listing::Discover(data)) => return self.discover(data, cx),
+            Some(Listing::Skills(data)) => return self.skills(data, cx),
+            Some(Listing::Plugins(data)) => return self.plugins(data, cx),
+            Some(Listing::Connectors(data)) => return self.connectors(data, cx),
             Some(Listing::Commands(data)) if !data.commands.is_empty() => {
-                return pane::body("mcp-commands", theme)
+                return pane::body("mcp-commands")
                     .children(data.commands.iter().enumerate().map(|(index, command)| {
-                        self.mention(index, &command.command, &command.description, theme, cx)
+                        self.mention(index, &command.command, &command.description, cx)
                     }))
                     .into_any_element();
             }
             Some(Listing::Resources(data)) if !data.resources.is_empty() => {
-                return pane::body("mcp-resources", theme)
+                return pane::body("mcp-resources")
                     .children(data.resources.iter().enumerate().map(|(index, resource)| {
-                        self.mention(index, &resource.mention, &resource.description, theme, cx)
+                        self.mention(index, &resource.mention, &resource.description, cx)
                     }))
                     .into_any_element();
             }
@@ -223,7 +222,6 @@ impl Extensions {
             } else {
                 ""
             },
-            theme,
         )
         .into_any_element()
     }
@@ -233,7 +231,6 @@ impl Extensions {
         index: usize,
         text: &str,
         description: &str,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> pane::Suggestion {
         let draft = text.to_owned();
@@ -241,7 +238,6 @@ impl Extensions {
             ("mcp-mention", index),
             draft.clone(),
             description.to_owned(),
-            theme,
         )
         .on_click(cx.listener(move |this, _, window, cx| {
             this.ctx.append_draft(&draft, window, cx);
@@ -250,14 +246,15 @@ impl Extensions {
 }
 
 impl Render for Extensions {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         if matches!(self.tab, Tab::Commands | Tab::Resources)
             && self.revision != self.ctx.mcp_revision()
         {
             self.load(cx);
         }
-        let theme = Theme::from_appearance(window.appearance());
-        let tabs = pane::select_menu("mcp-tabs", self.tab.label(), theme)
+        let tabs = pane::select_menu("mcp-tabs", self.tab.label())
             .disabled(self.save.loading() || self.editing())
             .items(
                 [
@@ -280,17 +277,17 @@ impl Render for Extensions {
                         }))
                 }),
             );
-        pane::frame(theme)
+        pane::frame()
             .child(
-                pane::toolbar(theme)
+                pane::toolbar()
                     .child(tabs)
                     .child(div().flex_1())
-                    .children(self.add_action(theme, cx))
+                    .children(self.add_action(cx))
                     .when(self.save.loading(), |bar| {
                         bar.child(spinner("mcp-saving", 14., theme.accent))
                     })
                     .child(
-                        icon_button("mcp-refresh", "refresh", tt("common.action.refresh"), theme)
+                        icon_button("mcp-refresh", "refresh", tt("common.action.refresh"))
                             .disabled(
                                 self.listing.loading() || self.save.loading() || self.editing(),
                             )
@@ -310,9 +307,9 @@ impl Render for Extensions {
                 },
             )
             .when(self.tab == Tab::Discover && !self.editing(), |view| {
-                view.child(self.catalog_search(theme, cx))
+                view.child(self.catalog_search(cx))
             })
-            .child(self.listing(theme, cx))
+            .child(self.listing(cx))
     }
 }
 

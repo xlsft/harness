@@ -133,12 +133,14 @@ impl Inbox {
         self.list.scroll_to(anchor);
     }
 
-    fn render_row(&self, index: usize, theme: Theme, cx: &mut Context<Self>) -> AnyElement {
+    fn render_row(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
+        let theme = Theme::current();
+
         let Some((group, item)) = self.pages.row(self.filter, index) else {
             return div().into_any_element();
         };
         if let Some(item) = item {
-            return self.card(item, theme, cx).into_any_element();
+            return self.card(item, cx).into_any_element();
         }
         let (total, unread) = self.pages.count(group);
         let (glyph, tint) = match group {
@@ -177,8 +179,9 @@ impl Inbox {
 }
 
 impl Render for Inbox {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         let tabs = row()
             .id("inbox-tabs")
             .h_full()
@@ -200,33 +203,29 @@ impl Render for Inbox {
                                 )
                             },
                         );
-                        pane::tab(("inbox-tab", index), label, filter == self.filter, theme)
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                        pane::tab(("inbox-tab", index), label, filter == self.filter).on_click(
+                            cx.listener(move |this, _, _, cx| {
                                 this.filter = filter;
                                 this.list.reset(this.pages.len(filter));
                                 if this.list.item_count() == 0 {
                                     this.load_more(cx);
                                 }
                                 cx.notify();
-                            }))
+                            }),
+                        )
                     }),
             );
-        let toolbar = pane::toolbar(theme)
+        let toolbar = pane::toolbar()
             .child(tabs)
             .when(self.read.loading(), |bar| {
                 bar.child(spinner("refreshing-inbox", 14., theme.muted))
             })
             .child(
-                icon_button(
-                    "refresh-inbox",
-                    "refresh",
-                    tt("common.action.refresh"),
-                    theme,
-                )
-                .disabled(self.read.loading())
-                .on_click(cx.listener(|this, _, _, cx| this.retry(cx))),
+                icon_button("refresh-inbox", "refresh", tt("common.action.refresh"))
+                    .disabled(self.read.loading())
+                    .on_click(cx.listener(|this, _, _, cx| this.retry(cx))),
             );
-        let mut frame = pane::frame(theme).child(toolbar);
+        let mut frame = pane::frame().child(toolbar);
         if let Some(error) = self
             .read
             .error()
@@ -236,7 +235,6 @@ impl Render for Inbox {
             frame = frame.child(
                 pane::retry(
                     error.to_owned(),
-                    theme,
                     cx.listener(|this, _, _, cx| this.retry(cx)),
                 )
                 .flex_none(),
@@ -244,7 +242,7 @@ impl Render for Inbox {
         }
         if self.pages.len(self.filter) == 0 {
             if self.read.loading() {
-                return frame.child(pane::loading(theme));
+                return frame.child(pane::loading());
             }
             if self.read.error().is_some() {
                 return frame;
@@ -254,13 +252,13 @@ impl Render for Inbox {
             } else {
                 tt("inbox.empty.title")
             };
-            return frame.child(pane::empty("", empty, tt("inbox.empty.description"), theme));
+            return frame.child(pane::empty("", empty, tt("inbox.empty.description")));
         }
         frame
             .child(
                 list(
                     self.list.clone(),
-                    cx.processor(move |this, index, _, cx| this.render_row(index, theme, cx)),
+                    cx.processor(move |this, index, _, cx| this.render_row(index, cx)),
                 )
                 .flex_1()
                 .min_h_0()
@@ -268,7 +266,7 @@ impl Render for Inbox {
             )
             .when(self.pages.next(self.filter).is_some(), |frame| {
                 frame.child(
-                    button("inbox-more", tt("common.action.loadMore"), theme)
+                    button("inbox-more", tt("common.action.loadMore"))
                         .disabled(self.read.loading())
                         .on_click(cx.listener(|this, _, _, cx| this.load_more(cx))),
                 )

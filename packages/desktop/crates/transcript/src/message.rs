@@ -96,18 +96,19 @@ impl Transcript {
         index: usize,
         frame: &SessionEvent,
         current: &Session,
-        theme: Theme,
         window: &mut gpui::Window,
         cx: &mut Context<Self>,
     ) -> Div {
+        let theme = Theme::current();
+
         let (author, parts) = match frame.event.as_ref() {
             Some(Event::UserMessage(user)) => (Author::User, &user.content),
             Some(Event::AssistantMessage(assistant)) => (Author::Assistant, &assistant.content),
             _ => return div(),
         };
-        let layer = crate::selection::Layer::new(index, &self.selection, theme, cx);
+        let layer = crate::selection::Layer::new(index, &self.selection, cx);
         let mut body = match author {
-            Author::User => user_bubble(theme),
+            Author::User => user_bubble(),
             Author::Assistant => column().w_full().gap(px(10.)),
         };
         let mut previews = harness_ui::Previews::default();
@@ -120,7 +121,6 @@ impl Transcript {
                     body.child(harness_markdown::decorated_blocks(
                         ("markdown", part_index),
                         &text.text,
-                        &theme,
                         Some(layer.markdown(part_index)),
                     ))
                 }
@@ -128,32 +128,24 @@ impl Transcript {
                     if parts.len() == 1
                         && let Some((id, output)) = harness_workspace::task::parse(&text.text) =>
                 {
-                    crate::task::output(id, output, theme, cx)
+                    crate::task::output(id, output, cx)
                 }
                 Some(Block::Text(text))
                     if parts.len() == 1
-                        && let Some(card) =
-                            crate::review::render(&text.text, &layer, theme, cx) =>
+                        && let Some(card) = crate::review::render(&text.text, &layer, cx) =>
                 {
                     card
                 }
                 Some(Block::Text(text)) => match attachment(&text.text) {
                     Some(name) => body.child(name.to_owned()),
-                    None => {
-                        body.children(user::sections(&text.text, theme, part_index, layer.clone()))
-                    }
+                    None => body.children(user::sections(&text.text, part_index, layer.clone())),
                 },
                 Some(Block::Thinking(thought)) if !thought.thinking.is_empty() => {
-                    body.child(self.thought(index, part_index, &thought.thinking, false, theme, cx))
+                    body.child(self.thought(index, part_index, &thought.thinking, false, cx))
                 }
-                Some(Block::Image(image)) => body.child(previews.render(
-                    index,
-                    &image.media_type,
-                    &image.data,
-                    theme,
-                    window,
-                    cx,
-                )),
+                Some(Block::Image(image)) => {
+                    body.child(previews.render(index, &image.media_type, &image.data, window, cx))
+                }
                 Some(Block::Document(document)) if !document.title.is_empty() => {
                     body.child(document.title.clone())
                 }
@@ -194,10 +186,9 @@ impl Transcript {
                     } else {
                         tt("common.action.copyText")
                     },
-                    theme,
                     move || {
                         selection.as_ref().map_or_else(
-                            || harness_markdown::plain_text(&plain, &theme),
+                            || harness_markdown::plain_text(&plain),
                             |value| value.to_string(),
                         )
                     },
@@ -224,7 +215,6 @@ impl Transcript {
                 } else {
                     label
                 },
-                theme,
                 move || raw.to_string(),
             )
             .disabled(empty),
@@ -247,7 +237,7 @@ impl Transcript {
             let log = self.log_id.clone();
             let session = self.session.as_ref().map(Arc::downgrade);
             footer = footer.child(
-                icon_button(glyph, glyph, label, theme)
+                icon_button(glyph, glyph, label)
                     .size(14.)
                     .hit_size(26.)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -273,7 +263,7 @@ impl Transcript {
         }
         if let Some(Event::AssistantMessage(assistant)) = frame.event.as_ref() {
             footer = self
-                .speech_button(footer, index, current, theme, cx)
+                .speech_button(footer, index, current, cx)
                 .w_full()
                 .child(div().flex_1())
                 .child(div().min_w_0().truncate().child(metadata(assistant)));

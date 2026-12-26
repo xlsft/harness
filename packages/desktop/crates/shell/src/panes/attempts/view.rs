@@ -5,9 +5,10 @@ use harness_ui::{Theme, button, column, mono, pane, row, spinner};
 use super::{Attempt, AttemptGroup, Comparison, Pane, can_discard, can_keep, shown, status};
 
 impl Render for Comparison {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let mut page = pane::frame(theme)
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        let mut page = pane::frame()
             .p(px(24.))
             .gap(px(16.))
             .text_size(px(12.))
@@ -31,7 +32,7 @@ impl Render for Comparison {
                             }),
                     )
                     .child(
-                        button("attempts-back", tt("common.action.back"), theme)
+                        button("attempts-back", tt("common.action.back"))
                             .on_click(cx.listener(Self::close)),
                     ),
             );
@@ -39,7 +40,6 @@ impl Render for Comparison {
         if let Some(error) = error {
             page = page.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, window, cx| this.watch(window, cx)),
             ));
         }
@@ -52,9 +52,9 @@ impl Render for Comparison {
                     .w_full()
                     .gap_2()
                     .overflow_x_scroll()
-                    .children(shown(group).map(|a| self.attempt(a, theme, cx).into_any_element())),
+                    .children(shown(group).map(|a| self.attempt(a, cx).into_any_element())),
             )
-            .child(self.footer(group, theme, cx))
+            .child(self.footer(group, cx))
         } else if self.ctx.section.as_deref().is_none_or(str::is_empty) {
             page.child(tt("attempts.empty"))
         } else {
@@ -75,7 +75,9 @@ impl Comparison {
         self.ctx.close_pane(Pane::Attempts, cx.entity_id(), cx);
     }
 
-    fn attempt(&self, a: &Attempt, theme: Theme, cx: &mut Context<Self>) -> impl IntoElement {
+    fn attempt(&self, a: &Attempt, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         let index = a.index;
         let key = index as usize;
         let mut header = column()
@@ -109,12 +111,12 @@ impl Comparison {
                 )
             });
         if let Some(check) = a.check.as_ref() {
-            let (text, color) = status::check(check, theme);
+            let (text, color) = status::check(check);
             let expanded = self.expanded.contains(&index);
             header = header
                 .child(
                     row().child(
-                        button(("attempt-check", key), text, theme)
+                        button(("attempt-check", key), text)
                             .size(11.5)
                             .hit_size(21.)
                             .color(color)
@@ -146,14 +148,14 @@ impl Comparison {
                 .gap_2()
                 .when(!id.is_empty(), |r| {
                     r.child(
-                        button(("open-attempt", key), tt("common.action.open"), theme).on_click(
+                        button(("open-attempt", key), tt("common.action.open")).on_click(
                             cx.listener(move |this, _, _, cx| this.ctx.open_session(&id, cx)),
                         ),
                     )
                 })
                 .when(can_keep(a), |r| {
                     r.child(
-                        button(("keep-attempt", key), tt("attempts.keep"), theme)
+                        button(("keep-attempt", key), tt("attempts.keep"))
                             .disabled(self.mutation.loading() || self.error.is_some())
                             .on_click(
                                 cx.listener(move |this, _, _, cx| this.mutate(Some(index), cx)),
@@ -178,7 +180,9 @@ impl Comparison {
         card
     }
 
-    fn footer(&self, group: &AttemptGroup, theme: Theme, cx: &mut Context<Self>) -> Div {
+    fn footer(&self, group: &AttemptGroup, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let mut bar = row()
             .gap_2()
             .flex_none()
@@ -204,7 +208,7 @@ impl Comparison {
                 (tt("attempts.discard.others"), theme.muted)
             };
             bar = bar.child(
-                button("discard-attempts", label, theme)
+                button("discard-attempts", label)
                     .color(color)
                     .disabled(
                         !can_discard(group) || self.mutation.loading() || self.error.is_some(),
@@ -212,9 +216,6 @@ impl Comparison {
                     .on_click(cx.listener(|this, _, _, cx| this.mutate(None, cx))),
             );
         }
-        bar.child(
-            button("attempts-close", tt("attempts.close"), theme)
-                .on_click(cx.listener(Self::close)),
-        )
+        bar.child(button("attempts-close", tt("attempts.close")).on_click(cx.listener(Self::close)))
     }
 }

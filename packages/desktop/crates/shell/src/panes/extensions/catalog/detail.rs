@@ -5,7 +5,7 @@ use super::super::{
 };
 use gpui::{Context, Div, Window, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Theme, column, menu_item, pane};
+use harness_ui::{column, menu_item, pane};
 use harness_wire::harness::{
     agent::v1::{
         ConnectorOption, DiscoverItem, ExtensionKind, GetExternalSkillRequest,
@@ -95,7 +95,6 @@ impl Extensions {
         &self,
         item: &DiscoverItem,
         section: &str,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
         let key = format!("catalog-{section}-{}", item.id);
@@ -114,7 +113,6 @@ impl Extensions {
             selected,
         }
         .render(
-            theme,
             !self.save.loading(),
             None,
             item.installed
@@ -160,7 +158,7 @@ impl Extensions {
             details = details.children(contents_text(contents));
         }
         if !item.external_id.is_empty() {
-            return view.child(details.child(self.external_details(item, theme, cx)));
+            return view.child(details.child(self.external_details(item, cx)));
         }
         if installable(item) && !item.plugin_id.is_empty() {
             let request = InstallPluginRequest {
@@ -170,14 +168,13 @@ impl Extensions {
             details = details.child(self.operations(
                 &item.name,
                 vec![Change::InstallPlugin(request)],
-                theme,
                 cx,
             ));
         }
         if installable(item) && !item.options.is_empty() {
             let expected = self.selected.clone();
             details = details.child(
-                pane::select_menu("catalog-connect", tt("extensions.server.add"), theme)
+                pane::select_menu("catalog-connect", tt("extensions.server.add"))
                     .disabled(self.save.loading() || self.catalog.admin.loading())
                     .items(item.options.iter().map(|option| {
                         let expected = expected.clone();
@@ -196,18 +193,17 @@ impl Extensions {
         view
     }
 
-    fn external_details(&self, item: &DiscoverItem, theme: Theme, cx: &Context<Self>) -> Div {
+    fn external_details(&self, item: &DiscoverItem, cx: &Context<Self>) -> Div {
         let external = &self.catalog.external;
         if let Some(error) = external.error() {
             let id = item.external_id.clone();
             return pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(move |this, _, _, cx| this.review_external(id.clone(), cx)),
             );
         }
         let Some(review) = external.data() else {
-            return pane::loading(theme);
+            return pane::loading();
         };
         let mut view = column()
             .gap(px(6.))
@@ -222,16 +218,11 @@ impl Extensions {
             }));
         for file in &review.files {
             view = view
-                .child(pane::section(file.path.clone(), theme))
+                .child(pane::section(file.path.clone()))
                 .child(file.contents.clone());
         }
         if let Some(request) = install_skill(item, review) {
-            view = view.child(self.operations(
-                &item.name,
-                vec![Change::InstallSkill(request)],
-                theme,
-                cx,
-            ));
+            view = view.child(self.operations(&item.name, vec![Change::InstallSkill(request)], cx));
         }
         view
     }

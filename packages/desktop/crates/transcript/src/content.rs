@@ -18,7 +18,9 @@ fn notice_line(name: &'static str, color: Rgba, text: impl Into<gpui::SharedStri
         .child(div().flex_1().min_w_0().child(text.into()))
 }
 
-pub(super) fn warning(text: String, theme: Theme) -> Div {
+pub(super) fn warning(text: String) -> Div {
+    let theme = Theme::current();
+
     notice_line("alert", theme.warn, text)
 }
 
@@ -42,18 +44,20 @@ pub(super) fn metadata(message: &AssistantMessage) -> String {
     label
 }
 
-fn message(title: &'static str, theme: Theme) -> Div {
+fn message(title: &'static str) -> Div {
+    let theme = Theme::current();
+
     column()
         .w_full()
         .gap_1()
         .child(div().text_xs().text_color(theme.muted).child(title))
 }
 
-pub(super) fn event(index: usize, event: Option<&Event>, theme: Theme) -> Div {
+pub(super) fn event(index: usize, event: Option<&Event>) -> Div {
+    let theme = Theme::current();
+
     match event {
-        Some(Event::SlashCommandResult(result)) if result.is_error => {
-            warning(result.text.clone(), theme)
-        }
+        Some(Event::SlashCommandResult(result)) if result.is_error => warning(result.text.clone()),
         Some(Event::SlashCommandResult(result)) => {
             notice_line("info", theme.muted, result.text.clone())
         }
@@ -75,7 +79,7 @@ pub(super) fn event(index: usize, event: Option<&Event>, theme: Theme) -> Div {
             notice_line("info", theme.muted, label)
         }
         Some(Event::Notice(notice)) => match notice.level() {
-            notice::Level::Warning => warning(notice.text.clone(), theme),
+            notice::Level::Warning => warning(notice.text.clone()),
             notice::Level::Error => notice_line("warn", theme.bad, notice.text.clone()),
             _ => notice_line("info", theme.muted, notice.text.clone()),
         },
@@ -85,16 +89,13 @@ pub(super) fn event(index: usize, event: Option<&Event>, theme: Theme) -> Div {
         Some(Event::TurnFinished(_)) => {
             notice_line("warn", theme.bad, tt("transcript.turn.failed"))
         }
-        Some(Event::PermissionRequest(request)) => {
-            message(tt("transcript.prompt.permission"), theme)
-                .child(request.tool_name.clone())
-                .child(request.reason.clone())
-        }
-        Some(Event::Question(question)) => message(tt("transcript.prompt.question"), theme)
+        Some(Event::PermissionRequest(request)) => message(tt("transcript.prompt.permission"))
+            .child(request.tool_name.clone())
+            .child(request.reason.clone()),
+        Some(Event::Question(question)) => message(tt("transcript.prompt.question"))
             .children(question.items.iter().map(|item| item.question.clone())),
-        Some(Event::PlanProposed(plan)) => message(tt("common.label.plan"), theme).child(
-            harness_markdown::blocks(("plan", index), &plan.plan, &theme),
-        ),
+        Some(Event::PlanProposed(plan)) => message(tt("common.label.plan"))
+            .child(harness_markdown::blocks(("plan", index), &plan.plan)),
         Some(Event::Rewound(_)) => {
             notice_line("history", theme.muted, tt("transcript.event.rewound"))
         }

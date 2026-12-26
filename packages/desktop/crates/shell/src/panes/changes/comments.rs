@@ -203,9 +203,10 @@ impl Changes {
         &self,
         file: &FileDiff,
         diff: &Diff,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> DiffAnnotations {
+        let theme = Theme::current();
+
         let owner = cx.weak_entity();
         let path = file.path.clone();
         let mut slots = DiffAnnotations::new(move |anchor, window, cx| {
@@ -244,7 +245,7 @@ impl Changes {
             let path = file.path.clone();
             let target = anchor.clone();
             let index = entries[0].0;
-            let mut thread = block(theme)
+            let mut thread = block()
                 .id(("review-thread", index))
                 .debug_selector(move || format!("review-thread-{index}"))
                 .border_l_2()
@@ -298,7 +299,7 @@ impl Changes {
             }
             if self.comments.writable {
                 thread = thread.child(
-                    list_action(div().id("reply"), theme)
+                    list_action(div().id("reply"))
                         .debug_selector(move || format!("review-reply-{index}"))
                         .ml(px(48.))
                         .py(px(3.))
@@ -319,14 +320,13 @@ impl Changes {
             .filter(|(_, d)| d.path == file.path)
         {
             let id = delivery.request.uuid.clone();
-            let mut pending = block(theme)
+            let mut pending = block()
                 .id(("review-pending", index))
                 .debug_selector(move || format!("review-pending-{index}"))
                 .child(delivery.text.clone());
             if delivery.result.error().is_some() {
                 pending = pending.child(pane::retry(
                     tt("session.changes.review.unconfirmed"),
-                    theme,
                     cx.listener(move |this, _, _, cx| this.retry_comment(&id, cx)),
                 ));
             } else {
@@ -346,7 +346,7 @@ impl Changes {
             .as_ref()
             .filter(|draft| draft.path == file.path)
         {
-            slots = slots.draft(draft.anchor.clone(), self.editor(draft, theme, cx));
+            slots = slots.draft(draft.anchor.clone(), self.editor(draft, cx));
         }
         slots
     }
@@ -357,9 +357,11 @@ impl Changes {
         cx.notify();
     }
 
-    fn editor(&self, draft: &Draft, theme: Theme, cx: &Context<Self>) -> Div {
+    fn editor(&self, draft: &Draft, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let disabled = !self.comments.writable || draft.input.read(cx).value().trim().is_empty();
-        block(theme)
+        block()
             .border_1()
             .border_color(theme.accent)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
@@ -374,12 +376,11 @@ impl Changes {
                     .gap(px(6.))
                     .justify_end()
                     .when(!draft.reply, |row| {
-                        row.child(primary_shortcut("↵", theme))
-                            .child(keycap("Esc", theme))
+                        row.child(primary_shortcut("↵")).child(keycap("Esc"))
                     })
                     .child(div().flex_1())
                     .child(
-                        button("cancel-review", tt("common.action.cancel"), theme)
+                        button("cancel-review", tt("common.action.cancel"))
                             .on_click(cx.listener(|this, _, _, cx| this.cancel_comment(cx))),
                     )
                     .child(
@@ -390,7 +391,6 @@ impl Changes {
                             } else {
                                 tt("session.changes.review.comment")
                             },
-                            theme,
                         )
                         .primary()
                         .disabled(disabled)
@@ -400,7 +400,9 @@ impl Changes {
     }
 }
 
-fn block(theme: Theme) -> Div {
+fn block() -> Div {
+    let theme = Theme::current();
+
     column()
         .w_full()
         .min_w_0()

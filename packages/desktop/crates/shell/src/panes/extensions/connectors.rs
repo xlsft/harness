@@ -11,7 +11,9 @@ use harness_wire::harness::{
 
 use super::{Extensions, Listing, Tab};
 
-fn state_label(state: ConnectorStatus, theme: Theme) -> (&'static str, Rgba) {
+fn state_label(state: ConnectorStatus) -> (&'static str, Rgba) {
+    let theme = Theme::current();
+
     match state {
         ConnectorStatus::Connected => (tt("common.status.connected"), theme.ok),
         ConnectorStatus::InSessions => (tt("extensions.connection.inSession"), theme.muted),
@@ -93,10 +95,11 @@ impl Extensions {
     pub(super) fn connectors(
         &self,
         data: &ListExtensionConnectorsResponse,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let mut body = pane::body("mcp-servers", theme);
+        let theme = Theme::current();
+
+        let mut body = pane::body("mcp-servers");
         if !data.registry_error.is_empty() {
             body = body.child(
                 div()
@@ -106,10 +109,7 @@ impl Extensions {
         }
         if !data.project_root.is_empty() {
             body = body
-                .child(pane::section(
-                    tt("extensions.connectors.projectScope"),
-                    theme,
-                ))
+                .child(pane::section(tt("extensions.connectors.projectScope")))
                 .child(pane::caption(
                     data.project_root.clone(),
                     if data.project_trusted {
@@ -117,7 +117,6 @@ impl Extensions {
                     } else {
                         tt("workspace.trust.untrustedFolder")
                     },
-                    theme,
                 ));
         }
         if !data.project_error.is_empty() {
@@ -129,7 +128,7 @@ impl Extensions {
         }
         if data.connectors.is_empty() {
             return body
-                .child(pane::empty("box", Tab::Connectors.empty(), "", theme))
+                .child(pane::empty("box", Tab::Connectors.empty(), ""))
                 .into_any_element();
         }
         for connector in &data.connectors {
@@ -139,7 +138,7 @@ impl Extensions {
                 .and_then(|entry| Some((entry, entry.server.as_ref()?)));
             let id = managed.map_or_else(String::new, |(_, server)| server.id.clone());
             let selected = self.selected.as_ref() == Some(&id);
-            let (status, color) = state_label(connector.status(), theme);
+            let (status, color) = state_label(connector.status());
             let glyph = if connector.remote { "globe" } else { "term" };
             let interactive = !self.save.loading() && !id.is_empty();
             let item = super::inventory::Entry {
@@ -150,7 +149,6 @@ impl Extensions {
                 selected,
             }
             .render(
-                theme,
                 interactive,
                 Some(format!(
                     "{} {} {}",
@@ -176,19 +174,15 @@ impl Extensions {
                 }))
             }));
             if selected && let Some((entry, server)) = managed {
-                body = body.child(self.details(entry, server, theme, cx));
+                body = body.child(self.details(entry, server, cx));
             }
         }
         body.into_any_element()
     }
 
-    fn details(
-        &self,
-        entry: &McpServerEntry,
-        server: &Server,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Div {
+    fn details(&self, entry: &McpServerEntry, server: &Server, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let mut view = column()
             .flex_none()
             .min_w_0()
@@ -200,7 +194,7 @@ impl Extensions {
             .when(!entry.state_detail.is_empty(), |v| {
                 v.child(entry.state_detail.clone())
             })
-            .child(self.actions(entry, server, theme, cx));
+            .child(self.actions(entry, server, cx));
         if let Some(auth) = server.auth.as_ref().filter(|a| !a.account.is_empty()) {
             view = view.child(format_tt(
                 "extensions.connectors.identity",
@@ -208,7 +202,7 @@ impl Extensions {
             ));
         }
         if self.inspection.loading() {
-            return view.child(pane::loading(theme));
+            return view.child(pane::loading());
         }
         let inspection = self.inspection.data();
         if let Some(error) = self.inspection.error().or_else(|| {
@@ -219,7 +213,6 @@ impl Extensions {
             let id = server.id.clone();
             view = view.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(move |this, _, _, cx| this.select(&id, cx)),
             ));
         }
@@ -235,11 +228,11 @@ impl Extensions {
         if !info.tools.is_empty() {
             view = view.child(
                 row()
-                    .child(pane::section(tt("tools.catalog.title"), theme))
+                    .child(pane::section(tt("tools.catalog.title")))
                     .child(div().flex_1())
                     .child(tt("extensions.permissions.serverScope"))
                     .gap(px(6.))
-                    .child(self.rules(entry, server, None, theme, cx)),
+                    .child(self.rules(entry, server, None, cx)),
             );
             for tool in &info.tools {
                 let title = if tool.title.is_empty() {
@@ -250,38 +243,30 @@ impl Extensions {
                 view = view.child(
                     row()
                         .gap(px(8.))
-                        .child(pane::caption(
-                            title.clone(),
-                            tool.description.clone(),
-                            theme,
-                        ))
-                        .child(self.rules(entry, server, Some(tool), theme, cx)),
+                        .child(pane::caption(title.clone(), tool.description.clone()))
+                        .child(self.rules(entry, server, Some(tool), cx)),
                 );
             }
         }
         if !info.prompts.is_empty() {
-            view = view.child(pane::section(tt("extensions.connectors.prompts"), theme));
+            view = view.child(pane::section(tt("extensions.connectors.prompts")));
             for prompt in &info.prompts {
                 let command = format_tt(
                     "extensions.connectors.promptCommand",
                     &[&server.name, &prompt.name],
                 );
-                view = view.child(pane::caption(command, prompt.description.clone(), theme));
+                view = view.child(pane::caption(command, prompt.description.clone()));
             }
         }
         if !info.resources.is_empty() {
-            view = view.child(pane::section(tt("extensions.resources.title"), theme));
+            view = view.child(pane::section(tt("extensions.resources.title")));
             for resource in &info.resources {
                 let uri = if resource.uri.is_empty() {
                     &resource.uri_template
                 } else {
                     &resource.uri
                 };
-                view = view.child(pane::caption(
-                    uri.clone(),
-                    resource.description.clone(),
-                    theme,
-                ));
+                view = view.child(pane::caption(uri.clone(), resource.description.clone()));
             }
         }
         view

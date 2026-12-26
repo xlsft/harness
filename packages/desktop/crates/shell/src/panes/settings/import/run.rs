@@ -105,11 +105,11 @@ impl Imports {
             });
     }
 
-    pub(super) fn report(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    pub(super) fn report(&self, cx: &mut Context<Self>) -> Div {
         let run = &self.run;
         let mut body = column().gap(px(6.));
         if run.busy() {
-            body = body.child(pane::loading(theme));
+            body = body.child(pane::loading());
             if let Some(progress) = &run.progress {
                 let (done, total, current) = match progress {
                     Progress::Source(p) => (p.done, p.total, &p.current),
@@ -119,17 +119,17 @@ impl Imports {
             }
             return body.when(run.streaming, |v| {
                 v.child(
-                    button("import-cancel", tt("common.action.cancel"), theme).on_click(
-                        cx.listener(|this, _, _, cx| {
+                    button("import-cancel", tt("common.action.cancel")).on_click(cx.listener(
+                        |this, _, _, cx| {
                             this.run.cancel();
                             cx.notify();
-                        }),
-                    ),
+                        },
+                    )),
                 )
             });
         }
         body = body.child(
-            button("import-again", tt("common.action.refresh"), theme)
+            button("import-again", tt("common.action.refresh"))
                 .on_click(cx.listener(|this, _, _, cx| this.scan(cx))),
         );
         macro_rules! row_item {
@@ -160,7 +160,7 @@ impl Imports {
         macro_rules! streamed {
             ($report:expr,$queued:expr) => {{
                 if !$report.error.is_empty() {
-                    body = body.child(pane::error($report.error.clone(), theme));
+                    body = body.child(pane::error($report.error.clone()));
                 }
                 summary!($report, $report.manual, $queued);
                 for item in &$report.items {
@@ -179,7 +179,7 @@ impl Imports {
             }
             None => {
                 if let Some(error) = run.result.error() {
-                    body = body.child(pane::error(error.to_owned(), theme));
+                    body = body.child(pane::error(error.to_owned()));
                 }
                 if run.cancelled {
                     body = body.child(tt("common.status.cancelled"));

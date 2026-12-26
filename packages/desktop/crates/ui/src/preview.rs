@@ -48,10 +48,11 @@ impl Previews {
         index: usize,
         media_type: &str,
         data: &[u8],
-        theme: Theme,
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
+        let theme = Theme::current();
+
         if !self.reserve(data.len()) {
             return tt("preview.image.unavailable").into_any_element();
         }
@@ -206,14 +207,7 @@ mod tests {
         struct View(Vec<u8>);
         impl Render for View {
             fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-                div().child(Previews::default().render(
-                    0,
-                    "image/png",
-                    &self.0,
-                    Theme::dark(),
-                    window,
-                    cx,
-                ))
+                div().child(Previews::default().render(0, "image/png", &self.0, window, cx))
             }
         }
         let (view, cx) = cx.add_window_view(|_, _| View(png(8)));

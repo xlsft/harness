@@ -70,11 +70,13 @@ impl Changes {
             .on_click(cx.listener(move |this, _, _, cx| this.select(base.clone(), cx)))
     }
 
-    pub(super) fn toolbar(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn toolbar(&self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let owner = cx.weak_entity();
         let modes = div()
             .id("changes-mode")
-            .child(self.mode.tabs(theme, move |mode, _, cx| {
+            .child(self.mode.tabs(move |mode, _, cx| {
                 let _ = owner.update(cx, |this, cx| {
                     this.mode = mode;
                     this.list
@@ -83,7 +85,7 @@ impl Changes {
                 });
             }));
         if !self.local() {
-            return pane::toolbar(theme).justify_end().child(modes);
+            return pane::toolbar().justify_end().child(modes);
         }
         let bases = self.bases.data();
         let trigger = row()
@@ -101,7 +103,7 @@ impl Changes {
         if let Some(data) = bases.filter(|data| !data.default_base_label.is_empty()) {
             all = all.description(data.default_base_label.clone());
         }
-        let mut compare = menu("comparison", trigger, theme)
+        let mut compare = menu("comparison", trigger)
             .anchor(MenuAnchor::BottomLeft)
             .width(320.)
             .on_open(cx.listener(|this, _, window, cx| {
@@ -174,7 +176,7 @@ impl Changes {
             }
         }
         let busy = self.diff.loading() || self.status.loading() || self.bases.loading();
-        pane::toolbar(theme)
+        pane::toolbar()
             .child(
                 div()
                     .id("compare-hint")
@@ -189,7 +191,6 @@ impl Changes {
                     "refresh-changes",
                     if busy { "loading" } else { "refresh" },
                     tt("common.action.refresh"),
-                    theme,
                 )
                 .disabled(busy)
                 .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),

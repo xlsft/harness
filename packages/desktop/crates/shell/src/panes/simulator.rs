@@ -9,7 +9,7 @@ mod screen;
 use super::{PaneContext, resource::Resource};
 use gpui::{AnyView, App, Context, FocusHandle, Render, Task, Window, div, prelude::*};
 use harness_locales::tt;
-use harness_ui::{Surface, Theme, button, icon_button, menu_item, pane};
+use harness_ui::{Surface, button, icon_button, menu_item, pane};
 use harness_wire::harness::agent::v1::{
     BootSimulatorRequest, ListSimulatorsRequest, ListSimulatorsResponse, ShutdownSimulatorRequest,
     SimulatorDevice, simulator_input_request::Input,
@@ -168,15 +168,15 @@ impl Simulator {
         cx.notify();
     }
 
-    fn toolbar(&self, theme: Theme, cx: &Context<Self>) -> impl IntoElement {
+    fn toolbar(&self, cx: &Context<Self>) -> impl IntoElement {
         let pending = self.devices.loading();
-        let mut bar = pane::toolbar(theme);
+        let mut bar = pane::toolbar();
         if let Some(current) = self
             .choices()
             .iter()
             .find(|device| device.udid == self.selected)
         {
-            let menu = pane::select_menu("device", current.name.clone(), theme)
+            let menu = pane::select_menu("device", current.name.clone())
                 .disabled(pending)
                 .items(self.choices().iter().map(|device| {
                     let id = device.udid.clone();
@@ -192,7 +192,7 @@ impl Simulator {
                     ("lock", "lock", tt("simulator.device.lock")),
                 ] {
                     bar = bar.child(
-                        icon_button(name, icon, label, theme)
+                        icon_button(name, icon, label)
                             .hit_size(30.)
                             .disabled(self.stream.is_none())
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -212,13 +212,13 @@ impl Simulator {
                 )
             };
             bar = bar.child(
-                button("power", label, theme)
+                button("power", label)
                     .disabled(pending || self.selected.is_empty())
                     .on_click(cx.listener(move |this, _, _, cx| this.refresh(action, cx))),
             );
         }
         bar.child(
-            icon_button("refresh", "refresh", tt("common.action.refresh"), theme)
+            icon_button("refresh", "refresh", tt("common.action.refresh"))
                 .disabled(pending)
                 .on_click(cx.listener(|this, _, _, cx| this.refresh(Operation::List, cx))),
         )
@@ -226,36 +226,29 @@ impl Simulator {
 }
 
 impl Render for Simulator {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let frame = pane::frame(theme);
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let frame = pane::frame();
         if !self.local() {
             self.devices.clear();
             self.stop(cx);
-            return frame.child(pane::empty(
-                "phone",
-                tt("simulator.status.localOnly"),
-                "",
-                theme,
-            ));
+            return frame.child(pane::empty("phone", tt("simulator.status.localOnly"), ""));
         }
-        let frame = frame.child(self.toolbar(theme, cx));
+        let frame = frame.child(self.toolbar(cx));
         if let Some(error) = self.devices.error().or(self.notice.as_deref()) {
             let retry = pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.refresh(Operation::List, cx)),
             );
             if !self.surface.ready() {
                 return frame.child(retry);
             }
-            return frame.child(retry).child(self.screen(theme, cx));
+            return frame.child(retry).child(self.screen(cx));
         }
         if self.surface.ready() {
-            return frame.child(self.screen(theme, cx));
+            return frame.child(self.screen(cx));
         }
         if self.stream.is_some() || self.devices.loading() {
-            return frame.child(pane::loading(theme));
+            return frame.child(pane::loading());
         }
         let title = if self
             .devices
@@ -268,7 +261,7 @@ impl Render for Simulator {
         } else {
             tt("simulator.status.stopped")
         };
-        frame.child(pane::empty("phone", title, "", theme))
+        frame.child(pane::empty("phone", title, ""))
     }
 }
 

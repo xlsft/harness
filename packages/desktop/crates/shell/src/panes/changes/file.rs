@@ -119,14 +119,9 @@ impl Changes {
             && self.ctx.can_open(Pane::Files, cx)
     }
 
-    fn header(
-        &self,
-        index: usize,
-        file: &FileDiff,
-        collapsed: bool,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Div {
+    fn header(&self, index: usize, file: &FileDiff, collapsed: bool, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let viewed = self
             .review
             .get(&file.path)
@@ -173,11 +168,9 @@ impl Changes {
                 ("change-more", index),
                 "more",
                 tt("session.changes.file.actions"),
-                theme,
             )
             .size(13.)
             .hit_size(26.),
-            theme,
         )
         .items(file_actions::items(&self.ctx, &file.path, label));
         let loaded = self.patch(file);
@@ -207,7 +200,7 @@ impl Changes {
             .border_b_1()
             .border_color(theme.line)
             .child(
-                list_action(pane::item(("change", index), theme), theme)
+                list_action(pane::item(("change", index)))
                     .debug_selector(move || format!("change-row-{index}"))
                     .flex_1()
                     .min_w_0()
@@ -231,7 +224,6 @@ impl Changes {
                     .child(diff_stats(
                         file.additions.max(0) as usize,
                         file.deletions.max(0) as usize,
-                        theme,
                     )),
             )
             .child(
@@ -243,7 +235,6 @@ impl Changes {
                     } else {
                         tt("session.changes.review.markViewed")
                     },
-                    theme,
                 )
                 .size(13.)
                 .hit_size(26.)
@@ -256,7 +247,6 @@ impl Changes {
                         ("change-open", index),
                         "arrow-up-right",
                         tt("common.action.open"),
-                        theme,
                     )
                     .size(13.)
                     .hit_size(26.)
@@ -268,7 +258,7 @@ impl Changes {
             .child(actions)
     }
 
-    pub(super) fn file_row(&self, index: usize, theme: Theme, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn file_row(&self, index: usize, cx: &Context<Self>) -> AnyElement {
         let Some(data) = self.listing() else {
             return div().into_any_element();
         };
@@ -279,7 +269,7 @@ impl Changes {
         let collapsed = review.map_or(data.large, |review| review.collapsed(data.large));
         let mut view = column()
             .id(("change-file", index))
-            .child(self.header(index, file, collapsed, theme, cx));
+            .child(self.header(index, file, collapsed, cx));
         if collapsed {
             return view.into_any_element();
         }
@@ -289,24 +279,23 @@ impl Changes {
                 return view
                     .child(pane::retry(
                         error.to_owned(),
-                        theme,
                         cx.listener(move |this, _, _, cx| this.load_file(path.clone(), cx)),
                     ))
                     .into_any_element();
             }
             if resource.loading() {
-                return view.child(pane::loading(theme)).into_any_element();
+                return view.child(pane::loading()).into_any_element();
             }
         }
         let file = self.patch(file);
         if let Some(message) = message(file) {
             return view
-                .child(pane::section(message, theme).px(px(12.)).py(px(8.)))
+                .child(pane::section(message).px(px(12.)).py(px(8.)))
                 .into_any_element();
         }
         let Some(diff) = patch(file) else {
             return view
-                .child(pane::error(tt("changes.error.loadFile"), theme))
+                .child(pane::error(tt("changes.error.loadFile")))
                 .into_any_element();
         };
         let limit = LINES_STEP + review.map_or(0, |review| review.extra);
@@ -314,15 +303,14 @@ impl Changes {
         view = view.child(diff.annotated_prefix(
             ("change-body", index),
             self.mode,
-            theme,
             cx,
             limit,
-            self.annotations(file, &diff, theme, cx),
+            self.annotations(file, &diff, cx),
         ));
         if hidden != 0 {
             let path = file.path.clone();
             view = view.child(
-                list_action(pane::item(("more-lines", index), theme), theme)
+                list_action(pane::item(("more-lines", index)))
                     .child(format_tt(
                         "session.changes.file.expandLines",
                         &[&hidden.min(LINES_STEP), &hidden],

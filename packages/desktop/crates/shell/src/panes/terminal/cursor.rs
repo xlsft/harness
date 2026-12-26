@@ -41,12 +41,9 @@ impl Cursor {
         }
     }
 
-    pub(super) fn overlay(
-        &self,
-        screen: &Screen,
-        width: Pixels,
-        theme: Theme,
-    ) -> Option<AnyElement> {
+    pub(super) fn overlay(&self, screen: &Screen, width: Pixels) -> Option<AnyElement> {
+        let theme = Theme::current();
+
         if screen.hide_cursor() || screen.scrollback() != 0 {
             return None;
         }
@@ -79,7 +76,9 @@ impl Cursor {
         })
     }
 
-    pub(super) fn menu(&self, theme: Theme, cx: &Context<Terminal>) -> Menu {
+    pub(super) fn menu(&self, cx: &Context<Terminal>) -> Menu {
+        let theme = Theme::current();
+
         let entries = [
             (Shape::Block, tt("terminal.cursor.block")),
             (Shape::Bar, tt("terminal.cursor.bar")),
@@ -92,7 +91,6 @@ impl Cursor {
                 .p_1()
                 .tooltip(tooltip(tt("terminal.settings.title")))
                 .child(icon("settings", 14., theme.muted)),
-            theme,
         )
         .items(
             entries

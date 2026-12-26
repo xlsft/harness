@@ -6,7 +6,9 @@ use vt100::{Color, Screen};
 pub(super) const FONT_SIZE: f32 = 12.5;
 pub(super) const LINE_HEIGHT: f32 = FONT_SIZE * 1.2;
 
-fn color(value: Color, fallback: Rgba, theme: Theme) -> Rgba {
+fn color(value: Color, fallback: Rgba) -> Rgba {
+    let theme = Theme::current();
+
     match value {
         Color::Default => fallback,
         Color::Rgb(r, g, b) => rgb(u32::from_be_bytes([0, r, g, b])),
@@ -51,8 +53,9 @@ pub(super) fn line(
     row: u16,
     selection: &super::selection::Selection,
     link: Option<&super::link::Link>,
-    theme: Theme,
 ) -> StyledText {
+    let theme = Theme::current();
+
     let mut text = String::new();
     let mut spans: Vec<(Range<usize>, HighlightStyle)> = Vec::new();
     for col in 0..screen.size().1.get() {
@@ -68,8 +71,8 @@ pub(super) fn line(
         } else {
             " "
         });
-        let mut fg = color(cell.fgcolor(), theme.text, theme);
-        let mut bg = color(cell.bgcolor(), theme.surface, theme);
+        let mut fg = color(cell.fgcolor(), theme.text);
+        let mut bg = color(cell.bgcolor(), theme.surface);
         if cell.inverse() {
             std::mem::swap(&mut fg, &mut bg);
         }
@@ -109,9 +112,10 @@ mod tests {
 
     #[test]
     fn palette_matches_web_and_full_color_cube() {
-        let theme = Theme::dark();
-        assert_eq!(color(Color::Idx(1), theme.text, theme), theme.bad);
-        assert_eq!(color(Color::Idx(196), theme.text, theme), rgb(0xff0000));
-        assert_eq!(color(Color::Idx(255), theme.text, theme), rgb(0xeeeeee));
+        Theme::set_mode("dark");
+        let theme = Theme::current();
+        assert_eq!(color(Color::Idx(1), theme.text), theme.bad);
+        assert_eq!(color(Color::Idx(196), theme.text), rgb(0xff0000));
+        assert_eq!(color(Color::Idx(255), theme.text), rgb(0xeeeeee));
     }
 }

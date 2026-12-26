@@ -168,7 +168,6 @@ pub struct Menu {
     on_open: Option<Handler>,
     request_open: bool,
     context: bool,
-    theme: Theme,
     anchor: MenuAnchor,
     items: Items,
     disabled: bool,
@@ -176,7 +175,7 @@ pub struct Menu {
 }
 
 /// Attach a dropdown to a passive trigger. The menu owns click handling and focus.
-pub fn menu(id: impl Into<ElementId>, trigger: impl IntoElement, theme: Theme) -> Menu {
+pub fn menu(id: impl Into<ElementId>, trigger: impl IntoElement) -> Menu {
     Menu {
         id: id.into(),
         trigger: trigger.into_any_element(),
@@ -185,7 +184,6 @@ pub fn menu(id: impl Into<ElementId>, trigger: impl IntoElement, theme: Theme) -
         on_open: None,
         request_open: false,
         context: false,
-        theme,
         anchor: MenuAnchor::BottomRight,
         items: Vec::new(),
         disabled: false,
@@ -358,8 +356,9 @@ fn render_entry(
     trailing: Option<AnyElement>,
     state: &Entity<State>,
     current: &State,
-    theme: Theme,
 ) -> AnyElement {
+    let theme = Theme::current();
+
     let Some(item) = &items[i] else {
         return div()
             .h(px(1.))
@@ -380,7 +379,7 @@ fn render_entry(
     } else {
         item.label_color.unwrap_or(theme.text)
     };
-    let mut entry = list_row(("menu-item", i), theme)
+    let mut entry = list_row(("menu-item", i))
         .group("menu-item")
         .debug_selector(|| {
             item.selector
@@ -421,7 +420,7 @@ fn render_entry(
     if item.enabled() {
         let state = state.clone();
         let items = items.clone();
-        entry = crate::folder_action(entry, theme, crate::RowFocus::Group).on_click(
+        entry = crate::folder_action(entry, crate::RowFocus::Group).on_click(
             move |event, window, cx| {
                 if let Some(item) = &items[i] {
                     activate(&state, item, i, event, window, cx);
@@ -440,7 +439,7 @@ fn render_entry(
     if let Some(section) = &item.section {
         return column()
             .flex_none()
-            .child(crate::pane::section(section.clone(), theme).h(px(24.)))
+            .child(crate::pane::section(section.clone()).h(px(24.)))
             .child(entry)
             .into_any_element();
     }
@@ -449,7 +448,8 @@ fn render_entry(
 
 impl RenderOnce for Menu {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = self.theme;
+        let theme = Theme::current();
+
         let mut entries = self.items;
         let trailing = entries
             .iter_mut()
@@ -525,43 +525,44 @@ impl RenderOnce for Menu {
                 if right { rect.right() } else { rect.left() },
                 if above { top } else { rect.bottom() + px(4.) },
             );
-            let popup = column()
-                .id("menu-panel")
-                .debug_selector(|| "menu-panel".into())
-                .occlude()
-                .bg(theme.hover)
-                .border_1()
-                .border_color(theme.line_strong)
-                .rounded(px(10.))
-                .shadow_lg()
-                .p_1()
-                .w(px(self.width).min(window.viewport_size().width - px(16.)))
-                .max_h(height.min(top.max(bottom) - px(8.)))
-                .when_some(search, |panel, input| {
-                    panel.child(div().flex_none().h(px(38.)).p_1().child(input))
-                })
-                .on_click(|_, _, cx| cx.stop_propagation())
-                .on_mouse_down_out({
-                    let state = state.clone();
-                    move |event, _, cx| {
-                        if !state.read(cx).bounds.get().contains(&event.position) {
-                            state.update(cx, State::close);
+            let popup =
+                column()
+                    .id("menu-panel")
+                    .debug_selector(|| "menu-panel".into())
+                    .occlude()
+                    .bg(theme.hover)
+                    .border_1()
+                    .border_color(theme.line_strong)
+                    .rounded(px(10.))
+                    .shadow_lg()
+                    .p_1()
+                    .w(px(self.width).min(window.viewport_size().width - px(16.)))
+                    .max_h(height.min(top.max(bottom) - px(8.)))
+                    .when_some(search, |panel, input| {
+                        panel.child(div().flex_none().h(px(38.)).p_1().child(input))
+                    })
+                    .on_click(|_, _, cx| cx.stop_propagation())
+                    .on_mouse_down_out({
+                        let state = state.clone();
+                        move |event, _, cx| {
+                            if !state.read(cx).bounds.get().contains(&event.position) {
+                                state.update(cx, State::close);
+                            }
                         }
-                    }
-                })
-                .child(if let Some(title) = self.range {
-                    range::panel(title, &items, &state, current, theme)
-                } else {
-                    column()
-                        .id("menu-entries")
-                        .min_h_0()
-                        .overflow_y_scroll()
-                        .track_scroll(&current.scroll)
-                        .children(trailing.into_iter().enumerate().map(|(i, control)| {
-                            render_entry(&items, i, control, &state, current, theme)
-                        }))
-                        .into_any_element()
-                });
+                    })
+                    .child(if let Some(title) = self.range {
+                        range::panel(title, &items, &state, current)
+                    } else {
+                        column()
+                            .id("menu-entries")
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .track_scroll(&current.scroll)
+                            .children(trailing.into_iter().enumerate().map(|(i, control)| {
+                                render_entry(&items, i, control, &state, current)
+                            }))
+                            .into_any_element()
+                    });
             deferred(anchored().position(position).anchor(corner).child(popup)).with_priority(1)
         });
         let open = {
@@ -606,7 +607,7 @@ impl RenderOnce for Menu {
                 open(&ClickEvent::default(), first, window, cx);
             });
         } else {
-            trigger = group_action(trigger, theme);
+            trigger = group_action(trigger);
         }
         trigger = trigger
             .track_focus(&focus)

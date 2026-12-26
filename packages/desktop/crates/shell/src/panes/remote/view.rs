@@ -10,44 +10,35 @@ use harness_locales::tt;
 use harness_ui::{Theme, button, column, icon_button, mono, pane, row};
 
 impl Render for Remote {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         if matches!(self.page, Page::Directory) {
-            return self.directory(theme, cx);
+            return self.directory(cx);
         }
-        let mut body = pane::body("remote-action", theme);
+        let mut body = pane::body("remote-action");
         let busy = self.write.loading();
         let mut actions = row().gap(px(6.)).flex_wrap().child(
-            button("remote-cancel", tt("common.action.cancel"), theme)
+            button("remote-cancel", tt("common.action.cancel"))
                 .disabled(busy)
                 .on_click(cx.listener(|this, _, _, cx| this.back(cx))),
         );
         match &self.page {
             Page::Add(form) => {
                 body = body
-                    .child(pane::section(tt("remote.form.add"), theme))
+                    .child(pane::section(tt("remote.form.add")))
                     .child(pane::field(
                         tt("remote.form.destination"),
                         form.destination.clone(),
-                        theme,
                     ))
-                    .child(pane::field(
-                        tt("common.field.name"),
-                        form.name.clone(),
-                        theme,
-                    ))
-                    .child(pane::field(
-                        tt("remote.form.port"),
-                        form.port.clone(),
-                        theme,
-                    ))
+                    .child(pane::field(tt("common.field.name"), form.name.clone()))
+                    .child(pane::field(tt("remote.form.port"), form.port.clone()))
                     .child(pane::field(
                         tt("remote.form.identity"),
                         form.identity.clone(),
-                        theme,
                     ));
                 actions = actions.child(
-                    button("remote-save", tt("common.action.save"), theme)
+                    button("remote-save", tt("common.action.save"))
                         .primary()
                         .disabled(busy || !form.ready(cx))
                         .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
@@ -60,35 +51,35 @@ impl Render for Remote {
                             .text_color(theme.warn)
                             .child(tt("remote.form.warning")),
                     )
-                    .child(confirmation.field(theme));
+                    .child(confirmation.field());
                 actions = actions.child(
-                    button("remote-remove", tt("common.action.remove"), theme)
+                    button("remote-remove", tt("common.action.remove"))
                         .color(theme.bad)
                         .disabled(busy || !confirmation.valid(cx))
                         .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
                 );
             }
-            Page::Connect(attempt) => body = body.child(attempt.review(theme, cx)),
+            Page::Connect(attempt) => body = body.child(attempt.review(cx)),
             Page::Directory => unreachable!(),
         }
         let error = self.error.as_deref().or_else(|| self.write.error());
-        pane::frame(theme).child(
+        pane::frame().child(
             body.when_some(error, |body, error| {
-                body.child(pane::error(error.to_owned(), theme))
+                body.child(pane::error(error.to_owned()))
             })
-            .when(busy, |body| body.child(pane::loading(theme)))
+            .when(busy, |body| body.child(pane::loading()))
             .child(actions),
         )
     }
 }
 
 impl Remote {
-    fn directory(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    fn directory(&self, cx: &mut Context<Self>) -> Div {
         let active = self.ctx.active_host(cx);
         let search = self.search.read(cx).value().trim().to_lowercase();
-        let body = pane::body("environments", theme)
+        let body = pane::body("environments")
             .when_some(self.error.clone(), |body, error| {
-                body.child(pane::error(error, theme))
+                body.child(pane::error(error))
             })
             .child(pane::setting(
                 tt("host.label.local"),
@@ -99,69 +90,55 @@ impl Remote {
                     } else {
                         tt("common.action.select")
                     },
-                    theme,
                 )
                 .disabled(active.is_none())
                 .on_click(cx.listener(|this, _, _, cx| this.enter(None, cx))),
-                theme,
             ));
-        let ssh = self.host_list(&search, active.as_deref(), theme, cx);
-        let cloud = self.cloud_list(&search, active.as_deref(), theme, cx);
+        let ssh = self.host_list(&search, active.as_deref(), cx);
+        let cloud = self.cloud_list(&search, active.as_deref(), cx);
         let body = if self.ctx.section.as_deref() == Some("cloud") {
             body.child(cloud).child(ssh)
         } else {
             body.child(ssh).child(cloud)
         };
-        pane::frame(theme)
+        pane::frame()
             .child(
-                pane::toolbar(theme)
+                pane::toolbar()
                     .child(div().flex_1().min_w_0().child(self.search.clone()))
                     .child(
-                        icon_button(
-                            "remote-refresh",
-                            "refresh",
-                            tt("common.action.refresh"),
-                            theme,
-                        )
-                        .disabled(self.hosts.loading())
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.refresh(cx);
-                            this.watch(cx);
-                        })),
+                        icon_button("remote-refresh", "refresh", tt("common.action.refresh"))
+                            .disabled(self.hosts.loading())
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.refresh(cx);
+                                this.watch(cx);
+                            })),
                     ),
             )
             .child(body)
     }
 
-    fn host_list(
-        &self,
-        search: &str,
-        active: Option<&str>,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    fn host_list(&self, search: &str, active: Option<&str>, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let mut body = column().flex_none().gap(px(6.)).child(
-            pane::section(tt("remote.hosts"), theme)
-                .justify_between()
-                .child(
-                    icon_button("remote-add", "plus", tt("remote.form.add"), theme).on_click(
-                        cx.listener(|this, _, window, cx| {
-                            this.error = None;
-                            this.page = Page::Add(Form::new(window, cx));
-                            cx.notify();
-                        }),
-                    ),
-                ),
+            pane::section(tt("remote.hosts")).justify_between().child(
+                icon_button("remote-add", "plus", tt("remote.form.add")).on_click(cx.listener(
+                    |this, _, window, cx| {
+                        this.error = None;
+                        this.page = Page::Add(Form::new(window, cx));
+                        cx.notify();
+                    },
+                )),
+            ),
         );
         if let Some(error) = self.hosts.error() {
             body = body.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.refresh(cx)),
             ));
         }
         if self.hosts.loading() {
-            body = body.child(pane::loading(theme));
+            body = body.child(pane::loading());
         }
         if let Some(list) = self.hosts.data() {
             let mut empty = true;
@@ -177,14 +154,13 @@ impl Remote {
                     format!("{}:{}", host.destination, host.port)
                 };
                 let selected = active == Some(id.as_str());
-                let item = Self::item(name(host), detail, id.clone(), selected, true, theme, cx);
+                let item = Self::item(name(host), detail, id.clone(), selected, true, cx);
                 body = body.child(item.when(!selected, |item| {
                     item.child(
                         icon_button(
                             ("remote-delete", index),
                             "trash",
                             tt("common.action.remove"),
-                            theme,
                         )
                         .color(theme.bad)
                         .on_click(cx.listener(
@@ -204,21 +180,16 @@ impl Remote {
         body
     }
 
-    fn cloud_list(
-        &self,
-        search: &str,
-        active: Option<&str>,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    fn cloud_list(&self, search: &str, active: Option<&str>, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let mut body = column()
             .flex_none()
             .gap(px(6.))
-            .child(pane::section(tt("remote.cloud"), theme));
+            .child(pane::section(tt("remote.cloud")));
         if let Some(error) = &self.cloud.error {
             body = body.child(pane::retry(
                 error.clone(),
-                theme,
                 cx.listener(|this, _, _, cx| this.watch(cx)),
             ));
         } else if let Some(list) = &self.cloud.list {
@@ -237,7 +208,6 @@ impl Remote {
                     id,
                     selected,
                     machine.state() == harness_wire::harness::cloud::v1::InstanceState::Running,
-                    theme,
                     cx,
                 ));
             }
@@ -249,7 +219,7 @@ impl Remote {
                 }));
             }
         } else {
-            body = body.child(pane::loading(theme));
+            body = body.child(pane::loading());
         }
         body
     }
@@ -260,7 +230,6 @@ impl Remote {
         id: String,
         selected: bool,
         available: bool,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Div {
         let label = if selected {
@@ -273,15 +242,11 @@ impl Remote {
         row()
             .flex_none()
             .gap(px(6.))
-            .child(pane::caption(title.to_owned(), detail, theme))
+            .child(pane::caption(title.to_owned(), detail))
             .child(
-                button(
-                    gpui::SharedString::from(format!("remote-{id}")),
-                    label,
-                    theme,
-                )
-                .disabled(selected || !available)
-                .on_click(cx.listener(move |this, _, _, cx| this.connect(id.clone(), cx))),
+                button(gpui::SharedString::from(format!("remote-{id}")), label)
+                    .disabled(selected || !available)
+                    .on_click(cx.listener(move |this, _, _, cx| this.connect(id.clone(), cx))),
             )
     }
 }
@@ -293,19 +258,21 @@ fn matches(search: &str, label: &str, address: &str) -> bool {
 }
 
 impl Attempt {
-    fn review(&self, theme: Theme, cx: &mut Context<Remote>) -> Div {
+    fn review(&self, cx: &mut Context<Remote>) -> Div {
+        let theme = Theme::current();
+
         let body = column()
             .flex_none()
             .gap(px(8.))
-            .child(pane::section(self.title.clone(), theme));
+            .child(pane::section(self.title.clone()));
         match &self.phase {
-            Phase::Pending => body.child(pane::loading(theme)),
+            Phase::Pending => body.child(pane::loading()),
             Phase::Trust(check) => body
                 .child(div().text_color(theme.warn).child(tt("remote.key.new")))
                 .child(div().font_family(mono(cx)).child(check.fingerprint.clone()))
                 .child(
                     row().child(
-                        button("remote-trust", tt("remote.key.trust"), theme)
+                        button("remote-trust", tt("remote.key.trust"))
                             .primary()
                             .on_click(
                                 cx.listener(|this, _, _, cx| this.proceed(Action::Trust, cx)),
@@ -319,15 +286,11 @@ impl Attempt {
                     tt("remote.key.forget")
                 };
                 body.child(div().text_color(theme.bad).child(tt("remote.key.changed")))
-                    .child(
-                        row().child(
-                            button("remote-forget", label, theme)
-                                .color(theme.bad)
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.proceed(Action::Forget, cx)),
-                                ),
+                    .child(row().child(
+                        button("remote-forget", label).color(theme.bad).on_click(
+                            cx.listener(|this, _, _, cx| this.proceed(Action::Forget, cx)),
                         ),
-                    )
+                    ))
             }
             Phase::Progress(message, code) => {
                 body.child(div().child(message.clone()))
@@ -338,20 +301,15 @@ impl Attempt {
                             .child(div().text_color(theme.muted).child(url.clone()))
                             .child(
                                 row().child(
-                                    button(
-                                        "remote-signin",
-                                        tt("common.action.openInBrowser"),
-                                        theme,
-                                    )
-                                    .disabled(!browser_address(&url))
-                                    .on_click(move |_, _, cx| cx.open_url(&url)),
+                                    button("remote-signin", tt("common.action.openInBrowser"))
+                                        .disabled(!browser_address(&url))
+                                        .on_click(move |_, _, cx| cx.open_url(&url)),
                                 ),
                             )
                     })
             }
             Phase::Failed(error) => body.child(pane::retry(
                 error.clone(),
-                theme,
                 cx.listener(|this, _, _, cx| this.proceed(Action::Check, cx)),
             )),
         }

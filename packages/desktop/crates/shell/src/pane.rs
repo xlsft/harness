@@ -371,13 +371,9 @@ impl Shell {
         }
     }
 
-    pub(super) fn pane_workspace(
-        &self,
-        content: Div,
-        theme: Theme,
-        window: &Window,
-        cx: &Context<Self>,
-    ) -> Div {
+    pub(super) fn pane_workspace(&self, content: Div, window: &Window, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let Some(active) = self.panes.active() else {
             return content;
         };
@@ -389,8 +385,8 @@ impl Shell {
         let expanded = self.panes.layout.expanded.contains(&active);
         let tabs = self.panes.layout.tabs();
         let body = match &self.panes.layout.tree {
-            Some(tree) if !expanded && width.is_some() => self.pane_tree(tree, 1, theme, cx),
-            _ => self.pane_leaf(active, width.is_some(), theme, cx),
+            Some(tree) if !expanded && width.is_some() => self.pane_tree(tree, 1, cx),
+            _ => self.pane_leaf(active, width.is_some(), cx),
         };
         let panel = column()
             .debug_selector(|| "pane-host".into())
@@ -413,11 +409,7 @@ impl Shell {
                         .py_1()
                         .border_b_1()
                         .border_color(theme.line)
-                        .children(
-                            tabs.iter()
-                                .copied()
-                                .map(|pane| self.pane_tab(pane, theme, cx)),
-                        ),
+                        .children(tabs.iter().copied().map(|pane| self.pane_tab(pane, cx))),
                 )
             })
             .child(div().flex_1().min_h_0().w_full().child(body));
@@ -430,7 +422,7 @@ impl Shell {
             .h_full()
             .child(content)
             .child(
-                pane::resize_handle("pane-resize", theme)
+                pane::resize_handle("pane-resize")
                     .debug_selector(|| "pane-resize".into())
                     .on_drag(Resize, |_, _, _, cx| cx.new(|_| Empty))
                     .on_drag_move(cx.listener(

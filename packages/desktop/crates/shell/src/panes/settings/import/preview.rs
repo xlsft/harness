@@ -52,7 +52,9 @@ fn group(key: &str) -> &str {
     }
 }
 
-fn detail(source: &str, target: &str, note: &str, trust: bool, theme: Theme) -> Div {
+fn detail(source: &str, target: &str, note: &str, trust: bool) -> Div {
+    let theme = Theme::current();
+
     column()
         .flex_none()
         .text_color(theme.muted)
@@ -64,7 +66,7 @@ fn detail(source: &str, target: &str, note: &str, trust: bool, theme: Theme) -> 
 }
 
 impl Imports {
-    pub(super) fn preview(&self, preview: &Preview, theme: Theme, cx: &mut Context<Self>) -> Div {
+    pub(super) fn preview(&self, preview: &Preview, cx: &mut Context<Self>) -> Div {
         let (root, empty, connected, checked) = match preview {
             Preview::Source(s) => (
                 &s.root,
@@ -87,23 +89,22 @@ impl Imports {
             return body.child(tt("settings.import.empty"));
         }
         if !connected {
-            body = body.child(pane::error(tt("settings.import.offline"), theme));
+            body = body.child(pane::error(tt("settings.import.offline")));
         } else if !checked {
-            body = body.child(pane::error(tt("settings.import.unchecked"), theme));
+            body = body.child(pane::error(tt("settings.import.unchecked")));
         }
         body = match preview {
-            Preview::Source(scan) => self.source_rows(body, scan, theme, cx),
-            Preview::Claude(scan) => self.claude_rows(body, scan, theme, cx),
+            Preview::Source(scan) => self.source_rows(body, scan, cx),
+            Preview::Claude(scan) => self.claude_rows(body, scan, cx),
             Preview::Project(scan) => {
                 for item in &scan.items {
                     body = body
-                        .child(pane::section(status(item.status()), theme))
+                        .child(pane::section(status(item.status())))
                         .child(detail(
                             &item.source,
                             &item.target,
                             &item.note,
                             item.needs_trust && !scan.trusted,
-                            theme,
                         ));
                 }
                 body
@@ -112,27 +113,25 @@ impl Imports {
         let force = tt("settings.import.overwrite");
         body = body.child(pane::setting(
             force,
-            pane::switch("import-force", force, self.choices.force, theme).on_click(cx.listener(
+            pane::switch("import-force", force, self.choices.force).on_click(cx.listener(
                 |this, _, _, cx| {
                     this.choices.force = !this.choices.force;
                     this.choices.secrets = false;
                     cx.notify();
                 },
             )),
-            theme,
         ));
         if self.choices.sensitive(preview) {
             let label = tt("settings.import.secrets");
             body = body
                 .child(pane::setting(
                     label,
-                    pane::switch("import-secrets", label, self.choices.secrets, theme).on_click(
+                    pane::switch("import-secrets", label, self.choices.secrets).on_click(
                         cx.listener(|this, _, _, cx| {
                             this.choices.secrets = !this.choices.secrets;
                             cx.notify();
                         }),
                     ),
-                    theme,
                 ))
                 .child(tt("settings.import.secretsHint"));
         }
@@ -143,7 +142,7 @@ impl Imports {
                 .gap(px(8.))
                 .child(format_tt("settings.import.selected", &[&count]))
                 .child(
-                    button("import-run", tt("settings.import.title"), theme)
+                    button("import-run", tt("settings.import.title"))
                         .primary()
                         .disabled(disabled)
                         .on_click(cx.listener(|this, _, _, cx| this.start(cx))),
@@ -155,7 +154,6 @@ impl Imports {
         &self,
         mut body: Div,
         scan: &agent::ScanImportSourceResponse,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Div {
         let mut groups = Vec::new();
@@ -183,7 +181,6 @@ impl Imports {
                     ("import-group", index),
                     label,
                     !ids.is_empty() && ids.iter().all(|id| self.choices.ids.contains(id)),
-                    theme,
                 )
                 .disabled(ids.is_empty())
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -191,7 +188,6 @@ impl Imports {
                     this.choices.secrets = false;
                     cx.notify();
                 })),
-                theme,
             ));
             for (index, item) in rows {
                 let id = item.id.clone();
@@ -204,7 +200,6 @@ impl Imports {
                             ("import-item", index),
                             item.name.clone(),
                             enabled && self.choices.ids.contains(&id),
-                            theme,
                         )
                         .disabled(!enabled)
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -212,14 +207,12 @@ impl Imports {
                             this.choices.secrets = false;
                             cx.notify();
                         })),
-                        theme,
                     ))
                     .child(detail(
                         &item.source,
                         &item.target,
                         &item.note,
                         item.needs_trust && !scan.trusted,
-                        theme,
                     ));
             }
         }
@@ -230,9 +223,10 @@ impl Imports {
         &self,
         mut body: Div,
         scan: &agent::ScanClaudeImportResponse,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Div {
+        let theme = Theme::current();
+
         for key in SECTIONS {
             let items = scan.items.iter().filter(|i| i.section() == key);
             let count = items
@@ -246,7 +240,6 @@ impl Imports {
                     ("import-section", key as usize),
                     label,
                     self.choices.sections.contains(&key),
-                    theme,
                 )
                 .disabled(count == 0)
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -254,7 +247,6 @@ impl Imports {
                     this.choices.secrets = false;
                     cx.notify();
                 })),
-                theme,
             ));
             for item in items {
                 body = body.child(div().text_color(theme.muted).child(format!(
@@ -282,10 +274,10 @@ impl Imports {
             .collect::<Vec<_>>();
         let selected = !paths.is_empty() && paths.iter().all(|p| self.choices.projects.contains(p));
         body = body
-            .child(pane::section(section(Section::Sessions), theme))
+            .child(pane::section(section(Section::Sessions)))
             .child(self.search.clone())
             .child(
-                button("import-all", tt("common.action.selectAll"), theme)
+                button("import-all", tt("common.action.selectAll"))
                     .disabled(paths.is_empty())
                     .selected(selected)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -303,14 +295,12 @@ impl Imports {
                     ("import-project", index),
                     path.clone(),
                     self.choices.projects.contains(&path),
-                    theme,
                 )
                 .disabled(count == 0)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     toggle(&mut this.choices.projects, path.clone());
                     cx.notify();
                 })),
-                theme,
             ));
         }
         body

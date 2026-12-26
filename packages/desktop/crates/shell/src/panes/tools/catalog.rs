@@ -1,6 +1,6 @@
 use gpui::{AnyElement, prelude::*};
 use harness_locales::tt;
-use harness_ui::{Theme, pane};
+use harness_ui::pane;
 use harness_wire::harness::agent::v1::{SessionTool, SlashCommand};
 use harness_workspace::slash;
 
@@ -27,12 +27,7 @@ pub(super) fn availability(tool: &SessionTool) -> &'static str {
     tt("tools.catalog.status.excluded")
 }
 
-pub(super) fn tool_row(
-    index: usize,
-    tool: &SessionTool,
-    query: &str,
-    theme: Theme,
-) -> Option<AnyElement> {
+pub(super) fn tool_row(index: usize, tool: &SessionTool, query: &str) -> Option<AnyElement> {
     let source = match tool.source.as_str() {
         "mcp" => "MCP",
         "browser" => tt("pane.browser.title"),
@@ -43,16 +38,14 @@ pub(super) fn tool_row(
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join(" · ");
-    matches(query, &[&tool.name, &tool.source, &tool.reason, &detail]).then(|| {
-        pane::suggestion(("tool", index), tool.name.clone(), detail, theme).into_any_element()
-    })
+    matches(query, &[&tool.name, &tool.source, &tool.reason, &detail])
+        .then(|| pane::suggestion(("tool", index), tool.name.clone(), detail).into_any_element())
 }
 
 pub(super) fn command_row(
     index: usize,
     command: &SlashCommand,
     query: &str,
-    theme: Theme,
     ctx: &PaneContext,
 ) -> Option<AnyElement> {
     let name = format!("/{}", command.name);
@@ -60,7 +53,7 @@ pub(super) fn command_row(
     if !matches(query, &[&name, &command.source, &detail]) {
         return None;
     }
-    let row = pane::suggestion(("command", index), name.clone(), detail, theme);
+    let row = pane::suggestion(("command", index), name.clone(), detail);
     if !slash::eligible(command, true) {
         return Some(row.into_any_element());
     }

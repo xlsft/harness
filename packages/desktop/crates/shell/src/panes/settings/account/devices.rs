@@ -53,7 +53,9 @@ impl Account {
         );
     }
 
-    pub(super) fn devices_view(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    pub(super) fn devices_view(&self, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let disabled = self.devices.loading() || self.revoke.loading();
         let devices = self
             .devices
@@ -62,7 +64,7 @@ impl Account {
         column()
             .flex_none()
             .gap(px(8.))
-            .child(pane::section(tt("account.devices.title"), theme))
+            .child(pane::section(tt("account.devices.title")))
             .child(
                 div()
                     .text_color(theme.muted)
@@ -71,14 +73,13 @@ impl Account {
             .when_some(self.devices.error(), |body, error| {
                 body.child(pane::retry(
                     error.to_owned(),
-                    theme,
                     cx.listener(|this, _, _, cx| this.load_devices(cx)),
                 ))
             })
             .when_some(self.revoke.error(), |body, error| {
-                body.child(pane::error(error.to_owned(), theme))
+                body.child(pane::error(error.to_owned()))
             })
-            .when(disabled, |body| body.child(pane::loading(theme)))
+            .when(disabled, |body| body.child(pane::loading()))
             .children(devices.iter().enumerate().map(|(i, device)| {
                 let label = if device.name.is_empty() {
                     tt("account.devices.unnamed")
@@ -108,7 +109,7 @@ impl Account {
                 row()
                     .gap_2()
                     .child(icon("monitor", 15., theme.muted))
-                    .child(pane::caption(label.to_owned(), details, theme))
+                    .child(pane::caption(label.to_owned(), details))
                     .when(device.current, |line| {
                         line.child(
                             div()
@@ -125,7 +126,6 @@ impl Account {
                                 } else {
                                     tt("account.signOut")
                                 },
-                                theme,
                             )
                             .color(theme.bad)
                             .disabled(disabled || id.is_empty())

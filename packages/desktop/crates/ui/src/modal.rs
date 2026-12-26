@@ -15,7 +15,6 @@ type Dismiss = Rc<dyn Fn(&(), &mut Window, &mut App)>;
 pub struct Modal {
     id: ElementId,
     title: SharedString,
-    theme: Theme,
     width: f32,
     top: bool,
     scroll: Option<gpui::ScrollHandle>,
@@ -27,11 +26,10 @@ pub struct Modal {
 }
 
 /// Render this element only while the dialog is open, using a stable ID.
-pub fn modal(id: impl Into<ElementId>, title: impl Into<SharedString>, theme: Theme) -> Modal {
+pub fn modal(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Modal {
     Modal {
         id: id.into(),
         title: title.into(),
-        theme,
         width: 440.,
         top: false,
         scroll: None,
@@ -118,7 +116,8 @@ fn cycle_focus(scope: &FocusHandle, backwards: bool, window: &mut Window, cx: &A
 
 impl RenderOnce for Modal {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = self.theme;
+        let theme = Theme::current();
+
         let viewport = window.viewport_size();
         let padding = if viewport.width < px(640.) {
             px(12.)
@@ -150,10 +149,10 @@ impl RenderOnce for Modal {
             }) as Dismiss
         });
         let header = self.header.unwrap_or_else(|| {
-            pane::header(self.title, theme)
+            pane::header(self.title)
                 .when_some(dismiss.clone(), |bar, close| {
                     bar.child(
-                        icon_button("close", "x", tt("common.action.dismiss"), theme)
+                        icon_button("close", "x", tt("common.action.dismiss"))
                             .on_click(move |_, window, cx| close(&(), window, cx)),
                     )
                 })

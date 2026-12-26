@@ -118,14 +118,14 @@ impl Extensions {
     pub(super) fn discover(
         &self,
         data: &DiscoverExtensionsResponse,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let mut body =
-            pane::body("discover-extensions", theme).child(self.filters(data, theme, cx));
+        let theme = Theme::current();
+
+        let mut body = pane::body("discover-extensions").child(self.filters(data, cx));
         if !self.catalog.previous.is_empty() {
             body = body.child(
-                button("discover-back", tt("common.action.back"), theme)
+                button("discover-back", tt("common.action.back"))
                     .disabled(self.save.loading())
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(previous) = this.catalog.previous.pop() {
@@ -145,16 +145,16 @@ impl Extensions {
         }
         if let Some(item) = &data.featured {
             body = body
-                .child(pane::section(tt("extensions.catalog.featured"), theme))
-                .child(self.catalog_item(item, "featured", theme, cx));
+                .child(pane::section(tt("extensions.catalog.featured")))
+                .child(self.catalog_item(item, "featured", cx));
         }
         if data.featured.is_none() && data.sections.iter().all(|s| s.items.is_empty()) {
-            body = body.child(pane::empty("box", tt("common.search.empty"), "", theme));
+            body = body.child(pane::empty("box", tt("common.search.empty"), ""));
         }
         for section in &data.sections {
-            body = body.child(pane::section(section.title.clone(), theme));
+            body = body.child(pane::section(section.title.clone()));
             for item in &section.items {
-                body = body.child(self.catalog_item(item, &section.key, theme, cx));
+                body = body.child(self.catalog_item(item, &section.key, cx));
             }
             let more = section.total as usize > section.items.len()
                 && self.catalog.request.section.is_empty();
@@ -168,7 +168,6 @@ impl Extensions {
                     button(
                         SharedString::from(format!("next-{}", section.key)),
                         tt("common.action.loadMore"),
-                        theme,
                     )
                     .disabled(self.save.loading())
                     .on_click(cx.listener(move |this, _, _, cx| {

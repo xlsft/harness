@@ -4,13 +4,13 @@ use harness_locales::{format_tt, tt};
 use harness_ui::{Theme, column, icon, icon_button, row};
 
 impl Transcript {
-    pub(super) fn streaming(&self, stream: &Stream, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn streaming(&self, stream: &Stream, cx: &Context<Self>) -> Div {
         let mut body = column().id(("stream", stream.first)).w_full().gap(px(10.));
         for (&(part, thinking), text) in &stream.blocks {
             if thinking {
-                body = body.child(self.thought(stream.first, part, text, true, theme, cx));
+                body = body.child(self.thought(stream.first, part, text, true, cx));
             } else {
-                body = body.child(harness_markdown::blocks(("markdown", part), text, &theme));
+                body = body.child(harness_markdown::blocks(("markdown", part), text));
             }
         }
         div().child(body)
@@ -22,9 +22,10 @@ impl Transcript {
         part: usize,
         text: &str,
         streaming: bool,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
+        let theme = Theme::current();
+
         let origin = self.timeline.origin(event);
         let key = (origin, part);
         let closed = self.collapsed.contains(&key);
@@ -37,7 +38,6 @@ impl Transcript {
             ("thought", part),
             if closed { "right" } else { "down" },
             label.clone(),
-            theme,
         )
         .size(13.)
         .hit_size(24.)

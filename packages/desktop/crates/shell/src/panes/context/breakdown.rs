@@ -59,12 +59,9 @@ pub(super) fn tool_label(tool: &McpTool) -> String {
     format!("{} · {title}", tool.server)
 }
 
-fn category_row(
-    label: &'static str,
-    count: i64,
-    category: Option<(Rgba, i64)>,
-    theme: Theme,
-) -> Div {
+fn category_row(label: &'static str, count: i64, category: Option<(Rgba, i64)>) -> Div {
+    let theme = Theme::current();
+
     row()
         .h(px(24.))
         .gap(px(8.))
@@ -94,7 +91,9 @@ fn category_row(
 }
 
 impl Usage {
-    pub(super) fn breakdown(&self, usage: &ContextUsage, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn breakdown(&self, usage: &ContextUsage, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let window = usage.context_window;
         let percent = (ratio(usage.used_tokens, window) * 100.).round() as i64;
         let amount = format!(
@@ -133,12 +132,7 @@ impl Usage {
                     .w(relative(ratio(entry.tokens, window).min(1.) as f32))
                     .bg(color),
             );
-            categories = categories.child(category_row(
-                label,
-                entry.tokens,
-                Some((color, window)),
-                theme,
-            ));
+            categories = categories.child(category_row(label, entry.tokens, Some((color, window))));
         }
         let mut body = column()
             .gap(px(8.))
@@ -171,18 +165,16 @@ impl Usage {
                         tt("session.context.usage.deferredMcpTools"),
                         usage.deferred_mcp_tools_tokens,
                         None,
-                        theme,
                     ))
                     .child(category_row(
                         tt("session.context.usage.deferredSystemTools"),
                         usage.deferred_system_tools_tokens,
                         None,
-                        theme,
                     )),
             );
         if !usage.mcp_tools.is_empty() {
             body = body.child(
-                list_action(pane::item("mcp-tools", theme), theme)
+                list_action(pane::item("mcp-tools"))
                     .child(tt("session.context.category.mcpTools"))
                     .child(icon(
                         if self.expanded { "down" } else { "right" },
@@ -208,7 +200,7 @@ impl Usage {
                         } else {
                             tool.name.clone()
                         };
-                        pane::item(("tool", index), theme)
+                        pane::item(("tool", index))
                             .tooltip(tooltip(title))
                             .child(
                                 div()

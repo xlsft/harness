@@ -194,27 +194,20 @@ impl Editor {
     pub(super) fn render(
         &self,
         hosts: Option<&harness_wire::harness::vcs::v1::ListConnectionsResponse>,
-        theme: Theme,
         cx: &Context<Trackers>,
     ) -> Div {
+        let theme = Theme::current();
+
         let mut content = column()
             .gap(px(10.))
-            .child(pane::section(self.provider.display_name.clone(), theme))
-            .child(pane::field(
-                tt("common.field.name"),
-                self.name.clone(),
-                theme,
-            ))
-            .child(pane::field(
-                tt("common.field.url"),
-                self.address.clone(),
-                theme,
-            ));
+            .child(pane::section(self.provider.display_name.clone()))
+            .child(pane::field(tt("common.field.name"), self.name.clone()))
+            .child(pane::field(tt("common.field.url"), self.address.clone()));
         let auth = self.draft.auth();
         let mut methods = row().flex_wrap().gap(px(4.));
         for method in self.provider.auth_methods().filter(|m| *m != Unspecified) {
             methods = methods.child(
-                button(("tracker-method", method as usize), label(method), theme)
+                button(("tracker-method", method as usize), label(method))
                     .selected(method == auth)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         if let Some(editor) = &mut this.editor
@@ -242,14 +235,10 @@ impl Editor {
                         tt("trackers.auth.login")
                     }
                 });
-            content = content.child(pane::field(login.to_owned(), self.login.clone(), theme));
+            content = content.child(pane::field(login.to_owned(), self.login.clone()));
         }
         if auth == Oauth {
-            content = content.child(pane::field(
-                tt("trackers.auth.client"),
-                self.client.clone(),
-                theme,
-            ));
+            content = content.child(pane::field(tt("trackers.auth.client"), self.client.clone()));
         }
         if matches!(auth, Password | EmailToken | Token | Oauth) {
             let secret = hint
@@ -260,29 +249,25 @@ impl Editor {
                     Password => label(Password),
                     _ => label(Token),
                 });
-            content = content.child(pane::field(secret.to_owned(), self.secret.clone(), theme));
+            content = content.child(pane::field(secret.to_owned(), self.secret.clone()));
         }
         if let Some(hint) = hint.filter(|h| !h.help.is_empty()) {
             content = content.child(div().text_color(theme.muted).child(hint.help.clone()));
         }
-        content = self.options(content, hosts, theme, cx);
+        content = self.options(content, hosts, cx);
         if self.scope == TrackerConnectionScope::Admin {
             let label = tt("trackers.network.private");
             content = content.child(pane::setting(
                 label,
-                pane::switch(
-                    "tracker-private",
-                    label,
-                    self.draft.allow_private_network,
-                    theme,
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if let Some(editor) = &mut this.editor {
-                        editor.draft.allow_private_network = !editor.draft.allow_private_network;
-                        this.edited(cx);
-                    }
-                })),
-                theme,
+                pane::switch("tracker-private", label, self.draft.allow_private_network).on_click(
+                    cx.listener(|this, _, _, cx| {
+                        if let Some(editor) = &mut this.editor {
+                            editor.draft.allow_private_network =
+                                !editor.draft.allow_private_network;
+                            this.edited(cx);
+                        }
+                    }),
+                ),
             ));
         }
         if let Some(message) = credential_notice(
@@ -290,7 +275,7 @@ impl Editor {
             self.address.read(cx).value(),
             self.secret.read(cx).value(),
         ) {
-            content = content.child(pane::error(message, theme));
+            content = content.child(pane::error(message));
         }
         let disabled = !self.valid(cx);
         content.child(
@@ -298,20 +283,20 @@ impl Editor {
                 .flex_wrap()
                 .gap(px(6.))
                 .child(
-                    button("tracker-save", tt("common.action.save"), theme)
+                    button("tracker-save", tt("common.action.save"))
                         .primary()
                         .disabled(disabled)
                         .on_click(cx.listener(|this, _, _, cx| this.submit(false, cx))),
                 )
                 .when(auth != Oauth, |row| {
                     row.child(
-                        button("tracker-test", tt("trackers.action.test"), theme)
+                        button("tracker-test", tt("trackers.action.test"))
                             .disabled(disabled)
                             .on_click(cx.listener(|this, _, _, cx| this.submit(true, cx))),
                     )
                 })
                 .child(
-                    button("tracker-cancel", tt("common.action.cancel"), theme)
+                    button("tracker-cancel", tt("common.action.cancel"))
                         .on_click(cx.listener(|this, _, _, cx| this.reset(cx))),
                 ),
         )

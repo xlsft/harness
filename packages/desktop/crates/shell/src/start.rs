@@ -80,9 +80,10 @@ impl Shell {
     pub(super) fn environment_picker(
         &self,
         variant: Picker,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        let theme = Theme::current();
+
         let card = matches!(variant, Picker::Card);
         let id = if card {
             "start-environment"
@@ -136,17 +137,17 @@ impl Shell {
                 },
             )
             .when(enabled, |item| {
-                folder_action(item, theme, RowFocus::Item).on_click(cx.listener(
-                    |this, _, window, cx| {
-                        this.open_pane(Pane::Remote, window, cx);
-                    },
-                ))
+                folder_action(item, RowFocus::Item).on_click(cx.listener(|this, _, window, cx| {
+                    this.open_pane(Pane::Remote, window, cx);
+                }))
             })
             .child(div().min_w_0().truncate().child(label.to_owned()))
             .when(card, |item| item.child(icon("down", 11., theme.muted)))
     }
 
-    pub(super) fn start(&self, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    pub(super) fn start(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let wide = self.session_width(window) >= px(WIDE_GREETING);
         let greeting = window.use_state(cx, |_, cx: &mut Context<Greeting>| Greeting {
             phrase: choose_greeting(),
@@ -191,20 +192,20 @@ impl Shell {
                     .w_full()
                     .max_w(px(440.))
                     .child(
-                        pet(theme)
+                        pet()
                             .debug_selector(|| "start-pet".into())
                             .absolute()
                             .right(px(27.))
                             .top(px(-50.)),
                     )
                     .child(
-                        self.folder_options(theme, cx)
+                        self.folder_options(cx)
                             .when(!self.folder.path().is_empty(), |card| {
-                                card.child(self.environment_picker(Picker::Card, theme, cx))
+                                card.child(self.environment_picker(Picker::Card, cx))
                             }),
                     ),
             )
-            .children(self.link_notice(theme, cx))
+            .children(self.link_notice(cx))
     }
 }
 

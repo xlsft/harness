@@ -180,15 +180,14 @@ impl Shell {
         cx.notify();
     }
 
-    fn sessions(&self, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    fn sessions(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let visible = self.sidebar_visible(window);
-        let frame = column().flex_1().min_h_0().child(
-            self.header(theme, window, cx)
-                .h(px(HEADER_HEIGHT))
-                .flex_none(),
-        );
+        let frame = column()
+            .flex_1()
+            .min_h_0()
+            .child(self.header(window, cx).h(px(HEADER_HEIGHT)).flex_none());
         if visible && narrow(window) {
-            return frame.child(self.sidebar(theme, window, cx).w_full().flex_1().min_h_0());
+            return frame.child(self.sidebar(window, cx).w_full().flex_1().min_h_0());
         }
         let content = column()
             .flex_1()
@@ -220,15 +219,12 @@ impl Shell {
                             .min_h_full()
                             .justify_center()
                             .items_center()
-                            .child(self.start(theme, window, cx)),
+                            .child(self.start(window, cx)),
                     ),
             )
         };
         let body = body.when(active.is_some() || self.selected.is_none(), |body| {
-            body.child(
-                self.composer(active.as_deref(), theme, window, cx)
-                    .flex_none(),
-            )
+            body.child(self.composer(active.as_deref(), window, cx).flex_none())
         });
         drop(active);
         frame.child(
@@ -242,9 +238,9 @@ impl Shell {
                             .w(self.visible_sidebar_width(window))
                             .h_full()
                             .flex_none()
-                            .child(self.sidebar(theme, window, cx).w_full())
+                            .child(self.sidebar(window, cx).w_full())
                             .child(
-                                harness_ui::pane::resize_handle("sidebar-resize", theme)
+                                harness_ui::pane::resize_handle("sidebar-resize")
                                     .debug_selector(|| "sidebar-resize".into())
                                     .absolute()
                                     .right(px(-3.))
@@ -262,7 +258,7 @@ impl Shell {
                             ),
                     )
                 })
-                .child(self.pane_workspace(content.child(body), theme, window, cx)),
+                .child(self.pane_workspace(content.child(body), window, cx)),
         )
     }
 
@@ -326,7 +322,8 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
+        let theme = Theme::current();
+
         column()
             .size_full()
             .bg(theme.ground)
@@ -358,22 +355,20 @@ impl Render for Shell {
                             .p_2()
                             .gap_2()
                             .child(div().flex_1().text_color(theme.bad).child(error.clone()))
-                            .child(
-                                button("dismiss", tt("common.action.dismiss"), theme).on_click(
-                                    cx.listener(|this, _, _, cx| {
-                                        this.error = None;
-                                        cx.notify();
-                                    }),
-                                ),
-                            ),
+                            .child(button("dismiss", tt("common.action.dismiss")).on_click(
+                                cx.listener(|this, _, _, cx| {
+                                    this.error = None;
+                                    cx.notify();
+                                }),
+                            )),
                     )
                 },
             )
             .child(match self.screen {
-                Screen::Sessions => self.sessions(theme, window, cx),
-                _ => self.connection(theme, cx),
+                Screen::Sessions => self.sessions(window, cx),
+                _ => self.connection(cx),
             })
-            .children(self.directory_dialog(theme, cx))
+            .children(self.directory_dialog(cx))
             .when_some(self.search.clone(), |view, search| view.child(search))
     }
 }

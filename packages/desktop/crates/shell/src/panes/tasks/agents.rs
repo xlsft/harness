@@ -62,9 +62,10 @@ impl Activity {
         &self,
         agent: &SubagentInfo,
         open: bool,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Option<Div> {
+        let theme = Theme::current();
+
         let steps = subagent_running(agent.state()) && !agent.steps.is_empty();
         if !steps && !open {
             return None;
@@ -118,7 +119,6 @@ impl Activity {
         if let Some(error) = self.history.error() {
             history = history.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.refresh_transcript(cx)),
             ));
         } else if let Some(response) = self.history.data() {
@@ -130,7 +130,7 @@ impl Activity {
                     let expanded = self.outputs.contains(&i);
                     let target = format!("{} {}", item.tool_name, item.target);
                     history = history.child(
-                        list_action(row().id(("agent-output", i)), theme)
+                        list_action(row().id(("agent-output", i)))
                             .tooltip(tooltip(target.clone()))
                             .gap(px(6.))
                             .child(icon(
@@ -162,7 +162,7 @@ impl Activity {
                                 .id(("agent-tool", i))
                                 .max_h(px(200.))
                                 .overflow_y_scroll()
-                                .child(output(item.output.clone(), theme, cx)),
+                                .child(output(item.output.clone(), cx)),
                         );
                     }
                     continue;
@@ -174,15 +174,11 @@ impl Activity {
                         .pl(px(8.))
                         .border_color(if user { theme.line } else { theme.accent })
                         .text_color(if user { theme.muted } else { theme.text })
-                        .child(harness_markdown::blocks(
-                            ("agent-text", i),
-                            &item.text,
-                            &theme,
-                        )),
+                        .child(harness_markdown::blocks(("agent-text", i), &item.text)),
                 );
             }
         } else {
-            history = history.child(pane::loading(theme));
+            history = history.child(pane::loading());
         }
         Some(details.child(history))
     }

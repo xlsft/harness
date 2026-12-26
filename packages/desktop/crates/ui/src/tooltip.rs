@@ -4,8 +4,9 @@ use gpui::{AnyView, App, SharedString, Window, div, prelude::*, px};
 struct Tooltip(SharedString);
 
 impl Render for Tooltip {
-    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
         div()
             .px_2()
             .py_1()

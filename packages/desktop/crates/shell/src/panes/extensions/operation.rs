@@ -1,7 +1,7 @@
 use super::Extensions;
 use gpui::{Context, SharedString};
 use harness_locales::{format_tt, tt};
-use harness_ui::{Menu, Theme, menu_item, pane};
+use harness_ui::{Menu, menu_item, pane};
 use harness_wire::harness::agent::v1::{
     AddPluginMarketplaceRequest, CreateSkillRequest, InstallExternalSkillRequest,
     InstallPluginRequest, RemoveExternalSkillRequest, RemovePluginMarketplaceRequest,
@@ -58,13 +58,7 @@ impl Change {
 }
 
 impl Extensions {
-    pub(super) fn operations(
-        &self,
-        name: &str,
-        actions: Vec<Change>,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Menu {
+    pub(super) fn operations(&self, name: &str, actions: Vec<Change>, cx: &Context<Self>) -> Menu {
         let selected = self.selected.clone();
         let tab = self.tab;
         let label = match actions.as_slice() {
@@ -74,7 +68,6 @@ impl Extensions {
         pane::select_menu(
             SharedString::from(format!("extension-actions-{name}")),
             label,
-            theme,
         )
         .disabled(self.save.loading() || actions.is_empty())
         .items(actions.into_iter().map(|action| {

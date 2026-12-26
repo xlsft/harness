@@ -89,12 +89,9 @@ impl Shell {
         );
     }
 
-    pub(super) fn goal_banner(
-        &self,
-        session: &Session,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> Option<Div> {
+    pub(super) fn goal_banner(&self, session: &Session, cx: &Context<Self>) -> Option<Div> {
+        let theme = Theme::current();
+
         let goal = session.goal()?;
         let state = match goal.state() {
             GoalState::Active => tt("session.goal.active"),
@@ -147,7 +144,7 @@ impl Shell {
             let expected = expected.clone();
             banner = banner.child(
                 div().debug_selector(move || id.into()).child(
-                    button(id, label, theme)
+                    button(id, label)
                         .disabled(self.busy() || self.goal.pending.loading())
                         .on_click(cx.listener(move |shell, _, _, cx| {
                             shell.goal_action(action, &expected, cx)

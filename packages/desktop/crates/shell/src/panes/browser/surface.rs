@@ -5,7 +5,7 @@ use gpui::{
     App, Context, Div, Keystroke, Modifiers, MouseButton, Pixels, Point, RenderImage, Size, Window,
     div, prelude::*, px, size,
 };
-use harness_ui::{Theme, decode_frame, pane};
+use harness_ui::{decode_frame, pane};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -180,7 +180,7 @@ impl Layer {
         }
     }
 
-    fn render(self, pane: &Browser, theme: Theme, cx: &Context<Browser>) -> Div {
+    fn render(self, pane: &Browser, cx: &Context<Browser>) -> Div {
         let (surface, focus, id) = match self {
             Self::Page => (&pane.surface, &pane.focus, "browser-page"),
             Self::Inspector => {
@@ -191,11 +191,11 @@ impl Layer {
             }
         };
         if !surface.frame.ready() {
-            return pane::loading(theme);
+            return pane::loading();
         }
         let mut stage = surface
             .frame
-            .stage(id, focus, theme)
+            .stage(id, focus)
             .occlude()
             .on_mouse_move(
                 cx.listener(move |this, event: &gpui::MouseMoveEvent, _, cx| {
@@ -274,27 +274,25 @@ impl Layer {
 }
 
 impl Browser {
-    pub(super) fn stage(&self, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn stage(&self, cx: &Context<Self>) -> Div {
         let parent = div()
             .relative()
             .flex_1()
             .min_h_0()
             .min_w_0()
             .overflow_hidden();
-        let page = Layer::Page.render(self, theme, cx);
+        let page = Layer::Page.render(self, cx);
         let Some(inspector) = &self.inspector else {
             return parent.child(page);
         };
         let slot = inspector.slot;
-        parent
-            .child(Layer::Inspector.render(self, theme, cx))
-            .child(
-                page.absolute()
-                    .left(gpui::relative(slot.origin.x))
-                    .top(gpui::relative(slot.origin.y))
-                    .w(gpui::relative(slot.size.width))
-                    .h(gpui::relative(slot.size.height)),
-            )
+        parent.child(Layer::Inspector.render(self, cx)).child(
+            page.absolute()
+                .left(gpui::relative(slot.origin.x))
+                .top(gpui::relative(slot.origin.y))
+                .w(gpui::relative(slot.size.width))
+                .h(gpui::relative(slot.size.height)),
+        )
     }
 }
 

@@ -65,7 +65,9 @@ impl Document {
     }
 }
 
-fn code(theme: &Theme, style: HighlightStyle) -> HighlightStyle {
+fn code(style: HighlightStyle) -> HighlightStyle {
+    let theme = Theme::current();
+
     HighlightStyle {
         color: Some(theme.strong.into()),
         background_color: Some(theme.hover.into()),
@@ -73,23 +75,21 @@ fn code(theme: &Theme, style: HighlightStyle) -> HighlightStyle {
     }
 }
 
-pub(super) fn split(source: &str, theme: &Theme) -> Vec<Document> {
+pub(super) fn split(source: &str) -> Vec<Document> {
     let mut blocks = Vec::new();
     let mut append = |doc: &mut Document| {
         if !doc.text.is_empty() || matches!(doc.kind, Kind::Code(_)) {
             blocks.push(std::mem::take(doc));
         }
     };
-    let mut tail = parse(source, theme, &mut append);
+    let mut tail = parse(source, &mut append);
     append(&mut tail);
     blocks
 }
 
-pub(super) fn parse(
-    source: &str,
-    theme: &Theme,
-    mut on_block: impl FnMut(&mut Document),
-) -> Document {
+pub(super) fn parse(source: &str, mut on_block: impl FnMut(&mut Document)) -> Document {
+    let theme = Theme::current();
+
     let mut document = Document::default();
     let mut style = HighlightStyle::default();
     let mut parents = Vec::new();
@@ -130,7 +130,7 @@ pub(super) fn parse(
                             CodeBlockKind::Fenced(info) => info.into_string(),
                             CodeBlockKind::Indented => String::new(),
                         });
-                        style = code(theme, style);
+                        style = code(style);
                     }
                     Tag::Link { .. } | Tag::Image { .. } => {
                         style.color = Some(theme.accent_hover.into());
@@ -189,7 +189,7 @@ pub(super) fn parse(
             | Event::DisplayMath(text)
             | Event::FootnoteReference(text) => document.push(&text, style),
             Event::Code(text) => {
-                document.push(&text, code(theme, style));
+                document.push(&text, code(style));
                 if let Some((range, _)) = document.highlights.last() {
                     document.inline.push(range.start);
                 }

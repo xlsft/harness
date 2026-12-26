@@ -4,12 +4,14 @@ use gpui::{App, Div, div, prelude::*, px};
 use harness_locales::format_tt;
 use harness_ui::{Theme, column, diff_line, icon, row};
 
-pub(super) fn render(text: &str, layer: &Layer, theme: Theme, cx: &App) -> Option<Div> {
+pub(super) fn render(text: &str, layer: &Layer, cx: &App) -> Option<Div> {
+    let theme = Theme::current();
+
     let comments = harness_workspace::review::parse(text);
     if comments.is_empty() {
         return None;
     }
-    let mut card = user_bubble(theme)
+    let mut card = user_bubble()
         .w_full()
         .p_0()
         .gap_0()
@@ -25,7 +27,7 @@ pub(super) fn render(text: &str, layer: &Layer, theme: Theme, cx: &App) -> Optio
         );
     for (index, item) in comments.into_iter().enumerate() {
         let path = format!("{}:{}", item.path, item.line);
-        let line = diff_line(item.line, item.sign, item.code, theme, cx);
+        let line = diff_line(item.line, item.sign, item.code, cx);
         let body = layer.markdown(index);
         card = card.child(
             column()

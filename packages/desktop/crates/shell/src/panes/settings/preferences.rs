@@ -26,18 +26,19 @@ impl Settings {
         );
     }
 
-    pub(super) fn preference_options(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    pub(super) fn preference_options(&self, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let mut body = column().min_w_0().flex_none().gap(px(8.));
         if let Some(error) = self.preferences.error() {
             body = body.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load_preferences(None, cx)),
             ));
         }
         let Some(prefs) = self.preferences.data() else {
             return body.when(self.preferences.loading(), |body| {
-                body.child(pane::loading(theme))
+                body.child(pane::loading())
             });
         };
         let pending = self.preferences.loading();
@@ -54,14 +55,13 @@ impl Settings {
                         $key: Some(enabled),
                         ..Default::default()
                     },
-                    theme,
                     cx,
                 )
             };
         }
         if self.section == "memory" {
             return body
-                .child(pane::section(tt("settings.memory.title"), theme))
+                .child(pane::section(tt("settings.memory.title")))
                 .child(
                     div()
                         .text_color(theme.muted)
@@ -82,13 +82,13 @@ impl Settings {
             .managed_policy
             .as_ref()
             .and_then(|policy| policy.defer_builtin_tools);
-        body.child(pane::section(tt("session.context.title"), theme))
+        body.child(pane::section(tt("session.context.title")))
             .child(
                 div()
                     .text_color(theme.muted)
                     .child(tt("settings.preferences.syncHint")),
             )
-            .child(self.threshold(prefs, theme, cx))
+            .child(self.threshold(prefs, cx))
             .child(switch!(
                 compact_idle_sessions,
                 tt("settings.context.compactIdle")
@@ -100,8 +100,7 @@ impl Settings {
                     .tooltip(tooltip(tt("settings.preferences.managed")))
                     .child(pane::setting(
                         label,
-                        pane::switch("defer_builtin_tools", label, value, theme).disabled(true),
-                        theme,
+                        pane::switch("defer_builtin_tools", label, value).disabled(true),
                     ))
                     .child(
                         div()
@@ -112,7 +111,7 @@ impl Settings {
             } else {
                 switch!(defer_builtin_tools, tt("settings.context.deferTools")).into_any_element()
             })
-            .child(pane::section(tt("settings.languageServers.title"), theme))
+            .child(pane::section(tt("settings.languageServers.title")))
             .child(switch!(lsp_enabled, tt("settings.languageServers.tool")))
             .child(switch!(
                 lsp_diagnostics,
@@ -122,18 +121,18 @@ impl Settings {
                 lsp_diagnostics_start_server,
                 tt("settings.languageServers.startOnEdit")
             ))
-            .child(pane::section(tt("settings.editor.title"), theme))
+            .child(pane::section(tt("settings.editor.title")))
             .child(switch!(ide_diffs, tt("settings.editor.diffPrompts")))
             .child(switch!(
                 ide_review_all_edits,
                 tt("settings.editor.reviewAllEdits")
             ))
-            .child(pane::section(tt("settings.pullRequests.title"), theme))
+            .child(pane::section(tt("settings.pullRequests.title")))
             .child(switch!(
                 contribution,
                 tt("settings.pullRequests.attribution")
             ))
-            .child(self.limits(prefs, theme, cx))
+            .child(self.limits(prefs, cx))
     }
 
     fn toggle(
@@ -142,21 +141,19 @@ impl Settings {
         label: &'static str,
         current: bool,
         patch: fn(bool) -> UpdateUserPreferencesRequest,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Div {
         pane::setting(
             label,
-            pane::switch(id, label, current, theme)
+            pane::switch(id, label, current)
                 .disabled(self.preferences.loading())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.load_preferences(Some(patch(!current)), cx)
                 })),
-            theme,
         )
     }
 
-    fn threshold(&self, prefs: &UserPreferences, theme: Theme, cx: &mut Context<Self>) -> Div {
+    fn threshold(&self, prefs: &UserPreferences, cx: &mut Context<Self>) -> Div {
         let current = prefs.auto_compact_pct;
         let label = |value| {
             if value == 95 {
@@ -182,10 +179,9 @@ impl Settings {
         });
         pane::setting(
             tt("settings.context.compactThreshold"),
-            pane::select_menu("threshold", label(current), theme)
+            pane::select_menu("threshold", label(current))
                 .disabled(self.preferences.loading())
                 .items(choices),
-            theme,
         )
     }
 }

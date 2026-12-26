@@ -79,7 +79,9 @@ impl Shell {
         cx.notify();
     }
 
-    pub(crate) fn directory_dialog(&self, theme: Theme, cx: &mut Context<Self>) -> Option<Modal> {
+    pub(crate) fn directory_dialog(&self, cx: &mut Context<Self>) -> Option<Modal> {
+        let theme = Theme::current();
+
         let browser = self.folder.browser.as_ref()?;
         let request = &browser.request;
         let hidden = request.include_hidden;
@@ -87,13 +89,13 @@ impl Shell {
         let select = listing.data().is_some_and(|list| !list.path.is_empty())
             && !listing.loading()
             && listing.error().is_none();
-        let mut dialog = modal("remote-directory", tt("session.folder.pickerTitle"), theme)
+        let mut dialog = modal("remote-directory", tt("session.folder.pickerTitle"))
             .on_dismiss(cx.listener(|this, _, window, cx| this.close_browser(false, window, cx)))
             .footer(
                 row()
                     .gap(px(6.))
                     .child(
-                        button("cancel-folder", tt("common.action.cancel"), theme).on_click(
+                        button("cancel-folder", tt("common.action.cancel")).on_click(
                             cx.listener(|this, _, window, cx| {
                                 this.close_browser(false, window, cx)
                             }),
@@ -103,7 +105,7 @@ impl Shell {
                         div()
                             .debug_selector(|| "remote-select-directory".into())
                             .child(
-                                button("select-folder", tt("common.action.select"), theme)
+                                button("select-folder", tt("common.action.select"))
                                     .primary()
                                     .disabled(!select)
                                     .on_click(cx.listener(|this, _, window, cx| {
@@ -113,13 +115,12 @@ impl Shell {
                     ),
             );
         if listing.loading() {
-            dialog = dialog.child(pane::loading(theme));
+            dialog = dialog.child(pane::loading());
         }
         if let Some(error) = listing.error() {
             let path = request.path.clone();
             dialog = dialog.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(move |this, _, _, cx| this.browse(path.clone(), hidden, cx)),
             ));
         }
@@ -133,14 +134,14 @@ impl Shell {
                         .gap(px(6.))
                         .flex_wrap()
                         .child(
-                            button("parent-directory", tt("remote.folder.parent"), theme)
+                            button("parent-directory", tt("remote.folder.parent"))
                                 .disabled(parent.is_empty())
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.browse(parent.clone(), hidden, cx)
                                 })),
                         )
                         .child(
-                            button("hidden-directories", tt("remote.folder.hidden"), theme)
+                            button("hidden-directories", tt("remote.folder.hidden"))
                                 .selected(hidden)
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.browse(path.clone(), !hidden, cx)
@@ -156,7 +157,7 @@ impl Shell {
             }
             dialog = dialog.children(list.entries.iter().enumerate().map(|(index, entry)| {
                 let path = format!("{}/{}", list.path.trim_end_matches('/'), entry.name);
-                folder_action(row().id(("directory", index)), theme, RowFocus::Item)
+                folder_action(row().id(("directory", index)), RowFocus::Item)
                     .debug_selector(move || format!("remote-directory-{index}"))
                     .gap(px(8.))
                     .h(px(28.))

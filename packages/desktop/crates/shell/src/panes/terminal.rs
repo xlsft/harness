@@ -365,8 +365,9 @@ impl Terminal {
 
 impl Render for Terminal {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let frame = pane::frame(theme);
+        let theme = Theme::current();
+
+        let frame = pane::frame();
         if let Some(device) = &self.remote {
             let name = if device.is_empty() {
                 tt("session.terminal.remoteFallback")
@@ -377,35 +378,32 @@ impl Render for Terminal {
                 "term",
                 format_tt("terminal.availability.remote", &[&name]),
                 "",
-                theme,
             ));
         }
         if self.listing.loading() {
-            return frame.child(pane::loading(theme));
+            return frame.child(pane::loading());
         }
         if let Some(error) = self.listing.error() {
             return frame.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|pane, _, _, cx| pane.load(cx)),
             ));
         }
-        let mut frame = frame.child(self.toolbar(theme, cx));
+        let mut frame = frame.child(self.toolbar(cx));
         if self.missing {
-            frame = frame.child(pane::error(tt("terminal.error.tabEnded").to_owned(), theme));
+            frame = frame.child(pane::error(tt("terminal.error.tabEnded").to_owned()));
         }
         if let Some(error) = self.creating.error().or_else(|| self.closing.error()) {
-            frame = frame.child(pane::error(error.to_owned(), theme));
+            frame = frame.child(pane::error(error.to_owned()));
         }
         let Some(tab) = self.tabs.get(self.selected) else {
             return frame.child(if self.creating.loading() {
-                pane::loading(theme)
+                pane::loading()
             } else {
                 pane::empty(
                     "term",
                     tt("terminal.tabs.empty"),
                     tt("terminal.tabs.emptyHint"),
-                    theme,
                 )
             });
         };
@@ -419,7 +417,7 @@ impl Render for Terminal {
         let output = selection
             .clone()
             .unwrap_or_else(|| tab.parser.screen().contents());
-        frame = frame.child(self.viewport(tab, theme, window, cx));
+        frame = frame.child(self.viewport(tab, window, cx));
         if let Some(notice) = &tab.notice {
             frame = frame.child(
                 row()
@@ -428,7 +426,7 @@ impl Render for Terminal {
                     .child(notice.clone())
                     .when(tab.failed, |bar| {
                         bar.child(
-                            button("terminal-retry", tt("common.action.retry"), theme).on_click(
+                            button("terminal-retry", tt("common.action.retry")).on_click(
                                 cx.listener(|pane, _, _, cx| {
                                     if let Some(tab) = pane.tabs.get_mut(pane.selected) {
                                         tab.attach(pane.ctx.service.clone(), None, cx);
@@ -449,7 +447,7 @@ impl Render for Terminal {
                     .child(tt("terminal.process.exitCode"))
                     .child(code.to_string())
                     .child(
-                        button("terminal-restart", tt("terminal.action.restart"), theme)
+                        button("terminal-restart", tt("terminal.action.restart"))
                             .disabled(self.busy())
                             .on_click(cx.listener(move |pane, _, window, cx| {
                                 pane.focus.focus(window);
@@ -477,54 +475,35 @@ impl Render for Terminal {
                     "terminal-copy-path",
                     "folder",
                     tt("terminal.action.copyDirectory"),
-                    theme,
                     move || cwd.clone(),
                 ))
                 .when_some(selection, |bar, text| {
                     bar.child(
-                        icon_button(
-                            "terminal-add",
-                            "plus",
-                            tt("composer.action.addToPrompt"),
-                            theme,
-                        )
-                        .on_click(cx.listener(
-                            move |pane, _, window, cx| pane.ctx.append_draft(&text, window, cx),
-                        )),
+                        icon_button("terminal-add", "plus", tt("composer.action.addToPrompt"))
+                            .on_click(cx.listener(move |pane, _, window, cx| {
+                                pane.ctx.append_draft(&text, window, cx)
+                            })),
                     )
                 })
-                .child(copy_button(
-                    "terminal-copy",
-                    "copy",
-                    label,
-                    theme,
-                    move || output.clone(),
-                ))
+                .child(copy_button("terminal-copy", "copy", label, move || {
+                    output.clone()
+                }))
                 .child(
-                    icon_button(
-                        "terminal-paste",
-                        "clipboard",
-                        tt("common.action.paste"),
-                        theme,
-                    )
-                    .disabled(tab.failed)
-                    .on_click(cx.listener(|pane, _, window, cx| pane.paste(window, cx))),
+                    icon_button("terminal-paste", "clipboard", tt("common.action.paste"))
+                        .disabled(tab.failed)
+                        .on_click(cx.listener(|pane, _, window, cx| pane.paste(window, cx))),
                 )
                 .child(
-                    icon_button(
-                        "terminal-clear",
-                        "trash",
-                        tt("terminal.action.clear"),
-                        theme,
-                    )
-                    .on_click(cx.listener(|pane, _, _, cx| {
-                        if let Some(tab) = pane.tabs.get_mut(pane.selected) {
-                            tab.clear_selection();
-                            tab.parser.screen_mut().clear_scrollback();
-                            tab.parser.process(b"\x1b[2J\x1b[H");
-                            cx.notify();
-                        }
-                    })),
+                    icon_button("terminal-clear", "trash", tt("terminal.action.clear")).on_click(
+                        cx.listener(|pane, _, _, cx| {
+                            if let Some(tab) = pane.tabs.get_mut(pane.selected) {
+                                tab.clear_selection();
+                                tab.parser.screen_mut().clear_scrollback();
+                                tab.parser.process(b"\x1b[2J\x1b[H");
+                                cx.notify();
+                            }
+                        }),
+                    ),
                 ),
         )
     }

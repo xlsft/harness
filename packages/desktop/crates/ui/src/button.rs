@@ -27,7 +27,6 @@ pub struct Button {
     label: SharedString,
     content: Content,
     variant: Variant,
-    theme: Theme,
     size: f32,
     hit_size: f32,
     color: Option<Rgba>,
@@ -38,13 +37,12 @@ pub struct Button {
 }
 
 /// Create an outlined action with a stable ID and localized label.
-pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, theme: Theme) -> Button {
+pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Button {
     Button {
         id: id.into(),
         label: label.into(),
         content: Content::Label,
         variant: Variant::Outline,
-        theme,
         size: 12.,
         hit_size: 30.,
         color: None,
@@ -60,29 +58,23 @@ pub fn icon_button(
     id: impl Into<ElementId>,
     name: &'static str,
     label: impl Into<SharedString>,
-    theme: Theme,
 ) -> Button {
     Button {
         content: Content::Icon(name),
         variant: Variant::Ghost,
         size: 15.,
         hit_size: 28.,
-        ..button(id, label, theme)
+        ..button(id, label)
     }
 }
 
 /// Create a 28×16 two-state control. Its owner supplies the next value on activation.
-pub fn switch(
-    id: impl Into<ElementId>,
-    label: impl Into<SharedString>,
-    checked: bool,
-    theme: Theme,
-) -> Button {
+pub fn switch(id: impl Into<ElementId>, label: impl Into<SharedString>, checked: bool) -> Button {
     Button {
         content: Content::Switch(checked),
         variant: Variant::Ghost,
         hit_size: 16.,
-        ..button(id, label, theme)
+        ..button(id, label)
     }
 }
 
@@ -147,7 +139,8 @@ impl Button {
     }
 
     fn colors(&self, enabled: bool) -> (Rgba, Rgba) {
-        let theme = self.theme;
+        let theme = Theme::current();
+
         let clear = transparent_black().into();
         if let Content::Switch(checked) = self.content {
             return if checked {
@@ -170,7 +163,8 @@ impl Button {
 
 impl RenderOnce for Button {
     fn render(mut self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        let theme = self.theme;
+        let theme = Theme::current();
+
         let handler = self.take_handler();
         let (fill, tint) = self.colors(handler.is_some());
         let tint = self.color.unwrap_or(tint);
@@ -247,12 +241,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_existing_control_follows_the_current_palette() {
+        let previous = Theme::mode();
+        Theme::set_mode("light");
+        let button = button("submit", "Send").primary();
+        assert_eq!(button.colors(true).0, Theme::light().accent);
+        Theme::set_mode("dark");
+        assert_eq!(button.colors(true).0, Theme::dark().accent);
+        assert_eq!(button.colors(false).1, Theme::dark().disabled);
+        Theme::set_mode(previous);
+    }
+
+    #[test]
     fn disabled_controls_never_register_handlers() {
-        let theme = Theme::dark();
+        Theme::set_mode("dark");
+        let theme = Theme::current();
         for mut control in [
-            button("text", "Copy", theme),
-            icon_button("icon", "copy", "Copy", theme),
-            switch("switch", "Copy", true, theme),
+            button("text", "Copy"),
+            icon_button("icon", "copy", "Copy"),
+            switch("switch", "Copy", true),
         ] {
             assert!(control.take_handler().is_none());
             let mut control = control.on_click(|_, _, _| {});
@@ -269,9 +276,10 @@ mod tests {
 
     #[test]
     fn primary_and_selected_controls_keep_their_own_tints() {
-        let theme = Theme::light();
-        let label = button("label", "Send", theme);
-        let icon = icon_button("icon", "up", "Send", theme);
+        Theme::set_mode("light");
+        let theme = Theme::current();
+        let label = button("label", "Send");
+        let icon = icon_button("icon", "up", "Send");
         assert_eq!(
             label.primary().colors(true),
             (theme.accent, theme.on_accent)

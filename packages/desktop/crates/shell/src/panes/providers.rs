@@ -255,37 +255,35 @@ impl Providers {
         );
     }
 
-    fn get_key(url: &str, theme: Theme) -> Option<harness_ui::Button> {
+    fn get_key(url: &str) -> Option<harness_ui::Button> {
         if !harness_links::browser_address(url) {
             return None;
         }
         let url = url.to_owned();
         Some(
-            button("get-key", tt("providers.subscription.getKey"), theme)
+            button("get-key", tt("providers.subscription.getKey"))
                 .on_click(move |_, _, cx| cx.open_url(&url)),
         )
     }
 
-    fn header(glyph: &'static str, name: &str, address: &str, theme: Theme) -> Div {
+    fn header(glyph: &'static str, name: &str, address: &str) -> Div {
+        let theme = Theme::current();
+
         row()
             .gap(px(8.))
             .child(icon(glyph, 16., theme.muted))
-            .child(pane::caption(name.to_owned(), address.to_owned(), theme))
+            .child(pane::caption(name.to_owned(), address.to_owned()))
     }
 
-    fn remove(
-        &self,
-        target: String,
-        change: Change,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> harness_ui::Button {
+    fn remove(&self, target: String, change: Change, cx: &mut Context<Self>) -> harness_ui::Button {
+        let theme = Theme::current();
+
         let label = match change {
             Change::Uninstall => tt("providers.acp.uninstall"),
             Change::Disconnect => tt("providers.subscription.disconnect"),
             _ => tt("common.action.remove"),
         };
-        button("remove-provider", label, theme)
+        button("remove-provider", label)
             .color(theme.bad)
             .disabled(self.busy())
             .on_click(cx.listener(move |this, _, window, cx| {
@@ -293,7 +291,9 @@ impl Providers {
             }))
     }
 
-    fn model(&self, name: &str, description: String, theme: Theme) -> Div {
+    fn model(&self, name: &str, description: String) -> Div {
+        let theme = Theme::current();
+
         row()
             .flex_none()
             .gap(px(12.))
@@ -301,16 +301,18 @@ impl Providers {
             .py(px(8.))
             .border_t_1()
             .border_color(theme.line)
-            .child(pane::caption(name.to_owned(), description, theme))
+            .child(pane::caption(name.to_owned(), description))
     }
 
-    fn toolbar(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    fn toolbar(&self, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let detail = self.selected.is_some() || self.form.is_some();
-        let mut bar = pane::toolbar(theme);
+        let mut bar = pane::toolbar();
         if detail {
             bar = bar
                 .child(
-                    icon_button("back", "arrow-left", tt("common.action.back"), theme)
+                    icon_button("back", "arrow-left", tt("common.action.back"))
                         .disabled(self.save.loading())
                         .on_click(cx.listener(|this, _, _, cx| {
                             if this.form.take().is_none() {
@@ -333,7 +335,7 @@ impl Providers {
         let disabled =
             matches!(self.catalog.data(), Some(Catalog::Local(data)) if data.disabled_by_policy);
         bar.child(
-            icon_button("refresh", "refresh", tt("common.action.refresh"), theme)
+            icon_button("refresh", "refresh", tt("common.action.refresh"))
                 .disabled(disabled)
                 .on_click(cx.listener(|this, _, _, cx| this.load(true, cx))),
         )
@@ -345,35 +347,29 @@ impl Providers {
         leading: impl IntoElement,
         description: &str,
         status: &str,
-        theme: Theme,
     ) -> Stateful<Div> {
-        list_action(
-            pane::item(gpui::SharedString::from(id.to_owned()), theme),
-            theme,
-        )
-        .h(px(if description.is_empty() { 44. } else { 54. }))
-        .px(px(8.))
-        .gap(px(12.))
-        .text_size(px(14.))
-        .text_color(theme.strong)
-        .tooltip(tooltip(name.to_owned()))
-        .child(harness_ui::monogram(leading, theme))
-        .child(pane::caption(
-            name.to_owned(),
-            description.to_owned(),
-            theme,
-        ))
-        .when(!status.is_empty(), |view| {
-            view.child(
-                row()
-                    .gap(px(6.))
-                    .text_size(px(12.))
-                    .text_color(theme.muted)
-                    .child(div().size(px(8.)).rounded_full().bg(theme.accent))
-                    .child(status.to_owned()),
-            )
-        })
-        .child(icon("right", 14., theme.muted))
+        let theme = Theme::current();
+
+        list_action(pane::item(gpui::SharedString::from(id.to_owned())))
+            .h(px(if description.is_empty() { 44. } else { 54. }))
+            .px(px(8.))
+            .gap(px(12.))
+            .text_size(px(14.))
+            .text_color(theme.strong)
+            .tooltip(tooltip(name.to_owned()))
+            .child(harness_ui::monogram(leading))
+            .child(pane::caption(name.to_owned(), description.to_owned()))
+            .when(!status.is_empty(), |view| {
+                view.child(
+                    row()
+                        .gap(px(6.))
+                        .text_size(px(12.))
+                        .text_color(theme.muted)
+                        .child(div().size(px(8.)).rounded_full().bg(theme.accent))
+                        .child(status.to_owned()),
+                )
+            })
+            .child(icon("right", 14., theme.muted))
     }
 
     fn entry(
@@ -382,24 +378,20 @@ impl Providers {
         name: &str,
         glyph: &'static str,
         status: &str,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let theme = Theme::current();
+
         let key = id.to_owned();
-        Self::choice(id, name, icon(glyph, 16., theme.strong), "", status, theme)
+        Self::choice(id, name, icon(glyph, 16., theme.strong), "", status)
             .on_click(cx.listener(move |this, _, _, cx| this.select(Some(key.clone()), cx)))
     }
 
-    fn render_catalog(
-        &self,
-        catalog: &Catalog,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
+    fn render_catalog(&self, catalog: &Catalog, cx: &mut Context<Self>) -> Stateful<Div> {
         let query = self.query.read(cx).value().trim().to_lowercase();
         let matches = |text: &str| text.to_lowercase().contains(&query);
-        let mut body = pane::body("providers-body", theme)
-            .when(self.selected.is_none(), |body| body.gap(px(0.)));
+        let mut body =
+            pane::body("providers-body").when(self.selected.is_none(), |body| body.gap(px(0.)));
         let mut empty = true;
         match catalog {
             Catalog::Local(data) => {
@@ -408,7 +400,6 @@ impl Providers {
                         "server",
                         tt("providers.local.disabledByPolicy"),
                         "",
-                        theme,
                     ));
                 }
                 for provider in data
@@ -417,25 +408,19 @@ impl Providers {
                     .filter(|p| p.kind() != agent::LocalProviderKind::Images)
                 {
                     if self.selected.as_deref() == Some(&provider.id) {
-                        return self.local(body, provider, theme, cx);
+                        return self.local(body, provider, cx);
                     }
                     if matches(&provider.name) {
                         empty = false;
-                        body = body.child(self.entry(
-                            &provider.id,
-                            &provider.name,
-                            "server",
-                            "",
-                            theme,
-                            cx,
-                        ));
+                        body =
+                            body.child(self.entry(&provider.id, &provider.name, "server", "", cx));
                     }
                 }
             }
             Catalog::Api(data) => {
                 for provider in data.providers.iter().filter(|p| p.group == self.group()) {
                     if self.selected.as_deref() == Some(&provider.id) {
-                        return self.remote(body, provider, theme, cx);
+                        return self.remote(body, provider, cx);
                     }
                     if matches(&provider.display_name) {
                         empty = false;
@@ -444,34 +429,27 @@ impl Providers {
                             &provider.display_name,
                             "box",
                             "",
-                            theme,
                             cx,
                         ));
                     }
                 }
-                return self.offers(body, data, &query, empty, theme, cx);
+                return self.offers(body, data, &query, empty, cx);
             }
-            Catalog::Plans(data) => return self.subscriptions(body, data, &query, theme, cx),
-            Catalog::Acp(data) => return self.acp(body, data, &query, theme, cx),
+            Catalog::Plans(data) => return self.subscriptions(body, data, &query, cx),
+            Catalog::Acp(data) => return self.acp(body, data, &query, cx),
         }
         body.when(empty, |body| {
-            body.child(pane::empty(
-                "search",
-                tt("providers.search.noMatches"),
-                "",
-                theme,
-            ))
+            body.child(pane::empty("search", tt("providers.search.noMatches"), ""))
         })
     }
 }
 
 impl Render for Providers {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let mut view = pane::frame(theme);
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut view = pane::frame();
         if self.group() == "llm" && self.selected.is_none() && self.form.is_none() {
             view = view.child(
-                pane::toolbar(theme)
+                pane::toolbar()
                     .id("provider-tabs")
                     .overflow_x_scroll()
                     .children(
@@ -479,7 +457,7 @@ impl Render for Providers {
                             .into_iter()
                             .enumerate()
                             .map(|(n, tab)| {
-                                pane::tab(("provider-tab", n), tab.title(), tab == self.tab, theme)
+                                pane::tab(("provider-tab", n), tab.title(), tab == self.tab)
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.switch(tab, window, cx)
                                     }))
@@ -487,34 +465,31 @@ impl Render for Providers {
                     ),
             );
         }
-        view = view.child(self.toolbar(theme, cx));
+        view = view.child(self.toolbar(cx));
         if let Some(error) = self.catalog.error() {
             view = view.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load(true, cx)),
             ));
         }
         if let Some(error) = self.models.error() {
-            view = view.child(pane::error(error.to_owned(), theme));
+            view = view.child(pane::error(error.to_owned()));
         }
         if let Some(error) = self.save.error() {
-            view = view.child(pane::error(error.to_owned(), theme));
+            view = view.child(pane::error(error.to_owned()));
         }
         if let Some(form) = &self.form {
-            return view.child(self.render_form(form, theme, cx));
+            return view.child(self.render_form(form, cx));
         }
         let Some(catalog) = self.catalog.data() else {
-            return view.when(self.catalog.loading(), |view| {
-                view.child(pane::loading(theme))
-            });
+            return view.when(self.catalog.loading(), |view| view.child(pane::loading()));
         };
-        let view = view.child(self.render_catalog(catalog, theme, cx));
+        let view = view.child(self.render_catalog(catalog, cx));
         let Some(label) = self.endpoint_label().filter(|_| self.selected.is_none()) else {
             return view;
         };
         view.child(
-            button("custom-endpoint", label, theme)
+            button("custom-endpoint", label)
                 .disabled(self.busy())
                 .on_click(cx.listener(|this, _, window, cx| this.add_endpoint(window, cx))),
         )

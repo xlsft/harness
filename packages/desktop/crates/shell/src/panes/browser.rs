@@ -214,9 +214,10 @@ impl Browser {
 }
 
 impl Render for Browser {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let frame = pane::frame(theme)
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        let frame = pane::frame()
             .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 if inspector::shortcut(&event.keystroke)
                     && this.can_inspect()
@@ -234,17 +235,12 @@ impl Render for Browser {
                 }
             }));
         if !self.local() {
-            return frame.child(pane::empty(
-                "globe",
-                tt("browser.session.unavailable"),
-                "",
-                theme,
-            ));
+            return frame.child(pane::empty("globe", tt("browser.session.unavailable"), ""));
         }
         let frame = frame
             .when(
                 self.state.is_some() && self.confirmation.is_none(),
-                |frame| frame.child(self.navigation(theme, cx)),
+                |frame| frame.child(self.navigation(cx)),
             )
             .children(self.preview.clone())
             .when_some(
@@ -296,12 +292,12 @@ impl Render for Browser {
                     .p_3()
                     .gap_2()
                     .child(tt("browser.action.clearData"))
-                    .child(confirmation.field(theme))
+                    .child(confirmation.field())
                     .child(
                         row()
                             .gap_2()
                             .child(
-                                button("cancel-clear", tt("common.action.cancel"), theme)
+                                button("cancel-clear", tt("common.action.cancel"))
                                     .disabled(self.busy())
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.confirmation = None;
@@ -310,7 +306,7 @@ impl Render for Browser {
                                     })),
                             )
                             .child(
-                                button("confirm-clear", tt("browser.action.clearData"), theme)
+                                button("confirm-clear", tt("browser.action.clearData"))
                                     .color(theme.bad)
                                     .disabled(self.busy() || !confirmation.valid(cx))
                                     .on_click(cx.listener(|this, _, _, cx| this.clear(cx))),
@@ -319,44 +315,41 @@ impl Render for Browser {
             );
         }
         match &self.phase {
-            Phase::Opening => frame.child(pane::loading(theme)),
+            Phase::Opening => frame.child(pane::loading()),
             Phase::Reconnecting => frame.child(pane::empty(
                 "globe",
                 tt("browser.connection.reconnecting"),
                 "",
-                theme,
             )),
             Phase::Unavailable(_) => frame.child(
                 pane::empty(
                     "globe",
                     tt("browser.install.missing"),
                     tt("browser.install.supported"),
-                    theme,
                 )
                 .when_some(self.phase.download_version(), |card, version| {
                     card.child(
                         button(
                             "download-browser",
                             format_tt("browser.install.download", &[&version]),
-                            theme,
                         )
                         .primary()
                         .on_click(cx.listener(|this, _, window, cx| this.install(window, cx))),
                     )
                 })
                 .child(
-                    button("check-browser", tt("common.action.retry"), theme)
+                    button("check-browser", tt("common.action.retry"))
                         .on_click(cx.listener(|this, _, window, cx| this.start(window, cx))),
                 ),
             ),
             Phase::Installing(frame_data) => frame.child(
-                pane::empty("globe", tt("browser.install.pending"), "", theme)
+                pane::empty("globe", tt("browser.install.pending"), "")
                     .when_some(
                         harness_ui::download_percent(
                             frame_data.downloaded_bytes,
                             frame_data.total_bytes,
                         ),
-                        |card, percent| card.child(harness_ui::download_progress(percent, theme)),
+                        |card, percent| card.child(harness_ui::download_progress(percent)),
                     )
                     .when(frame_data.total_bytes <= 0, |card| {
                         card.child(harness_ui::spinner("browser-installing", 14., theme.muted))
@@ -364,12 +357,11 @@ impl Render for Browser {
             ),
             Phase::Failed(error) => frame.child(pane::retry(
                 error.clone(),
-                theme,
                 cx.listener(|this, _, window, cx| this.start(window, cx)),
             )),
             Phase::Stopped => frame.child(
-                pane::empty("globe", tt("browser.status.disconnected"), "", theme).child(
-                    button("open-browser", tt("common.action.openBrowser"), theme)
+                pane::empty("globe", tt("browser.status.disconnected"), "").child(
+                    button("open-browser", tt("common.action.openBrowser"))
                         .on_click(cx.listener(|this, _, window, cx| this.start(window, cx))),
                 ),
             ),
@@ -384,12 +376,11 @@ impl Render for Browser {
                         "globe",
                         tt("browser.empty.title"),
                         tt("browser.empty.description"),
-                        theme,
                     ),
                     cx,
                 ))
             }
-            Phase::Watching => frame.child(self.viewport(self.stage(theme, cx), cx)),
+            Phase::Watching => frame.child(self.viewport(self.stage(cx), cx)),
         }
     }
 }

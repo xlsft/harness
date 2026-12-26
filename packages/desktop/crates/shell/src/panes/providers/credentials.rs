@@ -129,14 +129,15 @@ impl Providers {
         &self,
         mut body: Stateful<Div>,
         provider: &llm::Provider,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let theme = Theme::current();
+
         if !provider.editable && provider.credentials.is_empty() {
             return body;
         }
         let preset = self.preset(provider);
-        let mut bar = pane::section(tt("providers.keys.title"), theme);
+        let mut bar = pane::section(tt("providers.keys.title"));
         if can_edit(provider, preset, &Target::Primary) {
             bar = bar.child(
                 button(
@@ -146,7 +147,6 @@ impl Providers {
                     } else {
                         tt("providers.keys.set")
                     },
-                    theme,
                 )
                 .disabled(self.busy())
                 .on_click(
@@ -156,7 +156,7 @@ impl Providers {
         }
         if can_edit(provider, preset, &Target::Add) {
             bar = bar.child(
-                button("add-key", tt("providers.keys.add"), theme)
+                button("add-key", tt("providers.keys.add"))
                     .disabled(self.busy())
                     .on_click(
                         cx.listener(|this, _, window, cx| this.secret(Target::Add, window, cx)),
@@ -170,7 +170,6 @@ impl Providers {
         {
             body = body.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load_protocols(cx)),
             ));
         }
@@ -187,10 +186,9 @@ impl Providers {
             } else {
                 key.label.clone()
             };
-            let mut line =
-                row()
-                    .gap(px(8.))
-                    .child(pane::caption(name.clone(), key.hint.clone(), theme));
+            let mut line = row()
+                .gap(px(8.))
+                .child(pane::caption(name.clone(), key.hint.clone()));
             if provider.editable {
                 let toggle = key.id.clone();
                 let replace = Target::Replace(key.id.clone());
@@ -200,37 +198,25 @@ impl Providers {
                 };
                 line = line
                     .child(
-                        pane::switch(("toggle-key", index), name.clone(), key.enabled, theme)
+                        pane::switch(("toggle-key", index), name.clone(), key.enabled)
                             .disabled(self.busy())
                             .on_click(
                                 cx.listener(move |this, _, _, cx| this.toggle_key(&toggle, cx)),
                             ),
                     )
                     .child(
-                        icon_button(
-                            ("replace-key", index),
-                            "edit",
-                            tt("providers.keys.replace"),
-                            theme,
-                        )
-                        .disabled(self.busy())
-                        .on_click(cx.listener(
-                            move |this, _, window, cx| this.secret(replace.clone(), window, cx),
-                        )),
+                        icon_button(("replace-key", index), "edit", tt("providers.keys.replace"))
+                            .disabled(self.busy())
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.secret(replace.clone(), window, cx)
+                            })),
                     )
                     .child(
-                        icon_button(
-                            ("remove-key", index),
-                            "trash",
-                            tt("common.action.delete"),
-                            theme,
-                        )
-                        .disabled(self.busy())
-                        .on_click(cx.listener(
-                            move |this, _, window, cx| {
+                        icon_button(("remove-key", index), "trash", tt("common.action.delete"))
+                            .disabled(self.busy())
+                            .on_click(cx.listener(move |this, _, window, cx| {
                                 this.confirm(name.clone(), remove.clone(), window, cx)
-                            },
-                        )),
+                            })),
                     );
             } else {
                 line = line.child(if key.enabled {

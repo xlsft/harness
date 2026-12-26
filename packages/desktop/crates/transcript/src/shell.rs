@@ -35,13 +35,9 @@ impl Run {
         }
     }
 
-    pub(super) fn render(
-        &self,
-        index: usize,
-        session: &Session,
-        theme: Theme,
-        cx: &Context<Transcript>,
-    ) -> Div {
+    pub(super) fn render(&self, index: usize, session: &Session, cx: &Context<Transcript>) -> Div {
+        let theme = Theme::current();
+
         let event = |i: usize| session.events().get(i)?.event.as_ref();
         let started = self.start.and_then(event).and_then(|event| match event {
             Event::UserShellStarted(item) => Some(item),
@@ -98,7 +94,7 @@ impl Run {
                 command_id: started.command_id.clone(),
             };
             let log = session.log_id().to_owned();
-            heading=heading.child(icon_button(("stop-user-shell",index),"stop",tt("common.action.stop"),theme)
+            heading=heading.child(icon_button(("stop-user-shell",index),"stop",tt("common.action.stop"),)
                 .on_click(cx.listener(move |view,_,_,cx| {
                     if view.log_id==log && view.timeline.shells.get(&request.command_id)==Some(&index)
                        && matches!(view.timeline.rows.get(index),Some(Row::Shell(run)) if run.finish.is_none()) {
@@ -106,27 +102,21 @@ impl Run {
                     }
                 })));
         }
-        let mut card = panel(theme).w_full().min_w_0().child(heading);
+        let mut card = panel().w_full().min_w_0().child(heading);
         let stdout = finished.map_or(self.output.as_str(), |f| f.stdout.as_str());
         if !stdout.is_empty() {
-            card = card.child(output_body(("shell-stdout", index), stdout, theme, cx));
+            card = card.child(output_body(("shell-stdout", index), stdout, cx));
         }
         if let Some(item) = finished {
             if !item.stderr.is_empty() {
-                card = card.child(output_body(
-                    ("shell-stderr", index),
-                    &item.stderr,
-                    theme,
-                    cx,
-                ));
+                card = card.child(output_body(("shell-stderr", index), &item.stderr, cx));
             }
             if !item.error.is_empty() {
-                card = card.child(crate::content::warning(item.error.clone(), theme));
+                card = card.child(crate::content::warning(item.error.clone()));
             }
             if item.truncated {
                 card = card.child(crate::content::warning(
                     tt("transcript.shell.truncated").to_owned(),
-                    theme,
                 ));
             }
         }

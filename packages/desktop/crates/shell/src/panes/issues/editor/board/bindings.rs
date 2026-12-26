@@ -1,7 +1,7 @@
 use super::{Editor, Field, Issues};
 use gpui::{App, Context, Div, Window, prelude::*, px};
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, button, column, menu_item, pane, row};
+use harness_ui::{button, column, menu_item, pane, row};
 use harness_wire::harness::library::v1::{
     BoardScope, BoardStage, StageInput, StageOutput, StageOutputField, TrackerConnection,
     TrackerConnectionRef, TrackerConnectionScope,
@@ -125,7 +125,6 @@ impl Binding {
         stage: usize,
         index: usize,
         items: &[TrackerConnection],
-        theme: Theme,
         cx: &Context<Issues>,
     ) -> Div {
         let current = self.connection();
@@ -134,7 +133,7 @@ impl Binding {
             .find(|item| Some(&reference(item)) == current)
             .map(label)
             .unwrap_or_else(|| current.map(|r| r.id.clone()).unwrap_or_default());
-        let choices = pane::select_menu("binding-connection", title, theme)
+        let choices = pane::select_menu("binding-connection", title)
             .disabled(items.is_empty())
             .items(items.iter().map(|item| {
                 let selected = reference(item);
@@ -154,7 +153,7 @@ impl Binding {
                     }))
             }));
         let header = row().gap(px(6.)).child(choices).child(
-            button("remove-binding", tt("common.action.remove"), theme).on_click(cx.listener(
+            button("remove-binding", tt("common.action.remove")).on_click(cx.listener(
                 move |this, _, _, cx| {
                     if let Some(form) = this.edit_stage(stage)
                         && index < form.bindings.len()
@@ -167,24 +166,17 @@ impl Binding {
         );
         let body = column().flex_none().gap(px(6.)).pl(px(8.)).child(header);
         match self {
-            Self::Input(_, query, seconds) => {
-                body.child(query.render(theme)).child(seconds.render(theme))
-            }
+            Self::Input(_, query, seconds) => body.child(query.render()).child(seconds.render()),
             Self::Output(_, comment, fields) => body
                 .children(fields.iter().enumerate().map(|(i, (name, value))| {
                     column()
                         .flex_none()
                         .gap(px(6.))
-                        .child(name.render(theme))
-                        .child(value.render(theme))
+                        .child(name.render())
+                        .child(value.render())
                         .child(
-                            button(
-                                ("remove-output-field", i),
-                                tt("common.action.remove"),
-                                theme,
-                            )
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
+                            button(("remove-output-field", i), tt("common.action.remove"))
+                                .on_click(cx.listener(move |this, _, _, cx| {
                                     if let Some(Self::Output(_, _, fields)) = this
                                         .edit_stage(stage)
                                         .and_then(|s| s.bindings.get_mut(index))
@@ -193,12 +185,11 @@ impl Binding {
                                         fields.remove(i);
                                         cx.notify();
                                     }
-                                },
-                            )),
+                                })),
                         )
                 }))
                 .child(
-                    button("add-output-field", tt("issues.binding.addField"), theme).on_click(
+                    button("add-output-field", tt("issues.binding.addField")).on_click(
                         cx.listener(move |this, _, window, cx| {
                             if let Some(Self::Output(_, _, fields)) = this
                                 .edit_stage(stage)
@@ -210,7 +201,7 @@ impl Binding {
                         }),
                     ),
                 )
-                .child(comment.render(theme)),
+                .child(comment.render()),
         }
     }
 }
@@ -264,17 +255,16 @@ impl Stage {
         &self,
         stage: usize,
         items: &[TrackerConnection],
-        theme: Theme,
         cx: &Context<Issues>,
     ) -> Div {
         column()
             .flex_none()
             .gap(px(6.))
-            .child(self.name.render(theme))
+            .child(self.name.render())
             .children(self.bindings.iter().enumerate().map(|(index, binding)| {
                 column()
                     .id(gpui::SharedString::from(format!("binding-{stage}-{index}")))
-                    .child(binding.render(stage, index, items, theme, cx))
+                    .child(binding.render(stage, index, items, cx))
             }))
             .when_some(items.first(), |body, item| {
                 body.child(
@@ -288,7 +278,6 @@ impl Stage {
                             button(
                                 (if input { "add-input" } else { "add-output" }, stage),
                                 title,
-                                theme,
                             )
                             .on_click(cx.listener(
                                 move |this, _, window, cx| {

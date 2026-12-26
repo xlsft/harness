@@ -29,9 +29,10 @@ impl Activity {
         run: &WorkflowInfo,
         events: &[SessionEvent],
         writable: bool,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
+        let theme = Theme::current();
+
         let active = workflow_running(run);
         let (status, glyph) = match run.state() {
             WorkflowState::Running | WorkflowState::Unspecified => (
@@ -86,7 +87,7 @@ impl Activity {
                     .child(line),
             )
             .when(active && writable, |header| {
-                header.child(self.stop_button(Target::Workflow(run.id.clone()), theme, cx))
+                header.child(self.stop_button(Target::Workflow(run.id.clone()), cx))
             });
         let mut body = column()
             .border_t_1()
@@ -139,15 +140,16 @@ impl Activity {
         if !run.log.is_empty() {
             body = body.child(output(
                 run.log[run.log.len().saturating_sub(8)..].join("\n"),
-                theme,
                 cx,
             ));
         }
-        panel(theme).flex_none().child(header).child(body)
+        panel().flex_none().child(header).child(body)
     }
 }
 
-pub(super) fn graph(tasks: &[TaskNode], theme: Theme) -> Div {
+pub(super) fn graph(tasks: &[TaskNode]) -> Div {
+    let theme = Theme::current();
+
     let done = tasks
         .iter()
         .filter(|task| task.status() == TaskNodeStatus::Done)

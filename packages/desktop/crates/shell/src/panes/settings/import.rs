@@ -141,19 +141,20 @@ impl Imports {
         );
     }
 
-    fn sources(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    fn sources(&self, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let mut body = column()
             .gap(px(8.))
-            .child(pane::section(tt("settings.import.title"), theme));
+            .child(pane::section(tt("settings.import.title")));
         if let Some(error) = self.sources.error() {
             return body.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.discover(cx)),
             ));
         }
         let Some(list) = self.sources.data() else {
-            return body.child(pane::loading(theme));
+            return body.child(pane::loading());
         };
         if list.sources.is_empty() {
             return body.child(tt("settings.import.empty"));
@@ -167,10 +168,11 @@ impl Imports {
                         row()
                             .gap(px(6.))
                             .child(
-                                button(("import-source", index), source.name.clone(), theme)
-                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                button(("import-source", index), source.name.clone()).on_click(
+                                    cx.listener(move |this, _, window, cx| {
                                         this.select(Some(index), window, cx)
-                                    })),
+                                    }),
+                                ),
                             )
                             .when(source.detected, |row| {
                                 row.child(tt("settings.import.detected"))
@@ -186,61 +188,55 @@ impl Imports {
         body
     }
 
-    fn form(&self, source: &agent::ImportSourceInfo, theme: Theme, cx: &mut Context<Self>) -> Div {
+    fn form(&self, source: &agent::ImportSourceInfo, cx: &mut Context<Self>) -> Div {
         let mut body = column().gap(px(8.)).child(
             row()
                 .gap(px(6.))
                 .child(
-                    button("import-back", tt("common.action.back"), theme)
+                    button("import-back", tt("common.action.back"))
                         .disabled(self.run.busy())
                         .on_click(cx.listener(|this, _, window, cx| this.select(None, window, cx))),
                 )
-                .child(pane::caption(
-                    source.name.clone(),
-                    self.folder.clone(),
-                    theme,
-                )),
+                .child(pane::caption(source.name.clone(), self.folder.clone())),
         );
         if self.run.started() {
-            return body.child(self.report(theme, cx));
+            return body.child(self.report(cx));
         }
         if source.folder_level || source.screen == "claude-code" {
-            body = body.child(self.folder_controls(source, theme, cx));
+            body = body.child(self.folder_controls(source, cx));
             if self.dirty(cx) {
                 return body;
             }
         }
         if let Some(error) = self.picker.error() {
-            body = body.child(pane::error(error.to_owned(), theme));
+            body = body.child(pane::error(error.to_owned()));
         }
         if self.scan.loading() || self.picker.loading() {
-            return body.child(pane::loading(theme));
+            return body.child(pane::loading());
         }
         if let Some(error) = self.scan.error() {
             return body.child(pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.scan(cx)),
             ));
         }
         if let Some(preview) = self.scan.data() {
             body = body
                 .child(
-                    button("import-rescan", tt("common.action.refresh"), theme)
+                    button("import-rescan", tt("common.action.refresh"))
                         .on_click(cx.listener(|this, _, _, cx| this.scan(cx))),
                 )
-                .child(self.preview(preview, theme, cx));
+                .child(self.preview(preview, cx));
         }
         body
     }
 }
 
 impl Render for Imports {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        pane::body("settings-import", theme).child(match self.source() {
-            Some(source) => self.form(source, theme, cx),
-            None => self.sources(theme, cx),
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        pane::body("settings-import").child(match self.source() {
+            Some(source) => self.form(source, cx),
+            None => self.sources(cx),
         })
     }
 }

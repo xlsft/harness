@@ -47,43 +47,38 @@ impl Settings {
         );
     }
 
-    pub(super) fn device_options(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    pub(super) fn device_options(&self, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         if let Some(error) = self.device.error() {
             return pane::retry(
                 error.to_owned(),
-                theme,
                 cx.listener(|this, _, _, cx| this.load_device(None, cx)),
             );
         }
         if self.device.loading() {
-            return pane::loading(theme);
+            return pane::loading();
         }
         let Some(device) = cx.try_global::<Device>().map(|value| &value.0) else {
-            return pane::loading(theme);
+            return pane::loading();
         };
         let body = column().min_w_0().flex_none().gap(px(8.));
         if self.section == "sessions" {
             let enabled = device.notifications;
             return body
-                .child(pane::section(tt("settings.sessions.defaults"), theme))
+                .child(pane::section(tt("settings.sessions.defaults")))
                 .child(pane::setting(
                     tt("settings.notifications.title"),
-                    pane::switch(
-                        "notifications",
-                        tt("settings.notifications.title"),
-                        enabled,
-                        theme,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.load_device(
-                            Some(UpdateDeviceSettingsRequest {
-                                notifications: Some(!enabled),
-                                ..Default::default()
-                            }),
-                            cx,
-                        );
-                    })),
-                    theme,
+                    pane::switch("notifications", tt("settings.notifications.title"), enabled)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.load_device(
+                                Some(UpdateDeviceSettingsRequest {
+                                    notifications: Some(!enabled),
+                                    ..Default::default()
+                                }),
+                                cx,
+                            );
+                        })),
                 ));
         }
         let modes = [
@@ -110,11 +105,10 @@ impl Settings {
                     }
                 }))
         });
-        body.child(pane::section(tt("settings.appearance.title"), theme))
+        body.child(pane::section(tt("settings.appearance.title")))
             .child(pane::setting(
                 tt("settings.appearance.theme.label"),
-                pane::select_menu("appearance-mode", label, theme).items(options),
-                theme,
+                pane::select_menu("appearance-mode", label).items(options),
             ))
             .child(
                 div()

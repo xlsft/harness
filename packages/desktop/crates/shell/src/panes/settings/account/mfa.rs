@@ -148,29 +148,30 @@ impl Account {
         );
     }
 
-    pub(super) fn factor_view(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    pub(super) fn factor_view(&self, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let factor = &self.mfa;
         let mut body = column()
             .flex_none()
             .gap(px(8.))
-            .child(pane::section(tt("account.mfa.title"), theme))
+            .child(pane::section(tt("account.mfa.title")))
             .child(div().text_color(theme.muted).child(tt("account.mfa.hint")))
-            .when(factor.pending(), |body| body.child(pane::loading(theme)))
+            .when(factor.pending(), |body| body.child(pane::loading()))
             .when_some(factor.status.error(), |body, error| {
                 body.child(pane::retry(
                     error.to_owned(),
-                    theme,
                     cx.listener(|this, _, _, cx| this.load_mfa(cx)),
                 ))
             })
             .when_some(
                 factor.enrollment.error().or(factor.result.error()),
-                |body, error| body.child(pane::error(error.to_owned(), theme)),
+                |body, error| body.child(pane::error(error.to_owned())),
             );
         if let Some(codes) = factor.result.data().filter(|codes| !codes.is_empty()) {
             let copy = codes.join("\n");
             return body
-                .child(pane::section(tt("account.mfa.codes"), theme))
+                .child(pane::section(tt("account.mfa.codes")))
                 .child(tt("account.mfa.keep"))
                 .child(
                     row()
@@ -185,15 +186,16 @@ impl Account {
                             "copy-recovery",
                             "copy",
                             tt("common.action.copy"),
-                            theme,
                             move || copy.clone(),
                         ))
-                        .child(button("done", tt("common.status.done"), theme).on_click(
-                            cx.listener(|this, _, _, cx| {
-                                this.mfa.dismiss();
-                                cx.notify();
-                            }),
-                        )),
+                        .child(
+                            button("done", tt("common.status.done")).on_click(cx.listener(
+                                |this, _, _, cx| {
+                                    this.mfa.dismiss();
+                                    cx.notify();
+                                },
+                            )),
+                        ),
                 );
         }
         if let Some(form) = &factor.form {
@@ -213,7 +215,6 @@ impl Account {
                             "copy-secret",
                             "copy",
                             tt("common.action.copy"),
-                            theme,
                             move || secret.clone(),
                         )),
                 );
@@ -226,7 +227,7 @@ impl Account {
                         .gap_2()
                         .when(show, |line| {
                             line.child(
-                                button("verify-factor", form.operation.label(), theme)
+                                button("verify-factor", form.operation.label())
                                     .primary()
                                     .disabled(
                                         factor.pending()
@@ -236,7 +237,7 @@ impl Account {
                             )
                         })
                         .child(
-                            button("cancel-factor", tt("common.action.cancel"), theme)
+                            button("cancel-factor", tt("common.action.cancel"))
                                 .disabled(factor.result.loading())
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.mfa.dismiss();
@@ -269,7 +270,6 @@ impl Account {
                             } else {
                                 operation.label()
                             },
-                            theme,
                         )
                         .disabled(!factor.allowed(operation))
                         .on_click(cx.listener(

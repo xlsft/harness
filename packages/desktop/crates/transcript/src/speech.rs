@@ -2,7 +2,7 @@ use crate::Transcript;
 use gpui::{App, Context, Div, EventEmitter, prelude::*};
 use harness_locales::tt;
 use harness_session::Session;
-use harness_ui::{Theme, icon_button};
+use harness_ui::icon_button;
 use harness_wire::harness::{
     agent::v1::{SessionEvent, session_event::Event},
     llm::v1::content_block::Block,
@@ -100,7 +100,6 @@ impl Transcript {
         footer: Div,
         index: usize,
         session: &Session,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
         let Some(hint) = self.read_hint else {
@@ -130,7 +129,7 @@ impl Transcript {
         };
         let log = self.log_id.clone();
         footer.child(
-            icon_button("read-aloud", glyph, reason.unwrap_or(label), theme)
+            icon_button("read-aloud", glyph, reason.unwrap_or(label))
                 .size(14.)
                 .hit_size(26.)
                 .selected(active.is_some())

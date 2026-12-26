@@ -1,6 +1,6 @@
 use gpui::{Context, Div};
 use harness_locales::tt;
-use harness_ui::{Theme, menu_item, pane};
+use harness_ui::{menu_item, pane};
 use harness_wire::harness::agent::v1::{
     GetDeviceSettingsRequest, ListLocalProvidersRequest, LocalProviderKind,
     UpdateDeviceSettingsRequest,
@@ -45,7 +45,7 @@ impl Images {
             });
     }
 
-    pub(super) fn local_picker(&self, theme: Theme, cx: &Context<Self>) -> Option<Div> {
+    pub(super) fn local_picker(&self, cx: &Context<Self>) -> Option<Div> {
         let local = self.local.data()?;
         let selected = &self.device.data()?.image_model;
         let options: Vec<_> = local
@@ -78,7 +78,7 @@ impl Images {
                     selected
                 }
             });
-        let menu = pane::select_menu("device", label.to_owned(), theme)
+        let menu = pane::select_menu("device", label.to_owned())
             .disabled(self.busy())
             .item(
                 menu_item(inherit)
@@ -90,6 +90,6 @@ impl Images {
                     .selected(id == *selected)
                     .on_click(cx.listener(move |this, _, _, cx| this.set_local(id.clone(), cx)))
             }));
-        Some(pane::setting(tt("settings.images.device"), menu, theme))
+        Some(pane::setting(tt("settings.images.device"), menu))
     }
 }

@@ -2,7 +2,6 @@ use std::collections::HashMap;
 
 use harness_locales::{format_tt, tt};
 use harness_session::Catalog;
-use harness_ui::Theme;
 use harness_wire::harness::agent::v1::{SessionInfo, SessionStatus};
 
 use super::{SCOPE_LIMIT, Scope, Search, Target};
@@ -218,7 +217,7 @@ impl Results {
 }
 
 impl Search {
-    pub(super) fn results(&self, theme: Theme, cx: &gpui::App) -> Results {
+    pub(super) fn results(&self, cx: &gpui::App) -> Results {
         let (scope, query) = self.query(cx);
         let needle: String = query
             .chars()
@@ -285,7 +284,7 @@ impl Search {
                 results.add(artifacts, Line::Empty(tt("search.artifacts.empty")));
             }
             for item in &report.artifacts {
-                let (kind, glyph, _) = artifact_appearance(item.kind(), theme);
+                let (kind, glyph, _) = artifact_appearance(item.kind());
                 let mut hint = kind.to_owned();
                 if !item.mine {
                     hint.push_str(" · ");

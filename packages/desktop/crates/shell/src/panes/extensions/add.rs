@@ -2,7 +2,7 @@ use super::{Extensions, Listing, operation::Change};
 use gpui::{AnyElement, App, Context, Div, Entity, Subscription, Window, prelude::*, px};
 use harness_input::{Changed, TextInput};
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, button, icon_button, menu_item, pane, row};
+use harness_ui::{button, icon_button, menu_item, pane, row};
 use harness_wire::harness::agent::v1::{
     AddPluginMarketplaceRequest, CreateSkillRequest, InstallPluginRequest,
 };
@@ -118,28 +118,25 @@ impl Extensions {
         cx.notify();
     }
 
-    pub(super) fn add_action(&self, theme: Theme, cx: &Context<Self>) -> Option<AnyElement> {
+    pub(super) fn add_action(&self, cx: &Context<Self>) -> Option<AnyElement> {
         if self.editing() {
             return None;
         }
         let busy = self.save.loading();
         Some(match self.listing.data()? {
-            Listing::Connectors(_) => icon_button(
-                "mcp-add",
-                "plus",
-                tt("extensions.server.createTitle"),
-                theme,
-            )
-            .disabled(busy)
-            .on_click(cx.listener(|this, _, window, cx| this.add(window, cx)))
-            .into_any_element(),
-            Listing::Skills(_) => icon_button("skill-add", "plus", Mode::Skill.label(), theme)
+            Listing::Connectors(_) => {
+                icon_button("mcp-add", "plus", tt("extensions.server.createTitle"))
+                    .disabled(busy)
+                    .on_click(cx.listener(|this, _, window, cx| this.add(window, cx)))
+                    .into_any_element()
+            }
+            Listing::Skills(_) => icon_button("skill-add", "plus", Mode::Skill.label())
                 .disabled(busy)
                 .on_click(
                     cx.listener(|this, _, window, cx| this.start_draft(Mode::Skill, window, cx)),
                 )
                 .into_any_element(),
-            Listing::Plugins(_) => pane::select_menu("plugin-add", tt("common.action.add"), theme)
+            Listing::Plugins(_) => pane::select_menu("plugin-add", tt("common.action.add"))
                 .disabled(busy)
                 .items([Mode::Plugin, Mode::Marketplace].map(|mode| {
                     menu_item(mode.label()).on_click(
@@ -151,33 +148,26 @@ impl Extensions {
         })
     }
 
-    pub(super) fn draft_editor(
-        &self,
-        draft: &Draft,
-        theme: Theme,
-        cx: &Context<Self>,
-    ) -> AnyElement {
+    pub(super) fn draft_editor(&self, draft: &Draft, cx: &Context<Self>) -> AnyElement {
         let label = if draft.mode == Mode::Skill {
             tt("common.field.name")
         } else {
             tt("extensions.plugins.source")
         };
         let busy = self.save.loading();
-        let mut editor = pane::body("extension-draft", theme)
+        let mut editor = pane::body("extension-draft")
             .gap(px(8.))
-            .child(pane::section(draft.mode.label(), theme))
-            .child(pane::field(label, draft.value.clone(), theme));
+            .child(pane::section(draft.mode.label()))
+            .child(pane::field(label, draft.value.clone()));
         if draft.mode == Mode::Skill {
             editor = editor
                 .child(pane::field(
                     tt("extensions.skills.description"),
                     draft.description.clone(),
-                    theme,
                 ))
                 .child(pane::field(
                     tt("scheduled.editor.instructions"),
                     draft.instructions.clone(),
-                    theme,
                 ));
             if let Some(Listing::Skills(data)) = self.listing.data()
                 && !self.folder.is_empty()
@@ -186,7 +176,7 @@ impl Extensions {
                 let label = tt("common.scope.project");
                 editor = editor.child(pane::setting(
                     label,
-                    pane::switch("project-skill", label, draft.project, theme)
+                    pane::switch("project-skill", label, draft.project)
                         .disabled(busy)
                         .on_click(cx.listener(|this, _, _, cx| {
                             if let Some(draft) = &mut this.draft {
@@ -194,7 +184,6 @@ impl Extensions {
                                 cx.notify();
                             }
                         })),
-                    theme,
                 ));
             }
         }
@@ -203,7 +192,6 @@ impl Extensions {
                 draft.mode.label(),
                 draft.value.read(cx).value(),
                 draft.change(&self.folder, cx).is_some(),
-                theme,
                 cx,
             ))
             .into_any_element()
@@ -214,19 +202,18 @@ impl Extensions {
         submit: &'static str,
         name: &str,
         valid: bool,
-        theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
         let busy = self.save.loading();
         row()
             .gap(px(8.))
             .child(
-                button("dismiss-extension", tt("common.action.cancel"), theme)
+                button("dismiss-extension", tt("common.action.cancel"))
                     .disabled(busy)
                     .on_click(cx.listener(|this, _, _, cx| this.close_editor(cx))),
             )
             .child(
-                pane::select_menu("submit-extension", submit, theme)
+                pane::select_menu("submit-extension", submit)
                     .disabled(busy || !valid)
                     .item(
                         menu_item(submit)

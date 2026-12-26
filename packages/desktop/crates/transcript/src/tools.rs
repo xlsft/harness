@@ -29,7 +29,9 @@ impl Target {
     }
 }
 
-fn status(call: ToolCall<'_>, theme: Theme) -> (&'static str, Rgba) {
+fn status(call: ToolCall<'_>) -> (&'static str, Rgba) {
+    let theme = Theme::current();
+
     if let Some(agent) = call.subagent {
         return match agent.state() {
             SubagentState::Queued | SubagentState::Unspecified => {
@@ -67,10 +69,11 @@ impl Transcript {
         index: usize,
         id: &str,
         call: ToolCall<'_>,
-        theme: Theme,
         window: &mut gpui::Window,
         cx: &mut Context<Self>,
     ) -> Div {
+        let theme = Theme::current();
+
         let card = self.registry.present(call, self.capabilities);
         let mut images = crate::preview::images(call).peekable();
         let has_images = images.peek().is_some();
@@ -83,9 +86,9 @@ impl Transcript {
         {
             return div()
                 .min_w_0()
-                .child(patch.inline(("diff", index), card.title, theme));
+                .child(patch.inline(("diff", index), card.title));
         }
-        let (label, color) = status(call, theme);
+        let (label, color) = status(call);
         let Some(session) = self.session.as_ref() else {
             return div();
         };
@@ -140,12 +143,10 @@ impl Transcript {
                             .text_color(theme.strong)
                             .child(card.title.clone()),
                     )
-                    .when_some(card.warning, |title, text| {
-                        title.child(warning(text, theme))
-                    }),
+                    .when_some(card.warning, |title, text| title.child(warning(text))),
             )
             .child(match &diff {
-                Some(patch) => patch.stats(theme),
+                Some(patch) => patch.stats(),
                 None => div()
                     .flex_none()
                     .text_size(px(10.5))
@@ -173,7 +174,6 @@ impl Transcript {
                 ("copy-output", index),
                 "clipboard",
                 tt("common.action.copyText"),
-                theme,
                 move || text.clone(),
             ));
         }
@@ -190,7 +190,7 @@ impl Transcript {
             };
             let target = target.clone();
             header = header.child(
-                icon_button((glyph, index), glyph, label, theme)
+                icon_button((glyph, index), glyph, label)
                     .size(14.)
                     .hit_size(24.)
                     .disabled(self.busy)
@@ -199,16 +199,16 @@ impl Transcript {
                     })),
             );
         }
-        let mut view = panel(theme).child(header);
+        let mut view = panel().child(header);
         if open && let Some(patch) = diff {
-            view = view.child(div().p(px(8.)).child(patch.inline(
-                ("diff", index),
-                card.title,
-                theme,
-            )));
+            view = view.child(
+                div()
+                    .p(px(8.))
+                    .child(patch.inline(("diff", index), card.title)),
+            );
         } else if open && let Some(body) = card.body {
             view = view.child(
-                crate::task::output_body(("tool-output", index), &body, theme, cx)
+                crate::task::output_body(("tool-output", index), &body, cx)
                     .border_t_1()
                     .border_color(theme.line),
             );
@@ -222,7 +222,7 @@ impl Transcript {
                     .border_t_1()
                     .border_color(theme.line)
                     .children(images.map(|image| {
-                        previews.render(index, &image.media_type, &image.data, theme, window, cx)
+                        previews.render(index, &image.media_type, &image.data, window, cx)
                     })),
             );
         }
@@ -287,7 +287,7 @@ mod tests {
             finished: Some(&Default::default()),
             ..Default::default()
         };
-        assert_eq!(status(call, Theme::dark()).0, tt("common.status.running"));
+        assert_eq!(status(call).0, tt("common.status.running"));
     }
 
     #[test]

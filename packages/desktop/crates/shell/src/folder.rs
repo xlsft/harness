@@ -175,7 +175,9 @@ impl Shell {
         .detach();
     }
 
-    pub(super) fn folder_options(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    pub(super) fn folder_options(&self, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let disabled = !self.can_pick_folder();
         let current = self.folder.path();
         let mut choices = vec![(
@@ -249,7 +251,7 @@ impl Shell {
                                     .text_color(theme.strong)
                             })
                             .when(!disabled, |view| {
-                                folder_action(view, theme, RowFocus::Group).on_click(cx.listener(
+                                folder_action(view, RowFocus::Group).on_click(cx.listener(
                                     move |this, _, _, cx| this.choose_folder(path.clone(), cx),
                                 ))
                             })
@@ -279,15 +281,16 @@ impl Shell {
             .text_color(if disabled { theme.disabled } else { theme.text })
             .text_size(px(12.5))
             .child(options)
-            .child(self.folder_picker(Picker::Card, theme, cx))
+            .child(self.folder_picker(Picker::Card, cx))
     }
 
     pub(super) fn folder_picker(
         &self,
         variant: Picker,
-        theme: Theme,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        let theme = Theme::current();
+
         let enabled = self.can_pick_folder();
         let empty = self.folder.path().is_empty();
         let (id, glyph, label) = match variant {
@@ -311,7 +314,7 @@ impl Shell {
             .tooltip(tooltip(hint.to_owned()))
             .min_w_0()
             .when(enabled, |view| {
-                folder_action(view, theme, RowFocus::Item)
+                folder_action(view, RowFocus::Item)
                     .on_click(cx.listener(|this, _, _, cx| this.select_folder(cx)))
             })
             .child(icon(
@@ -336,7 +339,7 @@ impl Shell {
                 .child(button.h(px(24.)).gap(px(5.)).px_1().rounded(px(5.)))
                 .when(!empty, |view| {
                     view.child(
-                        icon_button("clear-folder", "close", tt("workspace.folder.none"), theme)
+                        icon_button("clear-folder", "close", tt("workspace.folder.none"))
                             .size(12.)
                             .hit_size(24.)
                             .disabled(!enabled)

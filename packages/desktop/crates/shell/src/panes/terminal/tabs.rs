@@ -52,11 +52,13 @@ impl Terminal {
         }
     }
 
-    pub(super) fn toolbar(&mut self, theme: Theme, cx: &Context<Self>) -> Div {
+    pub(super) fn toolbar(&mut self, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+
         let ordered = self
             .menu
             .order(self.tabs.iter().map(|t| t.info.terminal_id.clone()));
-        pane::toolbar(theme)
+        pane::toolbar()
             .child(icon("term", 13., theme.muted))
             .child(
                 row()
@@ -85,7 +87,6 @@ impl Terminal {
                             ("terminal-tab", index),
                             self.menu.label(id, &title),
                             index == self.selected,
-                            theme,
                         )
                         .debug_selector(|| format!("terminal-tab-{index}"))
                         .on_click(cx.listener(move |pane, _, window, cx| {
@@ -99,7 +100,6 @@ impl Terminal {
                                 ("terminal-close", index),
                                 "close",
                                 tt("session.terminal.closeTab"),
-                                theme,
                             )
                             .disabled(self.busy())
                             .size(11.)
@@ -118,16 +118,15 @@ impl Terminal {
                                     trigger,
                                     id.clone(),
                                     &ordered,
-                                    theme,
                                     cx.listener(Self::tab_command),
                                 )
                                 .disabled(self.busy()),
                         )
                     })),
             )
-            .child(self.cursor.menu(theme, cx))
+            .child(self.cursor.menu(cx))
             .child(
-                icon_button("terminal-new", "plus", tt("session.terminal.newTab"), theme)
+                icon_button("terminal-new", "plus", tt("session.terminal.newTab"))
                     .disabled(self.busy())
                     .on_click(cx.listener(|pane, _, window, cx| {
                         pane.focus.focus(window);
