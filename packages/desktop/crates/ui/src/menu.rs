@@ -584,10 +584,14 @@ impl RenderOnce for Menu {
                 },
             )
         };
-        let first = items
-            .iter()
-            .position(|item| item.as_ref().is_some_and(|i| i.selected && i.enabled()))
-            .or_else(|| navigate(&items, None, "home"));
+        let first = if search_focus.is_some() {
+            navigate(&items, None, "home")
+        } else {
+            items
+                .iter()
+                .position(|item| item.as_ref().is_some_and(|i| i.selected && i.enabled()))
+                .or_else(|| navigate(&items, None, "home"))
+        };
         let focus = current.focus.clone();
         if self.request_open && !current.open {
             let open = open.clone();
@@ -640,6 +644,13 @@ impl RenderOnce for Menu {
                             current.focus.focus(window);
                             activate(&state, item, index, &ClickEvent::default(), window, cx);
                         }
+                    } else if editing
+                        && (key.chars().count() == 1
+                            || matches!(key, "backspace" | "delete" | "space"))
+                    {
+                        // An old keyboard index refers to the previous filter.
+                        state.update(cx, |menu, cx| menu.highlight(None, cx));
+                        return;
                     } else if editing && matches!(key, "home" | "end") {
                         return;
                     } else if let Some(index) = navigate(&items, current.active, key) {

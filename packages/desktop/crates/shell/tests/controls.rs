@@ -326,3 +326,20 @@ fn retrying_a_failed_agent_keeps_the_picker_open_and_cancels_the_previous_poll(
     );
     assert!(retry.reply.is_closed());
 }
+
+#[gpui::test]
+fn model_search_resets_keyboard_position_and_skips_unavailable_favorites(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::configure(cx, |mut shell, _| {
+        shell.set_pinned_models(vec!["other".into(), "acp:demo/local".into()]);
+        shell
+    });
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    app.open(cx);
+    app.finish(cx);
+    click(cx, "composer-model");
+    models::list(&app, cx);
+    cx.simulate_keystrokes("down m o d e l enter");
+    assert!(
+        matches!(app.commands.try_recv(), Ok(Command::SetModel(request)) if request.model == "other")
+    );
+}
