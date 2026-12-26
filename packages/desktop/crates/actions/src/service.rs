@@ -212,6 +212,9 @@ macro_rules! feature_queries {
                 set_folder_project SET_FOLDER_PROJECT SetFolderProject SetFolderProjectRequest SetFolderProjectResponse;
                 list_local_provider_projects LIST_LOCAL_PROVIDER_PROJECTS ListLocalProviderProjects ListLocalProviderProjectsRequest ListLocalProviderProjectsResponse;
             }
+            library::board_service {
+                create_board CREATE_BOARD CreateBoard CreateBoardRequest CreateBoardResponse;
+            }
             library::project_service {
                 list_projects LIST_PROJECTS ListProjects ListProjectsRequest ListProjectsResponse;
                 create_project CREATE_PROJECT CreateProject CreateProjectRequest CreateProjectResponse;
