@@ -290,14 +290,24 @@ mod tests {
             }),
             ..Default::default()
         });
+        struct Host(gpui::Entity<Transcript>);
+
+        impl Render for Host {
+            fn render(&mut self, _: &mut gpui::Window, _: &mut Context<Self>) -> impl IntoElement {
+                harness_ui::column().size_full().child(self.0.clone())
+            }
+        }
+
         let (_, cx) = cx.add_window_view(move |_, cx| {
-            let mut view = Transcript::new(Default::default());
-            view.sync(
-                std::sync::Arc::new(std::sync::RwLock::new(session)),
-                Default::default(),
-                cx,
-            );
-            view
+            Host(cx.new(|cx| {
+                let mut view = Transcript::new(Default::default());
+                view.sync(
+                    std::sync::Arc::new(std::sync::RwLock::new(session)),
+                    Default::default(),
+                    cx,
+                );
+                view
+            }))
         });
         cx.simulate_resize(size(px(640.), px(420.)));
         cx.run_until_parked();
