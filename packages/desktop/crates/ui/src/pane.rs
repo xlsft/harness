@@ -173,8 +173,7 @@ pub fn field(label: impl Into<SharedString>, control: impl IntoElement, theme: T
         .child(control)
 }
 
-/// Create a workspace tab whose activation remains with its pane.
-pub fn tab(
+fn tab_label(
     id: impl Into<ElementId>,
     title: impl Into<SharedString>,
     selected: bool,
@@ -182,17 +181,50 @@ pub fn tab(
 ) -> Stateful<Div> {
     let title = title.into();
     list_action(row().id(id), theme)
+        .min_w_0()
+        .px(px(12.))
+        .gap(px(8.))
+        .text_size(px(12.))
+        .text_color(if selected { theme.strong } else { theme.muted })
+        .tooltip(tooltip(title.clone()))
+        .child(div().min_w_0().truncate().child(title))
+}
+
+/// Arrange filter choices in a wrapping group instead of scrolling the pane.
+pub fn filter_tabs() -> Div {
+    row().flex_none().min_w_0().flex_wrap().gap(px(2.))
+}
+
+/// Display a compact choice within a filter group.
+pub fn filter_tab(
+    id: impl Into<ElementId>,
+    title: impl Into<SharedString>,
+    selected: bool,
+    theme: Theme,
+) -> Stateful<Div> {
+    tab_label(id, title, selected, theme)
+        .py(px(4.))
+        .border_1()
+        .border_color(gpui::transparent_black())
+        .when(selected, |tab| {
+            tab.border_color(theme.line).bg(theme.raised)
+        })
+}
+
+/// Create a workspace tab whose activation remains with its pane.
+pub fn tab(
+    id: impl Into<ElementId>,
+    title: impl Into<SharedString>,
+    selected: bool,
+    theme: Theme,
+) -> Stateful<Div> {
+    tab_label(id, title, selected, theme)
         .relative()
         .flex_none()
         .h_full()
         .max_w(px(208.))
-        .px(px(12.))
-        .gap(px(8.))
         .border_r_1()
         .border_color(theme.line)
-        .text_color(if selected { theme.strong } else { theme.muted })
-        .tooltip(tooltip(title.clone()))
-        .child(div().min_w_0().truncate().child(title))
         .when(selected, |tab| {
             tab.bg(theme.surface).child(
                 div()
@@ -284,6 +316,30 @@ pub fn retry(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui::test]
+    fn filter_choices_wrap_in_narrow_panes(cx: &mut gpui::TestAppContext) {
+        struct Example;
+        impl Render for Example {
+            fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+                filter_tabs()
+                    .w(px(120.))
+                    .children(["first", "second"].map(|id| {
+                        filter_tab(id, id, id == "first", Theme::dark())
+                            .w(px(80.))
+                            .debug_selector(move || id.to_string())
+                    }))
+            }
+        }
+
+        let (_, cx) = cx.add_window_view(|_, _| Example);
+        cx.simulate_resize(gpui::size(px(800.), px(600.)));
+        cx.run_until_parked();
+        let first = cx.debug_bounds("first").unwrap();
+        let second = cx.debug_bounds("second").unwrap();
+        assert_eq!(first.left(), second.left());
+        assert_eq!(second.top() - first.bottom(), px(2.));
+    }
 
     #[test]
     fn pane_chrome_stays_aligned_when_body_space_is_limited() {
