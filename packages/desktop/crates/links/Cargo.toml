@@ -6,6 +6,7 @@ publish = false
 license = "MIT"
 
 [dependencies]
+url = "2.5"
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]

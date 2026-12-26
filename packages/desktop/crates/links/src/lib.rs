@@ -2,6 +2,9 @@
 //! A prompt stays in the composer until the user sends it. Focus-only links foreground
 //! the current window without changing the active session or dialog.
 
+mod browser;
+pub use browser::browser_address;
+
 use std::path::{Component, Path, Prefix, is_separator};
 use std::sync::Mutex;
 
