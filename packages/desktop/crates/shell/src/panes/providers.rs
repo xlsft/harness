@@ -49,6 +49,7 @@ struct Providers {
     catalog: Resource<Catalog>,
     save: Resource<()>,
     models: Resource<agent::InitializeResponse>,
+    presets: Resource<llm::ListPresetsResponse>,
     form: Option<Form>,
 }
 
@@ -69,6 +70,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             catalog: Resource::default(),
             save: Resource::default(),
             models: Resource::default(),
+            presets: Resource::default(),
             selected: None,
             form: None,
         };
@@ -165,6 +167,7 @@ impl Providers {
         self.query
             .update(cx, |input, cx| input.set_value("", window, cx));
         self.catalog.clear();
+        self.presets.clear();
         self.load(false, cx);
     }
 
@@ -438,16 +441,14 @@ impl Render for Providers {
                 view.child(pane::loading(theme))
             });
         };
-        view.child(self.render_catalog(catalog, theme, cx)).when(
-            self.selected.is_none()
-                && matches!(catalog,Catalog::Local(data) if !data.disabled_by_policy),
-            |view| {
-                view.child(
-                    button("custom-endpoint", tt("Custom endpoint"), theme)
-                        .disabled(self.busy())
-                        .on_click(cx.listener(|this, _, window, cx| this.add_local(window, cx))),
-                )
-            },
+        let view = view.child(self.render_catalog(catalog, theme, cx));
+        let Some(label) = self.endpoint_label().filter(|_| self.selected.is_none()) else {
+            return view;
+        };
+        view.child(
+            button("custom-endpoint", label, theme)
+                .disabled(self.busy())
+                .on_click(cx.listener(|this, _, window, cx| this.add_endpoint(window, cx))),
         )
     }
 }

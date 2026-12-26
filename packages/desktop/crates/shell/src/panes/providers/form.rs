@@ -28,6 +28,7 @@ impl Change {
 
 pub(super) enum Form {
     Endpoint {
+        protocol: String,
         name: Entity<TextInput>,
         url: Entity<TextInput>,
         key: Entity<TextInput>,
@@ -51,22 +52,92 @@ fn valid_endpoint(url: &str) -> bool {
             .is_some_and(|host| !host.is_empty() && !host.contains('@'))
 }
 
+fn personal_provider(
+    data: &llm::ListPresetsResponse,
+    protocol: &str,
+    name: &str,
+    url: &str,
+    key: &str,
+) -> Option<llm::CreateProviderRequest> {
+    let protocol = data
+        .protocols
+        .iter()
+        .find(|p| p.group == "llm" && p.id == protocol && !p.id.is_empty())?;
+    Some(llm::CreateProviderRequest {
+        scope: llm::ProviderScope::Personal as i32,
+        group: protocol.group.clone(),
+        r#type: protocol.id.clone(),
+        display_name: name.trim().into(),
+        base_url: url.trim().into(),
+        api_key: key.into(),
+        ..Default::default()
+    })
+}
+
 impl Providers {
-    pub(super) fn add_local(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.busy()
-            || !matches!(self.catalog.data(),Some(Catalog::Local(data)) if !data.disabled_by_policy)
-        {
+    pub(super) fn endpoint_label(&self) -> Option<&'static str> {
+        match self.catalog.data()? {
+            Catalog::Local(data) if !data.disabled_by_policy => Some(tt("Custom endpoint")),
+            Catalog::Api(_) => Some(tt("Custom provider")),
+            _ => None,
+        }
+    }
+
+    fn load_protocols(&mut self, cx: &mut Context<Self>) {
+        let service = self.ctx.service.clone();
+        self.presets.load_then(
+            cx,
+            |this| &mut this.presets,
+            async move { service.list_presets(llm::ListPresetsRequest {}).await },
+            |this, _| {
+                if let Some(Form::Endpoint { protocol, .. }) = &mut this.form
+                    && let Some(first) = this
+                        .presets
+                        .data()
+                        .and_then(|data| data.protocols.iter().find(|p| p.group == "llm"))
+                {
+                    protocol.clone_from(&first.id);
+                }
+            },
+        );
+    }
+
+    pub(super) fn add_endpoint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.busy() || self.endpoint_label().is_none() {
             return;
         }
+        let local = self.tab == Tab::Local;
+        if !local {
+            self.load_protocols(cx);
+        }
         let url = cx.new(|cx| {
-            let mut input = TextInput::single_line("http://192.168.1.10:8000/v1", window, cx);
-            input.set_value("http://", window, cx);
+            let mut input = TextInput::single_line(
+                if local {
+                    "http://192.168.1.10:8000/v1"
+                } else {
+                    "https://api.example.com/v1"
+                },
+                window,
+                cx,
+            );
+            if local {
+                input.set_value("http://", window, cx);
+            }
             input
         });
         self.form = Some(Form::Endpoint {
+            protocol: String::new(),
             name: cx.new(|cx| TextInput::single_line(tt("Name"), window, cx)),
             key: cx.new(|cx| {
-                TextInput::password(tt("API key (optional, kept on this computer)"), window, cx)
+                TextInput::password(
+                    if local {
+                        tt("API key (optional, kept on this computer)")
+                    } else {
+                        tt("API key")
+                    },
+                    window,
+                    cx,
+                )
             }),
             _watch: cx.subscribe(&url, |_, _, _: &Changed, cx| cx.notify()),
             url,
@@ -97,7 +168,31 @@ impl Providers {
         }
         let service = self.ctx.service.clone();
         match &self.form {
-            Some(Form::Endpoint { name, url, key, .. }) if valid_endpoint(url.read(cx).value()) => {
+            Some(Form::Endpoint {
+                name,
+                url,
+                key,
+                protocol,
+                ..
+            }) if valid_endpoint(url.read(cx).value()) => {
+                if self.tab == Tab::Api {
+                    let Some(request) = self.presets.data().and_then(|data| {
+                        personal_provider(
+                            data,
+                            protocol,
+                            name.read(cx).value(),
+                            url.read(cx).value(),
+                            key.read(cx).value(),
+                        )
+                    }) else {
+                        return;
+                    };
+                    self.mutate(async move { service.create_provider(request).await }, cx);
+                    return;
+                }
+                if self.tab != Tab::Local || self.endpoint_label().is_none() {
+                    return;
+                }
                 let request = agent::AddLocalProviderRequest {
                     kind: agent::LocalProviderKind::Custom as i32,
                     base_url: url.read(cx).value().trim().into(),
@@ -164,14 +259,70 @@ impl Providers {
             return body.child(pane::loading(theme));
         }
         let (body, label, enabled) = match form {
-            Form::Endpoint { name, url, key, .. } => (
-                body.child(pane::section(tt("Custom endpoint"), theme))
-                    .child(pane::field(tt("Name"), name.clone(), theme))
-                    .child(pane::field(tt("Base URL"), url.clone(), theme))
-                    .child(pane::field(tt("API key"), key.clone(), theme)),
-                tt("Add"),
-                valid_endpoint(url.read(cx).value()),
-            ),
+            Form::Endpoint {
+                name,
+                url,
+                key,
+                protocol,
+                ..
+            } => {
+                let local = self.tab == Tab::Local;
+                let mut body = body.child(pane::section(
+                    self.endpoint_label().unwrap_or_default(),
+                    theme,
+                ));
+                if !local {
+                    if let Some(error) = self.presets.error() {
+                        return body.child(pane::retry(
+                            error.to_owned(),
+                            theme,
+                            cx.listener(|this, _, _, cx| this.load_protocols(cx)),
+                        ));
+                    }
+                    let Some(data) = self.presets.data() else {
+                        return body.child(pane::loading(theme));
+                    };
+                    let protocols = data.protocols.iter().filter(|p| p.group == "llm");
+                    let Some(current) = protocols.clone().find(|p| p.id == *protocol) else {
+                        return body.child(pane::empty(
+                            "server",
+                            tt("No available providers match."),
+                            "",
+                            theme,
+                        ));
+                    };
+                    let choices = protocols.map(|p| {
+                        let id = p.id.clone();
+                        harness_ui::menu_item(p.label.clone())
+                            .selected(*protocol == id)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if let Some(Form::Endpoint { protocol, .. }) = &mut this.form {
+                                    protocol.clone_from(&id);
+                                    cx.notify();
+                                }
+                            }))
+                    });
+                    body = body
+                        .child(pane::setting(
+                            tt("Protocol"),
+                            pane::select_menu("protocol", current.label.clone(), theme)
+                                .items(choices),
+                            theme,
+                        ))
+                        .child(
+                            div()
+                                .text_color(theme.muted)
+                                .child(tt("The server stores your personal API key.")),
+                        );
+                }
+                (
+                    body.child(pane::field(tt("Name"), name.clone(), theme))
+                        .child(pane::field(tt("Base URL"), url.clone(), theme))
+                        .child(pane::field(tt("API key"), key.clone(), theme)),
+                    if local { tt("Add") } else { tt("Add provider") },
+                    valid_endpoint(url.read(cx).value()),
+                )
+            }
             Form::Confirm {
                 confirmation,
                 change,
@@ -205,7 +356,42 @@ impl Providers {
 
 #[cfg(test)]
 mod tests {
-    use super::valid_endpoint;
+    use super::*;
+
+    #[test]
+    fn only_offered_llm_protocols_can_create_personal_providers() {
+        let data = llm::ListPresetsResponse {
+            protocols: vec![
+                llm::ProviderProtocol {
+                    id: "speech".into(),
+                    group: "audio".into(),
+                    ..Default::default()
+                },
+                llm::ProviderProtocol {
+                    id: "custom".into(),
+                    group: "llm".into(),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let create = |protocol| {
+            personal_provider(
+                &data,
+                protocol,
+                " My endpoint ",
+                " https://example.org/v1 ",
+                "",
+            )
+        };
+        assert!(create("speech").is_none());
+        assert!(create("unknown").is_none());
+        let request = create("custom").unwrap();
+        assert_eq!(request.scope(), llm::ProviderScope::Personal);
+        assert_eq!(request.display_name, "My endpoint");
+        assert_eq!(request.base_url, "https://example.org/v1");
+        assert!(!request.allow_private_network);
+    }
 
     #[test]
     fn local_endpoint_requires_an_http_host_without_embedded_credentials() {
