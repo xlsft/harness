@@ -1,0 +1,9 @@
+[package]
+name = "harness-actions"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+harness-session = { path = "../session" }
+harness-wire = { path = "../wire" }

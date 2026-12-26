@@ -1,0 +1,54 @@
+use harness_session::Session;
+use harness_wire::harness::agent::v1::{
+    AnswerQuestionRequest, RemoveQueuedMessageRequest, RespondToPermissionRequest,
+    RespondToPlanRequest, SessionInfo,
+};
+use std::sync::{Arc, RwLock};
+
+/// User intents handled by the app's connected service.
+pub enum Command {
+    Login(String),
+    CancelLogin,
+    Logout,
+    Retry,
+    Open(String),
+    /// Release the window reader without interrupting a running turn.
+    Deselect,
+    /// Start in a folder, or without one for an empty path.
+    Create(String),
+    Send {
+        session_id: String,
+        text: String,
+    },
+    Interrupt(String),
+    Background {
+        session_id: String,
+        tool_use_id: String,
+    },
+    Permission(RespondToPermissionRequest),
+    Plan(RespondToPlanRequest),
+    Question(AnswerQuestionRequest),
+    Withdraw(RemoveQueuedMessageRequest),
+}
+
+/// Ordered state changes for one window. Failures carry user-facing messages.
+pub enum Update {
+    SignedOut {
+        server: String,
+        managed: bool,
+    },
+    /// The device code and verification page of a pending browser login.
+    Code {
+        uri: String,
+        code: String,
+    },
+    Connecting,
+    Connected(Vec<SessionInfo>),
+    Opening(String),
+    Session(Arc<RwLock<Session>>),
+    /// Acknowledged session ID, used to clear only the submitted draft.
+    Sent(String),
+    Resolved,
+    Error(String),
+    Offline(String),
+}

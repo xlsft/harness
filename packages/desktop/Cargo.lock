@@ -2371,6 +2371,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-actions"
+version = "0.1.0"
+dependencies = [
+ "harness-session",
+ "harness-wire",
+]
+
+[[package]]
 name = "harness-auth"
 version = "0.1.0"
 dependencies = [
