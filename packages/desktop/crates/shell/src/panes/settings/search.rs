@@ -8,7 +8,7 @@ use harness_wire::harness::llm::v1::{
     TestProviderRequest, TestProviderResponse,
 };
 
-use super::{Pane, PaneContext, Resource};
+use super::{PaneContext, Resource};
 
 const BUILTIN: &str = "searxng";
 
@@ -243,11 +243,7 @@ impl Render for Search {
                 }
             }
         }
-        body.child(
-            button("manage", tt("workspace.pane.providers")).on_click(cx.listener(
-                |this, _, window, cx| this.ctx.open_target(Pane::Providers, "search", window, cx),
-            )),
-        )
+        body.child(super::manage_providers(&self.ctx, "providers/search"))
     }
 }
 

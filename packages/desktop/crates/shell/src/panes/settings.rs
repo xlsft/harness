@@ -21,10 +21,10 @@ use gpui::{
 };
 use harness_input::{Changed, Placeholder, TextInput};
 use harness_locales::tt;
-use harness_ui::{Theme, column, icon, list_action, menu_item, pane};
+use harness_ui::{Button, Theme, button, column, icon, list_action, menu_item, pane};
 use harness_wire::harness::agent::v1::{GetSandboxStatusResponse, UserPreferences};
 
-use super::{Pane, PaneContext, resource::Resource};
+use super::{PaneContext, resource::Resource};
 
 const SETTINGS_WIDE: f32 = 768.;
 const SETTINGS_SMALL: f32 = 640.;
@@ -235,9 +235,23 @@ fn sections() -> Vec<Section> {
     ]
 }
 
+fn manage_providers(ctx: &PaneContext, route: &'static str) -> Button {
+    let ctx = ctx.clone();
+    button("manage", tt("workspace.pane.providers"))
+        .on_click(move |_, window, cx| ctx.open_settings(route, window, cx))
+}
+
+fn provider_target(requested: Option<&str>) -> Option<&str> {
+    match requested?.strip_prefix("providers/")? {
+        scope @ ("search" | "image" | "local" | "subscriptions" | "acp") => Some(scope),
+        _ => None,
+    }
+}
+
 fn initial_section(requested: Option<&str>) -> &'static str {
     let key = match requested {
         Some("providers") => "models",
+        _ if provider_target(requested).is_some() => "models",
         Some("stt") => "speech",
         Some("issues") => "trackers",
         Some("remote") => "ssh",
@@ -304,7 +318,11 @@ impl Settings {
             .and_then(|item| item.open)
             .map(|open| {
                 let mut ctx = self.ctx.clone();
-                ctx.section = Some(self.section.clone());
+                ctx.section = Some(
+                    provider_target(self.ctx.section.as_deref())
+                        .unwrap_or(&self.section)
+                        .to_owned(),
+                );
                 open(ctx, window, cx)
             });
         match self.section.as_str() {
@@ -320,9 +338,10 @@ impl Settings {
     }
 
     fn select(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.section == key {
+        if self.section == key && provider_target(self.ctx.section.as_deref()).is_none() {
             return;
         }
+        self.ctx.section = Some(key.into());
         self.edit = None;
         self.notes = None;
         self.sandbox_form = None;
@@ -516,6 +535,18 @@ mod tests {
         for entry in sections() {
             assert_eq!(initial_section(Some(entry.key)), entry.key);
         }
+    }
+
+    #[test]
+    fn provider_destinations_keep_their_scope_distinct_from_settings_keys() {
+        for scope in ["search", "image", "local", "subscriptions", "acp"] {
+            let route = format!("providers/{scope}");
+            assert_eq!(initial_section(Some(&route)), "models");
+            assert_eq!(provider_target(Some(&route)), Some(scope));
+        }
+        assert_eq!(initial_section(Some("search")), "search");
+        assert_eq!(provider_target(Some("search")), None);
+        assert_eq!(initial_section(Some("providers/unknown")), DEFAULT_SECTION);
     }
 
     #[test]

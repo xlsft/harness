@@ -15,7 +15,7 @@ use harness_wire::harness::{
     },
 };
 
-use super::{Pane, PaneContext, Resource};
+use super::{PaneContext, Resource};
 
 pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
@@ -321,11 +321,7 @@ impl Render for Images {
                 .on_click(cx.listener(move |this, _, window, cx| this.add_model(&id, window, cx))),
             );
         }
-        body.child(
-            button("manage", tt("workspace.pane.providers")).on_click(cx.listener(
-                |this, _, window, cx| this.ctx.open_target(Pane::Providers, "image", window, cx),
-            )),
-        )
+        body.child(super::manage_providers(&self.ctx, "providers/image"))
     }
 }
 
