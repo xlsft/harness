@@ -51,6 +51,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             reader: None,
             input: None,
             state: None,
+            tabs: pane::TabMenu::default().with_duplicate(),
             surface: Surface::default(),
             inspector: None,
             viewport: viewport::Viewport::default(),
@@ -99,6 +100,7 @@ struct Browser {
     reader: Option<Task<()>>,
     input: Option<async_channel::Sender<Frame>>,
     state: Option<BrowserState>,
+    tabs: pane::TabMenu<String>,
     surface: Surface,
     inspector: Option<inspector::Inspector>,
     viewport: viewport::Viewport,
@@ -177,6 +179,7 @@ impl Browser {
                 this.reader = None;
                 this.input = None;
                 this.state = None;
+                this.tabs = pane::TabMenu::default().with_duplicate();
                 this.confirmation = None;
                 this.phase = Phase::Stopped;
             },

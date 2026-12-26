@@ -47,7 +47,51 @@ pub(super) fn destination(input: &str) -> String {
 }
 
 impl Browser {
-    fn tab_item(&self, tab: &BrowserTab, index: usize, cx: &Context<Self>) -> impl IntoElement {
+    fn tab_command(&mut self, command: &pane::TabCommand<String>, cx: &mut Context<Self>) {
+        let Some(state) = self.state.as_ref().filter(|_| !self.busy()) else {
+            return;
+        };
+        match command {
+            pane::TabCommand::Pin(id, pinned) => {
+                if state.tabs.iter().any(|tab| &tab.tab_id == id) {
+                    self.tabs.set_pinned(id.clone(), *pinned);
+                    cx.notify();
+                }
+            }
+            pane::TabCommand::Duplicate(id) => {
+                if let Some(tab) = state.tabs.iter().find(|tab| &tab.tab_id == id) {
+                    self.send(json!({"type":"newTab","url":tab.url}), cx);
+                }
+            }
+            pane::TabCommand::Close(ids) => {
+                for id in ids {
+                    let Some(state) = self.state.as_ref() else {
+                        break;
+                    };
+                    if !state.tabs.iter().any(|tab| &tab.tab_id == id)
+                        || (ids.len() > 1 && self.tabs.pinned(id))
+                    {
+                        continue;
+                    }
+                    if state.tabs.len() == 1 {
+                        self.stop(cx);
+                        break;
+                    }
+                    if !self.send(json!({"type":"closeTab","tab":id}), cx) {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    fn tab_item(
+        &self,
+        tab: &BrowserTab,
+        index: usize,
+        ordered: &[String],
+        cx: &Context<Self>,
+    ) -> harness_ui::Menu {
         let theme = Theme::current();
 
         let title = if !tab.title.is_empty() {
@@ -59,45 +103,52 @@ impl Browser {
         };
         let id = tab.tab_id.clone();
         let selected = self.tab().is_some_and(|current| current.tab_id == id);
-        let close = id.clone();
-        let tab = pane::tab(("browser-tab", index), title.to_owned(), selected)
-            .when(tab.loading, |item| {
-                item.child(spinner(("browser-progress", index), 13., theme.accent))
-            })
-            .when(tab.console_errors > 0, |item| {
-                item.child(
-                    div()
-                        .text_color(theme.bad)
-                        .child(tab.console_errors.to_string()),
-                )
-            })
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.send(json!({"type":"switchTab","tab":id}), cx);
-            }));
-        pane::closable_tab(
+        let close = pane::TabCommand::Close(vec![id.clone()]);
+        let target = id.clone();
+        let tab = pane::tab(
+            ("browser-tab", index),
+            self.tabs.label(&id, title),
+            selected,
+        )
+        .when(tab.loading, |item| {
+            item.child(spinner(("browser-progress", index), 13., theme.accent))
+        })
+        .when(tab.console_errors > 0, |item| {
+            item.child(
+                div()
+                    .text_color(theme.bad)
+                    .child(tab.console_errors.to_string()),
+            )
+        })
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.send(json!({"type":"switchTab","tab":id}), cx);
+        }));
+        let tab = pane::closable_tab(
             tab,
             selected,
             self.busy(),
-            cx.listener(move |this, _, _, cx| {
-                if this
-                    .state
-                    .as_ref()
-                    .is_some_and(|state| state.tabs.len() == 1)
-                {
-                    this.stop(cx);
-                } else {
-                    this.send(json!({"type":"closeTab","tab":close}), cx);
-                }
-            }),
-        )
+            cx.listener(move |this, _, _, cx| this.tab_command(&close, cx)),
+        );
+        self.tabs
+            .menu(
+                gpui::SharedString::from(format!("browser-menu-{target}")),
+                tab,
+                target,
+                ordered,
+                cx.listener(|this, command, _, cx| this.tab_command(command, cx)),
+            )
+            .disabled(self.busy())
     }
 
-    pub(super) fn navigation(&self, cx: &Context<Self>) -> Div {
+    pub(super) fn navigation(&mut self, cx: &Context<Self>) -> Div {
         let theme = Theme::current();
 
         let Some(state) = self.state.as_ref() else {
             return column();
         };
+        let ordered = self
+            .tabs
+            .order(state.tabs.iter().map(|tab| tab.tab_id.clone()));
         let tab = self.tab();
         let busy = self.busy();
         let url = tab.map_or_else(String::new, |tab| tab.url.clone());
@@ -208,13 +259,10 @@ impl Browser {
                             .min_w_0()
                             .flex_1()
                             .overflow_x_scroll()
-                            .children(
-                                state
-                                    .tabs
-                                    .iter()
-                                    .enumerate()
-                                    .map(|(index, tab)| self.tab_item(tab, index, cx)),
-                            ),
+                            .children(ordered.iter().enumerate().filter_map(|(index, id)| {
+                                let tab = state.tabs.iter().find(|tab| &tab.tab_id == id)?;
+                                Some(self.tab_item(tab, index, &ordered, cx))
+                            })),
                     )
                     .child(
                         icon_button("add-tab", "plus", tt("browser.tab.create"))
@@ -289,3 +337,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "test/fixtures/tabs.rs"]
+mod tabs;
