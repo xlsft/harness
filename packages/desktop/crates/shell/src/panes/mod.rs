@@ -22,6 +22,7 @@ mod terminal;
 mod tools;
 
 use super::Shell;
+pub(super) use artifacts::artifact_appearance;
 use gpui::{AnyView, App, WeakEntity, Window};
 use harness_actions::{Command, Service};
 use harness_locales::tt;
