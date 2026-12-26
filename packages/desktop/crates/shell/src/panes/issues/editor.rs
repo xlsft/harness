@@ -223,7 +223,10 @@ impl Issues {
                 };
                 if matches!(edit, Edit::Settings) {
                     let scope = board.scope();
-                    let form = board::Settings::new(board, &data.cards, window, cx);
+                    let key = self
+                        .current_project()
+                        .map_or("", |project| project.external_key.as_str());
+                    let form = board::Settings::new(board, &data.cards, key, window, cx);
                     self.load_connections(scope, cx);
                     Editor::Settings(Box::new(form))
                 } else {

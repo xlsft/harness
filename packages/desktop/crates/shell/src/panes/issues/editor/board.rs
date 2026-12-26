@@ -15,6 +15,7 @@ pub(in crate::panes::issues) struct Settings {
     request: UpdateBoardRequest,
     pub(super) name: Field,
     stages: Vec<Stage>,
+    project: Field,
     occupied: HashSet<String>,
 }
 
@@ -29,6 +30,7 @@ impl Settings {
     pub(super) fn new(
         board: &Board,
         cards: &[Card],
+        key: &str,
         window: &mut Window,
         cx: &mut Context<Issues>,
     ) -> Self {
@@ -37,14 +39,16 @@ impl Settings {
             name: board.name.clone(),
             stages: board.stages.clone(),
         };
+        let project = Field::new(tt("issues.binding.project"), key, false, window, cx);
         let stages = request
             .stages
             .iter()
-            .map(|stage| Stage::new(stage, window, cx))
+            .map(|stage| Stage::new(stage, &project, window, cx))
             .collect();
         Self {
             name: Field::new(tt("common.field.name"), &board.name, false, window, cx),
             stages,
+            project,
             request,
             occupied: cards
                 .iter()
@@ -74,6 +78,9 @@ impl Settings {
             .flex_none()
             .gap(px(10.))
             .child(self.name.render())
+            .when(self.stages.iter().any(Stage::has_output), |body| {
+                body.child(self.project.render())
+            })
             .children(self.stages.iter().enumerate().map(|(i, name)| {
                 let removable = removable(&self.request.stages, i, &self.occupied);
                 column()
@@ -136,6 +143,7 @@ impl Settings {
                                     form.request.stages.push(BoardStage::default());
                                     form.stages.push(Stage::new(
                                         &BoardStage::default(),
+                                        &form.project,
                                         window,
                                         cx,
                                     ));
