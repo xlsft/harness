@@ -38,6 +38,8 @@ pub struct MenuItem {
     confirmation: Option<SharedString>,
     selected: bool,
     danger: bool,
+    label_color: Option<gpui::Rgba>,
+    separated: bool,
     disabled: bool,
     handler: Option<Handler>,
 }
@@ -55,6 +57,8 @@ pub fn menu_item(label: impl Into<SharedString>) -> MenuItem {
         confirmation: None,
         selected: false,
         danger: false,
+        label_color: None,
+        separated: false,
         disabled: false,
         handler: None,
     }
@@ -100,6 +104,23 @@ impl MenuItem {
     /// Show a trailing check mark for the current value.
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
+        self
+    }
+
+    /// Whether this option is the current choice.
+    pub fn is_selected(&self) -> bool {
+        self.selected
+    }
+
+    /// Tint this label without changing its description.
+    pub fn label_color(mut self, color: gpui::Rgba) -> Self {
+        self.label_color = Some(color);
+        self
+    }
+
+    /// Begin a new command group with a separator.
+    pub fn separated(mut self) -> Self {
+        self.separated = true;
         self
     }
 
@@ -222,14 +243,16 @@ impl Menu {
 
     /// Append a single command.
     pub fn item(mut self, item: MenuItem) -> Self {
+        if item.separated && self.items.last().is_some_and(Option::is_some) {
+            self = self.separator();
+        }
         self.items.push(Some(item));
         self
     }
 
     /// Append a collection of commands in display order.
-    pub fn items(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
-        self.items.extend(items.into_iter().map(Some));
-        self
+    pub fn items(self, items: impl IntoIterator<Item = MenuItem>) -> Self {
+        items.into_iter().fold(self, Self::item)
     }
 
     /// Begin a new group of commands.
@@ -346,7 +369,7 @@ fn render_entry(
     } else if item.danger {
         theme.bad
     } else {
-        theme.text
+        item.label_color.unwrap_or(theme.text)
     };
     let mut entry = list_row(("menu-item", i), theme)
         .group("menu-item")

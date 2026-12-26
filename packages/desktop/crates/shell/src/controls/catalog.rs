@@ -1,7 +1,7 @@
 //! Model catalog controls shared by main and side chat composers.
 use gpui::{Context, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Menu, MenuAnchor, MenuItem, Theme, icon, menu, menu_item, row, tooltip};
+use harness_ui::{Menu, MenuAnchor, MenuItem, Theme, menu, menu_item, row, tooltip};
 use harness_wire::harness::{agent::v1::ModelInfo, llm::v1::Effort};
 
 use super::fallback;
@@ -152,6 +152,7 @@ pub(crate) fn picker(
 ) -> Menu {
     let disabled = disabled || choices.is_empty();
     let effort = id.ends_with("-effort");
+    let maximum = effort && choices.len() > 1 && choices.last().is_some_and(MenuItem::is_selected);
     let trigger = row()
         .gap(px(5.))
         .id(id)
@@ -159,13 +160,17 @@ pub(crate) fn picker(
         .px(px(8.))
         .h(px(24.))
         .line_height(px(24.))
+        .text_size(px(11.5))
         .truncate()
         .max_w(px(if id.ends_with("-model") { 210. } else { 110. }))
-        .text_color(if disabled { theme.dimmed } else { theme.strong })
-        .when(!disabled, |view| view.hover(|view| view.bg(theme.hover)))
-        .when(id.ends_with("-mode"), |view| {
-            view.child(icon("shield", 13., theme.muted))
+        .text_color(if disabled {
+            theme.dimmed
+        } else if maximum {
+            theme.accent
+        } else {
+            theme.strong
         })
+        .when(!disabled, |view| view.hover(|view| view.bg(theme.hover)))
         .tooltip(tooltip(title))
         .child(div().truncate().child(fallback(label, title).to_owned()));
     let menu = menu(

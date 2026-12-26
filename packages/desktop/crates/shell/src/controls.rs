@@ -240,6 +240,7 @@ fn effort_choices(
 fn mode_choices(
     target: Target<'_>,
     profile: Option<&InitializeResponse>,
+    theme: Theme,
     cx: &Context<Shell>,
 ) -> Vec<MenuItem> {
     if let Some((modes, current)) = target.acp_modes() {
@@ -275,7 +276,7 @@ fn mode_choices(
         .into_iter()
         .flat_map(|p| available_modes(p, target))
         .map(|(mode, detail)| {
-            choice(
+            let item = choice(
                 target,
                 cx,
                 permission_mode_label(mode),
@@ -294,7 +295,12 @@ fn mode_choices(
                         this.drafts.options.permission_mode = mode as i32;
                     }
                 },
-            )
+            );
+            match mode {
+                PermissionMode::BypassPermissions => item.separated().danger(),
+                PermissionMode::Plan => item.label_color(theme.cyan),
+                _ => item,
+            }
         })
         .collect()
 }
@@ -331,7 +337,7 @@ impl Shell {
         let acp = target.acp_modes().is_some();
         let (model, effort, mode) = labels(profile, target);
         let efforts = effort_choices(target, profile, cx);
-        let modes = mode_choices(target, profile, cx);
+        let modes = mode_choices(target, profile, theme, cx);
         row().min_w_0().child(
             row()
                 .id(SharedString::from(format!(

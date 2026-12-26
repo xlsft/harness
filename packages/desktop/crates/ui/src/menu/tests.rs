@@ -127,3 +127,12 @@ fn requested_menu_focuses_search_and_activates_through_the_same_handler(
     cx.simulate_keystrokes("enter");
     assert_eq!(events.get(), 3);
 }
+
+#[test]
+fn separated_choices_omit_leading_dividers_and_keep_keyboard_navigation() {
+    let choice = || menu_item("Choice").separated().on_click(|_, _, _| {});
+    let picker = menu("choices", div(), Theme::dark()).items([choice(), choice()]);
+    assert_eq!(picker.items.len(), 3);
+    assert!(picker.items[1].is_none());
+    assert_eq!(navigate(&picker.items, Some(0), "down"), Some(2));
+}
