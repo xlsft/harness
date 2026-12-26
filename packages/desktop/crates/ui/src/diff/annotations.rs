@@ -48,6 +48,7 @@ type Handler = Rc<dyn Fn(DiffAnchor, &mut Window, &mut App)>;
 #[derive(Clone)]
 pub(super) struct Actions {
     comment: Handler,
+    read_only: bool,
     open: Option<Handler>,
 }
 
@@ -65,6 +66,9 @@ impl Actions {
     }
 
     pub(super) fn decorate(&self, cell: Div, index: usize, line: &Line, theme: Theme) -> Div {
+        if self.read_only {
+            return cell;
+        }
         let anchor = line.anchor();
         let comment = self.comment.clone();
         cell.relative().group("diff-line").child(
@@ -107,11 +111,18 @@ impl DiffAnnotations {
         Self {
             actions: Actions {
                 comment: Rc::new(comment),
+                read_only: false,
                 open: None,
             },
             comments: Vec::new(),
             draft: None,
         }
+    }
+
+    /// Suppress new review drafts in read-only sessions without losing file navigation.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.actions.read_only = disabled;
+        self
     }
 
     /// Enable opening the file from a line number when the owner supports navigation.
@@ -256,6 +267,7 @@ mod tests {
     ) {
         struct Review {
             diff: Diff,
+            read_only: bool,
             clicks: Rc<RefCell<Vec<(char, u32)>>>,
         }
 
@@ -268,6 +280,7 @@ mod tests {
                 let slots = DiffAnnotations::new(move |a, _, _| {
                     comments.borrow_mut().push((a.sign, a.line))
                 })
+                .disabled(self.read_only)
                 .on_open(move |a, _, _| opens.borrow_mut().push(('o', a.line)))
                 .with(
                     self.diff.lines[0].anchor(),
@@ -287,7 +300,8 @@ mod tests {
 
         let clicks = Rc::new(RefCell::new(Vec::new()));
         let state = clicks.clone();
-        let (_, cx) = cx.add_window_view(move |_, _| Review {
+        let (review, cx) = cx.add_window_view(move |_, _| Review {
+            read_only: false,
             diff: Diff::parse("@@ -4,2 +8,2 @@\n-old\n+new\n same\n").unwrap(),
             clicks: state,
         });
@@ -305,5 +319,20 @@ mod tests {
             cx.run_until_parked();
         }
         assert_eq!(*clicks.borrow(), [('-', 4), ('+', 8), ('o', 9)]);
+        let comment = cx.debug_bounds("patch-comment-1").unwrap().center();
+        review.update(cx, |view, cx| {
+            view.read_only = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.simulate_mouse_move(comment, None, Default::default());
+        cx.simulate_click(comment, Default::default());
+        cx.run_until_parked();
+        assert_eq!(*clicks.borrow(), [('-', 4), ('+', 8), ('o', 9)]);
+        assert!(cx.debug_bounds("thread").is_some());
+        let number = cx.debug_bounds("patch-open-0").unwrap().center();
+        cx.simulate_click(number, Default::default());
+        cx.run_until_parked();
+        assert_eq!(clicks.borrow().last(), Some(&('o', 4)));
     }
 }
