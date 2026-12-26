@@ -48,18 +48,25 @@ impl Activity {
 impl Session {
     /// Count queued or running agents and active tasks linked to an in-progress item.
     pub fn todo_running(&self, todo: &Todo) -> usize {
+        let (agents, tasks) = self.todo_work(todo);
+        agents + tasks
+    }
+
+    /// Return active subagent and background task counts, in that order, for pane navigation.
+    pub fn todo_work(&self, todo: &Todo) -> (usize, usize) {
         if self.ended || todo.status() != Status::InProgress {
-            return 0;
+            return (0, 0);
         }
-        todo.agent_ids
-            .iter()
-            .filter(|id| self.activity.agents.contains(*id))
-            .count()
-            + todo
-                .task_ids
+        (
+            todo.agent_ids
+                .iter()
+                .filter(|id| self.activity.agents.contains(*id))
+                .count(),
+            todo.task_ids
                 .iter()
                 .filter(|id| self.activity.tasks.contains(*id))
-                .count()
+                .count(),
+        )
     }
 }
 
@@ -114,6 +121,7 @@ mod tests {
             }),
         ));
         assert_eq!(session.todo_running(&todo), 2);
+        assert_eq!(session.todo_work(&todo), (1, 1));
         session.record(event(
             3,
             Event::TaskFinished(TaskFinished {
@@ -121,8 +129,8 @@ mod tests {
                 ..Default::default()
             }),
         ));
-        assert_eq!(session.todo_running(&todo), 1);
+        assert_eq!(session.todo_work(&todo), (1, 0));
         todo.status = Status::Completed.into();
-        assert_eq!(session.todo_running(&todo), 0);
+        assert_eq!(session.todo_work(&todo), (0, 0));
     }
 }
