@@ -1,0 +1,469 @@
+use std::{cell::Cell, rc::Rc};
+
+use gpui::{
+    AnyElement, App, Bounds, ClickEvent, Corner, ElementId, Entity, FocusHandle, KeyDownEvent,
+    Pixels, RenderOnce, ScrollHandle, SharedString, Window, anchored, canvas, deferred, div, point,
+    prelude::*, px,
+};
+
+use crate::{Theme, column, group_action, icon, list_row, row, tooltip};
+
+type Handler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+/// Preferred opening direction and horizontal alignment relative to the trigger.
+#[derive(Clone, Copy)]
+pub enum MenuAnchor {
+    /// Above the trigger, with left edges aligned.
+    TopLeft,
+    /// Above the trigger, with right edges aligned.
+    TopRight,
+    /// Below the trigger, with left edges aligned.
+    BottomLeft,
+    /// Below the trigger, with right edges aligned.
+    BottomRight,
+}
+
+/// One localized command or informational label within a menu.
+pub struct MenuItem {
+    label: SharedString,
+    description: Option<SharedString>,
+    glyph: Option<&'static str>,
+    selector: Option<&'static str>,
+    confirmation: Option<SharedString>,
+    selected: bool,
+    danger: bool,
+    disabled: bool,
+    handler: Option<Handler>,
+}
+
+/// Create an informational row. Attaching an action makes the row selectable.
+pub fn menu_item(label: impl Into<SharedString>) -> MenuItem {
+    MenuItem {
+        label: label.into(),
+        description: None,
+        glyph: None,
+        selector: None,
+        confirmation: None,
+        selected: false,
+        danger: false,
+        disabled: false,
+        handler: None,
+    }
+}
+
+impl MenuItem {
+    /// Add the name of a Harness icon to the leading slot.
+    pub fn icon(mut self, name: &'static str) -> Self {
+        self.glyph = Some(name);
+        self
+    }
+
+    /// Display supporting text under the command.
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// Supply a stable selector for GPUI layout and keyboard tests.
+    pub fn debug_id(mut self, id: &'static str) -> Self {
+        self.selector = Some(id);
+        self
+    }
+
+    /// Show a trailing check mark for the current value.
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    /// Mark a destructive command.
+    pub fn danger(mut self) -> Self {
+        self.danger = true;
+        self
+    }
+
+    /// Request a second activation with an explicit confirmation label.
+    pub fn confirm(mut self, label: impl Into<SharedString>) -> Self {
+        self.confirmation = Some(label.into());
+        self
+    }
+
+    /// Skip unavailable commands during pointer and keyboard navigation.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Execute a command after dismissing its menu.
+    pub fn on_click(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.handler = Some(Box::new(handler));
+        self
+    }
+
+    fn enabled(&self) -> bool {
+        !self.disabled && self.handler.is_some()
+    }
+}
+
+type Items = Vec<Option<MenuItem>>;
+
+/// A window-local popup that follows its trigger, dismisses on blur and supports keyboard selection.
+#[derive(IntoElement)]
+pub struct Menu {
+    id: ElementId,
+    trigger: AnyElement,
+    theme: Theme,
+    anchor: MenuAnchor,
+    items: Items,
+    disabled: bool,
+    width: f32,
+}
+
+/// Attach a dropdown to a passive trigger. The menu owns click handling and focus.
+pub fn menu(id: impl Into<ElementId>, trigger: impl IntoElement, theme: Theme) -> Menu {
+    Menu {
+        id: id.into(),
+        trigger: trigger.into_any_element(),
+        theme,
+        anchor: MenuAnchor::BottomRight,
+        items: Vec::new(),
+        disabled: false,
+        width: 224.,
+    }
+}
+
+impl Menu {
+    /// Set the preferred side and alignment. The panel flips when space is limited.
+    pub fn anchor(mut self, anchor: MenuAnchor) -> Self {
+        self.anchor = anchor;
+        self
+    }
+
+    /// Set panel width in logical pixels, constrained by the window.
+    pub fn width(mut self, width: f32) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Disable the entire menu and exclude it from keyboard traversal.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Append a single command.
+    pub fn item(mut self, item: MenuItem) -> Self {
+        self.items.push(Some(item));
+        self
+    }
+
+    /// Append a collection of commands in display order.
+    pub fn items(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
+        self.items.extend(items.into_iter().map(Some));
+        self
+    }
+
+    /// Begin a new group of commands.
+    pub fn separator(mut self) -> Self {
+        self.items.push(None);
+        self
+    }
+}
+
+struct State {
+    focus: FocusHandle,
+    bounds: Rc<Cell<Bounds<Pixels>>>,
+    scroll: ScrollHandle,
+    open: bool,
+    active: Option<usize>,
+    confirming: Option<(usize, SharedString)>,
+}
+
+impl State {
+    fn confirmed(&self, index: usize, item: &MenuItem) -> bool {
+        self.confirming
+            .as_ref()
+            .is_some_and(|(i, label)| *i == index && *label == item.label)
+    }
+
+    fn close(&mut self, cx: &mut gpui::Context<Self>) {
+        if self.open {
+            self.open = false;
+            self.confirming = None;
+            self.active = None;
+            cx.notify();
+        }
+    }
+
+    fn highlight(&mut self, index: Option<usize>, cx: &mut gpui::Context<Self>) {
+        self.open = true;
+        self.active = index;
+        self.confirming = None;
+        if let Some(i) = index {
+            self.scroll.scroll_to_item(i);
+        }
+        cx.notify();
+    }
+}
+
+fn navigate(items: &Items, current: Option<usize>, key: &str) -> Option<usize> {
+    let mut enabled = items
+        .iter()
+        .enumerate()
+        .filter_map(|(i, item)| item.as_ref().filter(|item| item.enabled()).map(|_| i));
+    match key {
+        "home" => enabled.next(),
+        "end" => enabled.next_back(),
+        "down" => enabled
+            .clone()
+            .find(|&i| current.is_none_or(|c| i > c))
+            .or_else(|| enabled.next()),
+        "up" => enabled
+            .clone()
+            .rfind(|&i| current.is_none_or(|c| i < c))
+            .or_else(|| enabled.next_back()),
+        _ => None,
+    }
+}
+
+fn activate(
+    state: &Entity<State>,
+    item: &MenuItem,
+    index: usize,
+    event: &ClickEvent,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    cx.stop_propagation();
+    let Some(handler) = item.handler.as_ref().filter(|_| !item.disabled) else {
+        return;
+    };
+    if item.confirmation.is_some() && !state.read(cx).confirmed(index, item) {
+        state.update(cx, |menu, cx| {
+            menu.highlight(Some(index), cx);
+            menu.confirming = Some((index, item.label.clone()));
+        });
+        return;
+    }
+    state.update(cx, State::close);
+    handler(event, window, cx);
+}
+
+impl RenderOnce for Menu {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = self.theme;
+        let items = Rc::new(self.items);
+        let state = window.use_keyed_state(self.id.clone(), cx, |window, cx| {
+            let focus = cx.focus_handle().tab_stop(true);
+            cx.on_blur(&focus, window, |menu: &mut State, _, cx| menu.close(cx))
+                .detach();
+            State {
+                focus,
+                bounds: Rc::default(),
+                scroll: ScrollHandle::new(),
+                open: false,
+                active: None,
+                confirming: None,
+            }
+        });
+        let bounds = state.read(cx).bounds.clone();
+        let mut trigger = row()
+            .id(self.id)
+            .min_w_0()
+            .relative()
+            .child(self.trigger)
+            .child(
+                canvas(|_, _, _| (), move |rect, _, _, _| bounds.set(rect))
+                    .absolute()
+                    .inset_0(),
+            );
+        if self.disabled || items.is_empty() {
+            return trigger;
+        }
+        let current = state.read(cx);
+        let panel = current.open.then(|| {
+            let rect = current.bounds.get();
+            let above = matches!(self.anchor, MenuAnchor::TopLeft | MenuAnchor::TopRight);
+            let right = matches!(self.anchor, MenuAnchor::TopRight | MenuAnchor::BottomRight);
+            let top = rect.top() - px(4.);
+            let bottom = window.viewport_size().height - rect.bottom() - px(4.);
+            let height = items
+                .iter()
+                .fold(px(10.), |h, item| {
+                    h + match item {
+                        None => px(9.),
+                        Some(item) if item.description.is_some() => px(44.),
+                        _ => px(28.),
+                    }
+                })
+                .min(px(380.));
+            let above = if above {
+                top >= height || top >= bottom
+            } else {
+                bottom < height && top > bottom
+            };
+            let corner = match (above, right) {
+                (true, true) => Corner::BottomRight,
+                (true, false) => Corner::BottomLeft,
+                (false, true) => Corner::TopRight,
+                (false, false) => Corner::TopLeft,
+            };
+            let position = point(
+                if right { rect.right() } else { rect.left() },
+                if above { top } else { rect.bottom() + px(4.) },
+            );
+            let popup = column()
+                .id("menu-panel")
+                .debug_selector(|| "menu-panel".into())
+                .occlude()
+                .bg(theme.surface)
+                .border_1()
+                .border_color(theme.line_strong)
+                .rounded(px(8.))
+                .shadow_lg()
+                .p_1()
+                .w(px(self.width).min(window.viewport_size().width - px(16.)))
+                .max_h(height.min(top.max(bottom) - px(8.)))
+                .overflow_y_scroll()
+                .track_scroll(&current.scroll)
+                .on_mouse_down_out({
+                    let state = state.clone();
+                    move |event, _, cx| {
+                        if !state.read(cx).bounds.get().contains(&event.position) {
+                            state.update(cx, State::close);
+                        }
+                    }
+                })
+                .children(items.iter().enumerate().map(|(i, item)| {
+                    let Some(item) = item else {
+                        return div()
+                            .h(px(1.))
+                            .flex_none()
+                            .my(px(4.))
+                            .bg(theme.line)
+                            .into_any_element();
+                    };
+                    let label = item
+                        .confirmation
+                        .as_ref()
+                        .filter(|_| current.confirmed(i, item))
+                        .unwrap_or(&item.label);
+                    let tint = if item.disabled {
+                        theme.muted
+                    } else if item.danger {
+                        theme.bad
+                    } else {
+                        theme.text
+                    };
+                    let mut entry = list_row(("menu-item", i), theme)
+                        .debug_selector(|| {
+                            item.selector
+                                .map_or_else(|| format!("menu-item-{i}"), str::to_owned)
+                        })
+                        .when(current.active == Some(i), |row| row.bg(theme.raised))
+                        .text_color(tint)
+                        .tooltip(tooltip(item.description.as_ref().unwrap_or(label).clone()))
+                        .when_some(item.glyph, |row, glyph| row.child(icon(glyph, 14., tint)))
+                        .when(item.description.is_some(), |row| row.h(px(44.)))
+                        .child(
+                            column()
+                                .min_w_0()
+                                .flex_1()
+                                .child(div().truncate().child(label.clone()))
+                                .when_some(item.description.clone(), |col, description| {
+                                    col.child(
+                                        div()
+                                            .truncate()
+                                            .text_size(px(11.))
+                                            .text_color(theme.muted)
+                                            .child(description),
+                                    )
+                                }),
+                        )
+                        .when(item.selected, |row| {
+                            row.child(icon("check", 14., theme.accent))
+                        });
+                    if item.enabled() {
+                        let state = state.clone();
+                        let items = items.clone();
+                        entry = group_action(entry, theme).on_click(move |event, window, cx| {
+                            if let Some(item) = &items[i] {
+                                activate(&state, item, i, event, window, cx);
+                            }
+                        });
+                    }
+                    entry.into_any_element()
+                }));
+            deferred(anchored().position(position).anchor(corner).child(popup)).with_priority(1)
+        });
+        trigger = group_action(trigger, theme)
+            .track_focus(&current.focus)
+            .rounded(px(5.))
+            .focus(|style| style.bg(theme.raised))
+            .on_key_down({
+                let state = state.clone();
+                let items = items.clone();
+                move |event: &KeyDownEvent, _, cx| {
+                    let key = event.keystroke.key.as_str();
+                    let current = state.read(cx);
+                    if key == "escape" && current.open {
+                        state.update(cx, State::close);
+                    } else if let Some(index) = navigate(&items, current.active, key) {
+                        state.update(cx, |menu, cx| menu.highlight(Some(index), cx));
+                    } else {
+                        return;
+                    }
+                    cx.stop_propagation();
+                }
+            })
+            .on_click(move |event, window, cx| {
+                cx.stop_propagation();
+                let current = state.read(cx);
+                if current.open {
+                    if matches!(event, ClickEvent::Keyboard(_))
+                        && let Some(index) = current.active
+                        && let Some(Some(item)) = items.get(index)
+                    {
+                        activate(&state, item, index, event, window, cx);
+                    } else {
+                        state.update(cx, State::close);
+                    }
+                } else {
+                    current.focus.focus(window);
+                    let first = items
+                        .iter()
+                        .position(|item| item.as_ref().is_some_and(|i| i.selected && i.enabled()))
+                        .or_else(|| navigate(&items, None, "home"));
+                    state.update(cx, |menu, cx| menu.highlight(first, cx));
+                }
+            });
+        trigger.children(panel)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keyboard_navigation_wraps_and_skips_inactive_items() {
+        let action = || menu_item("Command").on_click(|_, _, _| {});
+        let items = vec![
+            Some(menu_item("Account")),
+            Some(action()),
+            None,
+            Some(action().disabled(true)),
+            Some(action()),
+        ];
+        assert_eq!(navigate(&items, None, "home"), Some(1));
+        assert_eq!(navigate(&items, None, "end"), Some(4));
+        assert_eq!(navigate(&items, Some(4), "down"), Some(1));
+        assert_eq!(navigate(&items, Some(1), "up"), Some(4));
+        assert_eq!(navigate(&items, Some(1), "down"), Some(4));
+        assert_eq!(navigate(&items, Some(4), "up"), Some(1));
+        assert_eq!(navigate(&items, None, "tab"), None);
+    }
+}
