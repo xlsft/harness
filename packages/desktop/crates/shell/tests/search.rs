@@ -44,6 +44,8 @@ fn select_a_recent_session_from_the_keyboard(cx: &mut TestAppContext) {
 fn search_toggles_and_escape_restores_the_composer(cx: &mut TestAppContext) {
     let (app, cx) = Replay::start(cx);
     cx.simulate_keystrokes("h");
+    toggle(cx);
+    toggle(cx);
     cx.simulate_keystrokes("e");
     toggle(cx);
     cx.simulate_keystrokes("right x escape");

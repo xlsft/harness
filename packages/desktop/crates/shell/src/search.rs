@@ -105,6 +105,7 @@ enum Target {
 
 pub(super) struct Search {
     shell: WeakEntity<Shell>,
+    previous: Option<gpui::WeakFocusHandle>,
     service: Service,
     sessions: Catalog,
     local: Option<String>,
@@ -128,7 +129,8 @@ impl Shell {
         {
             return;
         }
-        if self.search.take().is_some() {
+        if let Some(search) = self.search.take() {
+            search.read(cx).restore_focus(window);
             cx.notify();
             return;
         }
@@ -156,6 +158,7 @@ impl Shell {
             });
             let mut search = Search {
                 shell: shell.downgrade(),
+                previous: window.focused(cx).map(|focus| focus.downgrade()),
                 service: self.service(),
                 sessions: self.sessions.clone(),
                 local: self.search_session(),
@@ -183,6 +186,12 @@ impl Shell {
 }
 
 impl Search {
+    fn restore_focus(&self, window: &mut Window) {
+        if let Some(previous) = self.previous.as_ref().and_then(|focus| focus.upgrade()) {
+            previous.focus(window);
+        }
+    }
+
     fn query<'a>(&self, cx: &'a App) -> (Scope, &'a str) {
         let (scope, query) = Scope::parse(self.input.read(cx).value());
         (scope.unwrap_or(self.tab), query)
@@ -266,7 +275,7 @@ impl Search {
             return;
         }
         let id = cx.entity_id();
-        let _ = self.shell.update(cx, |shell, cx| {
+        let _ = self.shell.clone().update(cx, |shell, cx| {
             if shell
                 .search
                 .as_ref()
@@ -278,6 +287,7 @@ impl Search {
                 self.busy = true;
                 return;
             }
+            self.restore_focus(window);
             shell.search = None;
             match target {
                 Some(Target::Session(id) | Target::Transcript(id)) => {
