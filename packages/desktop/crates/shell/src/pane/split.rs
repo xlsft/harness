@@ -1,18 +1,69 @@
 //! A drag moves the owning view in the tree without recreating its entity.
 use super::{
-    Pane, Shell,
+    Pane, PaneContext, Shell,
     tree::{Region, Tree},
 };
 use gpui::{
-    AnyElement, Bounds, Context, CursorStyle, DragMoveEvent, Empty, Pixels, canvas, div,
-    prelude::*, px, relative,
+    AnyElement, App, Bounds, Context, CursorStyle, Div, DragMoveEvent, Empty, Pixels, Stateful,
+    WeakEntity, canvas, div, prelude::*, px, relative,
 };
 use harness_locales::tt;
-use harness_ui::{Theme, column, icon_button, pane};
+use harness_ui::{Theme, column, icon_button, pane, row};
 use std::{cell::Cell, rc::Rc};
 
 struct Move(Pane);
 struct Resize(usize);
+
+impl PaneContext {
+    pub(crate) fn workspace_header(&self, id: Pane, header: Div, cx: &App) -> Stateful<Div> {
+        let expanded = self
+            .shell
+            .upgrade()
+            .is_some_and(|shell| shell.read(cx).panes.layout.expanded.contains(&id));
+        workspace_header(self.shell.clone(), id, header, expanded)
+    }
+}
+
+fn workspace_header(
+    shell: WeakEntity<Shell>,
+    id: Pane,
+    header: Div,
+    expanded: bool,
+) -> Stateful<Div> {
+    let controls = row()
+        .flex_none()
+        .gap(px(2.))
+        .pl(px(2.))
+        .when(!expanded, |controls| {
+            let shell = shell.clone();
+            controls.child(
+                icon_button("expand-pane", "full", tt("workspace.pane.expand"))
+                    .hit_size(30.)
+                    .on_click(move |_, window, cx| {
+                        let _ = shell.update(cx, |this, cx| {
+                            if this.pane_available(id) {
+                                this.panes.layout.expanded.insert(id);
+                                this.open_pane(id, window, cx);
+                            }
+                        });
+                    }),
+            )
+        })
+        .child(
+            icon_button("close-pane", "x", tt("workspace.pane.close"))
+                .hit_size(30.)
+                .on_click(move |_, window, cx| {
+                    let _ = shell.update(cx, |this, cx| this.close_pane(id, window, cx));
+                }),
+        );
+    header
+        .id("pane-title")
+        .debug_selector(move || format!("pane-title-{}", id.id()))
+        .when(!expanded, |header| {
+            header.on_drag(Move(id), |_, _, _, cx| cx.new(|_| Empty))
+        })
+        .child(controls)
+}
 
 impl Shell {
     pub(super) fn pane_tab(&self, pane: Pane, cx: &Context<Self>) -> impl IntoElement {
