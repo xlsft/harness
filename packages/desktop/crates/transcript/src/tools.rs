@@ -1,6 +1,8 @@
 use gpui::{Context, Div, Rgba, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Diff, Theme, column, icon, icon_button, mono, panel, row};
+use harness_ui::{
+    Diff, Theme, column, copy_button, icon, icon_button, mono, panel, row, spinner, tooltip,
+};
 use harness_wire::harness::agent::v1::SubagentState;
 use harness_workspace::{Command, Icon, ToolCall};
 
@@ -80,32 +82,8 @@ impl Transcript {
                 .child(patch.inline(("diff", index), card.title, theme));
         }
         let (label, color) = status(call, theme);
-        let glyph = card.icon.name();
-        let mut header = row()
-            .min_w_0()
-            .gap(px(9.))
-            .px(px(12.))
-            .py(px(6.))
-            .text_size(px(12.5))
-            .line_height(px(18.))
-            .text_color(theme.muted)
-            .child(icon(glyph, 14., theme.muted))
-            .child(
-                column()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(px(2.))
-                    .child(card.title.clone())
-                    .when_some(card.warning, |title, text| {
-                        title.child(warning(text, theme))
-                    }),
-            )
-            .child(match &diff {
-                Some(patch) => patch.stats(theme),
-                None => div().text_size(px(11.)).text_color(color).child(label),
-            });
         let Some(session) = self.session.as_ref() else {
-            return panel(theme).child(header);
+            return div();
         };
         let target = Target {
             session: Arc::downgrade(session),
@@ -114,33 +92,86 @@ impl Transcript {
             id: id.to_owned(),
         };
         let open = self.expanded.contains(id);
-        if card.body.is_some() || has_images {
-            let target = target.clone();
-            let label = if open {
-                tt("Hide output")
+        let running = call.started.is_some() && call.finished.is_none();
+        let expandable = card.body.is_some() || has_images;
+        let title = row()
+            .id(("disclosure", index))
+            .flex_1()
+            .min_w_0()
+            .gap(px(9.))
+            .pl(px(12.))
+            .py(px(7.))
+            .when(expandable, |view| {
+                let target = target.clone();
+                view.cursor_pointer()
+                    .tooltip(tooltip(if open {
+                        tt("Hide output")
+                    } else {
+                        tt("Show output")
+                    }))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if !target.active(this) {
+                            return;
+                        }
+                        if !this.expanded.remove(&target.id) {
+                            this.expanded.insert(target.id.clone());
+                        }
+                        this.list.splice(index..index + 1, 1);
+                        cx.notify();
+                    }))
+            })
+            .child(if running {
+                spinner(("active", index), 14., theme.accent).into_any_element()
             } else {
-                tt("Show output")
-            };
-            header = header.child(
-                icon_button(
-                    ("disclosure", index),
-                    if open { "down" } else { "right" },
-                    label,
-                    theme,
-                )
-                .size(13.)
-                .hit_size(24.)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if !target.active(this) {
-                        return;
-                    }
-                    if !this.expanded.remove(&target.id) {
-                        this.expanded.insert(target.id.clone());
-                    }
-                    this.list.splice(index..index + 1, 1);
-                    cx.notify();
-                })),
-            );
+                icon(card.icon.name(), 14., theme.muted).into_any_element()
+            })
+            .child(
+                column()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(2.))
+                    .child(
+                        div()
+                            .truncate()
+                            .text_color(theme.strong)
+                            .child(card.title.clone()),
+                    )
+                    .when_some(card.warning, |title, text| {
+                        title.child(warning(text, theme))
+                    }),
+            )
+            .child(match &diff {
+                Some(patch) => patch.stats(theme),
+                None => div()
+                    .flex_none()
+                    .text_size(px(10.5))
+                    .text_color(color)
+                    .child(label),
+            })
+            .when(expandable, |view| {
+                view.child(icon(if open { "down" } else { "right" }, 13., theme.muted))
+            });
+        let mut header = row()
+            .min_w_0()
+            .gap(px(9.))
+            .pr(px(12.))
+            .text_size(px(12.5))
+            .line_height(px(18.))
+            .text_color(theme.muted)
+            .when(expandable, |view| view.hover(|view| view.bg(theme.hover)))
+            .child(title);
+        if open
+            && diff.is_none()
+            && let Some(output) = &card.body
+        {
+            let text = output.clone();
+            header = header.child(copy_button(
+                ("copy-output", index),
+                "clipboard",
+                tt("Copy text"),
+                theme,
+                move || text.clone(),
+            ));
         }
         for command in card.actions {
             let (glyph, label) = match command {
@@ -172,6 +203,12 @@ impl Transcript {
         } else if open && let Some(body) = card.body {
             view = view.child(
                 div()
+                    .id(("tool-output", index))
+                    .max_h(px(360.))
+                    .overflow_scroll()
+                    .whitespace_nowrap()
+                    .border_t_1()
+                    .border_color(theme.line)
                     .bg(theme.ground)
                     .font_family(mono(cx))
                     .text_size(px(12.))
