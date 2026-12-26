@@ -197,6 +197,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-read"
+version = "0.1.0"
+dependencies = [
+ "harness-wire",
+ "harness-workspace",
+ "serde_json",
+]
+
+[[package]]
 name = "harness-session"
 version = "0.1.0"
 dependencies = [
