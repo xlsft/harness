@@ -55,7 +55,7 @@ class ArchitectureTests(unittest.TestCase):
         )
         for path, dependencies in crates.items():
             directory = self.root / path
-            (directory / "src").mkdir(parents=True)
+            (directory / "src").mkdir(parents=True, exist_ok=True)
             (directory / "src/lib.rs").write_text((sources or {}).get(path, ""))
             (directory / "Cargo.toml").write_text(
                 f'[package]\nname = "harness-{directory.name}"\nversion = "0.1.0"\n'
@@ -117,6 +117,30 @@ class ArchitectureTests(unittest.TestCase):
             "crates/actions/Cargo.toml cannot depend on harness-transport",
             "crates/shell/Cargo.toml cannot depend on harness-transport",
             "features/tasks/Cargo.toml cannot depend on harness-transport",
+        ])
+
+    def test_panes_can_use_shared_resources_and_markdown_but_not_each_other(self):
+        panes = self.root / "crates/shell/src/panes"
+        (panes / "tasks").mkdir(parents=True)
+        (panes / "mod.rs").write_text("use self::{tasks, files};")
+        (panes / "resource.rs").write_text("pub struct Resource;")
+        (panes / "files.rs").write_text("pub(super) fn open() {}")
+        (panes / "tasks.rs").write_text(
+            "use super::{PaneContext, resource::Resource, files::Viewer};\n"
+            "use crate::{panes::{tasks::Row, files as sibling}};\n"
+            "pub(super) fn open() {}\n"
+        )
+        (panes / "tasks/row.rs").write_text(
+            "use super::files::Local; // use crate::panes::files;\n"
+            "use super::super::files::Viewer;\n"
+        )
+        self.assertEqual(self.check({
+            "crates/markdown": "",
+            "crates/shell": '[dependencies]\nharness-markdown = { path = "../markdown" }',
+        }), [
+            "crates/shell/src/panes/tasks.rs:1 reach files through PaneContext",
+            "crates/shell/src/panes/tasks.rs:2 reach files through PaneContext",
+            "crates/shell/src/panes/tasks/row.rs:2 reach files through PaneContext",
         ])
 
     def test_shell_consumes_validated_links_without_owning_the_platform(self):

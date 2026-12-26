@@ -23,7 +23,7 @@ ALLOWED = {
     "runtime": {"actions", "auth", "platform", "transport", "session", "wire", "workspace", "locales"},
     "markdown": {"ui", "locales"},
     "transcript": {"workspace", "session", "wire", "ui", "locales", "markdown"},
-    "shell": {"workspace", "session", "wire", "transcript", "input", "ui", "locales", "actions", "links"},
+    "shell": {"workspace", "session", "wire", "transcript", "input", "ui", "locales", "actions", "links", "markdown"},
     "feature": {"workspace", "session", "wire", "ui", "input", "locales", "actions"},
     "smoke": {"platform", "auth", "session", "transport", "wire"},
     "app": {
@@ -49,9 +49,51 @@ CONTROL = re.compile(
 POINTER_ACTION = re.compile(r"\.cursor_pointer\s*\(\s*\)\s*\.(?:hover|active|tab_index|on_click)\s*\(")
 
 
-def check_controls(root, roles):
-    """Keep control implementations unique while allowing ordinary GPUI event consumers."""
+def rust_imports(tree):
+    """Expand nested Rust use groups without treating aliases as module names."""
+    parts = []
+    groups = [0]
+    for token in re.findall(r"\w+|[{},;]", re.sub(r"\bas\s+\w+", "", tree)):
+        if token == "{":
+            groups.append(len(parts))
+        elif token in {",", "}", ";"}:
+            if len(parts) > groups[-1]:
+                yield tuple(parts)
+            del parts[groups[-1]:]
+            if token == "}":
+                groups.pop()
+        else:
+            parts.append(token)
+
+
+def check_panes(root, sources):
+    """Allow local helpers and shared pane contracts, but keep peers behind PaneContext."""
+    panes = root / "crates/shell/src/panes"
+    names = {
+        path.stem for path, source in sources.items()
+        if path.parent == panes and re.search(r"\bfn\s+open\s*\(", source)
+    }
+    for path, source in sources.items():
+        relative = path.relative_to(panes)
+        name = Path(relative.parts[0]).stem
+        if name not in names:
+            continue
+        depth = len(relative.parts) - int(path.name == "mod.rs")
+        for statement in re.finditer(r"\buse\s+([^;]+;)", source):
+            for imported in rust_imports(statement[1]):
+                for prefix in (("crate", "panes"), ("super",) * depth):
+                    if imported[:len(prefix)] != prefix or len(imported) <= len(prefix):
+                        continue
+                    target = imported[len(prefix)]
+                    if target in names and target != name:
+                        line = source.count("\n", 0, statement.start()) + 1
+                        yield f"{path.relative_to(root)}:{line} reach {target} through PaneContext"
+
+
+def check_sources(root, roles):
+    """Check shared control ownership and imports between panes in the shell crate."""
     definitions = {}
+    panes = {}
     for directory, role in sorted(roles.items()):
         if role not in GPUI_OWNERS:
             continue
@@ -59,6 +101,8 @@ def check_controls(root, roles):
             source = RUST_LITERAL.sub(
                 lambda match: "\n" * match[0].count("\n") + " ", path.read_text(encoding="utf-8")
             )
+            if role == "shell" and path.is_relative_to(directory / "src/panes"):
+                panes[path] = source
             for match in CONTROL.finditer(source):
                 name = match[match.lastindex]
                 required = "input" if name in {"TextInput", "EntityInputHandler"} else "ui"
@@ -75,6 +119,7 @@ def check_controls(root, roles):
                 for match in POINTER_ACTION.finditer(source):
                     line = source.count("\n", 0, match.start()) + 1
                     yield f"{path.relative_to(root)}:{line} use a shared button or list action from crates/ui"
+    yield from check_panes(root, panes)
 
 
 def owner(directory):
@@ -104,7 +149,7 @@ def check(root):
     """Return all invalid desktop dependency edges, including inactive Cargo features."""
     packages = workspace_packages(root)
     roles = {directory: owner(directory.relative_to(root)) for directory in packages}
-    problems = list(check_controls(root, roles))
+    problems = list(check_sources(root, roles))
     for directory, package in packages.items():
         manifest = directory.relative_to(root) / "Cargo.toml"
         role = roles[directory]
