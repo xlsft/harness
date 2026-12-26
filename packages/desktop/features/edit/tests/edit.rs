@@ -181,3 +181,69 @@ fn notebook_edits_show_the_requested_cell_when_no_result_is_available() {
         assert!(row.body.is_none());
     }
 }
+
+#[test]
+fn review_gets_the_complete_patch_even_when_the_inline_preview_is_clipped() {
+    let registry = Registry::new(&[TOOLS]).unwrap();
+    let started = start("Write", r#"{"file_path":"relative.txt"}"#);
+    let added = format!("+{}", "a".repeat(18000));
+    let mut finished = ToolCallFinished {
+        structured_result_json: serde_json::json!({
+            "originalFile":null,
+            "filePath":"/project/relative.txt",
+            "structuredPatch":[{"oldStart":0,"oldLines":0,"newStart":1,"newLines":1,"lines":[added]}]
+        }).to_string(),
+        ..Default::default()
+    };
+    let call = ToolCall {
+        started: Some(&started),
+        finished: Some(&finished),
+        ..Default::default()
+    };
+    let patch = registry.file_diff(call).unwrap();
+    assert_eq!(patch.path, "/project/relative.txt");
+    assert_eq!(
+        patch.status(),
+        harness_wire::harness::agent::v1::FileDiffStatus::Added
+    );
+    assert_eq!(patch.additions, 1);
+    assert_eq!(patch.deletions, 0);
+    assert_eq!(patch.hunks[0].lines, [added]);
+    assert!(
+        registry
+            .present(call, Context::default())
+            .body
+            .unwrap()
+            .ends_with('…')
+    );
+    finished.interrupted = true;
+    assert!(
+        registry
+            .file_diff(ToolCall {
+                started: Some(&started),
+                finished: Some(&finished),
+                ..Default::default()
+            })
+            .is_none()
+    );
+}
+
+#[test]
+fn review_uses_notebook_paths_and_excludes_context_from_change_counts() {
+    let registry = Registry::new(&[TOOLS]).unwrap();
+    let started = start("NotebookEdit", r#"{"notebook_path":"sample.ipynb"}"#);
+    let finished = ToolCallFinished {
+        structured_result_json: PATCH.into(),
+        ..Default::default()
+    };
+    let file = registry
+        .file_diff(ToolCall {
+            started: Some(&started),
+            finished: Some(&finished),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(file.path, "sample.ipynb");
+    assert_eq!((file.additions, file.deletions), (2, 1));
+    assert_eq!(file.hunks.len(), 2);
+}

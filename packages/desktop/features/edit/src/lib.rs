@@ -3,7 +3,10 @@
 use std::fmt::Write;
 
 use harness_locales::tt;
-use harness_workspace::{FileTarget, Icon, ToolCall, ToolPresentation, tool_input, tool_result};
+use harness_wire::harness::agent::v1::{FileDiff, FileDiffHunk, FileDiffSource, FileDiffStatus};
+use harness_workspace::{
+    FileTarget, Icon, ToolCall, ToolPresentation, tool_input, tool_name, tool_result,
+};
 use serde_json::Value;
 
 /// Register tools that return one file patch, plus notebook execution with plain output.
@@ -37,6 +40,7 @@ const fn edit(id: &'static str, name: &'static str) -> ToolPresentation {
         title: |call| file_title(call, tt("common.action.edit")),
         group: |_| Some("files.edit".into()),
         body: diff,
+        patch: Some(file_diff),
         ..ToolPresentation::exact(id, name)
     }
 }
@@ -79,44 +83,103 @@ fn notebook_edit(call: ToolCall<'_>) -> Option<String> {
     Some(label)
 }
 
-fn diff(call: ToolCall<'_>) -> Option<String> {
+fn path(call: ToolCall<'_>, result: &Value) -> Option<String> {
+    result["filePath"]
+        .as_str()
+        .and_then(|path| FileTarget::new(path, None))
+        .or_else(|| {
+            FileTarget::from_key(
+                call,
+                if tool_name(call) == "NotebookEdit" {
+                    "notebook_path"
+                } else {
+                    "file_path"
+                },
+            )
+        })
+        .map(|file| file.path)
+}
+
+fn file_diff(call: ToolCall<'_>) -> Option<FileDiff> {
     let result = tool_result(call)?;
-    let mut patch = String::new();
+    let path = path(call, &result)?;
+    let mut file = FileDiff {
+        display_path: path.clone(),
+        path,
+        status: FileDiffStatus::Modified.into(),
+        source: FileDiffSource::History.into(),
+        ..Default::default()
+    };
     for hunk in result["structuredPatch"].as_array()? {
-        let old_lines = hunk["oldLines"].as_u64()?;
-        let new_lines = hunk["newLines"].as_u64()?;
-        writeln!(
-            patch,
-            "@@ -{},{old_lines} +{},{new_lines} @@",
-            hunk["oldStart"].as_u64()?,
-            hunk["newStart"].as_u64()?,
-        )
-        .ok()?;
-        let lines = hunk["lines"].as_array()?;
-        if lines.is_empty() {
+        let number = |field: &str| i32::try_from(hunk[field].as_u64()?).ok();
+        let mut patch = FileDiffHunk {
+            old_start: number("oldStart")?,
+            old_lines: number("oldLines")?,
+            new_start: number("newStart")?,
+            new_lines: number("newLines")?,
+            header: hunk["header"].as_str().unwrap_or_default().into(),
+            lines: Vec::new(),
+        };
+        if patch.header.contains('\n') {
             return None;
         }
         let mut old = 0;
         let mut new = 0;
-        for line in lines {
+        for line in hunk["lines"].as_array()? {
             let line = line.as_str()?;
             if line.contains('\n') {
                 return None;
             }
             match line.as_bytes().first()? {
-                b'-' => old += 1,
-                b'+' => new += 1,
+                b'-' => {
+                    old += 1;
+                    file.deletions += 1;
+                }
+                b'+' => {
+                    new += 1;
+                    file.additions += 1;
+                }
                 b' ' => {
                     old += 1;
                     new += 1;
                 }
                 _ => return None,
             }
-            writeln!(patch, "{line}").ok()?;
+            patch.lines.push(line.to_owned());
         }
-        if old != old_lines || new != new_lines {
+        if patch.lines.is_empty() || old != patch.old_lines || new != patch.new_lines {
             return None;
         }
+        file.hunks.push(patch);
     }
-    (!patch.is_empty()).then_some(patch)
+    if matches!(result.get("originalFile"), Some(Value::Null))
+        || (tool_name(call) == "Write"
+            && !result["originalFile"].is_string()
+            && file.deletions == 0)
+    {
+        file.status = FileDiffStatus::Added.into();
+        file.source = FileDiffSource::NewFile.into();
+    }
+    (!file.hunks.is_empty()).then_some(file)
+}
+
+fn diff(call: ToolCall<'_>) -> Option<String> {
+    let mut patch = String::new();
+    for hunk in file_diff(call)?.hunks {
+        writeln!(
+            patch,
+            "@@ -{},{} +{},{} @@{}{}",
+            hunk.old_start,
+            hunk.old_lines,
+            hunk.new_start,
+            hunk.new_lines,
+            if hunk.header.is_empty() { "" } else { " " },
+            hunk.header
+        )
+        .ok()?;
+        for line in hunk.lines {
+            writeln!(patch, "{line}").ok()?;
+        }
+    }
+    Some(patch)
 }
