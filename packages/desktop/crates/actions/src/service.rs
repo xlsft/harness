@@ -18,6 +18,22 @@ impl Service {
         Self { commands }
     }
 
+    /// Fetch preferences, or apply a partial update and return the server's snapshot.
+    pub async fn preferences(
+        &self,
+        patch: Option<agent::v1::UpdateUserPreferencesRequest>,
+    ) -> Result<agent::v1::UserPreferences, String> {
+        match patch {
+            Some(request) => self.update_user_preferences(request).await?.preferences,
+            None => {
+                self.get_user_preferences(Default::default())
+                    .await?
+                    .preferences
+            }
+        }
+        .ok_or_else(|| tt("Could not load preferences.").into())
+    }
+
     async fn request<I, O>(
         &self,
         request: I,
