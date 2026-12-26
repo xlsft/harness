@@ -2,6 +2,7 @@
 mod cursor;
 mod focus;
 mod input;
+mod link;
 mod mouse;
 mod screen;
 mod selection;
@@ -317,7 +318,7 @@ impl Terminal {
                 let page = isize::try_from(screen.size().0.get().saturating_sub(1)).unwrap_or(1);
                 let delta = if key.key == "pageup" { page } else { -page };
                 screen.set_scrollback(screen.scrollback().saturating_add_signed(delta));
-                tab.selection = Default::default();
+                tab.clear_selection();
                 cx.notify();
             }
         } else if (clipboard && key.key == "c") || (key.modifiers.control && key.key == "insert") {
@@ -556,7 +557,7 @@ impl Render for Terminal {
                     )
                     .on_click(cx.listener(|pane, _, _, cx| {
                         if let Some(tab) = pane.tabs.get_mut(pane.selected) {
-                            tab.selection = Default::default();
+                            tab.clear_selection();
                             tab.parser.screen_mut().clear_scrollback();
                             tab.parser.process(b"\x1b[2J\x1b[H");
                             cx.notify();

@@ -83,3 +83,22 @@ fn mouse_tracking_follows_the_application_and_allows_local_selection(cx: &mut Te
     );
     assert!(input.is_empty());
 }
+
+#[gpui::test]
+fn visible_web_link_opens_only_on_an_explicit_click(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    app.open(cx);
+    app.finish(cx);
+    click(cx, "tool-Terminal");
+    let (output, _input) = terminal::attach(&app, cx);
+    output
+        .try_send(Frame::Binary(b"\x1b[Hhttps://example.org/".to_vec()))
+        .unwrap();
+    cx.run_until_parked();
+    let point = cx.debug_bounds("terminal-screen").unwrap().origin + gpui::point(px(10.), px(10.));
+    cx.simulate_mouse_move(point, None, Default::default());
+    assert!(cx.opened_url().is_none());
+    cx.simulate_click(point, Default::default());
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.org/"));
+}

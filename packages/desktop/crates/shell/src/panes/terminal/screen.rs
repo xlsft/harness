@@ -50,6 +50,7 @@ pub(super) fn line(
     screen: &Screen,
     row: u16,
     selection: &super::selection::Selection,
+    link: Option<&super::link::Link>,
     theme: Theme,
 ) -> StyledText {
     let mut text = String::new();
@@ -83,10 +84,11 @@ pub(super) fn line(
             background_color: (bg != theme.surface).then(|| bg.into()),
             font_weight: cell.bold().then_some(FontWeight::BOLD),
             font_style: cell.italic().then_some(FontStyle::Italic),
-            underline: cell.underline().then(|| UnderlineStyle {
-                thickness: px(1.),
-                ..Default::default()
-            }),
+            underline: (cell.underline() || link.is_some_and(|link| link.contains((row, col))))
+                .then(|| UnderlineStyle {
+                    thickness: px(1.),
+                    ..Default::default()
+                }),
             fade_out: cell.dim().then_some(0.45),
             ..Default::default()
         };

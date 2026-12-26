@@ -20,6 +20,8 @@ pub(super) fn size(rows: u32, cols: u32) -> (NonZeroU16, NonZeroU16) {
 }
 
 pub(super) struct Tab {
+    pub(super) hovered: Option<super::link::Link>,
+    pub(super) pressed: Option<super::link::Link>,
     pub(super) pointer: super::mouse::Pointer,
     pub(super) selection: super::selection::Selection,
     pub(super) origin: gpui::Point<gpui::Pixels>,
@@ -38,6 +40,8 @@ impl Tab {
         let (rows, cols) = size(info.rows, info.cols);
         Self {
             info,
+            hovered: None,
+            pressed: None,
             pointer: Default::default(),
             selection: Default::default(),
             origin: Default::default(),
@@ -130,7 +134,7 @@ impl Tab {
     fn reset(&mut self, input: Sender<Frame>) {
         let (rows, cols) = self.parser.screen().size();
         // Each attachment replays recent PTY data, so discard the old grid first.
-        self.selection = Default::default();
+        self.clear_selection();
         self.pointer = Default::default();
         self.parser = Parser::new_with_callbacks(rows, cols, TERMINAL_HISTORY, Default::default());
         self.input = Some(input);
@@ -144,11 +148,17 @@ impl Tab {
         }
     }
 
+    pub(super) fn clear_selection(&mut self) {
+        self.selection = Default::default();
+        self.hovered = None;
+        self.pressed = None;
+    }
+
     pub(super) fn fit(&mut self, rows: NonZeroU16, cols: NonZeroU16) {
         if self.fitted == Some((rows, cols)) {
             return;
         }
-        self.selection = Default::default();
+        self.clear_selection();
         self.parser.set_size(rows, cols);
         if let Some(sender) = &self.input {
             // The socket viewer owns its own size. The unary resize affects every viewer.
@@ -165,7 +175,7 @@ impl Tab {
         if self.failed || !self.info.running {
             return;
         }
-        self.selection = Default::default();
+        self.clear_selection();
         self.parser.screen_mut().set_scrollback(0);
         if let Some(sender) = &self.input {
             if sender.try_send(Frame::Binary(bytes)).is_ok() {
@@ -180,7 +190,11 @@ impl Tab {
 
     fn receive(&mut self, frame: Frame) -> bool {
         match frame {
-            Frame::Binary(data) => self.parser.process(&data),
+            Frame::Binary(data) => {
+                self.hovered = None;
+                self.pressed = None;
+                self.parser.process(&data);
+            }
             Frame::Text(message) => {
                 let Ok(control) = serde_json::from_str::<Value>(&message) else {
                     return true;
@@ -207,7 +221,7 @@ impl Tab {
                         };
                         if let (Some(rows), Some(cols)) = (axis("rows"), axis("cols")) {
                             let (rows, cols) = size(rows, cols);
-                            self.selection = Default::default();
+                            self.clear_selection();
                             self.parser.set_size(rows, cols);
                         }
                     }

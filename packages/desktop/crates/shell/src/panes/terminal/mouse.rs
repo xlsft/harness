@@ -30,6 +30,10 @@ pub(super) struct Pointer {
 }
 
 impl Pointer {
+    pub(super) fn holds(&self, button: MouseButton) -> bool {
+        self.pressed == Some(button)
+    }
+
     pub(super) fn scroll(&mut self, lines: f32) -> isize {
         self.remainder += lines;
         let steps = self.remainder.trunc();

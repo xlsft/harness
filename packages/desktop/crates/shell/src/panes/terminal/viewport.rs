@@ -1,5 +1,6 @@
 use super::{
     Terminal,
+    link::Link,
     mouse::{self, Action},
     screen::{self, FONT_SIZE, LINE_HEIGHT},
     stream::{self, Tab},
@@ -10,6 +11,21 @@ use gpui::{
 };
 use harness_ui::{Theme, mono};
 impl Tab {
+    fn link_at(&self, position: Point<Pixels>, width: Pixels) -> Option<Link> {
+        let grid = self.parser.screen();
+        let offset = position - self.origin;
+        if grid.mouse_protocol_mode() != vt100::MouseProtocolMode::None
+            || offset.x < px(0.)
+            || offset.y < px(0.)
+            || offset.x >= width * f32::from(grid.size().1.get())
+            || offset.y >= px(LINE_HEIGHT * f32::from(grid.size().0.get()))
+        {
+            return None;
+        }
+        let cell = mouse::locate(grid, offset, width);
+        Link::at(grid, cell)
+    }
+
     fn pointer_input(
         &mut self,
         position: Point<Pixels>,
@@ -35,7 +51,7 @@ impl Tab {
                     .select(grid, offset, width, matches!(action, Action::Move(_)));
             }
             Action::Wheel(lines) if lines != 0 => {
-                self.selection = Default::default();
+                self.clear_selection();
                 let grid = self.parser.screen_mut();
                 grid.set_scrollback(grid.scrollback().saturating_add_signed(lines));
             }
@@ -93,11 +109,31 @@ impl Terminal {
             .debug_selector(|| "terminal-screen".into())
             .track_focus(&self.focus)
             .tab_index(0)
-            .cursor_text()
+            .when_else(
+                tab.hovered.is_some(),
+                |view| view.cursor_pointer(),
+                |view| view.cursor_text(),
+            )
+            .on_hover(cx.listener(|pane, inside: &bool, _, cx| {
+                if !*inside && let Some(tab) = pane.tabs.get_mut(pane.selected) {
+                    tab.pressed = None;
+                    if tab.hovered.take().is_some() {
+                        cx.notify();
+                    }
+                }
+            }))
             .on_any_mouse_down(
                 cx.listener(move |pane, event: &MouseDownEvent, window, cx| {
                     pane.focus.focus(window);
                     if let Some(tab) = pane.tabs.get_mut(pane.selected) {
+                        tab.pressed = if event.button == MouseButton::Left
+                            && !event.modifiers.shift
+                            && !event.first_mouse
+                        {
+                            tab.link_at(event.position, width)
+                        } else {
+                            None
+                        };
                         tab.pointer_input(
                             event.position,
                             width,
@@ -110,9 +146,21 @@ impl Terminal {
             )
             .map(|mut view| {
                 for button in [MouseButton::Left, MouseButton::Middle, MouseButton::Right] {
-                    let release = || {
+                    let release = |inside: bool| {
                         cx.listener(move |pane, event: &MouseUpEvent, _, cx| {
                             if let Some(tab) = pane.tabs.get_mut(pane.selected) {
+                                if tab.pressed.is_none() && !tab.pointer.holds(event.button) {
+                                    return;
+                                }
+                                if inside
+                                    && event.button == MouseButton::Left
+                                    && let Some(pressed) = tab.pressed.take()
+                                    && tab.link_at(event.position, width).as_ref() == Some(&pressed)
+                                    && tab.selection.text(tab.parser.screen()).is_none()
+                                {
+                                    cx.open_url(&pressed.address);
+                                }
+                                tab.pressed = None;
                                 tab.pointer_input(
                                     event.position,
                                     width,
@@ -124,8 +172,8 @@ impl Terminal {
                         })
                     };
                     view = view
-                        .on_mouse_up(button, release())
-                        .on_mouse_up_out(button, release());
+                        .on_mouse_up(button, release(true))
+                        .on_mouse_up_out(button, release(false));
                 }
                 view
             })
@@ -137,7 +185,12 @@ impl Terminal {
                         Action::Move(event.pressed_button),
                         event.modifiers,
                     );
-                    if event.pressed_button.is_some() {
+                    let hovered = tab.link_at(event.position, width);
+                    if event.pressed_button.is_some() && hovered != tab.pressed {
+                        tab.pressed = None;
+                    }
+                    if event.pressed_button.is_some() || hovered != tab.hovered {
+                        tab.hovered = hovered;
                         cx.notify();
                     }
                 }
@@ -167,6 +220,7 @@ impl Terminal {
                             screen,
                             r,
                             &tab.selection,
+                            tab.hovered.as_ref(),
                             theme,
                         ))
                     }))
