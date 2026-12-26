@@ -11,7 +11,7 @@ mod viewer;
 use gpui::{AnyView, App, Context, Div, Entity, Render, Subscription, Window, div, prelude::*, px};
 use harness_input::{Placeholder, Submit, TextInput};
 use harness_locales::tt;
-use harness_ui::{Theme, pane};
+use harness_ui::Theme;
 use harness_wire::harness::library::v1::{
     Artifact, ArtifactVersion, GetArtifactRequest, GetArtifactResponse, ListArtifactsRequest,
     ListArtifactsResponse, list_artifacts_request::Filter,
@@ -206,20 +206,16 @@ impl Gallery {
 impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::from_appearance(window.appearance());
+        let page = match self.selection.as_ref() {
+            Some(request) => self.viewer(request, theme, window, cx),
+            None => self.gallery(theme, cx),
+        };
         if let Some((id, editor)) = &self.editor
             && let Some(item) = self.owner(id)
         {
-            return pane::frame(theme).child(
-                pane::body("artifact-editor", theme)
-                    .child(self.editor(item, editor, theme, cx))
-                    .children(self.feedback(theme))
-                    .when(self.busy(), |body| body.child(pane::loading(theme))),
-            );
+            return page.child(self.editor(item, editor, theme, cx));
         }
-        match self.selection.as_ref() {
-            Some(request) => self.viewer(request, theme, window, cx),
-            None => self.gallery(theme, cx),
-        }
+        page.children(self.feedback(theme))
     }
 }
 

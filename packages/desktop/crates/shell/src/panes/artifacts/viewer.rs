@@ -107,7 +107,7 @@ impl Gallery {
             .when(item.mine, |header| {
                 header.child(self.actions(item, theme, cx))
             });
-        let frame = frame.child(header).children(self.feedback(theme));
+        let frame = frame.child(header);
         if busy {
             return frame.child(pane::loading(theme));
         }

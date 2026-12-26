@@ -95,7 +95,7 @@ impl Grid {
 impl Gallery {
     pub(super) fn gallery(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
         let global = self.ctx.session_id.is_empty();
-        let frame = pane::frame(theme).children(self.feedback(theme));
+        let frame = pane::frame(theme);
         if self.busy() {
             return frame.child(pane::loading(theme));
         }
