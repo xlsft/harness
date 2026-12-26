@@ -22,7 +22,7 @@ fn nested_emphasis_and_code_use_ordered_utf8_ranges() {
         };
         assert_eq!(style("二").font_weight, Some(FontWeight::BOLD));
         assert_eq!(style("二").font_style, Some(FontStyle::Italic));
-        assert_eq!(style("🦀").background_color, Some(theme.raised.into()));
+        assert_eq!(style("🦀").background_color, Some(theme.hover.into()));
         assert_eq!(style("🦀").font_style, None);
         assert!(style("done").strikethrough.is_some());
         assert_eq!(style("done").font_weight, None);
@@ -63,4 +63,46 @@ fn paragraph_spacing_does_not_split_code_or_lists() {
     let source = "Hello\n\n```\na\n\nb\n```\n\n- one\n- two\n\n**end**";
     assert_eq!(paragraphs(source, &theme).len(), 4);
     assert!(paragraphs("", &theme).is_empty());
+}
+
+#[test]
+fn fenced_copy_excludes_headers_line_numbers_and_neighboring_text() {
+    let source =
+        "Before\n\n```rust [src/main.rs]\n  fn main() {}\n\n```\n\nAfter\n\n```sh\n$ echo hello";
+    let blocks = document::split(source, &Theme::light());
+    assert_eq!(blocks.len(), 4);
+    let document::Kind::Code(info) = &blocks[1].kind else {
+        panic!("expected a fenced block");
+    };
+    assert_eq!(super::block::code_info(info), ("rust", Some("src/main.rs")));
+    assert_eq!(blocks[1].text, "  fn main() {}\n\n");
+    assert_eq!(blocks[3].text, "$ echo hello");
+}
+
+#[test]
+fn empty_fences_and_nested_fences_keep_distinct_copy_targets() {
+    let source = "```\n```\n\n- Check\n\n  ```rust\n  let a = 42;\n  ```\n";
+    let codes = document::split(source, &Theme::dark())
+        .into_iter()
+        .filter(|part| matches!(part.kind, document::Kind::Code(_)))
+        .map(|part| part.text)
+        .collect::<Vec<_>>();
+    assert_eq!(codes, ["", "let a = 42;\n"]);
+}
+
+#[test]
+fn only_inline_code_uses_fixed_width_runs_and_padding_is_visual() {
+    let source = "**a** `🦀` b";
+    let theme = Theme::dark();
+    let (text, runs) =
+        super::block::inline_runs(parse(source, &theme), gpui::TextStyle::default(), "Mono");
+    assert_eq!(super::plain_text(source, &theme), "a 🦀 b");
+    assert_eq!(text, "a  🦀  b");
+    let mut offset = 0;
+    for run in runs {
+        let fragment = &text[offset..offset + run.len];
+        assert_eq!(run.font.family.as_ref() == "Mono", fragment == " 🦀 ");
+        offset += run.len;
+    }
+    assert_eq!(offset, text.len());
 }

@@ -1,30 +1,50 @@
 //! Inert Markdown for GPUI text surfaces.
 
-use gpui::StyledText;
-use harness_ui::Theme;
+use gpui::{ElementId, StyledText, prelude::*, px};
+use harness_ui::{Theme, column};
 
+mod block;
 mod document;
 
 /// Parse a Markdown fragment and render it without loading remote resources or executing HTML.
 pub fn render(source: &str, theme: &Theme) -> StyledText {
-    let doc = document::parse(source, theme, |_| {});
-    StyledText::new(doc.text).with_highlights(doc.highlights)
+    document::parse(source, theme, |_| {}).styled()
 }
 
 /// Render top-level blocks separately so the container can control paragraph spacing.
 /// Lists, tables and blank lines inside code stay within their original block.
 pub fn paragraphs(source: &str, theme: &Theme) -> Vec<StyledText> {
-    let mut blocks = Vec::new();
-    let mut append = |doc: &mut document::Document| {
-        if doc.text.is_empty() {
-            return;
-        }
-        let block = std::mem::take(doc);
-        blocks.push(StyledText::new(block.text).with_highlights(block.highlights));
-    };
-    let mut tail = document::parse(source, theme, &mut append);
-    append(&mut tail);
-    blocks
+    document::split(source, theme)
+        .into_iter()
+        .map(document::Document::styled)
+        .collect()
+}
+
+/// Extract readable text for copying, keeping code, line breaks and list markers.
+pub fn plain_text(source: &str, theme: &Theme) -> String {
+    document::parse(source, theme, |_| {}).text
+}
+
+/// Lay out the document with separate native code panels and copy controls.
+/// Use a stable ID unique to this fragment within the parent element.
+pub fn blocks(id: impl Into<ElementId>, source: &str, theme: &Theme) -> impl IntoElement {
+    column()
+        .id(id)
+        .w_full()
+        .min_w_0()
+        .gap(px(10.))
+        .text_size(px(13.))
+        .line_height(px(21.))
+        .children(
+            document::split(source, theme)
+                .into_iter()
+                .enumerate()
+                .map(|(index, part)| block::Block {
+                    index,
+                    part,
+                    theme: *theme,
+                }),
+        )
 }
 
 #[cfg(test)]

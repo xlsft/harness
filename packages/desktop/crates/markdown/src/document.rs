@@ -1,20 +1,34 @@
 use std::ops::Range;
 
-use gpui::{FontStyle, FontWeight, HighlightStyle, StrikethroughStyle, px};
+use gpui::{FontStyle, FontWeight, HighlightStyle, StrikethroughStyle, StyledText, px};
 use harness_ui::Theme;
-use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
 // Repeated list markers can encode deep nesting on a single line.
 const LIST_MAX_INDENT: usize = 16;
 
 #[derive(Default)]
+pub(super) enum Kind {
+    #[default]
+    Prose,
+    Heading(HeadingLevel),
+    Code(String),
+}
+
+#[derive(Default)]
 pub(super) struct Document {
+    pub kind: Kind,
+    pub inline: Vec<usize>,
     pub text: String,
     pub highlights: Vec<(Range<usize>, HighlightStyle)>,
     line_breaks: usize,
 }
 
 impl Document {
+    pub fn styled(self) -> StyledText {
+        StyledText::new(self.text).with_highlights(self.highlights)
+    }
+
     fn separate(&mut self, lines: usize) {
         self.line_breaks = self.line_breaks.max(lines);
     }
@@ -54,9 +68,21 @@ impl Document {
 fn code(theme: &Theme, style: HighlightStyle) -> HighlightStyle {
     HighlightStyle {
         color: Some(theme.strong.into()),
-        background_color: Some(theme.raised.into()),
+        background_color: Some(theme.hover.into()),
         ..style
     }
+}
+
+pub(super) fn split(source: &str, theme: &Theme) -> Vec<Document> {
+    let mut blocks = Vec::new();
+    let mut append = |doc: &mut Document| {
+        if !doc.text.is_empty() || matches!(doc.kind, Kind::Code(_)) {
+            blocks.push(std::mem::take(doc));
+        }
+    };
+    let mut tail = parse(source, theme, &mut append);
+    append(&mut tail);
+    blocks
 }
 
 pub(super) fn parse(
@@ -79,6 +105,9 @@ pub(super) fn parse(
             Event::Start(tag) => {
                 // Flatten nested styles into disjoint UTF-8 byte ranges for GPUI.
                 parents.push(style);
+                if let Tag::Heading { level, .. } = &tag {
+                    document.kind = Kind::Heading(*level);
+                }
                 match tag {
                     Tag::Heading { .. } | Tag::Strong | Tag::TableHead => {
                         style.font_weight = Some(FontWeight::BOLD);
@@ -95,7 +124,14 @@ pub(super) fn parse(
                         style.color = Some(theme.muted.into());
                         document.push("│ ", style);
                     }
-                    Tag::CodeBlock(_) => style = code(theme, style),
+                    Tag::CodeBlock(kind) => {
+                        on_block(&mut document);
+                        document.kind = Kind::Code(match kind {
+                            CodeBlockKind::Fenced(info) => info.into_string(),
+                            CodeBlockKind::Indented => String::new(),
+                        });
+                        style = code(theme, style);
+                    }
                     Tag::Link { .. } | Tag::Image { .. } => {
                         style.color = Some(theme.accent_hover.into());
                     }
@@ -123,6 +159,9 @@ pub(super) fn parse(
             }
             Event::End(tag) => {
                 style = parents.pop().expect("balanced Markdown events");
+                if tag == TagEnd::CodeBlock {
+                    on_block(&mut document);
+                }
                 match tag {
                     TagEnd::List(_) => {
                         lists.pop();
@@ -149,7 +188,12 @@ pub(super) fn parse(
             | Event::InlineMath(text)
             | Event::DisplayMath(text)
             | Event::FootnoteReference(text) => document.push(&text, style),
-            Event::Code(text) => document.push(&text, code(theme, style)),
+            Event::Code(text) => {
+                document.push(&text, code(theme, style));
+                if let Some((range, _)) = document.highlights.last() {
+                    document.inline.push(range.start);
+                }
+            }
             Event::SoftBreak | Event::HardBreak => document.push("\n", style),
             Event::Rule => {
                 document.push("────", style);
