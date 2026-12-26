@@ -11,6 +11,7 @@ pub const TOOLS: &[ToolPresentation] = &[ToolPresentation {
     matches: Matcher::Exact("Edit"),
     icon: Icon::Diff,
     title,
+    warning: None,
     group: |_| None,
     body: diff,
     actions: &[],

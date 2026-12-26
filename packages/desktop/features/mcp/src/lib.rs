@@ -10,6 +10,7 @@ pub const TOOLS: &[ToolPresentation] = &[ToolPresentation {
     matches: Matcher::Prefix(MCP_PREFIX),
     icon: Icon::Tool,
     title,
+    warning: None,
     group: |_| None,
     body: |_| None,
     actions: &[],

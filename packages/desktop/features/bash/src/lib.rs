@@ -18,6 +18,7 @@ pub const TOOLS: &[ToolPresentation] = &[ToolPresentation {
     matches: Matcher::Exact("Bash"),
     icon: Icon::Terminal,
     title,
+    warning: Some(warning),
     group: |_| Some(BASH_ID.into()),
     body,
     actions: &[
@@ -46,6 +47,11 @@ fn title(call: ToolCall<'_>) -> Option<String> {
         .map(str::trim)
         .find(|label| !label.is_empty())?;
     Some(format!("Bash {label}"))
+}
+
+fn warning(call: ToolCall<'_>) -> Option<String> {
+    let result: Value = serde_json::from_str(result_json(call)?).ok()?;
+    (result["sandbox"] == "outside").then(|| tt("Outside the sandbox").into())
 }
 
 // Older and backgrounded results may retain the terminal control sequences stripped
@@ -113,11 +119,7 @@ fn body(call: ToolCall<'_>) -> Option<String> {
         note = rest.trim_start_matches('\n');
     }
 
-    let mut lines = Vec::new();
-    if field("sandbox") == "outside" {
-        lines.push(tt("Outside the sandbox"));
-    }
-    lines.extend([prompt.as_str(), output.as_str(), note]);
+    let mut lines = vec![prompt.as_str(), output.as_str(), note];
     let background = finish
         .background
         .as_ref()

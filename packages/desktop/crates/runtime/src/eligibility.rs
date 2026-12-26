@@ -230,6 +230,7 @@ mod tests {
             matches: Matcher::Exact("Task"),
             icon: Icon::Tool,
             title: |_| None,
+            warning: None,
             group: |_| None,
             body: |_| None,
             actions: &[Declaration::new(

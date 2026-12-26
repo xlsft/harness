@@ -12,6 +12,7 @@ const FAMILY: ToolPresentation = ToolPresentation {
     matches: Matcher::Prefix("mcp__"),
     icon: Icon::Tool,
     title: |_| Some("Family".into()),
+    warning: None,
     body: |_| None,
     group: |_| Some("mcp".into()),
     actions: &[],
@@ -26,6 +27,7 @@ const SERVER: ToolPresentation = ToolPresentation {
 const EXACT: ToolPresentation = ToolPresentation {
     id: "test.read",
     matches: Matcher::Exact("mcp__files__read"),
+    warning: Some(|_| Some("Notice".into())),
     actions: &[Action::new(Command::InterruptTurn, |call, context| {
         call.finished.is_none() && context.interruptible
     })],
@@ -53,6 +55,11 @@ fn exact_then_longest_prefix_then_generic_in_any_order() {
             let card = registry.present(call, Context::default());
             assert_eq!(card.id, id);
             assert_eq!(registry.group(call), card.group);
+            assert_eq!(registry.warning(call), card.warning);
+            assert_eq!(
+                card.warning.as_deref(),
+                (id == EXACT.id).then_some("Notice")
+            );
             assert_eq!(
                 Registry::default().present(call, Context::default()).title,
                 name

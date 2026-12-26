@@ -32,6 +32,8 @@ pub struct ToolPresentation {
     pub matches: Matcher,
     pub icon: Icon,
     pub title: fn(ToolCall<'_>) -> Option<String>,
+    /// Return a localized notice that stays visible when the body or group is folded.
+    pub warning: Option<fn(ToolCall<'_>) -> Option<String>>,
     pub group: fn(ToolCall<'_>) -> Option<String>,
     pub body: fn(ToolCall<'_>) -> Option<String>,
     pub actions: &'static [Action],
@@ -43,6 +45,8 @@ pub struct Card {
     pub id: &'static str,
     pub icon: Icon,
     pub title: String,
+    /// A notice to render independently of the disclosure state.
+    pub warning: Option<String>,
     pub body: Option<String>,
     pub group: Option<String>,
     pub actions: Vec<Command>,

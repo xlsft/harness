@@ -12,6 +12,7 @@ pub const TOOLS: &[ToolPresentation] = &[ToolPresentation {
     matches: Matcher::Exact("Grep"),
     icon: Icon::File,
     title,
+    warning: None,
     group: |_| Some("files.grep".into()),
     body,
     actions: &[],

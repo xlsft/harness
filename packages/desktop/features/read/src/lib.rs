@@ -11,6 +11,7 @@ pub const TOOLS: &[ToolPresentation] = &[ToolPresentation {
     matches: Matcher::Exact("Read"),
     icon: Icon::File,
     title,
+    warning: None,
     group: |_| Some("files.read".into()),
     body: |_| None,
     actions: &[Action::open_file(open_file)],

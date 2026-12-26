@@ -80,6 +80,11 @@ impl Registry {
         (self.resolve(tool_name(call))?.group)(call)
     }
 
+    /// Read a notice for a collapsed group without building output or resolving actions.
+    pub fn warning(&self, call: ToolCall<'_>) -> Option<String> {
+        (self.resolve(tool_name(call))?.warning?)(call)
+    }
+
     /// Resolve feature contributions and fill absent fields from the generic transcript.
     pub fn present(&self, call: ToolCall<'_>, context: Context) -> Card {
         let name = tool_name(call);
@@ -88,6 +93,9 @@ impl Registry {
             id: tool.map_or(GENERIC_ID, |tool| tool.id),
             icon: tool.map_or(Icon::Tool, |tool| tool.icon),
             title: text::title(call, name, || tool.and_then(|tool| (tool.title)(call))),
+            warning: tool
+                .and_then(|tool| tool.warning)
+                .and_then(|warning| warning(call)),
             body: text::body(call, tool.and_then(|tool| (tool.body)(call))),
             group: tool.and_then(|tool| (tool.group)(call)),
             actions: tool

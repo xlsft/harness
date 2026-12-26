@@ -208,11 +208,47 @@ fn outside_sandbox_warning_survives_inline_output_clipping() {
         finished: Some(&end),
         ..Default::default()
     };
-    let body = Registry::new(&[TOOLS])
-        .unwrap()
-        .present(call, Context::default())
-        .body
-        .unwrap();
-    assert!(body.starts_with("Outside the sandbox\n$ first\nsecond\n界"));
+    let registry = Registry::new(&[TOOLS]).unwrap();
+    let card = registry.present(call, Context::default());
+    assert_eq!(card.warning.as_deref(), Some("Outside the sandbox"));
+    assert_eq!(registry.warning(call), card.warning);
+    let body = card.body.unwrap();
+    assert!(body.starts_with("$ first\nsecond\n界"));
     assert!(body.ends_with('…'));
+}
+
+#[test]
+fn warning_uses_the_result_even_when_the_input_is_unreadable() {
+    let registry = Registry::new(&[TOOLS]).unwrap();
+    let start = ToolCallStarted {
+        input_json: "{".into(),
+        ..started()
+    };
+    let call = ToolCall {
+        started: Some(&start),
+        ..Default::default()
+    };
+    assert!(registry.warning(call).is_none());
+    for (result, expected) in [
+        (r#"{"sandbox":"outside"}"#, Some("Outside the sandbox")),
+        (r#"{"sandbox":"inside"}"#, None),
+        (
+            r#"{"stdout":"outside","nested":{"sandbox":"outside"}}"#,
+            None,
+        ),
+        ("{", None),
+    ] {
+        let finish = ToolCallFinished {
+            is_error: true,
+            ..finished(result, "")
+        };
+        let call = ToolCall {
+            finished: Some(&finish),
+            ..call
+        };
+        let card = registry.present(call, Context::default());
+        assert!(card.body.is_none());
+        assert_eq!(card.warning.as_deref(), expected);
+        assert_eq!(registry.warning(call), card.warning);
+    }
 }
