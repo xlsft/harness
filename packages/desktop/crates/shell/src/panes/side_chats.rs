@@ -1,9 +1,13 @@
 //! Session-local conversations with independent drafts and answer streams.
 mod chat;
+mod tabs;
 mod view;
 
+use std::collections::VecDeque;
+
 use gpui::{
-    AnyView, App, Context, Entity, Render, ScrollHandle, Subscription, Window, div, prelude::*,
+    AnyView, App, Context, Entity, EntityId, Render, ScrollHandle, Subscription, Window, div,
+    prelude::*,
 };
 use harness_input::Confirmation;
 use harness_locales::tt;
@@ -44,6 +48,8 @@ struct SideChats {
     tabs: Vec<(Entity<Chat>, Subscription)>,
     selected: usize,
     confirmation: Option<Confirmation>,
+    closing: VecDeque<EntityId>,
+    menu: pane::TabMenu<EntityId>,
     scroll: ScrollHandle,
 }
 
@@ -81,6 +87,8 @@ impl SideChats {
             tabs: Vec::new(),
             selected: 0,
             confirmation: None,
+            closing: VecDeque::new(),
+            menu: pane::TabMenu::default(),
             scroll: ScrollHandle::new(),
         };
         if !remote {
@@ -146,8 +154,7 @@ impl SideChats {
         if self.deleting.loading() || index >= self.tabs.len() {
             return;
         }
-        self.confirmation = None;
-        self.deleting.clear();
+        self.cancel_close();
         self.selected = index;
         self.tabs[index].0.update(cx, |tab, cx| tab.load(cx));
         cx.notify();
@@ -157,7 +164,7 @@ impl SideChats {
         if self.deleting.loading() {
             return;
         }
-        self.confirmation = None;
+        self.cancel_close();
         if let Some(index) = self.tabs.iter().position(|(tab, _)| {
             let chat = tab.read(cx);
             chat.info.is_none() && !chat.saving() && (quote.is_empty() || chat.quote.is_empty())
@@ -179,10 +186,10 @@ impl SideChats {
     }
 
     fn delete(&mut self, cx: &mut Context<Self>) {
-        let Some((chat, _)) = self.tabs.get(self.selected) else {
+        let Some(index) = self.closing.front().and_then(|id| self.index(*id)) else {
             return;
         };
-        let Some(info) = &chat.read(cx).info else {
+        let Some(info) = &self.tabs[index].0.read(cx).info else {
             return;
         };
         if self.deleting.loading()
@@ -202,16 +209,21 @@ impl SideChats {
             cx,
             |this| &mut this.deleting,
             async move { service.delete_side_chat(request).await },
-            |this, cx| {
-                drop(this.tabs.remove(this.selected));
+            move |this, cx| {
+                drop(this.tabs.remove(index));
+                this.closing.pop_front();
+                this.confirmation = None;
+                if this.selected >= index {
+                    this.selected = this.selected.saturating_sub(1);
+                }
                 if this.consume_quote(cx) {
                     return;
                 }
-                this.confirmation = None;
                 if this.tabs.is_empty() {
-                    this.add(None, String::new(), cx);
-                } else {
-                    this.select(this.selected.saturating_sub(1), cx);
+                    this.ctx
+                        .close_pane(super::Pane::SideChats, cx.entity_id(), cx);
+                } else if this.closing.is_empty() {
+                    this.select(this.selected, cx);
                 }
             },
         );
@@ -240,70 +252,24 @@ impl Render for SideChats {
         let Some((active, _)) = self.tabs.get(self.selected) else {
             return frame.child(pane::loading(theme));
         };
-        let tab = active.read(cx);
+        let active = active.clone();
         let locked = self.deleting.loading();
-        let mut view = frame.child(
-            pane::toolbar(theme)
-                .child(
-                    row()
-                        .id("side-tabs")
-                        .h_full()
-                        .min_w_0()
-                        .flex_1()
-                        .overflow_x_scroll()
-                        .track_scroll(&self.scroll)
-                        .children(
-                            self.tabs
-                                .iter()
-                                .enumerate()
-                                .filter_map(|(index, (tab, _))| {
-                                    let title = match &tab.read(cx).info {
-                                        Some(info) => info.title.clone(),
-                                        None if self.tabs.len() > 1 => {
-                                            tt("sideChat.title").to_owned()
-                                        }
-                                        None => return None,
-                                    };
-                                    Some(
-                                        pane::tab(
-                                            ("side-tab", index),
-                                            title,
-                                            self.selected == index,
-                                            theme,
-                                        )
-                                        .on_click(
-                                            cx.listener(move |this, _, _, cx| {
-                                                this.select(index, cx)
-                                            }),
-                                        ),
-                                    )
-                                }),
-                        ),
-                )
-                .when(tab.info.is_some(), |bar| {
-                    bar.child(
-                        icon_button("close-chat", "close", tt("session.sideChat.close"), theme)
-                            .disabled(locked || tab.saving())
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                let Some(info) = &this.tabs[this.selected].0.read(cx).info else {
-                                    return;
-                                };
-                                this.confirmation =
-                                    Some(Confirmation::new(info.title.clone(), window, cx));
-                                cx.notify();
-                            })),
-                    )
-                })
-                .child(
-                    icon_button("new-chat", "plus", tt("session.sideChat.create"), theme)
-                        .disabled(locked || tab.saving())
-                        .on_click(cx.listener(|this, _, _, cx| this.new_chat(String::new(), cx))),
-                ),
-        );
+        let mut view = frame.child(self.toolbar(theme, cx));
         if let Some(error) = self.deleting.error() {
             view = view.child(pane::error(error.to_owned(), theme));
         }
-        if let (Some(field), Some(info)) = (&self.confirmation, &tab.info) {
+        if let Some(index) = self.closing.front().and_then(|id| self.index(*id))
+            && let Some(info) = &self.tabs[index].0.read(cx).info
+        {
+            let title = info.title.clone();
+            if self
+                .confirmation
+                .as_ref()
+                .is_none_or(|field| field.target() != title)
+            {
+                self.confirmation = Some(Confirmation::new(title, window, cx));
+            }
+            let field = self.confirmation.as_ref().unwrap();
             return view
                 .child(
                     pane::body("delete-chat", theme)
@@ -320,8 +286,10 @@ impl Render for SideChats {
                                     button("cancel-delete", tt("common.action.cancel"), theme)
                                         .disabled(locked)
                                         .on_click(cx.listener(|this, _, _, cx| {
-                                            this.confirmation = None;
-                                            this.deleting.clear();
+                                            this.cancel_close();
+                                            if !this.consume_quote(cx) {
+                                                this.select(this.selected, cx);
+                                            }
                                             cx.notify();
                                         })),
                                 )
@@ -332,16 +300,14 @@ impl Render for SideChats {
                                         theme,
                                     )
                                     .color(theme.bad)
-                                    .disabled(
-                                        locked || field.target() != info.title || !field.valid(cx),
-                                    )
+                                    .disabled(locked || !field.valid(cx))
                                     .on_click(cx.listener(|this, _, _, cx| this.delete(cx))),
                                 ),
                         ),
                 )
                 .when(locked, |view| view.child(pane::loading(theme)));
         }
-        view.child(active.clone())
+        view.child(active)
     }
 }
 
@@ -370,3 +336,7 @@ mod tests {
 #[cfg(test)]
 #[path = "side_chats/test/fixtures/pane.rs"]
 mod lifecycle;
+
+#[cfg(test)]
+#[path = "side_chats/test/fixtures/deletion.rs"]
+mod deletion;
