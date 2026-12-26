@@ -197,15 +197,15 @@ impl Chat {
                         cx,
                     )
                 });
-                if !self.quote.is_empty() {
-                    window.focus(&input.read(cx).focus_handle(cx));
-                }
                 cx.subscribe(&input, |this, _, _: &Submit, cx| this.send(cx))
                     .detach();
                 cx.subscribe(&input, |_, _, _: &Changed, cx| cx.notify())
                     .detach();
                 input
             });
+            if std::mem::take(&mut self.focus_input) {
+                window.focus(&input.read(cx).focus_handle(cx));
+            }
             let empty = input.read(cx).value().trim().is_empty();
             bar.child(div().flex_1().min_w_0().child(input.clone()))
                 .child(

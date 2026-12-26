@@ -17,28 +17,7 @@ use super::{PaneContext, resource::Resource};
 use chat::Chat;
 
 pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|cx| {
-        let remote = ctx
-            .session
-            .as_ref()
-            .and_then(|session| session.read().ok())
-            .is_some_and(|session| session.info().is_some_and(|info| info.remote));
-        let mut pane = SideChats {
-            ctx,
-            remote,
-            listing: Resource::default(),
-            deleting: Resource::default(),
-            tabs: Vec::new(),
-            selected: 0,
-            confirmation: None,
-            scroll: ScrollHandle::new(),
-        };
-        if !remote {
-            pane.load(cx);
-        }
-        pane
-    })
-    .into()
+    cx.new(|cx| SideChats::new(ctx, cx)).into()
 }
 
 /// Attach a new quoted question without dropping streams or drafts in other tabs.
@@ -72,15 +51,44 @@ const QUOTE_LIMIT: usize = 600;
 
 fn quote_line(text: &str) -> String {
     let mut line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if let Some((end, _)) = line.char_indices().nth(QUOTE_LIMIT) {
-        line.truncate(end);
-        line.pop();
+    // Tauri measures JavaScript string lengths in UTF-16 code units.
+    if line.encode_utf16().count() > QUOTE_LIMIT {
+        let mut units = 0;
+        for (index, ch) in line.char_indices() {
+            units += ch.len_utf16();
+            if units >= QUOTE_LIMIT {
+                line.truncate(index);
+                break;
+            }
+        }
         line.push('…');
     }
     line
 }
 
 impl SideChats {
+    fn new(ctx: PaneContext, cx: &mut Context<Self>) -> Self {
+        let remote = ctx
+            .session
+            .as_ref()
+            .and_then(|session| session.read().ok())
+            .is_some_and(|session| session.info().is_some_and(|info| info.remote));
+        let mut pane = SideChats {
+            ctx,
+            remote,
+            listing: Resource::default(),
+            deleting: Resource::default(),
+            tabs: Vec::new(),
+            selected: 0,
+            confirmation: None,
+            scroll: ScrollHandle::new(),
+        };
+        if !remote {
+            pane.load(cx);
+        }
+        pane
+    }
+
     fn load(&mut self, cx: &mut Context<Self>) {
         let ctx = self.ctx.clone();
         self.listing.load_then(
@@ -120,12 +128,7 @@ impl SideChats {
         if quote.is_empty() {
             return false;
         }
-        self.confirmation = None;
-        self.add(None, quote, cx);
-        self.tabs[self.selected]
-            .0
-            .update(cx, |chat, cx| chat.create(false, cx));
-        cx.notify();
+        self.new_chat(quote, cx);
         true
     }
 
@@ -150,19 +153,24 @@ impl SideChats {
         cx.notify();
     }
 
-    fn new_chat(&mut self, cx: &mut Context<Self>) {
+    fn new_chat(&mut self, quote: String, cx: &mut Context<Self>) {
         if self.deleting.loading() {
             return;
         }
         self.confirmation = None;
-        if let Some(index) = self
-            .tabs
-            .iter()
-            .position(|(tab, _)| tab.read(cx).info.is_none())
-        {
+        if let Some(index) = self.tabs.iter().position(|(tab, _)| {
+            let chat = tab.read(cx);
+            chat.info.is_none() && !chat.saving() && (quote.is_empty() || chat.quote.is_empty())
+        }) {
             self.select(index, cx);
+            if !quote.is_empty() {
+                self.tabs[index].0.update(cx, |chat, _| {
+                    chat.quote = quote;
+                    chat.focus_input = true;
+                });
+            }
         } else {
-            self.add(None, String::new(), cx);
+            self.add(None, quote, cx);
         }
         self.tabs[self.selected]
             .0
@@ -234,19 +242,21 @@ impl Render for SideChats {
         };
         let tab = active.read(cx);
         let locked = self.deleting.loading();
-        let mut view =
-            frame.child(
-                pane::toolbar(theme)
-                    .child(
-                        row()
-                            .id("side-tabs")
-                            .h_full()
-                            .min_w_0()
-                            .flex_1()
-                            .overflow_x_scroll()
-                            .track_scroll(&self.scroll)
-                            .children(self.tabs.iter().enumerate().filter_map(
-                                |(index, (tab, _))| {
+        let mut view = frame.child(
+            pane::toolbar(theme)
+                .child(
+                    row()
+                        .id("side-tabs")
+                        .h_full()
+                        .min_w_0()
+                        .flex_1()
+                        .overflow_x_scroll()
+                        .track_scroll(&self.scroll)
+                        .children(
+                            self.tabs
+                                .iter()
+                                .enumerate()
+                                .filter_map(|(index, (tab, _))| {
                                     let title = match &tab.read(cx).info {
                                         Some(info) => info.title.clone(),
                                         None if self.tabs.len() > 1 => {
@@ -267,30 +277,29 @@ impl Render for SideChats {
                                             }),
                                         ),
                                     )
-                                },
-                            )),
-                    )
-                    .when(tab.info.is_some(), |bar| {
-                        bar.child(
-                            icon_button("close-chat", "close", tt("session.sideChat.close"), theme)
-                                .disabled(locked || tab.saving())
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    let Some(info) = &this.tabs[this.selected].0.read(cx).info
-                                    else {
-                                        return;
-                                    };
-                                    this.confirmation =
-                                        Some(Confirmation::new(info.title.clone(), window, cx));
-                                    cx.notify();
-                                })),
-                        )
-                    })
-                    .child(
-                        icon_button("new-chat", "plus", tt("session.sideChat.create"), theme)
+                                }),
+                        ),
+                )
+                .when(tab.info.is_some(), |bar| {
+                    bar.child(
+                        icon_button("close-chat", "close", tt("session.sideChat.close"), theme)
                             .disabled(locked || tab.saving())
-                            .on_click(cx.listener(|this, _, _, cx| this.new_chat(cx))),
-                    ),
-            );
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                let Some(info) = &this.tabs[this.selected].0.read(cx).info else {
+                                    return;
+                                };
+                                this.confirmation =
+                                    Some(Confirmation::new(info.title.clone(), window, cx));
+                                cx.notify();
+                            })),
+                    )
+                })
+                .child(
+                    icon_button("new-chat", "plus", tt("session.sideChat.create"), theme)
+                        .disabled(locked || tab.saving())
+                        .on_click(cx.listener(|this, _, _, cx| this.new_chat(String::new(), cx))),
+                ),
+        );
         if let Some(error) = self.deleting.error() {
             view = view.child(pane::error(error.to_owned(), theme));
         }
@@ -343,6 +352,12 @@ mod tests {
     #[test]
     fn quotes_are_single_line_and_never_cut_a_character() {
         assert_eq!(quote_line(" alpha\n\t  beta "), "alpha beta");
+        let emoji = "😃".repeat(QUOTE_LIMIT / 2);
+        assert_eq!(quote_line(&emoji), emoji);
+        assert_eq!(
+            quote_line(&format!("{emoji}a")),
+            format!("{}…", "😃".repeat(QUOTE_LIMIT / 2 - 1))
+        );
         let exact = "指".repeat(QUOTE_LIMIT);
         assert_eq!(quote_line(&exact), exact);
         assert_eq!(
@@ -351,3 +366,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "side_chats/test/fixtures/pane.rs"]
+mod lifecycle;
