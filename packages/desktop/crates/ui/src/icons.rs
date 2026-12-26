@@ -1,6 +1,11 @@
 use crate::masks::MASKS;
-use gpui::{AssetSource, Div, Rgba, SharedString, Svg, div, prelude::*, px, rgb, svg};
-use std::borrow::Cow;
+use gpui::{
+    Animation, AnimationExt as _, AssetSource, Div, ElementId, Rgba, SharedString, Svg,
+    Transformation, div, percentage, prelude::*, px, rgb, svg,
+};
+use std::{borrow::Cow, time::Duration};
+
+const SPINNER_PERIOD: Duration = Duration::from_millis(900);
 
 /// Embedded Harness SVG masks for GPUI's application asset source.
 pub struct Icons;
@@ -29,6 +34,15 @@ pub fn icon(name: &str, size: f32, color: Rgba) -> Svg {
         .flex_none()
         .size(px(size))
         .text_color(color)
+}
+
+/// Rotate the loading mask at the desktop cadence while its stable ID is mounted.
+pub fn spinner(id: impl Into<ElementId>, size: f32, color: Rgba) -> impl IntoElement {
+    icon("loading", size, color).with_animation(
+        id,
+        Animation::new(SPINNER_PERIOD).repeat(),
+        |glyph, progress| glyph.with_transformation(Transformation::rotate(percentage(progress))),
+    )
 }
 
 /// Draw the two original wordmark layers at their shared aspect ratio.
@@ -67,6 +81,7 @@ mod tests {
             assert!(mask.starts_with(b"<svg "));
             assert!(mask.ends_with(b"</svg>"));
         }
+        assert!(Icons.load("icons/loading.svg").unwrap().is_some());
         assert!(Icons.load("icons/wordmark.svg").unwrap().is_some());
         assert!(Icons.load("icons/unknown.svg").unwrap().is_none());
     }

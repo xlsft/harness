@@ -15,7 +15,7 @@ use gpui::{Div, Styled, div};
 pub use button::{Button, Button as IconButton, button, icon_button};
 pub use copy::{CopyButton, copy_button};
 pub use fonts::{MONO, SANS, mono};
-pub use icons::{Icons, icon, wordmark};
+pub use icons::{Icons, icon, spinner, wordmark};
 pub use keycap::{keycap, primary_shortcut};
 pub use rows::{RowFocus, folder_action, group_action, list_action, list_row};
 pub use theme::Theme;
