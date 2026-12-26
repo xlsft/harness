@@ -218,13 +218,19 @@ impl Shell {
 
     fn session_row(&self, entry: Entry<'_>, theme: Theme, cx: &mut Context<Self>) -> Stateful<Div> {
         let info = entry.info;
+        if let Some(view) = self.rename_row(info, theme, cx) {
+            return view;
+        }
         let id = info.id.clone();
         let selected = self.selected.as_ref() == Some(&id);
         let control = item(SharedString::from(format!("session-{id}")), theme)
+            .debug_selector(|| format!("session-{id}"))
+            .group("session-row")
+            .relative()
             .when(selected, |v| v.bg(theme.hover).text_color(theme.strong))
             .when(entry.depth > 0, |view| {
                 let inset = 26. * entry.depth.min(7) as f32;
-                view.relative().pl(px(9. + inset)).child(
+                view.pl(px(9. + inset)).child(
                     div()
                         .absolute()
                         .left(px(inset - 14.))
@@ -291,6 +297,13 @@ impl Shell {
         if self.busy() {
             return control;
         }
+        let control = control.child(
+            div()
+                .absolute()
+                .right(px(5.))
+                .top(px(4.))
+                .child(self.session_actions(info, theme, cx)),
+        );
         interactive(control, theme).on_click(cx.listener(move |this, _, _, cx| {
             if !selected || this.active.is_none() {
                 this.navigate(Command::Open(id.clone()), cx);

@@ -1,0 +1,197 @@
+use gpui::{
+    Context, Div, Entity, Focusable, SharedString, Stateful, Subscription, Window, div, prelude::*,
+    px,
+};
+use harness_input::{Submit, TextInput};
+use harness_locales::tt;
+use harness_ui::{Menu, MenuAnchor, Theme, icon, icon_button, menu, menu_item, row, tooltip};
+use harness_wire::harness::agent::v1::{SessionInfo, UpdateSessionRequest};
+
+use crate::{Command, Shell};
+
+pub(super) struct Rename {
+    id: String,
+    field: Entity<TextInput>,
+    _submit: Subscription,
+}
+
+impl Shell {
+    pub(super) fn session_actions(
+        &self,
+        info: &SessionInfo,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> Menu {
+        let trigger = row()
+            .id("trigger")
+            .debug_selector(|| format!("session-actions-{}", info.id))
+            .size(px(20.))
+            .opacity(0.)
+            .group_hover("session-row", |style| style.opacity(1.))
+            .bg(theme.hover)
+            .justify_center()
+            .rounded(px(5.))
+            .hover(|style| style.bg(theme.raised))
+            .tooltip(tooltip(tt("Session actions")))
+            .child(icon("more", 14., theme.strong));
+        let id = SharedString::from(info.id.clone());
+        let pin = id.clone();
+        let rename = id.clone();
+        let pinned = info.pinned;
+        menu(SharedString::from(format!("actions-{id}")), trigger, theme)
+            .anchor(MenuAnchor::TopRight)
+            .width(320.)
+            .item(
+                menu_item(if pinned { tt("Unpin") } else { tt("Pin") })
+                    .debug_id("session-pin")
+                    .icon("pin")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.pin_session(&pin, !pinned, cx);
+                    })),
+            )
+            .item(
+                menu_item(tt("Rename"))
+                    .debug_id("session-rename-action")
+                    .icon("edit")
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.rename(&rename, window, cx)),
+                    ),
+            )
+            .separator()
+            .item(
+                menu_item(tt("Archive"))
+                    .debug_id("session-archive")
+                    .icon("archive")
+                    .description(tt("Running sessions will stop."))
+                    .confirm(tt("Archive session and sub-sessions?"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.archive_session(&id, cx);
+                    })),
+            )
+    }
+
+    fn pin_session(&mut self, id: &str, pinned: bool, cx: &mut Context<Self>) {
+        self.update_session(
+            UpdateSessionRequest {
+                session_id: id.to_owned(),
+                pinned: Some(pinned),
+                ..Default::default()
+            },
+            cx,
+        );
+    }
+
+    fn archive_session(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.update_session(
+            UpdateSessionRequest {
+                session_id: id.to_owned(),
+                archived: Some(true),
+                pinned: Some(false),
+                ..Default::default()
+            },
+            cx,
+        );
+    }
+
+    fn rename(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(info) = self.sessions.get(id) else {
+            return;
+        };
+        let field = cx.new(|cx| {
+            let mut field = TextInput::single_line(tt("Session title"), window, cx);
+            field.set_value(info.title.clone(), window, cx);
+            field
+        });
+        field.read(cx).focus_handle(cx).focus(window);
+        let submit = cx.subscribe(&field, |this, _, _: &Submit, cx| this.save_title(cx));
+        self.sidebar.rename = Some(Rename {
+            id: id.to_owned(),
+            field,
+            _submit: submit,
+        });
+        cx.notify();
+    }
+
+    fn save_title(&mut self, cx: &mut Context<Self>) {
+        let Some(Rename { id, field, .. }) = &self.sidebar.rename else {
+            return;
+        };
+        let value = field.read(cx).value().trim();
+        if value.is_empty() || self.busy() {
+            return;
+        }
+        if self
+            .sessions
+            .get(id)
+            .is_some_and(|info| info.title == value)
+        {
+            self.sidebar.rename = None;
+            cx.notify();
+            return;
+        }
+        self.update_session(
+            UpdateSessionRequest {
+                session_id: id.clone(),
+                title: Some(value.to_owned()),
+                ..Default::default()
+            },
+            cx,
+        );
+        if self.resolving {
+            self.sidebar.rename = None;
+        }
+    }
+
+    fn update_session(&mut self, request: UpdateSessionRequest, cx: &mut Context<Self>) {
+        if self.busy()
+            || self
+                .sessions
+                .get(&request.session_id)
+                .is_none_or(|info| info.archived)
+        {
+            return;
+        }
+        self.resolve(Command::UpdateSession(request), cx);
+    }
+
+    pub(super) fn rename_row(
+        &self,
+        info: &SessionInfo,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> Option<Stateful<Div>> {
+        let Rename { id, field, .. } = self.sidebar.rename.as_ref()?;
+        if *id != info.id {
+            return None;
+        }
+        let cancel = icon_button("dismiss", "x", tt("Cancel"), theme)
+            .hit_size(22.)
+            .size(13.)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.sidebar.rename = None;
+                cx.notify();
+            }));
+        Some(
+            row()
+                .id("rename")
+                .h(px(32.))
+                .gap(px(3.))
+                .px(px(5.))
+                .child(
+                    div()
+                        .debug_selector(|| "session-rename".into())
+                        .flex_1()
+                        .min_w_0()
+                        .child(field.clone()),
+                )
+                .child(
+                    icon_button("save", "check", tt("Save"), theme)
+                        .hit_size(22.)
+                        .size(13.)
+                        .disabled(self.busy())
+                        .on_click(cx.listener(|this, _, _, cx| this.save_title(cx))),
+                )
+                .child(cancel),
+        )
+    }
+}

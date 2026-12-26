@@ -1,6 +1,7 @@
 //! Window-local session history, search and account controls.
 
 mod account;
+mod actions;
 mod groups;
 mod history;
 mod tree;
@@ -27,10 +28,12 @@ pub(super) struct Sidebar {
     folded: HashSet<String>,
     expanded: HashSet<String>,
     search: Option<(Entity<TextInput>, Subscription)>,
+    rename: Option<actions::Rename>,
 }
 
 impl Sidebar {
     pub(super) fn close_overlays(&mut self) {
+        self.rename = None;
         self.search = None;
     }
 }
@@ -69,7 +72,7 @@ impl Shell {
         if key.key != "escape" {
             return false;
         }
-        if self.sidebar.search.take().is_none() {
+        if self.sidebar.rename.take().is_none() && self.sidebar.search.take().is_none() {
             return false;
         }
         if self.active.is_some() {
