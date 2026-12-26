@@ -1,46 +1,22 @@
-use super::{Screen, Shell, composer_view::key_hint, resource::Resource};
+mod catalog;
+use super::{Shell, composer_view::key_hint};
+use catalog::{Catalog, Choice, Target};
 use gpui::{App, Context, Div, Focusable, KeyDownEvent, MouseButton, Window, div, prelude::*, px};
 use harness_input::{Direction, Key};
 use harness_locales::tt;
 use harness_ui::{Theme, column, group_action, keycap, list_row, row};
-use harness_wire::harness::agent::v1::{
-    ListSlashCommandsRequest, ListSlashCommandsResponse, SlashCommand,
-};
-use harness_workspace::slash::{kind, matches, token};
-
+use harness_workspace::slash::{mention, token};
 const LIMIT: usize = 8;
-
 #[derive(Default)]
 pub(super) struct Menu {
-    target: Option<ListSlashCommandsRequest>,
-    catalog: Resource<ListSlashCommandsResponse>,
+    target: Option<Target>,
+    catalog: Catalog,
     query: String,
     selected: usize,
-    options: Vec<SlashCommand>,
+    options: Vec<Choice>,
 }
 
 impl Menu {
-    pub(super) fn waiting(&self) -> bool {
-        !self.query.is_empty() && self.target.is_none()
-    }
-
-    fn filter(&mut self) {
-        self.options.clear();
-        let (Some(catalog), Some(target)) = (self.catalog.data(), self.target.as_ref()) else {
-            return;
-        };
-        self.options.extend(
-            matches(
-                &catalog.commands,
-                &self.query,
-                !target.session_id.is_empty(),
-            )
-            .into_iter()
-            .take(LIMIT)
-            .cloned(),
-        );
-    }
-
     fn navigate(&mut self, down: bool, count: usize) {
         self.selected = (self.selected + if down { 1 } else { count - 1 }) % count;
     }
@@ -55,55 +31,29 @@ impl Shell {
         {
             return None;
         }
-        token(input.value())
-    }
-
-    pub(super) fn refresh_slash(&mut self, cx: &mut Context<Self>) {
-        cx.notify();
-        let Some(query) = self.slash_token(cx).map(str::to_owned) else {
-            self.slash = Menu::default();
-            return;
-        };
-        self.slash.options.clear();
-        self.slash.selected = 0;
-        self.slash.query = query;
-        if !matches!(self.screen, Screen::Sessions)
-            || self.selected.is_some() && self.active.is_none()
-        {
-            self.slash.target = None;
-            self.slash.catalog.clear();
-            return;
-        }
-        let target = ListSlashCommandsRequest {
-            session_id: self.selected.clone().unwrap_or_default(),
-            cwd: if self.selected.is_none() {
-                self.folder.path().to_owned()
-            } else {
-                String::new()
-            },
-        };
-        if self.slash.target.as_ref() == Some(&target) && self.slash.catalog.error().is_none() {
-            self.slash.filter();
-            return;
-        }
-        self.slash.target = Some(target.clone());
-        let service = self.service();
-        self.slash.catalog.load_then(
-            cx,
-            |this| &mut this.slash.catalog,
-            async move { service.list_slash_commands(target).await },
-            |this, _| this.slash.filter(),
-        );
+        token(input.value()).or_else(|| mention(input.value()))
     }
 
     fn pick_slash(&mut self, name: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
         if self.slash_token(cx) != Some(&self.slash.query) {
             return;
         }
+        if self.suggestions_changed() {
+            return;
+        }
+        if name.is_some() && self.slash.options.get(self.slash.selected) == Some(&Choice::Browse) {
+            self.select_folder(cx);
+            return;
+        }
         self.editor.update(cx, |input, cx| {
             let len = input.value().len();
             if let Some(name) = name {
-                input.replace(0..len, &format!("/{name} "), cx);
+                let start = if name.starts_with('/') {
+                    0
+                } else {
+                    len - self.slash.query.len()
+                };
+                input.replace(start..len, &format!("{name} "), cx);
             } else {
                 input.replace(len - self.slash.query.len()..len, "", cx);
             }
@@ -136,7 +86,7 @@ impl Shell {
             self.slash.navigate(down, options.len());
             cx.notify();
         } else {
-            let name = command.name.clone();
+            let name = command.text();
             self.pick_slash(Some(&name), window, cx);
         }
         cx.stop_propagation();
@@ -166,7 +116,9 @@ impl Shell {
         if self.slash_token(cx) != Some(&self.slash.query) {
             return None;
         }
-        if let Some(error) = self.slash.catalog.error() {
+        if self.slash.options.is_empty()
+            && let Some(error) = self.slash.error()
+        {
             return Some(
                 div()
                     .text_color(theme.bad)
@@ -175,7 +127,9 @@ impl Shell {
             );
         }
         let rows = &self.slash.options;
-        self.slash.catalog.data()?;
+        if self.slash.target.is_none() || rows.is_empty() && self.slash.loading() {
+            return None;
+        }
         Some(
             column()
                 .w_full()
@@ -185,21 +139,20 @@ impl Shell {
                 .border_1()
                 .border_color(theme.line_strong)
                 .children(rows.iter().enumerate().map(|(index, command)| {
-                    let name = command.name.clone();
-                    let detail = [command.argument_hint.as_str(), command.description.as_str()]
-                        .into_iter()
-                        .filter(|s| !s.is_empty())
-                        .collect::<Vec<_>>()
-                        .join(" · ");
+                    let name = command.text();
+                    let detail = command.detail();
                     group_action(list_row(("slash", index), theme), theme)
                         .when(index == self.slash.selected, |view| view.bg(theme.raised))
+                        .when_some(command.icon(), |view, glyph| {
+                            view.child(harness_ui::icon(glyph, 14., theme.muted))
+                        })
                         .child(
                             div()
                                 .w(px(140.))
                                 .flex_none()
                                 .truncate()
                                 .text_color(theme.strong)
-                                .child(format!("/{name}")),
+                                .child(command.label()),
                         )
                         .child(
                             div()
@@ -212,7 +165,7 @@ impl Shell {
                             div()
                                 .text_size(px(11.))
                                 .text_color(theme.muted)
-                                .child(kind(command)),
+                                .child(command.tag()),
                         )
                         .on_hover(cx.listener(move |this, hovered, _, cx| {
                             if *hovered
@@ -231,32 +184,35 @@ impl Shell {
                                     .slash
                                     .options
                                     .get(index)
-                                    .is_some_and(|cmd| cmd.name == name)
+                                    .is_some_and(|cmd| cmd.text() == name)
                                 {
+                                    this.slash.selected = index;
                                     this.pick_slash(Some(&name), window, cx);
                                 }
                             }),
                         )
                 }))
-                .child(
-                    row()
-                        .gap(px(14.))
-                        .px(px(10.))
-                        .py(px(5.))
-                        .border_t_1()
-                        .border_color(theme.line)
-                        .text_size(px(11.))
-                        .text_color(theme.muted)
-                        .child(key_hint(
-                            row()
-                                .gap(px(2.))
-                                .child(keycap("↑", theme))
-                                .child(keycap("↓", theme)),
-                            tt("common.shortcut.navigate"),
-                        ))
-                        .child(key_hint(keycap("↵", theme), tt("common.shortcut.select")))
-                        .child(key_hint(keycap("Esc", theme), tt("common.shortcut.close"))),
-                )
+                .when(self.slash.query.starts_with('/'), |view| {
+                    view.child(
+                        row()
+                            .gap(px(14.))
+                            .px(px(10.))
+                            .py(px(5.))
+                            .border_t_1()
+                            .border_color(theme.line)
+                            .text_size(px(11.))
+                            .text_color(theme.muted)
+                            .child(key_hint(
+                                row()
+                                    .gap(px(2.))
+                                    .child(keycap("↑", theme))
+                                    .child(keycap("↓", theme)),
+                                tt("common.shortcut.navigate"),
+                            ))
+                            .child(key_hint(keycap("↵", theme), tt("common.shortcut.select")))
+                            .child(key_hint(keycap("Esc", theme), tt("common.shortcut.close"))),
+                    )
+                })
                 .when(rows.is_empty(), |view| {
                     view.child(
                         div()

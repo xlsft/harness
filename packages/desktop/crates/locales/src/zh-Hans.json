@@ -242,6 +242,7 @@
   "composer.input.emptyHint": "输入消息",
   "composer.input.placeholder": "向智能体发送消息 · / 命令 · @ 文件",
   "composer.input.shellPlaceholder": "向智能体发送消息 · / 命令 · @ 文件 · $ 终端",
+  "composer.mention.chooseFolder": "以便引用其中的内容",
   "composer.mode.agent": "智能体模式",
   "composer.mode.permission": "权限模式",
   "composer.model.addFavorite": "将 {0} 添加到收藏",

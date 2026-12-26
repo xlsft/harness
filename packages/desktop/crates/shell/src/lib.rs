@@ -445,7 +445,7 @@ impl Shell {
                 self.transcript
                     .update(cx, |view, cx| view.sync(session.clone(), availability, cx));
                 self.active = Some(session);
-                if self.slash.waiting() {
+                if self.suggestions_changed() {
                     self.refresh_slash(cx);
                 }
                 self.sync_pane(window, cx);

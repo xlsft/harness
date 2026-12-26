@@ -242,6 +242,7 @@
   "composer.input.emptyHint": "Введите сообщение",
   "composer.input.placeholder": "Сообщение агенту · / команды · @ файлы",
   "composer.input.shellPlaceholder": "Сообщение агенту · / команды · @ файлы · $ оболочка",
+  "composer.mention.chooseFolder": "чтобы упомянуть её содержимое",
   "composer.mode.agent": "Режим агента",
   "composer.mode.permission": "Режим разрешений",
   "composer.model.addFavorite": "Добавить {0} в избранное",

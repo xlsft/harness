@@ -242,6 +242,7 @@
   "composer.input.emptyHint": "Enter a message",
   "composer.input.placeholder": "Message agent · / commands · @ files",
   "composer.input.shellPlaceholder": "Message agent · / commands · @ files · $ shell",
+  "composer.mention.chooseFolder": "to mention what is in it",
   "composer.mode.agent": "Agent mode",
   "composer.mode.permission": "Permission mode",
   "composer.model.addFavorite": "Add {0} to favorites",

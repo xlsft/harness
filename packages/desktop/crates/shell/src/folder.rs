@@ -129,7 +129,7 @@ impl Shell {
         cx.notify();
     }
 
-    fn select_folder(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn select_folder(&mut self, cx: &mut Context<Self>) {
         if !self.editing_folder() {
             return;
         }

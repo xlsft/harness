@@ -14,3 +14,32 @@ pub fn catalog() -> ListSlashCommandsResponse {
         ..Default::default()
     }
 }
+
+use harness_wire::harness::agent::v1::{
+    ListMcpCommandsResponse, ListMcpResourcesResponse, McpCommand, McpResourceMention,
+    SuggestFilesResponse,
+};
+
+pub fn prompts() -> ListMcpCommandsResponse {
+    ListMcpCommandsResponse {
+        commands: vec![McpCommand {
+            command: "/mcp__notes__find".into(),
+            ..Default::default()
+        }],
+    }
+}
+
+pub fn resources() -> ListMcpResourcesResponse {
+    ListMcpResourcesResponse {
+        resources: vec![McpResourceMention {
+            mention: "@notes:file:///intro".into(),
+            ..Default::default()
+        }],
+    }
+}
+
+pub fn files() -> SuggestFilesResponse {
+    SuggestFilesResponse {
+        paths: vec!["src/main.rs".into()],
+    }
+}
