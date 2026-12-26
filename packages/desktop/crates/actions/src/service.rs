@@ -208,6 +208,14 @@ macro_rules! feature_queries {
                 get_external_skill GET_EXTERNAL_SKILL GetExternalSkill GetExternalSkillRequest GetExternalSkillResponse;
             }
             agent::plugin_service {
+                install_plugin INSTALL_PLUGIN InstallPlugin InstallPluginRequest InstallPluginResponse;
+                update_plugin UPDATE_PLUGIN UpdatePlugin UpdatePluginRequest UpdatePluginResponse;
+                remove_plugin REMOVE_PLUGIN RemovePlugin RemovePluginRequest RemovePluginResponse;
+                set_plugin_pinned SET_PLUGIN_PINNED SetPluginPinned SetPluginPinnedRequest SetPluginPinnedResponse;
+                add_plugin_marketplace ADD_PLUGIN_MARKETPLACE AddPluginMarketplace AddPluginMarketplaceRequest AddPluginMarketplaceResponse;
+                update_plugin_marketplace UPDATE_PLUGIN_MARKETPLACE UpdatePluginMarketplace UpdatePluginMarketplaceRequest UpdatePluginMarketplaceResponse;
+                remove_plugin_marketplace REMOVE_PLUGIN_MARKETPLACE RemovePluginMarketplace RemovePluginMarketplaceRequest RemovePluginMarketplaceResponse;
+                get_plugin_pane GET_PLUGIN_PANE GetPluginPane GetPluginPaneRequest GetPluginPaneResponse;
                 set_plugin_enabled SET_PLUGIN_ENABLED SetPluginEnabled SetPluginEnabledRequest SetPluginEnabledResponse;
                 set_plugin_approval SET_PLUGIN_APPROVAL SetPluginApproval SetPluginApprovalRequest SetPluginApprovalResponse;
                 list_plugins LIST_PLUGINS ListPlugins ListPluginsRequest ListPluginsResponse;
