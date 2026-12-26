@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Check native desktop dependencies and shared GPUI control ownership offline."""
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+# Each entry lists direct dependencies. Only the composition root can install features.
+ALLOWED = {
+    "wire": set(),
+    "session": {"wire"},
+    "transport": {"session", "wire"},
+    "links": set(),
+    "auth": set(),
+    "platform": {"links", "auth"},
+    "locales": set(),
+    "ui": {"locales"},
+    "input": {"ui", "locales"},
+    "workspace": {"session", "wire", "locales"},
+    "actions": {"session", "wire"},
+    "runtime": {"actions", "auth", "platform", "transport", "session", "wire", "workspace", "locales"},
+    "markdown": {"ui", "locales"},
+    "transcript": {"workspace", "session", "wire", "ui", "locales", "markdown"},
+    "shell": {"workspace", "session", "wire", "transcript", "input", "ui", "locales", "actions", "links"},
+    "feature": {"workspace", "session", "wire", "ui", "input", "locales"},
+    "smoke": {"platform", "auth", "session", "transport", "wire"},
+    "app": {
+        "auth", "links", "platform", "transport", "session", "wire", "workspace",
+        "ui", "input", "transcript", "shell", "feature", "runtime", "actions", "locales",
+    },
+}
+GPUI_OWNERS = {"app", "shell", "transcript", "ui", "input", "feature", "markdown"}
+
+# Only declarations and low-level interaction builders count. Calling a shared
+# control from multiple places (including domain-specific actions) is expected.
+RUST_LITERAL = re.compile(
+    r'//[^\n]*|/\*.*?\*/|\b[bc]?r(#*)".*?"\1|"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)\'',
+    re.DOTALL,
+)
+CONTROL = re.compile(
+    r"\bstruct\s+(Button|IconButton|CopyButton|Tooltip|TextInput)\b"
+    r"|\bfn\s+(button|icon_button|copy_button|icon|wordmark|keycap|primary_shortcut|tooltip"
+    r"|list_row|list_action|folder_action|group_action)"
+    r"\s*\((?!\s*&?\s*(?:mut\s+)?self\b)"
+    r"|\bimpl\s+(?:gpui::)?(EntityInputHandler)\s+for\b"
+)
+POINTER_ACTION = re.compile(r"\.cursor_pointer\s*\(\s*\)\s*\.(?:hover|active|tab_index|on_click)\s*\(")
+
+
+def check_controls(root, roles):
+    """Keep control implementations unique while allowing ordinary GPUI event consumers."""
+    definitions = {}
+    for directory, role in sorted(roles.items()):
+        if role not in GPUI_OWNERS:
+            continue
+        for path in sorted((directory / "src").rglob("*.rs")):
+            source = RUST_LITERAL.sub(
+                lambda match: "\n" * match[0].count("\n") + " ", path.read_text(encoding="utf-8")
+            )
+            for match in CONTROL.finditer(source):
+                name = match[match.lastindex]
+                required = "input" if name in {"TextInput", "EntityInputHandler"} else "ui"
+                line = source.count("\n", 0, match.start()) + 1
+                site = f"{path.relative_to(root)}:{line}"
+                if role != required:
+                    yield f"{site} use {name} from crates/{required}"
+                    continue
+                key = "Button" if name == "IconButton" else name
+                if key in definitions:
+                    yield f"{site} duplicates {key} in {definitions[key]}"
+                definitions[key] = site
+            if role != "ui":
+                for match in POINTER_ACTION.finditer(source):
+                    line = source.count("\n", 0, match.start()) + 1
+                    yield f"{path.relative_to(root)}:{line} use a shared button or list action from crates/ui"
+
+
+def owner(directory):
+    """Resolve a workspace role by location, independently of package aliases."""
+    if directory == Path("app"):
+        return "app"
+    if directory.parent == Path("features"):
+        return "feature"
+    if directory.parent == Path("crates") and directory.name not in {"app", "feature"}:
+        return directory.name
+    return None
+
+
+def check(root):
+    """Return all invalid desktop dependency edges, including inactive Cargo features."""
+    result = subprocess.run(
+        ["cargo", "metadata", "--format-version", "1", "--no-deps", "--offline"],
+        cwd=root, stdout=subprocess.PIPE, text=True, check=True,
+    )
+    packages = {
+        Path(package["manifest_path"]).parent: package["dependencies"]
+        for package in json.loads(result.stdout)["packages"]
+    }
+    roles = {directory: owner(directory.relative_to(root)) for directory in packages}
+    problems = list(check_controls(root, roles))
+    for directory, dependencies in packages.items():
+        manifest = directory.relative_to(root) / "Cargo.toml"
+        role = roles[directory]
+        if role not in ALLOWED:
+            problems.append(f"{manifest} has no dependency policy")
+            continue
+        for dependency in dependencies:
+            if dependency["kind"] == "dev":
+                continue
+            name = dependency["name"]
+            if "path" in dependency:
+                target = roles.get(Path(dependency["path"]).resolve())
+                if role == "app" and target == "feature" and not dependency["optional"]:
+                    problems.append(f"{manifest} must declare {name} as optional")
+                    continue
+                permitted = target in ALLOWED[role]
+            elif role == "wire":
+                permitted = name in {"prost", "prost-types"}
+            elif name == "gpui" or name.startswith(("gpui-", "gpui_")):
+                permitted = role in GPUI_OWNERS
+            elif name in {"reqwest", "hyper", "tokio-tungstenite", "tonic"}:
+                permitted = role == "transport"
+            else:
+                permitted = name != "tauri" and not name.startswith(("harness-", "tauri-"))
+            if not permitted:
+                problems.append(f"{manifest} cannot depend on {name}")
+    return sorted(problems)
+
+
+def main():
+    try:
+        problems = check(Path(__file__).resolve().parents[1])
+    except subprocess.CalledProcessError as error:
+        return error.returncode
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    return int(bool(problems))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
