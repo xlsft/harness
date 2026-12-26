@@ -15,7 +15,9 @@ fn first_submit_waits_for_replay_then_retries_with_the_same_uuid(cx: &mut TestAp
     cx.simulate_keystrokes("h i shift-enter o k");
     assert!(app.commands.is_empty());
     cx.simulate_keystrokes("enter enter");
-    assert!(matches!(app.commands.try_recv(), Ok(Command::Create(path)) if path.is_empty()));
+    assert!(
+        matches!(app.commands.try_recv(), Ok(Command::Create(request)) if request.cwd.is_empty())
+    );
     assert!(app.commands.is_empty());
     app.open(cx);
     assert!(app.commands.is_empty());
@@ -63,7 +65,9 @@ fn link_prompt_remains_an_editable_draft_until_enter(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("space i t");
     assert!(app.commands.is_empty());
     cx.simulate_keystrokes("enter");
-    assert!(matches!(app.commands.try_recv(), Ok(Command::Create(path)) if path.is_empty()));
+    assert!(
+        matches!(app.commands.try_recv(), Ok(Command::Create(request)) if request.cwd.is_empty())
+    );
     app.open(cx);
     app.finish(cx);
     assert!(matches!(

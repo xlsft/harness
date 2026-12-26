@@ -9,8 +9,8 @@ use harness_runtime::Desktop;
 use harness_session::{Catalog, Session};
 use harness_wire::harness::{
     agent::v1::{
-        PermissionMode, SessionInfo, SetEffortRequest, SetModelRequest, SetPermissionModeRequest,
-        UpdateSessionRequest, session_event::Event, turn_finished,
+        CreateSessionRequest, PermissionMode, SessionInfo, SetEffortRequest, SetModelRequest,
+        SetPermissionModeRequest, UpdateSessionRequest, session_event::Event, turn_finished,
     },
     llm::v1::Effort,
 };
@@ -117,8 +117,11 @@ impl Window {
     }
 
     async fn send_prompt(&self, project: &Path) -> String {
-        self.submit(Command::Create(project.to_str().unwrap().into()))
-            .await;
+        self.submit(Command::Create(Box::new(CreateSessionRequest {
+            cwd: project.to_str().unwrap().into(),
+            ..Default::default()
+        })))
+        .await;
         let Update::Opening(id) = self.response().await else {
             panic!("missing session selection");
         };

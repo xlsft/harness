@@ -1,8 +1,9 @@
 use harness_session::{Catalog, Session};
 use harness_wire::harness::agent::v1::{
-    AnswerQuestionRequest, InitializeResponse, RecentFolder, RemoveQueuedMessageRequest,
-    RespondToPermissionRequest, RespondToPlanRequest, SetAcpModeRequest, SetEffortRequest,
-    SetModelRequest, SetPermissionModeRequest, UpdateSessionRequest,
+    AnswerQuestionRequest, CreateSessionRequest, InitializeResponse, RecentFolder,
+    RemoveQueuedMessageRequest, RespondToPermissionRequest, RespondToPlanRequest,
+    SetAcpModeRequest, SetEffortRequest, SetModelRequest, SetPermissionModeRequest,
+    UpdateSessionRequest,
 };
 use std::sync::{Arc, RwLock};
 
@@ -15,8 +16,8 @@ pub enum Command {
     Open(String),
     /// Release the window reader without interrupting a running turn.
     Deselect,
-    /// Start in a folder, or without one for an empty path.
-    Create(String),
+    /// Start a new session with the composer’s generated request.
+    Create(Box<CreateSessionRequest>),
     Send {
         uuid: String,
         session_id: String,

@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use gpui::Context;
 use harness_session::Session;
+use harness_wire::harness::agent::v1::CreateSessionRequest;
 use uuid::Uuid;
 
 use super::{Command, Screen, Shell};
@@ -133,7 +134,11 @@ impl Shell {
         drop(session);
         let text = self.editor.read(cx).value().to_owned();
         let Some(id) = self.selected.as_deref() else {
-            if self.dispatch(Command::Create(self.folder.path().to_owned()), cx) {
+            let request = CreateSessionRequest {
+                cwd: self.folder.path().to_owned(),
+                ..Default::default()
+            };
+            if self.dispatch(Command::Create(Box::new(request)), cx) {
                 self.navigating = true;
                 self.drafts.pending = Some(Submission::Creating(text));
             }

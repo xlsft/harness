@@ -98,8 +98,11 @@ impl Connection {
                     self.readers.shutdown().await;
                     return Ok(Some(command));
                 }
-                Command::Open(id) => self.open(Some(id), String::new(), updates, &redraw).await,
-                Command::Create(cwd) => self.open(None, cwd, updates, &redraw).await,
+                Command::Open(id) => {
+                    self.open(Some(id), CreateSessionRequest::default(), updates, &redraw)
+                        .await
+                }
+                Command::Create(request) => self.open(None, *request, updates, &redraw).await,
                 Command::UpdateSession(request) => self.update_session(request, updates).await,
                 command => self.apply(command).await,
             };
@@ -150,7 +153,7 @@ impl Connection {
     async fn open(
         &mut self,
         id: Option<String>,
-        mut cwd: String,
+        mut request: CreateSessionRequest,
         updates: &Sender<Update>,
         redraw: &Sender<Shared>,
     ) -> Result<Update, Error> {
@@ -162,15 +165,12 @@ impl Connection {
             (remote.id.clone(), None)
         } else {
             if let Some(info) = existing {
-                cwd.clone_from(&info.cwd);
+                request.cwd.clone_from(&info.cwd);
+                request.resume_session_id.clone_from(&info.id);
             }
             let info = self
                 .client
-                .create_session(CreateSessionRequest {
-                    cwd,
-                    resume_session_id: id.unwrap_or_default(),
-                    ..Default::default()
-                })
+                .create_session(request)
                 .await?
                 .session
                 .ok_or(Error::Protocol)?;
