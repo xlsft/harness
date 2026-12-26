@@ -72,7 +72,18 @@ impl<T: 'static> Resource<T> {
         success: impl FnOnce(&mut V, &mut Context<V>) + 'static,
     ) {
         self.clear();
-        self.start(cx, select, request, |_| true, success);
+        self.refresh_then(cx, select, request, success);
+    }
+
+    /// Preserve prior data on failure and notify the owner only on success.
+    pub(crate) fn refresh_then<V: 'static>(
+        &mut self,
+        cx: &mut Context<V>,
+        select: impl FnOnce(&mut V) -> &mut Self + 'static,
+        request: impl Future<Output = Result<T, String>> + 'static,
+        success: impl FnOnce(&mut V, &mut Context<V>) + 'static,
+    ) {
+        self.refresh_if_then(cx, select, request, |_| true, success);
     }
 
     /// Refresh the same selection while retaining its data on failure.
@@ -93,10 +104,11 @@ impl<T: 'static> Resource<T> {
         request: impl Future<Output = Result<T, String>> + 'static,
         changed: impl FnOnce(&T) -> bool + 'static,
     ) {
-        self.start(cx, select, request, changed, |_, _| {});
+        self.refresh_if_then(cx, select, request, changed, |_, _| {});
     }
 
-    fn start<V: 'static>(
+    /// Check for a changed response before notifying the owner of a successful refresh.
+    pub(crate) fn refresh_if_then<V: 'static>(
         &mut self,
         cx: &mut Context<V>,
         select: impl FnOnce(&mut V) -> &mut Self + 'static,
@@ -236,7 +248,9 @@ mod tests {
         pane.update(cx, |pane, cx| {
             assert_eq!(pane.value.data(), Some(&1));
             pane.value
-                .refresh(cx, value, async { Err("offline".into()) });
+                .refresh_then(cx, value, async { Err("offline".into()) }, |_, _| {
+                    panic!("unsaved revision")
+                });
         });
         cx.run_until_parked();
         pane.update(cx, |pane, _| {
