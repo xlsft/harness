@@ -51,6 +51,20 @@ fn quote(source: &str) -> String {
     text
 }
 
+/// Right-aligned author content shared by the main transcript and side conversations.
+pub fn user_bubble(theme: Theme) -> Div {
+    column()
+        .max_w(relative(0.78))
+        .gap(px(7.))
+        .line_height(px(20.))
+        .text_color(theme.strong)
+        .bg(theme.hover)
+        .border_1()
+        .border_color(theme.line)
+        .px(px(12.))
+        .py(px(9.))
+}
+
 impl Transcript {
     pub(super) fn message(
         &self,
@@ -66,17 +80,10 @@ impl Transcript {
             Some(Event::AssistantMessage(assistant)) => (Author::Assistant, &assistant.content),
             _ => return div(),
         };
-        let mut body = column().gap(px(10.)).map(|view| match author {
-            Author::User => view
-                .max_w(relative(0.78))
-                .text_color(theme.strong)
-                .bg(theme.hover)
-                .border_1()
-                .border_color(theme.line)
-                .px(px(12.))
-                .py(px(9.)),
-            Author::Assistant => view.w_full(),
-        });
+        let mut body = match author {
+            Author::User => user_bubble(theme),
+            Author::Assistant => column().w_full().gap(px(10.)),
+        };
         let mut previews = harness_ui::Previews::default();
         for (part_index, part) in parts.iter().enumerate() {
             body = match part.block.as_ref() {
