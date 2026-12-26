@@ -350,7 +350,7 @@ impl Providers {
                     )
                     .disabled(self.busy())
                     .on_click(cx.listener(|this, _, window, cx| {
-                        this.secret(window, cx)
+                        this.secret(Target::Subscription, window, cx)
                     })),
                 );
         }

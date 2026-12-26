@@ -4,6 +4,7 @@ use harness_input::{Confirmation, Placeholder};
 #[derive(Clone)]
 pub(super) enum Change {
     Disconnect,
+    Credential { credential_id: String, global: bool },
     Uninstall,
     Endpoint,
     Model(String),
@@ -15,6 +16,13 @@ impl Change {
     fn warning(&self) -> &'static str {
         match self {
             Self::Uninstall => tt("providers.acp.removeWarning"),
+            Self::Credential { global, .. } => {
+                if *global {
+                    tt("providers.keys.globalWarning")
+                } else {
+                    tt("providers.keys.warning")
+                }
+            }
             Self::Disconnect => tt("providers.subscription.disconnectNotice"),
             Self::Endpoint => tt("providers.remove.endpointWarning"),
             Self::Model(_) => tt("providers.remove.localModelWarning"),
@@ -32,6 +40,8 @@ impl Change {
 
 pub(super) enum Form {
     Secret {
+        target: Target,
+        label: Option<Entity<TextInput>>,
         input: Entity<TextInput>,
         _watch: Subscription,
     },
@@ -85,7 +95,7 @@ impl Providers {
         }
     }
 
-    fn load_protocols(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn load_protocols(&mut self, cx: &mut Context<Self>) {
         let service = self.ctx.service.clone();
         self.presets.load_then(
             cx,
@@ -170,7 +180,7 @@ impl Providers {
         cx.notify();
     }
 
-    pub(super) fn secret(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn secret(&mut self, target: Target, window: &mut Window, cx: &mut Context<Self>) {
         if self.busy() {
             return;
         }
@@ -182,6 +192,16 @@ impl Providers {
             )
         });
         self.form = Some(Form::Secret {
+            label: matches!(&target, Target::Add).then(|| {
+                cx.new(|cx| {
+                    TextInput::single_line(
+                        Placeholder::Localized(|| tt("common.field.name")),
+                        window,
+                        cx,
+                    )
+                })
+            }),
+            target,
             _watch: cx.subscribe(&input, |_, _, _: &Changed, cx| cx.notify()),
             input,
         });
@@ -209,10 +229,21 @@ impl Providers {
         }
         let service = self.ctx.service.clone();
         match &self.form {
-            Some(Form::Secret { input, .. })
-                if !input.read(cx).composing() && !input.read(cx).value().trim().is_empty() =>
-            {
-                self.connect(Some(input.read(cx).value().trim().into()), cx);
+            Some(Form::Secret {
+                input,
+                target,
+                label,
+                ..
+            }) if !input.read(cx).composing() && !input.read(cx).value().trim().is_empty() => {
+                self.save_secret(
+                    target.clone(),
+                    input.read(cx).value().trim().into(),
+                    label
+                        .as_ref()
+                        .map(|value| value.read(cx).value().trim().to_owned())
+                        .unwrap_or_default(),
+                    cx,
+                );
             }
 
             Some(Form::Pull { input, .. }) => {
@@ -261,6 +292,21 @@ impl Providers {
                 };
                 match change {
                     Change::Uninstall => self.uninstall(cx),
+                    Change::Credential { credential_id, .. } => {
+                        if !self.provider().is_some_and(|p| {
+                            p.editable && p.credentials.iter().any(|key| key.id == *credential_id)
+                        }) {
+                            return;
+                        }
+                        let request = llm::DeleteProviderCredentialRequest {
+                            provider_id: id,
+                            credential_id: credential_id.clone(),
+                        };
+                        self.mutate(
+                            async move { service.delete_provider_credential(request).await },
+                            cx,
+                        );
+                    }
                     Change::Disconnect => self.disconnect(cx),
                     Change::Endpoint => {
                         let request = agent::RemoveLocalProviderRequest { id };
@@ -318,13 +364,28 @@ impl Providers {
             return body.child(pane::loading(theme));
         }
         let (body, label, enabled) = match form {
-            Form::Secret { input, .. } => (
-                body.child(pane::section(tt("extensions.scope.device"), theme))
-                    .child(pane::field(
-                        tt("providers.form.apiKey"),
-                        input.clone(),
-                        theme,
-                    )),
+            Form::Secret {
+                input,
+                target,
+                label,
+                ..
+            } => (
+                body.child(pane::section(
+                    if matches!(target, Target::Subscription) {
+                        tt("extensions.scope.device")
+                    } else {
+                        tt("providers.keys.title")
+                    },
+                    theme,
+                ))
+                .when_some(label.clone(), |body, label| {
+                    body.child(pane::field(tt("common.field.name"), label, theme))
+                })
+                .child(pane::field(
+                    tt("providers.form.apiKey"),
+                    input.clone(),
+                    theme,
+                )),
                 tt("common.action.save"),
                 !input.read(cx).composing() && !input.read(cx).value().trim().is_empty(),
             ),

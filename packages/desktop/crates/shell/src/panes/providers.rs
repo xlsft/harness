@@ -1,6 +1,7 @@
 //! Provider settings use the same connected service as the model picker.
 
 mod acp;
+mod credentials;
 mod form;
 mod local;
 mod pull;
@@ -8,6 +9,7 @@ mod remote;
 mod subscriptions;
 
 use super::{PaneContext, resource::Resource};
+use credentials::Target;
 use form::{Change, Form};
 use gpui::{
     AnyView, App, Context, Div, Entity, Render, Stateful, Subscription, Window, div, prelude::*, px,
@@ -102,6 +104,9 @@ impl Providers {
         }
         let service = self.ctx.service.clone();
         let tab = self.tab;
+        if tab == Tab::Api {
+            self.load_protocols(cx);
+        }
         if tab == Tab::Subscriptions {
             self.load_chat(cx);
         }

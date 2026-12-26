@@ -43,6 +43,7 @@ impl Providers {
             .child(provider.r#type.clone())
             .child(provider.api_key_hint.clone()),
         );
+        body = self.credentials(body, provider, theme, cx);
         for model in &provider.models {
             let name = if model.display_name.is_empty() {
                 &model.id
