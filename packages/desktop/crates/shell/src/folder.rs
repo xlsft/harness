@@ -212,7 +212,7 @@ impl Shell {
                             .gap(px(10.))
                             .px(px(10.))
                             .border_l_2()
-                            .border_color(theme.surface)
+                            .border_color(gpui::transparent_black())
                             .when(selected, |view| {
                                 view.bg(theme.raised)
                                     .border_color(theme.accent)
