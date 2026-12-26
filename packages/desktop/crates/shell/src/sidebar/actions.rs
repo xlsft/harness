@@ -84,11 +84,7 @@ impl Shell {
                 MenuAnchor::TopRight,
             ),
             Location::Header => (
-                trigger
-                    .debug_selector(|| "header-session-actions".into())
-                    .size(px(16.))
-                    .tooltip(tooltip(tt("session.history.menu")))
-                    .child(icon("down", 14., theme.muted)),
+                self.title_button(crate::navigation::title(info)),
                 MenuAnchor::BottomLeft,
             ),
         };
@@ -114,7 +110,11 @@ impl Shell {
                 cx.notify();
             }))
             .disabled(self.busy() || info.archived)
-            .width(320.);
+            .width(if location == Location::Header {
+                288.
+            } else {
+                320.
+            });
         let actions = if location == Location::Sidebar
             && !info.remote
             && !info.no_folder

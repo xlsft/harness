@@ -1,13 +1,10 @@
-use gpui::{Context, Div, FontWeight, MouseButton, Window, WindowControlArea, div, prelude::*, px};
-use harness_locales::tt;
-use harness_ui::{Theme, icon, icon_button, menu, row, tooltip};
-
-use super::{
-    Shell,
-    navigation::{narrow, title},
-    panes::Pane,
-    sidebar::Location,
+use gpui::{
+    Context, Div, FontWeight, MouseButton, Stateful, Window, WindowControlArea, div, prelude::*, px,
 };
+use harness_locales::tt;
+use harness_ui::{Theme, icon, icon_button, menu, row, spinner, tooltip};
+
+use super::{Shell, navigation::narrow, panes::Pane, sidebar::Location};
 
 const TRAFFIC_LIGHT_INSET: f32 = 84.;
 const COMPACT_HEADER_WIDTH: f32 = 640.;
@@ -30,6 +27,34 @@ fn drag_region() -> Div {
 }
 
 impl Shell {
+    pub(crate) fn title_button(&self, heading: &str) -> Stateful<Div> {
+        let theme = Theme::current();
+        row()
+            .id("header-title")
+            .debug_selector(|| "header-session-actions".into())
+            .min_w_0()
+            .gap(px(8.))
+            .p(px(4.))
+            .rounded(px(6.))
+            .hover(|style| style.bg(theme.hover))
+            .tooltip(tooltip(heading.to_owned()))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(14.))
+                    .line_height(px(20.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme.strong)
+                    .child(heading.to_owned()),
+            )
+            .when_else(
+                self.busy(),
+                |button| button.child(spinner("session-title-busy", 15., theme.muted)),
+                |button| button.child(icon("down", 15., theme.muted)),
+            )
+    }
+
     fn session_tools(&self, compact: bool, cx: &Context<Self>) -> Div {
         let theme = Theme::current();
 
@@ -91,8 +116,7 @@ impl Shell {
         } else {
             12.
         };
-        let compact = window.viewport_size().width
-            < px(COMPACT_HEADER_WIDTH) + self.visible_sidebar_width(window);
+        let compact = self.session_width(window) < px(COMPACT_HEADER_WIDTH);
         let navigation = row()
             .flex_none()
             .h_full()
@@ -143,10 +167,10 @@ impl Shell {
             .as_deref()
             .filter(|_| !self.navigating)
             .and_then(|id| self.sessions.get(id));
-        let heading = match current {
-            Some(session) => title(session),
-            None if self.navigating || self.selected.is_some() => "",
-            None => tt("session.action.create"),
+        let heading = if self.navigating || self.selected.is_some() {
+            ""
+        } else {
+            tt("session.action.create")
         };
         let label = row()
             .pl(px(if expanded { 16. } else { 6. }))
@@ -156,23 +180,20 @@ impl Shell {
             current.and_then(|info| self.rename_row(info, Location::Header, cx))
         {
             label.child(editor.w(px(260.)).min_w_0())
+        } else if let Some(info) = current {
+            label.child(self.session_actions(info, Location::Header, cx))
         } else {
-            label
-                .child(
-                    div()
-                        .id("header-title")
-                        .min_w_0()
-                        .truncate()
-                        .text_size(px(14.))
-                        .line_height(px(20.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(theme.strong)
-                        .tooltip(tooltip(heading.to_owned()))
-                        .child(heading.to_owned()),
-                )
-                .when_some(current, |view, info| {
-                    view.child(self.session_actions(info, Location::Header, cx))
-                })
+            label.child(
+                div()
+                    .id("header-title")
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(13.5))
+                    .line_height(px(20.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme.strong)
+                    .child(heading.to_owned()),
+            )
         };
         header
             .pr(px(16.))
