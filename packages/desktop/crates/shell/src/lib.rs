@@ -8,6 +8,7 @@ mod decisions;
 mod files;
 mod folder;
 mod header;
+mod layout;
 mod links;
 mod login;
 mod navigation;
@@ -35,6 +36,7 @@ use harness_workspace::{Command as Action, Registry};
 use composer::Drafts;
 use decisions::Decision;
 pub use harness_actions::{Command, Update};
+pub use layout::Layout;
 
 enum Screen {
     Connecting,

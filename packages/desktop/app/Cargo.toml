@@ -65,6 +65,7 @@ harness-links = { path = "../crates/links" }
 async-channel.workspace = true
 sys-locale = "0.3"
 gpui.workspace = true
+serde = { version = "1", features = ["derive"] }
 harness-ui = { path = "../crates/ui" }
 harness-auth = { path = "../crates/auth" }
 harness-input = { path = "../crates/input" }

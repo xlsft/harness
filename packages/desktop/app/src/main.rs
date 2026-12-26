@@ -1,10 +1,9 @@
 mod language;
+mod layout;
 mod links;
 mod menu;
 mod quit;
-use gpui::{
-    App, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
-};
+use gpui::{App, Application, TitlebarOptions, WindowOptions, prelude::*, px};
 use harness_auth::Auth;
 use harness_desktop::tools;
 use harness_platform::Supervisor;
@@ -40,6 +39,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let worker = thread::Builder::new().name("agent".into()).spawn(move || {
         runtime.block_on(desktop.run(requests, events));
     })?;
+    let placement = layout::Placement::load();
     let application = Application::new().with_assets(harness_ui::Icons);
     let links = links::listen(&application);
     application.run(move |cx: &mut App| {
@@ -50,15 +50,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         })
         .detach();
-        let bounds = Bounds::centered(None, size(px(1440.), px(900.)), cx);
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
                 title: Some("Harness".into()),
                 appears_transparent: true,
                 traffic_light_position: Some(gpui::point(px(14.), px(15.))),
             }),
-            ..Default::default()
+            ..placement.options(cx)
         };
         let window = cx
             .open_window(options, move |window, cx| {
@@ -78,6 +76,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 })
             })
             .expect("could not open Harness");
+        placement.install(window, cx);
         quit::install(window, cx);
         menu::install(cx);
         links.attach(window, cx);

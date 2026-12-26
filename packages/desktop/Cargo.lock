@@ -2539,6 +2539,7 @@ dependencies = [
  "harness-web",
  "harness-wire",
  "harness-workspace",
+ "serde",
  "sys-locale",
  "tokio",
 ]
@@ -2725,6 +2726,7 @@ dependencies = [
  "harness-wire",
  "harness-workspace",
  "image",
+ "serde",
  "serde_json",
  "uuid",
  "vt100",
