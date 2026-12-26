@@ -1,5 +1,6 @@
 //! Shell tool cards and background task observations. Only Bash exposes foreground controls.
 
+mod tasks;
 mod timing;
 
 use harness_locales::{format_tt, tt};
@@ -34,6 +35,24 @@ pub const TOOLS: &[ToolPresentation] = &[
         warning: Some(warning),
         body: stdout,
         ..ToolPresentation::exact("shell.powershell", "PowerShell")
+    },
+    ToolPresentation {
+        icon: Icon::Terminal,
+        title: tasks::output,
+        body: stdout,
+        ..ToolPresentation::exact("shell.output", "TaskOutput")
+    },
+    ToolPresentation {
+        icon: Icon::Named("clock"),
+        title: tasks::monitor,
+        body: tasks::row,
+        ..ToolPresentation::exact("shell.monitor", "Monitor")
+    },
+    ToolPresentation {
+        icon: Icon::Named("clock"),
+        title: tasks::wait,
+        body: tasks::row,
+        ..ToolPresentation::exact("shell.wait", "Wait")
     },
 ];
 
