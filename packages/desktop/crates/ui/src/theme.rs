@@ -6,6 +6,7 @@ struct ThemeStore {
     mode: &'static str,
     system_dark: bool,
     palette: Theme,
+    revision: u64,
 }
 
 thread_local! {
@@ -14,6 +15,7 @@ thread_local! {
         mode: "system",
         system_dark: false,
         palette: Theme::light(),
+        revision: 0,
     });
 }
 
@@ -28,8 +30,12 @@ impl ThemeStore {
             _ if store.system_dark => Theme::dark(),
             _ => Theme::light(),
         };
+        let changed = previous != store.palette;
+        if changed {
+            store.revision = store.revision.wrapping_add(1);
+        }
         STORE.set(store);
-        previous != store.palette
+        changed
     }
 
     fn appearance(appearance: WindowAppearance) -> bool {
@@ -73,6 +79,11 @@ impl Theme {
     /// Resolve the current tokens at render time, including inside overlays and dialogs.
     pub fn current() -> Self {
         STORE.get().palette
+    }
+
+    /// Invalidate cached presentation data only when the effective palette changes.
+    pub fn revision() -> u64 {
+        STORE.get().revision
     }
 
     /// Follow the system even while an explicit device preference masks its appearance.
@@ -212,6 +223,22 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn revision_tracks_effective_colors_independently_of_device_mode() {
+        Theme::set_mode("light");
+        let before = Theme::revision();
+        ThemeStore::appearance(WindowAppearance::Dark);
+        assert_eq!(Theme::revision(), before);
+        Theme::set_mode("system");
+        let dark = Theme::revision();
+        assert_ne!(dark, before);
+        Theme::set_mode("dark");
+        assert_eq!(Theme::revision(), dark);
+        Theme::set_mode("system");
+        ThemeStore::appearance(WindowAppearance::Light);
+        assert_ne!(Theme::revision(), dark);
     }
 
     #[test]
