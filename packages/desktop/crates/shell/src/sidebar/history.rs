@@ -318,17 +318,19 @@ impl Shell {
                         .on_open(cx.listener(|this, _, _, _| this.sidebar.context_menu = None)),
                 ),
             );
-        interactive(control, theme).on_click(cx.listener(move |this, event, window, cx| {
-            if event.click_count() == 2 {
-                this.rename(&id, Location::Sidebar, window, cx);
-                return;
-            }
-            if !selected || this.active.is_none() {
-                this.navigate(Command::Open(id.clone()), cx);
-            }
-            this.show_sidebar = false;
-            cx.notify();
-        }))
+        interactive(control, theme).on_click(cx.listener(
+            move |this, event: &gpui::ClickEvent, window, cx| {
+                if event.click_count() == 2 {
+                    this.rename(&id, Location::Sidebar, window, cx);
+                    return;
+                }
+                if !selected || this.active.is_none() {
+                    this.navigate(Command::Open(id.clone()), cx);
+                }
+                this.show_sidebar = false;
+                cx.notify();
+            },
+        ))
     }
 }
 
