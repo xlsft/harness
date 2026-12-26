@@ -2,7 +2,7 @@ use super::Browser;
 use gpui::{Context, Div, div, prelude::*, px};
 use harness_locales::tt;
 use harness_ui::{
-    Theme, column, copy_button, icon, icon_button, menu, menu_item, pane, row, spinner, tooltip,
+    LoaderSize, Theme, column, icon, icon_button, loading_mark, menu, menu_item, pane, row, tooltip,
 };
 use harness_wire::harness::agent::v1::{BrowserTab, browser_viewport::Preset};
 use serde_json::json;
@@ -44,6 +44,16 @@ pub(super) fn destination(input: &str) -> String {
         return url;
     }
     format!("https://{value}")
+}
+
+fn tab_letter(title: &str, url: &str) -> String {
+    let text = if title.is_empty() {
+        url.split_once("://")
+            .map_or(url, |(_, host)| host.strip_prefix("www.").unwrap_or(host))
+    } else {
+        title
+    };
+    text.chars().next().unwrap_or('·').to_uppercase().collect()
 }
 
 impl Browser {
@@ -105,14 +115,25 @@ impl Browser {
         let selected = self.tab().is_some_and(|current| current.tab_id == id);
         let close = pane::TabCommand::Close(vec![id.clone()]);
         let target = id.clone();
-        let tab = pane::tab(
+        let leading = if tab.loading {
+            loading_mark(("browser-progress", index), LoaderSize::Inline).into_any_element()
+        } else {
+            row()
+                .size(px(14.))
+                .flex_none()
+                .justify_center()
+                .bg(theme.raised)
+                .text_size(px(9.))
+                .text_color(theme.strong)
+                .child(tab_letter(&tab.title, &tab.url))
+                .into_any_element()
+        };
+        let tab = pane::workspace_tab(
             ("browser-tab", index),
             self.tabs.label(&id, title),
             selected,
+            Some(leading),
         )
-        .when(tab.loading, |item| {
-            item.child(spinner(("browser-progress", index), 13., theme.accent))
-        })
         .when(tab.console_errors > 0, |item| {
             item.child(
                 div()
@@ -149,10 +170,12 @@ impl Browser {
         let ordered = self
             .tabs
             .order(state.tabs.iter().map(|tab| tab.tab_id.clone()));
+        let selected = self.tab().map(|tab| tab.tab_id.clone());
+        let scroll = self.tabs.reveal(&ordered, selected.as_ref());
         let tab = self.tab();
         let busy = self.busy();
         let url = tab.map_or_else(String::new, |tab| tab.url.clone());
-        let no_address = url.is_empty() || url == "about:blank";
+        let no_address = url.is_empty();
         let controls = [
             (
                 "arrow-left",
@@ -199,86 +222,81 @@ impl Browser {
                     .on_click(cx.listener(move |this, _, _, cx| this.pick_viewport(preset, cx)))
             }),
         );
-        let settings = menu(
-            "browser-settings",
-            row()
-                .id("browser-settings-trigger")
-                .size(px(24.))
-                .justify_center()
-                .tooltip(tooltip(tt("browser.settings.title")))
-                .child(icon("more", 15., theme.muted)),
-        )
-        .disabled(busy)
-        .item(
-            menu_item(if state.taken_over {
-                tt("browser.control.release")
-            } else {
-                tt("browser.control.acquire")
-            })
-            .on_click(cx.listener(|this, _, _, cx| {
-                let on = this.state.as_ref().is_some_and(|state| !state.taken_over);
-                this.send(json!({"type":"takeover","on":on}), cx);
-            })),
-        )
-        .items((!state.real_chrome).then(|| {
-            menu_item(tt("browser.action.devTools"))
-                .selected(self.inspector.is_some())
-                .disabled(!self.can_inspect())
-                .on_click(cx.listener(|this, _, _, cx| this.inspect(cx)))
-        }))
-        .item(
-            menu_item(tt("browser.action.clearData"))
-                .danger()
-                .disabled(state.real_chrome)
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.confirmation = Some(super::Confirmation::new(
-                        tt("pane.browser.title").into(),
-                        window,
-                        cx,
-                    ));
-                    cx.notify();
+        let settings = pane::workspace_menu("browser-settings", tt("browser.settings.title"))
+            .disabled(busy)
+            .item(
+                menu_item(tt("browser.address.copy"))
+                    .disabled(no_address)
+                    .on_click(move |_, _, cx| {
+                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(url.clone()));
+                    }),
+            )
+            .item(
+                menu_item(if state.taken_over {
+                    tt("browser.control.release")
+                } else {
+                    tt("browser.control.acquire")
+                })
+                .on_click(cx.listener(|this, _, _, cx| {
+                    let on = this.state.as_ref().is_some_and(|state| !state.taken_over);
+                    this.send(json!({"type":"takeover","on":on}), cx);
                 })),
-        )
-        .separator()
-        .item(
-            menu_item(tt("browser.session.stop"))
-                .danger()
-                .confirm(tt("browser.session.confirmStop"))
-                .on_click(cx.listener(|this, _, _, cx| this.stop(cx))),
-        );
+            )
+            .items((!state.real_chrome).then(|| {
+                menu_item(tt("browser.action.devTools"))
+                    .selected(self.inspector.is_some())
+                    .disabled(!self.can_inspect())
+                    .on_click(cx.listener(|this, _, _, cx| this.inspect(cx)))
+            }))
+            .item(
+                menu_item(tt("browser.action.clearData"))
+                    .danger()
+                    .disabled(state.real_chrome)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.confirmation = Some(super::Confirmation::new(
+                            tt("pane.browser.title").into(),
+                            window,
+                            cx,
+                        ));
+                        cx.notify();
+                    })),
+            )
+            .separator()
+            .item(
+                menu_item(tt("browser.session.stop"))
+                    .danger()
+                    .confirm(tt("browser.session.confirmStop"))
+                    .on_click(cx.listener(|this, _, _, cx| this.stop(cx))),
+            );
+        let tabs = ordered.iter().enumerate().filter_map(|(index, id)| {
+            let tab = state.tabs.iter().find(|tab| &tab.tab_id == id)?;
+            Some(self.tab_item(tab, index, &ordered, cx))
+        });
+        let header = pane::workspace_header(None)
+            .child(pane::workspace_strip(
+                "browser-tabs",
+                &scroll,
+                tabs,
+                tt("browser.tab.create"),
+                busy,
+                cx.listener(|this, _, _, cx| {
+                    this.send(json!({"type":"newTab"}), cx);
+                }),
+            ))
+            .when(busy, |view| {
+                view.child(loading_mark("browser-save", LoaderSize::Inline))
+            })
+            .child(settings);
         column()
             .flex_none()
             .min_w_0()
             .child(
-                pane::toolbar()
-                    .px_0()
-                    .child(
-                        row()
-                            .id("browser-tabs")
-                            .h_full()
-                            .min_w_0()
-                            .flex_1()
-                            .overflow_x_scroll()
-                            .children(ordered.iter().enumerate().filter_map(|(index, id)| {
-                                let tab = state.tabs.iter().find(|tab| &tab.tab_id == id)?;
-                                Some(self.tab_item(tab, index, &ordered, cx))
-                            })),
-                    )
-                    .child(
-                        icon_button("add-tab", "plus", tt("browser.tab.create"))
-                            .disabled(busy)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.send(json!({"type":"newTab"}), cx);
-                            })),
-                    )
-                    .when(busy, |view| {
-                        view.child(spinner("browser-save", 14., theme.muted))
-                    })
-                    .child(settings),
+                self.ctx
+                    .workspace_header(crate::panes::Pane::Browser, header, cx),
             )
             .child(
                 pane::toolbar()
-                    .gap(px(2.))
+                    .gap(px(4.))
                     .children(controls.map(|(glyph, label, command, enabled)| {
                         icon_button(command, glyph, label)
                             .hit_size(30.)
@@ -288,12 +306,6 @@ impl Browser {
                             }))
                     }))
                     .child(div().flex_1().min_w_0().child(self.address.clone()))
-                    .child(
-                        copy_button("copy-page", "copy", tt("browser.address.copy"), move || {
-                            url.clone()
-                        })
-                        .disabled(no_address),
-                    )
                     .child(
                         icon_button(
                             "record-browser",
@@ -317,6 +329,13 @@ impl Browser {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn page_initial_prefers_the_title_then_the_host() {
+        assert_eq!(tab_letter("ёж", "https://example.org"), "Ё");
+        assert_eq!(tab_letter("", "https://www.example.org"), "E");
+        assert_eq!(tab_letter("", ""), "·");
+    }
 
     #[test]
     fn search_and_loopback_match_the_browser_address_bar() {
