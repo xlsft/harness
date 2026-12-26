@@ -86,8 +86,45 @@ fn entrance(time: f32) -> f32 {
     2.4 * t * (1. - t) * (1. - t) + 3. * t * t * (1. - t) + t * t * t
 }
 
+/// Harness mark sizes for the available layout slots.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoaderSize {
+    /// Compact indicators inside a history row or file tree.
+    Compact,
+    /// Status text, toolbar actions and transcript steps.
+    Inline,
+    /// A pane waiting for its initial content.
+    Pane,
+    /// Application startup or a full-window transition.
+    Fullscreen,
+}
+
+impl LoaderSize {
+    fn width(self) -> f32 {
+        match self {
+            Self::Compact => 12.,
+            Self::Inline => 18.,
+            Self::Pane => 28.,
+            Self::Fullscreen => 72.,
+        }
+    }
+}
+
+/// Pair the inline mark with a localized description of the pending work.
+pub fn loading_row(id: impl Into<ElementId>, label: impl Into<gpui::SharedString>) -> Div {
+    let label = label.into();
+    crate::row()
+        .min_w_0()
+        .gap(px(9.))
+        .text_size(px(12.5))
+        .text_color(Theme::current().muted)
+        .child(loading_mark(id, LoaderSize::Inline))
+        .child(div().min_w_0().truncate().child(label))
+}
+
 /// Animate the three paths on one timeline, looping only the highlight.
-pub fn loading_mark(id: impl Into<ElementId>, width: f32) -> Div {
+pub fn loading_mark(id: impl Into<ElementId>, size: LoaderSize) -> Div {
+    let width = size.width();
     let accent = Theme::current().accent;
     div()
         .flex_none()
@@ -118,6 +155,20 @@ pub fn loading_mark(id: impl Into<ElementId>, width: f32) -> Div {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn all_loader_slots_preserve_the_mark_aspect_ratio() {
+        for (size, width, height) in [
+            (LoaderSize::Compact, 12., 8.),
+            (LoaderSize::Inline, 18., 12.),
+            (LoaderSize::Pane, 28., 19.),
+            (LoaderSize::Fullscreen, 72., 48.),
+        ] {
+            let mut view = loading_mark("test-mark", size);
+            assert_eq!(view.style().size.width, Some(px(width).into()));
+            assert_eq!(view.style().size.height, Some(px(height).into()));
+        }
+    }
 
     #[test]
     fn entrance_follows_the_css_curve() {

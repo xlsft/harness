@@ -1,6 +1,6 @@
 //! Layout and state displays shared by native workspace panes.
 
-use crate::{Theme, button, column, icon, list_action, row, spinner, tooltip};
+use crate::{LoaderSize, Theme, button, column, icon, list_action, loading_mark, row, tooltip};
 use gpui::{
     App, ClickEvent, CursorStyle, Div, ElementId, SharedString, Stateful, Window, div, prelude::*,
     px,
@@ -428,11 +428,15 @@ fn status() -> Div {
 
 /// Indicate an initial load without replacing an existing pane toolbar.
 pub fn loading() -> Div {
-    let theme = Theme::current();
+    loading_status(tt("common.status.loading"))
+}
 
+/// Display the first-load mark with a domain-specific status message.
+pub fn loading_status(label: impl Into<SharedString>) -> Div {
+    let label = label.into();
     status()
-        .child(spinner("pane-loading", 14., theme.muted))
-        .child(tt("common.status.loading"))
+        .child(loading_mark("pane-loading", LoaderSize::Pane))
+        .child(label)
 }
 
 /// Explain an empty pane. An empty glyph or description omits the corresponding slot.

@@ -1,6 +1,6 @@
 //! Bounded decoding for embedded raster images and streamed frames.
 
-use crate::{Theme, row, spinner};
+use crate::{Theme, loading_row};
 use gpui::{AnyElement, App, Context, RenderImage, Task, Window, div, img, prelude::*, px};
 use harness_locales::tt;
 use image::{Frame, ImageFormat, ImageReader, Limits};
@@ -69,12 +69,10 @@ impl Previews {
                     .max_w_full()
                     .max_h(px(PREVIEW_HEIGHT as f32)),
             ),
-            State::Loading { .. } => view.child(
-                row()
-                    .gap_2()
-                    .child(spinner(("loading-image", key), 14., theme.muted))
-                    .child(tt("preview.image.loading")),
-            ),
+            State::Loading { .. } => view.child(loading_row(
+                ("loading-image", key),
+                tt("preview.image.loading"),
+            )),
             State::Unavailable => view.child(tt("preview.image.unavailable")),
         }
         .into_any_element()

@@ -4,7 +4,7 @@ use gpui::{
 };
 use harness_locales::tt;
 use harness_session::Catalog;
-use harness_ui::{SANS, Theme, button, column, loading_mark, row};
+use harness_ui::{LoaderSize, SANS, Theme, button, column, loading_mark, row};
 use harness_wire::harness::agent::v1::SessionInfo;
 
 use super::{Command, Screen, Shell, panes::Pane};
@@ -289,7 +289,7 @@ impl Shell {
                 .items_center()
                 .justify_center()
                 .child(
-                    loading_mark("session-loading-mark", 28.)
+                    loading_mark("session-loading-mark", LoaderSize::Pane)
                         .debug_selector(|| "session-loading".into()),
                 )
         } else if active.is_some() {

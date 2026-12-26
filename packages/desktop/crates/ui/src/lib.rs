@@ -27,7 +27,7 @@ pub use diff::{Diff, DiffAnchor, DiffAnnotations, DiffMode, DiffSide, diff_line,
 pub use fonts::{MONO, SANS, mono};
 pub use icons::{Icons, icon, monogram, spinner, wordmark};
 pub use keycap::{keycap, primary_shortcut};
-pub use mark::loading_mark;
+pub use mark::{LoaderSize, loading_mark, loading_row};
 pub use menu::{Menu, MenuAnchor, MenuItem, menu, menu_item};
 pub use modal::{Modal, modal};
 pub use preview::{PREVIEW_BYTES, Previews, decode_frame, decode_preview};
