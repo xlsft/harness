@@ -21,6 +21,7 @@ impl Filter {
                 window,
                 cx,
             )
+            .menu_search()
         });
         let changed = cx.subscribe(&input, |_, _, _: &Changed, cx| cx.notify());
         Self {
