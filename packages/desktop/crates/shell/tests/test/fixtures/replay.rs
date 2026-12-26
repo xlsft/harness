@@ -19,19 +19,27 @@ pub struct Replay {
 
 impl Replay {
     pub fn start(cx: &mut TestAppContext) -> (Self, &mut VisualTestContext) {
+        Self::configure(cx, |shell, _| shell)
+    }
+
+    pub fn configure(
+        cx: &mut TestAppContext,
+        setup: impl FnOnce(Shell, &mut gpui::Context<Shell>) -> Shell,
+    ) -> (Self, &mut VisualTestContext) {
         cx.update(harness_input::init);
         let (sender, commands) = bounded(4);
         let profile = super::profile::connected();
         let (events, updates) = bounded(profile.len());
         let (shell, cx) = cx.add_window_view(|window, cx| {
-            Shell::new(
+            let shell = Shell::new(
                 sender,
                 updates,
                 Arc::new(Registry::default()),
                 window,
                 cx,
                 |_, _| panic!("submitting a prompt must not resolve a file"),
-            )
+            );
+            setup(shell, cx)
         });
         for update in profile {
             events.try_send(update).unwrap();
@@ -80,7 +88,7 @@ impl Replay {
         );
     }
 
-    fn first_event(&self, event: Event, cx: &mut VisualTestContext) {
+    pub fn first_event(&self, event: Event, cx: &mut VisualTestContext) {
         let result = self.session.write().unwrap().apply(SubscribeResponse {
             event: Some(SessionEvent {
                 seq: 1,

@@ -75,6 +75,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         cx,
                         harness_platform::resolve_reveal_path,
                     )
+                    .with_preferences(
+                        |tag| harness_platform::Preferences::language()?.write(tag),
+                        cx,
+                    )
                 })
             })
             .expect("could not open Harness");

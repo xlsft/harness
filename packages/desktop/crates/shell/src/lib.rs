@@ -11,6 +11,7 @@ mod links;
 mod login;
 mod navigation;
 mod pet;
+mod preferences;
 mod sidebar;
 mod start;
 
@@ -45,6 +46,7 @@ pub struct Shell {
     server: Entity<TextInput>,
     sessions: Catalog,
     profile: Option<Box<InitializeResponse>>,
+    preferences: Option<preferences::Preferences>,
     sidebar: sidebar::Sidebar,
     sidebar_collapsed: bool,
     folder: folder::Folder,
@@ -121,6 +123,7 @@ impl Shell {
                 }
             }
             let _ = view.update(cx, |this, cx| {
+                this.reset_preferences(cx);
                 this.screen = Screen::Offline(tt("The connection closed").into());
                 cx.notify();
             });
@@ -131,6 +134,7 @@ impl Shell {
             server,
             sessions: Catalog::default(),
             profile: None,
+            preferences: None,
             sidebar: Default::default(),
             sidebar_collapsed: false,
             folder: Default::default(),
@@ -250,6 +254,7 @@ impl Shell {
             Update::Connecting | Update::Offline(_) | Update::SignedOut { .. }
         ) {
             self.select(None, window, cx);
+            self.reset_preferences(cx);
             self.profile = None;
             self.folder.recent.clear();
             self.history = Default::default();
@@ -302,6 +307,7 @@ impl Shell {
                 }
             }
             Update::Connected(sessions) => {
+                self.refresh_preferences(cx);
                 self.navigating = false;
                 self.sessions = sessions;
                 self.screen = Screen::Sessions;
@@ -333,6 +339,7 @@ impl Shell {
                 {
                     return;
                 }
+                self.observe_preferences(&data, cx);
                 let availability = files::availability(&data);
                 if self.focus_composer && data.writable() {
                     self.focus_composer = false;
