@@ -1,6 +1,8 @@
 //! Window-local virtual transcript over the current session's generated events.
 
 mod content;
+mod message;
+mod time;
 mod timeline;
 mod tools;
 
@@ -33,6 +35,12 @@ pub struct EventPresentation {
     pub render: fn(&Event, &Session, Theme) -> gpui::Div,
 }
 
+/// Text explicitly selected for editing or quoting, never a request to send.
+pub struct AppendDraft {
+    /// Authored text or a Markdown block quote.
+    pub text: String,
+}
+
 /// A tool operation for the owning window to dispatch against its active session.
 pub struct Invoke {
     /// Requested operation, revalidated against the current tool.
@@ -51,11 +59,12 @@ pub struct Transcript {
     timeline: Timeline,
     list: ListState,
     expanded: HashSet<String>,
-    copied: Option<(usize, Task<()>)>,
+    clock: Option<Task<()>>,
     busy: bool,
 }
 
 impl EventEmitter<Invoke> for Transcript {}
+impl EventEmitter<AppendDraft> for Transcript {}
 
 impl From<Arc<Registry>> for Transcript {
     fn from(registry: Arc<Registry>) -> Self {
@@ -75,7 +84,7 @@ impl Transcript {
             timeline: Timeline::default(),
             list: ListState::new(0, ListAlignment::Bottom, px(240.)),
             expanded: HashSet::new(),
-            copied: None,
+            clock: None,
             busy: false,
         }
     }
@@ -136,7 +145,7 @@ impl Transcript {
         if reset {
             self.timeline = Timeline::default();
             self.expanded.clear();
-            self.copied = None;
+            self.clock = None;
             self.log_id = current.log_id().to_owned();
         }
         let dirty = self
@@ -147,6 +156,16 @@ impl Transcript {
             self.list.reset(self.timeline.rows.len());
         } else {
             self.resize(dirty);
+        }
+        if self.clock.is_none() && !self.timeline.rows.is_empty() {
+            self.clock = Some(cx.spawn(async |view, cx| {
+                loop {
+                    gpui::Timer::after(std::time::Duration::from_secs(60)).await;
+                    if view.update(cx, |_, cx| cx.notify()).is_err() {
+                        break;
+                    }
+                }
+            }));
         }
         self.session = Some(session);
         self.capabilities = capabilities;
@@ -196,15 +215,18 @@ impl Transcript {
             return div().into_any_element();
         };
         let body = match self.timeline.rows.get(index) {
-            Some(Row::Event(i)) => self.event(
-                *i,
-                current
-                    .events()
-                    .get(*i)
-                    .and_then(|frame| frame.event.as_ref()),
-                theme,
-                cx,
-            ),
+            Some(Row::Event(i)) => match current.events().get(*i) {
+                Some(frame)
+                    if matches!(
+                        frame.event,
+                        Some(Event::AssistantMessage(_) | Event::UserMessage(_))
+                    ) =>
+                {
+                    self.message(*i, frame, current.writable(), theme, cx)
+                }
+                Some(frame) => content::event(*i, frame.event.as_ref(), theme),
+                None => div(),
+            },
             Some(Row::Presentation { module, event }) => current
                 .events()
                 .get(*event)

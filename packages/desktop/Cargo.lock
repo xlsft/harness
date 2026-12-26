@@ -2737,6 +2737,7 @@ dependencies = [
 name = "harness-transcript"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "gpui",
  "harness-locales",
  "harness-markdown",
