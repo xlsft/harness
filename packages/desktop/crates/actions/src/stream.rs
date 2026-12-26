@@ -4,7 +4,6 @@ use crate::{Call, Command, Service};
 use async_channel::Receiver;
 use harness_locales::tt;
 use harness_wire::harness::agent::v1::*;
-use std::time::Instant;
 
 const STREAM_CAPACITY: usize = 8;
 
@@ -43,9 +42,7 @@ macro_rules! streams {
             $(
                 #[doc = concat!("Queue ", stringify!($variant), ". The first read reports connection errors.")]
                 pub async fn $method(&self, request: $request) -> Result<Stream<$response>, String> {
-                    let (reply, receiver) = async_channel::bounded(STREAM_CAPACITY);
-                    let operation = StreamQuery::$variant(Box::new(Call { request, reply, submitted: Instant::now() }));
-                    self.commands.send(Command::Stream(operation)).await.map_err(|_| tt("The connection closed"))?;
+                    let receiver = self.submit(request, STREAM_CAPACITY, |call| Command::Stream(StreamQuery::$variant(call))).await?;
                     Ok(Stream { receiver: Some(receiver) })
                 }
             )*

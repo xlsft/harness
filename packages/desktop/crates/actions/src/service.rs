@@ -1,7 +1,7 @@
 //! Window-bound operations. Each invocation owns a single bounded reply channel.
 
 use crate::Command;
-use async_channel::Sender;
+use async_channel::{Receiver, Sender};
 use harness_locales::tt;
 use harness_wire::harness::{agent, library, llm, mcp, speech};
 use std::time::Instant;
@@ -9,7 +9,7 @@ use std::time::Instant;
 /// A handle to the window worker. No service endpoint or token enters a feature.
 #[derive(Clone)]
 pub struct Service {
-    pub(crate) commands: Sender<Command>,
+    commands: Sender<Command>,
 }
 
 impl Service {
@@ -34,22 +34,34 @@ impl Service {
         .ok_or_else(|| tt("Could not load preferences.").into())
     }
 
-    async fn request<I, O>(
+    /// Queue one call on the window worker. Dropping the receiver cancels its work.
+    pub(crate) async fn submit<I, O>(
         &self,
         request: I,
-        operation: fn(Box<Call<I, O>>) -> Query,
-    ) -> Result<O, String> {
-        let (reply, receiver) = async_channel::bounded(1);
-        let query = operation(Box::new(Call {
+        capacity: usize,
+        command: impl FnOnce(Box<Call<I, O>>) -> Command,
+    ) -> Result<Receiver<Result<O, String>>, String> {
+        let (reply, receiver) = async_channel::bounded(capacity);
+        let call = Box::new(Call {
             request,
             reply,
             submitted: Instant::now(),
-        }));
+        });
         self.commands
-            .send(Command::Query(query))
+            .send(command(call))
             .await
             .map_err(|_| tt("The connection closed"))?;
-        receiver
+        Ok(receiver)
+    }
+
+    /// Resolve an operation with one response, including a socket attachment.
+    pub(crate) async fn request<I, O>(
+        &self,
+        request: I,
+        command: impl FnOnce(Box<Call<I, O>>) -> Command,
+    ) -> Result<O, String> {
+        self.submit(request, 1, command)
+            .await?
             .recv()
             .await
             .map_err(|_| tt("The connection closed"))?
@@ -257,18 +269,18 @@ macro_rules! define_service {
         impl Service {
             /// Read an artifact version from the current sidecar.
             pub async fn artifact_content(&self, request: library::v1::GetArtifactRequest) -> Result<Vec<u8>, String> {
-                self.request(request, Query::ArtifactContent).await
+                self.request(request, |call| Command::Query(Query::ArtifactContent(call))).await
             }
 
             /// Read a page thumbnail from the current sidecar.
             pub async fn artifact_thumbnail(&self, request: agent::v1::CreateArtifactTicketRequest) -> Result<Vec<u8>, String> {
-                self.request(request, Query::ArtifactThumbnail).await
+                self.request(request, |call| Command::Query(Query::ArtifactThumbnail(call))).await
             }
 
             $($(
                 #[doc = concat!("Submit ", stringify!($request), " and receive ", stringify!($response), ".")]
                 pub async fn $method(&self, request: $package::v1::$request) -> Result<$package::v1::$response, String> {
-                    self.request(request, Query::$variant).await
+                    self.request(request, |call| Command::Query(Query::$variant(call))).await
                 }
             )*)*
         }

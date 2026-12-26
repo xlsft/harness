@@ -1,9 +1,8 @@
 //! The host selects endpoints. Panes own only one-use tickets and bounded message queues.
 
-use crate::{Call, Command, Service};
+use crate::{Command, Service};
 use async_channel::{Receiver, Sender};
-use harness_locales::tt;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The only two ticket-authenticated sidecar surfaces.
 #[derive(Clone, Copy)]
@@ -32,19 +31,7 @@ pub fn retry_delay(attempt: u32) -> Option<Duration> {
 impl Service {
     /// Redeem the ticket once. Callers must obtain a fresh ticket on reconnect.
     pub async fn socket(&self, host: Host, ticket: String) -> Result<Socket, String> {
-        let (reply, result) = async_channel::bounded(1);
-        self.commands
-            .send(Command::Socket(Box::new(Call {
-                request: (host, ticket),
-                submitted: Instant::now(),
-                reply,
-            })))
-            .await
-            .map_err(|_| tt("The connection closed"))?;
-        result
-            .recv()
-            .await
-            .map_err(|_| tt("The connection closed"))?
+        self.request((host, ticket), Command::Socket).await
     }
 }
 
