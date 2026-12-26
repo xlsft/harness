@@ -8,7 +8,9 @@ use gpui::{
 use harness_locales::tt;
 
 mod suggestion;
+mod tabs;
 pub use suggestion::{Suggestion, suggestion};
+pub use tabs::{TabCommand, TabMenu};
 
 pub use crate::button::switch;
 pub use crate::list_row as item;

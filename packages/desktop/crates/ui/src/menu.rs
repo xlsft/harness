@@ -167,6 +167,7 @@ pub struct Menu {
     range: Option<SharedString>,
     on_open: Option<Handler>,
     request_open: bool,
+    context: bool,
     theme: Theme,
     anchor: MenuAnchor,
     items: Items,
@@ -183,6 +184,7 @@ pub fn menu(id: impl Into<ElementId>, trigger: impl IntoElement, theme: Theme) -
         range: None,
         on_open: None,
         request_open: false,
+        context: false,
         theme,
         anchor: MenuAnchor::BottomRight,
         items: Vec::new(),
@@ -192,6 +194,13 @@ pub fn menu(id: impl Into<ElementId>, trigger: impl IntoElement, theme: Theme) -
 }
 
 impl Menu {
+    /// Open on secondary click and leave primary activation to the enclosed control.
+    pub fn context(mut self) -> Self {
+        self.context = true;
+        self.anchor = MenuAnchor::BottomLeft;
+        self
+    }
+
     /// Set the preferred side and alignment. The panel flips when space is limited.
     pub fn anchor(mut self, anchor: MenuAnchor) -> Self {
         self.anchor = anchor;
@@ -467,6 +476,7 @@ impl RenderOnce for Menu {
             .id(self.id)
             .min_w_0()
             .relative()
+            .when(self.context, |trigger| trigger.h_full().flex_none())
             .child(self.trigger)
             .child(
                 canvas(|_, _, _| (), move |rect, _, _, _| bounds.set(rect))
@@ -585,7 +595,16 @@ impl RenderOnce for Menu {
                 open(&ClickEvent::default(), first, window, cx)
             });
         }
-        trigger = group_action(trigger, theme)
+        if self.context {
+            let open = open.clone();
+            trigger = trigger.on_mouse_down(gpui::MouseButton::Right, move |_, window, cx| {
+                cx.stop_propagation();
+                open(&ClickEvent::default(), first, window, cx);
+            });
+        } else {
+            trigger = group_action(trigger, theme);
+        }
+        trigger = trigger
             .track_focus(&focus)
             .rounded(px(5.))
             .focus(|style| style.bg(theme.raised))
@@ -606,7 +625,7 @@ impl RenderOnce for Menu {
                         if !range::key(&items, key, window, cx) {
                             return;
                         }
-                    } else if editing && key == "enter" {
+                    } else if (editing || (self.context && current.open)) && key == "enter" {
                         let active = current
                             .active
                             .filter(|i| {
@@ -636,6 +655,10 @@ impl RenderOnce for Menu {
                 }
             })
             .on_click(move |event, window, cx| {
+                if self.context && !matches!(event, ClickEvent::Keyboard(_)) {
+                    state.update(cx, State::close);
+                    return;
+                }
                 cx.stop_propagation();
                 let current = state.read(cx);
                 if current.open {
