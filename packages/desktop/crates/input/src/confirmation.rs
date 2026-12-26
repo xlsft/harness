@@ -1,5 +1,5 @@
-use crate::{Changed, TextInput};
-use gpui::{App, AppContext, Context, Div, Entity, Subscription, Window};
+use crate::TextInput;
+use gpui::{App, AppContext, Context, Div, Entity, Focusable, Subscription, Window};
 use harness_locales::format_tt;
 use harness_ui::{Theme, pane};
 
@@ -11,12 +11,13 @@ pub struct Confirmation {
 }
 
 impl Confirmation {
-    /// Start with an empty response and refresh the owning form on each edit.
+    /// Focus the empty response and refresh the form as composition or text changes.
     pub fn new<T: 'static>(target: String, window: &mut Window, cx: &mut Context<T>) -> Self {
         let input = cx.new(|cx| TextInput::single_line("", window, cx));
+        window.focus(&input.read(cx).focus_handle(cx));
         Self {
             target,
-            _watch: cx.subscribe(&input, |_, _, _: &Changed, cx| cx.notify()),
+            _watch: cx.observe(&input, |_, _, cx| cx.notify()),
             input,
         }
     }
@@ -50,6 +51,23 @@ impl Confirmation {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui::test]
+    fn focused_confirmation_waits_for_ime_commit(cx: &mut gpui::TestAppContext) {
+        use gpui::EntityInputHandler;
+        let (owner, cx) = cx.add_window_view(|window, cx| TextInput::new("", window, cx));
+        let form = owner.update_in(cx, |_, window, cx| {
+            Confirmation::new("例".into(), window, cx)
+        });
+        form.input.update_in(cx, |field, window, cx| {
+            assert!(field.focus_handle(cx).is_focused(window));
+            field.replace_and_mark_text_in_range(None, "例", None, window, cx);
+        });
+        assert!(!cx.update(|_, cx| form.valid(cx)));
+        form.input
+            .update_in(cx, |field, window, cx| field.unmark_text(window, cx));
+        assert!(cx.update(|_, cx| form.valid(cx)));
+    }
 
     #[test]
     fn requires_exact_nonblank_name() {
