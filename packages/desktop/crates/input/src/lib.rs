@@ -5,7 +5,7 @@ mod history;
 mod ime;
 mod keys;
 
-use std::ops::Range;
+use std::{cell::OnceCell, ops::Range};
 
 use buffer::Buffer;
 use gpui::{
@@ -61,6 +61,7 @@ impl Placeholder {
 pub struct TextInput {
     focus: FocusHandle,
     buffer: Buffer,
+    display: OnceCell<SharedString>,
     placeholder: Placeholder,
     multiline: bool,
     menu_search: bool,
@@ -95,6 +96,7 @@ impl TextInput {
         Self {
             focus: cx.focus_handle().tab_stop(true),
             buffer: Buffer::default(),
+            display: OnceCell::new(),
             placeholder: placeholder.into(),
             multiline: true,
             menu_search: false,
@@ -212,6 +214,7 @@ impl TextInput {
         let text = self.normalize(&text.into());
         self.selecting = false;
         self.buffer.reset(text);
+        self.display.take();
         self.reveal_caret(cx);
     }
 
@@ -221,6 +224,7 @@ impl TextInput {
     }
 
     fn changed(&mut self, cx: &mut Context<Self>) {
+        self.display.take();
         self.reveal_caret(cx);
         cx.emit(Changed);
     }
@@ -257,12 +261,16 @@ impl TextInput {
         }
     }
 
-    fn display_text(&self) -> String {
-        if self.masked {
-            MASK.repeat(self.value().chars().count())
-        } else {
-            self.buffer.text.clone()
-        }
+    fn display_text(&self) -> SharedString {
+        self.display
+            .get_or_init(|| {
+                if self.masked {
+                    MASK.repeat(self.value().chars().count()).into()
+                } else {
+                    SharedString::new(self.value())
+                }
+            })
+            .clone()
     }
 
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -291,7 +299,11 @@ impl TextInput {
         if self.value().is_empty() {
             return StyledText::new(self.placeholder.resolve());
         }
-        StyledText::new(self.display_text()).with_highlights(self.highlights())
+        let text = StyledText::new(self.display_text());
+        if self.selection().is_empty() && !self.composing() {
+            return text;
+        }
+        text.with_highlights(self.highlights())
     }
 
     fn highlights(&self) -> impl Iterator<Item = (Range<usize>, HighlightStyle)> {
@@ -319,8 +331,14 @@ impl TextInput {
             + (viewport.right() - caret.right()).min(px(0.));
         let y = (viewport.top() - caret.top()).max(px(0.))
             + (viewport.bottom() - caret.bottom()).min(px(0.));
-        if x != px(0.) || y != px(0.) {
-            self.scroll.set_offset(self.scroll.offset() + point(x, y));
+        let current = self.scroll.offset();
+        let max = self.scroll.max_offset();
+        let next = point(
+            (current.x + x).clamp(-max.width, px(0.)),
+            (current.y + y).clamp(-max.height, px(0.)),
+        );
+        if next != current {
+            self.scroll.set_offset(next);
             window.request_animation_frame();
         }
     }
@@ -434,6 +452,10 @@ impl Render for TextInput {
                                     ElementInputHandler::new(bounds, entity.clone()),
                                     cx,
                                 );
+                                let paint_caret = focused && input.selection().is_empty();
+                                if !reveal && !paint_caret {
+                                    return;
+                                }
                                 if let Some(origin) =
                                     layout.position_for_index(input.display_index(input.cursor()))
                                 {
@@ -441,7 +463,7 @@ impl Render for TextInput {
                                     if reveal {
                                         input.scroll_to(caret, window);
                                     }
-                                    if focused && input.buffer.selection().is_empty() {
+                                    if paint_caret {
                                         let ink = px(16.);
                                         let origin =
                                             point(origin.x, origin.y + (height - ink) / 2.);
@@ -464,6 +486,30 @@ impl Render for TextInput {
 mod tests {
     use super::*;
     use gpui::{ClipboardItem, EntityInputHandler, TestAppContext, VisualContext};
+
+    #[gpui::test]
+    fn display_snapshot_survives_navigation_and_tracks_draft_and_ime_edits(
+        cx: &mut TestAppContext,
+    ) {
+        let (input, cx) =
+            cx.add_window_view(|window, cx| TextInput::prefilled("alpha", false, window, cx));
+        input.update_in(cx, |field, window, cx| {
+            let first = field.display_text();
+            field.key(&Key::Move(Direction::Home, false), window, cx);
+            assert_eq!(
+                field.display_text().as_str().as_ptr(),
+                first.as_str().as_ptr()
+            );
+            field.set_value("new", window, cx);
+            assert_eq!(field.display_text(), "new");
+            field.replace_and_mark_text_in_range(None, "你", None, window, cx);
+            assert_eq!(field.display_text(), "new你");
+            field.replace_text_in_range(None, "好", window, cx);
+            assert_eq!(field.display_text(), "new好");
+            field.edit(&Edit::Undo, window, cx);
+            assert_eq!(field.display_text(), "new");
+        });
+    }
 
     #[gpui::test]
     fn single_line_uses_the_compact_sans_metrics_and_scrolls_to_the_caret(cx: &mut TestAppContext) {
