@@ -18,7 +18,17 @@ use super::{Pane, PaneContext, resource::Resource};
 
 const SETTINGS_WIDE: f32 = 768.;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Group {
+    General,
+    Agent,
+    Integrations,
+    Advanced,
+    Product,
+}
+
 struct Section {
+    group: Group,
     key: &'static str,
     label: &'static str,
     glyph: &'static str,
@@ -30,71 +40,112 @@ impl Section {
         let query = query.trim().to_lowercase();
         self.label.to_lowercase().contains(&query)
             || self.key.contains(&query)
-            || self.keywords.contains(&query)
+            || self.keywords.to_lowercase().contains(&query)
     }
 }
 
 fn sections() -> Vec<Section> {
-    let speech = Pane::settings("speech");
-    [
-        Section {
-            key: "appearance",
-            label: tt("settings.appearance.title"),
-            glyph: "palette",
-            keywords: tt("settings.search.appearance"),
-        },
-        Section {
-            key: "account",
-            label: tt("settings.account.title"),
-            glyph: "lock",
-            keywords: tt("settings.search.account"),
-        },
-        Section {
-            key: "models",
-            label: tt("models.catalog.title"),
-            glyph: "ai",
-            keywords: tt("settings.search.models"),
-        },
-        Section {
-            key: "sessions",
-            label: tt("settings.sessions.title"),
-            glyph: "session",
-            keywords: tt("settings.search.sessions"),
-        },
-        Section {
-            key: "memory",
-            label: tt("settings.memory.title"),
-            glyph: "doc",
-            keywords: tt("settings.search.memory"),
-        },
-        Section {
-            key: "speech",
-            label: speech.title(),
-            glyph: speech.icon(),
-            keywords: tt("settings.search.speech"),
-        },
-        Section {
-            key: "sandbox",
-            label: tt("diagnostics.check.sandbox"),
-            glyph: "box",
-            keywords: tt("settings.search.sandbox"),
-        },
-        Section {
-            key: "hooks",
-            label: tt("hooks.title"),
-            glyph: "hook",
-            keywords: tt("settings.search.hooks"),
-        },
-        Section {
-            key: "about",
-            label: tt("settings.about.title"),
-            glyph: "info",
-            keywords: tt("settings.search.about"),
-        },
+    use Group::*;
+    let section = |group, key, label, glyph, keywords| Section {
+        group,
+        key,
+        label,
+        glyph,
+        keywords,
+    };
+    vec![
+        section(
+            General,
+            "appearance",
+            tt("settings.appearance.title"),
+            "palette",
+            tt("settings.search.appearance"),
+        ),
+        section(
+            General,
+            "account",
+            tt("settings.account.title"),
+            "lock",
+            tt("settings.search.account"),
+        ),
+        section(
+            Agent,
+            "models",
+            tt("models.catalog.title"),
+            "ai",
+            tt("settings.search.models"),
+        ),
+        section(
+            Agent,
+            "sessions",
+            tt("settings.sessions.title"),
+            "session",
+            tt("settings.search.sessions"),
+        ),
+        section(
+            Agent,
+            "memory",
+            tt("settings.memory.title"),
+            "doc",
+            tt("settings.search.memory"),
+        ),
+        section(
+            Agent,
+            "speech",
+            tt("speech.dictation.title"),
+            "mic",
+            tt("settings.search.speech"),
+        ),
+        section(
+            Agent,
+            "tts",
+            tt("speech.readAloud.title"),
+            "speaker",
+            tt("settings.search.tts"),
+        ),
+        section(
+            Integrations,
+            "trackers",
+            tt("settings.trackers.title"),
+            "tasks",
+            tt("settings.search.trackers"),
+        ),
+        section(
+            Integrations,
+            "cloud",
+            tt("remote.cloud"),
+            "box",
+            tt("settings.search.cloud"),
+        ),
+        section(
+            Integrations,
+            "ssh",
+            tt("remote.hosts"),
+            "terminal",
+            tt("settings.search.ssh"),
+        ),
+        section(
+            Advanced,
+            "sandbox",
+            tt("diagnostics.check.sandbox"),
+            "box",
+            tt("settings.search.sandbox"),
+        ),
+        section(
+            Advanced,
+            "hooks",
+            tt("hooks.title"),
+            "hook",
+            tt("settings.search.hooks"),
+        ),
+        section(
+            Product,
+            "about",
+            tt("settings.about.title"),
+            "info",
+            tt("settings.search.about"),
+        ),
     ]
-    .into_iter()
-    .filter(|item| item.key != "speech" || speech != Pane::Settings)
-    .collect()
 }
 
 struct Settings {
@@ -167,7 +218,7 @@ impl Settings {
                 self.load(cx);
                 cx.notify();
             }
-            pane => self.ctx.open_pane(pane, window, cx),
+            pane => self.ctx.open_target(pane, key, window, cx),
         }
     }
 
@@ -178,27 +229,27 @@ impl Settings {
                 .iter()
                 .find(|item| item.key == self.section)
                 .map_or(tt("pane.settings.title"), |item| item.label);
-            return pane::toolbar(theme)
-                .child(pane::select_menu("settings-sections", label, theme).items(
-                    choices.into_iter().map(|item| {
-                        let enabled = self.ctx.can_open(Pane::settings(item.key), cx);
-                        let entry = menu_item(item.label);
-                        let entry = if enabled {
-                            entry
-                        } else {
-                            entry
-                                .disabled(true)
-                                .description(tt("settings.sessions.openRequired"))
-                        };
-                        entry
-                            .icon(item.glyph)
-                            .selected(self.section == item.key)
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.select(item.key, window, cx)
-                            }))
-                    }),
-                ))
-                .into_any_element();
+            let mut menu = pane::select_menu("settings-sections", label, theme);
+            let mut group = None;
+            for item in choices {
+                if group.is_some_and(|previous| item.group != previous) {
+                    menu = menu.separator();
+                }
+                group = Some(item.group);
+                let enabled = self.ctx.can_open(Pane::settings(item.key), cx);
+                let mut entry = menu_item(item.label)
+                    .icon(item.glyph)
+                    .selected(self.section == item.key);
+                if !enabled {
+                    entry = entry
+                        .disabled(true)
+                        .description(tt("settings.sessions.openRequired"));
+                }
+                menu = menu.item(entry.on_click(
+                    cx.listener(move |this, _, window, cx| this.select(item.key, window, cx)),
+                ));
+            }
+            return pane::toolbar(theme).child(menu).into_any_element();
         }
         let query = self.search.read(cx).value();
         let mut list = pane::body("settings-sections", theme)
@@ -209,9 +260,12 @@ impl Settings {
             .border_r_1()
             .border_color(theme.line)
             .child(div().mb(px(8.)).child(self.search.clone()));
-        let mut found = false;
+        let mut group = None;
         for item in sections().into_iter().filter(|item| item.matches(query)) {
-            found = true;
+            if group.is_some_and(|previous| item.group != previous) {
+                list = list.child(div().flex_none().my(px(6.)).h(px(1.)).bg(theme.divider));
+            }
+            group = Some(item.group);
             let current = item.key == self.section;
             let enabled = self.ctx.can_open(Pane::settings(item.key), cx);
             list = list.child(
@@ -237,8 +291,10 @@ impl Settings {
                     ),
             );
         }
-        list.when(!found, |list| list.child(tt("common.filter.empty")))
-            .into_any_element()
+        list.when(group.is_none(), |list| {
+            list.child(tt("common.filter.empty"))
+        })
+        .into_any_element()
     }
 
     fn content(&mut self, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -315,7 +371,16 @@ mod tests {
         let entries = sections();
         assert!(entries[0].matches("  DARK "));
         assert!(entries[1].matches("Locale"));
-        assert!(entries[2].matches(tt("models.catalog.title")));
+        assert!(
+            entries
+                .iter()
+                .any(|item| item.key == "models" && item.matches(tt("models.catalog.title")))
+        );
+        assert!(
+            entries
+                .iter()
+                .any(|item| item.key == "tts" && item.matches(tt("speech.readAloud.title")))
+        );
         assert!(!entries[0].matches("hooks"));
         assert_eq!(
             entries.iter().any(|item| item.key == "speech"),
