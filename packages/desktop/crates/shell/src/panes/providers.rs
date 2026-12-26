@@ -4,6 +4,7 @@ mod form;
 mod local;
 mod pull;
 mod remote;
+mod subscriptions;
 
 use super::{PaneContext, resource::Resource};
 use form::{Change, Form};
@@ -52,6 +53,7 @@ struct Providers {
     models: Resource<agent::InitializeResponse>,
     presets: Resource<llm::ListPresetsResponse>,
     form: Option<Form>,
+    plans: subscriptions::Subscriptions,
 }
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
@@ -80,6 +82,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             presets: Resource::default(),
             selected: None,
             form: None,
+            plans: Default::default(),
         };
         this.load(false, cx);
         this
@@ -94,6 +97,9 @@ impl Providers {
         }
         let service = self.ctx.service.clone();
         let tab = self.tab;
+        if tab == Tab::Subscriptions {
+            self.load_chat(cx);
+        }
         let request = async move {
             match tab {
                 Tab::Api => service
@@ -122,7 +128,7 @@ impl Providers {
             |this| &mut this.catalog,
             request,
             move |this, cx| {
-                if refresh && matches!(tab, Tab::Local | Tab::Api) {
+                if refresh && matches!(tab, Tab::Local | Tab::Api | Tab::Subscriptions) {
                     this.refresh_models(cx);
                 }
             },
@@ -159,6 +165,7 @@ impl Providers {
         if self.save.loading() {
             return;
         }
+        self.plans.authorization = None;
         self.selected = id;
         self.form = None;
         self.save.clear();
@@ -194,12 +201,13 @@ impl Providers {
                 if matches!(
                     &this.form,
                     Some(Form::Confirm {
-                        change: Change::Provider | Change::Endpoint,
+                        change: Change::Provider | Change::Endpoint | Change::Disconnect,
                         ..
                     })
                 ) {
                     this.selected = None;
                 }
+                this.plans.authorization = None;
                 this.form = None;
                 this.catalog.clear();
                 this.load(true, cx);
@@ -221,7 +229,11 @@ impl Providers {
         theme: Theme,
         cx: &mut Context<Self>,
     ) -> harness_ui::Button {
-        button("remove-provider", tt("common.action.remove"), theme)
+        let label = match change {
+            Change::Disconnect => tt("providers.subscription.disconnect"),
+            _ => tt("common.action.remove"),
+        };
+        button("remove-provider", label, theme)
             .color(theme.bad)
             .disabled(self.busy())
             .on_click(cx.listener(move |this, _, window, cx| {
@@ -353,24 +365,7 @@ impl Providers {
                     }
                 }
             }
-            Catalog::Plans(data) => {
-                for plan in data.providers.iter().filter(|p| matches(&p.name)) {
-                    empty = false;
-                    body = body.child(
-                        pane::section(plan.name.clone(), theme)
-                            .child(if plan.disabled {
-                                tt("common.status.disabled")
-                            } else if plan.connected {
-                                tt("common.status.connected")
-                            } else {
-                                tt("common.status.disconnected")
-                            })
-                            .when(plan.connected, |row| {
-                                row.child(format_tt("providers.models.count", &[&plan.model_count]))
-                            }),
-                    );
-                }
-            }
+            Catalog::Plans(data) => return self.subscriptions(body, data, &query, theme, cx),
             Catalog::Acp(data) => {
                 if !data.registry_error.is_empty() {
                     body = body.child(pane::error(tt("providers.registry.refreshError"), theme));

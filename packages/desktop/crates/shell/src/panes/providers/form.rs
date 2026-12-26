@@ -3,6 +3,7 @@ use harness_input::{Confirmation, Placeholder};
 
 #[derive(Clone)]
 pub(super) enum Change {
+    Disconnect,
     Endpoint,
     Model(String),
     Toggle(bool),
@@ -12,6 +13,7 @@ pub(super) enum Change {
 impl Change {
     fn warning(&self) -> &'static str {
         match self {
+            Self::Disconnect => tt("providers.subscription.disconnectNotice"),
             Self::Endpoint => tt("providers.remove.endpointWarning"),
             Self::Model(_) => tt("providers.remove.localModelWarning"),
             Self::Provider => tt("providers.remove.providerWarning"),
@@ -27,6 +29,10 @@ impl Change {
 }
 
 pub(super) enum Form {
+    Secret {
+        input: Entity<TextInput>,
+        _watch: Subscription,
+    },
     Pull {
         input: Entity<TextInput>,
         _watch: Subscription,
@@ -164,12 +170,51 @@ impl Providers {
         cx.notify();
     }
 
+    pub(super) fn secret(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.busy() {
+            return;
+        }
+        let input = cx.new(|cx| {
+            TextInput::password(
+                Placeholder::Localized(|| tt("providers.form.apiKey")),
+                window,
+                cx,
+            )
+        });
+        self.form = Some(Form::Secret {
+            _watch: cx.subscribe(&input, |_, _, _: &Changed, cx| cx.notify()),
+            input,
+        });
+        cx.notify();
+    }
+
+    pub(super) fn cancel_transfer(
+        &self,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> harness_ui::Button {
+        button("cancel-transfer", tt("common.action.cancel"), theme).on_click(cx.listener(
+            |this, _, _, cx| {
+                this.save.clear();
+                this.form = None;
+                this.plans.authorization = None;
+                this.load(true, cx);
+            },
+        ))
+    }
+
     fn submit(&mut self, cx: &mut Context<Self>) {
         if self.busy() {
             return;
         }
         let service = self.ctx.service.clone();
         match &self.form {
+            Some(Form::Secret { input, .. })
+                if !input.read(cx).composing() && !input.read(cx).value().trim().is_empty() =>
+            {
+                self.connect(Some(input.read(cx).value().trim().into()), cx);
+            }
+
             Some(Form::Pull { input, .. }) => {
                 self.pull(input.read(cx).value().trim().into(), cx);
             }
@@ -215,6 +260,7 @@ impl Providers {
                     return;
                 };
                 match change {
+                    Change::Disconnect => self.disconnect(cx),
                     Change::Endpoint => {
                         let request = agent::RemoveLocalProviderRequest { id };
                         self.mutate(
@@ -274,19 +320,21 @@ impl Providers {
                         format!("{status} · {percent}%"),
                         theme,
                     ))
-                    .child(
-                        button("cancel-pull", tt("common.action.cancel"), theme).on_click(
-                            cx.listener(|this, _, _, cx| {
-                                this.save.clear();
-                                this.form = None;
-                                this.load(true, cx);
-                            }),
-                        ),
-                    );
+                    .child(self.cancel_transfer(theme, cx));
             }
             return body.child(pane::loading(theme));
         }
         let (body, label, enabled) = match form {
+            Form::Secret { input, .. } => (
+                body.child(pane::section(tt("extensions.scope.device"), theme))
+                    .child(pane::field(
+                        tt("providers.form.apiKey"),
+                        input.clone(),
+                        theme,
+                    )),
+                tt("common.action.save"),
+                !input.read(cx).composing() && !input.read(cx).value().trim().is_empty(),
+            ),
             Form::Pull { input, .. } => (
                 body.child(pane::field(
                     tt("providers.pull.modelLabel"),
