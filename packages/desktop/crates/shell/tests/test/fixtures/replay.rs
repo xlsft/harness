@@ -72,9 +72,13 @@ impl Replay {
         self.reconnect(cx);
     }
 
-    pub fn reconnect(&self, cx: &mut VisualTestContext) {
+    pub fn connecting(&self, cx: &mut VisualTestContext) {
         self.events.try_send(Update::Connecting).unwrap();
         cx.run_until_parked();
+    }
+
+    pub fn reconnect(&self, cx: &mut VisualTestContext) {
+        self.connecting(cx);
         for update in super::profile::connected() {
             self.events.try_send(update).unwrap();
         }

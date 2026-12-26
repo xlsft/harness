@@ -9,7 +9,7 @@ use super::{Shell, navigation::narrow, panes::Pane, sidebar::Location};
 const TRAFFIC_LIGHT_INSET: f32 = 84.;
 const COMPACT_HEADER_WIDTH: f32 = 640.;
 
-fn drag_region() -> Div {
+pub(super) fn drag_region() -> Div {
     div()
         .h_full()
         .flex_1()

@@ -58,3 +58,22 @@ fn validation_and_failed_attempts_leave_the_server_editable(cx: &mut TestAppCont
         matches!(app.commands.try_recv(), Ok(Command::Login(url)) if url == "https://example.test")
     );
 }
+
+#[gpui::test]
+fn startup_mark_is_centered_and_replaced_by_the_login_form(cx: &mut TestAppContext) {
+    use gpui::{Bounds, point, px, size};
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    app.connecting(cx);
+    assert_eq!(
+        cx.debug_bounds("application-loading"),
+        Some(Bounds::new(
+            point(px(684.), px(426.)),
+            size(px(72.), px(48.))
+        ))
+    );
+    assert!(cx.debug_bounds("login-submit").is_none());
+    app.signed_out("", false, cx);
+    assert!(cx.debug_bounds("application-loading").is_none());
+    assert!(cx.debug_bounds("login-submit").is_some());
+}

@@ -184,6 +184,24 @@ impl Shell {
     pub(super) fn connection(&self, cx: &mut Context<Self>) -> Div {
         let theme = Theme::current();
 
+        if matches!(self.screen, Screen::Connecting) {
+            return super::header::drag_region()
+                .flex()
+                .flex_col()
+                .justify_center()
+                .items_center()
+                .gap_4()
+                .child(
+                    harness_ui::loading_mark(
+                        "application-startup",
+                        harness_ui::LoaderSize::Fullscreen,
+                    )
+                    .debug_selector(|| "application-loading".into()),
+                )
+                .when_some(self.error.as_ref(), |view, error| {
+                    view.child(failure(error))
+                });
+        }
         if let Screen::Upgrade(reason) = &self.screen {
             return column()
                 .flex_1()
@@ -288,7 +306,7 @@ impl Shell {
                             }
                         })),
                 ),
-            _ => card.child(tt("common.status.connecting")),
+            _ => card,
         };
         column()
             .flex_1()
