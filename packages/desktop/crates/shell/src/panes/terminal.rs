@@ -1,5 +1,6 @@
 //! Interactive session terminals. Detaching the view leaves the sidecar process alive.
 mod cursor;
+mod focus;
 mod input;
 mod mouse;
 mod screen;
@@ -33,6 +34,8 @@ struct Terminal {
     creating: Resource<CreateTerminalResponse>,
     closing: Resource<()>,
     confirming: bool,
+    focused: bool,
+    _focus: [gpui::Subscription; 3],
     _requests: gpui::Subscription,
 }
 
@@ -43,6 +46,12 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
         info.remote.then(|| info.device_name.clone())
     });
     cx.new(|cx| {
+        let focus = cx.focus_handle();
+        let subscriptions = [
+            cx.on_focus(&focus, window, Terminal::focus_changed),
+            cx.on_blur(&focus, window, Terminal::focus_changed),
+            cx.observe_window_activation(window, Terminal::focus_changed),
+        ];
         let mut pane = Terminal {
             ctx,
             remote,
@@ -51,13 +60,18 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             wanted: None,
             missing: false,
             cursor: Default::default(),
-            focus: cx.focus_handle(),
+            focus,
+            focused: false,
+            _focus: subscriptions,
             listing: Resource::default(),
             creating: Resource::default(),
             closing: Resource::default(),
             confirming: false,
             // Wait for in-flight creates, confirmations and kills before listing.
             _requests: cx.observe_self(|pane: &mut Terminal, cx| {
+                for (index, tab) in pane.tabs.iter_mut().enumerate() {
+                    tab.report_focus(pane.focused && index == pane.selected);
+                }
                 if pane.wanted.is_some() && !pane.busy() && pane.listing.error().is_none() {
                     pane.load(cx);
                 }
@@ -65,6 +79,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
         };
         if pane.remote.is_none() && !pane.ctx.session_id.is_empty() {
             pane.focus.focus(window);
+            pane.focused = window.is_window_active();
             pane.load(cx);
         }
         pane
@@ -97,6 +112,11 @@ pub(crate) fn reveal_terminal(view: &AnyView, id: String, window: &mut Window, c
 }
 
 impl Terminal {
+    fn focus_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focused = self.focus.is_focused(window) && window.is_window_active();
+        cx.notify();
+    }
+
     fn find(&mut self, id: &str) -> Option<&mut Tab> {
         self.tabs.iter_mut().find(|tab| tab.info.terminal_id == id)
     }

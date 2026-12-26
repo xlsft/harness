@@ -24,7 +24,7 @@ pub(super) struct Tab {
     pub(super) selection: super::selection::Selection,
     pub(super) origin: gpui::Point<gpui::Pixels>,
     pub(super) info: TerminalInfo,
-    pub(super) parser: Parser,
+    pub(super) parser: Parser<super::focus::Focus>,
     pub(super) notice: Option<String>,
     pub(super) failed: bool,
     pub(super) input: Option<Sender<Frame>>,
@@ -41,7 +41,7 @@ impl Tab {
             pointer: Default::default(),
             selection: Default::default(),
             origin: Default::default(),
-            parser: Parser::new(rows, cols, TERMINAL_HISTORY),
+            parser: Parser::new_with_callbacks(rows, cols, TERMINAL_HISTORY, Default::default()),
             notice: None,
             failed: false,
             input: None,
@@ -132,7 +132,7 @@ impl Tab {
         // Each attachment replays recent PTY data, so discard the old grid first.
         self.selection = Default::default();
         self.pointer = Default::default();
-        self.parser = Parser::new(rows, cols, TERMINAL_HISTORY);
+        self.parser = Parser::new_with_callbacks(rows, cols, TERMINAL_HISTORY, Default::default());
         self.input = Some(input);
         self.notice = None;
         if let Some((rows, cols)) = self.fitted.take() {
