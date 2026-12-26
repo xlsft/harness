@@ -50,6 +50,19 @@ pub(crate) struct PaneContext {
     pub(crate) section: Option<String>,
 }
 
+fn local_info<'a>(session: &'a Session, expected: &str) -> Option<&'a SessionInfo> {
+    if expected.is_empty() || session.ended() || session.id() != expected {
+        return None;
+    }
+    session
+        .info()
+        .filter(|info| !info.remote && info.id == expected)
+}
+
+fn local_browser(info: &SessionInfo, session_id: &str) -> bool {
+    !info.remote && info.acp.is_none() && !info.id.is_empty() && info.id == session_id
+}
+
 fn project_folder(info: &SessionInfo) -> &str {
     if info.remote || info.no_folder {
         ""
@@ -59,14 +72,13 @@ fn project_folder(info: &SessionInfo) -> &str {
 }
 
 impl PaneContext {
+    fn local_info<T>(&self, read: impl FnOnce(&SessionInfo) -> T) -> Option<T> {
+        let session = self.session.as_ref()?.read().ok()?;
+        local_info(&session, &self.session_id).map(read)
+    }
+
     fn project_folder(&self) -> String {
-        self.session
-            .as_ref()
-            .and_then(|session| {
-                let session = session.read().ok()?;
-                let info = session.info()?;
-                (info.id == self.session_id).then(|| project_folder(info).to_owned())
-            })
+        self.local_info(|info| project_folder(info).to_owned())
             .unwrap_or_default()
     }
 
@@ -276,6 +288,20 @@ impl Pane {
 mod tests {
     use super::*;
     use gpui::AssetSource;
+    #[test]
+    fn local_operations_reject_stale_and_relay_sessions() {
+        let mut info = SessionInfo {
+            id: "active".into(),
+            ..Default::default()
+        };
+        let session = Session::from_info(info.clone());
+        assert!(local_info(&session, "active").is_some());
+        assert!(local_info(&session, "previous").is_none());
+        assert!(local_info(&session, "").is_none());
+        info.remote = true;
+        assert!(local_info(&Session::from_info(info), "active").is_none());
+    }
+
     #[test]
     fn remote_and_private_sessions_never_supply_local_project_paths() {
         let mut info = SessionInfo {

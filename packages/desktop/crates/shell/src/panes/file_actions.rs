@@ -79,10 +79,7 @@ fn commands(ctx: &PaneContext, path: &str, relative: &str, directory: bool) -> V
     let Some(session) = ctx.session.as_ref().and_then(|session| session.read().ok()) else {
         return vec![];
     };
-    let Some(info) = session
-        .info()
-        .filter(|info| !info.remote && info.id == ctx.session_id && !info.id.is_empty())
-    else {
+    let Some(info) = super::local_info(&session, &ctx.session_id) else {
         return vec![];
     };
     if !local_path(path) {

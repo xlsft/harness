@@ -77,15 +77,7 @@ struct Changes {
 
 impl Changes {
     fn local(&self) -> bool {
-        self.ctx
-            .session
-            .as_ref()
-            .and_then(|session| {
-                session.read().ok()?.info().map(|info| {
-                    !info.remote && info.id == self.ctx.session_id && !info.id.is_empty()
-                })
-            })
-            .unwrap_or(false)
+        self.ctx.local_info(|_| ()).is_some()
     }
 
     fn refresh(&mut self, cx: &mut Context<Self>) {

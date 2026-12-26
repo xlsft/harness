@@ -72,16 +72,7 @@ fn preferred<'a>(devices: &'a [SimulatorDevice], selected: &str) -> Option<&'a S
 
 impl Simulator {
     fn local(&self) -> bool {
-        self.ctx
-            .session
-            .as_ref()
-            .and_then(|session| session.read().ok())
-            .is_some_and(|session| {
-                !session.ended()
-                    && session.info().is_some_and(|info| {
-                        !info.remote && !info.id.is_empty() && info.id == self.ctx.session_id
-                    })
-            })
+        self.ctx.local_info(|_| ()).is_some()
     }
 
     fn choices(&self) -> &[SimulatorDevice] {

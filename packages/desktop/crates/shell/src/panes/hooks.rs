@@ -15,12 +15,8 @@ use super::{PaneContext, resource::Resource};
 
 pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
     let request = ListHooksRequest {
+        cwd: ctx.project_folder(),
         session_id: ctx.session_id,
-        cwd: ctx
-            .session
-            .as_ref()
-            .and_then(|session| session.read().ok()?.info().map(|info| info.cwd.clone()))
-            .unwrap_or_default(),
     };
     cx.new(|cx| {
         let mut hooks = Hooks::new(ctx.service, request);

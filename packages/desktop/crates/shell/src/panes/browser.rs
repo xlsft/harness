@@ -117,17 +117,8 @@ struct Browser {
 impl Browser {
     fn local(&self) -> bool {
         self.ctx
-            .session
-            .as_ref()
-            .and_then(|session| session.read().ok())
-            .is_some_and(|session| {
-                session.info().is_some_and(|info| {
-                    !info.remote
-                        && info.acp.is_none()
-                        && !info.id.is_empty()
-                        && info.id == self.ctx.session_id
-                })
-            })
+            .local_info(|info| info.acp.is_none())
+            .unwrap_or(false)
     }
 
     fn tab(&self) -> Option<&BrowserTab> {

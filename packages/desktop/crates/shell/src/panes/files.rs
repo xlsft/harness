@@ -57,10 +57,7 @@ struct Files {
 impl Files {
     // Without a current local session, even a roots request must stay off the wire.
     fn local(&self) -> Option<bool> {
-        let session = self.ctx.session.as_ref()?.read().ok()?;
-        let info = session.info()?;
-        (!info.remote && !self.ctx.session_id.is_empty() && info.id == self.ctx.session_id)
-            .then_some(info.no_folder)
+        self.ctx.local_info(|info| info.no_folder)
     }
 
     fn refresh(&mut self, cx: &mut Context<Self>) {
