@@ -54,6 +54,7 @@ macro_rules! streams {
 }
 
 streams! {
+    download_speech_model DownloadSpeechModel DownloadSpeechModelRequest DownloadSpeechModelResponse;
     watch_inbox WatchInbox WatchInboxRequest WatchInboxResponse;
     ask_side_chat AskSideChat AskSideChatRequest AskSideChatResponse;
     pull_ollama_model PullOllamaModel PullOllamaModelRequest PullOllamaModelResponse;

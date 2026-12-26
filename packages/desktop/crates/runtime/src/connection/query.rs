@@ -2,11 +2,7 @@ use super::Connection;
 use crate::describe;
 use harness_actions::{Call, Query};
 use harness_locales::tt;
-use harness_transport::Client;
-use harness_wire::{
-    harness::{agent, library, llm, mcp},
-    prost::Message,
-};
+use harness_wire::harness::{agent, library, llm, mcp, speech};
 use std::time::Instant;
 use tokio::task::JoinSet;
 
@@ -18,15 +14,18 @@ macro_rules! define_dispatch {
         impl Connection {
             pub(super) fn dispatch(&self, query: Query, connected: Instant, queries: &mut JoinSet<()>) {
                 let allowed = queries.len() < QUERY_LIMIT && self.permits(&query);
+                let client = self.client.clone();
                 match query {
+                    Query::ArtifactContent(call) => enqueue(queries, connected, allowed, *call, move |request| async move {
+                        client.artifact_content(request).await
+                    }),
+                    Query::ArtifactThumbnail(call) => enqueue(queries, connected, allowed, *call, move |request| async move {
+                        client.artifact_thumbnail(request).await
+                    }),
                     $($(
-                        Query::$variant(call) => {
-                            if call.submitted < connected || !allowed {
-                                let _ = call.reply.try_send(Err(tt("This action is no longer available").into()));
-                                return;
-                            }
-                            queries.spawn(execute(self.client.clone(), $package::v1::$service::$path, *call));
-                        }
+                        Query::$variant(call) => enqueue(queries, connected, allowed, *call, move |request| async move {
+                            client.unary($package::v1::$service::$path, request).await
+                        }),
                     )*)*
                 }
             }
@@ -89,24 +88,36 @@ impl Connection {
     }
 }
 
-async fn execute<I: Message, O: Message + Default>(
-    client: Client,
-    path: &'static str,
+fn enqueue<I, O: Send + 'static, F>(
+    queries: &mut JoinSet<()>,
+    connected: Instant,
+    allowed: bool,
     call: Call<I, O>,
-) {
-    tokio::select! {
-        biased;
-        _ = call.reply.closed() => {}
-        result = client.unary(path, call.request) => {
-            let _ = call.reply.try_send(result.map_err(|error| describe(error).to_owned()));
-        }
+    operation: impl FnOnce(I) -> F,
+) where
+    F: Future<Output = Result<O, harness_transport::Error>> + Send + 'static,
+{
+    if call.submitted < connected || !allowed {
+        let _ = call.reply.try_send(Err(tt("This action is no longer available").into()));
+        return;
     }
+    let request = operation(call.request);
+    queries.spawn(async move {
+        tokio::select! {
+            biased;
+            _ = call.reply.closed() => {}
+            result = request => {
+                let _ = call.reply.try_send(result.map_err(|error| describe(error).to_owned()));
+            }
+        }
+    });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use harness_actions::{Command, Service};
+    use harness_transport::Client;
     use harness_wire::harness::agent::v1::{ListTasksRequest, RewindRequest};
 
     fn connection() -> Connection {

@@ -14,7 +14,9 @@ impl Connection {
                 StreamQuery::AskSideChat(call) => {
                     self.selected(&call.request.session_id) && !call.request.side_chat_id.is_empty()
                 }
-                StreamQuery::WatchInbox(_) | StreamQuery::PullOllamaModel(_) => true,
+                StreamQuery::DownloadSpeechModel(_)
+                | StreamQuery::WatchInbox(_)
+                | StreamQuery::PullOllamaModel(_) => true,
             };
         macro_rules! start {
             ($call:ident, $path:ident) => {
@@ -29,6 +31,7 @@ impl Connection {
         }
         match query {
             StreamQuery::AskSideChat(call) => start!(call, ASK_SIDE_CHAT),
+            StreamQuery::DownloadSpeechModel(call) => start!(call, DOWNLOAD_SPEECH_MODEL),
             StreamQuery::WatchInbox(call) => start!(call, WATCH_INBOX),
             StreamQuery::PullOllamaModel(call) => start!(call, PULL_OLLAMA_MODEL),
         }

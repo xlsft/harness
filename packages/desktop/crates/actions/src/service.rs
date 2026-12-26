@@ -3,7 +3,7 @@
 use crate::Command;
 use async_channel::Sender;
 use harness_locales::tt;
-use harness_wire::harness::{agent, library, llm, mcp};
+use harness_wire::harness::{agent, library, llm, mcp, speech};
 use std::time::Instant;
 
 /// A handle to the window worker. No service endpoint or token enters a feature.
@@ -74,6 +74,10 @@ macro_rules! feature_queries {
         $define! {
             agent::agent_service {
                 create_mcp_server CREATE_MCP_SERVER CreateMcpServer CreateMcpServerRequest CreateMcpServerResponse;
+                update_speech_settings UPDATE_SPEECH_SETTINGS UpdateSpeechSettings UpdateSpeechSettingsRequest UpdateSpeechSettingsResponse;
+                list_speech_voices LIST_SPEECH_VOICES ListSpeechVoices ListSpeechVoicesRequest ListSpeechVoicesResponse;
+                list_local_speech_models LIST_LOCAL_SPEECH_MODELS ListLocalSpeechModels ListLocalSpeechModelsRequest ListLocalSpeechModelsResponse;
+                delete_speech_model DELETE_SPEECH_MODEL DeleteSpeechModel DeleteSpeechModelRequest DeleteSpeechModelResponse;
                 get_speech_settings GET_SPEECH_SETTINGS GetSpeechSettings GetSpeechSettingsRequest GetSpeechSettingsResponse;
                 transcribe_audio TRANSCRIBE_AUDIO TranscribeAudio TranscribeAudioRequest TranscribeAudioResponse;
                 list_speech_providers LIST_SPEECH_PROVIDERS ListSpeechProviders ListSpeechProvidersRequest ListSpeechProvidersResponse;
@@ -202,6 +206,10 @@ macro_rules! feature_queries {
                 update_artifact UPDATE_ARTIFACT UpdateArtifact UpdateArtifactRequest UpdateArtifactResponse;
                 delete_artifact DELETE_ARTIFACT DeleteArtifact DeleteArtifactRequest DeleteArtifactResponse;
             }
+            speech::speech_service {
+                set_provider_key SET_PROVIDER_KEY SetProviderKey SetProviderKeyRequest SetProviderKeyResponse;
+                clear_provider_key CLEAR_PROVIDER_KEY ClearProviderKey ClearProviderKeyRequest ClearProviderKeyResponse;
+            }
             mcp::mcp_service {
                 start_oauth START_O_AUTH StartOAuth StartOAuthRequest StartOAuthResponse;
                 get_oauth_flow GET_O_AUTH_FLOW GetOAuthFlow GetOAuthFlowRequest GetOAuthFlowResponse;
@@ -236,6 +244,10 @@ macro_rules! define_service {
     ($($package:ident::$service:ident { $($method:ident $path:ident $variant:ident $request:ident $response:ident;)* })*) => {
         /// A generated request and its matching typed reply, consumed by the runtime.
         pub enum Query {
+            /// Retrieve the file on the same connection that issued its ticket.
+            ArtifactContent(Box<Call<library::v1::GetArtifactRequest, Vec<u8>>>),
+            /// Read the page screenshot without opening the page.
+            ArtifactThumbnail(Box<Call<agent::v1::CreateArtifactTicketRequest, Vec<u8>>>),
             $($(
                 #[doc = concat!("Dispatch ", stringify!($request), " on the active connection.")]
                 $variant(Box<Call<$package::v1::$request, $package::v1::$response>>),
@@ -243,6 +255,16 @@ macro_rules! define_service {
         }
 
         impl Service {
+            /// Read an artifact version from the current sidecar.
+            pub async fn artifact_content(&self, request: library::v1::GetArtifactRequest) -> Result<Vec<u8>, String> {
+                self.request(request, Query::ArtifactContent).await
+            }
+
+            /// Read a page thumbnail from the current sidecar.
+            pub async fn artifact_thumbnail(&self, request: agent::v1::CreateArtifactTicketRequest) -> Result<Vec<u8>, String> {
+                self.request(request, Query::ArtifactThumbnail).await
+            }
+
             $($(
                 #[doc = concat!("Submit ", stringify!($request), " and receive ", stringify!($response), ".")]
                 pub async fn $method(&self, request: $package::v1::$request) -> Result<$package::v1::$response, String> {
