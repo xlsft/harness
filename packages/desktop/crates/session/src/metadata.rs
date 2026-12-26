@@ -1,8 +1,38 @@
-use harness_wire::harness::agent::v1::{SessionInfo, SessionStatus, session_event::Event};
+use harness_wire::harness::agent::v1::{
+    SessionInfo, SessionStatus, UpdateSessionRequest, session_event::Event,
+};
 
 use crate::Session;
 
 impl Session {
+    /// Merge the agent's normalized values for fields explicitly changed by UpdateSession.
+    /// Return false if the response does not belong to the current session or no snapshot exists.
+    pub fn apply_update(&mut self, request: &UpdateSessionRequest, updated: &SessionInfo) -> bool {
+        if request.session_id != self.id || updated.id != self.id {
+            return false;
+        }
+        let Some(info) = self.info.as_mut() else {
+            return false;
+        };
+        if request.title.is_some() {
+            info.title.clone_from(&updated.title);
+        }
+        if request.pinned.is_some() {
+            info.pinned = updated.pinned;
+        }
+        if request.unread.is_some() {
+            info.unread = updated.unread;
+        }
+        if request.archived.is_some() {
+            info.archived = updated.archived;
+        }
+        if request.detach_from_parent == Some(true) {
+            info.parent_session_id
+                .clone_from(&updated.parent_session_id);
+        }
+        true
+    }
+
     pub(super) fn replace_info(&mut self, info: SessionInfo) {
         match info.status() {
             SessionStatus::Idle | SessionStatus::Error => self.finish_turn(),
@@ -184,5 +214,50 @@ mod tests {
         );
         assert_eq!(session.subscribe().after_seq, 0);
         assert!(session.info().is_none());
+    }
+
+    #[test]
+    fn partial_session_response_cannot_overwrite_more_recent_stream_values() {
+        let mut session = Session::new("s");
+        session.record(frame(
+            1,
+            Event::SessionUpdated(Box::new(SessionInfo {
+                title: "old".into(),
+                pinned: true,
+                unread: true,
+                parent_session_id: "parent".into(),
+                ..info()
+            })),
+        ));
+        let limit = UsageLimit {
+            auto_continue: true,
+            ..Default::default()
+        };
+        session.record(frame(2, Event::UsageLimit(limit.clone())));
+        let request = UpdateSessionRequest {
+            session_id: "s".into(),
+            title: Some("  new   title ".into()),
+            pinned: Some(false),
+            detach_from_parent: Some(false),
+            ..Default::default()
+        };
+        let mut response = SessionInfo {
+            id: "other".into(),
+            title: "new title".into(),
+            ..Default::default()
+        };
+        assert!(!session.apply_update(&request, &response));
+        response.id = "s".into();
+        assert!(session.apply_update(&request, &response));
+        let current = session.info().unwrap();
+        assert_eq!(current.title, "new title");
+        assert!(!current.pinned);
+        assert!(current.unread);
+        assert_eq!(current.parent_session_id, "parent");
+        assert_eq!(current.model, "selected");
+        assert_eq!(current.usage_limit.as_ref(), Some(&limit));
+        assert!(current.auto_continue);
+        assert_eq!(session.events().len(), 2);
+        assert_eq!(session.subscribe().after_seq, 2);
     }
 }
