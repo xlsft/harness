@@ -9,10 +9,6 @@ use harness_locales::tt;
 use harness_ui::{Theme, button, menu_item, pane};
 use harness_wire::harness::agent::v1::{Schedule, ScheduleTrigger, ScheduleTriggerKind};
 
-const TRIAGE_PROMPT: &str = "Look at the issues created or reopened since the last run in the connected trackers.
-
-For each: say whether it is a bug, a feature request or a question, how urgent it looks, which part of the code it touches, and who changed that code most recently. Point out duplicates of existing issues. Give the result as a table. Do not edit or comment on the issues.";
-
 pub(super) struct Editor {
     base: Schedule,
     name: Entity<TextInput>,
@@ -184,7 +180,7 @@ impl Scheduled {
                     String::new()
                 },
                 prompt: if template {
-                    TRIAGE_PROMPT.into()
+                    tt("scheduled.templates.issueTriage.prompt").into()
                 } else {
                     String::new()
                 },

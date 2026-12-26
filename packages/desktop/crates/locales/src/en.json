@@ -576,6 +576,7 @@
   "scheduled.summary.weekly": "Every {0} at {1}",
   "scheduled.template.issueTriage": "Issue triage",
   "scheduled.templates.issueTriage.description": "Sort new issues by kind and urgency and suggest who should take them.",
+  "scheduled.templates.issueTriage.prompt": "Look at the issues created or reopened since the last run in the connected trackers.\n\nFor each: say whether it is a bug, a feature request or a question, how urgent it looks, which part of the code it touches, and who changed that code most recently. Point out duplicates of existing issues. Give the result as a table. Do not edit or comment on the issues.",
   "scheduled.templates.title": "Templates",
   "scheduled.trigger.cron": "Schedule",
   "scheduled.trigger.interval": "Every…",

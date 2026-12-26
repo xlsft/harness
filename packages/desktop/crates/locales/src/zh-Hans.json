@@ -576,6 +576,7 @@
   "scheduled.summary.weekly": "每{0} {1}",
   "scheduled.template.issueTriage": "问题分类",
   "scheduled.templates.issueTriage.description": "按类型和紧急程度整理新问题，并推荐负责人。",
+  "scheduled.templates.issueTriage.prompt": "查看已连接的跟踪系统中自上次运行以来新建或重新打开的工单。\n\n逐项判断它是缺陷、功能请求还是问题，评估紧急程度，说明涉及哪部分代码以及最近一次修改这部分代码的人。标出与现有工单重复的项。用表格展示结果。不要编辑工单或发表评论。",
   "scheduled.templates.title": "模板",
   "scheduled.trigger.cron": "定时计划",
   "scheduled.trigger.interval": "每隔…",
