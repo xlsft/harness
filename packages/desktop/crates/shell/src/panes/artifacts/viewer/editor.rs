@@ -1,5 +1,5 @@
-use gpui::{Context, Div, Entity, Focusable, Subscription, Window, prelude::*, px};
-use harness_input::{Changed, TextInput};
+use gpui::{App, Context, Div, Entity, Focusable, Subscription, Window, prelude::*, px};
+use harness_input::{Changed, Confirmation, TextInput};
 use harness_locales::tt;
 use harness_ui::{Menu, Theme, button, column, icon, menu, menu_item, pane, row, tooltip};
 use harness_wire::harness::library::v1::{
@@ -14,10 +14,26 @@ enum Edit {
     Delete,
 }
 
-pub(in crate::panes::artifacts) struct Editor {
-    mode: Edit,
-    field: Entity<TextInput>,
-    _change: Subscription,
+pub(in crate::panes::artifacts) enum Editor {
+    Rename {
+        field: Entity<TextInput>,
+        _change: Subscription,
+    },
+    Delete(Confirmation),
+}
+
+impl Editor {
+    fn valid(&self, item: &Artifact, cx: &App) -> bool {
+        match self {
+            Self::Rename { field, .. } => {
+                let input = field.read(cx);
+                !input.composing() && can_submit(item, Edit::Rename, input.value())
+            }
+            Self::Delete(confirmation) => {
+                confirmation.valid(cx) && can_submit(item, Edit::Delete, confirmation.target())
+            }
+        }
+    }
 }
 
 fn can_submit(item: &Artifact, mode: Edit, value: &str) -> bool {
@@ -26,7 +42,7 @@ fn can_submit(item: &Artifact, mode: Edit, value: &str) -> bool {
     }
     match mode {
         Edit::Rename => item.title != value.trim(),
-        Edit::Delete => item.title == value,
+        Edit::Delete => Confirmation::matches(value, &item.title),
     }
 }
 
@@ -110,19 +126,21 @@ impl Gallery {
         if self.save.loading() {
             return;
         }
-        let field = cx.new(|cx| {
-            let mut field = TextInput::single_line(tt("Title"), window, cx);
-            if mode == Edit::Rename {
-                field.set_value(item.title.clone(), window, cx);
+        self.editor = Some(match mode {
+            Edit::Delete => Editor::Delete(Confirmation::new(item.title.clone(), window, cx)),
+            Edit::Rename => {
+                let field = cx.new(|cx| {
+                    let mut field = TextInput::single_line(tt("Title"), window, cx);
+                    field.set_value(item.title.clone(), window, cx);
+                    field
+                });
+                field.read(cx).focus_handle(cx).focus(window);
+                let change = cx.subscribe(&field, |_, _, _: &Changed, cx| cx.notify());
+                Editor::Rename {
+                    field,
+                    _change: change,
+                }
             }
-            field
-        });
-        field.read(cx).focus_handle(cx).focus(window);
-        let change = cx.subscribe(&field, |_, _, _: &Changed, cx| cx.notify());
-        self.editor = Some(Editor {
-            mode,
-            field,
-            _change: change,
         });
         self.save.clear();
         cx.notify();
@@ -132,27 +150,30 @@ impl Gallery {
         let Some(editor) = self.editor.as_ref() else {
             return column();
         };
-        let delete = editor.mode == Edit::Delete;
-        let enabled =
-            !self.save.loading() && can_submit(item, editor.mode, editor.field.read(cx).value());
-        let label = if delete {
-            tt("Type the title to delete this artifact and all its versions.")
-        } else {
-            tt("Title")
-        };
-        let action = if delete {
-            tt("Delete for good")
-        } else {
-            tt("Save")
+        let enabled = !self.save.loading() && editor.valid(item, cx);
+        let (control, action, color) = match editor {
+            Editor::Rename { field, .. } => (
+                pane::field(tt("Title"), field.clone(), theme),
+                tt("Save"),
+                theme.strong,
+            ),
+            Editor::Delete(confirmation) => (
+                column()
+                    .gap(px(6.))
+                    .text_color(theme.bad)
+                    .child(tt(
+                        "Type the title to delete this artifact and all its versions.",
+                    ))
+                    .child(confirmation.field(theme)),
+                tt("Delete for good"),
+                theme.bad,
+            ),
         };
         column()
             .gap(px(6.))
             .p(px(12.))
             .flex_none()
-            .child(pane::field(label, editor.field.clone(), theme))
-            .when(delete, |view| {
-                view.child(item.title.clone()).text_color(theme.bad)
-            })
+            .child(control)
             .child(
                 row()
                     .gap(px(8.))
@@ -168,7 +189,7 @@ impl Gallery {
                     .child(
                         button("save", action, theme)
                             .disabled(!enabled)
-                            .color(if delete { theme.bad } else { theme.strong })
+                            .color(color)
                             .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
                     ),
             )
@@ -178,12 +199,12 @@ impl Gallery {
         let (Some(item), Some(editor)) = (self.owner(), self.editor.as_ref()) else {
             return;
         };
-        let value = editor.field.read(cx).value();
-        if self.save.loading() || !can_submit(item, editor.mode, value) {
+        if self.save.loading() || !editor.valid(item, cx) {
             return;
         }
         let id = item.id.clone();
-        if editor.mode == Edit::Rename {
+        if let Editor::Rename { field, .. } = editor {
+            let value = field.read(cx).value();
             self.update(
                 UpdateArtifactRequest {
                     id,
