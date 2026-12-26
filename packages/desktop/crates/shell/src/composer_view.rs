@@ -1,11 +1,8 @@
-use super::controls::labels;
 use super::{Command, Shell, folder::Picker};
 use gpui::{Context, Div, Focusable, Window, div, prelude::*, px};
 use harness_locales::tt;
 use harness_session::Session;
-use harness_ui::{
-    Theme, button, column, icon, icon_button, keycap, primary_shortcut, row, tooltip,
-};
+use harness_ui::{Theme, button, column, icon, icon_button, keycap, primary_shortcut, row};
 use harness_wire::harness::{agent::v1::RemoveQueuedMessageRequest, llm::v1::content_block::Block};
 
 impl Shell {
@@ -188,32 +185,7 @@ impl Shell {
             .text_color(theme.muted)
             .whitespace_nowrap()
             .child(left);
-        if let Some(info) = session.and_then(Session::info) {
-            return footer.child(self.session_controls(info, theme, cx));
-        }
-        let (model, effort, mode) = labels(self.profile.as_deref(), None);
-        footer
-            .when(!model.is_empty(), |view| {
-                view.child(
-                    div()
-                        .id("composer-model")
-                        .truncate()
-                        .max_w(px(240.))
-                        .tooltip(tooltip(model.to_owned()))
-                        .child(model.to_owned()),
-                )
-            })
-            .when(!effort.is_empty(), |view| {
-                view.child(div().truncate().child(effort.to_owned()))
-            })
-            .when(!mode.is_empty(), |view| {
-                view.child(
-                    row()
-                        .gap(px(5.))
-                        .child(icon("shield", 13., theme.muted))
-                        .child(mode.to_owned()),
-                )
-            })
+        footer.child(self.session_controls(session.and_then(Session::info), theme, cx))
     }
 }
 

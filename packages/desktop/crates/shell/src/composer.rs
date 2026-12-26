@@ -11,6 +11,7 @@ use super::{Command, Screen, Shell};
 pub(super) struct Drafts {
     saved: HashMap<String, String>,
     new_session: String,
+    pub(super) options: CreateSessionRequest,
     attempts: HashMap<String, Attempt>,
     pending: Option<Submission>,
 }
@@ -53,6 +54,7 @@ impl Drafts {
 
     pub(super) fn opened(&mut self, id: &str) {
         if let Some(Submission::Creating(text)) = &mut self.pending {
+            self.options = Default::default();
             self.pending = Some(Submission::Opening {
                 id: id.to_owned(),
                 text: std::mem::take(text),
@@ -157,7 +159,7 @@ impl Shell {
         let Some(id) = self.selected.as_deref() else {
             let request = CreateSessionRequest {
                 cwd: self.folder.path().to_owned(),
-                ..Default::default()
+                ..self.drafts.options.clone()
             };
             if self.dispatch(Command::Create(Box::new(request)), cx) {
                 self.navigating = true;
@@ -254,6 +256,19 @@ mod tests {
         assert_eq!(drafts.switch(None, "link", Some("existing")), "");
         assert!(!drafts.take_first_send(&connected("existing"), "link"));
         assert_eq!(drafts.switch(Some("existing".into()), "edit", None), "link");
+    }
+
+    #[test]
+    fn draft_options_survive_retry_and_navigation_until_creation_succeeds() {
+        let mut drafts = Drafts::default();
+        drafts.options.model = "selected".into();
+        drafts.pending = Some(Submission::Creating("draft".into()));
+        drafts.failed();
+        drafts.opened("unrelated");
+        assert_eq!(drafts.options.model, "selected");
+        drafts.pending = Some(Submission::Creating("draft".into()));
+        drafts.opened("created");
+        assert_eq!(drafts.options, CreateSessionRequest::default());
     }
 
     #[test]
