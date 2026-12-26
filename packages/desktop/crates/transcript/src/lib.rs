@@ -3,6 +3,7 @@
 mod content;
 mod message;
 mod preview;
+mod selection;
 mod speech;
 mod task;
 mod thought;
@@ -52,7 +53,7 @@ pub struct AppendDraft {
 
 /// Open a side conversation with this message as context, without sending it.
 pub struct AskSideChat {
-    /// Entire authored message, excluding attachments and hidden reasoning.
+    /// Selected passage or authored message, excluding attachments and hidden reasoning.
     pub text: String,
 }
 
@@ -69,6 +70,7 @@ pub struct Transcript {
     registry: Arc<Registry>,
     presenters: &'static [EventPresentation],
     session: Option<Arc<RwLock<Session>>>,
+    selection: selection::Selection,
     speech: Option<Speech>,
     read_hint: Option<speech::Hint>,
     side_chat: fn(&SessionInfo) -> bool,
@@ -106,6 +108,7 @@ impl Transcript {
             registry,
             presenters: &[],
             session: None,
+            selection: Default::default(),
             speech: None,
             read_hint: None,
             side_chat: |_| false,
@@ -199,6 +202,7 @@ impl Transcript {
             self.timeline = Timeline::default();
             self.toggled.clear();
             self.collapsed.clear();
+            self.selection.clear();
             self.speech = None;
             self.clock = None;
             self.log_id = current.log_id().to_owned();
@@ -316,7 +320,21 @@ impl Transcript {
 impl Render for Transcript {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::from_appearance(window.appearance());
+        let focus = self
+            .selection
+            .focus
+            .get_or_insert_with(|| cx.focus_handle());
         let view = column()
+            .track_focus(focus)
+            .on_key_down(cx.listener(|this, event, _, cx| this.selection.keyboard(event, cx)))
+            .on_mouse_up(
+                gpui::MouseButton::Left,
+                cx.listener(|this, _, _, _| this.selection.end()),
+            )
+            .on_mouse_up_out(
+                gpui::MouseButton::Left,
+                cx.listener(|this, _, _, _| this.selection.end()),
+            )
             .flex_1()
             .min_h_0()
             .min_w_0()

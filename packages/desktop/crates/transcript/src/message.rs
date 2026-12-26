@@ -105,6 +105,7 @@ impl Transcript {
             Some(Event::AssistantMessage(assistant)) => (Author::Assistant, &assistant.content),
             _ => return div(),
         };
+        let layer = crate::selection::Layer::new(index, &self.selection, theme, cx);
         let mut body = match author {
             Author::User => user_bubble(theme),
             Author::Assistant => column().w_full().gap(px(10.)),
@@ -115,9 +116,14 @@ impl Transcript {
                 Some(Block::Text(text)) if text.object.is_some() => {
                     body.child(tt("common.label.attachment"))
                 }
-                Some(Block::Text(text)) if author == Author::Assistant => body.child(
-                    harness_markdown::blocks(("markdown", part_index), &text.text, &theme),
-                ),
+                Some(Block::Text(text)) if author == Author::Assistant => {
+                    body.child(harness_markdown::decorated_blocks(
+                        ("markdown", part_index),
+                        &text.text,
+                        &theme,
+                        Some(layer.markdown(part_index)),
+                    ))
+                }
                 Some(Block::Text(text))
                     if parts.len() == 1
                         && let Some((id, output)) = harness_workspace::task::parse(&text.text) =>
@@ -126,7 +132,9 @@ impl Transcript {
                 }
                 Some(Block::Text(text)) => match attachment(&text.text) {
                     Some(name) => body.child(name.to_owned()),
-                    None => body.children(user::sections(&text.text, theme)),
+                    None => {
+                        body.children(user::sections(&text.text, theme, part_index, layer.clone()))
+                    }
                 },
                 Some(Block::Thinking(thought)) if !thought.thinking.is_empty() => {
                     body.child(self.thought(index, part_index, &thought.thinking, false, theme, cx))
@@ -147,7 +155,9 @@ impl Transcript {
             };
         }
         let source: Arc<str> = copy_source(parts, author).into();
+        let selected = self.selection.text(index).map(Arc::<str>::from);
         let empty = source.trim().is_empty();
+        let passage = selected.as_ref().unwrap_or(&source);
         let mut footer = row()
             .gap(px(4.))
             .text_size(px(11.))
@@ -165,26 +175,39 @@ impl Transcript {
                 .child(timestamp(index, &frame.timestamp));
         } else {
             let plain = source.clone();
+            let selection = selected.clone();
             footer = footer.child(
                 copy_button(
                     "plain",
                     "clipboard",
-                    if empty {
+                    if selection.is_some() {
+                        tt("common.action.copySelection")
+                    } else if empty {
                         tt("transcript.message.copyUnavailable")
                     } else {
                         tt("common.action.copyText")
                     },
                     theme,
-                    move || harness_markdown::plain_text(&plain, &theme),
+                    move || {
+                        selection.as_ref().map_or_else(
+                            || harness_markdown::plain_text(&plain, &theme),
+                            |value| value.to_string(),
+                        )
+                    },
                 )
                 .disabled(empty),
             );
         }
         let (glyph, label) = match author {
+            Author::User if selected.is_some() => ("copy", tt("common.action.copySelection")),
             Author::User => ("copy", tt("transcript.message.copy")),
             Author::Assistant => ("md", tt("transcript.message.copyMarkdown")),
         };
-        let raw = source.clone();
+        let raw = if author == Author::User {
+            passage.clone()
+        } else {
+            source.clone()
+        };
         footer = footer.child(
             copy_button(
                 "source",
@@ -200,6 +223,7 @@ impl Transcript {
             .disabled(empty),
         );
         let primary = match author {
+            Author::User if selected.is_some() => Action::Reply,
             Author::User => Action::Edit,
             Author::Assistant => Action::Reply,
         };
@@ -207,8 +231,12 @@ impl Transcript {
             if empty || !action.available(current, self) {
                 continue;
             }
-            let (glyph, label) = action.label();
-            let source = source.clone();
+            let (glyph, label) = if selected.is_some() && matches!(action, Action::SideChat) {
+                ("chat", tt("session.sideChat.create"))
+            } else {
+                action.label()
+            };
+            let source = passage.clone();
             let log = self.log_id.clone();
             let session = self.session.as_ref().map(Arc::downgrade);
             footer = footer.child(
@@ -230,6 +258,8 @@ impl Transcript {
                         }) {
                             return;
                         }
+                        this.selection.clear();
+                        cx.notify();
                         action.dispatch(&source, cx);
                     })),
             );
@@ -250,6 +280,12 @@ impl Transcript {
                 .w_full()
                 .gap(px(4.))
                 .when(author == Author::User, |view| view.items_end())
+                .when(selected.is_some(), |view| {
+                    view.on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                        this.selection.clear();
+                        cx.notify();
+                    }))
+                })
                 .child(body)
                 .child(footer),
         )

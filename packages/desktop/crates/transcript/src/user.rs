@@ -17,6 +17,10 @@ pub fn user_bubble(theme: Theme) -> Div {
 
 /// A quoted passage in a conversation or draft.
 pub fn message_quote(text: &str, theme: Theme) -> Div {
+    quote_frame(theme).child(text.to_owned())
+}
+
+fn quote_frame(theme: Theme) -> Div {
     div()
         .min_w_0()
         .border_l_2()
@@ -24,7 +28,6 @@ pub fn message_quote(text: &str, theme: Theme) -> Div {
         .pl(px(9.))
         .text_size(px(12.))
         .text_color(theme.muted)
-        .child(text.to_owned())
 }
 
 fn passages(text: &str) -> Vec<(bool, String)> {
@@ -58,26 +61,40 @@ fn mentions(text: &str) -> impl Iterator<Item = std::ops::Range<usize>> + '_ {
     })
 }
 
-pub(super) fn sections(text: &str, theme: Theme) -> impl Iterator<Item = Div> {
-    passages(text).into_iter().map(move |(quoted, text)| {
-        if quoted {
-            return message_quote(&text, theme);
-        }
-        let text = text.trim();
-        let highlights = mentions(text).map(|range| {
-            (
-                range,
-                HighlightStyle {
-                    color: Some(theme.accent.into()),
-                    background_color: Some(gpui::Hsla::from(theme.accent).opacity(0.15)),
-                    ..Default::default()
-                },
-            )
-        });
-        div()
-            .min_w_0()
-            .child(StyledText::new(text.to_owned()).with_highlights(highlights))
-    })
+pub(super) fn sections(
+    text: &str,
+    theme: Theme,
+    part: usize,
+    layer: crate::selection::Layer,
+) -> impl Iterator<Item = Div> {
+    passages(text)
+        .into_iter()
+        .enumerate()
+        .map(move |(index, (quoted, text))| {
+            let block = (part, index);
+            let text = if quoted { text } else { text.trim().to_owned() };
+            let highlights = mentions(&text).filter(|_| !quoted).map(|range| {
+                (
+                    range,
+                    HighlightStyle {
+                        color: Some(theme.accent.into()),
+                        background_color: Some(gpui::Hsla::from(theme.accent).opacity(0.15)),
+                        ..Default::default()
+                    },
+                )
+            });
+            let range = layer.range(block, text.len());
+            let selection =
+                (!range.is_empty()).then(|| (range, harness_ui::selection_style(theme)));
+            let styled = StyledText::new(text.clone())
+                .with_highlights(gpui::combine_highlights(highlights, selection));
+            let body = layer.wrap(block, text.into(), styled, vec![]);
+            if quoted {
+                quote_frame(theme).child(body)
+            } else {
+                body
+            }
+        })
 }
 
 #[cfg(test)]
