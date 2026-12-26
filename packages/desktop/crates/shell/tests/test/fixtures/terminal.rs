@@ -1,4 +1,4 @@
-use crate::replay::{Replay, click};
+use crate::replay::Replay;
 use async_channel::{Receiver, Sender};
 use gpui::VisualTestContext;
 use harness_actions::{
@@ -6,16 +6,35 @@ use harness_actions::{
     socket::{Frame, Host, Socket},
 };
 use harness_wire::harness::agent::v1::{
-    AttachTerminalResponse, ListTerminalsResponse, TerminalInfo,
+    AttachTerminalResponse, ListTerminalsResponse, ShowRequested, TerminalInfo,
+    session_event::Event, show_requested::Kind,
 };
 
-/// Replay one existing PTY and expose the two ends of its test socket.
-pub fn attach(app: &Replay, cx: &mut VisualTestContext) -> (Sender<Frame>, Receiver<Frame>) {
-    click(cx, "tool-Terminal");
+pub fn show(app: &Replay, id: &str, cx: &mut VisualTestContext) {
+    app.first_event(
+        Event::ShowRequested(ShowRequested {
+            tool_use_id: "agent-terminal".into(),
+            kind: Kind::Terminal as i32,
+            terminal_id: id.into(),
+            ..Default::default()
+        }),
+        cx,
+    );
+}
+
+pub fn list(app: &Replay, terminals: Vec<TerminalInfo>, cx: &mut VisualTestContext) {
     let Command::Query(Query::ListTerminals(list)) = app.commands.try_recv().unwrap() else {
         panic!("expected the terminal list");
     };
     assert_eq!(list.request.session_id, "chat");
+    list.reply
+        .try_send(Ok(ListTerminalsResponse { terminals }))
+        .unwrap();
+    cx.run_until_parked();
+}
+
+/// Replay one existing PTY and expose the two ends of its test socket.
+pub fn attach(app: &Replay, cx: &mut VisualTestContext) -> (Sender<Frame>, Receiver<Frame>) {
     let tab = TerminalInfo {
         terminal_id: "term-test".into(),
         session_id: "chat".into(),
@@ -26,12 +45,7 @@ pub fn attach(app: &Replay, cx: &mut VisualTestContext) -> (Sender<Frame>, Recei
         running: true,
         ..Default::default()
     };
-    list.reply
-        .try_send(Ok(ListTerminalsResponse {
-            terminals: vec![tab.clone()],
-        }))
-        .unwrap();
-    cx.run_until_parked();
+    list(app, vec![tab.clone()], cx);
     let Command::Query(Query::AttachTerminal(attach)) = app.commands.try_recv().unwrap() else {
         panic!("expected reattachment to an existing tab");
     };

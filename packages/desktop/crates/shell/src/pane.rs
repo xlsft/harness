@@ -1,5 +1,7 @@
 //! The window owns the split, not the views that run inside it.
 
+mod show;
+
 use std::collections::HashMap;
 
 use gpui::{
@@ -66,6 +68,7 @@ impl Layout {
 
 pub(super) struct Host {
     layout: Layout,
+    requests: show::Requests,
     saved: HashMap<String, Layout>,
     views: HashMap<Pane, AnyView>,
     pub(crate) widths: HashMap<Pane, Pixels>,
@@ -77,6 +80,7 @@ impl Host {
     pub(super) fn new(cx: &mut App) -> Self {
         Self {
             layout: Layout::default(),
+            requests: show::Requests::default(),
             saved: HashMap::new(),
             views: HashMap::new(),
             widths: HashMap::new(),
@@ -87,6 +91,7 @@ impl Host {
 
     // Keep only layout metadata for background sessions. Dropping the views ends their tasks.
     pub(super) fn switch(&mut self, from: Option<&str>, to: Option<&str>) {
+        self.requests.switch();
         self.views.clear();
         self.expanded = false;
         if let Some(from) = from {
@@ -101,6 +106,7 @@ impl Host {
     }
 
     pub(super) fn clear(&mut self) {
+        self.requests = show::Requests::default();
         self.saved.clear();
         self.switch(None, None);
     }
@@ -189,6 +195,23 @@ impl Shell {
     }
 
     pub(super) fn sync_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pane_available(Pane::Terminal)
+            && let Some(id) = self.active.as_ref().and_then(|session| {
+                let session = session.read().ok()?;
+                if session.info()?.remote {
+                    return None;
+                }
+                self.panes
+                    .requests
+                    .take(session.log_id(), session.events())
+                    .map(|request| request.terminal_id.clone())
+            })
+        {
+            self.open_pane(Pane::Terminal, window, cx);
+            if let Some(view) = self.panes.views.get(&Pane::Terminal) {
+                super::panes::reveal_terminal(view, id, window, cx);
+            }
+        }
         if let Some(pane) = self.panes.active()
             && self.pane_available(pane)
         {

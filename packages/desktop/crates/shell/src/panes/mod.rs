@@ -27,6 +27,7 @@ use harness_session::Session;
 use harness_wire::harness::agent::v1::InitializeResponse;
 pub(super) use side_chats::append_quote;
 use std::sync::{Arc, RwLock};
+pub(super) use terminal::reveal_terminal;
 
 #[derive(Clone)]
 pub(crate) struct PaneContext {

@@ -24,6 +24,8 @@ struct Terminal {
     remote: Option<String>,
     tabs: Vec<Tab>,
     selected: usize,
+    wanted: Option<String>,
+    missing: bool,
     cursor: cursor::Cursor,
     focus: FocusHandle,
     listing: Resource<ListTerminalsResponse>,
@@ -44,6 +46,8 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             remote,
             tabs: Vec::new(),
             selected: 0,
+            wanted: None,
+            missing: false,
             cursor: Default::default(),
             focus: cx.focus_handle(),
             listing: Resource::default(),
@@ -58,6 +62,30 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
         pane
     })
     .into()
+}
+
+pub(crate) fn reveal_terminal(view: &AnyView, id: String, window: &mut Window, cx: &mut App) {
+    let Ok(terminal) = view.clone().downcast::<Terminal>() else {
+        return;
+    };
+    terminal.update(cx, |pane, cx| {
+        if pane.remote.is_some() || id.is_empty() {
+            return;
+        }
+        pane.focus.focus(window);
+        pane.missing = false;
+        if let Some(index) = pane.tabs.iter().position(|t| t.info.terminal_id == id) {
+            pane.selected = index;
+            pane.wanted = None;
+            pane.listing.clear();
+        } else {
+            pane.wanted = Some(id);
+            if !pane.busy() {
+                pane.load(cx);
+            }
+        }
+        cx.notify();
+    });
 }
 
 impl Terminal {
@@ -86,7 +114,10 @@ impl Terminal {
                     return;
                 };
                 for info in list.terminals {
-                    if info.session_id != pane.ctx.session_id || info.terminal_id.is_empty() {
+                    if info.session_id != pane.ctx.session_id
+                        || info.terminal_id.is_empty()
+                        || pane.find(&info.terminal_id).is_some()
+                    {
                         continue;
                     }
                     let mut tab = Tab::new(info);
@@ -94,6 +125,14 @@ impl Terminal {
                     pane.tabs.push(tab);
                 }
                 let target = pane.ctx.section.take().unwrap_or_default();
+                if let Some(id) = pane.wanted.take() {
+                    if let Some(index) = pane.tabs.iter().position(|t| t.info.terminal_id == id) {
+                        pane.selected = index;
+                    } else {
+                        pane.missing = true;
+                    }
+                    return;
+                }
                 pane.selected = pane
                     .tabs
                     .iter()
@@ -143,6 +182,7 @@ impl Terminal {
                 else {
                     return;
                 };
+                pane.missing = false;
                 let mut tab = Tab::new(info);
                 tab.attach(pane.ctx.service.clone(), Some(ticket), cx);
                 if pane
@@ -284,6 +324,7 @@ impl Terminal {
                             theme,
                         )
                         .on_click(cx.listener(move |pane, _, window, cx| {
+                            pane.missing = false;
                             pane.selected = index;
                             pane.focus.focus(window);
                             cx.notify();
@@ -336,6 +377,10 @@ impl Render for Terminal {
                 theme,
             ));
         }
+        // Defer a reveal until any in-flight create, confirmation or kill has completed.
+        if self.wanted.is_some() && !self.busy() && self.listing.error().is_none() {
+            self.load(cx);
+        }
         if self.listing.loading() {
             return frame.child(pane::loading(theme));
         }
@@ -347,6 +392,9 @@ impl Render for Terminal {
             ));
         }
         let mut frame = frame.child(self.toolbar(theme, cx));
+        if self.missing {
+            frame = frame.child(pane::error(tt("terminal.error.tabEnded").to_owned(), theme));
+        }
         if let Some(error) = self.creating.error().or_else(|| self.closing.error()) {
             frame = frame.child(pane::error(error.to_owned(), theme));
         }
