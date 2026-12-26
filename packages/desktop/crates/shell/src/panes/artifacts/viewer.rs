@@ -1,4 +1,5 @@
 use gpui::{Context, Div, div, prelude::*, px};
+use harness_links::browser_address;
 use harness_locales::{format_tt, tt};
 use harness_ui::{
     Theme, copy_button, icon, icon_button, menu, menu_item, mono, pane, row, tooltip,
@@ -208,19 +209,6 @@ impl Gallery {
             },
         );
     }
-}
-
-fn browser_address(url: &str) -> bool {
-    let Some(rest) = url
-        .strip_prefix("https://")
-        .or_else(|| url.strip_prefix("http://"))
-    else {
-        return false;
-    };
-    !rest.is_empty()
-        && !rest.starts_with(['/', '?', '#'])
-        && !rest.contains(['\\', '@'])
-        && !rest.chars().any(|ch| ch.is_control() || ch.is_whitespace())
 }
 
 #[cfg(test)]
