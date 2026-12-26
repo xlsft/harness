@@ -40,10 +40,10 @@ pub fn facts(command: &SlashCommand) -> Vec<String> {
         command.kind(),
         SlashCommandKind::Builtin | SlashCommandKind::Agent
     ) {
-        if !command.user_invocable {
+        if !command.user_invocable && command.model_invocable {
             labels.push(tt("model only").into());
         }
-        if !command.model_invocable {
+        if command.user_invocable && !command.model_invocable {
             labels.push(tt("you only").into());
         }
     }
@@ -166,8 +166,8 @@ fn score(word: &str, name: &str, lower: &str) -> Option<i64> {
 // Keep only the rows needed for insertions, deletions and adjacent swaps.
 fn distance(a: &[u8], b: &[u8]) -> usize {
     let mut rows = [[0; MAX_NAME + 3]; 3];
-    for j in 0..=b.len() {
-        rows[0][j] = j;
+    for (j, cell) in rows[0].iter_mut().take(b.len() + 1).enumerate() {
+        *cell = j;
     }
     for i in 1..=a.len() {
         let (row, prev) = (i % 3, (i - 1) % 3);

@@ -69,6 +69,10 @@ fn restrictions_describe_hidden_entries() {
     cmd.user_invocable = false;
     assert!(!eligible(&cmd, true));
     assert_eq!(facts(&cmd).len(), 1);
+    cmd.model_invocable = false;
+    assert!(facts(&cmd).is_empty());
+    cmd.user_invocable = true;
+    assert_eq!(facts(&cmd).len(), 1);
     cmd.kind = SlashCommandKind::Builtin.into();
     assert!(facts(&cmd).is_empty());
     assert!(!kind(&cmd).is_empty());
