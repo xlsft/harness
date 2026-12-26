@@ -8,7 +8,14 @@ use harness_wire::harness::agent::v1::{AcpModelsStatus, ListAcpAgentsResponse, S
 
 use super::{Command, Shell, Target, catalog, fallback, on_choice, picker};
 
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Picker {
+    Model,
+    Effort,
+}
+
 pub(crate) struct Models {
+    pub(super) requested: std::cell::Cell<Option<Picker>>,
     pub(super) agents: Resource<ListAcpAgentsResponse>,
     pub(super) poll: Option<gpui::Task<()>>,
     pub(super) watching: bool,
@@ -33,6 +40,7 @@ impl Models {
             this.controls.stop_watching();
         });
         Self {
+            requested: Default::default(),
             poll: None,
             watching: false,
             _blur: blur,
@@ -53,6 +61,7 @@ impl Models {
 
     pub(crate) fn disconnect(&mut self, window: &mut Window, cx: &mut Context<Shell>) {
         self.stop_watching();
+        self.requested.take();
         self.agents.clear();
         self.query
             .update(cx, |query, cx| query.set_value("", window, cx));

@@ -300,12 +300,23 @@ fn mode_choices(
 }
 
 impl Shell {
+    pub(crate) fn open_model_picker(&mut self, cx: &mut Context<Self>) {
+        self.controls.requested.set(Some(models::Picker::Model));
+        cx.notify();
+    }
+
+    pub(crate) fn open_effort_picker(&mut self, cx: &mut Context<Self>) {
+        self.controls.requested.set(Some(models::Picker::Effort));
+        cx.notify();
+    }
+
     pub(super) fn session_controls(
         &self,
         info: Option<&SessionInfo>,
         theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
+        let requested = self.controls.requested.take();
         let profile = self.profile.as_deref();
         if info.is_some_and(|info| {
             info.acp.is_none() && !matches!(info.engine.as_str(), "" | "harness")
@@ -324,16 +335,22 @@ impl Shell {
                     info.map_or("", |s| &s.id)
                 )))
                 .min_w_0()
-                .child(self.model_picker(target, model, theme, cx))
+                .child(
+                    self.model_picker(target, model, theme, cx)
+                        .request_open(requested == Some(models::Picker::Model)),
+                )
                 .when(!efforts.is_empty(), |row| {
-                    row.child(picker(
-                        "composer-effort",
-                        effort,
-                        tt("composer.effort.label"),
-                        efforts,
-                        self.busy(),
-                        theme,
-                    ))
+                    row.child(
+                        picker(
+                            "composer-effort",
+                            effort,
+                            tt("composer.effort.label"),
+                            efforts,
+                            self.busy(),
+                            theme,
+                        )
+                        .request_open(requested == Some(models::Picker::Effort)),
+                    )
                 })
                 .when(!acp || !modes.is_empty(), |row| {
                     row.child(picker(

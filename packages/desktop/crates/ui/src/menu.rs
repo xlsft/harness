@@ -134,6 +134,7 @@ pub struct Menu {
     trigger: AnyElement,
     search: Option<Search>,
     on_open: Option<Handler>,
+    request_open: bool,
     theme: Theme,
     anchor: MenuAnchor,
     items: Items,
@@ -148,6 +149,7 @@ pub fn menu(id: impl Into<ElementId>, trigger: impl IntoElement, theme: Theme) -
         trigger: trigger.into_any_element(),
         search: None,
         on_open: None,
+        request_open: false,
         theme,
         anchor: MenuAnchor::BottomRight,
         items: Vec::new(),
@@ -181,6 +183,12 @@ impl Menu {
             let focus = input.focus_handle(cx);
             (input.into_any_element(), focus)
         }));
+        self
+    }
+
+    /// Open through the same focus and selection path as the trigger on a one-shot request.
+    pub fn request_open(mut self, requested: bool) -> Self {
+        self.request_open = requested;
         self
     }
 
@@ -501,8 +509,19 @@ impl RenderOnce for Menu {
                 },
             )
         };
+        let first = items
+            .iter()
+            .position(|item| item.as_ref().is_some_and(|i| i.selected && i.enabled()))
+            .or_else(|| navigate(&items, None, "home"));
+        let focus = current.focus.clone();
+        if self.request_open && !current.open {
+            let open = open.clone();
+            window.defer(cx, move |window, cx| {
+                open(&ClickEvent::default(), first, window, cx)
+            });
+        }
         trigger = group_action(trigger, theme)
-            .track_focus(&current.focus)
+            .track_focus(&focus)
             .rounded(px(5.))
             .focus(|style| style.bg(theme.raised))
             .capture_key_down({
@@ -560,10 +579,6 @@ impl RenderOnce for Menu {
                         state.update(cx, State::close);
                     }
                 } else {
-                    let first = items
-                        .iter()
-                        .position(|item| item.as_ref().is_some_and(|i| i.selected && i.enabled()))
-                        .or_else(|| navigate(&items, None, "home"));
                     open(event, first, window, cx);
                 }
             });

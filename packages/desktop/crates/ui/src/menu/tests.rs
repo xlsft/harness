@@ -19,6 +19,7 @@ impl Render for Filter {
 }
 
 struct Example {
+    requested: bool,
     input: Entity<Filter>,
     events: Rc<Cell<usize>>,
 }
@@ -36,6 +37,7 @@ impl Render for Example {
         );
         column().child(
             menu("menu", trigger, Theme::dark())
+                .request_open(std::mem::take(&mut self.requested))
                 .search(self.input.clone())
                 .on_open(move |_, _, _| events.set(1))
                 .item(
@@ -56,6 +58,7 @@ impl Render for Example {
 fn search_and_independent_actions_keep_keyboard_navigation(cx: &mut gpui::TestAppContext) {
     let events = Rc::new(Cell::new(0));
     let (_, cx) = cx.add_window_view(|_, cx| Example {
+        requested: false,
         input: cx.new(|cx| Filter(cx.focus_handle())),
         events: events.clone(),
     });
@@ -106,4 +109,21 @@ fn keyboard_navigation_wraps_and_skips_inactive_items() {
     assert_eq!(navigate(&items, Some(1), "down"), Some(4));
     assert_eq!(navigate(&items, Some(4), "up"), Some(1));
     assert_eq!(navigate(&items, None, "tab"), None);
+}
+
+#[gpui::test]
+fn requested_menu_focuses_search_and_activates_through_the_same_handler(
+    cx: &mut gpui::TestAppContext,
+) {
+    let events = Rc::new(Cell::new(0));
+    let (_, cx) = cx.add_window_view(|_, cx| Example {
+        requested: true,
+        input: cx.new(|cx| Filter(cx.focus_handle())),
+        events: events.clone(),
+    });
+    cx.simulate_resize(gpui::size(px(500.), px(500.)));
+    cx.run_until_parked();
+    assert_eq!(events.get(), 1);
+    cx.simulate_keystrokes("enter");
+    assert_eq!(events.get(), 3);
 }
