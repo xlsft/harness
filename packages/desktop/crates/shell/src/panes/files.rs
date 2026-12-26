@@ -2,6 +2,7 @@
 mod actions;
 mod navigation;
 mod search;
+mod tabs;
 mod tree;
 mod viewer;
 
@@ -9,7 +10,7 @@ use std::collections::HashMap;
 
 use gpui::{AnyView, App, Context, Render, Window, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Theme, icon_button, pane};
+use harness_ui::{Theme, column, pane, row};
 use harness_wire::harness::agent::v1::{
     ListFileRootsRequest, ListFileRootsResponse, ListFilesRequest, ListFilesResponse,
     ReadFileResponse,
@@ -31,6 +32,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             expanded: HashMap::new(),
             ignored: false,
             selected: None,
+            tabs: Default::default(),
             content: Resource::default(),
             lines: Vec::new(),
             show_tree: true,
@@ -49,6 +51,7 @@ struct Files {
     expanded: HashMap<String, Resource<ListFilesResponse>>,
     ignored: bool,
     selected: Option<String>,
+    tabs: tabs::Tabs,
     content: Resource<ReadFileResponse>,
     lines: Vec<usize>,
     show_tree: bool,
@@ -90,6 +93,7 @@ impl Files {
                 .any(|root| !root.missing && std::path::Path::new(path).starts_with(&root.path))
         };
         self.expanded.retain(|path, _| available(path));
+        self.tabs.paths.retain(|path| available(path));
         let mut paths: Vec<_> = self.expanded.keys().cloned().collect();
         if paths.is_empty()
             && let Some(first) = roots.roots.iter().find(|root| !root.missing)
@@ -148,38 +152,10 @@ impl Render for Files {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::current();
 
-        let frame = pane::frame();
+        let frame = pane::frame().child(self.header(cx));
         let Some(private) = self.local() else {
             return frame.child(pane::empty("folder", tt("files.localSessionRequired"), ""));
         };
-        let controls = pane::toolbar()
-            .child(
-                icon_button("tree", "list", tt("files.tree.toggle"))
-                    .selected(self.show_tree)
-                    .disabled(self.selected.is_none())
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.show_tree = !this.show_tree;
-                        cx.notify();
-                    })),
-            )
-            .child(div().flex_1().min_w_0().child(self.search.field.clone()))
-            .child(
-                icon_button("ignored", "filter", tt("files.tree.showIgnored"))
-                    .selected(self.ignored)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.ignored = !this.ignored;
-                        for path in this.expanded.keys().cloned().collect::<Vec<_>>() {
-                            this.list(path, cx);
-                        }
-                        cx.notify();
-                    })),
-            )
-            .child(
-                icon_button("refresh", "refresh", tt("common.action.refresh"))
-                    .disabled(self.roots.loading())
-                    .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
-            );
-        let frame = frame.child(controls);
         if let Some(error) = self.roots.error() {
             return frame.child(pane::retry(
                 if private {
@@ -200,16 +176,52 @@ impl Render for Files {
             .when(self.nav.invalid, |view| {
                 view.child(pane::section(tt("files.error.unavailable")).text_color(theme.bad))
             })
-            .when(self.show_tree, |frame| {
-                let tree = if self.search.field.read(cx).value().trim().is_empty() {
-                    self.tree(roots, private, cx)
-                } else {
-                    self.results(cx)
-                };
-                frame.child(tree.when(self.selected.is_some(), |tree| tree.max_h(px(240.))))
-            })
-            .when_some(self.selected.as_deref(), |frame, path| {
-                frame.child(self.viewer(path, private, window, cx))
-            })
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .min_h_0()
+                    .flex_1()
+                    .when_some(self.selected.as_deref(), |body, path| {
+                        body.child(self.viewer(path, private, window, cx))
+                    })
+                    .when(self.show_tree, |body| {
+                        let tree = if self.search.field.read(cx).value().trim().is_empty() {
+                            self.tree(roots, private, cx)
+                        } else {
+                            self.results(cx)
+                        };
+                        body.child(
+                            column()
+                                .min_w_0()
+                                .min_h_0()
+                                .when(self.selected.is_some(), |tree| {
+                                    tree.w(px(260.))
+                                        .max_w(gpui::relative(0.5))
+                                        .border_l_1()
+                                        .border_color(theme.line)
+                                })
+                                .when(self.selected.is_none(), |tree| tree.flex_1())
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .p(px(8.))
+                                        .border_b_1()
+                                        .border_color(theme.line)
+                                        .child(self.search.field.clone()),
+                                )
+                                .child(tree),
+                        )
+                    })
+                    .when(!self.show_tree && self.selected.is_none(), |body| {
+                        body.child(
+                            row()
+                                .flex_1()
+                                .justify_center()
+                                .text_color(theme.muted)
+                                .child(tt("files.viewer.select")),
+                        )
+                    }),
+            )
     }
 }

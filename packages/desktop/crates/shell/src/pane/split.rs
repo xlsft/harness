@@ -203,7 +203,10 @@ impl Shell {
         let theme = Theme::current();
 
         let expanded = self.panes.active() == Some(id) && self.panes.layout.expanded.contains(&id);
-        let embedded = matches!(id, Pane::Browser | Pane::Terminal | Pane::SideChats);
+        let embedded = matches!(
+            id,
+            Pane::Browser | Pane::Terminal | Pane::SideChats | Pane::Files
+        );
         let bounds = Rc::new(Cell::new(Bounds::<Pixels>::default()));
         let measure = bounds.clone();
         let region = Rc::new(Cell::new(None));

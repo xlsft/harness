@@ -303,8 +303,15 @@ impl Files {
         match kind {
             Some(FileKind::Directory) => list_action(view)
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle(path.clone(), cx))),
-            Some(FileKind::File) => list_action(view)
-                .on_click(cx.listener(move |this, _, _, cx| this.read(path.clone(), cx))),
+            Some(FileKind::File) => list_action(view).on_click(cx.listener(
+                move |this, event: &gpui::ClickEvent, _, cx| {
+                    this.read(path.clone(), cx);
+                    if event.click_count() == 2 {
+                        this.tabs.pin(path.clone(), true);
+                        cx.notify();
+                    }
+                },
+            )),
             _ => view.text_color(theme.disabled),
         }
         .into_any_element()

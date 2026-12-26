@@ -54,6 +54,7 @@ impl Files {
             self.nav.show_source = false;
             self.nav.highlight = None;
         }
+        self.tabs.open(&path);
         self.nav.invalid = false;
         let ctx = self.ctx.clone();
         let previous = self
@@ -119,6 +120,10 @@ impl Files {
             .data()
             .is_some_and(|file| can_preview(path, file, self.lines.len()));
         let toolbar = pane::toolbar()
+            .h(px(38.))
+            .px(px(14.))
+            .text_size(px(12.))
+            .text_color(theme.muted)
             .child(
                 div()
                     .id("filename")
@@ -151,18 +156,8 @@ impl Files {
                     tt("common.action.copyPath"),
                     move || path.clone(),
                 ))
-            })
-            .child(
-                icon_button("close-file", "x", tt("files.viewer.close"))
-                    .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
-            );
-        let view = column()
-            .flex_1()
-            .min_h_0()
-            .min_w_0()
-            .border_t_1()
-            .border_color(theme.line)
-            .child(toolbar);
+            });
+        let view = column().flex_1().min_h_0().min_w_0().child(toolbar);
         if let Some(error) = self.content.error() {
             let path = path.to_owned();
             return view.child(pane::retry(
