@@ -1,4 +1,6 @@
 //! Drive the desktop worker through the same bounded channels as the native window.
+#[path = "runtime/changes.rs"]
+mod changes;
 mod common;
 #[path = "runtime/permissions.rs"]
 mod permissions;
@@ -67,6 +69,14 @@ async fn sign_in_send_reconnect_and_sign_out() {
         window.reconnect(&id, &project).await;
         window.check_features(&service, &id, &project).await;
         window.check_permissions(&id, &project).await;
+        window
+            .reopen(&id, &project, |session| {
+                session.pending_permissions().next().is_none()
+            })
+            .await;
+        window
+            .during_queries(&id, changes::restore(&service, &id, &project))
+            .await;
         window.configure(&id).await;
         window.organize(&id).await;
         window.submit(Command::Logout).await;
@@ -196,6 +206,17 @@ impl Window {
         ))
         .await;
         assert!(matches!(self.response().await, Update::Error(_)));
+        self.reopen(id, project, completed).await;
+        self.submit(prompt(
+            "stale".into(),
+            "fa4ae481-c22e-47d0-9365-251beb413647".into(),
+            "wrong target",
+        ))
+        .await;
+        assert!(matches!(self.response().await, Update::Error(_)));
+    }
+
+    async fn reopen(&self, id: &str, project: &Path, ready: impl Fn(&Session) -> bool) {
         self.submit(Command::Retry).await;
         let sessions = self.connect(Some(project)).await;
         assert_eq!(sessions.len(), 1);
@@ -204,15 +225,10 @@ impl Window {
         assert!(matches!(self.response().await, Update::Error(_)));
         self.submit(Command::Open(id.into())).await;
         assert!(matches!(self.response().await, Update::Opening(opened) if opened == id));
-        self.wait_for(id, |session| session.caught_up() && completed(session))
-            .await;
-        self.submit(prompt(
-            "stale".into(),
-            "fa4ae481-c22e-47d0-9365-251beb413647".into(),
-            "wrong target",
-        ))
+        self.wait_for(id, |session| {
+            session.caught_up() && session.writable() && ready(session)
+        })
         .await;
-        assert!(matches!(self.response().await, Update::Error(_)));
     }
 
     async fn configure(&self, id: &str) {

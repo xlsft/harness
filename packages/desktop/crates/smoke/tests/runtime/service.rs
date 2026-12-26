@@ -52,6 +52,10 @@ impl Window {
             check_files(service, id, project).await;
         };
 
+        self.during_queries(id, checks).await;
+    }
+
+    pub(super) async fn during_queries(&self, id: &str, checks: impl Future<Output = ()>) {
         // Keep draining window updates while independent feature requests are pending.
         tokio::pin!(checks);
         loop {
