@@ -4,6 +4,7 @@ mod action;
 pub mod duration;
 mod label;
 mod registry;
+pub mod review;
 pub mod size;
 pub mod slash;
 pub mod task;
