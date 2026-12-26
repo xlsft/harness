@@ -1,0 +1,270 @@
+use super::Browser;
+use gpui::{Context, Div, div, prelude::*, px};
+use harness_locales::tt;
+use harness_ui::{
+    Theme, column, copy_button, icon, icon_button, menu, menu_item, pane, row, spinner, tooltip,
+};
+use harness_wire::harness::agent::v1::{BrowserTab, browser_viewport::Preset};
+use serde_json::json;
+use std::{fmt::Write, net::IpAddr};
+
+pub(super) fn destination(input: &str) -> String {
+    let value = input.trim();
+    let authority = value.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = authority
+        .rsplit_once(':')
+        .filter(|(_, port)| !port.is_empty() && port.bytes().all(|c| c.is_ascii_digit()))
+        .map_or(authority, |(host, _)| host);
+    if value.is_empty()
+        || (authority == host
+            && value.split_once(':').is_some_and(|(scheme, _)| {
+                scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+                    && scheme
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"+.-".contains(&c))
+            }))
+    {
+        return value.to_owned();
+    }
+    if host.eq_ignore_ascii_case("localhost")
+        || host.to_ascii_lowercase().ends_with(".localhost")
+        || host.trim_matches(['[', ']']).parse::<IpAddr>().is_ok()
+    {
+        return format!("http://{value}");
+    }
+    if value.contains(char::is_whitespace) || (host == authority && !value.contains('.')) {
+        let mut url = String::from("https://duckduckgo.com/?q=");
+        for byte in value.bytes() {
+            if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
+                url.push(char::from(byte));
+            } else {
+                write!(url, "%{byte:02X}").expect("writing to a string");
+            }
+        }
+        return url;
+    }
+    format!("https://{value}")
+}
+
+impl Browser {
+    fn tab_item(
+        &self,
+        tab: &BrowserTab,
+        index: usize,
+        theme: Theme,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
+        let title = if !tab.title.is_empty() {
+            &tab.title
+        } else if !tab.url.is_empty() && tab.url != "about:blank" {
+            &tab.url
+        } else {
+            tt("New tab")
+        };
+        let id = tab.tab_id.clone();
+        let selected = self.tab().is_some_and(|current| current.tab_id == id);
+        let close = id.clone();
+        pane::tab(("browser-tab", index), title.to_owned(), selected, theme)
+            .when(tab.loading, |item| {
+                item.child(spinner(("browser-progress", index), 13., theme.accent))
+            })
+            .when(tab.console_errors > 0, |item| {
+                item.child(
+                    div()
+                        .text_color(theme.bad)
+                        .child(tab.console_errors.to_string()),
+                )
+            })
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.send(json!({"type":"switchTab","tab":id}), cx);
+            }))
+            .child(
+                icon_button(("close-tab", index), "close", tt("Close tab"), theme)
+                    .size(12.)
+                    .hit_size(22.)
+                    .disabled(self.busy())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        if this
+                            .state
+                            .as_ref()
+                            .is_some_and(|state| state.tabs.len() == 1)
+                        {
+                            this.stop(cx);
+                        } else {
+                            this.send(json!({"type":"closeTab","tab":close}), cx);
+                        }
+                    })),
+            )
+    }
+
+    pub(super) fn navigation(&self, theme: Theme, cx: &Context<Self>) -> Div {
+        let Some(state) = self.state.as_ref() else {
+            return column();
+        };
+        let tab = self.tab();
+        let busy = self.busy();
+        let url = tab.map_or_else(String::new, |tab| tab.url.clone());
+        let no_address = url.is_empty() || url == "about:blank";
+        let controls = [
+            (
+                "arrow-left",
+                tt("Back"),
+                "back",
+                tab.is_some_and(|tab| tab.can_go_back),
+            ),
+            (
+                "arrow-right",
+                tt("Forward"),
+                "forward",
+                tab.is_some_and(|tab| tab.can_go_forward),
+            ),
+            if tab.is_some_and(|tab| tab.loading) {
+                ("close", tt("Stop"), "stop", true)
+            } else {
+                ("reload", tt("Reload"), "reload", tab.is_some())
+            },
+        ];
+        let viewport = menu("viewport", icon("phone", 15., theme.muted), theme)
+            .disabled(busy || state.real_chrome)
+            .items(
+                [
+                    (Preset::Desktop, "desktop", tt("Desktop")),
+                    (Preset::Tablet, "tablet", tt("Tablet")),
+                    (Preset::Mobile, "mobile", tt("Phone")),
+                ]
+                .map(|(preset, wire, label)| {
+                    menu_item(label)
+                        .selected(
+                            state
+                                .viewport
+                                .as_ref()
+                                .is_some_and(|current| current.preset() == preset),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.send(json!({"type":"viewport","preset":wire}), cx);
+                        }))
+                }),
+            );
+        let settings = menu(
+            "browser-settings",
+            row()
+                .id("browser-settings-trigger")
+                .size(px(24.))
+                .justify_center()
+                .tooltip(tooltip(tt("Browser settings")))
+                .child(icon("more", 15., theme.muted)),
+            theme,
+        )
+        .disabled(busy)
+        .item(
+            menu_item(if state.taken_over {
+                tt("Hand back")
+            } else {
+                tt("Take over")
+            })
+            .on_click(cx.listener(|this, _, _, cx| {
+                let on = this.state.as_ref().is_some_and(|state| !state.taken_over);
+                this.send(json!({"type":"takeover","on":on}), cx);
+            })),
+        )
+        .item(
+            menu_item(tt("Clear browsing data"))
+                .danger()
+                .disabled(state.real_chrome)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.confirmation =
+                        Some(super::Confirmation::new(tt("Browser").into(), window, cx));
+                    cx.notify();
+                })),
+        )
+        .separator()
+        .item(
+            menu_item(tt("Stop browser"))
+                .danger()
+                .confirm(tt("Stop browser? Click again"))
+                .on_click(cx.listener(|this, _, _, cx| this.stop(cx))),
+        );
+        column()
+            .flex_none()
+            .min_w_0()
+            .child(
+                pane::toolbar(theme)
+                    .px_0()
+                    .child(
+                        row()
+                            .id("browser-tabs")
+                            .h_full()
+                            .min_w_0()
+                            .flex_1()
+                            .overflow_x_scroll()
+                            .children(
+                                state
+                                    .tabs
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(index, tab)| self.tab_item(tab, index, theme, cx)),
+                            ),
+                    )
+                    .child(
+                        icon_button("add-tab", "plus", tt("New browser tab"), theme)
+                            .disabled(busy)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.send(json!({"type":"newTab"}), cx);
+                            })),
+                    )
+                    .when(busy, |view| {
+                        view.child(spinner("browser-save", 14., theme.muted))
+                    })
+                    .child(settings),
+            )
+            .child(
+                pane::toolbar(theme)
+                    .gap(px(2.))
+                    .children(controls.map(|(glyph, label, command, enabled)| {
+                        icon_button(command, glyph, label, theme)
+                            .hit_size(30.)
+                            .disabled(!enabled || busy)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.send(json!({"type":command}), cx);
+                            }))
+                    }))
+                    .child(div().flex_1().min_w_0().child(self.address.clone()))
+                    .child(
+                        copy_button(
+                            "copy-page",
+                            "copy",
+                            tt("Copy page address"),
+                            theme,
+                            move || url.clone(),
+                        )
+                        .disabled(no_address),
+                    )
+                    .child(viewport),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn search_and_loopback_match_the_browser_address_bar() {
+        for (input, want) in [
+            ("  ", ""),
+            ("dev.localhost:8080/x", "http://dev.localhost:8080/x"),
+            ("127.0.0.1:3000", "http://127.0.0.1:3000"),
+            ("[::1]:9000", "http://[::1]:9000"),
+            ("example.org", "https://example.org"),
+            ("foo:8080", "https://foo:8080"),
+            ("https://example.org/x", "https://example.org/x"),
+            (
+                "café & tea",
+                "https://duckduckgo.com/?q=caf%C3%A9%20%26%20tea",
+            ),
+        ] {
+            assert_eq!(destination(input), want);
+        }
+    }
+}
