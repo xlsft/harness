@@ -149,6 +149,25 @@ impl Line {
     }
 }
 
+fn code_style(view: Div, cx: &App) -> Div {
+    view.font_family(mono(cx))
+        .text_size(px(12.))
+        .line_height(px(LINE_HEIGHT))
+        .whitespace_nowrap()
+}
+
+/// Render an isolated review line with the same gutters and markers as its patch.
+pub fn diff_line(line: u32, sign: char, code: &str, theme: Theme, cx: &App) -> Div {
+    let source = Line {
+        hunk: 0,
+        header: None,
+        old: (sign != '+').then_some(line),
+        new: (sign != '-').then_some(line),
+        code: code.to_owned().into(),
+    };
+    code_style(source.cell(None, theme, None, 0), cx).overflow_hidden()
+}
+
 /// A numbered presentation of one file's changes.
 #[derive(Clone)]
 pub struct Diff {
@@ -375,16 +394,12 @@ impl Diff {
         .with_width_from_item(widest)
         .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
         .size_full();
-        div()
+        code_style(div(), cx)
             .id(id)
             .h(px(count as f32 * LINE_HEIGHT))
             .flex_none()
             .min_w_0()
             .overflow_hidden()
-            .font_family(mono(cx))
-            .text_size(px(12.))
-            .line_height(px(LINE_HEIGHT))
-            .whitespace_nowrap()
             .bg(theme.surface)
             .child(list)
     }
