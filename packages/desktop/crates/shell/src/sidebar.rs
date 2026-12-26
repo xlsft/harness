@@ -2,6 +2,7 @@
 
 mod account;
 mod actions;
+mod group;
 mod groups;
 mod history;
 mod tree;
@@ -25,6 +26,7 @@ use groups::Grouping;
 #[derive(Default)]
 pub(super) struct Sidebar {
     grouping: Grouping,
+    pins: HashSet<String>,
     closed: HashSet<String>,
     folded: HashSet<String>,
     expanded: HashSet<String>,

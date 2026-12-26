@@ -1,10 +1,12 @@
 use gpui::{
-    Context, Div, Entity, Focusable, SharedString, Stateful, Subscription, Window, div, prelude::*,
-    px,
+    ClipboardItem, Context, Div, Entity, Focusable, SharedString, Stateful, Subscription, Window,
+    div, prelude::*, px,
 };
 use harness_input::{Submit, TextInput};
 use harness_locales::tt;
-use harness_ui::{Menu, MenuAnchor, Theme, icon, icon_button, menu, menu_item, row, tooltip};
+use harness_ui::{
+    Menu, MenuAnchor, MenuItem, Theme, icon, icon_button, menu, menu_item, row, tooltip,
+};
 use harness_wire::harness::agent::v1::{SessionInfo, UpdateSessionRequest};
 
 use crate::{Command, Shell};
@@ -20,6 +22,30 @@ pub(super) struct Rename {
     id: String,
     field: Entity<TextInput>,
     _submit: Subscription,
+}
+
+pub(super) fn pin_action(pinned: bool) -> MenuItem {
+    menu_item(if pinned { tt("Unpin") } else { tt("Pin") }).icon("pin")
+}
+
+pub(super) fn folder_actions(menu: Menu, path: &str) -> Menu {
+    if !std::path::Path::new(path).is_absolute() {
+        return menu;
+    }
+    let folder = std::path::PathBuf::from(path);
+    let text = path.to_owned();
+    menu.item(
+        menu_item(tt("Show in Finder"))
+            .icon("folder")
+            .on_click(move |_, _, cx| cx.reveal_path(&folder)),
+    )
+    .item(
+        menu_item(tt("Copy path"))
+            .icon("copy")
+            .on_click(move |_, _, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(text.clone()))
+            }),
+    )
 }
 
 impl Shell {
@@ -60,14 +86,24 @@ impl Shell {
         let pin = id.clone();
         let rename = id.clone();
         let pinned = info.pinned;
-        menu(SharedString::from(format!("actions-{id}")), trigger, theme)
+        let actions = menu(SharedString::from(format!("actions-{id}")), trigger, theme)
             .anchor(anchor)
             .disabled(self.busy() || info.archived)
-            .width(320.)
+            .width(320.);
+        let actions = if location == Location::Sidebar
+            && !info.remote
+            && !info.no_folder
+            && info.parent_session_id.is_empty()
+            && std::path::Path::new(&info.cwd).is_absolute()
+        {
+            folder_actions(actions, &info.cwd).separator()
+        } else {
+            actions
+        };
+        actions
             .item(
-                menu_item(if pinned { tt("Unpin") } else { tt("Pin") })
+                pin_action(pinned)
                     .debug_id("session-pin")
-                    .icon("pin")
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.pin_session(&pin, !pinned, cx);
                     })),

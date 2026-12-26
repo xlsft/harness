@@ -1,0 +1,146 @@
+use std::{collections::HashSet, path::Path};
+
+use gpui::{AnyElement, Context, SharedString, Window, div, prelude::*};
+use harness_locales::{format_tt, tt};
+use harness_ui::{MenuAnchor, Theme, icon_button, menu, menu_item};
+use harness_wire::harness::agent::v1::SessionInfo;
+
+use super::{
+    actions::{folder_actions, pin_action},
+    groups::{Grouping, Section, checkout},
+};
+use crate::{Shell, panes::Pane};
+
+fn folder<'a>(section: Section<'_>, items: &[&'a SessionInfo], grouping: Grouping) -> &'a str {
+    if !matches!(section, Section::Folder(_)) {
+        return "";
+    }
+    let local = items
+        .iter()
+        .find(|info| !info.remote && !info.cwd.is_empty());
+    let Some(info) = local else { return "" };
+    let path = if grouping == Grouping::Project {
+        checkout(info)
+    } else {
+        &info.cwd
+    };
+    if Path::new(path).is_absolute() {
+        path
+    } else {
+        ""
+    }
+}
+
+impl Shell {
+    /// Stable group keys persisted separately from individual session pins.
+    pub fn pinned_groups(&self) -> &HashSet<String> {
+        &self.sidebar.pins
+    }
+
+    /// Restore the user's group order before showing the sidebar.
+    pub fn set_pinned_groups(&mut self, pins: HashSet<String>) {
+        self.sidebar.pins = pins;
+    }
+
+    fn start_in(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.new_session(window, cx) {
+            self.choose_folder(path.to_owned(), cx);
+        }
+    }
+
+    pub(super) fn group_actions(
+        &self,
+        section: Section<'_>,
+        items: &[&SessionInfo],
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> [AnyElement; 2] {
+        let key = section.key().to_owned();
+        let path = folder(section, items, self.sidebar.grouping);
+        let create = SharedString::from(path.to_owned());
+        let plus = create.clone();
+        let trigger = icon_button(
+            "trigger",
+            "more",
+            format_tt("More for {0}", &[&section.label()]),
+            theme,
+        )
+        .hit_size(20.)
+        .size(13.)
+        .color(theme.muted);
+        let mut actions = menu(
+            SharedString::from(format!("group-actions-{key}")),
+            div()
+                .debug_selector(|| format!("group-actions-{key}"))
+                .child(trigger),
+            theme,
+        )
+        .anchor(MenuAnchor::BottomLeft)
+        .disabled(self.busy())
+        .item(
+            menu_item(tt("New session"))
+                .icon("plus")
+                .debug_id("group-create")
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.start_in(&create, window, cx)),
+                ),
+        );
+        if !path.is_empty() && self.pane_available(Pane::Terminal) {
+            let cwd = path.to_owned();
+            actions = actions.item(menu_item(tt("Open in terminal")).icon("term").on_click(
+                cx.listener(move |this, _, window, cx| {
+                    this.show_pane(Pane::Terminal, Some(cwd.clone()), window, cx)
+                }),
+            ));
+        }
+        let button = icon_button(
+            SharedString::from(format!("group-create-{key}")),
+            "plus",
+            tt("New session"),
+            theme,
+        )
+        .hit_size(20.)
+        .size(13.)
+        .disabled(self.busy())
+        .on_click(cx.listener(move |this, _, window, cx| this.start_in(&plus, window, cx)));
+        let pin = pin_action(self.sidebar.pins.contains(&key))
+            .debug_id("group-pin")
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if !this.sidebar.pins.remove(&key) {
+                    this.sidebar.pins.insert(key.clone());
+                }
+                cx.notify();
+            }));
+        [
+            folder_actions(actions.item(pin), path).into_any_element(),
+            button.into_any_element(),
+        ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use harness_wire::harness::agent::v1::Worktree;
+
+    #[test]
+    fn groups_only_offer_local_folders_and_use_the_project_checkout() {
+        let mut session = SessionInfo {
+            cwd: "/tmp/worktree".into(),
+            worktree: Some(Worktree {
+                repository_path: "/repo".into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let group = Section::Folder("repo");
+        assert_eq!(
+            folder(group, &[&session], Grouping::Directory),
+            "/tmp/worktree"
+        );
+        assert_eq!(folder(group, &[&session], Grouping::Project), "/repo");
+        assert_eq!(folder(Section::Chats, &[&session], Grouping::Project), "");
+        session.remote = true;
+        assert_eq!(folder(group, &[&session], Grouping::Project), "");
+    }
+}

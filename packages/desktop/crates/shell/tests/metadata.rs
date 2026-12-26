@@ -120,3 +120,18 @@ fn header_renames_the_active_session_with_the_sidebar_hidden(cx: &mut TestAppCon
         }
     );
 }
+
+#[gpui::test]
+fn group_pin_does_not_change_the_session_or_open_it(cx: &mut TestAppContext) {
+    let (app, cx) = sidebar(cx);
+    for expected in [true, false] {
+        click(cx, "group-actions-\0chats");
+        click(cx, "group-pin");
+        assert_eq!(
+            app.shell
+                .read_with(cx, |shell, _| shell.pinned_groups().contains("\0chats")),
+            expected
+        );
+        assert!(app.commands.is_empty());
+    }
+}

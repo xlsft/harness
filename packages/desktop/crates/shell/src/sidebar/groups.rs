@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use harness_locales::tt;
 use harness_wire::harness::agent::v1::SessionInfo;
@@ -81,6 +81,7 @@ pub(super) fn groups<'a>(
     sessions: &'a [SessionInfo],
     grouping: Grouping,
     search: &str,
+    pins: &HashSet<String>,
 ) -> Vec<(Section<'a>, Vec<&'a SessionInfo>)> {
     let query = search.trim().to_lowercase();
     let mut grouped = BTreeMap::<_, Vec<_>>::new();
@@ -103,6 +104,7 @@ pub(super) fn groups<'a>(
     sections.sort_by_key(|(section, items)| {
         (
             *section != Section::Pinned,
+            !pins.contains(section.key()),
             *section != Section::Chats,
             std::cmp::Reverse(items.last().map(|info| info.created_at.as_str())),
         )
@@ -138,7 +140,7 @@ mod tests {
                 ..Default::default()
             },
         ];
-        let visible = groups(&history, Grouping::Directory, "");
+        let visible = groups(&history, Grouping::Directory, "", &HashSet::new());
         assert_eq!(
             visible,
             [
@@ -147,7 +149,12 @@ mod tests {
                 (Section::Folder("/work/example"), vec![&history[1]]),
             ]
         );
-        assert!(groups(&history, Grouping::Directory, "private").is_empty());
+        let pins = HashSet::from(["/work/example".to_owned()]);
+        let sections = groups(&history, Grouping::Directory, "", &pins);
+        assert_eq!(sections[0].0, Section::Pinned);
+        assert_eq!(sections[1].0, Section::Folder("/work/example"));
+        assert_eq!(sections[2].0, Section::Chats);
+        assert!(groups(&history, Grouping::Directory, "private", &HashSet::new()).is_empty());
     }
 
     #[test]
@@ -169,13 +176,16 @@ mod tests {
                 ..Default::default()
             },
         ];
-        assert_eq!(groups(&history, Grouping::Directory, "").len(), 2);
         assert_eq!(
-            groups(&history, Grouping::Project, ""),
+            groups(&history, Grouping::Directory, "", &HashSet::new()).len(),
+            2
+        );
+        assert_eq!(
+            groups(&history, Grouping::Project, "", &HashSet::new()),
             [(Section::Folder("example"), vec![&history[1], &history[0]])]
         );
         assert_eq!(
-            groups(&history, Grouping::Flat, " ПРОВЕРКА "),
+            groups(&history, Grouping::Flat, " ПРОВЕРКА ", &HashSet::new()),
             [(Section::Flat, vec![&history[1]])]
         );
     }

@@ -5,7 +5,7 @@ use harness_wire::harness::agent::v1::{SessionInfo, SessionStatus};
 
 use super::{
     Location,
-    groups::{Grouping, Section, checkout, groups},
+    groups::{Grouping, Section, groups},
     interactive, item,
     tree::{Entry, tree},
 };
@@ -21,7 +21,12 @@ impl Shell {
             .search
             .as_ref()
             .map_or("", |(input, _)| input.read(cx).value());
-        let groups = groups(&self.sessions, self.sidebar.grouping, query);
+        let groups = groups(
+            &self.sessions,
+            self.sidebar.grouping,
+            query,
+            self.pinned_groups(),
+        );
         let header = row()
             .debug_selector(|| "sidebar-recent".into())
             .flex_none()
@@ -138,44 +143,7 @@ impl Shell {
                         },
                     )));
             if section != Section::Pinned {
-                header = header.child(
-                    icon_button(
-                        (id.clone(), 0usize),
-                        "more",
-                        tt("This feature is not available in this build."),
-                        theme,
-                    )
-                    .hit_size(20.)
-                    .size(13.)
-                    .disabled(true),
-                );
-                let local = items
-                    .iter()
-                    .find(|info| !info.remote && !info.cwd.is_empty());
-                let cwd = match section {
-                    Section::Chats => Some(""),
-                    _ => local.map(|info| {
-                        if self.sidebar.grouping == Grouping::Project {
-                            checkout(info)
-                        } else {
-                            &info.cwd
-                        }
-                    }),
-                };
-                if let Some(cwd) = cwd {
-                    let path = cwd.to_owned();
-                    header = header.child(
-                        icon_button((id, 1usize), "plus", tt("New session"), theme)
-                            .hit_size(20.)
-                            .size(13.)
-                            .disabled(self.busy())
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                if this.new_session(window, cx) {
-                                    this.choose_folder(path.clone(), cx);
-                                }
-                            })),
-                    );
-                }
+                header = header.children(self.group_actions(section, items, theme, cx));
             }
             group = group.child(header);
         }
