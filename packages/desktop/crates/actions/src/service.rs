@@ -312,6 +312,13 @@ macro_rules! feature_queries {
                 get_usage GET_USAGE GetUsage GetUsageRequest GetUsageResponse;
             }
             llm::provider_service {
+                test_provider TEST_PROVIDER TestProvider TestProviderRequest TestProviderResponse;
+                discover_models DISCOVER_MODELS DiscoverModels DiscoverModelsRequest DiscoverModelsResponse;
+                add_model ADD_MODEL AddModel AddModelRequest AddModelResponse;
+                remove_model REMOVE_MODEL RemoveModel RemoveModelRequest RemoveModelResponse;
+                add_provider_credential ADD_PROVIDER_CREDENTIAL AddProviderCredential AddProviderCredentialRequest AddProviderCredentialResponse;
+                update_provider_credential UPDATE_PROVIDER_CREDENTIAL UpdateProviderCredential UpdateProviderCredentialRequest UpdateProviderCredentialResponse;
+                delete_provider_credential DELETE_PROVIDER_CREDENTIAL DeleteProviderCredential DeleteProviderCredentialRequest DeleteProviderCredentialResponse;
                 list_providers LIST_PROVIDERS ListProviders ListProvidersRequest ListProvidersResponse;
                 list_presets LIST_PRESETS ListPresets ListPresetsRequest ListPresetsResponse;
                 get_slots GET_SLOTS GetSlots GetSlotsRequest GetSlotsResponse;
