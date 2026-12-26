@@ -47,6 +47,11 @@ impl Connection {
     fn permits(&self, query: &Query) -> bool {
         match query {
             Query::RecordBrowser(call) => self.selected(&call.request.session_id),
+            Query::BootSimulator(call) => !call.request.udid.is_empty(),
+            Query::ShutdownSimulator(call) => !call.request.udid.is_empty(),
+            Query::SimulatorInput(call) => {
+                !call.request.udid.is_empty() && call.request.input.is_some()
+            }
             Query::StopTask(call) => {
                 self.selected(&call.request.session_id) && !call.request.task_id.is_empty()
             }

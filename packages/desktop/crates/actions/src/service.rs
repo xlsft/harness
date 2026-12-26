@@ -85,6 +85,10 @@ macro_rules! feature_queries {
     ($define:ident) => {
         $define! {
             agent::agent_service {
+                list_simulators LIST_SIMULATORS ListSimulators ListSimulatorsRequest ListSimulatorsResponse;
+                boot_simulator BOOT_SIMULATOR BootSimulator BootSimulatorRequest BootSimulatorResponse;
+                shutdown_simulator SHUTDOWN_SIMULATOR ShutdownSimulator ShutdownSimulatorRequest ShutdownSimulatorResponse;
+                simulator_input SIMULATOR_INPUT SimulatorInput SimulatorInputRequest SimulatorInputResponse;
                 create_mcp_server CREATE_MCP_SERVER CreateMcpServer CreateMcpServerRequest CreateMcpServerResponse;
                 update_speech_settings UPDATE_SPEECH_SETTINGS UpdateSpeechSettings UpdateSpeechSettingsRequest UpdateSpeechSettingsResponse;
                 list_speech_voices LIST_SPEECH_VOICES ListSpeechVoices ListSpeechVoicesRequest ListSpeechVoicesResponse;
