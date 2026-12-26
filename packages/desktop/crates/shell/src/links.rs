@@ -5,16 +5,6 @@ use harness_ui::{Theme, button, panel};
 
 use super::{Command, Screen, Shell};
 
-fn merge(current: &str, prompt: &str) -> String {
-    if current.is_empty() {
-        return prompt.into();
-    }
-    if prompt.is_empty() {
-        return current.into();
-    }
-    format!("{current}\n\n{prompt}")
-}
-
 // An unavailable session must never redirect its prompt into the currently selected chat.
 fn destination(link: DeepLink, known: impl FnOnce(&str) -> bool) -> DeepLink {
     match link {
@@ -78,9 +68,7 @@ impl Shell {
         } else {
             self.linked_draft = true;
         }
-        self.editor.update(cx, |editor, cx| {
-            editor.set_value(merge(editor.value(), prompt), window, cx);
-        });
+        self.append_draft(prompt, window, cx);
     }
 
     pub(super) fn apply_link(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -146,7 +134,7 @@ impl Shell {
 
 #[cfg(test)]
 mod tests {
-    use super::{DeepLink, Screen, Shell, destination, merge};
+    use super::{DeepLink, Screen, Shell, destination};
     use gpui::TestAppContext;
     use harness_workspace::Registry;
     use std::sync::Arc;
@@ -218,12 +206,5 @@ mod tests {
         ] {
             assert_eq!(destination(link.clone(), |_| false), link);
         }
-    }
-
-    #[test]
-    fn link_prompt_preserves_unsent_content_and_whitespace() {
-        assert_eq!(merge("draft ", " test"), "draft \n\n test");
-        assert_eq!(merge("", "new"), "new");
-        assert_eq!(merge("old", ""), "old");
     }
 }

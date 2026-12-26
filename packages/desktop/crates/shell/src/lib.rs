@@ -22,7 +22,7 @@ use gpui::{Context, Entity, Focusable, Subscription, Task, Window, prelude::*};
 use harness_input::{Changed, Submit, TextInput};
 use harness_locales::tt;
 use harness_session::{Catalog, Session};
-use harness_transcript::{Invoke, Transcript};
+use harness_transcript::{AppendDraft, Invoke, Transcript};
 use harness_wire::harness::agent::v1::InitializeResponse;
 use harness_workspace::{Command as Action, Registry};
 
@@ -75,12 +75,14 @@ impl Shell {
     pub fn new(
         commands: Sender<Command>,
         updates: Receiver<Update>,
-        registry: Arc<Registry>,
+        transcript: impl Into<Transcript>,
         window: &mut Window,
         cx: &mut Context<Self>,
         resolve_path: files::ResolvePath,
     ) -> Self {
-        let transcript = cx.new(|_| Transcript::new(registry.clone()));
+        let transcript = transcript.into();
+        let registry = transcript.registry().clone();
+        let transcript = cx.new(|_| transcript);
         let server = cx.new(|cx| TextInput::single_line(tt("Server URL"), window, cx));
         let editor = cx
             .new(|cx| TextInput::embedded(tt("Message agent · / commands · @ files"), window, cx));
@@ -88,6 +90,22 @@ impl Shell {
             cx.subscribe(&transcript, |this, _, event: &Invoke, cx| {
                 this.invoke(event, cx)
             }),
+            cx.subscribe_in(
+                &transcript,
+                window,
+                |this, _, event: &AppendDraft, window, cx| {
+                    if !this.busy()
+                        && this
+                            .active
+                            .as_ref()
+                            .and_then(|active| active.read().ok())
+                            .is_some_and(|session| session.writable())
+                    {
+                        this.append_draft(&event.text, window, cx);
+                        this.editor.read(cx).focus_handle(cx).focus(window);
+                    }
+                },
+            ),
             cx.subscribe(&editor, |this, _, _: &Submit, cx| this.send(cx)),
             cx.subscribe(&server, |this, _, _: &Submit, cx| this.login(cx)),
             cx.subscribe(&editor, |_, _, _: &Changed, cx| cx.notify()),

@@ -112,7 +112,28 @@ impl Drafts {
     }
 }
 
+fn merge(current: &str, prompt: &str) -> String {
+    if current.is_empty() {
+        return prompt.into();
+    }
+    if prompt.is_empty() {
+        return current.into();
+    }
+    format!("{current}\n\n{prompt}")
+}
+
 impl Shell {
+    pub(super) fn append_draft(
+        &mut self,
+        prompt: &str,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.editor.update(cx, |editor, cx| {
+            editor.set_value(merge(editor.value(), prompt), window, cx);
+        });
+    }
+
     pub(super) fn can_send(&self, session: Option<&Session>, cx: &Context<Self>) -> bool {
         if !matches!(self.screen, Screen::Sessions)
             || self.busy()
@@ -265,5 +286,11 @@ mod tests {
             assert!(!drafts.take_first_send(&session, current));
             assert!(!drafts.sending());
         }
+    }
+    #[test]
+    fn link_prompt_preserves_unsent_content_and_whitespace() {
+        assert_eq!(merge("draft ", " test"), "draft \n\n test");
+        assert_eq!(merge("", "new"), "new");
+        assert_eq!(merge("old", ""), "old");
     }
 }
