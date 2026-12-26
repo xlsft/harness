@@ -8,7 +8,7 @@ use harness_wire::harness::library::v1::{
     Artifact, ArtifactKind, GetArtifactRequest, GetArtifactResponse, OpenArtifactRequest,
 };
 
-use super::{Gallery, catalog::appearance, file_label};
+use super::{Gallery, catalog::appearance, download::selected, file_label};
 
 mod editor;
 pub(super) use editor::Editor;
@@ -23,7 +23,7 @@ impl Gallery {
         let frame = pane::frame(theme);
         let header = pane::toolbar(theme).child(
             icon_button("back", "arrow-left", tt("Back"), theme)
-                .disabled(self.save.loading())
+                .disabled(self.save.loading() || self.download.loading())
                 .on_click(cx.listener(|this, _, _, cx| this.select(None, cx))),
         );
         if let Some(error) = self.details.error() {
@@ -43,7 +43,7 @@ impl Gallery {
         };
         let (_, glyph, color) = appearance(item.kind(), theme);
         let latest = request.version == 0;
-        let busy = self.browser.loading() || self.save.loading();
+        let busy = self.busy();
         let header = header
             .child(icon(glyph, 14., color))
             .child(
@@ -66,6 +66,11 @@ impl Gallery {
                     move || link.clone(),
                 ))
             })
+            .child(
+                icon_button("download", "download", tt("common.action.download"), theme)
+                    .disabled(busy || selected(details, request.version).is_none())
+                    .on_click(cx.listener(|this, _, _, cx| this.download(cx))),
+            )
             .when(latest, |header| {
                 header.child(
                     icon_button("open", "external", tt("Open in browser"), theme)
@@ -83,7 +88,20 @@ impl Gallery {
         if busy {
             return frame.child(pane::loading(theme));
         }
-        if let Some(error) = self.save.error().or_else(|| self.browser.error()) {
+        if self.download.data() == Some(&true) {
+            frame = frame.child(
+                div()
+                    .px(px(12.))
+                    .text_color(theme.ok)
+                    .child(tt("common.status.saved")),
+            );
+        }
+        if let Some(error) = self
+            .save
+            .error()
+            .or_else(|| self.browser.error())
+            .or_else(|| self.download.error())
+        {
             frame = frame.child(
                 div()
                     .text_color(theme.bad)
@@ -118,14 +136,7 @@ impl Gallery {
                 ),
             );
         }
-        let selected = if latest {
-            item.current.as_ref()
-        } else {
-            details
-                .versions
-                .iter()
-                .find(|version| version.number == request.version)
-        };
+        let selected = selected(details, request.version);
         frame.child(body.child(pane::empty(
             glyph,
             file_label(selected, true).unwrap_or_else(|| item.title.clone()),
@@ -184,7 +195,7 @@ impl Gallery {
         else {
             return;
         };
-        if self.browser.loading() || self.save.loading() {
+        if self.busy() {
             return;
         }
         let request = OpenArtifactRequest {

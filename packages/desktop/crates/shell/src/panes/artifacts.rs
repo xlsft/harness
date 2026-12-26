@@ -1,6 +1,7 @@
 //! Global artifact gallery and the session-scoped published files list.
 
 mod catalog;
+mod download;
 mod viewer;
 
 use gpui::{AnyView, App, Context, Entity, Render, Subscription, Window, prelude::*};
@@ -39,6 +40,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             editor: None,
             save: Resource::default(),
             browser: Resource::default(),
+            download: Resource::default(),
         };
         gallery.load(cx);
         gallery
@@ -67,9 +69,14 @@ struct Gallery {
     editor: Option<Editor>,
     save: Resource<()>,
     browser: Resource<String>,
+    download: Resource<bool>,
 }
 
 impl Gallery {
+    fn busy(&self) -> bool {
+        self.save.loading() || self.browser.loading() || self.download.loading()
+    }
+
     fn load(&mut self, cx: &mut Context<Self>) {
         let service = self.ctx.service.clone();
         let request = self.request.clone();
@@ -85,12 +92,13 @@ impl Gallery {
     }
 
     fn select(&mut self, selection: Option<GetArtifactRequest>, cx: &mut Context<Self>) {
-        if self.save.loading() {
+        if self.save.loading() || self.download.loading() {
             return;
         }
         self.selection = selection;
         self.editor = None;
         self.browser.clear();
+        self.download.clear();
         self.save.clear();
         self.details.clear();
         cx.notify();

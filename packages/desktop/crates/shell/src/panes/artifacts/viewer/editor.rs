@@ -56,7 +56,7 @@ impl Gallery {
             .child(icon("more", 16., theme.text));
         let current = item.visibility();
         let mut actions = menu("artifact-actions", trigger, theme)
-            .disabled(self.save.loading() || self.browser.loading() || self.editor.is_some())
+            .disabled(self.busy() || self.editor.is_some())
             .item(menu_item(tt("Rename")).icon("edit").on_click(
                 cx.listener(|this, _, window, cx| this.start_edit(Edit::Rename, window, cx)),
             ))
@@ -123,7 +123,7 @@ impl Gallery {
 
     fn start_edit(&mut self, mode: Edit, window: &mut Window, cx: &mut Context<Self>) {
         let Some(item) = self.owner() else { return };
-        if self.save.loading() {
+        if self.busy() {
             return;
         }
         self.editor = Some(match mode {
@@ -150,7 +150,7 @@ impl Gallery {
         let Some(editor) = self.editor.as_ref() else {
             return column();
         };
-        let enabled = !self.save.loading() && editor.valid(item, cx);
+        let enabled = !self.busy() && editor.valid(item, cx);
         let (control, action, color) = match editor {
             Editor::Rename { field, .. } => (
                 pane::field(tt("Title"), field.clone(), theme),
@@ -179,7 +179,7 @@ impl Gallery {
                     .gap(px(8.))
                     .child(
                         button("cancel", tt("Cancel"), theme)
-                            .disabled(self.save.loading())
+                            .disabled(self.busy())
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.editor = None;
                                 this.save.clear();
@@ -199,7 +199,7 @@ impl Gallery {
         let (Some(item), Some(editor)) = (self.owner(), self.editor.as_ref()) else {
             return;
         };
-        if self.save.loading() || !editor.valid(item, cx) {
+        if self.busy() || !editor.valid(item, cx) {
             return;
         }
         let id = item.id.clone();
@@ -234,7 +234,7 @@ impl Gallery {
     }
 
     fn update(&mut self, request: UpdateArtifactRequest, cx: &mut Context<Self>) {
-        if self.save.loading() || self.owner().is_none_or(|item| item.id != request.id) {
+        if self.busy() || self.owner().is_none_or(|item| item.id != request.id) {
             return;
         }
         let service = self.ctx.service.clone();
