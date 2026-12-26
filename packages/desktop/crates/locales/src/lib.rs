@@ -3,35 +3,57 @@
 use std::{
     collections::BTreeMap,
     fmt::{Display, Write},
-    sync::OnceLock,
+    sync::{
+        LazyLock,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 type Catalog = BTreeMap<String, String>;
 
-static ACTIVE: OnceLock<Catalog> = OnceLock::new();
+/// Language tags accepted by the native application, with the fallback first.
+pub const SUPPORTED: &[&str] = &["en", "ru", "zh-Hans"];
 
-fn catalog(tag: &str) -> Option<Catalog> {
-    let json = match tag {
-        "en" => return Some(Catalog::new()),
-        "ru" => include_str!("ru.json"),
-        "zh-Hans" => include_str!("zh-Hans.json"),
-        _ => return None,
-    };
-    Some(serde_json::from_str(json).expect("validated desktop translation catalog"))
+static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+static RUSSIAN: LazyLock<Catalog> = LazyLock::new(|| parse(include_str!("ru.json")));
+static CHINESE: LazyLock<Catalog> = LazyLock::new(|| parse(include_str!("zh-Hans.json")));
+
+fn parse(json: &str) -> Catalog {
+    serde_json::from_str(json).expect("validated desktop translation catalog")
 }
 
-/// Set the app language once before building windows. Returns false for unsupported
-/// tags or an already initialized language. English works without initialization.
+/// Return the active application language tag.
+pub fn locale() -> &'static str {
+    SUPPORTED[ACTIVE.load(Ordering::Relaxed)]
+}
+
+/// Return the language's own name for the language picker, or English for unknown tags.
+pub fn native_name(tag: &str) -> &'static str {
+    match tag {
+        "ru" => "Русский",
+        "zh-Hans" => "简体中文",
+        _ => "English",
+    }
+}
+
+/// Select a language for subsequent lookups. Unsupported tags leave the selection unchanged.
 pub fn set_locale(tag: &str) -> bool {
-    catalog(tag).is_some_and(|pack| ACTIVE.set(pack).is_ok())
+    let Some(index) = SUPPORTED.iter().position(|&supported| supported == tag) else {
+        return false;
+    };
+    ACTIVE.store(index, Ordering::Relaxed);
+    true
 }
 
 /// Translate a static English label, keeping its original value for missing keys.
 pub fn tt(key: &'static str) -> &'static str {
-    ACTIVE
-        .get()
-        .and_then(|pack| pack.get(key))
-        .map_or(key, String::as_str)
+    // Previously rendered labels can outlive a language switch.
+    let catalog = match locale() {
+        "ru" => &RUSSIAN,
+        "zh-Hans" => &CHINESE,
+        _ => return key,
+    };
+    catalog.get(key).map_or(key, String::as_str)
 }
 
 /// Translate a message, replacing positional placeholders once in translated order.
@@ -69,13 +91,27 @@ mod tests {
     }
 
     #[test]
+    fn switching_changes_new_lookups_and_preserves_existing_labels() {
+        assert_eq!(locale(), "en");
+        assert!(set_locale("ru"));
+        let old = tt("Cancel");
+        assert_eq!(old, "Отмена");
+        assert!(set_locale("zh-Hans"));
+        assert_eq!(tt("Cancel"), "取消");
+        assert_eq!(old, "Отмена");
+        assert!(!set_locale("unknown"));
+        assert_eq!(locale(), "zh-Hans");
+        assert!(set_locale("en"));
+        assert_eq!(tt("Cancel"), "Cancel");
+    }
+
+    #[test]
     fn packs_cover_the_same_labels_and_preserve_placeholders() {
-        let ru = catalog("ru").unwrap();
-        let zh = catalog("zh-Hans").unwrap();
+        let ru = &*RUSSIAN;
+        let zh = &*CHINESE;
         assert!(ru.keys().eq(zh.keys()));
         assert!(!ru.is_empty());
-        assert!(catalog("unknown").is_none());
-        for (key, translation) in ru.iter().chain(&zh) {
+        for (key, translation) in ru.iter().chain(zh) {
             assert!(!translation.trim().is_empty(), "{key}");
             assert_eq!(placeholders(key), placeholders(translation), "{key}");
         }
