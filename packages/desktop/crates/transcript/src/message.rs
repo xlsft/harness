@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use gpui::{Context, Div, SharedString, div, prelude::*, px, relative};
+use gpui::{Context, Div, SharedString, div, prelude::*, px};
 use harness_locales::tt;
 use harness_session::Session;
 use harness_ui::{Theme, column, copy_button, icon, icon_button, row, tooltip};
@@ -9,7 +9,9 @@ use harness_wire::harness::{
     llm::v1::{ContentBlock, content_block::Block},
 };
 
-use crate::{AppendDraft, AskSideChat, Transcript, content::metadata, time::timestamp};
+use crate::{
+    AppendDraft, AskSideChat, Transcript, content::metadata, time::timestamp, user, user_bubble,
+};
 
 fn attachment(text: &str) -> Option<&str> {
     let (name, _) = text
@@ -88,20 +90,6 @@ fn quote(source: &str) -> String {
     text
 }
 
-/// Right-aligned author content shared by the main transcript and side conversations.
-pub fn user_bubble(theme: Theme) -> Div {
-    column()
-        .max_w(relative(0.78))
-        .gap(px(7.))
-        .line_height(px(20.))
-        .text_color(theme.strong)
-        .bg(theme.hover)
-        .border_1()
-        .border_color(theme.line)
-        .px(px(12.))
-        .py(px(9.))
-}
-
 impl Transcript {
     pub(super) fn message(
         &self,
@@ -128,9 +116,10 @@ impl Transcript {
                 Some(Block::Text(text)) if author == Author::Assistant => body.child(
                     harness_markdown::blocks(("markdown", part_index), &text.text, &theme),
                 ),
-                Some(Block::Text(text)) => {
-                    body.child(attachment(&text.text).unwrap_or(&text.text).to_owned())
-                }
+                Some(Block::Text(text)) => match attachment(&text.text) {
+                    Some(name) => body.child(name.to_owned()),
+                    None => body.children(user::sections(&text.text, theme)),
+                },
                 Some(Block::Thinking(thought)) if !thought.thinking.is_empty() => {
                     body.child(self.thought(index, part_index, &thought.thinking, false, theme, cx))
                 }

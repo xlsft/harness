@@ -7,6 +7,7 @@ mod thought;
 mod time;
 mod timeline;
 mod tools;
+mod user;
 
 #[cfg(test)]
 mod tests;
@@ -28,7 +29,7 @@ use harness_workspace::{Command, Context as Capabilities, Placement, Registry};
 use timeline::{Row, Timeline};
 
 pub use harness_markdown::blocks as message_text;
-pub use message::user_bubble;
+pub use user::{message_quote, user_bubble};
 
 /// A feature's latest event can be kept in chronological order or pinned after the conversation.
 pub struct EventPresentation {
