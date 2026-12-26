@@ -5,7 +5,7 @@ use gpui::{App, Context, Div, Entity, Window, prelude::*, px};
 use harness_input::{Changed, TextInput};
 use harness_links::browser_address;
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, button, menu_item, pane, row};
+use harness_ui::{Theme, button, menu_item, pane};
 use harness_wire::harness::{
     agent::v1::{
         ConnectorRequiredValue, CreateMcpServerRequest, McpServerSource, UpdateMcpServerRequest,
@@ -191,7 +191,7 @@ impl Extensions {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.save.loading() || self.form.is_some() {
+        if self.save.loading() || self.editing() {
             return;
         }
         self.login.clear();
@@ -265,7 +265,7 @@ impl Extensions {
         }
     }
 
-    fn submit_server(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn submit_server(&mut self, cx: &mut Context<Self>) {
         let Some(form) = &self.form else {
             return;
         };
@@ -509,33 +509,13 @@ impl Extensions {
                     ));
             }
         }
-        editor.child(
-            row()
-                .gap(px(8.))
-                .child(
-                    button("cancel-add", tt("common.action.cancel"), theme)
-                        .disabled(busy)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.form = None;
-                            this.save.clear();
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    pane::select_menu("add-connector", submit, theme)
-                        .disabled(
-                            busy || form.server(cx).is_none() || form.secrets.changes(cx).is_none(),
-                        )
-                        .item(
-                            menu_item(submit)
-                                .description(format_tt(
-                                    "extensions.connectors.confirmUpdate",
-                                    &[&form.name.read(cx).value()],
-                                ))
-                                .on_click(cx.listener(|this, _, _, cx| this.submit_server(cx))),
-                        ),
-                ),
-        )
+        editor.child(self.editor_actions(
+            submit,
+            form.name.read(cx).value(),
+            form.server(cx).is_some() && form.secrets.changes(cx).is_some(),
+            theme,
+            cx,
+        ))
     }
 }
 

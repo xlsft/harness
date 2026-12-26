@@ -1,5 +1,6 @@
 //! Installed extensions, discovery, and the current session’s MCP commands and resources.
 
+mod add;
 mod auth;
 mod catalog;
 mod changes;
@@ -46,6 +47,7 @@ struct Extensions {
     ctx: PaneContext,
     catalog: catalog::Catalog,
     form: Option<form::Form>,
+    draft: Option<add::Draft>,
     tab: Tab,
     folder: String,
     revision: Option<(String, u64)>,
@@ -65,6 +67,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             ctx,
             catalog: catalog::Catalog::new(window, cx),
             form: None,
+            draft: None,
             folder: String::new(),
             revision: None,
             listing: Resource::default(),
@@ -120,6 +123,7 @@ impl Extensions {
             return;
         }
         self.form = None;
+        self.draft = None;
         self.revision = self.ctx.mcp_revision();
         self.login.clear();
         self.save.clear();
@@ -173,6 +177,9 @@ impl Extensions {
     }
 
     fn listing(&self, theme: Theme, cx: &Context<Self>) -> AnyElement {
+        if let Some(draft) = &self.draft {
+            return self.draft_editor(draft, theme, cx);
+        }
         if let Some(form) = &self.form {
             return self.editor(form, theme, cx).into_any_element();
         }
@@ -251,7 +258,7 @@ impl Render for Extensions {
         }
         let theme = Theme::from_appearance(window.appearance());
         let tabs = pane::select_menu("mcp-tabs", self.tab.label(), theme)
-            .disabled(self.save.loading() || self.form.is_some())
+            .disabled(self.save.loading() || self.editing())
             .items(
                 [
                     Tab::Discover,
@@ -278,31 +285,14 @@ impl Render for Extensions {
                 pane::toolbar(theme)
                     .child(tabs)
                     .child(div().flex_1())
-                    .when(
-                        matches!(self.listing.data(), Some(Listing::Connectors(_)))
-                            && self.form.is_none(),
-                        |bar| {
-                            bar.child(
-                                icon_button(
-                                    "mcp-add",
-                                    "plus",
-                                    tt("extensions.server.createTitle"),
-                                    theme,
-                                )
-                                .disabled(self.save.loading())
-                                .on_click(cx.listener(|this, _, window, cx| this.add(window, cx))),
-                            )
-                        },
-                    )
+                    .children(self.add_action(theme, cx))
                     .when(self.save.loading(), |bar| {
                         bar.child(spinner("mcp-saving", 14., theme.accent))
                     })
                     .child(
                         icon_button("mcp-refresh", "refresh", tt("common.action.refresh"), theme)
                             .disabled(
-                                self.listing.loading()
-                                    || self.save.loading()
-                                    || self.form.is_some(),
+                                self.listing.loading() || self.save.loading() || self.editing(),
                             )
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if this.tab == Tab::Discover {
@@ -319,7 +309,7 @@ impl Render for Extensions {
                     view.child(div().text_color(theme.bad).p_2().child(message.to_owned()))
                 },
             )
-            .when(self.tab == Tab::Discover && self.form.is_none(), |view| {
+            .when(self.tab == Tab::Discover && !self.editing(), |view| {
                 view.child(self.catalog_search(theme, cx))
             })
             .child(self.listing(theme, cx))

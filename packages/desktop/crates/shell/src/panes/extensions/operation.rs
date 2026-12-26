@@ -3,15 +3,16 @@ use gpui::{Context, SharedString};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Menu, Theme, menu_item, pane};
 use harness_wire::harness::agent::v1::{
-    AddPluginMarketplaceRequest, InstallExternalSkillRequest, InstallPluginRequest,
-    RemoveExternalSkillRequest, RemovePluginMarketplaceRequest, RemovePluginRequest,
-    RemoveSkillRequest, SetExternalSkillApprovalRequest, SetPluginApprovalRequest,
-    SetPluginEnabledRequest, SetPluginPinnedRequest, SkillSwitch, UpdatePluginMarketplaceRequest,
-    UpdatePluginRequest, UpdateUserPreferencesRequest,
+    AddPluginMarketplaceRequest, CreateSkillRequest, InstallExternalSkillRequest,
+    InstallPluginRequest, RemoveExternalSkillRequest, RemovePluginMarketplaceRequest,
+    RemovePluginRequest, RemoveSkillRequest, SetExternalSkillApprovalRequest,
+    SetPluginApprovalRequest, SetPluginEnabledRequest, SetPluginPinnedRequest, SkillSwitch,
+    UpdatePluginMarketplaceRequest, UpdatePluginRequest, UpdateUserPreferencesRequest,
 };
 
 #[derive(Clone)]
 pub(super) enum Change {
+    Create(CreateSkillRequest),
     Switch(SkillSwitch),
     ApproveExternal(SetExternalSkillApprovalRequest),
     RemoveExternal(RemoveExternalSkillRequest),
@@ -32,6 +33,7 @@ pub(super) enum Change {
 impl Change {
     fn label(&self) -> &'static str {
         match self {
+            Self::Create(_) => tt("extensions.skills.create"),
             Self::AddMarketplace(_) => tt("common.action.add"),
             Self::Update(_) | Self::UpdateMarketplace(_) => tt("extensions.plugins.update"),
             Self::Pin(request) if request.pinned => tt("session.history.pin"),
@@ -102,11 +104,12 @@ impl Extensions {
         }))
     }
 
-    fn apply_change(&mut self, action: Change, cx: &mut Context<Self>) {
+    pub(super) fn apply_change(&mut self, action: Change, cx: &mut Context<Self>) {
         let service = self.ctx.service.clone();
         self.mutate(
             async move {
                 match action {
+                    Change::Create(request) => service.create_skill(request).await.map(drop),
                     Change::Switch(switch) => service
                         .update_user_preferences(UpdateUserPreferencesRequest {
                             skill_switch: Some(switch),
