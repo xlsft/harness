@@ -57,9 +57,9 @@ struct Extensions {
 pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
         let mut view = Extensions {
+            tab: Tab::from_section(ctx.section.as_deref()),
             ctx,
             form: None,
-            tab: Tab::Connectors,
             folder: String::new(),
             revision: None,
             listing: Resource::default(),
@@ -85,6 +85,16 @@ fn project_folder(info: &SessionInfo) -> &str {
 }
 
 impl Tab {
+    fn from_section(section: Option<&str>) -> Self {
+        match section {
+            Some("plugins") => Self::Plugins,
+            Some("skills") => Self::Skills,
+            Some("resources") => Self::Resources,
+            Some("commands") => Self::Commands,
+            _ => Self::Connectors,
+        }
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::Skills => tt("session.context.category.skills"),
