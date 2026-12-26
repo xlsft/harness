@@ -153,7 +153,10 @@ impl Transcript {
                 _ => body,
             };
         }
-        let source: Arc<str> = copy_source(parts, author).into();
+        let source = self
+            .cache
+            .sources
+            .get(index, || copy_source(parts, author).into());
         let selected = self.selection.text(index).map(Arc::<str>::from);
         let empty = source.trim().is_empty();
         let passage = selected.as_ref().unwrap_or(&source);

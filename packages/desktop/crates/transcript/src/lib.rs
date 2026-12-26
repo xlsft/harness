@@ -1,5 +1,6 @@
 //! Window-local virtual transcript over the current session's generated events.
 
+mod cache;
 mod content;
 mod message;
 mod preview;
@@ -72,6 +73,7 @@ pub struct Transcript {
     registry: Arc<Registry>,
     presenters: &'static [EventPresentation],
     session: Option<Arc<RwLock<Session>>>,
+    cache: cache::Cache,
     selection: selection::Selection,
     speech: Option<Speech>,
     read_hint: Option<speech::Hint>,
@@ -110,6 +112,7 @@ impl Transcript {
             registry,
             presenters: &[],
             session: None,
+            cache: Default::default(),
             selection: Default::default(),
             speech: None,
             read_hint: None,
@@ -201,6 +204,7 @@ impl Transcript {
             || self.log_id != current.log_id()
             || self.timeline.seen > current.events().len();
         if reset {
+            self.cache = Default::default();
             self.timeline = Timeline::default();
             self.toggled.clear();
             self.collapsed.clear();
@@ -321,6 +325,7 @@ impl Transcript {
 
 impl Render for Transcript {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.cache.begin();
         let theme = Theme::current();
 
         let focus = self

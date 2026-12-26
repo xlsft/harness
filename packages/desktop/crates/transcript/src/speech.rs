@@ -108,15 +108,15 @@ impl Transcript {
         let Some(&end) = self.timeline.answers.get(&index) else {
             return footer;
         };
-        let Some((_, answer)) = answer(session.events(), end) else {
+        let Some((answer, disabled)) = self.cache.playback.get(end, || {
+            let (_, answer) = answer(session.events(), end)?;
+            let reason = hint(&answer.text, cx);
+            Some((std::sync::Arc::new(answer), reason))
+        }) else {
             return footer;
         };
         let active = self.speech.as_ref().filter(|state| state.id == answer.id);
-        let reason = if active.is_some() {
-            None
-        } else {
-            hint(&answer.text, cx)
-        };
+        let reason = if active.is_some() { None } else { disabled };
         let (glyph, label) = match active {
             Some(state) => (
                 if state.loading { "loading" } else { "stop" },
@@ -141,7 +141,7 @@ impl Transcript {
                             session.ptr_eq(&std::sync::Arc::downgrade(current))
                         })
                     {
-                        cx.emit(answer.clone());
+                        cx.emit((*answer).clone());
                     }
                 })),
         )
