@@ -5,7 +5,7 @@ use crate::{
 use async_channel::{Receiver, Sender};
 use harness_actions::{Command, Update};
 use harness_locales::tt;
-use harness_session::Session;
+use harness_session::{Catalog, Session};
 use harness_transport::{Client, Error};
 use harness_wire::harness::{
     agent::v1::*,
@@ -18,7 +18,7 @@ use tokio::task::JoinSet;
 pub(super) struct Connection {
     client: Client,
     registry: Arc<Registry>,
-    sessions: Vec<SessionInfo>,
+    catalog: Catalog,
     active: Option<Shared>,
     readers: JoinSet<Result<(), Error>>,
 }
@@ -28,7 +28,7 @@ impl Connection {
         Self {
             client,
             registry,
-            sessions: Vec::new(),
+            catalog: Catalog::default(),
             active: None,
             readers: JoinSet::new(),
         }
@@ -51,7 +51,7 @@ impl Connection {
             self.client
                 .list_recent_folders(ListRecentFoldersRequest::default())
         );
-        self.sessions = sessions?.sessions;
+        self.catalog = Catalog::new(sessions?.sessions);
         let folders = folders?.folders;
         if updates
             .send(Update::Profile(Box::new(profile)))
@@ -63,14 +63,19 @@ impl Connection {
         }
 
         if updates
-            .send(Update::Connected(self.sessions.clone()))
+            .send(Update::Connected(self.catalog.clone()))
             .await
             .is_err()
         {
             return Ok(None);
         }
+        let (redraw, pending) = async_channel::bounded::<Shared>(1);
         loop {
             let command = tokio::select! {
+                changed = pending.recv() => {
+                    self.redraw(changed.map_err(|_| Error::Connection)?, updates).await?;
+                    continue;
+                }
                 result = self.readers.join_next(), if !self.readers.is_empty() => {
                     if let Some(result) = result { result.map_err(|_| Error::Connection)??; }
                     continue;
@@ -83,6 +88,7 @@ impl Connection {
             let response = match command {
                 Command::Deselect => {
                     self.readers.shutdown().await;
+                    self.observe(updates).await?;
                     self.active = None;
                     continue;
                 }
@@ -90,8 +96,8 @@ impl Connection {
                     self.readers.shutdown().await;
                     return Ok(Some(command));
                 }
-                Command::Open(id) => self.open(Some(id), String::new(), updates).await,
-                Command::Create(cwd) => self.open(None, cwd, updates).await,
+                Command::Open(id) => self.open(Some(id), String::new(), updates, &redraw).await,
+                Command::Create(cwd) => self.open(None, cwd, updates, &redraw).await,
                 command => self.apply(command).await,
             };
             let update = response.unwrap_or_else(|error| Update::Error(describe(error).into()));
@@ -101,20 +107,56 @@ impl Connection {
         }
     }
 
+    async fn redraw(&mut self, session: Shared, updates: &Sender<Update>) -> Result<(), Error> {
+        // A queued redraw can outlive a reader even when the same session ID is reopened.
+        if !self
+            .active
+            .as_ref()
+            .is_some_and(|active| Arc::ptr_eq(active, &session))
+        {
+            return Ok(());
+        }
+        self.observe(updates).await?;
+        updates
+            .send(Update::Session(session))
+            .await
+            .map_err(|_| Error::Connection)
+    }
+
+    async fn observe(&mut self, updates: &Sender<Update>) -> Result<(), Error> {
+        let Some(active) = &self.active else {
+            return Ok(());
+        };
+        let changed = {
+            let data = active.read().map_err(|_| Error::Protocol)?;
+            self.catalog.observe(&data)
+        };
+        if changed {
+            self.publish(updates).await?;
+        }
+        Ok(())
+    }
+
+    async fn publish(&self, updates: &Sender<Update>) -> Result<(), Error> {
+        updates
+            .send(Update::Catalog(self.catalog.clone()))
+            .await
+            .map_err(|_| Error::Connection)
+    }
+
     async fn open(
         &mut self,
         id: Option<String>,
         mut cwd: String,
         updates: &Sender<Update>,
+        redraw: &Sender<Shared>,
     ) -> Result<Update, Error> {
-        let existing = id
-            .as_ref()
-            .and_then(|id| self.sessions.iter().find(|info| &info.id == id));
+        let existing = id.as_deref().and_then(|id| self.catalog.get(id));
         if id.is_some() && existing.is_none() {
             return Ok(Update::Error(tt("Session unavailable").into()));
         }
-        let info = if let Some(remote) = existing.filter(|info| info.remote) {
-            remote.clone()
+        let (selected, created) = if let Some(remote) = existing.filter(|info| info.remote) {
+            (remote.id.clone(), None)
         } else {
             if let Some(info) = existing {
                 cwd.clone_from(&info.cwd);
@@ -129,23 +171,21 @@ impl Connection {
                 .await?
                 .session
                 .ok_or(Error::Protocol)?;
-            if existing.is_none() {
-                self.sessions.insert(0, info.clone());
-            }
-            info
+            (info.id.clone(), Some(info))
         };
         self.readers.shutdown().await;
+        self.observe(updates).await?;
         updates
-            .send(Update::Opening(info.id.clone()))
+            .send(Update::Opening(selected.clone()))
             .await
             .map_err(|_| Error::Connection)?;
-        let session = Arc::new(RwLock::new(Session::new(info.id)));
+        if created.is_some_and(|info| self.catalog.upsert(&info)) {
+            self.publish(updates).await?;
+        }
+        let session = Arc::new(RwLock::new(Session::new(selected)));
         self.active = Some(session.clone());
-        self.readers.spawn(follow(
-            self.client.clone(),
-            session.clone(),
-            updates.clone(),
-        ));
+        self.readers
+            .spawn(follow(self.client.clone(), session.clone(), redraw.clone()));
         Ok(Update::Session(session))
     }
 
@@ -220,5 +260,39 @@ impl Connection {
             _ => unreachable!("only session mutations pass the eligibility check"),
         }
         Ok(Update::Resolved)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn redraw_ignores_retired_readers_and_only_publishes_new_metadata() {
+        let client = Client::new("http://127.0.0.1:12345", "unused").unwrap();
+        let mut connection = Connection::new(client, Default::default());
+        let (updates, receiver) = async_channel::bounded(4);
+        let current = Arc::new(RwLock::new(Session::new("same")));
+        connection.active = Some(current.clone());
+        let retired = Arc::new(RwLock::new(Session::new("same")));
+        connection.redraw(retired, &updates).await.unwrap();
+        assert!(receiver.is_empty());
+
+        current.write().unwrap().apply(SubscribeResponse {
+            session: Some(SessionInfo {
+                id: "same".into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+        connection.redraw(current.clone(), &updates).await.unwrap();
+        let Update::Catalog(catalog) = receiver.try_recv().unwrap() else {
+            panic!("expected updated catalog")
+        };
+        assert!(catalog.get("same").is_some());
+        assert!(matches!(receiver.try_recv(), Ok(Update::Session(_))));
+        connection.redraw(current, &updates).await.unwrap();
+        assert!(matches!(receiver.try_recv(), Ok(Update::Session(_))));
+        assert!(receiver.is_empty());
     }
 }

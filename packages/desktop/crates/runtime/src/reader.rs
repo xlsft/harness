@@ -1,5 +1,4 @@
 use async_channel::Sender;
-use harness_actions::Update;
 use harness_session::{Apply, Session};
 use harness_transport::{Client, Error, Subscription};
 use harness_wire::harness::agent::v1::SubscribeResponse;
@@ -19,7 +18,7 @@ pub(super) type Shared = Arc<RwLock<Session>>;
 pub(super) async fn follow(
     client: Client,
     session: Shared,
-    updates: Sender<Update>,
+    updates: Sender<Shared>,
 ) -> Result<(), Error> {
     let mut recovery = Recovery::default();
     let mut request = session.write().map_err(|_| Error::Protocol)?.subscribe();
@@ -32,11 +31,7 @@ pub(super) async fn follow(
         let failed_at = Instant::now();
         // Invalidate mutations before exposing the last partial batch or sleeping.
         request = session.write().map_err(|_| Error::Protocol)?.subscribe();
-        if updates
-            .send(Update::Session(session.clone()))
-            .await
-            .is_err()
-        {
+        if updates.send(session.clone()).await.is_err() {
             return Ok(());
         }
         sleep(recovery.retry(error, failed_at)?).await;
@@ -71,7 +66,7 @@ impl Recovery {
 async fn consume(
     mut stream: Subscription,
     session: &Shared,
-    updates: &Sender<Update>,
+    updates: &Sender<Shared>,
     recovery: &mut Recovery,
 ) -> Result<(), Error> {
     let mut batch = Batch::default();
@@ -151,12 +146,12 @@ impl Batch {
         Ok(caught_up || data.ended() || self.pending >= BATCH_LIMIT)
     }
 
-    async fn publish(&mut self, session: &Shared, updates: &Sender<Update>) -> Result<(), Error> {
+    async fn publish(&mut self, session: &Shared, updates: &Sender<Shared>) -> Result<(), Error> {
         if self.pending == 0 {
             return Ok(());
         }
         updates
-            .send(Update::Session(session.clone()))
+            .send(session.clone())
             .await
             .map_err(|_| Error::Connection)?;
         *self = Self::default();
@@ -208,9 +203,8 @@ mod tests {
         let (updates, receiver) = async_channel::bounded(1);
         batch.publish(&session, &updates).await.unwrap();
         assert!(batch.deadline.is_none());
-        let Update::Session(shared) = receiver.try_recv().unwrap() else {
-            panic!("expected redraw")
-        };
+        let shared = receiver.try_recv().unwrap();
+        assert!(Arc::ptr_eq(&session, &shared));
         let mut data = shared.write().unwrap();
         assert_eq!(data.events().len(), BATCH_LIMIT);
         assert_eq!(

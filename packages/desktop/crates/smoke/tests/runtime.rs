@@ -6,8 +6,8 @@ use harness_actions::{Command, Update};
 use harness_auth::Auth;
 use harness_platform::Supervisor;
 use harness_runtime::Desktop;
-use harness_session::Session;
-use harness_wire::harness::agent::v1::{SessionInfo, session_event::Event, turn_finished};
+use harness_session::{Catalog, Session};
+use harness_wire::harness::agent::v1::{session_event::Event, turn_finished};
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -63,7 +63,7 @@ impl Window {
     async fn response(&self) -> Update {
         loop {
             match self.updates.recv().await.expect("worker stopped") {
-                Update::Session(_) => continue,
+                Update::Session(_) | Update::Catalog(_) => continue,
                 Update::Offline(message) => panic!("agent went offline: {message}"),
                 response => return response,
             }
@@ -85,7 +85,7 @@ impl Window {
         assert!(self.connect(None).await.is_empty());
     }
 
-    async fn connect(&self, project: Option<&Path>) -> Vec<SessionInfo> {
+    async fn connect(&self, project: Option<&Path>) -> Catalog {
         assert!(matches!(self.response().await, Update::Connecting));
         assert!(matches!(self.response().await, Update::Profile(info)
             if info.model_ids.iter().any(|model| model == "fake-model")));
@@ -130,6 +130,7 @@ impl Window {
                     assert_eq!(sent_id, id);
                     sent = true;
                 }
+                Update::Catalog(catalog) => assert!(catalog.get(&id).is_some()),
                 Update::Session(shared) => finished = completed(&shared.read().unwrap()),
                 _ => panic!("unexpected worker response while sending"),
             }
@@ -167,8 +168,13 @@ impl Window {
 
     async fn wait_for(&self, id: &str, ready: impl Fn(&Session) -> bool) {
         loop {
-            let Update::Session(shared) = self.updates.recv().await.unwrap() else {
-                panic!("expected a session update");
+            let shared = match self.updates.recv().await.unwrap() {
+                Update::Session(session) => session,
+                Update::Catalog(catalog) => {
+                    assert!(catalog.get(id).is_some());
+                    continue;
+                }
+                _ => panic!("expected a session update"),
             };
             let session = shared.read().unwrap();
             assert_eq!(session.id(), id);

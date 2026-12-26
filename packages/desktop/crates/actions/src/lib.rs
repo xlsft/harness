@@ -1,7 +1,7 @@
-use harness_session::Session;
+use harness_session::{Catalog, Session};
 use harness_wire::harness::agent::v1::{
     AnswerQuestionRequest, InitializeResponse, RecentFolder, RemoveQueuedMessageRequest,
-    RespondToPermissionRequest, RespondToPlanRequest, SessionInfo,
+    RespondToPermissionRequest, RespondToPlanRequest,
 };
 use std::sync::{Arc, RwLock};
 
@@ -46,7 +46,9 @@ pub enum Update {
     Connecting,
     Profile(Box<InitializeResponse>),
     Folders(Vec<RecentFolder>),
-    Connected(Vec<SessionInfo>),
+    Connected(Catalog),
+    /// Replace the session list without changing the active selection.
+    Catalog(Catalog),
     Opening(String),
     Session(Arc<RwLock<Session>>),
     /// Acknowledged session ID, used to clear only the submitted draft.
