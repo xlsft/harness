@@ -34,7 +34,7 @@ pub fn frame(theme: Theme) -> Div {
         .overflow_hidden()
         .bg(theme.ground)
         .text_color(theme.text)
-        .text_size(px(12.5))
+        .text_size(px(13.))
 }
 
 fn bar(theme: Theme) -> Div {
@@ -118,12 +118,29 @@ pub fn caption(
 
 /// Align a control to the right of its visible setting label.
 pub fn setting(label: impl Into<SharedString>, control: impl IntoElement, theme: Theme) -> Div {
+    let label = label.into();
+    let surface = theme.ground.blend(gpui::Rgba {
+        a: 0.05,
+        ..theme.strong
+    });
     row()
         .flex_none()
         .min_w_0()
-        .gap(px(12.))
-        .py(px(8.))
-        .child(caption(label, "", theme))
+        .flex_wrap()
+        .justify_between()
+        .gap(px(16.))
+        .py(px(13.))
+        .px(px(15.))
+        .rounded(px(10.))
+        .bg(surface)
+        .child(
+            div()
+                .min_w_0()
+                .text_size(px(13.))
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_color(theme.strong)
+                .child(label),
+        )
         .child(control)
 }
 
