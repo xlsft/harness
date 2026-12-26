@@ -1,4 +1,5 @@
 //! Interactive session terminals. Detaching the view leaves the sidecar process alive.
+mod commands;
 mod cursor;
 mod focus;
 mod input;
@@ -16,7 +17,7 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, button, copy_button, icon_button, pane, row};
+use harness_ui::{Theme, button, pane, row};
 use harness_wire::harness::agent::v1::{
     CreateTerminalRequest, CreateTerminalResponse, KillTerminalRequest, ListTerminalsRequest,
     ListTerminalsResponse,
@@ -367,7 +368,7 @@ impl Render for Terminal {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::current();
 
-        let frame = pane::frame();
+        let mut frame = pane::frame().child(self.toolbar(cx));
         if let Some(device) = &self.remote {
             let name = if device.is_empty() {
                 tt("session.terminal.remoteFallback")
@@ -389,7 +390,6 @@ impl Render for Terminal {
                 cx.listener(|pane, _, _, cx| pane.load(cx)),
             ));
         }
-        let mut frame = frame.child(self.toolbar(cx));
         if self.missing {
             frame = frame.child(pane::error(tt("terminal.error.tabEnded").to_owned()));
         }
@@ -407,17 +407,7 @@ impl Render for Terminal {
                 )
             });
         };
-        let cwd = tab.info.cwd.clone();
-        let selection = tab.selection.text(tab.parser.screen());
-        let label = if selection.is_some() {
-            tt("common.action.copySelection")
-        } else {
-            tt("terminal.action.copyOutput")
-        };
-        let output = selection
-            .clone()
-            .unwrap_or_else(|| tab.parser.screen().contents());
-        frame = frame.child(self.viewport(tab, window, cx));
+        frame = frame.child(self.screen_menu(tab, window, cx));
         if let Some(notice) = &tab.notice {
             frame = frame.child(
                 row()
@@ -440,12 +430,23 @@ impl Render for Terminal {
         }
         if let Some(code) = tab.info.exit_code {
             let id = tab.info.terminal_id.clone();
-            return frame.child(
+            let cwd = tab.info.cwd.clone();
+            frame = frame.child(
                 row()
                     .gap(px(9.))
-                    .p_2()
+                    .border_t_1()
+                    .border_color(theme.line)
+                    .px(px(12.))
+                    .py(px(8.))
+                    .text_size(px(12.))
+                    .text_color(theme.muted)
                     .child(tt("terminal.process.exitCode"))
-                    .child(code.to_string())
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_color(if code == 0 { theme.strong } else { theme.bad })
+                            .child(code.to_string()),
+                    )
                     .child(
                         button("terminal-restart", tt("terminal.action.restart"))
                             .disabled(self.busy())
@@ -456,55 +457,6 @@ impl Render for Terminal {
                     ),
             );
         }
-        frame.child(
-            row()
-                .gap_1()
-                .px_2()
-                .when(tab.input.is_none() && !tab.failed, |bar| {
-                    bar.child(tt("terminal.status.reconnecting"))
-                })
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_color(theme.muted)
-                        .child(cwd.clone()),
-                )
-                .child(copy_button(
-                    "terminal-copy-path",
-                    "folder",
-                    tt("terminal.action.copyDirectory"),
-                    move || cwd.clone(),
-                ))
-                .when_some(selection, |bar, text| {
-                    bar.child(
-                        icon_button("terminal-add", "plus", tt("composer.action.addToPrompt"))
-                            .on_click(cx.listener(move |pane, _, window, cx| {
-                                pane.ctx.append_draft(&text, window, cx)
-                            })),
-                    )
-                })
-                .child(copy_button("terminal-copy", "copy", label, move || {
-                    output.clone()
-                }))
-                .child(
-                    icon_button("terminal-paste", "clipboard", tt("common.action.paste"))
-                        .disabled(tab.failed)
-                        .on_click(cx.listener(|pane, _, window, cx| pane.paste(window, cx))),
-                )
-                .child(
-                    icon_button("terminal-clear", "trash", tt("terminal.action.clear")).on_click(
-                        cx.listener(|pane, _, _, cx| {
-                            if let Some(tab) = pane.tabs.get_mut(pane.selected) {
-                                tab.clear_selection();
-                                tab.parser.screen_mut().clear_scrollback();
-                                tab.parser.process(b"\x1b[2J\x1b[H");
-                                cx.notify();
-                            }
-                        }),
-                    ),
-                ),
-        )
+        frame
     }
 }

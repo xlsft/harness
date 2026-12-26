@@ -101,6 +101,7 @@ impl Terminal {
                 });
             })
             .id("terminal-screen")
+            .h_full()
             .flex_1()
             .min_h_0()
             .min_w_0()

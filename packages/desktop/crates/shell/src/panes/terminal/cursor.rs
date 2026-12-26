@@ -1,7 +1,7 @@
 use super::{Terminal, screen::LINE_HEIGHT};
 use gpui::{Animation, AnimationExt as _, AnyElement, Context, Pixels, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Menu, Theme, icon, menu, menu_item, tooltip};
+use harness_ui::{Menu, Theme, menu_item, pane};
 use std::time::Duration;
 use vt100::{CursorStyle, Screen};
 
@@ -77,48 +77,39 @@ impl Cursor {
     }
 
     pub(super) fn menu(&self, cx: &Context<Terminal>) -> Menu {
-        let theme = Theme::current();
-
         let entries = [
             (Shape::Block, tt("terminal.cursor.block")),
             (Shape::Bar, tt("terminal.cursor.bar")),
             (Shape::Underline, tt("terminal.cursor.underline")),
         ];
-        menu(
-            "terminal-settings",
-            div()
-                .id("cursor-options")
-                .p_1()
-                .tooltip(tooltip(tt("terminal.settings.title")))
-                .child(icon("settings", 14., theme.muted)),
-        )
-        .items(
-            entries
-                .into_iter()
-                .enumerate()
-                .map(|(index, (shape, label))| {
-                    let item = menu_item(label).selected(shape == self.shape);
-                    let item = if index == 0 {
-                        item.section(tt("terminal.cursor.style"))
-                    } else {
-                        item
-                    };
-                    item.on_click(cx.listener(move |pane, _, window, cx| {
-                        pane.cursor.shape = shape;
+        pane::workspace_menu("terminal-settings", tt("terminal.settings.title"))
+            .items(
+                entries
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, (shape, label))| {
+                        let item = menu_item(label).selected(shape == self.shape);
+                        let item = if index == 0 {
+                            item.section(tt("terminal.cursor.style"))
+                        } else {
+                            item
+                        };
+                        item.on_click(cx.listener(move |pane, _, window, cx| {
+                            pane.cursor.shape = shape;
+                            pane.focus.focus(window);
+                            cx.notify();
+                        }))
+                    }),
+            )
+            .item(
+                menu_item(tt("terminal.cursor.blink"))
+                    .selected(self.blink)
+                    .on_click(cx.listener(|pane, _, window, cx| {
+                        pane.cursor.blink = !pane.cursor.blink;
                         pane.focus.focus(window);
                         cx.notify();
-                    }))
-                }),
-        )
-        .item(
-            menu_item(tt("terminal.cursor.blink"))
-                .selected(self.blink)
-                .on_click(cx.listener(|pane, _, window, cx| {
-                    pane.cursor.blink = !pane.cursor.blink;
-                    pane.focus.focus(window);
-                    cx.notify();
-                })),
-        )
+                    })),
+            )
     }
 }
 
