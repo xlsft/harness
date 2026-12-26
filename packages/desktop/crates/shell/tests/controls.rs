@@ -137,3 +137,32 @@ fn new_session_choices_stay_local_until_submission_and_survive_failure(cx: &mut 
     assert!(matches!(app.commands.try_recv(), Ok(Command::Create(retry)) if retry == first));
     assert!(app.commands.is_empty());
 }
+
+fn cycle(app: &Replay, cx: &mut VisualTestContext) -> Command {
+    click(cx, "composer-mode");
+    cx.simulate_keystrokes("escape shift-tab");
+    assert!(app.commands.is_empty());
+    click(cx, "composer");
+    cx.simulate_keystrokes("shift-tab shift-tab");
+    let choice = app.commands.try_recv().expect("expected a mode change");
+    assert!(app.commands.is_empty());
+    choice
+}
+
+#[gpui::test]
+fn shift_tab_cycles_permissions_only_in_the_focused_editor(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    app.finish(cx);
+    assert!(
+        matches!(cycle(&app, cx), Command::SetPermissionMode(request)
+        if request.session_id == "chat" && request.mode() == PermissionMode::Plan)
+    );
+}
+
+#[gpui::test]
+fn shift_tab_uses_the_agent_cycle_in_acp_sessions(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    app.finish_acp(cx);
+    assert!(matches!(cycle(&app, cx), Command::SetAcpMode(request)
+        if request.session_id == "chat" && request.mode_id == "review"));
+}
