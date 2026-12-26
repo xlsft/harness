@@ -4,6 +4,7 @@ mod live;
 mod navigation;
 mod preview;
 mod surface;
+mod viewport;
 
 use gpui::{AnyView, App, Context, Entity, FocusHandle, Render, Task, Window, div, prelude::*, px};
 use harness_actions::socket::Frame;
@@ -49,6 +50,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             input: None,
             state: None,
             surface: Surface::default(),
+            viewport: viewport::Viewport::default(),
             phase: Phase::Opening,
             notice: None,
             stop: Resource::default(),
@@ -82,6 +84,7 @@ struct Browser {
     input: Option<async_channel::Sender<Frame>>,
     state: Option<BrowserState>,
     surface: Surface,
+    viewport: viewport::Viewport,
     phase: Phase,
     notice: Option<&'static str>,
     stop: Resource<CloseBrowserResponse>,
@@ -280,14 +283,17 @@ impl Render for Browser {
                     .tab()
                     .is_none_or(|tab| matches!(tab.url.as_str(), "" | "about:blank")) =>
             {
-                frame.child(pane::empty(
-                    "globe",
-                    tt("browser.empty.title"),
-                    tt("browser.empty.description"),
-                    theme,
+                frame.child(self.viewport(
+                    pane::empty(
+                        "globe",
+                        tt("browser.empty.title"),
+                        tt("browser.empty.description"),
+                        theme,
+                    ),
+                    cx,
                 ))
             }
-            Phase::Watching => frame.child(self.stage(theme, cx)),
+            Phase::Watching => frame.child(self.viewport(self.stage(theme, cx), cx)),
         }
     }
 }

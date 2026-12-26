@@ -135,27 +135,29 @@ impl Browser {
                 )
             },
         ];
-        let viewport = menu("viewport", icon("phone", 15., theme.muted), theme)
-            .disabled(busy || state.real_chrome)
-            .items(
-                [
-                    (Preset::Desktop, "desktop", tt("common.label.desktop")),
-                    (Preset::Tablet, "tablet", tt("browser.viewport.tablet")),
-                    (Preset::Mobile, "mobile", tt("browser.viewport.phone")),
-                ]
-                .map(|(preset, wire, label)| {
-                    menu_item(label)
-                        .selected(
-                            state
-                                .viewport
-                                .as_ref()
-                                .is_some_and(|current| current.preset() == preset),
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.send(json!({"type":"viewport","preset":wire}), cx);
-                        }))
-                }),
-            );
+        let viewport = menu(
+            "viewport",
+            row()
+                .id("browser-viewport-trigger")
+                .size(px(30.))
+                .justify_center()
+                .tooltip(tooltip(tt("browser.viewport.title")))
+                .child(icon("phone", 15., theme.muted)),
+            theme,
+        )
+        .disabled(busy || state.real_chrome)
+        .items(
+            [
+                (Preset::Custom, tt("browser.viewport.fit")),
+                (Preset::Tablet, tt("browser.viewport.tablet")),
+                (Preset::Mobile, tt("browser.viewport.phone")),
+            ]
+            .map(|(preset, label)| {
+                menu_item(label)
+                    .selected(self.viewport.preset() == preset)
+                    .on_click(cx.listener(move |this, _, _, cx| this.pick_viewport(preset, cx)))
+            }),
+        );
         let settings = menu(
             "browser-settings",
             row()

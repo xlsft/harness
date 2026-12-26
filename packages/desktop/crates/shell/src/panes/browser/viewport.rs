@@ -1,0 +1,128 @@
+//! Fit Chrome to the measured page area after a splitter drag settles.
+use super::Browser;
+use gpui::{Context, Div, Pixels, Size, Task, Timer, canvas, prelude::*};
+use harness_wire::harness::agent::v1::{BrowserViewport, browser_viewport::Preset};
+use serde_json::json;
+use std::time::Duration;
+
+const FIT_DELAY: Duration = Duration::from_millis(90);
+const MIN_WIDTH: u32 = 320;
+const MIN_HEIGHT: u32 = 240;
+const MAX_SCALE: f32 = 3.;
+
+#[derive(Default)]
+pub(super) struct Viewport {
+    measured: Option<BrowserViewport>,
+    resize: Option<Task<()>>,
+    fixed: Option<Preset>,
+}
+
+fn fit(size: Size<Pixels>, scale: f32) -> BrowserViewport {
+    BrowserViewport {
+        preset: Preset::Custom as i32,
+        width: (f32::from(size.width).round() as u32).max(MIN_WIDTH),
+        height: (f32::from(size.height).round() as u32).max(MIN_HEIGHT),
+        device_scale_factor: scale.clamp(1., MAX_SCALE).into(),
+        ..Default::default()
+    }
+}
+
+impl Viewport {
+    pub(super) fn reset(&mut self) {
+        self.measured = None;
+        self.resize = None;
+    }
+
+    pub(super) fn preset(&self) -> Preset {
+        self.fixed.unwrap_or(Preset::Custom)
+    }
+}
+
+impl Browser {
+    pub(super) fn pick_viewport(&mut self, preset: Preset, cx: &mut Context<Self>) {
+        if self.busy() || self.state.as_ref().is_none_or(|state| state.real_chrome) {
+            return;
+        }
+        let name = match preset {
+            Preset::Mobile => "mobile",
+            Preset::Tablet => "tablet",
+            Preset::Desktop => "desktop",
+            Preset::Custom => "custom",
+            Preset::Unspecified => return,
+        };
+        if preset != Preset::Custom && !self.send(json!({"type":"viewport","preset":name}), cx) {
+            return;
+        }
+        self.viewport.reset();
+        self.viewport.fixed = (preset != Preset::Custom).then_some(preset);
+        cx.notify();
+    }
+
+    pub(super) fn viewport(&self, page: Div, cx: &Context<Self>) -> Div {
+        if self.viewport.fixed.is_some()
+            || self.state.as_ref().is_none_or(|state| state.real_chrome)
+        {
+            return page;
+        }
+        let pane = cx.weak_entity();
+        let last = self.viewport.measured;
+        page.relative().child(
+            canvas(
+                move |bounds, window, cx| {
+                    let target = fit(bounds.size, window.scale_factor());
+                    if last == Some(target) {
+                        return;
+                    }
+                    cx.defer(move |cx| {
+                        let _ = pane.update(cx, |pane, cx| pane.schedule_fit(target, cx));
+                    });
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full(),
+        )
+    }
+
+    fn schedule_fit(&mut self, target: BrowserViewport, cx: &mut Context<Self>) {
+        if self.viewport.fixed.is_some() || self.viewport.measured == Some(target) || self.busy() {
+            return;
+        }
+        self.viewport.measured = Some(target);
+        self.viewport.resize = Some(cx.spawn(async move |pane, cx| {
+            Timer::after(FIT_DELAY).await;
+            let _ = pane.update(cx, |pane, cx| {
+                if pane.state.as_ref().is_some_and(|state| !state.real_chrome)
+                    && !pane.send(
+                        json!({"type":"viewport","preset":"custom","width":target.width,
+                        "height":target.height,"scale":target.device_scale_factor}),
+                        cx,
+                    )
+                {
+                    pane.viewport.measured = None;
+                }
+            });
+        }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{px, size};
+
+    #[test]
+    fn fit_rounds_logical_dimensions_and_bounds_scale_like_tauri() {
+        let small = fit(size(px(99.), px(101.)), 0.5);
+        assert_eq!(
+            (small.width, small.height, small.device_scale_factor),
+            (320, 240, 1.)
+        );
+        let wide = fit(size(px(671.8), px(511.2)), 4.);
+        assert_eq!(
+            (wide.width, wide.height, wide.device_scale_factor),
+            (672, 511, 3.)
+        );
+        assert_eq!(wide.preset(), Preset::Custom);
+    }
+}

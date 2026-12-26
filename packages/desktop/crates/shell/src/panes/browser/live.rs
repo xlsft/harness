@@ -67,6 +67,7 @@ impl Browser {
             .as_ref()
             .is_none_or(|current| current.active_tab_id != state.active_tab_id);
         if switched {
+            self.viewport.reset();
             self.surface.clear(Some(window), cx);
         }
         self.state = Some(state);
