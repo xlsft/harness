@@ -1140,6 +1140,7 @@
   "transcript.prompt.question": "问题",
   "transcript.speech.read": "朗读",
   "transcript.speech.stop": "停止朗读",
+  "transcript.task.output": "输出",
   "transcript.thought.active": "思考过程",
   "transcript.thought.completed": "思考过程",
   "transcript.thought.duration": "已思考 {0} 秒",

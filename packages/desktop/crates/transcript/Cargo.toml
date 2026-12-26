@@ -7,6 +7,7 @@ publish.workspace = true
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 gpui.workspace = true
+regex = "1"
 harness-locales = { path = "../locales" }
 harness-markdown = { path = "../markdown" }
 harness-session = { path = "../session" }

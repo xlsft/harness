@@ -1140,6 +1140,7 @@
   "transcript.prompt.question": "Question",
   "transcript.speech.read": "Read aloud",
   "transcript.speech.stop": "Stop reading",
+  "transcript.task.output": "Output",
   "transcript.thought.active": "Thinking",
   "transcript.thought.completed": "Thought",
   "transcript.thought.duration": "Thought for {0}s",

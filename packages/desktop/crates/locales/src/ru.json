@@ -1140,6 +1140,7 @@
   "transcript.prompt.question": "Вопрос",
   "transcript.speech.read": "Прочитать вслух",
   "transcript.speech.stop": "Остановить чтение",
+  "transcript.task.output": "Вывод",
   "transcript.thought.active": "Рассуждения",
   "transcript.thought.completed": "Рассуждение",
   "transcript.thought.duration": "Рассуждение заняло {0} с",
