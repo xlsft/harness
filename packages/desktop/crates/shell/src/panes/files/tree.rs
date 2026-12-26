@@ -329,7 +329,7 @@ mod tests {
             let mut expanded = Listings::new();
             expanded.entry("/repo".into()).or_default().load(
                 cx,
-                |expanded| expanded.get_mut("/repo").unwrap(),
+                |expanded: &mut Listings| expanded.get_mut("/repo").unwrap(),
                 async {
                     Ok(ListFilesResponse {
                         path: "/repo".into(),
