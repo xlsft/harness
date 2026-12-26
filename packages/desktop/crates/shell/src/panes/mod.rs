@@ -14,9 +14,7 @@ pub(crate) mod resource;
 mod scheduled;
 mod settings;
 mod side_chats;
-pub(super) fn append_quote(view: &AnyView, text: &str, window: &mut Window, cx: &mut App) {
-    side_chats::append_quote(view, text, window, cx);
-}
+mod speech;
 mod tasks;
 mod terminal;
 mod tools;
@@ -27,6 +25,7 @@ use harness_actions::{Command, Service};
 use harness_locales::tt;
 use harness_session::Session;
 use harness_wire::harness::agent::v1::InitializeResponse;
+pub(super) use side_chats::append_quote;
 use std::sync::{Arc, RwLock};
 
 #[derive(Clone)]
@@ -140,6 +139,7 @@ panes! {
     Terminal("terminal","terminal",tt("Terminal"),true,terminal::open),
     Browser("browser","globe",tt("Browser"),true,browser::open),
     Settings("settings","settings",tt("Settings"),false,settings::open),
+    Speech("speech","speaker",tt("settings.speech.title"),false,speech::open),
     Inbox("inbox","list",tt("Inbox"),false,inbox::open),
     Scheduled("scheduled","clock",tt("Scheduled"),false,scheduled::open),
     Extensions("extensions","sliders",tt("Extensions"),false,extensions::open),
@@ -158,6 +158,7 @@ impl Pane {
     pub(crate) fn settings(section: &str) -> Self {
         match section {
             "providers" | "models" => Self::Providers,
+            "speech" | "stt" | "tts" => Self::Speech,
             "hooks" => Self::Hooks,
             "diagnostics" | "about" => Self::Diagnostics,
             _ => Self::Settings,
