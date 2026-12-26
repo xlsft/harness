@@ -1,6 +1,10 @@
 //! Numbered patches shared by transcript cards and the changes pane.
 
-use std::{fmt, rc::Rc};
+mod annotations;
+
+pub use annotations::{DiffAnchor, DiffAnnotations, DiffSide};
+
+use std::{fmt, ops::Range, rc::Rc};
 
 use gpui::{
     App, Div, ElementId, KeyDownEvent, ListHorizontalSizingBehavior, SharedString, Stateful,
@@ -69,6 +73,7 @@ pub fn diff_stats(add: usize, del: usize, theme: Theme) -> Div {
 }
 
 struct Line {
+    hunk: usize,
     header: Option<String>,
     old: Option<u32>,
     new: Option<u32>,
@@ -84,7 +89,13 @@ impl Line {
         }
     }
 
-    fn cell(&self, side: Option<usize>, theme: Theme) -> Div {
+    fn cell(
+        &self,
+        side: Option<usize>,
+        theme: Theme,
+        actions: Option<&annotations::Actions>,
+        line_index: usize,
+    ) -> Div {
         let marker = self.marker();
         let color = match marker {
             "+" => theme.ok,
@@ -98,19 +109,24 @@ impl Line {
             if side.is_some_and(|s| s != index) {
                 continue;
             }
-            cell = cell.child(
-                div()
-                    .flex_none()
-                    .w(px(if side.is_none() { 38. } else { 36. }))
-                    .pr(px(if side.is_none() && index == 0 {
-                        6.
-                    } else {
-                        10.
-                    }))
-                    .text_right()
-                    .text_color(theme.dimmed)
-                    .when_some(number, |view, n| view.child(n.to_string())),
-            );
+            let gutter = div()
+                .flex_none()
+                .w(px(if side.is_none() { 38. } else { 36. }))
+                .pr(px(if side.is_none() && index == 0 {
+                    6.
+                } else {
+                    10.
+                }))
+                .text_right()
+                .text_color(theme.dimmed)
+                .when_some(number, |view, n| view.child(n.to_string()));
+            cell = if let Some(actions) = actions
+                && (index == 1) == self.new.is_some()
+            {
+                cell.child(actions.number(gutter, line_index, self, theme))
+            } else {
+                cell.child(gutter)
+            };
         }
         cell.when(side.is_none(), |view| {
             view.child(
@@ -127,6 +143,9 @@ impl Line {
             theme.strong
         })
         .child(self.code.clone())
+        .when_some(actions, |cell, actions| {
+            actions.decorate(cell, line_index, self, theme)
+        })
     }
 }
 
@@ -213,6 +232,7 @@ impl Diff {
         }
         let mut left = old..old.checked_add(removed)?;
         let mut right = new..new.checked_add(added)?;
+        let hunk = lines.last().map_or(0, |line| line.hunk + 1);
         let mut header = Some(header);
         for raw in source {
             if raw.contains('\n') {
@@ -225,6 +245,7 @@ impl Diff {
                 _ => return None,
             };
             lines.push(Line {
+                hunk,
                 header: header.take(),
                 old,
                 new,
@@ -294,11 +315,25 @@ impl Diff {
         line_count: usize,
     ) -> Stateful<Div> {
         let limit = self.line_count().min(line_count);
+        self.chunk(id, mode, theme, cx, 0..limit, None)
+    }
+
+    fn chunk(
+        &self,
+        id: impl Into<ElementId>,
+        mode: DiffMode,
+        theme: Theme,
+        cx: &App,
+        range: Range<usize>,
+        actions: Option<annotations::Actions>,
+    ) -> Stateful<Div> {
+        let start = range.start;
+        let limit = range.len();
         let pairs = (mode == DiffMode::Split && !self.creates_file()).then(|| self.pairs(limit));
         let count = pairs.as_ref().map_or(limit, Vec::len);
         let lines = self.lines.clone();
         let widest = (0..count).max_by_key(|&index| match &pairs {
-            None => lines[index].code.len(),
+            None => lines[start + index].code.len(),
             Some(rows) => rows[index]
                 .iter()
                 .flatten()
@@ -310,9 +345,10 @@ impl Diff {
             range
                 .map(|index| {
                     let Some(rows) = &pairs else {
+                        let index = index + start;
                         let line = &lines[index];
                         return line
-                            .cell(None, theme)
+                            .cell(None, theme, actions.as_ref(), index)
                             .when(index > 0 && line.header.is_some(), |view| {
                                 view.border_t_1().border_color(theme.line)
                             });
@@ -327,7 +363,7 @@ impl Diff {
                         .children(pair.into_iter().enumerate().map(|(side, cell)| {
                             cell.map_or_else(
                                 || div().bg(theme.hover).h_full(),
-                                |i| lines[i].cell(Some(side), theme),
+                                |i| lines[i].cell(Some(side), theme, None, i),
                             )
                             .flex_1()
                             .overflow_hidden()
