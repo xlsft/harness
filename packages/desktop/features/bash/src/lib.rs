@@ -5,13 +5,12 @@ mod timing;
 
 use harness_locales::{format_tt, tt};
 use harness_wire::harness::agent::v1::{BackgroundReason, ToolBackground};
+use harness_workspace::task::plain_text;
 use harness_workspace::{
     Action, Command, Context, Icon, ToolCall, ToolPresentation, content, result_json, tool_input,
     tool_name, tool_result,
 };
-use regex::Regex;
 use serde_json::Value;
-use std::sync::LazyLock;
 
 const BASH_ID: &str = "shell.bash";
 
@@ -113,7 +112,7 @@ fn powershell(call: ToolCall<'_>) -> Option<String> {
 
 fn stdout(call: ToolCall<'_>) -> Option<String> {
     let result = tool_result(call)?;
-    let output = plain(result["stdout"].as_str()?.to_owned());
+    let output = plain_text(result["stdout"].as_str()?.to_owned());
     (!output.is_empty()).then_some(output)
 }
 
@@ -121,12 +120,6 @@ fn warning(call: ToolCall<'_>) -> Option<String> {
     let result = command_result(call)?;
     (result["sandbox"] == "outside").then(|| tt("tools.bash.outsideSandbox").into())
 }
-
-// Older and backgrounded results may retain the terminal control sequences stripped
-// by the current sidecar on foreground completion (packages/client/tools/ansi.go).
-static TERMINAL_CODES: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\x1b\[[0-9;:?<=>!]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()*+][0-9A-Za-z]|\x1b[=>78DEHMNOZc]").unwrap()
-});
 
 fn background_note(background: &ToolBackground) -> String {
     let id = &background.task_id;
@@ -188,12 +181,5 @@ fn body(call: ToolCall<'_>) -> Option<String> {
     lines.extend(background.as_deref());
     lines.extend([field("cwdNote"), field("sandboxDenied")]);
     lines.retain(|line| !line.is_empty());
-    Some(plain(lines.join("\n")))
-}
-
-fn plain(body: String) -> String {
-    if !body.contains('\x1b') {
-        return body;
-    }
-    TERMINAL_CODES.replace_all(&body, "").into_owned()
+    Some(plain_text(lines.join("\n")))
 }

@@ -1,5 +1,8 @@
 //! Snapshot markers shared by the task sender and replayed user messages.
 
+use regex::Regex;
+use std::sync::LazyLock;
+
 const PREFIX: &str = "[TaskOutput ";
 const SEPARATOR: &str = "]\n";
 
@@ -21,9 +24,29 @@ pub fn parse(text: &str) -> Option<(&str, &str)> {
     (valid(id) && !output.is_empty()).then_some((id, output))
 }
 
+// Older and backgrounded results may retain the terminal control sequences stripped
+// by the current sidecar on foreground completion (packages/client/tools/ansi.go).
+static TERMINAL_CODES: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\x1b\[[0-9;:?<=>!]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()*+][0-9A-Za-z]|\x1b[=>78DEHMNOZc]").unwrap()
+});
+
+/// Strip terminal formatting and control sequences from recorded command output.
+pub fn plain_text(body: String) -> String {
+    if !body.contains('\x1b') {
+        return body;
+    }
+    TERMINAL_CODES.replace_all(&body, "").into_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn output_drops_ansi_colors_links_and_cursor_controls() {
+        let raw = "\x1b[32m✓\x1b[0m \x1b]8;;https://example.org\x07OK\x1b]8;;\x1b\\\x1b[2K";
+        assert_eq!(plain_text(raw.into()), "✓ OK");
+    }
 
     #[test]
     fn snapshots_preserve_indentation_line_endings_and_nested_markers() {

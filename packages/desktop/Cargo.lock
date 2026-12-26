@@ -2482,7 +2482,6 @@ dependencies = [
  "harness-locales",
  "harness-wire",
  "harness-workspace",
- "regex",
  "serde_json",
 ]
 
@@ -2829,6 +2828,7 @@ dependencies = [
  "harness-locales",
  "harness-session",
  "harness-wire",
+ "regex",
  "serde_json",
 ]
 

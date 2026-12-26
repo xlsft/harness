@@ -8,4 +8,5 @@ publish = false
 harness-locales = { path = "../locales" }
 harness-session = { path = "../session" }
 harness-wire = { path = "../wire" }
+regex = "1"
 serde_json.workspace = true
