@@ -52,6 +52,11 @@ impl Connection {
             Query::SimulatorInput(call) => {
                 !call.request.udid.is_empty() && call.request.input.is_some()
             }
+            Query::SendUserMessage(call) => self.active.as_ref().is_some_and(|active| {
+                active
+                    .read()
+                    .is_ok_and(|session| crate::eligibility::can_send(&session, &call.request))
+            }),
             Query::StopTask(call) => {
                 self.selected(&call.request.session_id) && !call.request.task_id.is_empty()
             }

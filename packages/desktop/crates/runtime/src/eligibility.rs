@@ -1,10 +1,25 @@
 use harness_actions::Command;
 use harness_session::Session;
 use harness_wire::harness::{
-    agent::v1::{PermissionMode, SessionFeature, session_event::Event},
+    agent::v1::{PermissionMode, SendUserMessageRequest, SessionFeature, session_event::Event},
     llm::v1::{Effort, content_block::Block},
 };
 use harness_workspace::{Command as Action, Context, Registry};
+
+/// Composer and feature submissions share session and content validation.
+pub(super) fn can_send(session: &Session, request: &SendUserMessageRequest) -> bool {
+    session.writable()
+        && session.info().is_some_and(|info| !info.archived)
+        && !request.uuid.is_empty()
+        && request.session_id == session.id()
+        && !request.content.is_empty()
+        && request.content.iter().all(|content| match &content.block {
+            Some(Block::Text(text)) => !text.text.trim().is_empty(),
+            Some(Block::Image(image)) => !image.data.is_empty(),
+            Some(Block::Document(document)) => !document.data.is_empty(),
+            _ => false,
+        })
+}
 
 /// Revalidate a window command against the active session immediately before dispatch.
 pub(super) fn eligible(session: &Session, command: &Command, registry: &Registry) -> bool {
@@ -19,15 +34,7 @@ pub(super) fn eligible(session: &Session, command: &Command, registry: &Registry
     let supports =
         |feature: SessionFeature| !info.unsupported_features().any(|item| item == feature);
     match command {
-        Command::Send(request) => {
-            !request.uuid.is_empty() && request.session_id == id && !request.content.is_empty()
-                && request.content.iter().all(|content| match &content.block {
-                    Some(Block::Text(text)) => !text.text.trim().is_empty(),
-                    Some(Block::Image(image)) => !image.data.is_empty(),
-                    Some(Block::Document(document)) => !document.data.is_empty(),
-                    _ => false,
-                })
-        }
+        Command::Send(request) => can_send(session, request),
         Command::SetModel(request) => {
             request.session_id == id
                 && !request.model.trim().is_empty()

@@ -85,6 +85,7 @@ macro_rules! feature_queries {
     ($define:ident) => {
         $define! {
             agent::agent_service {
+                send_user_message SEND_USER_MESSAGE SendUserMessage SendUserMessageRequest SendUserMessageResponse;
                 list_simulators LIST_SIMULATORS ListSimulators ListSimulatorsRequest ListSimulatorsResponse;
                 boot_simulator BOOT_SIMULATOR BootSimulator BootSimulatorRequest BootSimulatorResponse;
                 shutdown_simulator SHUTDOWN_SIMULATOR ShutdownSimulator ShutdownSimulatorRequest ShutdownSimulatorResponse;
