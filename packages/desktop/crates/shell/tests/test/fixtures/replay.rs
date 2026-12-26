@@ -110,9 +110,13 @@ impl Replay {
     }
 
     pub fn first_event(&self, event: Event, cx: &mut VisualTestContext) {
+        self.event(1, event, cx);
+    }
+
+    pub fn event(&self, seq: i64, event: Event, cx: &mut VisualTestContext) {
         let result = self.session.write().unwrap().apply(SubscribeResponse {
             event: Some(SessionEvent {
-                seq: 1,
+                seq,
                 session_id: "chat".into(),
                 timestamp: if matches!(event, Event::SlashCommandResult(_)) {
                     chrono::Utc::now().to_rfc3339()
