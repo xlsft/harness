@@ -3,9 +3,10 @@ mod download;
 pub(super) use download::download;
 use std::path::{Component, Path};
 
-use gpui::ClipboardItem;
+use gpui::{App, ClipboardItem};
 use harness_locales::tt;
 use harness_ui::{MenuItem, menu_item};
+use harness_wire::harness::agent::v1::SessionInfo;
 
 use super::PaneContext;
 
@@ -32,6 +33,37 @@ fn mention<'a>(path: &'a str, cwd: &str) -> &'a str {
         .and_then(|relative| relative.to_str())
         .filter(|value| !value.is_empty())
         .unwrap_or(path)
+}
+
+fn host_allowed(session_id: &str, active_host: Option<&str>, info: &SessionInfo) -> bool {
+    active_host.is_none()
+        && !session_id.is_empty()
+        && info.id == session_id
+        && !info.remote
+        && !info.no_folder
+}
+
+// Menus can outlive their connection. Recheck the owning session at click time.
+fn local_host(ctx: &PaneContext, cx: &App) -> bool {
+    let Some(shell) = ctx.shell.upgrade() else {
+        return false;
+    };
+    let Some(session) = &ctx.session else {
+        return false;
+    };
+    let shell = shell.read(cx);
+    if !shell
+        .active
+        .as_ref()
+        .is_some_and(|active| std::sync::Arc::ptr_eq(active, session))
+    {
+        return false;
+    }
+    session.read().is_ok_and(|session| {
+        session
+            .info()
+            .is_some_and(|info| host_allowed(&ctx.session_id, ctx.active_host(cx).as_deref(), info))
+    })
 }
 
 pub(super) fn items(ctx: &PaneContext, path: &str, relative: &str) -> Vec<MenuItem> {
@@ -80,17 +112,27 @@ fn commands(ctx: &PaneContext, path: &str, relative: &str, directory: bool) -> V
     }
     items.push(copy(tt("common.action.copyPath"), path.to_owned()));
     let folder = Path::new(path).to_owned();
+    let reveal = ctx.clone();
     items.push(
         menu_item(tt("common.action.revealInFinder"))
             .icon("folder")
-            .on_click(move |_, _, cx| cx.reveal_path(&folder)),
+            .on_click(move |_, _, cx| {
+                if local_host(&reveal, cx) {
+                    cx.reveal_path(&folder)
+                }
+            }),
     );
     if !directory {
         let file = Path::new(path).to_owned();
+        let open = ctx.clone();
         items.push(
             menu_item(tt("files.action.defaultApp"))
                 .confirm(tt("files.action.confirmOpen"))
-                .on_click(move |_, _, cx| cx.open_with_system(&file)),
+                .on_click(move |_, _, cx| {
+                    if local_host(&open, cx) {
+                        cx.open_with_system(&file)
+                    }
+                }),
         );
     }
     items
@@ -99,6 +141,23 @@ fn commands(ctx: &PaneContext, path: &str, relative: &str, directory: bool) -> V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ssh_hosts_never_receive_local_file_commands_even_for_a_local_agent_session() {
+        let mut info = SessionInfo {
+            id: "session".into(),
+            ..Default::default()
+        };
+        assert!(host_allowed("session", None, &info));
+        assert!(!host_allowed("session", Some("ssh"), &info));
+        assert!(!host_allowed("session", Some(""), &info));
+        assert!(!host_allowed("stale", None, &info));
+        info.remote = true;
+        assert!(!host_allowed("session", None, &info));
+        info.remote = false;
+        info.no_folder = true;
+        assert!(!host_allowed("session", None, &info));
+    }
 
     #[test]
     fn mentions_only_strip_the_primary_directory() {
