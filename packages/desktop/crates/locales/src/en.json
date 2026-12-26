@@ -1328,6 +1328,7 @@
   "transcript.prompt.permission": "Permission",
   "transcript.prompt.question": "Question",
   "transcript.review.comments": "Review · Comments: {0}",
+  "transcript.shell.truncated": "Output truncated",
   "transcript.speech.read": "Read aloud",
   "transcript.speech.stop": "Stop reading",
   "transcript.task.output": "Output",

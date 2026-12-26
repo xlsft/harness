@@ -241,3 +241,37 @@ impl Shell {
         );
     }
 }
+
+impl Shell {
+    pub(crate) fn stop_user_shell(
+        &mut self,
+        _: gpui::Entity<harness_transcript::Transcript>,
+        request: &harness_wire::harness::agent::v1::StopShellCommandRequest,
+        cx: &mut Context<Self>,
+    ) {
+        if self.drafts.stop.loading()
+            || self.selected.as_ref() != Some(&request.session_id)
+            || !self
+                .active
+                .as_ref()
+                .and_then(|state| state.read().ok())
+                .is_some_and(|session| session.id() == request.session_id && session.writable())
+        {
+            return;
+        }
+        let service = self.service();
+        let request = request.clone();
+        self.drafts
+            .stop
+            .load(cx, |this| &mut this.drafts.stop, async move {
+                service.stop_shell_command(request).await
+            });
+    }
+
+    pub(crate) fn stop_feedback(&self, theme: Theme) -> Option<Div> {
+        self.drafts
+            .stop
+            .error()
+            .map(|error| div().text_color(theme.bad).child(error.to_owned()))
+    }
+}

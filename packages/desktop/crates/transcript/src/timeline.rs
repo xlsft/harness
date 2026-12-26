@@ -13,6 +13,7 @@ use harness_workspace::{Placement, Registry};
 pub(super) enum Row {
     Event(usize),
     Streaming(Stream),
+    Shell(crate::shell::Run),
     Tool(String),
     Presentation { module: usize, event: usize },
 }
@@ -51,6 +52,7 @@ pub(super) struct Timeline {
     pub rows: Vec<Row>,
     pub seen: usize,
     tools: HashMap<String, usize>,
+    pub shells: HashMap<String, usize>,
     pub parallel: HashMap<String, usize>,
     hidden: HashSet<String>,
     inline: HashMap<usize, usize>,
@@ -79,6 +81,30 @@ impl Timeline {
                 continue;
             };
             match event {
+                Event::UserShellStarted(start) => {
+                    let row = self.shell(&start.command_id);
+                    if let Row::Shell(run) = &mut self.rows[row] {
+                        run.start.get_or_insert(index);
+                        dirty.insert(row);
+                    }
+                }
+                Event::UserShellOutput(output) => {
+                    if let Some(&row) = self.shells.get(&output.command_id)
+                        && let Row::Shell(run) = &mut self.rows[row]
+                        && run.finish.is_none()
+                    {
+                        run.append(&output.text);
+                        dirty.insert(row);
+                    }
+                }
+                Event::UserShellFinished(finish) => {
+                    let row = self.shell(&finish.command_id);
+                    if let Row::Shell(run) = &mut self.rows[row] {
+                        run.finish = Some(index);
+                        run.clear();
+                        dirty.insert(row);
+                    }
+                }
                 Event::AssistantDelta(delta) => {
                     let (thinking, text) = match &delta.delta {
                         Some(Delta::Text(text)) => (false, text),
@@ -189,6 +215,7 @@ impl Timeline {
                         self.rows.truncate(start);
                         self.pinned.retain(|_, index| *index < event);
                         self.tools.retain(|_, row| *row < start);
+                        self.shells.retain(|_, row| *row < start);
                         self.answers.retain(|_, end| *end < event);
                         self.parallel.retain(|_, frame| *frame < event);
                         self.streaming.retain(|_, row| *row < start);
@@ -287,6 +314,7 @@ impl Timeline {
         for position in self
             .tools
             .values_mut()
+            .chain(self.shells.values_mut())
             .chain(self.streaming.values_mut())
             .chain(self.inline.values_mut())
         {
@@ -303,6 +331,13 @@ impl Timeline {
         }
         self.hidden.remove(id);
         dirty.insert(self.tool(id));
+    }
+
+    fn shell(&mut self, id: &str) -> usize {
+        *self.shells.entry(id.to_owned()).or_insert_with(|| {
+            self.rows.push(Row::Shell(Default::default()));
+            self.rows.len() - 1
+        })
     }
 
     fn tool(&mut self, id: &str) -> usize {

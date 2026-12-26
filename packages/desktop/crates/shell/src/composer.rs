@@ -16,6 +16,7 @@ use super::{Command, Screen, Shell, attachments::Attachments};
 pub(super) struct Drafts {
     pub(super) mode: Mode,
     shell: Resource<RunShellCommandResponse>,
+    stop: Resource<harness_wire::harness::agent::v1::StopShellCommandResponse>,
     saved: HashMap<String, (String, Attachments, Mode)>,
     new_session: (String, Attachments),
     pub(super) attachments: Attachments,
@@ -56,6 +57,7 @@ impl Drafts {
         }
         self.attachments.cancel();
         self.shell.clear();
+        self.stop.clear();
         let mode = std::mem::take(&mut self.mode);
         let files = std::mem::take(&mut self.attachments);
         if let Some(id) = from {

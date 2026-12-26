@@ -5,6 +5,7 @@ mod message;
 mod preview;
 mod review;
 mod selection;
+mod shell;
 mod speech;
 mod task;
 mod thought;
@@ -299,6 +300,7 @@ impl Transcript {
                 .and_then(|frame| frame.event.as_ref())
                 .map(|event| (self.presenters[*module].render)(event, &current, theme))
                 .unwrap_or_else(div),
+            Some(Row::Shell(run)) => run.render(index, &current, theme, cx),
             Some(Row::Streaming(stream)) => self.streaming(stream, theme, cx),
             Some(Row::Tool(id)) => current
                 .tool(id)

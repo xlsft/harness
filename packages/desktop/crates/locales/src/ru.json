@@ -1328,6 +1328,7 @@
   "transcript.prompt.permission": "Разрешение",
   "transcript.prompt.question": "Вопрос",
   "transcript.review.comments": "Ревью · Комментарии: {0}",
+  "transcript.shell.truncated": "Вывод сокращён",
   "transcript.speech.read": "Прочитать вслух",
   "transcript.speech.stop": "Остановить чтение",
   "transcript.task.output": "Вывод",

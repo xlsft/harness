@@ -155,6 +155,7 @@ impl Shell {
                     }
                 },
             ),
+            cx.subscribe(&transcript, Self::stop_user_shell),
             cx.subscribe(&editor, |this, _, _: &Submit, cx| this.send(cx)),
             cx.subscribe(&editor, |this, _, event: &harness_input::Pasted, cx| {
                 this.paste_attachment(&event.0, cx)

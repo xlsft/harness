@@ -35,6 +35,7 @@ impl Shell {
         view.capture_action(cx.listener(Self::mode_action))
             .capture_key_down(cx.listener(Self::mode_key))
             .children(self.mode_options(theme, cx))
+            .children(self.stop_feedback(theme))
             .capture_action(cx.listener(Self::slash_action))
             .capture_key_down(cx.listener(Self::slash_key))
             .children(self.slash_menu(theme, cx))
