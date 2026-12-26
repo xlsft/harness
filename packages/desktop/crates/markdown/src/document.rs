@@ -65,12 +65,12 @@ pub(super) struct Document {
 }
 
 impl Document {
-    pub fn styled(self) -> StyledText {
+    pub fn styled(&self) -> StyledText {
         let theme = Theme::current();
-        StyledText::new(self.text).with_highlights(
+        StyledText::new(self.text.clone()).with_highlights(
             self.highlights
-                .into_iter()
-                .map(|(range, style)| (range, style.resolve(theme))),
+                .iter()
+                .map(|(range, style)| (range.clone(), style.resolve(theme))),
         )
     }
 

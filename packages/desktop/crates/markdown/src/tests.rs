@@ -98,7 +98,7 @@ fn only_inline_code_uses_fixed_width_runs_and_padding_is_visual() {
     let source = "**a** `🦀` b";
     Theme::set_mode("dark");
     let (text, runs, padding) =
-        super::block::inline_runs(parse(source), gpui::TextStyle::default(), "Mono");
+        super::block::inline_runs(&parse(source), gpui::TextStyle::default(), "Mono");
     assert_eq!(super::plain_text(source), "a 🦀 b");
     assert_eq!(text, "a  🦀  b");
     assert_eq!(padding, [2, 7]);
@@ -118,7 +118,7 @@ fn already_parsed_blocks_follow_palette_changes_when_shaped() {
     let part = blocks.pop().unwrap();
     Theme::set_mode("light");
     let theme = Theme::current();
-    let (text, runs, _) = super::block::inline_runs(part, gpui::TextStyle::default(), "Mono");
+    let (text, runs, _) = super::block::inline_runs(&part, gpui::TextStyle::default(), "Mono");
     let mut start = 0;
     let mut checked = 0;
     for run in runs {
@@ -134,4 +134,16 @@ fn already_parsed_blocks_follow_palette_changes_when_shaped() {
         checked += 1;
     }
     assert_eq!(checked, 4);
+}
+
+#[test]
+fn prepared_frames_share_semantics_and_own_their_elements() {
+    fn owned(_: impl gpui::IntoElement + 'static) {}
+    let prepared = super::Prepared::new("A **bold** word.\n\n```rs\nlet x = 1;\n```");
+    let frame = prepared.clone();
+    assert!(std::rc::Rc::ptr_eq(&prepared.0, &frame.0));
+    assert_eq!(prepared.0.len(), 2);
+    owned(frame.render("first", None));
+    drop(frame);
+    owned(prepared.render("next", None));
 }

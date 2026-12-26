@@ -1,6 +1,6 @@
 //! Inert Markdown for GPUI text surfaces.
 
-use gpui::{Div, ElementId, SharedString, StyledText, TextRun, prelude::*, px};
+use gpui::{Div, ElementId, SharedString, Stateful, StyledText, TextRun, prelude::*, px};
 use harness_ui::column;
 use std::rc::Rc;
 
@@ -19,7 +19,7 @@ pub fn render(source: &str) -> StyledText {
 /// Lists, tables and blank lines inside code stay within their original block.
 pub fn paragraphs(source: &str) -> Vec<StyledText> {
     document::split(source)
-        .into_iter()
+        .iter()
         .map(document::Document::styled)
         .collect()
 }
@@ -45,23 +45,35 @@ pub fn decorated_blocks(
     source: &str,
     layer: Option<TextLayer>,
 ) -> impl IntoElement {
-    column()
-        .id(id)
-        .w_full()
-        .min_w_0()
-        .gap(px(10.))
-        .text_size(px(13.))
-        .line_height(px(21.))
-        .children(
-            document::split(source)
-                .into_iter()
-                .enumerate()
-                .map(|(index, part)| block::Block {
-                    index,
-                    part,
-                    layer: layer.clone(),
-                }),
-        )
+    Prepared::new(source).render(id, layer)
+}
+
+/// A parsed document that can be reused across frames and appearance changes.
+/// Clones share the same immutable text and semantic spans.
+#[derive(Clone)]
+pub struct Prepared(Rc<[document::Document]>);
+
+impl Prepared {
+    /// Parse a source revision once, without retaining its original Markdown or any UI state.
+    pub fn new(source: &str) -> Self {
+        Self(document::split(source).into())
+    }
+
+    /// Create an owned element tree with the current text layer and a stable fragment ID.
+    pub fn render(&self, id: impl Into<ElementId>, layer: Option<TextLayer>) -> Stateful<Div> {
+        column()
+            .id(id)
+            .w_full()
+            .min_w_0()
+            .gap(px(10.))
+            .text_size(px(13.))
+            .line_height(px(21.))
+            .children((0..self.0.len()).map(|index| block::Block {
+                index,
+                document: self.clone(),
+                layer: layer.clone(),
+            }))
+    }
 }
 
 #[cfg(test)]
