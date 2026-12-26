@@ -146,3 +146,31 @@ fn relay_presence_keeps_the_cursor_and_foreign_frames_are_ignored() {
     assert_eq!(session.subscribe().after_seq, 1);
     assert!(!session.caught_up());
 }
+
+#[test]
+fn remote_commands_require_live_control_after_every_reconnect() {
+    let mut session = Session::new("s");
+    let presence = |online: bool| {
+        frame(
+            0,
+            Event::SessionUpdated(Box::new(SessionInfo {
+                id: "s".into(),
+                remote: true,
+                device_online: Some(online),
+                remote_controllable: online,
+                ..Default::default()
+            })),
+        )
+    };
+    assert!(!session.writable());
+    session.record(presence(false));
+    assert!(!session.writable());
+    session.record(presence(true));
+    assert!(session.writable());
+    session.subscribe();
+    assert!(!session.writable());
+    session.record(presence(true));
+    assert!(session.writable());
+    session.record(frame(1, Event::SessionEnded(Default::default())));
+    assert!(!session.writable());
+}

@@ -76,6 +76,16 @@ impl Session {
         self.caught_up
     }
 
+    /// Whether the current connection can accept mutations for this session.
+    pub fn writable(&self) -> bool {
+        self.caught_up
+            && !self.ended
+            && self
+                .info
+                .as_ref()
+                .is_some_and(|info| !info.remote || info.remote_controllable)
+    }
+
     /// Whether a turn is active, including one waiting for input.
     pub fn turn_running(&self) -> bool {
         self.running
