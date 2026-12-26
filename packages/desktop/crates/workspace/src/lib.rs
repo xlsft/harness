@@ -6,6 +6,7 @@ mod label;
 mod registry;
 pub mod size;
 pub mod slash;
+pub mod task;
 mod text;
 
 pub use action::{Action, Command, Context, FileTarget};
