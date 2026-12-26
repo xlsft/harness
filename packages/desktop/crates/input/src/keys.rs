@@ -1,5 +1,5 @@
-use crate::{Submit, TextInput};
-use gpui::{Action, App, ClipboardItem, Context, KeyBinding, Window, point};
+use crate::{Pasted, Submit, TextInput};
+use gpui::{Action, App, ClipboardEntry, ClipboardItem, Context, KeyBinding, Window, point};
 
 pub(super) const CONTEXT: &str = "HarnessInput";
 
@@ -124,11 +124,17 @@ impl TextInput {
                 self.buffer.replace(None, "");
             }
             Edit::Paste => {
-                let Some(text) = cx
-                    .read_from_clipboard()
-                    .and_then(|item| item.text())
-                    .filter(|s| !s.is_empty())
-                else {
+                let Some(item) = cx.read_from_clipboard() else {
+                    return;
+                };
+                if item
+                    .entries()
+                    .iter()
+                    .any(|e| matches!(e, ClipboardEntry::Image(_)))
+                {
+                    return cx.emit(Pasted(item));
+                }
+                let Some(text) = item.text().filter(|s| !s.is_empty()) else {
                     return;
                 };
                 self.buffer.replace(None, &self.normalize(&text));

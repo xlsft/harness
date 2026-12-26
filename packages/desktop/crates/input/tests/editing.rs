@@ -128,3 +128,25 @@ fn single_line_paste_normalizes_line_breaks_as_one_undo_step(cx: &mut TestAppCon
     cx.dispatch_action(Edit::Undo);
     assert_eq!(value(&input, cx), "");
 }
+
+#[gpui::test]
+fn image_paste_forwards_the_item_without_replacing_selected_text(cx: &mut TestAppContext) {
+    use harness_input::Pasted;
+    let (input, cx) = editor(cx);
+    let item = ClipboardItem::new_image(&gpui::Image::empty());
+    let pasted = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let sink = pasted.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&input, move |_, event: &Pasted, _| {
+            sink.borrow_mut().push(event.0.clone());
+        })
+        .detach();
+    });
+    cx.simulate_keystrokes("a b shift-left");
+    cx.write_to_clipboard(item.clone());
+    cx.dispatch_action(Edit::Paste);
+    assert_eq!(pasted.borrow().as_slice(), &[item]);
+    assert_eq!(value(&input, cx), "ab");
+    cx.dispatch_action(Edit::Copy);
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "b");
+}

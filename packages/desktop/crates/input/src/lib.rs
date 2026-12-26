@@ -21,6 +21,9 @@ pub struct Submit;
 /// Emitted for edits made by the user, including composition updates.
 pub struct Changed;
 
+/// Clipboard content containing an image, forwarded without changing the text selection.
+pub struct Pasted(pub gpui::ClipboardItem);
+
 /// Native text control with a UTF-8 value and platform UTF-16 input support.
 pub struct TextInput {
     focus: FocusHandle,
@@ -35,6 +38,7 @@ pub struct TextInput {
 
 impl EventEmitter<Submit> for TextInput {}
 impl EventEmitter<Changed> for TextInput {}
+impl EventEmitter<Pasted> for TextInput {}
 
 impl Focusable for TextInput {
     fn focus_handle(&self, _: &App) -> FocusHandle {
