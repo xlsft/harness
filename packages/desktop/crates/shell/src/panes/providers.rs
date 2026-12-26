@@ -495,3 +495,19 @@ impl Render for Providers {
         )
     }
 }
+
+impl PaneContext {
+    fn update_models(&self, response: agent::InitializeResponse, cx: &mut App) {
+        let _ = self.shell.update(cx, |shell, cx| {
+            if let Some(profile) = shell.profile.as_mut()
+                && profile.user_email == response.user_email
+            {
+                let profile = std::sync::Arc::make_mut(profile);
+                profile.models = response.models;
+                profile.model_ids = response.model_ids;
+                profile.default_model = response.default_model;
+                cx.notify();
+            }
+        });
+    }
+}
