@@ -13,6 +13,18 @@ pub use suggestion::{Suggestion, suggestion};
 pub use crate::button::switch;
 pub use crate::list_row as item;
 
+/// Request the activity panes for work linked to a particular session.
+#[derive(Clone, PartialEq, gpui::Action)]
+#[action(namespace = harness_ui, no_json)]
+pub struct ShowActivity {
+    /// Reject delayed activations after the user has switched sessions.
+    pub session_id: String,
+    /// Open the session's subagents.
+    pub agents: bool,
+    /// Open its background tasks.
+    pub tasks: bool,
+}
+
 /// Create a full-height content area whose children can shrink independently.
 pub fn frame(theme: Theme) -> Div {
     column()
