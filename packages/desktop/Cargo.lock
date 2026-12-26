@@ -184,6 +184,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-grep"
+version = "0.1.0"
+dependencies = [
+ "harness-locales",
+ "harness-wire",
+ "harness-workspace",
+ "serde_json",
+]
+
+[[package]]
 name = "harness-links"
 version = "0.1.0"
 dependencies = [
