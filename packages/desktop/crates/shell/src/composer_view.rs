@@ -32,12 +32,15 @@ impl Shell {
                 view = view.child(self.queued_messages(active, theme, cx));
             }
         }
-        view.on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
-            this.attach_files(Some(paths.paths().to_vec()), cx)
-        }))
-        .children(self.attachment_list(theme, cx))
-        .child(self.message_box(session, theme, window, cx))
-        .child(self.composer_footer(session, theme, cx))
+        view.capture_action(cx.listener(Self::slash_action))
+            .capture_key_down(cx.listener(Self::slash_key))
+            .children(self.slash_menu(theme, cx))
+            .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
+                this.attach_files(Some(paths.paths().to_vec()), cx)
+            }))
+            .children(self.attachment_list(theme, cx))
+            .child(self.message_box(session, theme, window, cx))
+            .child(self.composer_footer(session, theme, cx))
     }
 
     fn attachment_list(&self, theme: Theme, cx: &mut Context<Self>) -> Option<impl IntoElement> {
@@ -225,6 +228,6 @@ impl Shell {
     }
 }
 
-fn key_hint(keys: Div, label: &'static str) -> Div {
+pub(super) fn key_hint(keys: Div, label: &'static str) -> Div {
     row().gap(px(4.)).flex_none().child(keys).child(label)
 }

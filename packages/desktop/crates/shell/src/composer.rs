@@ -153,6 +153,7 @@ impl Shell {
         self.editor.update(cx, |editor, cx| {
             editor.set_value(merge(editor.value(), prompt), window, cx);
         });
+        self.refresh_slash(cx);
     }
 
     pub(super) fn can_send(&self, session: Option<&Session>, cx: &Context<Self>) -> bool {

@@ -17,6 +17,7 @@ pub(crate) use panes::resource;
 mod pet;
 mod preferences;
 mod sidebar;
+mod slash;
 mod start;
 
 use std::collections::HashSet;
@@ -64,6 +65,7 @@ pub struct Shell {
     resolve_path: files::ResolvePath,
     revealing: bool,
     editor: Entity<TextInput>,
+    slash: slash::Menu,
     drafts: Drafts,
     decision: Option<Decision>,
     pending_link: Option<harness_links::DeepLink>,
@@ -128,7 +130,10 @@ impl Shell {
                 this.paste_attachment(&event.0, cx)
             }),
             cx.subscribe(&server, |this, _, _: &Submit, cx| this.login(cx)),
-            cx.subscribe(&editor, |_, _, _: &Changed, cx| cx.notify()),
+            cx.subscribe(&editor, |this, _, _: &Changed, cx| this.refresh_slash(cx)),
+            cx.subscribe(&editor, |this, _, _: &harness_input::Moved, cx| {
+                this.refresh_slash(cx)
+            }),
             cx.subscribe(&server, |_, _, _: &Changed, cx| cx.notify()),
         ];
         let updates = cx.spawn_in(window, async move |view, cx| {
@@ -166,6 +171,7 @@ impl Shell {
             resolve_path,
             revealing: false,
             editor,
+            slash: Default::default(),
             drafts: Drafts::default(),
             decision: None,
             pending_link: None,
@@ -267,6 +273,7 @@ impl Shell {
         self.active = None;
         self.decision = None;
         self.transcript.update(cx, |view, cx| view.clear(cx));
+        self.refresh_slash(cx);
     }
 
     fn apply(&mut self, update: Update, window: &mut Window, cx: &mut Context<Self>) {
@@ -276,6 +283,7 @@ impl Shell {
         ) {
             self.select(None, window, cx);
             self.reset_preferences(cx);
+            self.slash = Default::default();
             self.profile = None;
             self.panes.clear();
             self.folder.recent.clear();
@@ -333,6 +341,7 @@ impl Shell {
                 self.navigating = false;
                 self.sessions = sessions;
                 self.screen = Screen::Sessions;
+                self.refresh_slash(cx);
                 self.editor.read(cx).focus_handle(cx).focus(window);
             }
             Update::Opening(id) => {
@@ -372,6 +381,9 @@ impl Shell {
                 self.transcript
                     .update(cx, |view, cx| view.sync(session.clone(), availability, cx));
                 self.active = Some(session);
+                if self.slash.waiting() {
+                    self.refresh_slash(cx);
+                }
                 self.sync_pane(window, cx);
                 self.submit_opened(cx);
             }

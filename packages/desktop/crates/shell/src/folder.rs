@@ -96,6 +96,7 @@ impl Shell {
             return;
         }
         self.folder.set(path);
+        self.refresh_slash(cx);
         if !self.linked_draft
             && matches!(self.pending_link, Some(harness_links::DeepLink::New { .. }))
         {
