@@ -15,7 +15,7 @@ contents="$bundle/Contents"
 binary="$contents/MacOS/$name"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 install -m 755 target/debug/harness-desktop "$binary"
-install -m 644 src-tauri/icons/icon.icns "$contents/Resources/icon.icns"
+install -m 644 assets/icon.icns "$contents/Resources/icon.icns"
 cat > "$contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
