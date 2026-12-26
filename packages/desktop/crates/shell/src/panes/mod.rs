@@ -90,7 +90,13 @@ impl PaneContext {
     }
 
     fn changes_for(&self, info: &SessionInfo, window: &mut Window, cx: &mut App) -> AnyView {
-        let session = Arc::new(RwLock::new(Session::from_info(info.clone())));
+        // Keep live review comments when the compared attempt is the open session.
+        let session = self
+            .session
+            .as_ref()
+            .filter(|_| self.session_id == info.id)
+            .cloned()
+            .unwrap_or_else(|| Arc::new(RwLock::new(Session::from_info(info.clone()))));
         let ctx = Self {
             session: Some(session),
             session_id: info.id.clone(),
