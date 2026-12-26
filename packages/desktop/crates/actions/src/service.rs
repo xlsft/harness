@@ -371,6 +371,9 @@ macro_rules! feature_queries {
                 put_document PUT_DOCUMENT PutDocument PutDocumentRequest PutDocumentResponse;
                 delete_document DELETE_DOCUMENT DeleteDocument DeleteDocumentRequest DeleteDocumentResponse;
             }
+            auth::directory_service {
+                get_my_access GET_MY_ACCESS GetMyAccess GetMyAccessRequest GetMyAccessResponse;
+            }
             llm::provider_service {
                 get_search GET_SEARCH GetSearch GetSearchRequest GetSearchResponse;
                 set_search_default SET_SEARCH_DEFAULT SetSearchDefault SetSearchDefaultRequest SetSearchDefaultResponse;
