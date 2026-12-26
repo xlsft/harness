@@ -21,8 +21,8 @@ pub(crate) fn appearance(kind: ArtifactKind, theme: Theme) -> (&'static str, &'s
     }
 }
 
-fn updated(item: &Artifact) -> String {
-    let elapsed = DateTime::parse_from_rfc3339(&item.updated_at)
+pub(super) fn time_ago(timestamp: &str) -> String {
+    DateTime::parse_from_rfc3339(timestamp)
         .map(|time| match (Utc::now() - time.to_utc()).num_seconds() {
             ..60 => tt("common.time.justNow").to_owned(),
             seconds @ 60..3600 => format_tt("common.time.minutesAgo", &[&(seconds / 60)]),
@@ -31,16 +31,27 @@ fn updated(item: &Artifact) -> String {
             seconds @ 172800..2592000 => format_tt("common.time.daysAgo", &[&(seconds / 86400)]),
             _ => time.date_naive().to_string(),
         })
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+pub(super) fn author(item: &Artifact) -> Option<&str> {
     if item.mine {
-        return elapsed;
+        return None;
     }
-    let owner = if item.owner_name.is_empty() {
+    Some(if item.owner_name.is_empty() {
         tt("artifacts.author.unknown")
     } else {
         &item.owner_name
-    };
-    format!("{owner} · {elapsed}")
+    })
+}
+
+fn updated(item: &Artifact) -> String {
+    let elapsed = time_ago(&item.updated_at);
+    match author(item) {
+        None => elapsed,
+        Some(name) if elapsed.is_empty() => name.to_owned(),
+        Some(name) => format!("{name} · {elapsed}"),
+    }
 }
 
 pub(super) struct Grid {
@@ -382,6 +393,20 @@ impl Gallery {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn authors_and_invalid_dates_have_no_empty_separator() {
+        let mut item = Artifact {
+            owner_name: "Editor".into(),
+            ..Default::default()
+        };
+        assert_eq!(updated(&item), "Editor");
+        item.owner_name.clear();
+        assert_eq!(updated(&item), tt("artifacts.author.unknown"));
+        item.mine = true;
+        assert_eq!(updated(&item), "");
+        assert_eq!(author(&item), None);
+    }
 
     #[test]
     fn gallery_sizes_follow_container_breakpoints() {

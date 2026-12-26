@@ -1,4 +1,4 @@
-use gpui::{Context, Div, Window, div, prelude::*, px};
+use gpui::{Context, Div, Rgba, Window, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
 use harness_ui::{
     Theme, copy_button, icon, icon_button, menu, menu_item, mono, pane, row, tooltip,
@@ -7,7 +7,14 @@ use harness_wire::harness::library::v1::{
     Artifact, ArtifactKind, GetArtifactRequest, GetArtifactResponse,
 };
 
-use super::{Gallery, actions::share_link, artifact_appearance, download::selected, file_label};
+use super::{
+    Gallery,
+    actions::share_link,
+    artifact_appearance,
+    catalog::{author, time_ago},
+    download::selected,
+    file_label,
+};
 
 impl Gallery {
     pub(super) fn viewer(
@@ -44,17 +51,35 @@ impl Gallery {
         let id = item.id.clone();
         let open_id = item.id.clone();
         let header = header
-            .child(icon(glyph, 14., color))
+            .child(
+                row()
+                    .size(px(24.))
+                    .flex_none()
+                    .justify_center()
+                    .bg(Rgba { a: 0.1, ..color })
+                    .child(icon(glyph, 14., color)),
+            )
             .child(
                 div()
                     .id("title")
                     .flex_1()
                     .min_w_0()
                     .truncate()
+                    .text_size(px(13.5))
                     .text_color(theme.strong)
                     .tooltip(tooltip(item.title.clone()))
                     .child(item.title.clone()),
             )
+            .when_some(author(item), |header, name| {
+                header.child(
+                    div()
+                        .truncate()
+                        .min_w_0()
+                        .text_size(px(11.5))
+                        .text_color(theme.muted)
+                        .child(format_tt("artifacts.author.byline", &[&name])),
+                )
+            })
             .when_some(share_link(item), |header, link| {
                 let link = link.to_owned();
                 header.child(copy_button(
@@ -90,12 +115,6 @@ impl Gallery {
         if details.versions.len() > 1 {
             body = body.child(self.versions(details, item, request, theme, cx));
         }
-        if !item.owner_name.is_empty() {
-            body = body.child(pane::section(
-                format_tt("artifacts.author.byline", &[&item.owner_name]),
-                theme,
-            ));
-        }
         if self.image.loading() {
             return frame.child(body.child(pane::loading(theme)));
         }
@@ -118,16 +137,16 @@ impl Gallery {
                 harness_ui::Previews::default().render(0, media, bytes, theme, window, cx),
             ));
         }
-        if !details.text.is_empty() {
-            if item.kind() == ArtifactKind::Markdown {
-                return frame.child(body.child(harness_markdown::blocks(
-                    "artifact-markdown",
-                    &details.text,
-                    &theme,
-                )));
-            }
+        if !details.text.is_empty() && item.kind() == ArtifactKind::Markdown {
+            return frame.child(body.px(px(24.)).py(px(16.)).child(harness_markdown::blocks(
+                "artifact-markdown",
+                &details.text,
+                &theme,
+            )));
+        }
+        if !details.text.is_empty() && item.kind() == ArtifactKind::Text {
             return frame.child(
-                body.child(
+                body.p(px(16.)).child(
                     div()
                         .font_family(mono(cx))
                         .text_size(px(12.))
@@ -173,7 +192,7 @@ impl Gallery {
                 let id = item.id.clone();
                 menu_item(format_tt("artifacts.viewer.version", &[&number]))
                     .selected(number == selected)
-                    .description(version.created_at.clone())
+                    .description(time_ago(&version.created_at))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.select(
                             Some(GetArtifactRequest {
