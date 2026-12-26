@@ -6,7 +6,7 @@ use gpui::{App, KeyBinding, PromptButton, PromptLevel, Window, WindowHandle, act
 use harness_locales::tt;
 use harness_shell::Shell;
 
-actions!(harness, [Quit]);
+actions!(harness, [CloseWindow, Quit]);
 
 /// Route close requests through the main window so the last-window handler can stop the worker.
 pub(super) fn install(handle: WindowHandle<Shell>, cx: &mut App) {
@@ -24,7 +24,7 @@ pub(super) fn install(handle: WindowHandle<Shell>, cx: &mut App) {
         })
         .expect("main window is open");
 
-    cx.on_action(move |_: &Quit, cx| {
+    let close = move |cx: &mut App| {
         let pending = pending.clone();
         // Key dispatch still borrows the window. Re-enter after its current update.
         cx.defer(move |cx| {
@@ -34,7 +34,10 @@ pub(super) fn install(handle: WindowHandle<Shell>, cx: &mut App) {
                 }
             });
         });
-    });
+    };
+    let quit = close.clone();
+    cx.on_action(move |_: &CloseWindow, cx| close(cx));
+    cx.on_action(move |_: &Quit, cx| quit(cx));
     let modifier = if cfg!(target_os = "macos") {
         "cmd"
     } else {
@@ -42,7 +45,7 @@ pub(super) fn install(handle: WindowHandle<Shell>, cx: &mut App) {
     };
     cx.bind_keys([
         KeyBinding::new(&format!("{modifier}-q"), Quit, None),
-        KeyBinding::new(&format!("{modifier}-w"), Quit, None),
+        KeyBinding::new(&format!("{modifier}-w"), CloseWindow, None),
     ]);
 }
 
