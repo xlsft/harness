@@ -4,10 +4,8 @@ mod catalog;
 #[cfg(test)]
 mod tests;
 
-use gpui::{
-    AnyElement, AnyView, App, Context, Entity, Render, Subscription, Window, div, prelude::*, px,
-};
-use harness_input::{Changed, Placeholder, TextInput};
+use gpui::{AnyElement, AnyView, App, Context, Render, Subscription, Window, div, prelude::*};
+
 use harness_locales::{format_tt, tt};
 use harness_ui::{Theme, icon_button, pane};
 use harness_wire::harness::agent::v1::{
@@ -15,19 +13,12 @@ use harness_wire::harness::agent::v1::{
     ListSlashCommandsResponse,
 };
 
-use super::{PaneContext, resource::Resource};
+use super::{PaneContext, resource::Resource, search::Search};
 use catalog::{command_row, tool_row};
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx: &mut Context<Tools>| {
-        let search = cx.new(|cx| {
-            TextInput::single_line(
-                Placeholder::Localized(|| tt("common.action.search")),
-                window,
-                cx,
-            )
-        });
-        let changed = cx.subscribe(&search, |_, _, _: &Changed, cx| cx.notify());
+        let search = Search::new(window, cx);
         let session = cx.observe_self(|this, cx| {
             if this.tab == Tab::Tools && this.revision != this.ctx.mcp_revision() {
                 this.load(cx);
@@ -36,7 +27,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
         let mut pane = Tools {
             ctx,
             search,
-            _subscriptions: [changed, session],
+            _session: session,
             revision: None,
             tab: Tab::Tools,
             catalog: Resource::default(),
@@ -60,8 +51,8 @@ enum Catalog {
 
 struct Tools {
     ctx: PaneContext,
-    search: Entity<TextInput>,
-    _subscriptions: [Subscription; 2],
+    search: Search,
+    _session: Subscription,
     revision: Option<(String, u64)>,
     tab: Tab,
     catalog: Resource<Catalog>,
@@ -125,7 +116,7 @@ impl Tools {
         let Some(catalog) = self.catalog.data() else {
             return pane::loading().into_any_element();
         };
-        let query = self.search.read(cx).value().trim().to_lowercase();
+        let query = self.search.query(cx);
         let mut body = pane::body(("tool-list", self.tab as usize));
         let (empty, rows): (_, Vec<AnyElement>) = match catalog {
             Catalog::Tools(report) => {
@@ -178,17 +169,7 @@ impl Tools {
             }
         };
         if rows.is_empty() {
-            let (title, details) = if query.is_empty() {
-                (empty, "")
-            } else {
-                (
-                    tt("common.search.noResults"),
-                    tt("common.search.refineHint"),
-                )
-            };
-            return body
-                .child(pane::empty("search", title, details))
-                .into_any_element();
+            return body.child(Search::empty(&query, empty)).into_any_element();
         }
         body.children(rows).into_any_element()
     }
@@ -228,12 +209,6 @@ impl Render for Tools {
         if let Some(reason) = unavailable {
             return frame.child(pane::empty("box", tt("common.status.unavailable"), reason));
         }
-        frame
-            .child(
-                pane::field(tt("common.action.search"), self.search.clone())
-                    .px(px(12.))
-                    .pt(px(8.)),
-            )
-            .child(self.content(cx))
+        frame.child(self.search.field()).child(self.content(cx))
     }
 }

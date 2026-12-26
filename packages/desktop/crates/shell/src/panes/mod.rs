@@ -16,6 +16,7 @@ mod providers;
 mod remote;
 pub(crate) mod resource;
 mod scheduled;
+mod search;
 mod settings;
 mod side_chats;
 mod simulator;

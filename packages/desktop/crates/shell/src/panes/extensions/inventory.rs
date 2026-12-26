@@ -1,3 +1,7 @@
+use super::{
+    matches,
+    search::{plugin_matches, skill_matches},
+};
 use gpui::{AnyElement, Context, Div, SharedString, div, prelude::*, px};
 use harness_locales::tt;
 use harness_ui::{Theme, button, column, icon, list_action, pane, row, tooltip};
@@ -65,6 +69,7 @@ impl Extensions {
     pub(super) fn skills(
         &self,
         data: &ListExtensionSkillsResponse,
+        query: &str,
         cx: &Context<Self>,
     ) -> AnyElement {
         let theme = Theme::current();
@@ -80,24 +85,38 @@ impl Extensions {
         if !data.policy_note.is_empty() {
             body = body.child(data.policy_note.clone());
         }
-        if data.groups.is_empty() && data.waiting.is_empty() {
-            return body
-                .child(pane::empty("page", Tab::Skills.empty(), ""))
-                .into_any_element();
-        }
+        let mut any_skill = false;
         for group in &data.groups {
+            let mut rows = group
+                .skills
+                .iter()
+                .filter(|s| skill_matches(query, s, &group.title))
+                .peekable();
+            if rows.peek().is_none() {
+                continue;
+            }
+            any_skill = true;
             body = body.child(pane::section(group.title.clone()));
-            for skill in &group.skills {
+            for skill in rows {
                 body = body.child(self.skill_row(skill, &group.key, cx));
             }
         }
-        if !data.waiting.is_empty() {
+        let mut waiting = data
+            .waiting
+            .iter()
+            .filter(|s| skill_matches(query, s, ""))
+            .peekable();
+        if waiting.peek().is_some() {
+            any_skill = true;
             body = body.child(pane::section(tt("extensions.connection.needsApproval")));
-            for skill in &data.waiting {
+            for skill in waiting {
                 body = body.child(self.skill_row(skill, "waiting", cx));
             }
         }
-        body.into_any_element()
+        body.when(!any_skill, |view| {
+            view.child(super::Search::empty(query, Tab::Skills.empty()))
+        })
+        .into_any_element()
     }
 
     fn skill_row(&self, skill: &ExtensionSkill, group: &str, cx: &Context<Self>) -> Div {
@@ -213,18 +232,23 @@ impl Extensions {
     pub(super) fn plugins(
         &self,
         data: &ListExtensionPluginsResponse,
+        query: &str,
         cx: &Context<Self>,
     ) -> AnyElement {
-        if data.groups.is_empty()
-            && data.marketplaces.is_empty()
-            && data.suggested_marketplaces.is_empty()
-        {
-            return pane::empty("box", Tab::Plugins.empty(), "").into_any_element();
-        }
+        let mut any_plugin = false;
         let mut body = pane::body("extension-plugins");
         for group in &data.groups {
+            let mut rows = group
+                .plugins
+                .iter()
+                .filter(|row| plugin_matches(query, row, &group.title))
+                .peekable();
+            if rows.peek().is_none() {
+                continue;
+            }
+            any_plugin = true;
             body = body.child(pane::section(group.title.clone()));
-            for row in &group.plugins {
+            for row in rows {
                 let Some(plugin) = row.plugin.as_ref() else {
                     continue;
                 };
@@ -263,9 +287,20 @@ impl Extensions {
                 }
             }
         }
-        if !data.marketplaces.is_empty() || !data.suggested_marketplaces.is_empty() {
+        let mut markets = data
+            .marketplaces
+            .iter()
+            .filter(|m| matches(query, &[&m.name, &m.source, &m.description]))
+            .peekable();
+        let mut suggestions = data
+            .suggested_marketplaces
+            .iter()
+            .filter(|(name, source)| matches(query, &[name, source]))
+            .collect::<Vec<_>>();
+        if markets.peek().is_some() || !suggestions.is_empty() {
+            any_plugin = true;
             body = body.child(pane::section(tt("extensions.plugins.marketplaces")));
-            for market in &data.marketplaces {
+            for market in markets {
                 let actions = marketplace_actions(market);
                 body = body.child(
                     row()
@@ -281,7 +316,7 @@ impl Extensions {
                     }
                 }
             }
-            let mut suggestions = data.suggested_marketplaces.iter().collect::<Vec<_>>();
+
             suggestions.sort_by_key(|(name, _)| *name);
             for (name, source) in suggestions {
                 let action = Change::AddMarketplace(AddPluginMarketplaceRequest {
@@ -295,7 +330,10 @@ impl Extensions {
                 );
             }
         }
-        body.into_any_element()
+        body.when(!any_plugin, |view| {
+            view.child(super::Search::empty(query, Tab::Plugins.empty()))
+        })
+        .into_any_element()
     }
 
     fn plugin_detail(&self, plugin: &Plugin, cx: &Context<Self>) -> Div {

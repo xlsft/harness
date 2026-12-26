@@ -1,6 +1,6 @@
 use harness_wire::harness::agent::v1::SessionTool;
 
-use super::catalog::{availability, matches};
+use super::catalog::availability;
 
 #[test]
 fn a_missing_mcp_definition_is_not_reported_as_loadable() {
@@ -18,15 +18,6 @@ fn a_missing_mcp_definition_is_not_reported_as_loadable() {
     tool.reason.clear();
     tool.offered = true;
     assert_eq!(availability(&tool), "Offered");
-}
-
-#[test]
-fn search_accepts_namespaced_commands_and_words_from_different_fields() {
-    let fields = ["/frontend:test", "Project", "Проверка"];
-    assert!(matches("/frontend:t проверка", &fields));
-    assert!(matches("test proj", &fields));
-    assert!(!matches("test builtin", &fields));
-    assert!(matches("", &fields));
 }
 
 #[gpui::test]

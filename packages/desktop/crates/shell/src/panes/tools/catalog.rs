@@ -4,15 +4,7 @@ use harness_ui::pane;
 use harness_wire::harness::agent::v1::{SessionTool, SlashCommand};
 use harness_workspace::slash;
 
-use super::PaneContext;
-
-pub(super) fn matches(query: &str, fields: &[&str]) -> bool {
-    query.split_whitespace().all(|term| {
-        fields
-            .iter()
-            .any(|field| field.to_lowercase().contains(term))
-    })
-}
+use super::{super::search::matches, PaneContext};
 
 pub(super) fn availability(tool: &SessionTool) -> &'static str {
     if tool.offered {

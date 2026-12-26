@@ -9,6 +9,7 @@ mod form;
 mod inventory;
 mod management;
 mod operation;
+mod search;
 
 use gpui::{AnyElement, AnyView, App, Context, Window, div, prelude::*};
 use harness_input::Confirmation;
@@ -22,7 +23,11 @@ use harness_wire::harness::agent::v1::{
     ListMcpResourcesResponse,
 };
 
-use super::{PaneContext, resource::Resource};
+use super::{
+    PaneContext,
+    resource::Resource,
+    search::{Search, matches},
+};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -46,6 +51,7 @@ enum Listing {
 struct Extensions {
     ctx: PaneContext,
     catalog: catalog::Catalog,
+    filter: Search,
     form: Option<form::Form>,
     draft: Option<add::Draft>,
     tab: Tab,
@@ -66,6 +72,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             tab: Tab::from_section(ctx.section.as_deref()),
             ctx,
             catalog: catalog::Catalog::new(window, cx),
+            filter: Search::new(window, cx),
             form: None,
             draft: None,
             folder: String::new(),
@@ -193,24 +200,29 @@ impl Extensions {
             )
             .into_any_element();
         }
+        let query = self.filter.query(cx);
         match self.listing.data() {
             Some(Listing::Discover(data)) => return self.discover(data, cx),
-            Some(Listing::Skills(data)) => return self.skills(data, cx),
-            Some(Listing::Plugins(data)) => return self.plugins(data, cx),
-            Some(Listing::Connectors(data)) => return self.connectors(data, cx),
+            Some(Listing::Skills(data)) => return self.skills(data, &query, cx),
+            Some(Listing::Plugins(data)) => return self.plugins(data, &query, cx),
+            Some(Listing::Connectors(data)) => return self.connectors(data, &query, cx),
             Some(Listing::Commands(data)) if !data.commands.is_empty() => {
-                return pane::body("mcp-commands")
-                    .children(data.commands.iter().enumerate().map(|(index, command)| {
-                        self.mention(index, &command.command, &command.description, cx)
-                    }))
-                    .into_any_element();
+                return self.mentions(
+                    &query,
+                    data.commands
+                        .iter()
+                        .map(|c| (c.command.as_str(), c.description.as_str())),
+                    cx,
+                );
             }
             Some(Listing::Resources(data)) if !data.resources.is_empty() => {
-                return pane::body("mcp-resources")
-                    .children(data.resources.iter().enumerate().map(|(index, resource)| {
-                        self.mention(index, &resource.mention, &resource.description, cx)
-                    }))
-                    .into_any_element();
+                return self.mentions(
+                    &query,
+                    data.resources
+                        .iter()
+                        .map(|r| (r.mention.as_str(), r.description.as_str())),
+                    cx,
+                );
             }
             _ => {}
         }
@@ -224,6 +236,24 @@ impl Extensions {
             },
         )
         .into_any_element()
+    }
+
+    fn mentions<'a>(
+        &self,
+        query: &str,
+        entries: impl Iterator<Item = (&'a str, &'a str)>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let mut filtered = entries
+            .enumerate()
+            .filter(|(_, (name, detail))| matches(query, &[name, detail]))
+            .peekable();
+        if filtered.peek().is_none() {
+            return Search::empty(query, self.tab.empty()).into_any_element();
+        }
+        pane::body("mcp-mentions")
+            .children(filtered.map(|(i, (name, detail))| self.mention(i, name, detail, cx)))
+            .into_any_element()
     }
 
     fn mention(
@@ -308,6 +338,9 @@ impl Render for Extensions {
             )
             .when(self.tab == Tab::Discover && !self.editing(), |view| {
                 view.child(self.catalog_search(cx))
+            })
+            .when(self.tab != Tab::Discover && !self.editing(), |view| {
+                view.child(self.filter.field())
             })
             .child(self.listing(cx))
     }

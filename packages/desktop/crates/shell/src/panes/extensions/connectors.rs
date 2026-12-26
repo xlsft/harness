@@ -95,6 +95,7 @@ impl Extensions {
     pub(super) fn connectors(
         &self,
         data: &ListExtensionConnectorsResponse,
+        query: &str,
         cx: &Context<Self>,
     ) -> AnyElement {
         let theme = Theme::current();
@@ -126,12 +127,17 @@ impl Extensions {
                     .child(tt("extensions.connectors.projectLoadError")),
             );
         }
-        if data.connectors.is_empty() {
+        let mut connectors = data
+            .connectors
+            .iter()
+            .filter(|c| super::search::connector_matches(query, c))
+            .peekable();
+        if connectors.peek().is_none() {
             return body
-                .child(pane::empty("box", Tab::Connectors.empty(), ""))
+                .child(super::Search::empty(query, Tab::Connectors.empty()))
                 .into_any_element();
         }
-        for connector in &data.connectors {
+        for connector in connectors {
             let managed = connector
                 .entry
                 .as_ref()
