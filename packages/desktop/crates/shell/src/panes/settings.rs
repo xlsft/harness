@@ -2,6 +2,7 @@
 
 mod appearance;
 mod limits;
+mod memory;
 mod preferences;
 mod sandbox;
 
@@ -158,6 +159,7 @@ struct Settings {
     wide: bool,
     device: Resource<DeviceSettings>,
     preferences: Resource<UserPreferences>,
+    notes: Option<Entity<memory::Notes>>,
     edit: Option<limits::Edit>,
     sandbox: Resource<GetSandboxStatusResponse>,
     sandbox_form: Option<sandbox::Form>,
@@ -182,6 +184,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             wide: false,
             device: Resource::default(),
             preferences: Resource::default(),
+            notes: None,
             edit: None,
             sandbox: Resource::default(),
             sandbox_form: None,
@@ -213,6 +216,7 @@ impl Settings {
         match Pane::settings(key) {
             Pane::Settings => {
                 self.edit = None;
+                self.notes = None;
                 self.sandbox_form = None;
                 self.section = key.into();
                 self.load(cx);

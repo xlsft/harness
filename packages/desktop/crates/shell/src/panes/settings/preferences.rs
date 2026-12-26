@@ -1,5 +1,5 @@
 use super::Settings;
-use gpui::{Context, Div, div, prelude::*, px};
+use gpui::{AppContext, Context, Div, div, prelude::*, px};
 use harness_locales::tt;
 use harness_ui::{Theme, column, menu_item, pane, spinner, tooltip};
 use harness_wire::harness::agent::v1::{UpdateUserPreferencesRequest, UserPreferences};
@@ -14,10 +14,16 @@ impl Settings {
             return;
         }
         let service = self.ctx.service.clone();
-        self.preferences
-            .refresh(cx, |this| &mut this.preferences, async move {
-                service.preferences(patch).await
-            });
+        self.preferences.refresh_then(
+            cx,
+            |this| &mut this.preferences,
+            async move { service.preferences(patch).await },
+            |this, cx| {
+                if this.section == "memory" && this.notes.is_none() {
+                    this.notes = Some(cx.new(|cx| super::memory::Notes::new(this.ctx.clone(), cx)));
+                }
+            },
+        );
     }
 
     pub(super) fn preference_options(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
@@ -56,10 +62,21 @@ impl Settings {
         if self.section == "memory" {
             return body
                 .child(pane::section(tt("settings.memory.title"), theme))
+                .child(
+                    div()
+                        .text_color(theme.muted)
+                        .child(tt("settings.memory.hint")),
+                )
                 .child(switch!(
                     auto_memory_enabled,
                     tt("settings.memory.autoMemory")
-                ));
+                ))
+                .child(
+                    div()
+                        .text_color(theme.muted)
+                        .child(tt("settings.memory.off")),
+                )
+                .children(self.notes.clone());
         }
         let forced = prefs
             .managed_policy
