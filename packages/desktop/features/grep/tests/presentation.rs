@@ -203,3 +203,43 @@ fn lsp_metadata_distinguishes_errors_and_valid_empty_responses() {
         "LSP references at f.ts:1:2 · no answer"
     );
 }
+
+#[test]
+fn review_uses_the_merged_list_and_retains_outcomes_and_details() {
+    let result = serde_json::json!({"level":"deep","findings":[
+        {"file":"a.rs","line":7,"severity":"critical","outcome":"open","short_summary":"Lost update","summary":"Two writes overwrite each other","failure_scenario":"Concurrent readers","category":"data-loss","verdict":"confirmed"},
+        {"file":"b.rs","line":0,"severity":"high","outcome":"wont_fix","summary":"Unreachable"},
+        {"file":"c.rs","severity":"medium","outcome":"fixed","summary":"Old entry"},
+        {"file":"d.rs","severity":"low","outcome":"deferred","summary":"Deferred entry"}
+    ]});
+    let card = present_tool(
+        "ReportFindings",
+        r#"{"findings":[]}"#,
+        &finished(&result.to_string(), "Reported"),
+    );
+    assert_eq!(card.title, "Findings: 4 · Open: 1 · deep review");
+    assert_eq!(
+        card.body.as_deref(),
+        Some(
+            "critical · Lost update · a.rs:7\nTwo writes overwrite each other\nConcurrent readers\ndata-loss · confirmed\n\nhigh · Unreachable · won't fix · b.rs\n\nmedium · Old entry · fixed · c.rs\n\nlow · Deferred entry · deferred · d.rs"
+        )
+    );
+}
+
+#[test]
+fn failed_or_malformed_reports_are_not_clean_reviews() {
+    let mut result = finished(r#"{"findings":[]}"#, "No changes");
+    assert_eq!(
+        present_tool("ReportFindings", "{}", &result).title,
+        "No findings"
+    );
+    result.is_error = true;
+    assert_ne!(
+        present_tool("ReportFindings", "{}", &result).title,
+        "No findings"
+    );
+    result.is_error = false;
+    result.structured_result_json = r#"{"findings":[null]}"#.into();
+    let card = present_tool("ReportFindings", "{}", &result);
+    assert_eq!(card.body.as_deref(), Some("No changes"));
+}

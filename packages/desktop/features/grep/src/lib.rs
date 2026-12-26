@@ -1,5 +1,6 @@
-//! Search and language-server queries.
+//! Search, language-server queries and code review results.
 
+mod findings;
 mod grep;
 mod lsp;
 
@@ -18,5 +19,11 @@ pub const TOOLS: &[ToolPresentation] = &[
         icon: Icon::Named("search"),
         title: lsp::title,
         ..ToolPresentation::exact("files.lsp", "LSP")
+    },
+    ToolPresentation {
+        icon: Icon::Named("search"),
+        title: findings::title,
+        body: findings::body,
+        ..ToolPresentation::exact("review.findings", "ReportFindings")
     },
 ];
