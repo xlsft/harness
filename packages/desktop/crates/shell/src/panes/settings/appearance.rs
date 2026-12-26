@@ -1,3 +1,6 @@
+mod palettes;
+mod preview;
+
 use super::Settings;
 use gpui::{Context, Div, div, prelude::*, px};
 use harness_locales::tt;
@@ -15,6 +18,19 @@ impl Settings {
     }
 
     pub(super) fn device_options(&self, cx: &mut Context<Self>) -> Div {
+        let controls = self.device_controls(cx);
+        if self.section != "appearance" {
+            return controls;
+        }
+        column()
+            .flex_none()
+            .min_w_0()
+            .gap(px(18.))
+            .child(controls)
+            .children(palettes::picker(cx))
+    }
+
+    fn device_controls(&self, cx: &mut Context<Self>) -> Div {
         let theme = Theme::current();
 
         let settings = &self.device.read(cx).settings;
