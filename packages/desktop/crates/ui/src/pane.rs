@@ -118,7 +118,18 @@ pub fn caption(
 
 /// Align a control to the right of its visible setting label.
 pub fn setting(label: impl Into<SharedString>, control: impl IntoElement, theme: Theme) -> Div {
+    setting_detail(label, "", control, theme)
+}
+
+/// Pair a setting with wrapping supporting text below its label.
+pub fn setting_detail(
+    label: impl Into<SharedString>,
+    description: impl Into<SharedString>,
+    control: impl IntoElement,
+    theme: Theme,
+) -> Div {
     let label = label.into();
+    let description = description.into();
     let surface = theme.ground.blend(gpui::Rgba {
         a: 0.05,
         ..theme.strong
@@ -134,12 +145,26 @@ pub fn setting(label: impl Into<SharedString>, control: impl IntoElement, theme:
         .rounded(px(10.))
         .bg(surface)
         .child(
-            div()
+            column()
                 .min_w_0()
-                .text_size(px(13.))
-                .font_weight(gpui::FontWeight::MEDIUM)
-                .text_color(theme.strong)
-                .child(label),
+                .flex_grow()
+                .gap(px(4.))
+                .child(
+                    div()
+                        .text_size(px(13.))
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .text_color(theme.strong)
+                        .child(label),
+                )
+                .when(!description.is_empty(), |label| {
+                    label.flex_basis(px(180.)).child(
+                        div()
+                            .text_size(px(12.))
+                            .line_height(px(17.4))
+                            .text_color(theme.muted)
+                            .child(description),
+                    )
+                }),
         )
         .child(control)
 }
