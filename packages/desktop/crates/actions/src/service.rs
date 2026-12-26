@@ -338,6 +338,13 @@ macro_rules! feature_queries {
                 list_devices LIST_DEVICES ListDevices ListDevicesRequest ListDevicesResponse;
                 revoke_device REVOKE_DEVICE RevokeDevice RevokeDeviceRequest RevokeDeviceResponse;
             }
+            llm::image_service {
+                get_image_settings GET_IMAGE_SETTINGS GetImageSettings GetImageSettingsRequest GetImageSettingsResponse;
+                set_image_default SET_IMAGE_DEFAULT SetImageDefault SetImageDefaultRequest SetImageDefaultResponse;
+                add_image_model ADD_IMAGE_MODEL AddImageModel AddImageModelRequest AddImageModelResponse;
+                update_image_model UPDATE_IMAGE_MODEL UpdateImageModel UpdateImageModelRequest UpdateImageModelResponse;
+                remove_image_model REMOVE_IMAGE_MODEL RemoveImageModel RemoveImageModelRequest RemoveImageModelResponse;
+            }
             llm::provider_service {
                 test_provider TEST_PROVIDER TestProvider TestProviderRequest TestProviderResponse;
                 discover_models DISCOVER_MODELS DiscoverModels DiscoverModelsRequest DiscoverModelsResponse;
