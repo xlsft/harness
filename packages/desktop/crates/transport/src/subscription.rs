@@ -1,12 +1,9 @@
 use crate::{Error, MAX_MESSAGE_BYTES};
 use bytes::{Buf, BufMut, BytesMut};
-use harness_wire::{
-    harness::agent::v1::{SubscribeRequest, SubscribeResponse},
-    prost::Message,
-};
+use harness_wire::{harness::agent::v1::SubscribeResponse, prost::Message};
 use reqwest::Response;
 use serde_json::Value;
-use std::time::Duration;
+use std::{marker::PhantomData, time::Duration};
 use tokio::time::timeout;
 
 // Allow two missed 15-second heartbeats, matching the existing session reader.
@@ -14,7 +11,7 @@ pub(super) const STALL_TIMEOUT: Duration = Duration::from_secs(35);
 const HEADER_BYTES: usize = 5;
 const END_STREAM: u8 = 2;
 
-pub(super) fn encode(request: &SubscribeRequest) -> Result<Vec<u8>, Error> {
+pub(super) fn encode(request: &impl Message) -> Result<Vec<u8>, Error> {
     let length = u32::try_from(request.encoded_len()).map_err(|_| Error::MessageTooLarge)?;
     let mut body = Vec::with_capacity(HEADER_BYTES + length as usize);
     body.put_u8(0);
@@ -24,15 +21,17 @@ pub(super) fn encode(request: &SubscribeRequest) -> Result<Vec<u8>, Error> {
 }
 
 /// Pull-based stream with no detached reader. Dropping it releases the HTTP body.
-pub struct Subscription {
+pub struct Subscription<T = SubscribeResponse> {
+    message: PhantomData<T>,
     response: Option<Response>,
     buffer: BytesMut,
     control: bool,
 }
 
-impl Subscription {
+impl<T: Message + Default> Subscription<T> {
     pub(super) fn new(response: Response, control: bool) -> Self {
         Self {
+            message: PhantomData,
             response: Some(response),
             buffer: BytesMut::new(),
             control,
@@ -41,7 +40,7 @@ impl Subscription {
 
     /// Read one ordered event or control message. None signals a clean Connect end.
     /// An error terminates the subscription. An interrupted read retains partial data.
-    pub async fn next(&mut self) -> Result<Option<SubscribeResponse>, Error> {
+    pub async fn next(&mut self) -> Result<Option<T>, Error> {
         let Some(response) = self.response.as_mut() else {
             return Ok(None);
         };
@@ -61,19 +60,17 @@ impl Subscription {
     }
 }
 
-async fn read_frame(
+async fn read_frame<T: Message + Default>(
     response: &mut Response,
     buffer: &mut BytesMut,
-) -> Result<Option<SubscribeResponse>, Error> {
+) -> Result<Option<T>, Error> {
     loop {
         if let Some((flags, payload)) = take_frame(buffer)? {
             if flags == END_STREAM {
                 finish(&payload)?;
                 return Ok(None);
             }
-            return SubscribeResponse::decode(payload)
-                .map(Some)
-                .map_err(|_| Error::Protocol);
+            return T::decode(payload).map(Some).map_err(|_| Error::Protocol);
         }
         let chunk = response.chunk().await?.ok_or(Error::Connection)?;
         buffer.extend_from_slice(&chunk);
@@ -121,6 +118,7 @@ mod fixtures;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use harness_wire::harness::agent::v1::SubscribeRequest;
     use reqwest::StatusCode;
 
     #[test]

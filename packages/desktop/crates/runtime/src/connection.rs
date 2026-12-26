@@ -1,6 +1,7 @@
 mod metadata;
 mod query;
 mod socket;
+mod stream;
 
 use crate::{
     describe,
@@ -102,6 +103,10 @@ impl Connection {
                     if call.submitted >= connected {
                         sockets.spawn(socket::connect(self.client.clone(), *call));
                     }
+                    continue;
+                }
+                Command::Stream(query) => {
+                    self.stream(query, connected, &mut queries);
                     continue;
                 }
                 Command::Query(query) => {

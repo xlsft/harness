@@ -157,13 +157,27 @@ impl Client {
 
     /// Open a replay and live event stream. Dropping the subscription cancels it.
     pub async fn subscribe(&self, request: SubscribeRequest) -> Result<Subscription, Error> {
-        let body = subscription::encode(&request)?;
+        self.stream(agent_service::SUBSCRIBE, &request, request.control)
+            .await
+    }
+
+    /// Start a Connect stream. Only enable the stall watchdog for procedures with heartbeats.
+    pub async fn stream<T: Message + Default>(
+        &self,
+        path: &'static str,
+        request: &impl Message,
+        heartbeats: bool,
+    ) -> Result<Subscription<T>, Error> {
+        if !path.starts_with('/') {
+            return Err(Error::Endpoint);
+        }
+        let body = subscription::encode(request)?;
         let response = timeout(
             subscription::STALL_TIMEOUT,
-            self.post(agent_service::SUBSCRIBE, STREAM_TYPE, body),
+            self.post(path, STREAM_TYPE, body),
         )
         .await??;
-        Ok(Subscription::new(response, request.control))
+        Ok(Subscription::new(response, heartbeats))
     }
 
     /// Send a single protobuf request to a generated Connect procedure path.

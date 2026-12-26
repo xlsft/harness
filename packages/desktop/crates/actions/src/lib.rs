@@ -1,7 +1,9 @@
 mod service;
 pub mod socket;
+mod stream;
 
 pub use service::{Call, Query, Service};
+pub use stream::{Stream, StreamQuery};
 
 use harness_session::{Catalog, Session};
 use harness_wire::harness::agent::v1::{
@@ -16,6 +18,8 @@ use std::sync::{Arc, RwLock};
 pub enum Command {
     /// Run a feature operation without blocking command dispatch.
     Query(Query),
+    /// Start a bounded stream tied to the current connection.
+    Stream(StreamQuery),
     Socket(Box<Call<(socket::Host, String), socket::Socket>>),
     Login(String),
     CancelLogin,

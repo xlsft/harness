@@ -11,7 +11,7 @@ use std::time::Instant;
 use tokio::task::JoinSet;
 
 // Bound in-flight sidecar requests even if consumers continually replenish the command queue.
-const QUERY_LIMIT: usize = 32;
+pub(super) const QUERY_LIMIT: usize = 32;
 
 macro_rules! define_dispatch {
     ($($package:ident::$service:ident { $($method:ident $path:ident $variant:ident $request:ident $response:ident;)* })*) => {
@@ -37,39 +37,40 @@ macro_rules! define_dispatch {
 harness_actions::feature_queries!(define_dispatch);
 
 impl Connection {
+    pub(super) fn selected(&self, id: &str) -> bool {
+        self.active.as_ref().is_some_and(|active| {
+            active
+                .read()
+                .is_ok_and(|session| session.id() == id && session.writable())
+        })
+    }
+
     fn permits(&self, query: &Query) -> bool {
-        let selected = |id: &str| {
-            self.active.as_ref().is_some_and(|active| {
-                active
-                    .read()
-                    .is_ok_and(|session| session.id() == id && session.writable())
-            })
-        };
         match query {
             Query::StopTask(call) => {
-                selected(&call.request.session_id) && !call.request.task_id.is_empty()
+                self.selected(&call.request.session_id) && !call.request.task_id.is_empty()
             }
             Query::StopSubagent(call) => {
-                selected(&call.request.session_id) && !call.request.agent_id.is_empty()
+                self.selected(&call.request.session_id) && !call.request.agent_id.is_empty()
             }
             Query::StopWorkflow(call) => {
-                selected(&call.request.session_id) && !call.request.workflow_id.is_empty()
+                self.selected(&call.request.session_id) && !call.request.workflow_id.is_empty()
             }
             Query::Rewind(call) => {
-                selected(&call.request.session_id) && !call.request.checkpoint_id.is_empty()
+                self.selected(&call.request.session_id) && !call.request.checkpoint_id.is_empty()
             }
-            Query::Compact(call) => selected(&call.request.session_id),
-            Query::CreateSideChat(call) => selected(&call.request.session_id),
-            Query::UpdateSideChat(call) => selected(&call.request.session_id),
-            Query::DeleteSideChat(call) => selected(&call.request.session_id),
-            Query::StopSideChat(call) => selected(&call.request.session_id),
+            Query::Compact(call) => self.selected(&call.request.session_id),
+            Query::CreateSideChat(call) => self.selected(&call.request.session_id),
+            Query::UpdateSideChat(call) => self.selected(&call.request.session_id),
+            Query::DeleteSideChat(call) => self.selected(&call.request.session_id),
+            Query::StopSideChat(call) => self.selected(&call.request.session_id),
             Query::CreateTerminal(call) => {
-                call.request.session_id.is_empty() || selected(&call.request.session_id)
+                call.request.session_id.is_empty() || self.selected(&call.request.session_id)
             }
-            Query::OpenBrowser(call) => selected(&call.request.session_id),
-            Query::CloseBrowser(call) => selected(&call.request.session_id),
-            Query::ClearBrowserData(call) => selected(&call.request.session_id),
-            Query::StopPreviewServer(call) => selected(&call.request.session_id),
+            Query::OpenBrowser(call) => self.selected(&call.request.session_id),
+            Query::CloseBrowser(call) => self.selected(&call.request.session_id),
+            Query::ClearBrowserData(call) => self.selected(&call.request.session_id),
+            Query::StopPreviewServer(call) => self.selected(&call.request.session_id),
             Query::Interrupt(call) => self.catalog.get(&call.request.session_id).is_some(),
             Query::RespondToPermission(call) => {
                 !call.request.request_id.is_empty()
