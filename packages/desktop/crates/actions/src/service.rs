@@ -85,6 +85,8 @@ macro_rules! feature_queries {
     ($define:ident) => {
         $define! {
             agent::agent_service {
+                create_project_run CREATE_PROJECT_RUN CreateProjectRun CreateProjectRunRequest CreateProjectRunResponse;
+                delete_project_run DELETE_PROJECT_RUN DeleteProjectRun DeleteProjectRunRequest DeleteProjectRunResponse;
                 send_user_message SEND_USER_MESSAGE SendUserMessage SendUserMessageRequest SendUserMessageResponse;
                 list_simulators LIST_SIMULATORS ListSimulators ListSimulatorsRequest ListSimulatorsResponse;
                 boot_simulator BOOT_SIMULATOR BootSimulator BootSimulatorRequest BootSimulatorResponse;
@@ -238,9 +240,36 @@ macro_rules! feature_queries {
                 list_local_provider_projects LIST_LOCAL_PROVIDER_PROJECTS ListLocalProviderProjects ListLocalProviderProjectsRequest ListLocalProviderProjectsResponse;
             }
             library::board_service {
+                list_boards LIST_BOARDS ListBoards ListBoardsRequest ListBoardsResponse;
+                get_board GET_BOARD GetBoard GetBoardRequest GetBoardResponse;
+                update_board UPDATE_BOARD UpdateBoard UpdateBoardRequest UpdateBoardResponse;
+                delete_board DELETE_BOARD DeleteBoard DeleteBoardRequest DeleteBoardResponse;
+                list_cards LIST_CARDS ListCards ListCardsRequest ListCardsResponse;
+                get_card GET_CARD GetCard GetCardRequest GetCardResponse;
+                create_card CREATE_CARD CreateCard CreateCardRequest CreateCardResponse;
+                update_card UPDATE_CARD UpdateCard UpdateCardRequest UpdateCardResponse;
+                move_card MOVE_CARD MoveCard MoveCardRequest MoveCardResponse;
+                delete_card DELETE_CARD DeleteCard DeleteCardRequest DeleteCardResponse;
+                retry_card_output RETRY_CARD_OUTPUT RetryCardOutput RetryCardOutputRequest RetryCardOutputResponse;
+                link_card LINK_CARD LinkCard LinkCardRequest LinkCardResponse;
+                relate_card RELATE_CARD RelateCard RelateCardRequest RelateCardResponse;
+                comment_card COMMENT_CARD CommentCard CommentCardRequest CommentCardResponse;
+                delete_card_comment DELETE_CARD_COMMENT DeleteCardComment DeleteCardCommentRequest DeleteCardCommentResponse;
+                prepare_card_session PREPARE_CARD_SESSION PrepareCardSession PrepareCardSessionRequest PrepareCardSessionResponse;
+                link_session_pull_request LINK_SESSION_PULL_REQUEST LinkSessionPullRequest LinkSessionPullRequestRequest LinkSessionPullRequestResponse;
+                sync_board SYNC_BOARD SyncBoard SyncBoardRequest SyncBoardResponse;
+                list_saved_views LIST_SAVED_VIEWS ListSavedViews ListSavedViewsRequest ListSavedViewsResponse;
+                save_view SAVE_VIEW SaveView SaveViewRequest SaveViewResponse;
+                delete_saved_view DELETE_SAVED_VIEW DeleteSavedView DeleteSavedViewRequest DeleteSavedViewResponse;
                 create_board CREATE_BOARD CreateBoard CreateBoardRequest CreateBoardResponse;
             }
             library::project_service {
+                get_project GET_PROJECT GetProject GetProjectRequest GetProjectResponse;
+                delete_project DELETE_PROJECT DeleteProject DeleteProjectRequest DeleteProjectResponse;
+                set_project_shares SET_PROJECT_SHARES SetProjectShares SetProjectSharesRequest SetProjectSharesResponse;
+                ensure_default_project ENSURE_DEFAULT_PROJECT EnsureDefaultProject EnsureDefaultProjectRequest EnsureDefaultProjectResponse;
+                list_provider_projects LIST_PROVIDER_PROJECTS ListProviderProjects ListProviderProjectsRequest ListProviderProjectsResponse;
+                list_project_members LIST_PROJECT_MEMBERS ListProjectMembers ListProjectMembersRequest ListProjectMembersResponse;
                 list_projects LIST_PROJECTS ListProjects ListProjectsRequest ListProjectsResponse;
                 create_project CREATE_PROJECT CreateProject CreateProjectRequest CreateProjectResponse;
                 update_project UPDATE_PROJECT UpdateProject UpdateProjectRequest UpdateProjectResponse;
