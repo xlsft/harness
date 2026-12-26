@@ -107,6 +107,12 @@ impl Client {
         RemoveQueuedMessageRequest,
         RemoveQueuedMessageResponse
     );
+    unary!(
+        update_session,
+        UPDATE_SESSION,
+        UpdateSessionRequest,
+        UpdateSessionResponse
+    );
     unary!(set_model, SET_MODEL, SetModelRequest, SetModelResponse);
     unary!(set_effort, SET_EFFORT, SetEffortRequest, SetEffortResponse);
     unary!(

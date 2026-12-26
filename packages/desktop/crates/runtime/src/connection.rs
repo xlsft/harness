@@ -1,3 +1,5 @@
+mod metadata;
+
 use crate::{
     describe,
     reader::{Shared, follow},
@@ -98,6 +100,7 @@ impl Connection {
                 }
                 Command::Open(id) => self.open(Some(id), String::new(), updates, &redraw).await,
                 Command::Create(cwd) => self.open(None, cwd, updates, &redraw).await,
+                Command::UpdateSession(request) => self.update_session(request, updates).await,
                 command => self.apply(command).await,
             };
             let update = response.unwrap_or_else(|error| Update::Error(describe(error).into()));
@@ -152,7 +155,7 @@ impl Connection {
         redraw: &Sender<Shared>,
     ) -> Result<Update, Error> {
         let existing = id.as_deref().and_then(|id| self.catalog.get(id));
-        if id.is_some() && existing.is_none() {
+        if id.is_some() && existing.is_none_or(|info| info.archived) {
             return Ok(Update::Error(tt("Session unavailable").into()));
         }
         let (selected, created) = if let Some(remote) = existing.filter(|info| info.remote) {

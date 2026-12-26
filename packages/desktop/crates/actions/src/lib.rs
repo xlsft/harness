@@ -2,7 +2,7 @@ use harness_session::{Catalog, Session};
 use harness_wire::harness::agent::v1::{
     AnswerQuestionRequest, InitializeResponse, RecentFolder, RemoveQueuedMessageRequest,
     RespondToPermissionRequest, RespondToPlanRequest, SetAcpModeRequest, SetEffortRequest,
-    SetModelRequest, SetPermissionModeRequest,
+    SetModelRequest, SetPermissionModeRequest, UpdateSessionRequest,
 };
 use std::sync::{Arc, RwLock};
 
@@ -22,6 +22,8 @@ pub enum Command {
         session_id: String,
         text: String,
     },
+    /// Apply the specified metadata fields. Archiving also archives listed descendants.
+    UpdateSession(UpdateSessionRequest),
     SetModel(SetModelRequest),
     SetEffort(SetEffortRequest),
     SetPermissionMode(SetPermissionModeRequest),
