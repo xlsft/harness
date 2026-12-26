@@ -18,7 +18,7 @@ fn drag(cx: &mut VisualTestContext, selector: &'static str, target: Point<Pixels
 }
 
 #[gpui::test]
-fn reordering_resizing_and_stacking_preserve_mounted_tabs(cx: &mut TestAppContext) {
+fn dragging_panel_headers_swaps_and_stacks_resizable_views(cx: &mut TestAppContext) {
     let (app, cx) = Replay::start(cx);
     cx.simulate_resize(size(px(1800.), px(900.)));
     app.open(cx);
@@ -31,8 +31,8 @@ fn reordering_resizing_and_stacking_preserve_mounted_tabs(cx: &mut TestAppContex
     let grip = cx.debug_bounds("pane-divider-1").unwrap().center();
     drag(cx, "pane-divider-1", grip + point(px(50.), px(0.)));
     assert!(cx.debug_bounds("pane-leaf-tasks").unwrap().size.width > tasks.size.width);
-    let tab = cx.debug_bounds("pane-tab-files").unwrap().center();
-    drag(cx, "pane-tab-tasks", tab);
+    let target = cx.debug_bounds("pane-leaf-files").unwrap().center();
+    drag(cx, "pane-title-tasks", target);
     let tasks = cx.debug_bounds("pane-leaf-tasks").unwrap();
     assert!(cx.debug_bounds("pane-leaf-files").unwrap().right() <= tasks.left());
     drag(

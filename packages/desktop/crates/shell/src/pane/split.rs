@@ -4,8 +4,9 @@ use super::{
     tree::{Region, Tree},
 };
 use gpui::{
-    AnyElement, App, Bounds, Context, CursorStyle, Div, DragMoveEvent, Empty, Pixels, Stateful,
-    WeakEntity, canvas, div, prelude::*, px, relative,
+    AnyElement, App, Bounds, Context, CursorStyle, Div, DragMoveEvent, ElementId, Empty,
+    FontWeight, Pixels, Stateful, WeakEntity, WindowControlArea, canvas, div, prelude::*, px,
+    relative,
 };
 use harness_locales::tt;
 use harness_ui::{Theme, column, icon_button, pane, row};
@@ -65,28 +66,74 @@ fn workspace_header(
         .child(controls)
 }
 
-impl Shell {
-    pub(super) fn pane_tab(&self, pane: Pane, cx: &Context<Self>) -> impl IntoElement {
-        let theme = Theme::current();
-
-        pane::tab(
-            ("pane-tab", pane as usize),
-            pane.title(),
-            self.panes.active() == Some(pane),
+pub(super) fn divider(id: impl Into<ElementId>, horizontal: bool) -> Stateful<Div> {
+    let theme = Theme::current();
+    // Four points of pointer tolerance on both sides of the one-point visual divider.
+    div()
+        .id(id)
+        .group("split-grip")
+        .flex_none()
+        .flex()
+        .justify_center()
+        .items_center()
+        .when(horizontal, |grip| {
+            grip.w(px(9.))
+                .mx(px(-4.))
+                .h_full()
+                .cursor(CursorStyle::ResizeLeftRight)
+        })
+        .when(!horizontal, |grip| {
+            grip.h(px(9.))
+                .my(px(-4.))
+                .w_full()
+                .cursor(CursorStyle::ResizeUpDown)
+        })
+        .child(
+            div()
+                .id("split-line")
+                .bg(theme.divider)
+                .when(horizontal, |line| line.w(px(1.)).h_full())
+                .when(!horizontal, |line| line.h(px(1.)).w_full())
+                .group_hover("split-grip", |line| line.bg(theme.accent))
+                .group_active("split-grip", |line| line.bg(theme.accent)),
         )
-        .debug_selector(move || format!("pane-tab-{}", pane.id()))
-        .on_click(cx.listener(move |this, _, window, cx| this.open_pane(pane, window, cx)))
-        .on_drag(Move(pane), |_, _, _, cx| cx.new(|_| Empty))
-        .drag_over::<Move>(move |style, _, _, _| style.bg(theme.hover))
-        .on_drop(cx.listener(move |this, source: &Move, _, cx| {
-            this.panes.layout.reorder(source.0, pane);
-            cx.notify();
-        }))
+}
+
+impl Shell {
+    pub(super) fn full_header(&self, id: Pane, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+        row()
+            .h(px(44.))
+            .flex_none()
+            .gap(px(6.))
+            .pl(px(92.))
+            .pr(px(16.))
+            .border_b_1()
+            .border_color(theme.line)
+            .child(
+                icon_button("restore-pane", "arrow-left", tt("workspace.pane.restore")).on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        this.panes.layout.expanded.remove(&id);
+                        cx.notify();
+                    }),
+                ),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .min_w_0()
+                    .truncate()
+                    .window_control_area(WindowControlArea::Drag)
+                    .text_size(px(13.5))
+                    .line_height(px(44.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme.strong)
+                    .child(id.title()),
+            )
     }
 
     pub(super) fn pane_tree(&self, node: &Tree, path: usize, cx: &Context<Self>) -> AnyElement {
-        let theme = Theme::current();
-
         let Tree::Split {
             row: horizontal,
             share,
@@ -95,23 +142,10 @@ impl Shell {
         } = node
         else {
             let Tree::Leaf(id) = node else { unreachable!() };
-            return self.pane_leaf(*id, true, cx);
+            return self.pane_leaf(*id, cx);
         };
         let horizontal = *horizontal;
-        let grip = if horizontal {
-            pane::resize_handle(("pane-divider", path))
-        } else {
-            column()
-                .id(("pane-divider", path))
-                .flex_none()
-                .h(px(6.))
-                .w_full()
-                .justify_center()
-                .cursor(CursorStyle::ResizeUpDown)
-                .hover(|style| style.bg(theme.hover))
-                .active(|style| style.bg(theme.accent))
-                .child(div().h(px(1.)).w_full().bg(theme.divider))
-        };
+        let grip = divider(("pane-divider", path), horizontal);
         let group = if horizontal {
             div().flex().flex_row()
         } else {
@@ -165,43 +199,16 @@ impl Shell {
             .into_any_element()
     }
 
-    pub(super) fn pane_leaf(&self, id: Pane, expandable: bool, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn pane_leaf(&self, id: Pane, cx: &Context<Self>) -> AnyElement {
         let theme = Theme::current();
 
         let expanded = self.panes.active() == Some(id) && self.panes.layout.expanded.contains(&id);
-        let header = pane::header(id.title())
-            .id("pane-title")
-            .debug_selector(move || format!("pane-title-{}", id.id()))
-            .on_drag(Move(id), |_, _, _, cx| cx.new(|_| Empty))
-            .when(expandable, |header| {
-                header.child(
-                    icon_button(
-                        "expand-pane",
-                        if expanded { "arrow-left" } else { "full" },
-                        if expanded {
-                            tt("workspace.pane.restore")
-                        } else {
-                            tt("workspace.pane.expand")
-                        },
-                    )
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        if expanded {
-                            this.panes.layout.expanded.remove(&id);
-                        } else {
-                            this.panes.layout.expanded.insert(id);
-                        }
-                        this.open_pane(id, window, cx);
-                    })),
-                )
-            })
-            .child(
-                icon_button("close-pane", "x", tt("workspace.pane.close")).on_click(
-                    cx.listener(move |this, _, window, cx| this.close_pane(id, window, cx)),
-                ),
-            );
+        let embedded = matches!(id, Pane::Browser | Pane::Terminal | Pane::SideChats);
         let bounds = Rc::new(Cell::new(Bounds::<Pixels>::default()));
         let measure = bounds.clone();
-        let preview = bounds.clone();
+        let region = Rc::new(Cell::new(None));
+        let preview = region.clone();
+        let target = bounds.clone();
         column()
             .id(("pane", id as usize))
             .relative()
@@ -217,15 +224,10 @@ impl Shell {
             )
             .drag_over::<Move>(move |style, source, window, _| {
                 if source.0 == id {
-                    return style;
-                }
-                let style = style.border_color(theme.accent);
-                match Region::at(preview.get(), window.mouse_position()) {
-                    Region::Top => style.border_t_2(),
-                    Region::Bottom => style.border_b_2(),
-                    Region::Left => style.border_l_2(),
-                    Region::Right => style.border_r_2(),
-                    Region::Center => style.border_2(),
+                    style.opacity(0.5)
+                } else {
+                    region.set(Some(Region::at(target.get(), window.mouse_position())));
+                    style
                 }
             })
             .on_drop(cx.listener(move |this, source: &Move, window, cx| {
@@ -233,13 +235,58 @@ impl Shell {
                 this.panes.layout.place(source.0, id, region);
                 cx.notify();
             }))
-            .child(header)
+            .when(!embedded, |view| {
+                view.child(workspace_header(
+                    cx.weak_entity(),
+                    id,
+                    pane::header(id.title()),
+                    expanded,
+                ))
+            })
             .child(
                 div()
                     .flex_1()
                     .min_h_0()
                     .w_full()
                     .children(self.panes.views.get(&id).cloned()),
+            )
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |mut bounds, _, window, _| {
+                        let Some(region) = preview.take() else {
+                            return;
+                        };
+                        match region {
+                            Region::Left | Region::Right => {
+                                bounds.size.width = bounds.size.width / 2.;
+                                if region == Region::Right {
+                                    bounds.origin.x += bounds.size.width;
+                                }
+                            }
+                            Region::Top | Region::Bottom => {
+                                bounds.size.height = bounds.size.height / 2.;
+                                if region == Region::Bottom {
+                                    bounds.origin.y += bounds.size.height;
+                                }
+                            }
+                            Region::Center => {}
+                        }
+                        window.paint_quad(gpui::quad(
+                            bounds,
+                            px(0.),
+                            gpui::Rgba {
+                                a: 0.15,
+                                ..theme.accent
+                            },
+                            px(1.),
+                            theme.accent,
+                            gpui::BorderStyle::Solid,
+                        ));
+                    },
+                )
+                .absolute()
+                .inset_0(),
             )
             .into_any_element()
     }

@@ -14,7 +14,7 @@ use gpui::{
 };
 
 use harness_session::Session;
-use harness_ui::{Theme, column, pane, row};
+use harness_ui::{Theme, column, row};
 use harness_wire::harness::agent::v1::{SessionFeature, SessionInfo};
 
 use super::{
@@ -24,7 +24,7 @@ use super::{
 };
 
 pub(super) const MIN_PANE_WIDTH: f32 = 320.;
-const HANDLE: f32 = 6.;
+const HANDLE: f32 = 1.;
 
 #[derive(Default)]
 struct Layout {
@@ -65,22 +65,6 @@ impl Layout {
         self.tree = self.tree.take().and_then(|tree| tree.remove(pane));
         if self.active == Some(pane) {
             self.active = tabs.get(index).or_else(|| tabs.last()).copied();
-        }
-    }
-
-    fn reorder(&mut self, source: Pane, target: Pane) {
-        let mut tabs = self.tabs();
-        let Some(start) = tabs.iter().position(|id| *id == source) else {
-            return;
-        };
-        let Some(end) = tabs.iter().position(|id| *id == target) else {
-            return;
-        };
-        tabs.remove(start);
-        tabs.insert(end, source);
-        if let Some(tree) = self.tree.as_mut() {
-            let mut order = tabs.into_iter();
-            tree.map(&mut |_| Tree::Leaf(order.next().expect("one tab per leaf")));
         }
     }
 
@@ -152,6 +136,10 @@ impl Host {
 
     pub(super) fn active(&self) -> Option<Pane> {
         self.layout.active
+    }
+
+    pub(super) fn is_open(&self, pane: Pane) -> bool {
+        self.views.contains_key(&pane)
     }
 
     fn dismiss(&mut self, pane: Pane) {
@@ -230,7 +218,10 @@ impl Shell {
     pub(super) fn pane_item(&self, pane: Pane, cx: &Context<Self>) -> harness_ui::MenuItem {
         harness_ui::menu_item(pane.title())
             .icon(pane.icon())
-            .selected(self.current_destination() == Some(pane))
+            .selected(
+                self.current_destination() == Some(pane)
+                    || (self.page.is_none() && self.panes.is_open(pane)),
+            )
             .disabled(!self.pane_available(pane))
             .on_click(cx.listener(move |this, _, window, cx| this.toggle_pane(pane, window, cx)))
     }
@@ -408,7 +399,7 @@ impl Shell {
     }
 
     pub(super) fn toggle_pane(&mut self, pane: Pane, window: &mut Window, cx: &mut Context<Self>) {
-        if self.panes.active() == Some(pane) {
+        if self.page.is_none() && self.panes.is_open(pane) {
             self.close_pane(pane, window, cx);
         } else {
             self.open_pane(pane, window, cx);
@@ -435,10 +426,9 @@ impl Shell {
         let available = window.viewport_size().width - self.visible_sidebar_width(window);
         let width = self.panes.layout.width(available, &self.panes.widths);
         let expanded = self.panes.layout.expanded.contains(&active);
-        let tabs = self.panes.layout.tabs();
         let body = match &self.panes.layout.tree {
             Some(tree) if !expanded && width.is_some() => self.pane_tree(tree, 1, cx),
-            _ => self.pane_leaf(active, width.is_some(), cx),
+            _ => self.pane_leaf(active, cx),
         };
         let panel = column()
             .debug_selector(|| "pane-host".into())
@@ -448,22 +438,7 @@ impl Shell {
             .min_h_0()
             .overflow_hidden()
             .bg(theme.ground)
-            .when(tabs.len() > 1, |panel| {
-                panel.child(
-                    row()
-                        .id("pane-tabs")
-                        .h(px(34.))
-                        .flex_none()
-                        .w_full()
-                        .overflow_x_scroll()
-                        .gap_1()
-                        .px_2()
-                        .py_1()
-                        .border_b_1()
-                        .border_color(theme.line)
-                        .children(tabs.iter().copied().map(|pane| self.pane_tab(pane, cx))),
-                )
-            })
+            .when(expanded, |panel| panel.child(self.full_header(active, cx)))
             .child(div().flex_1().min_h_0().w_full().child(body));
         let Some(width) = width.filter(|_| !expanded) else {
             return panel.flex_1();
@@ -474,7 +449,7 @@ impl Shell {
             .h_full()
             .child(content)
             .child(
-                pane::resize_handle("pane-resize")
+                split::divider("pane-resize", true)
                     .debug_selector(|| "pane-resize".into())
                     .on_drag(Resize, |_, _, _, cx| cx.new(|_| Empty))
                     .on_drag_move(cx.listener(
@@ -616,7 +591,7 @@ mod tests {
         let mut layout = Layout::default();
         layout.show(Pane::Files, px(1300.), &HashMap::new());
         let widths = HashMap::from([(Pane::Files, px(720.))]);
-        assert_eq!(layout.width(px(900.), &widths), Some(px(444.)));
+        assert_eq!(layout.width(px(900.), &widths), Some(px(449.)));
         assert_eq!(layout.width(px(640.), &widths), None);
         assert_eq!(layout.width(px(1300.), &widths), Some(px(720.)));
     }

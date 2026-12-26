@@ -7,7 +7,7 @@ use gpui::{TestAppContext, px, size};
 use replay::{Replay, click};
 
 #[gpui::test]
-fn opening_and_closing_session_tabs_restores_transcript_width(cx: &mut TestAppContext) {
+fn opening_and_closing_workspace_panels_restores_transcript_width(cx: &mut TestAppContext) {
     let (app, cx) = Replay::start(cx);
     cx.simulate_resize(size(px(1800.), px(900.)));
     app.open(cx);
@@ -16,11 +16,14 @@ fn opening_and_closing_session_tabs_restores_transcript_width(cx: &mut TestAppCo
     click(cx, "tool-Tasks");
     assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(600.));
     assert_eq!(cx.debug_bounds("pane-host").unwrap().top(), px(0.));
-    assert_eq!(cx.debug_bounds("pane-resize").unwrap().size.width, px(6.));
+    assert_eq!(cx.debug_bounds("pane-resize").unwrap().size.width, px(9.));
     click(cx, "tool-Files");
     assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(640.));
-    click(cx, "pane-tab-tasks");
-    assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(600.));
+    for selector in ["pane-title-tasks", "pane-title-files"] {
+        let title = cx.debug_bounds(selector).unwrap();
+        assert_eq!(title.top(), px(0.));
+        assert_eq!(title.size.height, px(44.));
+    }
     click(cx, "tool-Tasks");
     assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(640.));
     click(cx, "tool-Files");
@@ -56,7 +59,7 @@ fn dragging_both_dividers_changes_preferred_widths(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn restoring_a_session_reopens_its_tabs_after_the_draft_view(cx: &mut TestAppContext) {
+fn restoring_a_session_reopens_its_panels_after_the_draft_view(cx: &mut TestAppContext) {
     let (app, cx) = Replay::start(cx);
     cx.simulate_resize(size(px(1800.), px(900.)));
     app.open(cx);
@@ -72,7 +75,7 @@ fn restoring_a_session_reopens_its_tabs_after_the_draft_view(cx: &mut TestAppCon
     app.open(cx);
     app.finish(cx);
     assert_eq!(cx.debug_bounds("session-content").unwrap(), split);
-    click(cx, "pane-tab-tasks");
+    click(cx, "tool-Files");
     assert_eq!(cx.debug_bounds("pane-host").unwrap().size.width, px(600.));
     cx.simulate_resize(size(px(640.), px(900.)));
     cx.run_until_parked();

@@ -8,7 +8,7 @@ use harness_intents::ShowActivity;
 use replay::Replay;
 
 #[gpui::test]
-fn activity_links_open_only_their_own_sessions_tabs(cx: &mut TestAppContext) {
+fn activity_links_open_only_their_own_sessions_panels(cx: &mut TestAppContext) {
     let (app, cx) = Replay::start(cx);
     cx.simulate_resize(size(px(1440.), px(900.)));
     app.open(cx);
@@ -23,6 +23,6 @@ fn activity_links_open_only_their_own_sessions_tabs(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("pane-host").is_none());
     cx.dispatch_action(action("chat"));
     cx.run_until_parked();
-    assert!(cx.debug_bounds("pane-tab-agents").is_some());
-    assert!(cx.debug_bounds("pane-tab-tasks").is_some());
+    assert!(cx.debug_bounds("pane-leaf-agents").is_some());
+    assert!(cx.debug_bounds("pane-leaf-tasks").is_some());
 }
