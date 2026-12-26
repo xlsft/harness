@@ -374,6 +374,9 @@ macro_rules! feature_queries {
             auth::directory_service {
                 get_my_access GET_MY_ACCESS GetMyAccess GetMyAccessRequest GetMyAccessResponse;
             }
+            auth::billing_service {
+                export_usage_csv EXPORT_USAGE_CSV ExportUsageCsv ExportUsageCsvRequest ExportUsageCsvResponse;
+            }
             llm::provider_service {
                 get_search GET_SEARCH GetSearch GetSearchRequest GetSearchResponse;
                 set_search_default SET_SEARCH_DEFAULT SetSearchDefault SetSearchDefaultRequest SetSearchDefaultResponse;
