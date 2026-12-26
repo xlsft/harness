@@ -35,6 +35,7 @@ pub(super) struct Catalog {
 
 #[derive(Debug, PartialEq)]
 pub(super) struct Registration {
+    pub(super) index: usize,
     pub(super) key: String,
     pub(super) project: Project,
     pub(super) folders: Vec<FolderProject>,
@@ -68,7 +69,9 @@ impl Catalog {
         }
         let projects = projects
             .into_iter()
-            .map(|project| Registration {
+            .enumerate()
+            .map(|(index, project)| Registration {
+                index,
                 key: format!("\0project:{}", project.id),
                 folders: by_id.remove(&project.id).unwrap_or_default(),
                 project,
@@ -78,6 +81,10 @@ impl Catalog {
             projects,
             orphaned: by_id.into_values().flatten().collect(),
         }
+    }
+
+    pub(super) fn registration(&self, index: usize) -> Option<&Registration> {
+        self.projects.get(index)
     }
 
     pub(super) fn registered(&self) -> impl Iterator<Item = &Registration> {
@@ -205,10 +212,11 @@ impl Shell {
             return;
         }
         let service = self.service();
-        self.sidebar.projects.catalog.refresh(
+        self.sidebar.projects.catalog.refresh_then(
             cx,
             |owner| &mut owner.sidebar.projects.catalog,
             Catalog::load(service),
+            |owner, _| owner.sidebar.history.invalidate(),
         );
         cx.notify();
     }

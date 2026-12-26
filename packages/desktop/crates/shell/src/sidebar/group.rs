@@ -11,7 +11,11 @@ use super::{
 };
 use crate::{Shell, panes::Pane};
 
-fn folder<'a>(section: Section<'a>, items: &[&'a SessionInfo], grouping: Grouping) -> &'a str {
+pub(super) fn folder<'a>(
+    section: Section<'a>,
+    items: &[&'a SessionInfo],
+    grouping: Grouping,
+) -> &'a str {
     if let Section::Project(entry) = section {
         return entry.primary();
     }
@@ -43,6 +47,7 @@ impl Shell {
     /// Restore the user's group order before showing the sidebar.
     pub fn set_pinned_groups(&mut self, pins: HashSet<String>) {
         self.sidebar.pins = pins;
+        self.sidebar.history.invalidate();
     }
 
     fn start_in(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -54,13 +59,12 @@ impl Shell {
     pub(super) fn group_actions(
         &self,
         section: Section<'_>,
-        items: &[&SessionInfo],
+        path: &str,
         cx: &mut Context<Self>,
     ) -> [AnyElement; 2] {
         let theme = Theme::current();
 
         let key = section.key().to_owned();
-        let path = folder(section, items, self.sidebar.grouping);
         let create = SharedString::from(path.to_owned());
         let plus = create.clone();
         let trigger = icon_button(
@@ -129,6 +133,7 @@ impl Shell {
                 if !this.sidebar.pins.remove(&key) {
                     this.sidebar.pins.insert(key.clone());
                 }
+                this.sidebar.history.invalidate();
                 cx.notify();
             }));
         let mut actions = actions.item(pin);

@@ -7,6 +7,7 @@ mod fork;
 mod group;
 mod groups;
 mod history;
+mod index;
 mod projects;
 mod tree;
 
@@ -33,6 +34,7 @@ pub(super) fn basename(path: &str) -> &str {
 #[derive(Default)]
 pub(super) struct Sidebar {
     grouping: Grouping,
+    history: index::History,
     export: export::Export,
     pins: HashSet<String>,
     pub(super) projects: projects::Projects,
@@ -47,6 +49,7 @@ pub(super) struct Sidebar {
 impl Sidebar {
     pub(super) fn disconnect(&mut self) {
         self.close_overlays();
+        self.history = Default::default();
         self.projects = Default::default();
         self.export = Default::default();
         self.archive_preview = None;

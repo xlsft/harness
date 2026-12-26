@@ -1,31 +1,122 @@
-use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, Div, FontWeight, SharedString, Stateful, div, list, prelude::*, px,
+};
 use harness_locales::{format_tt, tt};
 use harness_ui::{LoaderSize, Theme, column, icon, icon_button, loading_mark, row, tooltip};
 use harness_wire::harness::agent::v1::{SessionInfo, SessionStatus};
 
 use super::{
     Location,
-    groups::{Grouping, Section, groups},
+    groups::{Grouping, Section},
+    index::Row,
     interactive, item,
-    tree::{Entry, tree},
+    tree::Entry,
 };
 use crate::{Command, Shell, navigation::title};
 
-const GROUP_LIMIT: usize = 5;
-const FLAT_LIMIT: usize = 50;
-
 impl Shell {
     pub(super) fn history(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::current();
+        let rows = self.sidebar.history_rows(&self.sessions);
+        list(
+            self.sidebar.history.list.clone(),
+            cx.processor(move |this, index, _, cx| this.history_row(&rows[index], cx)),
+        )
+        .flex_1()
+        .min_h_0()
+        .py(px(11.))
+    }
 
-        let groups = groups(
-            &self.sessions,
-            self.sidebar.grouping,
-            "",
-            self.pinned_groups(),
-            self.sidebar.projects.catalog(),
+    fn history_row(&self, entry: &Row, cx: &mut Context<Self>) -> AnyElement {
+        let theme = Theme::current();
+        let gap = !matches!(
+            entry,
+            Row::Recent | Row::More(_) | Row::Session { first: false, .. }
         );
-        let header = row()
+        let cell = column()
+            .px(px(5.))
+            .w_full()
+            .min_w_0()
+            .when(gap, |cell| cell.pt(px(14.)));
+        match entry {
+            Row::Recent => cell.child(self.recent_header(cx)),
+            Row::CreateProject => cell.child(
+                interactive(item("create-project"))
+                    .debug_selector(|| "create-project".into())
+                    .gap(px(6.))
+                    .child(icon("folder", 13., theme.muted))
+                    .child(tt("issues.project.create"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.edit_project(None, "", window, cx);
+                    })),
+            ),
+            Row::Empty => cell.child(
+                div()
+                    .px(px(9.))
+                    .text_color(theme.muted)
+                    .text_size(px(12.))
+                    .child(tt("session.history.empty")),
+            ),
+            Row::Heading {
+                key,
+                project,
+                folder,
+            } => {
+                let section = if let Some(index) = project {
+                    let Some(registration) = self
+                        .sidebar
+                        .projects
+                        .catalog()
+                        .and_then(|catalog| catalog.registration(*index))
+                        .filter(|entry| entry.key == *key)
+                    else {
+                        return cell.into_any_element();
+                    };
+                    Section::Project(registration)
+                } else if key == Section::Pinned.key() {
+                    Section::Pinned
+                } else if key == Section::Chats.key() {
+                    Section::Chats
+                } else {
+                    Section::Folder(key)
+                };
+                cell.child(self.group_header(section, folder, cx))
+            }
+            Row::Session {
+                id, depth, folded, ..
+            } => {
+                let Some(info) = self.sessions.get(id) else {
+                    return cell.into_any_element();
+                };
+                cell.child(self.session_row(
+                    Entry {
+                        info,
+                        depth: *depth,
+                        folded: *folded,
+                    },
+                    cx,
+                ))
+            }
+            Row::More(key) => {
+                let key = key.clone();
+                cell.child(
+                    interactive(item(SharedString::from(format!("more-{key}"))))
+                        .text_color(theme.muted)
+                        .text_size(px(11.))
+                        .child(tt("session.history.showMore"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.sidebar.expanded.insert(key.clone());
+                            this.sidebar.history.invalidate();
+                            cx.notify();
+                        })),
+                )
+            }
+        }
+        .into_any_element()
+    }
+
+    fn recent_header(&self, cx: &mut Context<Self>) -> Div {
+        let theme = Theme::current();
+        row()
             .debug_selector(|| "sidebar-recent".into())
             .flex_none()
             .h(px(20.))
@@ -60,146 +151,79 @@ impl Shell {
                         })
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.sidebar.grouping = mode;
+                            this.sidebar.history.invalidate();
                             if mode == Grouping::Project {
                                 this.refresh_projects(cx);
                             }
                             cx.notify();
                         }))
                 }),
-            );
-        column()
-            .id("history")
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            .px(px(5.))
-            .py(px(11.))
-            .gap(px(14.))
-            .child(header)
-            .when(self.can_edit_projects(), |view| {
-                view.child(
-                    interactive(item("create-project"))
-                        .debug_selector(|| "create-project".into())
-                        .gap(px(6.))
-                        .child(icon("folder", 13., theme.muted))
-                        .child(tt("issues.project.create"))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.edit_project(None, "", window, cx);
-                        })),
-                )
-            })
-            .when(groups.is_empty(), |view| {
-                view.child(
-                    div()
-                        .px(px(9.))
-                        .text_color(theme.muted)
-                        .text_size(px(12.))
-                        .child(tt("session.history.empty")),
-                )
-            })
-            .children(
-                groups
-                    .into_iter()
-                    .map(|(section, items)| self.section(section, &items, cx)),
             )
     }
 
-    fn section(&self, section: Section<'_>, items: &[&SessionInfo], cx: &mut Context<Self>) -> Div {
+    fn group_header(&self, section: Section<'_>, path: &str, cx: &mut Context<Self>) -> Div {
         let theme = Theme::current();
-
         let key = section.key();
         let closed = section != Section::Pinned && self.sidebar.closed.contains(key);
-        let mut group = column().flex_none().min_w_0();
-        if section != Section::Flat {
-            let label = section.label().to_owned();
-            let id = SharedString::from(format!("section-{key}"));
-            let header = row()
-                .id(id.clone())
-                .h(px(20.))
-                .gap(px(4.))
-                .min_w_0()
-                .flex_1()
-                .text_color(theme.muted)
-                .text_size(px(12.))
-                .child(icon(
-                    if section == Section::Pinned {
-                        "pin"
-                    } else if closed {
-                        "right"
-                    } else {
-                        "down"
-                    },
-                    11.,
-                    theme.muted,
-                ))
-                .child(div().truncate().child(label))
-                .when_some(
-                    match section {
-                        Section::Project(entry) => entry
-                            .project
-                            .local
-                            .as_ref()
-                            .map(|metadata| &metadata.ticker)
-                            .filter(|ticker| !ticker.is_empty()),
-                        _ => None,
-                    },
-                    |row, ticker| {
-                        row.child(div().flex_none().text_size(px(10.5)).child(ticker.clone()))
-                    },
-                )
-                .tooltip(tooltip(match section {
-                    Section::Folder(path) => path.to_owned(),
-                    Section::Project(entry) => entry.primary().to_owned(),
-                    _ => section.label().to_owned(),
-                }));
-            let heading = row().mx(px(9.)).gap(px(4.)).mb(px(4.));
-            let header = if section == Section::Pinned {
-                heading.child(header)
-            } else {
-                let toggle = key.to_owned();
-                heading
-                    .group("history-group")
-                    .child(
-                        interactive(header).on_click(cx.listener(move |this, _, _, cx| {
-                            if !this.sidebar.closed.remove(&toggle) {
-                                this.sidebar.closed.insert(toggle.clone());
-                            }
-                            cx.notify();
-                        })),
-                    )
-                    .children(self.group_actions(section, items, cx))
-            };
-            group = group.child(header);
-        }
-        if closed {
-            return group;
-        }
-        let limit = match section {
-            Section::Pinned => items.len(),
-            Section::Flat => FLAT_LIMIT,
-            _ => GROUP_LIMIT,
-        };
-        let limit = if self.sidebar.expanded.contains(key) {
-            items.len()
+        let label = section.label().to_owned();
+        let id = SharedString::from(format!("section-{key}"));
+        let header = row()
+            .id(id.clone())
+            .h(px(20.))
+            .gap(px(4.))
+            .min_w_0()
+            .flex_1()
+            .text_color(theme.muted)
+            .text_size(px(12.))
+            .child(icon(
+                if section == Section::Pinned {
+                    "pin"
+                } else if closed {
+                    "right"
+                } else {
+                    "down"
+                },
+                11.,
+                theme.muted,
+            ))
+            .child(div().truncate().child(label))
+            .when_some(
+                match section {
+                    Section::Project(entry) => entry
+                        .project
+                        .local
+                        .as_ref()
+                        .map(|metadata| &metadata.ticker)
+                        .filter(|ticker| !ticker.is_empty()),
+                    _ => None,
+                },
+                |row, ticker| {
+                    row.child(div().flex_none().text_size(px(10.5)).child(ticker.clone()))
+                },
+            )
+            .tooltip(tooltip(match section {
+                Section::Folder(path) => path.to_owned(),
+                Section::Project(entry) => entry.primary().to_owned(),
+                _ => section.label().to_owned(),
+            }));
+        let heading = row().mx(px(9.)).gap(px(4.)).mb(px(4.));
+        if section == Section::Pinned {
+            heading.child(header)
         } else {
-            limit
-        };
-        let (visible, more) = tree(items, &self.sidebar.folded, limit);
-        group
-            .children(visible.into_iter().map(|entry| self.session_row(entry, cx)))
-            .when(more, |view| {
-                let key = key.to_owned();
-                view.child(
-                    interactive(item(SharedString::from(format!("more-{key}"))))
-                        .text_color(theme.muted)
-                        .text_size(px(11.))
-                        .child(tt("session.history.showMore"))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.sidebar.expanded.insert(key.clone());
-                            cx.notify();
-                        })),
+            let toggle = key.to_owned();
+            heading
+                .group("history-group")
+                .child(
+                    interactive(header).on_click(cx.listener(move |this, _, _, cx| {
+                        if !this.sidebar.closed.remove(&toggle) {
+                            this.sidebar.closed.insert(toggle.clone());
+                        }
+                        this.sidebar.history.invalidate();
+                        cx.notify();
+                    })),
                 )
-            })
+                .children(self.group_actions(section, path, cx))
+        }
     }
 
     fn session_row(&self, entry: Entry<'_>, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -250,6 +274,7 @@ impl Shell {
                             if !this.sidebar.folded.remove(&key) {
                                 this.sidebar.folded.insert(key.clone());
                             }
+                            this.sidebar.history.invalidate();
                             cx.notify();
                         })),
                     ),
