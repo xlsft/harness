@@ -67,31 +67,33 @@ impl Theme {
         }
     }
 
-    /// Return the xlsft light palette with contrast-adjusted small labels.
+    /// Return the macOS light palette with small-label contrast corrections.
     pub fn light() -> Self {
         Self {
-            ground: rgb(0xffffff),
-            surface: rgb(0xfafafa),
-            hover: rgb(0xf2f2f2),
-            raised: rgb(0xebebeb),
-            line: rgb(0xe3e3e3),
-            line_strong: rgb(0xc7c7c7),
-            divider: rgb(0xa8a8a8),
-            text: rgb(0x2b2b2b),
-            muted: rgb(0x6a6a6a),
-            dimmed: rgb(0x8a8a8a),
+            ground: rgb(0xececec),
+            surface: rgb(0xf6f6f6),
+            hover: rgb(0xe3e3e3),
+            raised: rgb(0xffffff),
+            line: rgb(0xd9d9d9),
+            line_strong: rgb(0xc2c2c2),
+            divider: rgb(0xe0e0e0),
+            text: rgb(0x1d1d1f),
+            // Small muted labels sit on hover surfaces as well as white.
+            muted: rgb(0x65656a),
+            dimmed: rgb(0x8e8e93),
             strong: rgb(0x000000),
-            disabled: rgb(0xb0b0b0),
-            accent: rgb(0x1f6de8),
-            accent_hover: rgb(0x0b4fc2),
+            disabled: rgb(0xb0b0b5),
+            // Accent and success labels need 4.5:1 on the panel surface.
+            accent: rgb(0x006de4),
+            accent_hover: rgb(0x0062cc),
             on_accent: rgb(0xffffff),
-            ok: rgb(0x008454),
-            bad: rgb(0xe0003f),
-            warn: rgb(0xaa6100),
-            orange: rgb(0xd95a00),
-            cyan: rgb(0x007e96),
-            pink: rgb(0xd01f7c),
-            violet: rgb(0x6e3ae6),
+            ok: rgb(0x1f8236),
+            bad: rgb(0xd70015),
+            warn: rgb(0xb25000),
+            orange: rgb(0xc93400),
+            cyan: rgb(0x0071a4),
+            pink: rgb(0xd30f45),
+            violet: rgb(0x8944ab),
         }
     }
 }
