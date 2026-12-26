@@ -1,3 +1,5 @@
+mod range;
+
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
@@ -141,6 +143,7 @@ pub struct Menu {
     id: ElementId,
     trigger: AnyElement,
     search: Option<Search>,
+    range: Option<SharedString>,
     on_open: Option<Handler>,
     request_open: bool,
     theme: Theme,
@@ -156,6 +159,7 @@ pub fn menu(id: impl Into<ElementId>, trigger: impl IntoElement, theme: Theme) -
         id: id.into(),
         trigger: trigger.into_any_element(),
         search: None,
+        range: None,
         on_open: None,
         request_open: false,
         theme,
@@ -182,6 +186,13 @@ impl Menu {
     /// Disable the entire menu and exclude it from keyboard traversal.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Present ordered choices as a single discrete slider. The item's
+    /// description identifies and annotates the recommended setting.
+    pub fn range(mut self, title: impl Into<SharedString>) -> Self {
+        self.range = Some(title.into());
         self
     }
 
@@ -234,6 +245,7 @@ struct State {
     scroll: ScrollHandle,
     open: bool,
     active: Option<usize>,
+    dragging: Option<usize>,
     confirming: Option<(usize, SharedString)>,
 }
 
@@ -249,6 +261,7 @@ impl State {
             self.open = false;
             self.confirming = None;
             self.active = None;
+            self.dragging = None;
             cx.notify();
         }
     }
@@ -422,6 +435,7 @@ impl RenderOnce for Menu {
                 scroll: ScrollHandle::new(),
                 open: false,
                 active: None,
+                dragging: None,
                 confirming: None,
             }
         });
@@ -440,24 +454,29 @@ impl RenderOnce for Menu {
             return trigger;
         }
         let current = state.read(cx);
+        let slider = self.range.is_some();
         let panel = current.open.then(|| {
             let rect = current.bounds.get();
             let above = matches!(self.anchor, MenuAnchor::TopLeft | MenuAnchor::TopRight);
             let right = matches!(self.anchor, MenuAnchor::TopRight | MenuAnchor::BottomRight);
             let top = rect.top() - px(4.);
             let bottom = window.viewport_size().height - rect.bottom() - px(4.);
-            let height = items
-                .iter()
-                .fold(px(if search.is_some() { 48. } else { 10. }), |h, item| {
-                    h + match item {
-                        None => px(9.),
-                        Some(item) => {
-                            let label = if item.description.is_some() { 44. } else { 28. };
-                            px(label + if item.section.is_some() { 24. } else { 0. })
+            let height = if slider {
+                px(range::HEIGHT)
+            } else {
+                items
+                    .iter()
+                    .fold(px(if search.is_some() { 48. } else { 10. }), |h, item| {
+                        h + match item {
+                            None => px(9.),
+                            Some(item) => {
+                                let label = if item.description.is_some() { 44. } else { 28. };
+                                px(label + if item.section.is_some() { 24. } else { 0. })
+                            }
                         }
-                    }
-                })
-                .min(px(380.));
+                    })
+                    .min(px(380.))
+            };
             let above = if above {
                 top >= height || top >= bottom
             } else {
@@ -497,7 +516,9 @@ impl RenderOnce for Menu {
                         }
                     }
                 })
-                .child(
+                .child(if let Some(title) = self.range {
+                    range::panel(title, &items, &state, current, theme)
+                } else {
                     column()
                         .id("menu-entries")
                         .min_h_0()
@@ -505,8 +526,9 @@ impl RenderOnce for Menu {
                         .track_scroll(&current.scroll)
                         .children(trailing.into_iter().enumerate().map(|(i, control)| {
                             render_entry(&items, i, control, &state, current, theme)
-                        })),
-                );
+                        }))
+                        .into_any_element()
+                });
             deferred(anchored().position(position).anchor(corner).child(popup)).with_priority(1)
         });
         let open = {
@@ -557,6 +579,10 @@ impl RenderOnce for Menu {
                     if key == "escape" && current.open {
                         current.focus.focus(window);
                         state.update(cx, State::close);
+                    } else if slider && current.open {
+                        if !range::key(&items, key, window, cx) {
+                            return;
+                        }
                     } else if editing && key == "enter" {
                         let active = current
                             .active
@@ -590,7 +616,8 @@ impl RenderOnce for Menu {
                 cx.stop_propagation();
                 let current = state.read(cx);
                 if current.open {
-                    if matches!(event, ClickEvent::Keyboard(_))
+                    if !slider
+                        && matches!(event, ClickEvent::Keyboard(_))
                         && let Some(index) = current.active
                         && let Some(Some(item)) = items.get(index)
                     {

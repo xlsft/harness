@@ -34,7 +34,16 @@ fn choose(app: &Replay, cx: &mut VisualTestContext, control: &'static str) {
     assert!(app.commands.is_empty());
     let panel = cx.debug_bounds("menu-panel").unwrap();
     assert!(panel.bottom() <= cx.debug_bounds(control).unwrap().top());
-    click(cx, "menu-item-1");
+    if control == "composer-effort" {
+        let track = cx.debug_bounds("menu-range").unwrap();
+        let end = gpui::point(track.right() - px(8.), track.center().y);
+        cx.simulate_mouse_move(end, None, Default::default());
+        cx.simulate_click(end, Default::default());
+        cx.run_until_parked();
+        cx.simulate_keystrokes("escape");
+    } else {
+        click(cx, "menu-item-1");
+    }
 }
 
 fn select(app: &Replay, cx: &mut VisualTestContext, control: &'static str) -> Command {
@@ -279,5 +288,19 @@ fn acp_probes_read_only_cached_models_until_the_picker_closes(cx: &mut TestAppCo
     models::list(&app, cx);
     cx.background_executor.advance_clock(Duration::from_secs(3));
     cx.run_until_parked();
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
+fn effort_arrows_clamp_and_submit_one_change(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    app.finish(cx);
+    click(cx, "composer-effort");
+    cx.simulate_keystrokes("left down home");
+    assert!(app.commands.is_empty());
+    cx.simulate_keystrokes("right");
+    assert!(
+        matches!(app.commands.try_recv(), Ok(Command::SetEffort(request)) if request.effort() == Effort::High)
+    );
     assert!(app.commands.is_empty());
 }

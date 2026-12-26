@@ -151,6 +151,7 @@ pub(crate) fn picker(
     theme: Theme,
 ) -> Menu {
     let disabled = disabled || choices.is_empty();
+    let effort = id.ends_with("-effort");
     let trigger = row()
         .gap(px(5.))
         .id(id)
@@ -167,21 +168,22 @@ pub(crate) fn picker(
         })
         .tooltip(tooltip(title))
         .child(div().truncate().child(fallback(label, title).to_owned()));
-    menu(
+    let menu = menu(
         gpui::SharedString::from(format!("picker-{id}")),
         trigger,
         theme,
     )
     .width(if id.ends_with("-model") {
         420.
-    } else if id.ends_with("-effort") {
+    } else if effort {
         240.
     } else {
         340.
     })
     .anchor(MenuAnchor::TopRight)
     .disabled(disabled)
-    .items(choices)
+    .items(choices);
+    if effort { menu.range(title) } else { menu }
 }
 
 #[cfg(test)]

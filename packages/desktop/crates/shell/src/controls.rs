@@ -185,7 +185,7 @@ fn effort_choices(
                 let detail = if id == default {
                     tt("common.label.recommended")
                 } else {
-                    &level.description
+                    ""
                 };
                 choice(
                     target,
