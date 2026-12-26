@@ -159,7 +159,7 @@ impl Changes {
         )
         .item(menu_item(tt("Attach as context")).on_click(cx.listener(
             move |this, _, window, cx| {
-                this.ctx.append_draft(&attach, window, cx);
+                this.ctx.attach(&attach, window, cx);
             },
         )))
         .items(
