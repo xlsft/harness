@@ -2539,6 +2539,7 @@ dependencies = [
  "harness-web",
  "harness-wire",
  "harness-workspace",
+ "sys-locale",
  "tokio",
 ]
 

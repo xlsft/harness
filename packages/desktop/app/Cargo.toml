@@ -63,6 +63,7 @@ harness-web = { path = "../features/web", optional = true }
 harness-transcript = { path = "../crates/transcript" }
 harness-links = { path = "../crates/links" }
 async-channel.workspace = true
+sys-locale = "0.3"
 gpui.workspace = true
 harness-ui = { path = "../crates/ui" }
 harness-auth = { path = "../crates/auth" }

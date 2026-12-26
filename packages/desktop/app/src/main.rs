@@ -1,3 +1,4 @@
+mod language;
 mod links;
 mod menu;
 mod quit;
@@ -26,12 +27,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             env::current_exe()?.with_file_name(format!("harness-client{}", env::consts::EXE_SUFFIX))
         }
     };
-    let locale = env::var("LANG").unwrap_or_default();
-    harness_locales::set_locale(match locale.split(['_', '-', '.']).next() {
-        Some("ru") => "ru",
-        Some("zh") => "zh-Hans",
-        _ => "en",
-    });
+    language::init();
     let registry = Arc::new(tools()?);
     let desktop = Desktop {
         auth: Auth::new(&binary, harness_runtime::DESKTOP_VERSION),
