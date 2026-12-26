@@ -56,6 +56,83 @@ pub fn header(title: impl Into<SharedString>) -> Div {
     )
 }
 
+/// Keep the session pane controls and the workspace tabs on the same 44px header.
+pub fn workspace_header(title: Option<&'static str>) -> Div {
+    let theme = Theme::current();
+    bar().pr(px(6.)).when_some(title, |header, title| {
+        header.child(
+            div()
+                .min_w_0()
+                .px(px(12.))
+                .text_size(px(14.))
+                .text_color(theme.strong)
+                .truncate()
+                .child(title),
+        )
+    })
+}
+
+/// Keep the new-tab affordance immediately after the scrolling list, before flexible space.
+pub fn workspace_strip(
+    id: &'static str,
+    scroll: &gpui::ScrollHandle,
+    tabs: impl IntoIterator<Item = impl IntoElement>,
+    add_label: &'static str,
+    disabled: bool,
+    on_add: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Div {
+    let theme = Theme::current();
+    row()
+        .h_full()
+        .min_w_0()
+        .flex_1()
+        .child(
+            row()
+                .id(id)
+                .h_full()
+                .min_w_0()
+                .overflow_x_scroll()
+                .track_scroll(scroll)
+                .children(tabs),
+        )
+        .child(
+            row()
+                .id("workspace-new")
+                .debug_selector(|| "workspace-new".into())
+                .flex_none()
+                .w(px(36.))
+                .h_full()
+                .justify_center()
+                .border_r_1()
+                .border_color(theme.line)
+                .tooltip(tooltip(add_label))
+                .child(icon(
+                    "plus",
+                    15.,
+                    if disabled {
+                        theme.disabled
+                    } else {
+                        theme.muted
+                    },
+                ))
+                .when(!disabled, |add| list_action(add).on_click(on_add)),
+        )
+}
+
+/// Open a panel action menu using the same overflow control as the workspace header.
+pub fn workspace_menu(id: &'static str, label: &'static str) -> crate::Menu {
+    let theme = Theme::current();
+    crate::menu(
+        id,
+        row()
+            .id("workspace-menu")
+            .size(px(30.))
+            .justify_center()
+            .tooltip(tooltip(label))
+            .child(icon("more", 15., theme.strong)),
+    )
+}
+
 /// Create a secondary toolbar beneath the window controls.
 pub fn toolbar() -> Div {
     bar().px(px(8.)).gap(px(8.))
@@ -198,19 +275,26 @@ pub fn field(label: impl Into<SharedString>, control: impl IntoElement) -> Div {
 
 fn tab_label(
     id: impl Into<ElementId>,
+    leading: Option<gpui::AnyElement>,
     title: impl Into<SharedString>,
     selected: bool,
 ) -> Stateful<Div> {
     let theme = Theme::current();
 
     let title = title.into();
-    list_action(row().id(id))
+    row()
+        .id(id)
+        .cursor_pointer()
+        .when(selected, |tab| tab.tab_index(0))
+        .hover(|style| style.text_color(theme.strong))
+        .focus(|style| style.text_color(theme.strong))
         .min_w_0()
         .px(px(12.))
         .gap(px(8.))
         .text_size(px(12.))
         .text_color(if selected { theme.strong } else { theme.muted })
         .tooltip(tooltip(title.clone()))
+        .children(leading)
         .child(div().min_w_0().truncate().child(title))
 }
 
@@ -227,7 +311,7 @@ pub fn filter_tab(
 ) -> Stateful<Div> {
     let theme = Theme::current();
 
-    tab_label(id, title, selected)
+    tab_label(id, None, title, selected)
         .py(px(4.))
         .border_1()
         .border_color(gpui::transparent_black())
@@ -247,7 +331,7 @@ pub fn closable_tab(
     let activate = close.clone();
     let mut button = crate::icon_button("tab-close", "close", tt("common.tabs.close"))
         .size(11.)
-        .hit_size(20.)
+        .hit_size(13.)
         .disabled(disabled)
         .on_click(move |event, window, cx| {
             cx.stop_propagation();
@@ -257,7 +341,7 @@ pub fn closable_tab(
         button = button.reveal_on_hover("workspace-tab");
     }
     tab.group("workspace-tab")
-        .pr(px(4.))
+        .pr(px(6.))
         .child(button)
         .on_key_down(move |event, window, cx| {
             if event.keystroke.key == "delete"
@@ -277,12 +361,23 @@ pub fn tab(
     title: impl Into<SharedString>,
     selected: bool,
 ) -> Stateful<Div> {
+    workspace_tab(id, title, selected, None)
+}
+
+/// Place an optional icon, progress indicator or page initial before a workspace tab label.
+pub fn workspace_tab(
+    id: impl Into<ElementId>,
+    title: impl Into<SharedString>,
+    selected: bool,
+    leading: Option<gpui::AnyElement>,
+) -> Stateful<Div> {
     let theme = Theme::current();
 
-    tab_label(id, title, selected)
+    tab_label(id, leading, title, selected)
         .relative()
         .flex_none()
         .h_full()
+        .pb(px(2.))
         .max_w(px(208.))
         .border_r_1()
         .border_color(theme.line)
@@ -384,6 +479,48 @@ pub fn retry(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui::test]
+    fn workspace_add_follows_the_tabs_and_leaves_the_controls_at_the_edge(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        struct Example;
+        impl Render for Example {
+            fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+                workspace_header(None)
+                    .w(px(600.))
+                    .debug_selector(|| "header".into())
+                    .child(workspace_strip(
+                        "tabs",
+                        &gpui::ScrollHandle::new(),
+                        [workspace_tab(
+                            "example",
+                            "Example",
+                            true,
+                            Some(icon("chat", 13., Theme::current().strong).into_any_element()),
+                        )
+                        .debug_selector(|| "first-tab".into())],
+                        "New",
+                        false,
+                        |_, _, _| {},
+                    ))
+                    .child(div().size(px(30.)).debug_selector(|| "last-control".into()))
+            }
+        }
+        let (_, cx) = cx.add_window_view(|_, _| Example);
+        cx.simulate_resize(gpui::size(px(800.), px(600.)));
+        cx.run_until_parked();
+        let header = cx.debug_bounds("header").unwrap();
+        let first = cx.debug_bounds("first-tab").unwrap();
+        let add = cx.debug_bounds("workspace-new").unwrap();
+        let last = cx.debug_bounds("last-control").unwrap();
+        assert_eq!(header.size.height, px(44.));
+        assert_eq!(first.left(), header.left());
+        assert_eq!(first.right(), add.left());
+        assert_eq!(add.size.width, px(36.));
+        assert_eq!(add.size.height, px(43.));
+        assert_eq!(header.right() - last.right(), px(6.));
+    }
 
     #[gpui::test]
     fn delete_only_closes_an_enabled_tab_and_never_selects_it(cx: &mut gpui::TestAppContext) {

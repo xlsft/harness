@@ -8,6 +8,8 @@ use crate::{Menu, menu, menu_item};
 /// Pane-local pinning state. The owner keeps its native tab order.
 pub struct TabMenu<Id> {
     pins: HashSet<Id>,
+    scroll: gpui::ScrollHandle,
+    visible: Option<(Id, usize)>,
     duplicate: bool,
 }
 
@@ -15,6 +17,8 @@ impl<Id> Default for TabMenu<Id> {
     fn default() -> Self {
         Self {
             pins: HashSet::new(),
+            scroll: gpui::ScrollHandle::new(),
+            visible: None,
             duplicate: false,
         }
     }
@@ -45,6 +49,23 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
         self.pins.retain(|id| pinned.contains(id));
         pinned.extend(others);
         pinned
+    }
+
+    /// Reveal selection changes within the strip without moving any enclosing pane.
+    pub fn reveal(&mut self, ordered: &[Id], selected: Option<&Id>) -> gpui::ScrollHandle {
+        let target = selected.and_then(|id| {
+            ordered
+                .iter()
+                .position(|item| item == id)
+                .map(|index| (id.clone(), index))
+        });
+        if target != self.visible {
+            if let Some((_, index)) = &target {
+                self.scroll.scroll_to_item(*index);
+            }
+            self.visible = target;
+        }
+        self.scroll.clone()
     }
 
     /// Whether this tab is protected from group closing.
