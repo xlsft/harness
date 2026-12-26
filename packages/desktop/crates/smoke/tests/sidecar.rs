@@ -1,5 +1,7 @@
 //! Live native interop check. run.sh owns the throwaway profile and local gateway.
 mod common;
+#[path = "sidecar/terminal.rs"]
+mod terminal;
 
 use harness_auth::Auth;
 use harness_platform::Supervisor;
@@ -43,7 +45,8 @@ async fn resume_a_live_turn() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let client = Client::new(endpoint.url(), endpoint.token())?;
-    let mut session = timeout(SCENARIO_TIMEOUT, run_turn(client)).await??;
+    let mut session = timeout(SCENARIO_TIMEOUT, run_turn(&client)).await??;
+    timeout(SCENARIO_TIMEOUT, terminal::exercise(&client)).await??;
     supervisor.stop()?;
 
     let restarted = supervisor.endpoint()?;
@@ -53,7 +56,7 @@ async fn resume_a_live_turn() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-async fn run_turn(client: Client) -> Result<Session, Error> {
+async fn run_turn(client: &Client) -> Result<Session, Error> {
     let init = client
         .initialize(InitializeRequest {
             frontend: "desktop".into(),
