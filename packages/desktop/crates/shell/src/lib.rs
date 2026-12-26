@@ -8,6 +8,7 @@ mod decisions;
 mod dictation;
 mod files;
 mod folder;
+mod goal;
 mod header;
 mod layout;
 mod links;
@@ -82,6 +83,7 @@ pub struct Shell {
     slash: slash::Menu,
     slash_actions: slash::Actions,
     drafts: Drafts,
+    goal: goal::Controls,
     dictation: dictation::Dictation,
     reader: speech::Reader,
     decision: Option<Decision>,
@@ -214,6 +216,7 @@ impl Shell {
             slash: Default::default(),
             slash_actions: Default::default(),
             drafts: Drafts::default(),
+            goal: Default::default(),
             dictation: Default::default(),
             reader: Default::default(),
             decision: None,
@@ -301,6 +304,7 @@ impl Shell {
                 self.linked_draft = false;
             }
         }
+        self.goal = Default::default();
         self.panes.switch(self.selected.as_deref(), id.as_deref());
         let draft = self.drafts.switch(
             self.selected.take(),

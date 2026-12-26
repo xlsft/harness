@@ -27,6 +27,7 @@ impl Shell {
             }
             view = view
                 .children(self.attempt_banner(active, theme, cx))
+                .children(self.goal_banner(active, theme, cx))
                 .children(self.link_notice(theme, cx))
                 .children(self.render_decision(active, theme, cx));
             if !active.queued().is_empty() {
