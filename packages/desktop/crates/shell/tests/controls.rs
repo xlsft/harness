@@ -268,7 +268,7 @@ fn acp_probes_read_only_cached_models_until_the_picker_closes(cx: &mut TestAppCo
         .advance_clock(Duration::from_millis(1));
     cx.run_until_parked();
     let pending = models::request(&app);
-    assert!(pending.request.cached_only);
+    assert!(!pending.request.refresh && pending.request.cached_only);
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert!(pending.reply.is_closed());
@@ -303,4 +303,26 @@ fn effort_arrows_clamp_and_submit_one_change(cx: &mut TestAppContext) {
         matches!(app.commands.try_recv(), Ok(Command::SetEffort(request)) if request.effort() == Effort::High)
     );
     assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
+fn retrying_a_failed_agent_keeps_the_picker_open_and_cancels_the_previous_poll(
+    cx: &mut TestAppContext,
+) {
+    let (app, cx) = open(cx);
+    app.finish(cx);
+    click(cx, "composer-model");
+    models::probing(&app, cx);
+    click(cx, "retry-acp:offline");
+    let retry = models::request(&app);
+    assert!(retry.request.refresh && !retry.request.cached_only);
+    cx.background_executor
+        .advance_clock(std::time::Duration::from_secs(3));
+    cx.run_until_parked();
+    assert!(app.commands.is_empty());
+    click(cx, "menu-item-1");
+    assert!(
+        matches!(app.commands.try_recv(), Ok(Command::SetModel(request)) if request.model == "other")
+    );
+    assert!(retry.reply.is_closed());
 }

@@ -78,9 +78,6 @@ fn reconcile(request: &mut CreateSessionRequest, response: &ListAcpAgentsRespons
 
 impl Shell {
     pub(crate) fn refresh_agents(&mut self, refresh: bool, cx: &mut Context<Self>) {
-        if refresh {
-            self.controls.watching = false;
-        }
         let agents = &self.controls.agents;
         let request = ListAcpAgentsRequest {
             refresh,

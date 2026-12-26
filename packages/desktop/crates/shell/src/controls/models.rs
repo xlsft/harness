@@ -3,7 +3,7 @@ use crate::resource::Resource;
 use gpui::{Context, Entity, Focusable, SharedString, Subscription, Window, div, prelude::*};
 use harness_input::{Changed, Placeholder, TextInput};
 use harness_locales::{format_tt, tt};
-use harness_ui::{Menu, MenuItem, Theme, icon_button, menu_item};
+use harness_ui::{Menu, MenuItem, Theme, button, icon_button, menu_item};
 use harness_wire::harness::agent::v1::{AcpModelsStatus, ListAcpAgentsResponse, SetModelRequest};
 
 use super::{Command, Shell, Target, catalog, fallback, on_choice, picker};
@@ -84,19 +84,25 @@ fn key(engine: &str, id: &str) -> String {
     }
 }
 
+struct Group<'a> {
+    name: &'a str,
+    engine: &'a str,
+    items: Vec<MenuItem>,
+}
+
 struct Sections<'a> {
     pinned: &'a [String],
     query: String,
     theme: Theme,
     favorites: Vec<MenuItem>,
-    groups: Vec<(&'a str, Vec<MenuItem>)>,
+    groups: Vec<Group<'a>>,
 }
 
 impl<'a> Sections<'a> {
     fn add(
         &mut self,
         group: &'a str,
-        engine: &str,
+        engine: &'a str,
         id: &str,
         name: &str,
         item: MenuItem,
@@ -146,21 +152,50 @@ impl<'a> Sections<'a> {
             self.favorites.push(item);
             return;
         }
-        if let Some((_, items)) = self.groups.iter_mut().find(|(title, _)| *title == group) {
-            items.push(item);
+        self.push(group, engine, item);
+    }
+
+    fn push(&mut self, name: &'a str, engine: &'a str, item: MenuItem) {
+        if let Some(group) = self
+            .groups
+            .iter_mut()
+            .find(|group| group.name == name && group.engine == engine)
+        {
+            group.items.push(item);
         } else {
-            self.groups.push((group, vec![item]));
+            self.groups.push(Group {
+                name,
+                engine,
+                items: vec![item],
+            });
         }
+    }
+
+    fn retry(&mut self, name: &'a str, engine: &'a str, error: &str, cx: &Context<Shell>) {
+        let selector = format!("retry-{engine}");
+        let retry = button("retry", tt("common.action.tryAgain"), self.theme)
+            .hit_size(22.)
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.controls.query.focus_handle(cx).focus(window);
+                this.controls.watching = true;
+                this.refresh_agents(true, cx);
+            }));
+        let item = menu_item(fallback(error, tt("providers.acp.failed")).to_owned())
+            .trailing(div().debug_selector(move || selector).child(retry));
+        self.push(name, engine, item);
     }
 
     fn finish(self) -> Vec<MenuItem> {
         let mut choices = Vec::new();
-        for (title, items) in
-            std::iter::once((tt("composer.model.favorites"), self.favorites)).chain(self.groups)
-        {
-            for (index, item) in items.into_iter().enumerate() {
+        let favorites = Group {
+            name: tt("composer.model.favorites"),
+            engine: "",
+            items: self.favorites,
+        };
+        for group in std::iter::once(favorites).chain(self.groups) {
+            for (index, item) in group.items.into_iter().enumerate() {
                 choices.push(if index == 0 {
-                    item.section(title.to_owned())
+                    item.section(group.name.to_owned())
                 } else {
                     item
                 });
@@ -223,39 +258,27 @@ impl Shell {
                     sections.add(&agent.name, engine, &model.id, &model.name, item, cx);
                 }
                 if agent.models_status() == AcpModelsStatus::Failed && sections.query.is_empty() {
-                    sections.groups.push((
-                        &agent.name,
-                        vec![
-                            menu_item(tt("common.action.tryAgain")).on_click(
-                                cx.listener(|this, _, _, cx| this.refresh_agents(true, cx)),
-                            ),
-                        ],
-                    ));
+                    sections.retry(&agent.name, engine, &agent.models_error, cx);
                 } else if agent.models.is_empty()
                     && agent.models_status() == AcpModelsStatus::Probing
                     && sections.query.is_empty()
                 {
-                    sections.groups.push((
+                    sections.push(
                         &agent.name,
-                        vec![menu_item(tt("models.search.loading")).disabled(true)],
-                    ));
+                        engine,
+                        menu_item(tt("models.search.loading")).disabled(true),
+                    );
                 }
             }
         }
         if let Some(error) = agents.error() {
-            sections.groups.push((
+            sections.retry(tt("agents.title"), "", error, cx);
+        } else if agents.loading() && agents.data().is_none() && sections.query.is_empty() {
+            sections.push(
                 tt("agents.title"),
-                vec![
-                    menu_item(tt("common.action.tryAgain"))
-                        .description(error.to_owned())
-                        .on_click(cx.listener(|this, _, _, cx| this.refresh_agents(true, cx))),
-                ],
-            ));
-        } else if agents.loading() && agents.data().is_none() {
-            sections.groups.push((
-                tt("agents.title"),
-                vec![menu_item(tt("models.search.loading")).disabled(true)],
-            ));
+                "",
+                menu_item(tt("models.search.loading")).disabled(true),
+            );
         }
     }
 

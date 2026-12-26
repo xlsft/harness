@@ -11,7 +11,6 @@ pub fn request(app: &Replay) -> Call<ListAcpAgentsRequest, ListAcpAgentsResponse
     let Ok(Command::Query(Query::ListAcpAgents(call))) = app.commands.try_recv() else {
         panic!("expected an agent catalog query")
     };
-    assert!(!call.request.refresh);
     *call
 }
 
@@ -40,6 +39,7 @@ pub fn probing(app: &Replay, cx: &mut VisualTestContext) {
 
 pub fn list(app: &Replay, cx: &mut VisualTestContext) {
     let call = request(app);
+    assert!(!call.request.refresh);
     let agent = AcpAgent {
         engine: "acp:demo".into(),
         id: "demo".into(),
