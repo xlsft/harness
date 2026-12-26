@@ -175,6 +175,7 @@ impl Extensions {
         let Some(info) = self.skill.data() else {
             return view;
         };
+        view = view.child(slash::details(command, !self.ctx.session_id.is_empty()));
         let name = format!("/{}", command.name);
         if allowed && slash::eligible(command, !self.ctx.session_id.is_empty()) {
             view = view.child(

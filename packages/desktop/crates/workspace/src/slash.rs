@@ -2,6 +2,9 @@
 use harness_locales::{format_tt, tt};
 use harness_wire::harness::agent::v1::{SlashCommand, SlashCommandKind};
 
+mod details;
+pub use details::details;
+
 /// Human-readable origin, preserving sources added by newer clients.
 pub fn source(value: &str) -> &str {
     match value {

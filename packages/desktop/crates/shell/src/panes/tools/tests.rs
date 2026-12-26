@@ -1,6 +1,6 @@
-use harness_wire::harness::agent::v1::{SessionTool, SlashCommand, SlashCommandKind};
+use harness_wire::harness::agent::v1::SessionTool;
 
-use super::catalog::{availability, command_details, matches};
+use super::catalog::{availability, matches};
 
 #[test]
 fn a_missing_mcp_definition_is_not_reported_as_loadable() {
@@ -27,29 +27,6 @@ fn search_accepts_namespaced_commands_and_words_from_different_fields() {
     assert!(matches("test proj", &fields));
     assert!(!matches("test builtin", &fields));
     assert!(matches("", &fields));
-}
-
-#[test]
-fn shadowed_or_disabled_commands_are_not_presented_as_available() {
-    let mut command = SlashCommand {
-        name: "build".into(),
-        source: "project".into(),
-        kind: SlashCommandKind::Skill.into(),
-        enabled: true,
-        user_invocable: true,
-        model_invocable: true,
-        ..Default::default()
-    };
-    assert!(command_details(&command).contains("Available"));
-    command.shadowed_by = "personal".into();
-    assert!(!command_details(&command).contains("Available"));
-    command.shadowed_by.clear();
-    command.enabled = false;
-    command.problems = vec!["Unknown field".into()];
-    let details = command_details(&command);
-    assert!(details.contains("Disabled"));
-    assert!(details.contains("Unknown field"));
-    assert!(!details.contains("Available"));
 }
 
 #[gpui::test]

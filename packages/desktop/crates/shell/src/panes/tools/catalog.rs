@@ -1,5 +1,5 @@
 use gpui::{AnyElement, prelude::*};
-use harness_locales::{format_tt, tt};
+use harness_locales::tt;
 use harness_ui::{Theme, pane};
 use harness_wire::harness::agent::v1::{SessionTool, SlashCommand};
 use harness_workspace::slash;
@@ -48,35 +48,6 @@ pub(super) fn tool_row(
     })
 }
 
-pub(super) fn command_details(command: &SlashCommand) -> String {
-    let mut details = vec![slash::source(&command.source).to_owned()];
-    let kind = slash::kind(command);
-    if !kind.eq_ignore_ascii_case(&details[0]) {
-        details.push(kind.to_owned());
-    }
-    if !command.enabled {
-        details.push(tt("common.status.disabled").into());
-    } else if slash::eligible(command, true) {
-        details.push(tt("tools.catalog.status.available").into());
-    } else if command.shadowed_by.is_empty() && !command.model_invocable {
-        details.push(tt("common.status.unavailable").into());
-    }
-    if command.listed {
-        details.push(tt("tools.catalog.status.listed").into());
-    }
-    details.extend([command.argument_hint.clone(), command.description.clone()]);
-    details.extend(slash::facts(command));
-    details.extend(command.problems.iter().cloned());
-    if !command.skipped_fields.is_empty() {
-        details.push(format_tt(
-            "tools.catalog.skippedFields",
-            &[&command.skipped_fields.join(", ")],
-        ));
-    }
-    details.retain(|part| !part.is_empty());
-    details.join(" · ")
-}
-
 pub(super) fn command_row(
     index: usize,
     command: &SlashCommand,
@@ -85,7 +56,7 @@ pub(super) fn command_row(
     ctx: &PaneContext,
 ) -> Option<AnyElement> {
     let name = format!("/{}", command.name);
-    let detail = command_details(command);
+    let detail = slash::details(command, true);
     if !matches(query, &[&name, &command.source, &detail]) {
         return None;
     }
