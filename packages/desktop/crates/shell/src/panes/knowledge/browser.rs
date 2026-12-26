@@ -45,7 +45,7 @@ impl Knowledge {
                         format!("{scope} · {origin}"),
                     ))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.document.clear();
+                        this.close_editor(cx);
                         this.location.select(id.clone());
                         this.browse(cx);
                     })),
@@ -112,7 +112,9 @@ impl Knowledge {
                 .min_w_0()
                 .child(icon("page", 14., theme.muted))
                 .child(pane::caption(doc.title.clone(), details))
-                .on_click(cx.listener(move |this, _, _, cx| this.open_document(id.clone(), cx)));
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_document(id.clone(), window, cx)
+                }));
             view = view.child(row().flex_none().min_w_0().child(open).when(
                 doc.has_children,
                 |v| {
@@ -183,9 +185,9 @@ impl Knowledge {
                             .overflow_hidden()
                             .child(hit.snippet.clone()),
                     )
-                    .on_click(
-                        cx.listener(move |this, _, _, cx| this.open_document(id.clone(), cx)),
-                    ),
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.open_document(id.clone(), window, cx)
+                    })),
             );
         }
         view
@@ -215,7 +217,7 @@ impl Knowledge {
         view.child(data.content.clone()).child(
             button("close-knowledge", tt("attempts.close")).on_click(cx.listener(
                 |this, _, _, cx| {
-                    this.document.clear();
+                    this.close_editor(cx);
                     cx.notify();
                 },
             )),
@@ -228,11 +230,26 @@ impl Render for Knowledge {
         let theme = Theme::current();
         pane::frame()
             .child(
-                pane::toolbar().child(div().flex_1()).child(
-                    icon_button("refresh-knowledge", "refresh", tt("common.action.refresh"))
-                        .disabled(self.sources.loading())
-                        .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
-                ),
+                pane::toolbar()
+                    .child(div().flex_1())
+                    .when(
+                        super::draft::default_scope(self.available(), &self.location.source)
+                            .is_some(),
+                        |v| {
+                            v.child(
+                                button("knowledge-add", tt("knowledge.add"))
+                                    .primary()
+                                    .on_click(
+                                        cx.listener(|this, _, window, cx| this.create(window, cx)),
+                                    ),
+                            )
+                        },
+                    )
+                    .child(
+                        icon_button("refresh-knowledge", "refresh", tt("common.action.refresh"))
+                            .disabled(self.sources.loading())
+                            .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
+                    ),
             )
             .child(
                 pane::body("knowledge")
@@ -244,12 +261,18 @@ impl Render for Knowledge {
                             .child(tt("knowledge.description")),
                     )
                     .when_some(
-                        self.sources.error().or_else(|| self.document.error()),
+                        self.editor
+                            .error()
+                            .or_else(|| self.sources.error())
+                            .or_else(|| self.document.error()),
                         |v, e| v.child(pane::error(e.to_owned())),
                     )
                     .when(self.document.loading(), |v| v.child(pane::loading()))
                     .when(self.document.data().is_some(), |v| {
                         v.child(self.document_view(cx))
+                    })
+                    .when_some(self.editor.active.as_ref(), |v, active| {
+                        v.child(self.editor_view(active, cx))
                     })
                     .child(self.query.clone())
                     .child(self.browse_view(cx)),

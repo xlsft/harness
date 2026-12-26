@@ -1,5 +1,9 @@
 //! Server documents and live tracker articles reached through the active client.
 mod browser;
+mod draft;
+mod editor;
+mod form;
+mod import;
 #[cfg(test)]
 mod tests;
 
@@ -74,6 +78,7 @@ struct Knowledge {
     _changed: Subscription,
     results: Resource<SearchAllKnowledgeResponse>,
     document: Resource<ReadKnowledgeResponse>,
+    editor: editor::Editor,
 }
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
@@ -84,6 +89,8 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
                 window,
                 cx,
             )
+            .regular()
+            .leading_icon("search")
         });
         let changed = cx.subscribe(&query, |this, _, _: &Changed, cx| this.search(cx));
         let mut view = Knowledge {
@@ -95,6 +102,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             _changed: changed,
             results: Resource::default(),
             document: Resource::default(),
+            editor: editor::Editor::default(),
         };
         view.refresh(cx);
         view
@@ -171,19 +179,25 @@ impl Knowledge {
         });
     }
 
-    fn open_document(&mut self, id: String, cx: &mut Context<Self>) {
+    fn open_document(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        let handle = window.window_handle();
+        self.editor.file.clear();
         let service = self.ctx.service.clone();
-        self.document
-            .load(cx, |this| &mut this.document, async move {
+        self.document.load_then(
+            cx,
+            |this| &mut this.document,
+            async move {
                 let response = service
                     .read_knowledge(ReadKnowledgeRequest {
                         document_id: id.clone(),
                     })
                     .await?;
-                if !response.document.as_ref().is_some_and(|d| d.id == id) {
+                if response.document.as_ref().is_none_or(|d| d.id != id) {
                     return Err(tt("knowledge.failure").to_owned());
                 }
                 Ok(response)
-            });
+            },
+            move |this, cx| this.edit_loaded(handle, cx),
+        );
     }
 }
