@@ -30,6 +30,7 @@ impl Browser {
         self.state = None;
         self.stop.clear();
         self.clear.clear();
+        self.recording.clear();
         self.confirmation = None;
         self.notice = None;
         self.surface.clear(Some(window), cx);

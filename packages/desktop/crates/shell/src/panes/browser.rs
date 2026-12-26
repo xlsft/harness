@@ -14,6 +14,7 @@ use harness_ui::{Theme, button, column, pane, row};
 use harness_wire::harness::agent::v1::{
     BrowserAvailability, BrowserState, BrowserTab, ClearBrowserDataRequest,
     ClearBrowserDataResponse, CloseBrowserRequest, CloseBrowserResponse, InstallBrowserResponse,
+    RecordBrowserRequest, RecordBrowserResponse,
 };
 use serde_json::json;
 
@@ -55,6 +56,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             notice: None,
             stop: Resource::default(),
             clear: Resource::default(),
+            recording: Resource::default(),
             confirmation: None,
         };
         if browser.local() {
@@ -101,6 +103,7 @@ struct Browser {
     notice: Option<&'static str>,
     stop: Resource<CloseBrowserResponse>,
     clear: Resource<ClearBrowserDataResponse>,
+    recording: Resource<RecordBrowserResponse>,
     confirmation: Option<Confirmation>,
 }
 
@@ -130,7 +133,25 @@ impl Browser {
     }
 
     fn busy(&self) -> bool {
-        self.stop.loading() || self.clear.loading()
+        self.stop.loading() || self.clear.loading() || self.recording.loading()
+    }
+
+    fn record(&mut self, cx: &mut Context<Self>) {
+        let Some(state) = &self.state else {
+            return;
+        };
+        if self.busy() || !self.local() || !state.running {
+            return;
+        }
+        let request = RecordBrowserRequest {
+            session_id: self.ctx.session_id.clone(),
+            on: !state.recording,
+        };
+        let service = self.ctx.service.clone();
+        self.recording
+            .load(cx, |this| &mut this.recording, async move {
+                service.record_browser(request).await
+            });
     }
 
     fn stop(&mut self, cx: &mut Context<Self>) {
@@ -208,7 +229,26 @@ impl Render for Browser {
             )
             .children(self.preview.clone())
             .when_some(
-                self.stop.error().or(self.clear.error()).or(self.notice),
+                self.state
+                    .as_ref()
+                    .filter(|state| !state.recording && !state.last_recording.is_empty()),
+                |frame, state| {
+                    frame.child(
+                        div()
+                            .px(px(12.))
+                            .py(px(4.))
+                            .truncate()
+                            .text_color(theme.muted)
+                            .child(format_tt("browser.record.saved", &[&state.last_recording])),
+                    )
+                },
+            )
+            .when_some(
+                self.stop
+                    .error()
+                    .or(self.clear.error())
+                    .or(self.recording.error())
+                    .or(self.notice),
                 |frame, text| {
                     frame.child(
                         div()

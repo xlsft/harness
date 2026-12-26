@@ -255,6 +255,22 @@ impl Browser {
                         )
                         .disabled(no_address),
                     )
+                    .child(
+                        icon_button(
+                            "record-browser",
+                            "play",
+                            if state.recording {
+                                tt("browser.record.stop")
+                            } else {
+                                tt("browser.record.start")
+                            },
+                            theme,
+                        )
+                        .hit_size(30.)
+                        .disabled(busy || !state.running)
+                        .selected(state.recording)
+                        .on_click(cx.listener(|this, _, _, cx| this.record(cx))),
+                    )
                     .child(viewport),
             )
     }
