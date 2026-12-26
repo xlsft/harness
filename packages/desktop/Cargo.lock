@@ -175,6 +175,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-edit"
+version = "0.1.0"
+dependencies = [
+ "harness-wire",
+ "harness-workspace",
+ "serde_json",
+]
+
+[[package]]
 name = "harness-links"
 version = "0.1.0"
 dependencies = [
