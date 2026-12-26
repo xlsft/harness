@@ -168,6 +168,20 @@ fn shift_tab_uses_the_agent_cycle_in_acp_sessions(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn model_search_filters_the_display_name_and_activates_the_first_match(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    app.finish(cx);
+    click(cx, "composer-model");
+    cx.simulate_keystrokes("s e c o n d");
+    cx.simulate_keystrokes("enter");
+    assert!(
+        matches!(app.commands.try_recv(), Ok(Command::SetModel(request))
+        if request.session_id == "chat" && request.model == "other")
+    );
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
 fn favorite_reorders_the_menu_without_switching_the_active_model(cx: &mut TestAppContext) {
     let (app, cx) = open(cx);
     app.finish(cx);

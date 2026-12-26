@@ -1,17 +1,30 @@
-//! Provider groups and device-local model favorites.
-use gpui::{Context, SharedString, div, prelude::*};
+//! Window-local model search and device-local favorites.
+use gpui::{Context, Entity, SharedString, Subscription, Window, div, prelude::*};
+use harness_input::{Changed, TextInput};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Menu, MenuItem, Theme, icon_button, menu_item};
 use harness_wire::harness::{agent::v1::SetModelRequest, llm::v1::Effort};
 
 use super::{Command, Shell, Target, catalog, fallback, on_choice, picker};
 
-#[derive(Default)]
 pub(crate) struct Models {
     pinned: Vec<String>,
+    query: Entity<TextInput>,
+    _changes: Subscription,
 }
 
 impl Models {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Shell>) -> Self {
+        let query =
+            cx.new(|cx| TextInput::single_line(tt("Search models"), window, cx).menu_search());
+        let changes = cx.subscribe(&query, |_, _, _: &Changed, cx| cx.notify());
+        Self {
+            pinned: Vec::new(),
+            query,
+            _changes: changes,
+        }
+    }
+
     fn toggle(&mut self, key: &str) {
         if self.pinned.iter().any(|id| id == key) {
             self.pinned.retain(|id| id != key);
@@ -31,6 +44,7 @@ fn key(engine: &str, id: &str) -> String {
 
 struct Sections<'a> {
     pinned: &'a [String],
+    query: String,
     theme: Theme,
     favorites: Vec<MenuItem>,
     groups: Vec<(&'a str, Vec<MenuItem>)>,
@@ -46,6 +60,13 @@ impl<'a> Sections<'a> {
         item: MenuItem,
         cx: &Context<Shell>,
     ) {
+        if !self.query.is_empty()
+            && ![id, name, group]
+                .iter()
+                .any(|field| field.to_lowercase().contains(&self.query))
+        {
+            return;
+        }
         let key = key(engine, id);
         let pinned = self.pinned.contains(&key);
         let label = fallback(name, id);
@@ -119,6 +140,7 @@ impl Shell {
     ) -> Menu {
         let mut sections = Sections {
             pinned: self.pinned_models(),
+            query: self.controls.query.read(cx).value().trim().to_lowercase(),
             theme,
             favorites: Vec::new(),
             groups: Vec::new(),
@@ -207,6 +229,13 @@ impl Shell {
             self.busy(),
             theme,
         )
+        .search(self.controls.query.clone())
+        .on_open(cx.listener(|this, _, window, cx| {
+            this.controls
+                .query
+                .update(cx, |query, cx| query.set_value("", window, cx));
+            cx.notify();
+        }))
     }
 }
 

@@ -165,7 +165,7 @@ impl Shell {
             server,
             sessions: Catalog::default(),
             profile: None,
-            controls: controls::Models::default(),
+            controls: controls::Models::new(window, cx),
             preferences: None,
             sidebar: Default::default(),
             sidebar_collapsed: false,
