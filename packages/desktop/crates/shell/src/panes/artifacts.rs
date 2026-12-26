@@ -57,6 +57,9 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             thumbnails: images::Thumbnails::default(),
         };
         gallery.load(cx);
+        if let Some(id) = gallery.ctx.section.take().filter(|id| !id.is_empty()) {
+            gallery.select(Some(GetArtifactRequest { id, version: 0 }), cx);
+        }
         gallery
     })
     .into()
