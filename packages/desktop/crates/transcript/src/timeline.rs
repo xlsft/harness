@@ -94,6 +94,13 @@ impl Timeline {
                 Event::ToolCallFinished(tool) => {
                     dirty.insert(self.tool(&tool.tool_use_id));
                 }
+                Event::SubagentUpdated(update) => {
+                    if let Some(agent) = &update.agent
+                        && let Some(row) = self.tools.get(&agent.tool_use_id)
+                    {
+                        dirty.insert(*row);
+                    }
+                }
                 Event::ToolTitle(title) => {
                     if let Some(row) = self.tools.get(&title.tool_use_id) {
                         dirty.insert(*row);

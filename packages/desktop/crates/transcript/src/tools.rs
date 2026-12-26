@@ -1,6 +1,7 @@
 use gpui::{Context, Div, Rgba, div, prelude::*, px};
 use harness_locales::tt;
 use harness_ui::{Theme, column, icon, icon_button, mono, panel, row};
+use harness_wire::harness::agent::v1::SubagentState;
 use harness_workspace::{Command, ToolCall};
 
 use crate::{Invoke, Transcript, content::warning, timeline::Row};
@@ -27,6 +28,15 @@ impl Target {
 }
 
 fn status(call: ToolCall<'_>, theme: Theme) -> (&'static str, Rgba) {
+    if let Some(agent) = call.subagent {
+        return match agent.state() {
+            SubagentState::Queued | SubagentState::Unspecified => (tt("Queued"), theme.muted),
+            SubagentState::Running => (tt("Running"), theme.accent),
+            SubagentState::Finished => (tt("Completed"), theme.muted),
+            SubagentState::Failed => (tt("Failed"), theme.bad),
+            SubagentState::Stopped | SubagentState::Interrupted => (tt("Interrupted"), theme.warn),
+        };
+    }
     match call.finished {
         Some(result) if result.interrupted => (tt("Interrupted"), theme.warn),
         Some(result) if result.is_error => (tt("Failed"), theme.bad),
@@ -170,6 +180,20 @@ impl Transcript {
 mod tests {
     use super::*;
     use harness_workspace::Registry;
+
+    #[test]
+    fn a_finished_invocation_can_still_have_a_running_agent() {
+        let agent = harness_wire::harness::agent::v1::SubagentInfo {
+            state: SubagentState::Running.into(),
+            ..Default::default()
+        };
+        let call = ToolCall {
+            subagent: Some(&agent),
+            finished: Some(&Default::default()),
+            ..Default::default()
+        };
+        assert_eq!(status(call, Theme::dark()).0, tt("Running"));
+    }
 
     #[test]
     fn a_stale_control_cannot_target_a_reused_tool_id() {
