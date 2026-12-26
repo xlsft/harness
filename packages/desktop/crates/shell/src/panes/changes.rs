@@ -156,6 +156,17 @@ impl Changes {
             self.patches.clear();
             self.list
                 .splice(0..self.list.item_count(), data.files.len());
+            if let Some(target) = self.ctx.section.as_ref()
+                && let Some((index, file)) = data
+                    .files
+                    .iter()
+                    .enumerate()
+                    .find(|(_, file)| file.path == *target || file.display_path == *target)
+            {
+                self.review.entry(file.path.clone()).or_default().expand();
+                self.list.scroll_to_reveal_item(index);
+                self.ctx.section = None;
+            }
             let ctx = self.ctx.clone();
             self.status
                 .refresh(cx, |this| &mut this.status, async move {

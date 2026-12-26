@@ -6,7 +6,10 @@ use harness_ui::{
 };
 use harness_wire::harness::agent::v1::{DiffBaseKind, FileDiff, FileDiffStatus, GitFileStatus};
 
-use super::Changes;
+use super::{
+    super::{Pane, file_actions},
+    Changes,
+};
 
 const LINES_STEP: usize = 1_000;
 
@@ -18,6 +21,10 @@ pub(super) struct Review {
 }
 
 impl Review {
+    pub(super) fn expand(&mut self) {
+        self.collapsed = Some(false);
+    }
+
     pub(super) fn collapsed(&self, large: bool) -> bool {
         self.collapsed.unwrap_or(large)
     }
@@ -104,6 +111,12 @@ impl Changes {
         cx.notify();
     }
 
+    pub(super) fn can_open(&self, file: &FileDiff, cx: &Context<Self>) -> bool {
+        self.local()
+            && file.status() != FileDiffStatus::Deleted
+            && self.ctx.can_open(Pane::Files, cx)
+    }
+
     fn header(
         &self,
         index: usize,
@@ -151,7 +164,7 @@ impl Changes {
         } else {
             &file.display_path
         };
-        let attach = label.clone();
+        let target = file.path.clone();
         let mut actions = menu(
             ("change-actions", index),
             icon_button(
@@ -164,28 +177,7 @@ impl Changes {
             .hit_size(26.),
             theme,
         )
-        .item(
-            menu_item(tt("session.changes.file.attach")).on_click(cx.listener(
-                move |this, _, window, cx| {
-                    this.ctx.attach(&attach, window, cx);
-                },
-            )),
-        )
-        .items(
-            [
-                (tt("session.changes.file.copyRelativePath"), label.clone()),
-                (
-                    tt("session.changes.file.copyAbsolutePath"),
-                    file.path.clone(),
-                ),
-            ]
-            .into_iter()
-            .map(|(title, path)| {
-                menu_item(title).on_click(move |_, _, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string(path.clone()));
-                })
-            }),
-        );
+        .items(file_actions::items(&self.ctx, &file.path, label));
         let loaded = self.patch(file);
         let copy_path = file.path.clone();
         actions = actions.item(
@@ -257,6 +249,21 @@ impl Changes {
                 .selected(viewed)
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle(&check, true, cx))),
             )
+            .when(self.can_open(file, cx), |row| {
+                row.child(
+                    icon_button(
+                        ("change-open", index),
+                        "arrow-up-right",
+                        tt("common.action.open"),
+                        theme,
+                    )
+                    .size(13.)
+                    .hit_size(26.)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.ctx.open_target(Pane::Files, &target, window, cx)
+                    })),
+                )
+            })
             .child(actions)
     }
 
