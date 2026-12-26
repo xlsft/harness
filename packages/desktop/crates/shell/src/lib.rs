@@ -5,6 +5,7 @@ mod composer;
 mod composer_view;
 mod controls;
 mod decisions;
+mod dictation;
 mod files;
 mod folder;
 mod header;
@@ -35,6 +36,7 @@ use harness_workspace::{Command as Action, Registry};
 
 use composer::Drafts;
 use decisions::Decision;
+pub use dictation::Recording;
 pub use harness_actions::{Command, Update};
 pub use layout::Layout;
 
@@ -70,6 +72,7 @@ pub struct Shell {
     editor: Entity<TextInput>,
     slash: slash::Menu,
     drafts: Drafts,
+    dictation: dictation::Dictation,
     decision: Option<Decision>,
     pending_link: Option<harness_links::DeepLink>,
     linked: HashSet<String>,
@@ -151,6 +154,7 @@ impl Shell {
             let _ = view.update(cx, |this, cx| {
                 this.reset_preferences(cx);
                 this.sidebar.projects = Default::default();
+                this.dictation.cancel();
                 this.screen = Screen::Offline(tt("The connection closed").into());
                 cx.notify();
             });
@@ -178,6 +182,7 @@ impl Shell {
             editor,
             slash: Default::default(),
             drafts: Drafts::default(),
+            dictation: Default::default(),
             decision: None,
             pending_link: None,
             linked: HashSet::new(),
@@ -203,7 +208,7 @@ impl Shell {
     }
 
     fn busy(&self) -> bool {
-        self.navigating || self.resolving || self.drafts.sending()
+        self.navigating || self.resolving || self.drafts.sending() || self.dictation.active()
     }
 
     fn dispatch(&mut self, command: Command, cx: &mut Context<Self>) -> bool {
@@ -243,6 +248,7 @@ impl Shell {
     }
 
     fn select(&mut self, id: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        self.dictation.cancel();
         if self.editor.read(cx).value().is_empty() {
             if let Some(id) = &self.selected {
                 self.linked.remove(id);
@@ -377,6 +383,9 @@ impl Shell {
                     return;
                 }
                 self.observe_preferences(&data, cx);
+                if !data.writable() || data.turn_running() {
+                    self.dictation.cancel();
+                }
                 let availability = files::availability(&data);
                 if self.focus_composer && data.writable() {
                     self.focus_composer = false;

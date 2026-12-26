@@ -153,7 +153,11 @@ impl Shell {
             } else {
                 theme.line_strong
             })
-            .rounded(px(10.))
+            .rounded(px(10.));
+        if self.dictation.active() {
+            return self.dictation_view(field, theme, cx);
+        }
+        field = field
             .child(
                 icon_button("add", "plus", tt("Attach files"), theme)
                     .disabled(!self.can_attach())
@@ -161,15 +165,7 @@ impl Shell {
             )
             .child(div().flex_1().min_w_0().child(self.editor.clone()));
         if running.is_none() && !editor.value().contains('\n') {
-            field = field.child(
-                icon_button(
-                    "voice",
-                    "mic",
-                    tt("Dictation is not available in this build."),
-                    theme,
-                )
-                .disabled(true),
-            );
+            field = field.child(self.dictation_button(theme, cx));
         }
         if running.is_none() || !empty {
             field = field.child(
@@ -189,7 +185,7 @@ impl Shell {
                     })),
             );
         }
-        field
+        self.dictation_feedback(field, theme)
     }
 
     fn composer_footer(

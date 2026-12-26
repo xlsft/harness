@@ -2,6 +2,7 @@ mod language;
 mod layout;
 mod links;
 mod menu;
+mod microphone;
 mod pins;
 mod quit;
 use gpui::{App, Application, TitlebarOptions, WindowOptions, prelude::*, px};
@@ -62,7 +63,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let window = cx
             .open_window(options, move |window, cx| {
                 cx.new(|cx| {
-                    Shell::new(
+                    let shell = Shell::new(
                         commands,
                         updates,
                         harness_desktop::transcript(registry),
@@ -73,7 +74,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .with_preferences(
                         |tag| harness_platform::Preferences::language()?.write(tag),
                         cx,
-                    )
+                    );
+                    microphone::install(shell)
                 })
             })
             .expect("could not open Harness");
