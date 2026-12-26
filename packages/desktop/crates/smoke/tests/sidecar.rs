@@ -30,7 +30,7 @@ async fn resume_a_live_turn() -> Result<(), Box<dyn std::error::Error>> {
     assert!(auth.machine().await?.server_url.is_empty());
     timeout(
         SCENARIO_TIMEOUT,
-        auth.login(&common::gateway(), None, |_, code| {
+        auth.login(&common::gateway("HARNESS_SMOKE_GATEWAY"), None, |_, code| {
             assert_eq!(code, "TEST-CODE");
         }),
     )

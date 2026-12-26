@@ -1,5 +1,7 @@
 //! Drive the desktop worker through the same bounded channels as the native window.
 mod common;
+#[path = "runtime/permissions.rs"]
+mod permissions;
 #[path = "runtime/service.rs"]
 mod service;
 
@@ -58,12 +60,13 @@ async fn sign_in_send_reconnect_and_sign_out() {
     let window = Window { commands, updates };
     timeout(Duration::from_secs(45), async {
         let handle = tokio::spawn(worker.run(receiver, sender));
-        window.sign_in(common::gateway()).await;
+        window.sign_in(common::gateway("HARNESS_SMOKE_IDE")).await;
         let service = harness_actions::Service::new(window.commands.clone());
         let id = window.send_prompt(&project).await;
         window.check_features(&service, &id, &project).await;
         window.reconnect(&id, &project).await;
         window.check_features(&service, &id, &project).await;
+        window.check_permissions(&id, &project).await;
         window.configure(&id).await;
         window.organize(&id).await;
         window.submit(Command::Logout).await;
