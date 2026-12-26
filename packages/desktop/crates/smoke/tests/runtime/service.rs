@@ -2,13 +2,24 @@ use super::Window;
 use harness_actions::{Service, Update};
 use harness_wire::harness::agent::v1::{
     FileKind, GetContextUsageRequest, GetUserPreferencesRequest, ListFileRootsRequest,
-    ListFilesRequest, ListTasksRequest, ListTerminalsRequest, ReadFileRequest,
+    ListFilesRequest, ListTasksRequest, ListTerminalsRequest, ReadFileRequest, WatchInboxRequest,
+    watch_inbox_response,
 };
 use std::{fs, path::Path};
 
 impl Window {
     pub(super) async fn check_features(&self, service: &Service, id: &str, project: &Path) {
         let checks = async {
+            let mut inbox = service.watch_inbox(WatchInboxRequest {}).await.unwrap();
+            assert!(matches!(
+                inbox
+                    .next()
+                    .await
+                    .unwrap()
+                    .expect("missing inbox snapshot boundary")
+                    .event,
+                Some(watch_inbox_response::Event::CaughtUp(true))
+            ));
             let (tasks, terminals, preferences, context) = tokio::try_join!(
                 service.list_tasks(ListTasksRequest {
                     session_id: id.into()
