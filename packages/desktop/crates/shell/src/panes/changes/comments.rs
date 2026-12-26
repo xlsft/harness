@@ -1,9 +1,11 @@
 //! A comment goes directly to its session, independent of the main composer draft.
-use std::{collections::HashMap, path::Path};
+use std::{collections::HashMap, path::Path, sync::Arc};
 
 use gpui::{
-    Context, Div, Entity, Focusable, KeyDownEvent, Subscription, Window, div, prelude::*, px,
+    Context, Div, Entity, Focusable, KeyDownEvent, Subscription, WeakEntity, Window, div,
+    prelude::*, px,
 };
+use harness_actions::Service;
 use harness_input::{Changed, Placeholder, Submit, TextInput};
 use harness_locales::tt;
 use harness_ui::{
@@ -20,9 +22,46 @@ use crate::attachments::Attachments;
 #[derive(Default)]
 pub(super) struct Comments {
     draft: Option<Draft>,
-    pending: Vec<Delivery>,
+    outbox: Option<(WeakEntity<ReviewOutbox>, Subscription)>,
     threads: Threads,
     writable: bool,
+}
+
+// The session host owns delivery tasks. Dropping a pane only detaches its observer.
+pub(crate) struct ReviewOutbox {
+    log: String,
+    pending: Vec<Delivery>,
+}
+
+impl ReviewOutbox {
+    fn send(&mut self, id: &str, service: Service, cx: &mut Context<Self>) {
+        let Some(delivery) = self.pending.iter_mut().find(|d| d.request.uuid == id) else {
+            return;
+        };
+        if delivery.result.loading() || delivery.result.data().is_some() {
+            return;
+        }
+        let request = delivery.request.clone();
+        let uuid = request.uuid.clone();
+        delivery.result.load(
+            cx,
+            move |this| {
+                &mut this
+                    .pending
+                    .iter_mut()
+                    .find(|d| d.request.uuid == uuid)
+                    .expect("the resource cancels its task when removed")
+                    .result
+            },
+            async move { service.send_user_message(request).await },
+        );
+    }
+}
+
+impl Comments {
+    fn outbox(&self) -> Option<Entity<ReviewOutbox>> {
+        self.outbox.as_ref()?.0.upgrade()
+    }
 }
 
 struct Draft {
@@ -50,7 +89,39 @@ fn relative<'a>(path: &'a str, cwd: &str) -> &'a str {
 }
 
 impl Changes {
-    pub(super) fn sync_comments(&mut self) {
+    pub(super) fn attach_outbox(&mut self, cx: &mut Context<Self>) {
+        let Some(session) = self.ctx.session.as_ref() else {
+            return;
+        };
+        // The parent is leased while constructing a pane. A deferred mount must still
+        // refer to that exact session, even when the next host uses the same session ID.
+        let Ok(Some(outbox)) = self.ctx.shell.update(cx, |shell, cx| {
+            if !Arc::ptr_eq(shell.active.as_ref()?, session) {
+                return None;
+            }
+            let session = session.read().ok()?;
+            if session.id() != self.ctx.session_id {
+                return None;
+            }
+            let outbox = shell.panes.review_outbox.get_or_insert_with(|| {
+                cx.new(|_| ReviewOutbox {
+                    log: session.log_id().to_owned(),
+                    pending: Vec::new(),
+                })
+            });
+            Some(outbox.clone())
+        }) else {
+            return;
+        };
+        let watch = cx.observe(&outbox, |this, _, cx| {
+            this.reset_rows();
+            cx.notify();
+        });
+        self.comments.outbox = Some((outbox.downgrade(), watch));
+        cx.notify();
+    }
+
+    pub(super) fn sync_comments(&mut self, cx: &mut Context<Self>) {
         let comments = &mut self.comments;
         comments.writable = false;
         let Some(session) = self
@@ -62,14 +133,28 @@ impl Changes {
         else {
             return;
         };
+        let Some(outbox) = comments.outbox() else {
+            return;
+        };
         comments.writable = session.writable() && session.info().is_some_and(|info| !info.archived);
         comments.threads.sync(&session);
-        comments.pending.retain(|delivery| {
-            !comments.threads.accepted(&delivery.request.uuid)
-                && !session
-                    .queued()
-                    .iter()
-                    .any(|user| user.uuid == delivery.request.uuid)
+        if outbox.read(cx).pending.is_empty() && outbox.read(cx).log == session.log_id() {
+            return;
+        }
+        outbox.update(cx, |outbox, _| {
+            if outbox.log != session.log_id() {
+                outbox.pending.clear();
+                outbox.log = session.log_id().to_owned();
+                comments.draft = None;
+                return;
+            }
+            outbox.pending.retain(|delivery| {
+                !comments.threads.accepted(&delivery.request.uuid)
+                    && !session
+                        .queued()
+                        .iter()
+                        .any(|user| user.uuid == delivery.request.uuid)
+            });
         });
     }
 
@@ -117,7 +202,7 @@ impl Changes {
     }
 
     fn submit_comment(&mut self, cx: &mut Context<Self>) {
-        self.sync_comments();
+        self.sync_comments(cx);
         let Some(draft) = self
             .comments
             .draft
@@ -153,49 +238,32 @@ impl Changes {
             ..Default::default()
         };
         let id = request.uuid.clone();
-        self.comments.pending.push(Delivery {
-            request,
-            path: draft.path.clone(),
-            anchor: draft.anchor.clone(),
-            text,
-            result: Resource::default(),
+        let Some(outbox) = self.comments.outbox() else {
+            return;
+        };
+        outbox.update(cx, |outbox, _| {
+            outbox.pending.push(Delivery {
+                request,
+                path: draft.path.clone(),
+                anchor: draft.anchor.clone(),
+                text,
+                result: Resource::default(),
+            })
         });
         self.comments.draft = None;
         self.retry_comment(&id, cx);
     }
 
     fn retry_comment(&mut self, id: &str, cx: &mut Context<Self>) {
-        self.sync_comments();
+        self.sync_comments(cx);
         if !self.comments.writable {
             return;
         }
-        let Some(delivery) = self
-            .comments
-            .pending
-            .iter_mut()
-            .find(|d| d.request.uuid == id)
-        else {
+        let Some(outbox) = self.comments.outbox() else {
             return;
         };
-        if delivery.result.loading() || delivery.result.data().is_some() {
-            return;
-        }
         let service = self.ctx.service.clone();
-        let request = delivery.request.clone();
-        let uuid = request.uuid.clone();
-        delivery.result.load(
-            cx,
-            move |this| {
-                &mut this
-                    .comments
-                    .pending
-                    .iter_mut()
-                    .find(|d| d.request.uuid == uuid)
-                    .expect("the resource cancels its task when removed")
-                    .result
-            },
-            async move { service.send_user_message(request).await },
-        );
+        outbox.update(cx, |outbox, cx| outbox.send(id, service, cx));
         self.reset_rows();
     }
 
@@ -312,10 +380,10 @@ impl Changes {
             }
             slots = slots.with(anchor, thread);
         }
-        for (index, delivery) in self
-            .comments
-            .pending
+        let outbox = self.comments.outbox();
+        for (index, delivery) in outbox
             .iter()
+            .flat_map(|entity| &entity.read(cx).pending)
             .enumerate()
             .filter(|(_, d)| d.path == file.path)
         {
@@ -325,10 +393,13 @@ impl Changes {
                 .debug_selector(move || format!("review-pending-{index}"))
                 .child(delivery.text.clone());
             if delivery.result.error().is_some() {
-                pending = pending.child(pane::retry(
-                    tt("session.changes.review.unconfirmed"),
-                    cx.listener(move |this, _, _, cx| this.retry_comment(&id, cx)),
-                ));
+                pending = pending.child(
+                    pane::retry(
+                        tt("session.changes.review.unconfirmed"),
+                        cx.listener(move |this, _, _, cx| this.retry_comment(&id, cx)),
+                    )
+                    .debug_selector(move || format!("review-failed-{index}")),
+                );
             } else {
                 pending = pending.child(div().text_color(theme.muted).child(
                     if delivery.result.loading() {

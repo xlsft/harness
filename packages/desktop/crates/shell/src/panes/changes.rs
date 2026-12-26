@@ -22,6 +22,7 @@ use harness_wire::harness::agent::v1::{
 };
 
 use super::{PaneContext, resource::Resource};
+pub(crate) use comments::ReviewOutbox;
 use comparison::Filter;
 use file::Review;
 
@@ -47,6 +48,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             timer: None,
             delay: Rc::default(),
         };
+        cx.defer_in(window, |view, _, cx| view.attach_outbox(cx));
         if view.local() {
             view.refresh(cx);
         }
@@ -248,7 +250,7 @@ impl Render for Changes {
 
         let mut view = pane::frame();
         self.project_history(cx);
-        self.sync_comments();
+        self.sync_comments(cx);
         view = view.child(self.toolbar(cx));
         if let Some(error) = self
             .diff

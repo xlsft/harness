@@ -120,6 +120,7 @@ pub(super) struct Host {
     requests: show::Requests,
     saved: HashMap<String, Layout>,
     views: HashMap<Pane, AnyView>,
+    pub(super) review_outbox: Option<gpui::Entity<super::panes::ReviewOutbox>>,
     pub(crate) widths: HashMap<Pane, Pixels>,
     focus: FocusHandle,
 }
@@ -131,6 +132,7 @@ impl Host {
             requests: show::Requests::default(),
             saved: HashMap::new(),
             views: HashMap::new(),
+            review_outbox: None,
             widths: HashMap::new(),
             focus: cx.focus_handle(),
         }
@@ -140,6 +142,7 @@ impl Host {
     pub(super) fn switch(&mut self, from: Option<&str>, to: Option<&str>) {
         self.requests.switch();
         self.views.clear();
+        self.review_outbox = None;
         if let Some(from) = from {
             self.saved
                 .insert(from.to_owned(), std::mem::take(&mut self.layout));

@@ -16,9 +16,14 @@ fn open_large_diff(cx: &mut TestAppContext) -> (Replay, &mut VisualTestContext) 
     cx.simulate_resize(size(px(1440.), px(900.)));
     app.open(cx);
     app.finish(cx);
+    show_large_diff(&app, cx);
+    (app, cx)
+}
+
+fn show_large_diff(app: &Replay, cx: &mut VisualTestContext) {
     click(cx, "tool-Changes");
     for _ in 0..2 {
-        match next(&app) {
+        match next(app) {
             Query::ListDiffBases(call) => {
                 assert_eq!(call.request.session_id, "chat");
                 call.reply.try_send(Ok(bases())).unwrap();
@@ -33,14 +38,13 @@ fn open_large_diff(cx: &mut TestAppContext) -> (Replay, &mut VisualTestContext) 
         }
     }
     cx.run_until_parked();
-    let Query::GetGitStatus(status) = next(&app) else {
+    let Query::GetGitStatus(status) = next(app) else {
         panic!("missing git status")
     };
     status.reply.try_send(Ok(Default::default())).unwrap();
     cx.run_until_parked();
     assert!(app.commands.is_empty());
     click(cx, "change-row-0");
-    (app, cx)
 }
 
 #[gpui::test]
@@ -71,6 +75,15 @@ fn large_changes_load_lazily_and_changing_the_base_cancels_old_reads(cx: &mut Te
     assert!(app.commands.is_empty());
 }
 
+fn send_review(cx: &mut VisualTestContext) {
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-enter"
+    } else {
+        "ctrl-enter"
+    });
+    cx.run_until_parked();
+}
+
 #[gpui::test]
 fn line_comments_use_review_messages_and_reconcile_with_the_session(cx: &mut TestAppContext) {
     use harness_wire::harness::{
@@ -83,12 +96,7 @@ fn line_comments_use_review_messages_and_reconcile_with_the_session(cx: &mut Tes
     cx.simulate_keystrokes("enter");
     assert!(app.commands.is_empty());
     cx.simulate_input("Please explain.");
-    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
-        "cmd-enter"
-    } else {
-        "ctrl-enter"
-    });
-    cx.run_until_parked();
+    send_review(cx);
     let Query::SendUserMessage(send) = next(&app) else {
         panic!("missing comment")
     };
@@ -126,22 +134,53 @@ fn line_comments_use_review_messages_and_reconcile_with_the_session(cx: &mut Tes
     let Some(Block::Text(message)) = &reply.request.content[0].block else {
         panic!("missing reply text")
     };
-    assert!(message.text.ends_with(
-        "
-Thanks"
-    ));
+    assert!(message.text.ends_with("\nThanks"));
     assert!(app.commands.is_empty());
 }
 
 fn open_patch(cx: &mut TestAppContext) -> (Replay, &mut VisualTestContext) {
     let (app, cx) = open_large_diff(cx);
-    let Query::GetSessionFileDiff(file) = next(&app) else {
+    load_patch(&app, cx);
+    (app, cx)
+}
+
+fn load_patch(app: &Replay, cx: &mut VisualTestContext) {
+    let Query::GetSessionFileDiff(file) = next(app) else {
         panic!("missing patch")
     };
     file.reply.try_send(Ok(changes::patch())).unwrap();
     cx.run_until_parked();
+}
 
-    (app, cx)
+#[gpui::test]
+fn closing_changes_preserves_an_unconfirmed_review_until_the_session_ends(cx: &mut TestAppContext) {
+    let (app, cx) = open_patch(cx);
+    click(cx, "patch-comment-0");
+    cx.simulate_input("Review");
+    send_review(cx);
+    let Query::SendUserMessage(send) = next(&app) else {
+        panic!("missing review")
+    };
+    click(cx, "tool-Changes");
+    assert!(!send.reply.is_closed());
+    send.reply.try_send(Err("offline".into())).unwrap();
+    cx.run_until_parked();
+    show_large_diff(&app, cx);
+    load_patch(&app, cx);
+    assert!(cx.debug_bounds("review-failed-0").is_some());
+    assert!(app.commands.is_empty());
+
+    // A host reset cancels a different in-flight request even with the pane hidden.
+    click(cx, "patch-comment-0");
+    cx.simulate_input("Another question");
+    send_review(cx);
+    let Query::SendUserMessage(second) = next(&app) else {
+        panic!("missing review")
+    };
+    click(cx, "tool-Changes");
+    assert!(!second.reply.is_closed());
+    app.reconnect(cx);
+    assert!(second.reply.is_closed());
 }
 
 #[gpui::test]
