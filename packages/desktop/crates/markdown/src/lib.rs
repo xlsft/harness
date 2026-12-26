@@ -5,6 +5,9 @@ use harness_ui::{Theme, column};
 
 mod block;
 mod document;
+mod speech;
+
+pub use speech::speakable;
 
 /// Parse a Markdown fragment and render it without loading remote resources or executing HTML.
 pub fn render(source: &str, theme: &Theme) -> StyledText {

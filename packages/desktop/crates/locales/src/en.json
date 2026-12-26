@@ -848,6 +848,7 @@
   "speech.providers.none": "No speech provider",
   "speech.providers.serverError": "The server's providers are unavailable: {0}",
   "speech.providers.useLocally": "Use on this device",
+  "speech.readAloud.codeBlock": "(code block)",
   "speech.readAloud.description": "Choose a voice service or use voices installed on this device.",
   "speech.readAloud.speed": "Speed",
   "speech.readAloud.title": "Text to speech",

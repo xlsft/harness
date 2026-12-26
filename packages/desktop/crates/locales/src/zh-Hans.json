@@ -848,6 +848,7 @@
   "speech.providers.none": "不使用语音提供商",
   "speech.providers.serverError": "服务器提供商不可用：{0}",
   "speech.providers.useLocally": "在此设备上使用",
+  "speech.readAloud.codeBlock": "（代码块）",
   "speech.readAloud.description": "选择语音服务或使用此设备已安装的语音。",
   "speech.readAloud.speed": "语速",
   "speech.readAloud.title": "文字转语音",

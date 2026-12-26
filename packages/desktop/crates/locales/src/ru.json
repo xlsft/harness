@@ -848,6 +848,7 @@
   "speech.providers.none": "Без провайдера речи",
   "speech.providers.serverError": "Провайдеры сервера недоступны. {0}",
   "speech.providers.useLocally": "Использовать на этом устройстве",
+  "speech.readAloud.codeBlock": "(блок кода)",
   "speech.readAloud.description": "Выберите сервис озвучивания или используйте установленные на устройстве голоса.",
   "speech.readAloud.speed": "Скорость",
   "speech.readAloud.title": "Текст в речь",
