@@ -13,7 +13,7 @@ use harness_ui::{Theme, icon_button, menu_item, pane, spinner};
 use harness_wire::harness::agent::v1::{
     InspectMcpServerResponse, ListExtensionConnectorsRequest, ListExtensionConnectorsResponse,
     ListMcpCommandsRequest, ListMcpCommandsResponse, ListMcpResourcesRequest,
-    ListMcpResourcesResponse, SessionInfo,
+    ListMcpResourcesResponse,
 };
 
 use super::{PaneContext, resource::Resource};
@@ -76,14 +76,6 @@ pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
     .into()
 }
 
-fn project_folder(info: &SessionInfo) -> &str {
-    if info.remote || info.no_folder {
-        ""
-    } else {
-        &info.cwd
-    }
-}
-
 impl Tab {
     fn from_section(section: Option<&str>) -> Self {
         match section {
@@ -128,16 +120,7 @@ impl Extensions {
         self.skill.clear();
         self.selected = None;
         self.removal = None;
-        self.folder = self
-            .ctx
-            .session
-            .as_ref()
-            .and_then(|session| {
-                let session = session.read().ok()?;
-                let info = session.info()?;
-                (info.id == self.ctx.session_id).then(|| project_folder(info).to_owned())
-            })
-            .unwrap_or_default();
+        self.folder = self.ctx.project_folder();
         let tab = self.tab;
         if matches!(tab, Tab::Commands | Tab::Resources) && self.ctx.session_id.is_empty() {
             self.listing.clear();
