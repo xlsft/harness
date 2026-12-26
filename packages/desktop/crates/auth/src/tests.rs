@@ -1,0 +1,126 @@
+use super::*;
+
+#[test]
+fn theme_is_only_sent_to_the_selected_device_page() {
+    let base = web_url("https://server.test").unwrap();
+    for uri in [
+        "https://idp.test/device",
+        "https://server.test/oauth",
+        "https://server.test/device#existing",
+        "https://server.test:8443/device",
+    ] {
+        assert_eq!(
+            verification_url(uri, &base, Some("scheme=dark"))
+                .unwrap()
+                .as_str(),
+            uri
+        );
+    }
+    for uri in [
+        "file:///tmp/secret",
+        "harness://focus",
+        "https://user@server.test/device",
+    ] {
+        assert!(matches!(
+            verification_url(uri, &base, None),
+            Err(Error::InvalidUrl)
+        ));
+    }
+}
+
+#[cfg(unix)]
+mod cli {
+    use super::*;
+    use std::{fs, os::unix::fs::PermissionsExt, time::Duration};
+    use tempfile::TempDir;
+    use tokio::{
+        sync::oneshot,
+        time::{sleep, timeout},
+    };
+
+    fn profile() -> (TempDir, Auth) {
+        let home = tempfile::tempdir().unwrap();
+        let script = home.path().join("client");
+        fs::write(&script, include_bytes!("../test/fixtures/client.sh")).unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).unwrap();
+        let auth = Auth::new(script, "1.1.0").with_home(home.path());
+        (home, auth)
+    }
+
+    #[tokio::test]
+    async fn managed_policy_overrides_the_form_and_login_updates_the_profile() {
+        let (home, auth) = profile();
+        assert!(!auth.whoami().await.unwrap().signed_in);
+        assert!(auth.machine().await.unwrap().server_url.is_empty());
+        fs::write(home.path().join("managed"), "").unwrap();
+        assert!(auth.machine().await.unwrap().disable_updates);
+        let mut opened = false;
+        auth.login("https://other.test", Some("scheme=dark"), |uri, code| {
+            assert_eq!(
+                uri,
+                "https://managed.test/device?code=ABC#harness-theme=scheme=dark"
+            );
+            assert_eq!(code, "ABC");
+            opened = true;
+        })
+        .await
+        .unwrap();
+        assert!(opened);
+        let status = auth.whoami().await.unwrap();
+        assert!(status.signed_in);
+        assert_eq!(status.email.as_deref(), Some("user@example.org"));
+        auth.logout().await.unwrap();
+        assert!(!auth.whoami().await.unwrap().signed_in);
+        assert!(matches!(auth.logout().await, Err(Error::Failed)));
+    }
+
+    #[tokio::test]
+    async fn cancelled_login_releases_the_slot_and_terminates_the_process() {
+        let (home, auth) = profile();
+        let (sent, code) = oneshot::channel();
+        {
+            let mut login = std::pin::pin!(auth.login("https://wait.test/", None, |_, _| {
+                sent.send(()).unwrap()
+            }));
+            tokio::select! {
+                result = &mut login => panic!("login returned early: {result:?}"),
+                received = code => received.unwrap(),
+            }
+            assert!(matches!(auth.logout().await, Err(Error::Busy)));
+        }
+        let pid = fs::read_to_string(home.path().join("pid")).unwrap();
+        timeout(Duration::from_secs(3), async {
+            while Command::new("kill")
+                .args(["-0", pid.trim()])
+                .stderr(Stdio::null())
+                .status()
+                .await
+                .unwrap()
+                .success()
+            {
+                sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(!auth.whoami().await.unwrap().signed_in);
+    }
+
+    #[tokio::test]
+    async fn preserves_upgrade_information_and_detects_a_missing_terminal_event() {
+        let (_home, auth) = profile();
+        let Err(Error::Incompatible(upgrade)) = auth
+            .login("https://upgrade.test", None, |_, _| unreachable!())
+            .await
+        else {
+            panic!("expected an upgrade");
+        };
+        assert_eq!(upgrade.minimum, "1.2.0");
+        assert!(!upgrade.saved);
+        assert!(matches!(
+            auth.login("https://crash.test", None, |_, _| unreachable!())
+                .await,
+            Err(Error::Protocol)
+        ));
+    }
+}
