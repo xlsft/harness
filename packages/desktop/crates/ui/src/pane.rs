@@ -81,6 +81,58 @@ pub fn section(title: impl Into<SharedString>, theme: Theme) -> Div {
         .child(div().min_w_0().truncate().child(title))
 }
 
+/// Display a short title with an optional second line of supporting text.
+pub fn caption(
+    title: impl Into<SharedString>,
+    detail: impl Into<SharedString>,
+    theme: Theme,
+) -> Div {
+    let text = title.into();
+    let description = detail.into();
+    column()
+        .min_w_0()
+        .flex_1()
+        .child(div().truncate().text_color(theme.strong).child(text))
+        .when(!description.is_empty(), |view| {
+            view.child(
+                div()
+                    .truncate()
+                    .text_size(px(11.5))
+                    .text_color(theme.muted)
+                    .child(description),
+            )
+        })
+}
+
+/// Align a control to the right of its visible setting label.
+pub fn setting(label: impl Into<SharedString>, control: impl IntoElement, theme: Theme) -> Div {
+    row()
+        .flex_none()
+        .min_w_0()
+        .gap(px(12.))
+        .py(px(8.))
+        .child(caption(label, "", theme))
+        .child(control)
+}
+
+/// Use a consistent chevron trigger for choosing one value from a menu.
+pub fn select_menu(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    theme: Theme,
+) -> crate::Menu {
+    let label = label.into();
+    crate::menu(
+        id,
+        row()
+            .min_w_0()
+            .gap(px(8.))
+            .child(div().min_w_0().truncate().child(label))
+            .child(icon("down", 12., theme.muted)),
+        theme,
+    )
+}
+
 /// Pair a localized visible label with a control owned by the form.
 pub fn field(label: impl Into<SharedString>, control: impl IntoElement, theme: Theme) -> Div {
     let label = label.into();

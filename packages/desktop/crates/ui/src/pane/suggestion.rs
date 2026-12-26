@@ -1,5 +1,5 @@
-use crate::{Button, Theme, column, copy_button, icon_button, row, tooltip};
-use gpui::{App, ClickEvent, Div, ElementId, SharedString, Stateful, Window, div, prelude::*, px};
+use crate::{Button, Theme, copy_button, icon_button, row, tooltip};
+use gpui::{App, ClickEvent, Div, ElementId, SharedString, Stateful, Window, prelude::*, px};
 use harness_locales::tt;
 
 /// A copyable suggestion with an optional insertion action supplied by its owner.
@@ -20,24 +20,7 @@ pub fn suggestion(
     let text = text.into();
     let description = description.into();
     let empty = text.is_empty();
-    let caption = column()
-        .min_w_0()
-        .flex_1()
-        .child(
-            div()
-                .truncate()
-                .text_color(theme.strong)
-                .child(text.clone()),
-        )
-        .when(!description.is_empty(), |view| {
-            view.child(
-                div()
-                    .truncate()
-                    .text_size(px(11.5))
-                    .text_color(theme.muted)
-                    .child(description.clone()),
-            )
-        });
+    let caption = super::caption(text.clone(), description.clone(), theme);
     let details = if description.is_empty() {
         text.clone()
     } else {
