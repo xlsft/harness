@@ -220,6 +220,11 @@ impl Transcript {
         if reset {
             self.list.reset(self.timeline.rows.len());
         } else {
+            self.cache.invalidate_tools(
+                &dirty,
+                self.timeline.rows.len(),
+                self.capabilities != capabilities,
+            );
             self.resize(dirty);
         }
         if self.clock.is_none() && !self.timeline.rows.is_empty() {
@@ -272,7 +277,10 @@ impl Transcript {
         if let Some(event) = self.timeline.parallel.get(id) {
             return Some(Group::Parallel(*event));
         }
-        self.registry.group(session.tool(id)?).map(Group::Feature)
+        self.cache
+            .groups
+            .get(index, || self.registry.group(session.tool(id)?))
+            .map(Group::Feature)
     }
 
     fn render_row(&self, index: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

@@ -74,10 +74,13 @@ impl Transcript {
     ) -> Div {
         let theme = Theme::current();
 
-        let card = self.registry.present(call, self.capabilities);
+        let (card, mut diff) = self.cache.tools.get(index, || {
+            let card = self.registry.present(call, self.capabilities);
+            let diff = patch(call, card.icon, card.body.as_deref());
+            (std::rc::Rc::new(card), diff)
+        });
         let mut images = crate::preview::images(call).peekable();
         let has_images = images.peek().is_some();
-        let mut diff = patch(call, card.icon, card.body.as_deref());
         if (self.verbose || !self.timeline.parallel.contains_key(id))
             && card.warning.is_none()
             && card.actions.is_empty()
@@ -86,7 +89,7 @@ impl Transcript {
         {
             return div()
                 .min_w_0()
-                .child(patch.inline(("diff", index), card.title));
+                .child(patch.inline(("diff", index), card.title.clone()));
         }
         let (label, color) = status(call);
         let Some(session) = self.session.as_ref() else {
@@ -143,7 +146,9 @@ impl Transcript {
                             .text_color(theme.strong)
                             .child(card.title.clone()),
                     )
-                    .when_some(card.warning, |title, text| title.child(warning(text))),
+                    .when_some(card.warning.clone(), |title, text| {
+                        title.child(warning(text))
+                    }),
             )
             .child(match &diff {
                 Some(patch) => patch.stats(),
@@ -165,19 +170,16 @@ impl Transcript {
             .text_color(theme.muted)
             .when(expandable, |view| view.hover(|view| view.bg(theme.hover)))
             .child(title);
-        if open
-            && diff.is_none()
-            && let Some(output) = &card.body
-        {
-            let text = output.clone();
+        if open && diff.is_none() && card.body.is_some() {
+            let output = card.clone();
             header = header.child(copy_button(
                 ("copy-output", index),
                 "clipboard",
                 tt("common.action.copyText"),
-                move || text.clone(),
+                move || output.body.clone().unwrap_or_default(),
             ));
         }
-        for command in card.actions {
+        for &command in &card.actions {
             let (glyph, label) = match command {
                 Command::BackgroundToolCall => {
                     ("background", tt("transcript.tool.moveToBackground"))
@@ -204,11 +206,11 @@ impl Transcript {
             view = view.child(
                 div()
                     .p(px(8.))
-                    .child(patch.inline(("diff", index), card.title)),
+                    .child(patch.inline(("diff", index), card.title.clone())),
             );
-        } else if open && let Some(body) = card.body {
+        } else if open && let Some(body) = &card.body {
             view = view.child(
-                crate::task::output_body(("tool-output", index), &body, cx)
+                crate::task::output_body(("tool-output", index), body, cx)
                     .border_t_1()
                     .border_color(theme.line),
             );

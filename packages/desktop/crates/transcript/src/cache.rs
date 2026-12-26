@@ -1,7 +1,13 @@
 //! Keep reusable data only for the rows GPUI measured in the current or previous frame.
-use std::{cell::RefCell, collections::BTreeMap, sync::Arc};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet},
+    rc::Rc,
+    sync::Arc,
+};
 
-use harness_ui::Theme;
+use harness_ui::{Diff, Theme};
+use harness_workspace::Card;
 
 use crate::ReadAloud;
 
@@ -33,9 +39,23 @@ pub(super) struct Cache {
     appearance: Option<(Theme, &'static str)>,
     pub sources: Visible<usize, Arc<str>>,
     pub playback: Visible<usize, Playback>,
+    pub tools: Visible<usize, (Rc<Card>, Option<Diff>)>,
+    pub groups: Visible<usize, Option<String>>,
 }
 
 impl Cache {
+    // Tool rows can move on rewind or when an inline presentation is replaced.
+    pub fn invalidate_tools(
+        &mut self,
+        dirty: &BTreeSet<usize>,
+        rows: usize,
+        capabilities_changed: bool,
+    ) {
+        let keep = |index: &usize| !capabilities_changed && *index < rows && !dirty.contains(index);
+        self.tools.0.get_mut().retain(|index, _| keep(index));
+        self.groups.0.get_mut().retain(|index, _| keep(index));
+    }
+
     pub fn begin(&mut self) {
         let appearance = (Theme::current(), harness_locales::locale());
         if self.appearance != Some(appearance) {
@@ -47,6 +67,8 @@ impl Cache {
         }
         self.sources.advance();
         self.playback.advance();
+        self.tools.advance();
+        self.groups.advance();
     }
 }
 
@@ -62,6 +84,21 @@ mod tests {
         entries.advance();
         entries.advance();
         assert_eq!(entries.get(7, || "revisited"), "revisited");
+    }
+
+    #[test]
+    fn tool_updates_invalidate_changed_rows_and_removed_tail_only() {
+        let mut cache = Cache::default();
+        for i in 0..3 {
+            assert!(cache.groups.get(i, || None).is_none());
+        }
+        cache.invalidate_tools(&[0].into(), 2, false);
+        assert_eq!(
+            cache.groups.0.borrow().keys().copied().collect::<Vec<_>>(),
+            [1]
+        );
+        cache.invalidate_tools(&BTreeSet::new(), 2, true);
+        assert!(cache.groups.0.borrow().is_empty());
     }
 
     #[test]
