@@ -75,7 +75,8 @@ pub struct Transcript {
     capabilities: Capabilities,
     timeline: Timeline,
     list: ListState,
-    expanded: HashSet<String>,
+    verbose: bool,
+    toggled: HashSet<String>,
     collapsed: HashSet<(usize, usize)>,
     clock: Option<Task<()>>,
     busy: bool,
@@ -111,7 +112,8 @@ impl Transcript {
             capabilities: Capabilities::default(),
             timeline: Timeline::default(),
             list: ListState::new(0, ListAlignment::Bottom, px(240.)),
-            expanded: HashSet::new(),
+            verbose: false,
+            toggled: HashSet::new(),
             collapsed: HashSet::new(),
             clock: None,
             busy: false,
@@ -147,10 +149,23 @@ impl Transcript {
     pub fn clear(&mut self, cx: &mut Context<Self>) {
         *self = Self {
             presenters: self.presenters,
+            verbose: self.verbose,
             side_chat: self.side_chat,
             read_hint: self.read_hint,
             ..Self::new(self.registry.clone())
         };
+        cx.notify();
+    }
+
+    /// Switch all tool disclosures while keeping the visible row anchored.
+    pub fn toggle_verbose(&mut self, cx: &mut Context<Self>) {
+        self.verbose = !self.verbose;
+        self.toggled.clear();
+        let anchor = self.list.logical_scroll_top();
+        self.list.reset(self.timeline.rows.len());
+        if anchor.item_ix < self.timeline.rows.len() {
+            self.list.scroll_to(anchor);
+        }
         cx.notify();
     }
 
@@ -181,7 +196,7 @@ impl Transcript {
             || self.timeline.seen > current.events().len();
         if reset {
             self.timeline = Timeline::default();
-            self.expanded.clear();
+            self.toggled.clear();
             self.collapsed.clear();
             self.speech = None;
             self.clock = None;
@@ -237,6 +252,9 @@ impl Transcript {
     }
 
     fn group(&self, session: &Session, index: usize) -> Option<Group> {
+        if self.verbose {
+            return None;
+        }
         let Row::Tool(id) = self.timeline.rows.get(index)? else {
             return None;
         };

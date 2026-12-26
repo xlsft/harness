@@ -75,7 +75,7 @@ impl Transcript {
         let mut images = crate::preview::images(call).peekable();
         let has_images = images.peek().is_some();
         let mut diff = patch(call, card.icon, card.body.as_deref());
-        if !self.timeline.parallel.contains_key(id)
+        if (self.verbose || !self.timeline.parallel.contains_key(id))
             && card.warning.is_none()
             && card.actions.is_empty()
             && !has_images
@@ -95,7 +95,7 @@ impl Transcript {
             index,
             id: id.to_owned(),
         };
-        let open = self.expanded.contains(id);
+        let open = self.verbose != self.toggled.contains(id);
         let running = call.started.is_some() && call.finished.is_none();
         let expandable = card.body.is_some() || has_images;
         let title = row()
@@ -117,8 +117,8 @@ impl Transcript {
                         if !target.active(this) {
                             return;
                         }
-                        if !this.expanded.remove(&target.id) {
-                            this.expanded.insert(target.id.clone());
+                        if !this.toggled.remove(&target.id) {
+                            this.toggled.insert(target.id.clone());
                         }
                         this.list.splice(index..index + 1, 1);
                         cx.notify();
