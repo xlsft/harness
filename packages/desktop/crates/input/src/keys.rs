@@ -116,7 +116,7 @@ impl TextInput {
             }
             Edit::Copy | Edit::Cut => {
                 let range = self.buffer.selection();
-                if range.is_empty() {
+                if self.masked || range.is_empty() {
                     return;
                 }
                 cx.write_to_clipboard(ClipboardItem::new_string(self.value()[range].to_owned()));
@@ -188,7 +188,7 @@ impl TextInput {
                 let Some(layout) = self.layout.as_ref() else {
                     return head;
                 };
-                let Some(caret) = layout.position_for_index(head) else {
+                let Some(caret) = layout.position_for_index(self.display_index(head)) else {
                     return head;
                 };
                 let delta = if direction == Up { -0.5 } else { 1.5 };

@@ -17,6 +17,8 @@ use harness_ui::{MONO, Theme};
 
 pub use keys::{Direction, Edit, Key, init};
 
+const MASK: &str = "•";
+
 /// Emitted on Enter outside of IME composition. The owner decides when to clear the value.
 pub struct Submit;
 
@@ -35,6 +37,7 @@ pub struct TextInput {
     buffer: Buffer,
     placeholder: SharedString,
     multiline: bool,
+    masked: bool,
     embedded: bool,
     layout: Option<TextLayout>,
     scroll: ScrollHandle,
@@ -64,6 +67,7 @@ impl TextInput {
             buffer: Buffer::default(),
             placeholder: placeholder.into(),
             multiline: true,
+            masked: false,
             embedded: false,
             layout: None,
             scroll: ScrollHandle::new(),
@@ -98,6 +102,18 @@ impl TextInput {
         Self {
             multiline: false,
             ..Self::new(placeholder, window, cx)
+        }
+    }
+
+    /// Create a single-line field that masks secrets and prevents copying them.
+    pub fn password(
+        placeholder: impl Into<SharedString>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self {
+            masked: true,
+            ..Self::single_line(placeholder, window, cx)
         }
     }
 
@@ -164,7 +180,30 @@ impl TextInput {
         let index = layout
             .index_for_position(position)
             .unwrap_or_else(|nearest| nearest);
+        if self.masked {
+            return self
+                .value()
+                .char_indices()
+                .nth(index / MASK.len())
+                .map_or(self.value().len(), |(i, _)| i);
+        }
         self.value().floor_char_boundary(index)
+    }
+
+    fn display_index(&self, byte: usize) -> usize {
+        if self.masked {
+            self.value()[..byte].chars().count() * MASK.len()
+        } else {
+            byte
+        }
+    }
+
+    fn display_text(&self) -> String {
+        if self.masked {
+            MASK.repeat(self.value().chars().count())
+        } else {
+            self.buffer.text.clone()
+        }
     }
 
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -188,7 +227,7 @@ impl TextInput {
         if self.value().is_empty() {
             return StyledText::new(self.placeholder.clone());
         }
-        let highlight = if let Some(range) = self.buffer.marked.clone() {
+        let (range, style) = if let Some(range) = self.buffer.marked.clone() {
             (
                 range,
                 HighlightStyle {
@@ -209,8 +248,9 @@ impl TextInput {
                 },
             )
         };
-        StyledText::new(self.buffer.text.clone())
-            .with_highlights((!highlight.0.is_empty()).then_some(highlight))
+        let range = self.display_index(range.start)..self.display_index(range.end);
+        StyledText::new(self.display_text())
+            .with_highlights((!range.is_empty()).then_some((range, style)))
     }
 
     fn scroll_to(&self, caret: Bounds<Pixels>, window: &Window) {
@@ -285,7 +325,9 @@ impl Render for TextInput {
                                     ElementInputHandler::new(bounds, entity.clone()),
                                     cx,
                                 );
-                                if let Some(origin) = layout.position_for_index(input.buffer.head) {
+                                if let Some(origin) =
+                                    layout.position_for_index(input.display_index(input.cursor()))
+                                {
                                     let caret = Bounds::new(origin, size(px(1.), height));
                                     if reveal {
                                         input.scroll_to(caret, window);
@@ -300,5 +342,31 @@ impl Render for TextInput {
                         .inset_0(),
                     ),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{ClipboardItem, EntityInputHandler, TestAppContext, VisualContext};
+
+    #[gpui::test]
+    fn password_layout_and_clipboard_do_not_expose_the_secret(cx: &mut TestAppContext) {
+        cx.update(init);
+        let (input, cx) = cx.add_window_view(|window, cx| TextInput::password("Key", window, cx));
+        cx.focus(&input);
+        cx.write_to_clipboard(ClipboardItem::new_string("a🌍字".into()));
+        cx.dispatch_action(Edit::Paste);
+        cx.write_to_clipboard(ClipboardItem::new_string("keep".into()));
+        cx.dispatch_action(Edit::SelectAll);
+        cx.dispatch_action(Edit::Copy);
+        cx.dispatch_action(Edit::Cut);
+        assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "keep");
+        input.update_in(cx, |field, window, cx| {
+            assert_eq!(field.value(), "a🌍字");
+            assert_eq!(field.display_text(), "•••");
+            assert_eq!(field.display_index(5), "••".len());
+            assert!(field.text_for_range(0..4, &mut None, window, cx).is_none());
+        });
     }
 }

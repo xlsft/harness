@@ -10,6 +10,9 @@ impl EntityInputHandler for TextInput {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<String> {
+        if self.masked {
+            return None;
+        }
         let range = bytes(self.value(), range);
         *adjusted = Some(self.buffer.utf16(range.clone()));
         Some(self.value()[range].to_owned())
@@ -74,8 +77,8 @@ impl EntityInputHandler for TextInput {
     ) -> Option<Bounds<Pixels>> {
         let layout = self.layout.as_ref()?;
         let span = bytes(self.value(), range);
-        let start = layout.position_for_index(span.start)?;
-        let end = layout.position_for_index(span.end)?;
+        let start = layout.position_for_index(self.display_index(span.start))?;
+        let end = layout.position_for_index(self.display_index(span.end))?;
         let right = if start.y == end.y {
             end.x
         } else {
