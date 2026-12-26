@@ -173,3 +173,41 @@ fn token_replacement_respects_composition_selection_and_undo(cx: &mut TestAppCon
     cx.dispatch_action(Edit::Undo);
     assert_eq!(value(&input, cx), "🌍 /he later");
 }
+
+#[gpui::test]
+fn search_delegates_navigation_to_menu_but_keeps_text_editing(cx: &mut TestAppContext) {
+    use gpui::{AppContext, Context, KeyDownEvent, Render, Window, div, prelude::*};
+
+    struct Search {
+        field: Entity<TextInput>,
+        keys: Vec<String>,
+    }
+
+    impl Render for Search {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .capture_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                    if matches!(event.keystroke.key.as_str(), "down" | "up" | "enter") {
+                        this.keys.push(event.keystroke.key.clone());
+                        cx.stop_propagation();
+                    }
+                }))
+                .child(self.field.clone())
+        }
+    }
+
+    cx.update(harness_input::init);
+    let (search, cx) = cx.add_window_view(|window, cx| Search {
+        field: cx.new(|cx| TextInput::single_line("", window, cx).menu_search()),
+        keys: vec![],
+    });
+    let field = cx.update(|_, cx| search.read(cx).field.clone());
+    cx.focus(&field);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("a b left down up enter");
+    cx.update(|_, cx| {
+        assert_eq!(search.read(cx).keys, ["down", "up", "enter"]);
+        assert_eq!(field.read(cx).value(), "ab");
+        assert_eq!(field.read(cx).cursor(), 1);
+    });
+}

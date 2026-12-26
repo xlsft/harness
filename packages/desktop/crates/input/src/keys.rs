@@ -150,6 +150,9 @@ impl TextInput {
             return;
         }
         match *action {
+            Key::Submit | Key::Move(Direction::Up | Direction::Down, false) if self.menu_search => {
+                return cx.propagate();
+            }
             Key::Move(direction, extend) => {
                 self.buffer
                     .select(self.destination(direction, extend), extend);

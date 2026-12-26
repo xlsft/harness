@@ -40,6 +40,7 @@ pub struct TextInput {
     buffer: Buffer,
     placeholder: SharedString,
     multiline: bool,
+    menu_search: bool,
     masked: bool,
     embedded: bool,
     layout: Option<TextLayout>,
@@ -70,6 +71,7 @@ impl TextInput {
             buffer: Buffer::default(),
             placeholder: placeholder.into(),
             multiline: true,
+            menu_search: false,
             masked: false,
             embedded: false,
             layout: None,
@@ -106,6 +108,12 @@ impl TextInput {
             multiline: false,
             ..Self::new(placeholder, window, cx)
         }
+    }
+
+    /// Let an enclosing menu handle submission and vertical navigation while filtering.
+    pub fn menu_search(mut self) -> Self {
+        self.menu_search = true;
+        self
     }
 
     /// Create a single-line field that masks secrets and prevents copying them.
