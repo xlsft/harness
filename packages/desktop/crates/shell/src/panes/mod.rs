@@ -12,6 +12,7 @@ mod hooks;
 mod inbox;
 mod issues;
 mod providers;
+mod remote;
 pub(crate) mod resource;
 mod scheduled;
 mod settings;
@@ -117,6 +118,10 @@ impl PaneContext {
         });
     }
 
+    fn active_host(&self, cx: &App) -> Option<String> {
+        self.shell.upgrade()?.read(cx).active_host.clone()
+    }
+
     fn registry(&self, cx: &App) -> Option<Arc<harness_workspace::Registry>> {
         Some(self.shell.upgrade()?.read(cx).registry.clone())
     }
@@ -175,6 +180,7 @@ panes! {
     SideChats("sidechat","chat",tt("sideChat.title"),true,side_chats::open),
     Terminal("terminal","terminal",tt("workspace.pane.terminal"),true,terminal::open),
     Browser("browser","globe",tt("pane.browser.title"),true,browser::open),
+    Remote("remote","terminal",tt("remote.title"),false,remote::open),
     Settings("settings","settings",tt("pane.settings.title"),false,settings::open),
     Speech("speech","speaker",tt("settings.speech.title"),false,speech::open),
     Inbox("inbox","list",tt("workspace.pane.inbox"),false,inbox::open),
@@ -198,6 +204,7 @@ impl Pane {
             "providers" | "models" => Self::Providers,
             "speech" | "stt" | "tts" => Self::Speech,
             "trackers" | "issues" => Self::Issues,
+            "ssh" | "cloud" | "remote" => Self::Remote,
             "hooks" => Self::Hooks,
             "diagnostics" | "about" => Self::Diagnostics,
             _ => Self::Settings,
