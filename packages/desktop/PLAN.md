@@ -2,22 +2,31 @@
 
 Build one usable session end to end before porting the rest of the interface. Keep the Go agent and its protocol. A new tool presentation should require only its own module, tests and one entry in the desktop build. Removing it must leave a readable transcript and working permission controls.
 
-This is a proposed implementation sequence for [v1.1.0](https://github.com/xlsft/harness/pull/14). It does not switch the shipping client. Start [the future Nuxt 5 client](#handoff-to-web) after the desktop contracts have been exercised.
+The migration is underway in [v1.1.0](https://github.com/xlsft/harness/pull/14). It does not switch the shipping client. Start [the future Nuxt 5 client](#handoff-to-web) after the desktop contracts have been exercised.
 
 ## Implementation status
 
-The [development client](README.md#gpui-development-client) runs GPUI with a Go sidecar. It supports sign-in, session navigation, replay, message submission, model and effort selection, attachments, dictation and permission prompts. The [application](app/src/lib.rs) installs optional tool presentations. The [pane registry](crates/shell/src/panes/mod.rs) declares titles, routes, icons, session requirements and constructors.
+The [development client](README.md#gpui-development-client) runs GPUI with a Go sidecar. It supports sign-in, session navigation, replay, message submission, model and effort selection, attachments, dictation and permission prompts. The [application](app/src/lib.rs) installs optional tool presentations. The [pane registry](crates/shell/src/panes/mod.rs) declares titles, routes, icons, presentation, session scope and constructors. The [settings dialog](crates/shell/src/panes/settings_dialog.rs) mounts over the current destination and leaves its history intact.
 
 | Area | Available in the development build | Remaining acceptance work |
 | --- | --- | --- |
-| Sessions and workspace | Project grouping, pinned models, tabs, resizable columns, tasks, agents, context, checkpoints and side chats | Nested splits, precise text selection for quoting, reconnect and remote host scenarios |
-| Content and tools | Files, changes, artifacts, browser, terminal, tools and extension inventory | Embedded document previews, simulator, interactive plugin isolation and extension installation |
-| Settings and automation | Inbox, schedules, hooks, providers, speech, device settings and diagnostics | Read-aloud, sandbox editing, account policies and project creation with boards |
+| Sessions and workspace | Virtualized history, nested splits, draggable panel headers, text selection, goal controls, SSH host selection and session export | Compare reconnects, restored layouts, very long histories and streaming under load |
+| Content and tools | Files and Markdown previews, changes and inline reviews, browser, terminal, simulator, task and agent panels | Compare keyboard focus, external integrations and permission failure paths |
+| Pages | Artifacts, extensions, knowledge, inbox, issues, schedules and attempt comparisons | Verify back and forward navigation, embedded previews and authorization changes |
+| Settings | Account, usage, sandbox, memory, speech, device preferences, providers and diagnostics in one modal | Compare every nested form, keyboard interaction, palette and account policy |
 | Localization | Shared [message IDs](crates/locales/src/en.json) for English, Russian and Simplified Chinese, localized settings search and native menus | Verify text fitting, accessibility and switching languages in every mounted view |
 
 The release still uses Tauri. Keep the cutover gated on the scenarios below. A working pane or tool card covers only part of its workflow.
 
 The first visual baseline is the running Tauri window on macOS at 1440 × 900 logical pixels. [Layout tests](crates/shell/tests/layout.rs) check the new-session view and a narrow window. Require matching screenshot pairs at the same scale, appearance, locale, content and focus before accepting pixel parity.
+
+### Interaction checks
+
+- Run `bash scripts/native-bundle.sh --release` for interactive comparisons. Measure frame times while scrolling the same conversation in both clients. Record viewport, scale, fixture and build profile with each result.
+- Compare [sidebar destinations](../legacy/web/app/components/web/Workspace.vue) and [settings](../legacy/web/app/components/settings/Modal.vue) before changing the navigation registry. Verify that opening the gallery replaces the conversation, while opening settings preserves the page underneath.
+- At 1440 × 900, verify the 920 × 680 settings window from the account menu, the keyboard and a direct link. Escape must return focus to the draft. Check the same transitions at narrow widths.
+- Check first submission, replay, rejected navigation and reconnect. The shared [animated mark](crates/ui/src/mark.rs) stays visible until replay catches up. Verify that the previous session's controls cannot be activated during navigation.
+- Run [architecture checks](scripts/check-architecture.py) to catch palette parameters, stored colors typed as a theme, and invalid module dependencies. Views resolve the shared palette when drawing. Cache source data independently of palette-dependent runs and invalidate affected runs on appearance changes.
 
 ## Original migration baseline
 
