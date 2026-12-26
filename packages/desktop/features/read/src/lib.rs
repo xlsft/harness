@@ -3,18 +3,41 @@
 use harness_locales::format_tt;
 use harness_workspace::{
     Action, FileTarget, Icon, ToolCall, ToolPresentation, row_only, summary, tool_label,
-    tool_result, with_summary,
+    tool_label_with, tool_result, with_summary,
 };
 
-/// Register Read independently of the file viewer or editor provider.
-pub const TOOLS: &[ToolPresentation] = &[ToolPresentation {
-    icon: Icon::File,
-    title: read,
-    group: |_| Some("files.read".into()),
-    body: row_only,
-    actions: &[Action::open_file(open_file)],
-    ..ToolPresentation::exact("files.read", "Read")
-}];
+/// Single-file reads share navigation and grouping. A batch has no unique destination.
+pub const TOOLS: &[ToolPresentation] = &[
+    ToolPresentation {
+        title: read,
+        body: row_only,
+        ..single("files.read", "Read")
+    },
+    ToolPresentation {
+        title: |call| Some(with_summary(call, tool_label(call, &["file_path"])?)),
+        ..single("files.document-read", "DocumentRead")
+    },
+    ToolPresentation {
+        icon: Icon::File,
+        title: batch,
+        ..ToolPresentation::exact("files.multi-read", "MultiRead")
+    },
+];
+
+const fn single(id: &'static str, name: &'static str) -> ToolPresentation {
+    const ACTIONS: &[Action] = &[Action::open_file(open_file)];
+    ToolPresentation {
+        icon: Icon::File,
+        group: |_| Some("files.read".into()),
+        actions: ACTIONS,
+        ..ToolPresentation::exact(id, name)
+    }
+}
+
+fn batch(call: ToolCall<'_>) -> Option<String> {
+    let label = tool_label_with(call, |input| FileTarget::list(&input["file_paths"]))?;
+    Some(with_summary(call, label))
+}
 
 fn read(call: ToolCall<'_>) -> Option<String> {
     let label = summary(call).or_else(|| tool_label(call, &["file_path"]))?;

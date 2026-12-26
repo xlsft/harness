@@ -123,6 +123,92 @@ fn oversized_read_input_neither_changes_the_title_nor_exposes_a_destination() {
 }
 
 #[test]
+fn document_reads_share_single_file_group_and_navigation() {
+    let registry = Registry::new(&[TOOLS]).unwrap();
+    let started = ToolCallStarted {
+        name: "DocumentRead".into(),
+        input_json: r#"{"file_path":"notes/report.pdf","operation":"structure"}"#.into(),
+        summary: "Inspect report".into(),
+        ..Default::default()
+    };
+    let finished = ToolCallFinished {
+        summary: "4 pages".into(),
+        ..Default::default()
+    };
+    let call = ToolCall {
+        started: Some(&started),
+        finished: Some(&finished),
+        ..Default::default()
+    };
+    let card = registry.present(call, EDITOR);
+    assert_eq!(card.icon, Icon::File);
+    assert_eq!(card.group.as_deref(), Some("files.read"));
+    assert_eq!(card.title, "DocumentRead notes/report.pdf · 4 pages");
+    assert_eq!(
+        registry.file_target(call, EDITOR),
+        Some(FileTarget {
+            path: "notes/report.pdf".into(),
+            line: None,
+        })
+    );
+}
+
+#[test]
+fn multi_read_preserves_replay_order_and_partial_failure_without_a_single_target() {
+    let registry = Registry::new(&[TOOLS]).unwrap();
+    let reference = ToolUseBlock {
+        name: "MultiRead".into(),
+        input_json: r#"{"file_paths":["b.rs","missing.rs","a.rs"],"file_path":"unexpected.rs"}"#
+            .into(),
+        ..Default::default()
+    };
+    let finished = ToolCallFinished {
+        summary: "Read 2 files (1 failed)".into(),
+        ..Default::default()
+    };
+    let call = ToolCall {
+        reference: Some(&reference),
+        finished: Some(&finished),
+        ..Default::default()
+    };
+    let card = registry.present(call, EDITOR);
+    assert_eq!(card.icon, Icon::File);
+    assert_eq!(
+        card.title,
+        "MultiRead b.rs, missing.rs, a.rs · Read 2 files (1 failed)"
+    );
+    assert_eq!(card.group, None);
+    assert!(card.actions.is_empty());
+    assert_eq!(registry.file_target(call, EDITOR), None);
+}
+
+#[test]
+fn malformed_batches_keep_the_agent_summary() {
+    let registry = Registry::new(&[TOOLS]).unwrap();
+    for input in [
+        r#"{"file_paths":["a",null]}"#,
+        r#"{"file_paths":[]}"#,
+        r#"{"file_paths":"a"}"#,
+        "{",
+    ] {
+        let started = ToolCallStarted {
+            name: "MultiRead".into(),
+            input_json: input.into(),
+            summary: "Inspect source files".into(),
+            ..Default::default()
+        };
+        let call = ToolCall {
+            started: Some(&started),
+            ..Default::default()
+        };
+        assert_eq!(
+            registry.present(call, EDITOR).title,
+            "MultiRead Inspect source files"
+        );
+    }
+}
+
+#[test]
 fn read_prefers_a_structured_line_count_only_on_success() {
     let registry = Registry::new(&[TOOLS]).unwrap();
     let started = ToolCallStarted {
