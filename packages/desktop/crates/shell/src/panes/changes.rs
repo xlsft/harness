@@ -2,6 +2,7 @@
 
 mod comparison;
 mod file;
+mod history;
 #[cfg(test)]
 mod tests;
 
@@ -34,6 +35,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             status: Resource::default(),
             diff: Resource::default(),
             version: None,
+            history: history::History::default(),
             patches: HashMap::new(),
             review: HashMap::new(),
             list: ListState::new(0, ListAlignment::Top, px(120.)),
@@ -57,6 +59,7 @@ struct Changes {
     status: Resource<GetGitStatusResponse>,
     diff: Resource<GetSessionDiffResponse>,
     version: Option<String>,
+    history: history::History,
     patches: HashMap<String, Resource<GetSessionFileDiffResponse>>,
     review: HashMap<String, Review>,
     list: ListState,
@@ -136,6 +139,7 @@ impl Changes {
         self.base = base;
         self.delay.set(0);
         self.diff.clear();
+        self.history = history::History::default();
         self.status.clear();
         self.patches.clear();
         self.version = None;
@@ -154,19 +158,9 @@ impl Changes {
         if self.version.as_ref() != Some(&data.version) {
             self.version = Some(data.version.clone());
             self.patches.clear();
-            self.list
-                .splice(0..self.list.item_count(), data.files.len());
-            if let Some(target) = self.ctx.section.as_ref()
-                && let Some((index, file)) = data
-                    .files
-                    .iter()
-                    .enumerate()
-                    .find(|(_, file)| file.path == *target || file.display_path == *target)
-            {
-                self.review.entry(file.path.clone()).or_default().expand();
-                self.list.scroll_to_reveal_item(index);
-                self.ctx.section = None;
-            }
+            self.history = history::History::default();
+            self.reset_rows();
+            let Some(data) = self.diff.data() else { return };
             let ctx = self.ctx.clone();
             self.status
                 .refresh(cx, |this| &mut this.status, async move {
@@ -248,14 +242,7 @@ impl Render for Changes {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::from_appearance(window.appearance());
         let mut view = pane::frame(theme);
-        if !self.local() {
-            return view.child(pane::empty(
-                "diff",
-                tt("session.changes.empty"),
-                tt("session.changes.remoteUnavailable"),
-                theme,
-            ));
-        }
+        self.project_history(cx);
         view = view.child(self.toolbar(theme, cx));
         if let Some(error) = self
             .diff
@@ -272,7 +259,10 @@ impl Render for Changes {
                 }),
             ));
         }
-        let Some(data) = self.diff.data() else {
+        let Some(data) = self
+            .listing()
+            .filter(|data| !data.files.is_empty() || !self.diff.loading())
+        else {
             return view.when(self.diff.loading(), |view| view.child(pane::loading(theme)));
         };
         if data.files.is_empty() {

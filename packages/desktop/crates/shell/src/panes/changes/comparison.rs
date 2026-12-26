@@ -71,6 +71,20 @@ impl Changes {
     }
 
     pub(super) fn toolbar(&self, theme: Theme, cx: &Context<Self>) -> Div {
+        let owner = cx.weak_entity();
+        let modes = div()
+            .id("changes-mode")
+            .child(self.mode.tabs(theme, move |mode, _, cx| {
+                let _ = owner.update(cx, |this, cx| {
+                    this.mode = mode;
+                    this.list
+                        .splice(0..this.list.item_count(), this.list.item_count());
+                    cx.notify();
+                });
+            }));
+        if !self.local() {
+            return pane::toolbar(theme).justify_end().child(modes);
+        }
         let bases = self.bases.data();
         let trigger = row()
             .debug_selector(|| "changes-compare".into())
@@ -159,7 +173,6 @@ impl Changes {
                 }
             }
         }
-        let owner = cx.weak_entity();
         let busy = self.diff.loading() || self.status.loading() || self.bases.loading();
         pane::toolbar(theme)
             .child(
@@ -170,18 +183,7 @@ impl Changes {
                     .tooltip(tooltip(tt("session.changes.comparison.select")))
                     .child(compare),
             )
-            .child(
-                div()
-                    .id("changes-mode")
-                    .child(self.mode.tabs(theme, move |mode, _, cx| {
-                        let _ = owner.update(cx, |this, cx| {
-                            this.mode = mode;
-                            this.list
-                                .splice(0..this.list.item_count(), this.list.item_count());
-                            cx.notify();
-                        });
-                    })),
-            )
+            .child(modes)
             .child(
                 icon_button(
                     "refresh-changes",

@@ -88,7 +88,9 @@ pub(super) fn message(file: &FileDiff) -> Option<&'static str> {
 
 impl Changes {
     fn toggle(&mut self, path: &str, viewed: bool, cx: &mut Context<Self>) {
-        let Some(data) = self.diff.data() else { return };
+        let Some(data) = self.diff.data().or(self.history.data.as_ref()) else {
+            return;
+        };
         let Some(index) = data.files.iter().position(|file| file.path == path) else {
             return;
         };
@@ -185,8 +187,7 @@ impl Changes {
                 .disabled(loaded.hunks.is_empty())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     let Some(file) = this
-                        .diff
-                        .data()
+                        .listing()
                         .and_then(|data| data.files.iter().find(|item| item.path == copy_path))
                     else {
                         return;
@@ -268,7 +269,7 @@ impl Changes {
     }
 
     pub(super) fn file_row(&self, index: usize, theme: Theme, cx: &Context<Self>) -> AnyElement {
-        let Some(data) = self.diff.data() else {
+        let Some(data) = self.listing() else {
             return div().into_any_element();
         };
         let Some(file) = data.files.get(index) else {
