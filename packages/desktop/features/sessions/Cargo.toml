@@ -1,0 +1,11 @@
+[package]
+name = "harness-sessions"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+harness-locales = { path = "../../crates/locales" }
+harness-wire = { path = "../../crates/wire" }
+harness-workspace = { path = "../../crates/workspace" }
+serde_json.workspace = true

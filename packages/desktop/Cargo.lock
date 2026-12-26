@@ -2660,6 +2660,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-sessions"
+version = "0.1.0"
+dependencies = [
+ "harness-locales",
+ "harness-wire",
+ "harness-workspace",
+ "serde_json",
+]
+
+[[package]]
 name = "harness-settings"
 version = "0.1.0"
 dependencies = [
