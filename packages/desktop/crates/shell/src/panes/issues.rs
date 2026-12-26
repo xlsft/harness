@@ -5,6 +5,7 @@ mod board;
 mod detail;
 mod editor;
 mod filters;
+mod trackers;
 #[cfg(test)]
 mod tests;
 
@@ -54,6 +55,9 @@ impl Route {
 }
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
+    if ctx.section.as_deref() == Some("trackers") {
+        return trackers::open(ctx, window, cx);
+    }
     cx.new(|cx| {
         let mut issues = Issues {
             route: Route::parse(ctx.section.as_deref()),
