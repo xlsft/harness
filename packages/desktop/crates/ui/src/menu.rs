@@ -671,6 +671,10 @@ impl RenderOnce for Menu {
                 move |event: &KeyDownEvent, window, cx| {
                     let key = event.keystroke.key.as_str();
                     let current = state.read(cx);
+                    // A context trigger may contain a focused editor or terminal with its own navigation.
+                    if self.context && !current.open && !current.focus.is_focused(window) {
+                        return;
+                    }
                     let editing = search_focus
                         .as_ref()
                         .is_some_and(|focus| focus.is_focused(window));

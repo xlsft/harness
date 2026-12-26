@@ -174,3 +174,32 @@ fn side_menu_aligns_to_its_trigger_and_activates_badged_items(cx: &mut gpui::Tes
     cx.run_until_parked();
     owner.read_with(cx, |state, _| assert!(state.0));
 }
+
+#[gpui::test]
+fn closed_context_menu_preserves_navigation_inside_its_trigger(cx: &mut gpui::TestAppContext) {
+    struct Target(FocusHandle, Rc<Cell<usize>>);
+    impl Render for Target {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            let keys = self.1.clone();
+            let trigger = div()
+                .track_focus(&self.0)
+                .size_full()
+                .on_key_down(move |_, _, _| keys.set(keys.get() + 1));
+            menu("context", trigger)
+                .context()
+                .item(menu_item("Command").on_click(|_, _, _| {}))
+        }
+    }
+    let keys = Rc::new(Cell::new(0));
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let focus = cx.focus_handle();
+        focus.focus(window);
+        Target(focus, keys.clone())
+    });
+    cx.simulate_resize(gpui::size(px(500.), px(500.)));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("up down home end");
+    cx.run_until_parked();
+    assert_eq!(keys.get(), 4);
+    assert!(cx.debug_bounds("menu-panel").is_none());
+}
