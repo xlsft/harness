@@ -1,13 +1,15 @@
 //! Window-local model search and device-local favorites.
+use crate::resource::Resource;
 use gpui::{Context, Entity, SharedString, Subscription, Window, div, prelude::*};
 use harness_input::{Changed, TextInput};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Menu, MenuItem, Theme, icon_button, menu_item};
-use harness_wire::harness::{agent::v1::SetModelRequest, llm::v1::Effort};
+use harness_wire::harness::agent::v1::{AcpModelsStatus, ListAcpAgentsResponse, SetModelRequest};
 
 use super::{Command, Shell, Target, catalog, fallback, on_choice, picker};
 
 pub(crate) struct Models {
+    pub(super) agents: Resource<ListAcpAgentsResponse>,
     pinned: Vec<String>,
     query: Entity<TextInput>,
     _changes: Subscription,
@@ -19,10 +21,17 @@ impl Models {
             cx.new(|cx| TextInput::single_line(tt("Search models"), window, cx).menu_search());
         let changes = cx.subscribe(&query, |_, _, _: &Changed, cx| cx.notify());
         Self {
+            agents: Resource::default(),
             pinned: Vec::new(),
             query,
             _changes: changes,
         }
+    }
+
+    pub(crate) fn disconnect(&mut self, window: &mut Window, cx: &mut Context<Shell>) {
+        self.agents.clear();
+        self.query
+            .update(cx, |query, cx| query.set_value("", window, cx));
     }
 
     fn toggle(&mut self, key: &str) {
@@ -131,6 +140,80 @@ impl Shell {
         &self.controls.pinned
     }
 
+    fn add_agents<'a>(
+        &'a self,
+        target: Target<'_>,
+        sections: &mut Sections<'a>,
+        cx: &Context<Self>,
+    ) {
+        let agents = &self.controls.agents;
+        if let Some(response) = agents.data() {
+            for agent in response.agents.iter().filter(|agent| agent.selectable) {
+                let engine = &agent.engine;
+                for model in &agent.models {
+                    let selected = matches!(target, Target::Draft(draft, _) if draft.engine == *engine && draft.model == model.id);
+                    let owner = engine.clone();
+                    let item = catalog::option(
+                        fallback(&model.name, &model.id),
+                        &model.description,
+                        model.id.clone(),
+                        selected,
+                        cx,
+                        on_choice(target, move |this, model, _| {
+                            if this.selected.is_none() {
+                                super::acp::choose_model(
+                                    &mut this.drafts.options,
+                                    owner.clone(),
+                                    model,
+                                );
+                            }
+                        }),
+                    );
+                    let item = if target.session().is_some() {
+                        item.disabled(true)
+                            .description(response.session_switch_refusal.clone())
+                    } else {
+                        item
+                    };
+                    sections.add(&agent.name, engine, &model.id, &model.name, item, cx);
+                }
+                if agent.models_status() == AcpModelsStatus::Failed && sections.query.is_empty() {
+                    sections.groups.push((
+                        &agent.name,
+                        vec![
+                            menu_item(tt("Try again")).on_click(
+                                cx.listener(|this, _, _, cx| this.refresh_agents(true, cx)),
+                            ),
+                        ],
+                    ));
+                } else if agent.models.is_empty()
+                    && agent.models_status() == AcpModelsStatus::Probing
+                    && sections.query.is_empty()
+                {
+                    sections.groups.push((
+                        &agent.name,
+                        vec![menu_item(tt("Finding models…")).disabled(true)],
+                    ));
+                }
+            }
+        }
+        if let Some(error) = agents.error() {
+            sections.groups.push((
+                tt("Agents"),
+                vec![
+                    menu_item(tt("Try again"))
+                        .description(error.to_owned())
+                        .on_click(cx.listener(|this, _, _, cx| this.refresh_agents(true, cx))),
+                ],
+            ));
+        } else if agents.loading() && agents.data().is_none() {
+            sections.groups.push((
+                tt("Agents"),
+                vec![menu_item(tt("Finding models…")).disabled(true)],
+            ));
+        }
+    }
+
     pub(super) fn model_picker(
         &self,
         target: Target<'_>,
@@ -157,8 +240,7 @@ impl Shell {
                     cx,
                 );
             } else {
-                this.drafts.options.model = model;
-                this.drafts.options.effort = Effort::Unspecified as i32;
+                super::acp::choose_model(&mut this.drafts.options, String::new(), model);
             }
         });
         let remote = target.session().is_some_and(|info| info.remote);
@@ -188,7 +270,12 @@ impl Shell {
             .as_deref()
             .filter(|_| target.supports(super::SessionFeature::ModelCatalog))
         {
-            let current = target.model(Some(profile));
+            let current = if matches!(target, Target::Draft(draft, _) if draft.engine.starts_with("acp:"))
+            {
+                ""
+            } else {
+                target.model(Some(profile))
+            };
             if profile.models.is_empty() {
                 for id in profile
                     .model_ids
@@ -221,6 +308,10 @@ impl Shell {
                 }
             }
         }
+        let include_agents = !remote && target.session().is_none_or(|s| s.acp.is_none());
+        if include_agents {
+            self.add_agents(target, &mut sections, cx);
+        }
         picker(
             "composer-model",
             label,
@@ -230,7 +321,10 @@ impl Shell {
             theme,
         )
         .search(self.controls.query.clone())
-        .on_open(cx.listener(|this, _, window, cx| {
+        .on_open(cx.listener(move |this, _, window, cx| {
+            if include_agents {
+                this.refresh_agents(false, cx);
+            }
             this.controls
                 .query
                 .update(cx, |query, cx| query.set_value("", window, cx));

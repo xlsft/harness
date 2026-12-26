@@ -297,6 +297,7 @@ impl Shell {
             self.sidebar.projects = Default::default();
             self.slash = Default::default();
             self.profile = None;
+            self.controls.disconnect(window, cx);
             self.panes.clear();
             self.folder.recent.clear();
             self.history = Default::default();
@@ -349,6 +350,9 @@ impl Shell {
                 }
             }
             Update::Connected(sessions) => {
+                if self.drafts.options.engine.starts_with("acp:") {
+                    self.refresh_agents(false, cx);
+                }
                 self.refresh_preferences(cx);
                 self.navigating = false;
                 self.sessions = sessions;

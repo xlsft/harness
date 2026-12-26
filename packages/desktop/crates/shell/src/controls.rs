@@ -1,3 +1,4 @@
+mod acp;
 mod catalog;
 mod cycle;
 mod models;
@@ -13,8 +14,8 @@ use harness_locales::tt;
 use harness_ui::{MenuItem, Theme, row};
 use harness_wire::harness::{
     agent::v1::{
-        CreateSessionRequest, InitializeResponse, PermissionMode, SessionFeature, SessionInfo,
-        SetAcpModeRequest, SetEffortRequest, SetPermissionModeRequest,
+        AcpAgent, CreateSessionRequest, InitializeResponse, PermissionMode, SessionFeature,
+        SessionInfo, SetAcpModeRequest, SetEffortRequest, SetPermissionModeRequest,
     },
     llm::v1::Effort,
 };
@@ -24,36 +25,39 @@ use super::{Command, Shell};
 
 #[derive(Clone, Copy)]
 enum Target<'a> {
-    Draft(&'a CreateSessionRequest),
+    Draft(&'a CreateSessionRequest, Option<&'a AcpAgent>),
     Active(&'a SessionInfo),
 }
 
 impl<'a> Target<'a> {
     fn session(self) -> Option<&'a SessionInfo> {
         match self {
-            Self::Draft(_) => None,
+            Self::Draft(..) => None,
             Self::Active(info) => Some(info),
         }
     }
 
     fn supports(self, feature: SessionFeature) -> bool {
+        if let Self::Draft(_, Some(agent)) = self {
+            return !agent.unsupported_features().any(|item| item == feature);
+        }
         self.session()
             .is_none_or(|info| !info.unsupported_features().any(|item| item == feature))
     }
 
     fn model(self, profile: Option<&'a InitializeResponse>) -> &'a str {
         match self {
-            Self::Draft(request) if request.model.is_empty() => {
+            Self::Draft(request, _) if request.model.is_empty() => {
                 profile.map_or("", |p| &p.default_model)
             }
-            Self::Draft(request) => &request.model,
+            Self::Draft(request, _) => &request.model,
             Self::Active(info) => &info.model,
         }
     }
 
     fn effort(self, profile: Option<&InitializeResponse>) -> Option<Effort> {
         match self {
-            Self::Draft(request) if request.effort() == Effort::Unspecified => {
+            Self::Draft(request, _) if request.effort() == Effort::Unspecified => {
                 let model_id = self.model(profile);
                 profile?
                     .models
@@ -61,7 +65,7 @@ impl<'a> Target<'a> {
                     .find(|m| m.id == model_id)
                     .map(|m| m.default_effort())
             }
-            Self::Draft(request) => {
+            Self::Draft(request, _) => {
                 let id = self.model(profile);
                 let model = profile?.models.iter().find(|m| m.id == id)?;
                 fit_effort(request.effort(), model)
@@ -72,7 +76,7 @@ impl<'a> Target<'a> {
 
     fn mode(self) -> PermissionMode {
         let mode = match self {
-            Self::Draft(request) => request.permission_mode(),
+            Self::Draft(request, _) => request.permission_mode(),
             Self::Active(info) => info.permission_mode(),
         };
         if mode == PermissionMode::Unspecified {
@@ -87,18 +91,8 @@ fn labels<'a>(
     profile: Option<&'a InitializeResponse>,
     target: Target<'a>,
 ) -> (&'a str, &'a str, &'a str) {
-    if let Some(agent) = target.session().and_then(|i| i.acp.as_ref()) {
-        let model = agent.models.iter().find(|m| m.id == agent.current_model_id);
-        let effort = agent
-            .efforts
-            .iter()
-            .find(|e| e.id == agent.current_effort_id);
-        let mode = agent.modes.iter().find(|m| m.id == agent.current_mode_id);
-        return (
-            model.map_or(&agent.current_model_id, |m| &m.name),
-            effort.map_or(&agent.current_effort_id, |e| &e.name),
-            mode.map_or(&agent.current_mode_id, |m| &m.name),
-        );
+    if let Some(labels) = target.acp_labels() {
+        return labels;
     }
     let id = target.model(profile);
     let model = profile.and_then(|p| p.models.iter().find(|m| m.id == id));
@@ -186,13 +180,12 @@ fn effort_choices(
     if !target.supports(SessionFeature::Effort) {
         return Vec::new();
     }
-    if let Some(agent) = target.session().and_then(|info| info.acp.as_ref()) {
-        return agent
-            .efforts
+    if let Some((efforts, current, default)) = target.acp_efforts() {
+        return efforts
             .iter()
             .map(|level| {
                 let id = level.id.clone();
-                let detail = if id == agent.default_effort_id {
+                let detail = if id == default {
                     tt("Recommended")
                 } else {
                     &level.description
@@ -202,7 +195,7 @@ fn effort_choices(
                     cx,
                     fallback(&level.name, &level.id),
                     detail,
-                    id == agent.current_effort_id,
+                    id == current,
                     move |this, cx| {
                         if let Some(session_id) = this.selected.clone() {
                             this.resolve(
@@ -213,6 +206,8 @@ fn effort_choices(
                                 }),
                                 cx,
                             );
+                        } else {
+                            this.drafts.options.acp_effort_id.clone_from(&id);
                         }
                     },
                 )
@@ -250,9 +245,8 @@ fn mode_choices(
     profile: Option<&InitializeResponse>,
     cx: &Context<Shell>,
 ) -> Vec<MenuItem> {
-    if let Some(agent) = target.session().and_then(|info| info.acp.as_ref()) {
-        return agent
-            .modes
+    if let Some((modes, current)) = target.acp_modes() {
+        return modes
             .iter()
             .map(|mode| {
                 let id = mode.id.clone();
@@ -261,7 +255,7 @@ fn mode_choices(
                     cx,
                     fallback(&mode.name, &mode.id),
                     &mode.description,
-                    id == agent.current_mode_id,
+                    id == current,
                     move |this, cx| {
                         if let Some(session_id) = this.selected.clone() {
                             this.resolve(
@@ -271,6 +265,8 @@ fn mode_choices(
                                 }),
                                 cx,
                             );
+                        } else {
+                            this.drafts.options.acp_mode_id.clone_from(&id);
                         }
                     },
                 )
@@ -319,8 +315,8 @@ impl Shell {
         }) {
             return row();
         }
-        let target = info.map_or(Target::Draft(&self.drafts.options), Target::Active);
-        let acp = info.is_some_and(|info| info.acp.is_some());
+        let target = info.map_or_else(|| self.draft_target(), Target::Active);
+        let acp = target.acp_modes().is_some();
         let (model, effort, mode) = labels(profile, target);
         let efforts = effort_choices(target, profile, cx);
         let modes = mode_choices(target, profile, cx);
@@ -398,7 +394,7 @@ mod tests {
         assert_eq!(
             labels(
                 Some(&profile),
-                Target::Draft(&CreateSessionRequest::default())
+                Target::Draft(&CreateSessionRequest::default(), None)
             ),
             ("Selected", tt("High"), tt("Ask"))
         );

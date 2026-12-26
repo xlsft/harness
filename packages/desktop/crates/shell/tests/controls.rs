@@ -1,3 +1,5 @@
+#[path = "test/fixtures/models.rs"]
+mod models;
 #[path = "test/fixtures/profile.rs"]
 mod profile;
 #[path = "test/fixtures/replay.rs"]
@@ -26,6 +28,9 @@ fn activate_last(cx: &mut VisualTestContext) {
 
 fn choose(app: &Replay, cx: &mut VisualTestContext, control: &'static str) {
     click(cx, control);
+    if control == "composer-model" && !app.commands.is_empty() {
+        models::list(app, cx);
+    }
     assert!(app.commands.is_empty());
     let panel = cx.debug_bounds("menu-panel").unwrap();
     assert!(panel.bottom() <= cx.debug_bounds(control).unwrap().top());
@@ -172,6 +177,7 @@ fn model_search_filters_the_display_name_and_activates_the_first_match(cx: &mut 
     let (app, cx) = open(cx);
     app.finish(cx);
     click(cx, "composer-model");
+    models::list(&app, cx);
     cx.simulate_keystrokes("s e c o n d");
     cx.simulate_keystrokes("enter");
     assert!(
@@ -186,6 +192,7 @@ fn favorite_reorders_the_menu_without_switching_the_active_model(cx: &mut TestAp
     let (app, cx) = open(cx);
     app.finish(cx);
     click(cx, "composer-model");
+    models::list(&app, cx);
     click(cx, "pin-other");
     assert!(app.commands.is_empty());
     app.shell
@@ -194,5 +201,42 @@ fn favorite_reorders_the_menu_without_switching_the_active_model(cx: &mut TestAp
     assert!(
         matches!(app.commands.try_recv(), Ok(Command::SetModel(request)) if request.model == "other")
     );
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
+fn a_draft_uses_the_agent_engine_even_if_the_model_id_matches_a_server_model(
+    cx: &mut TestAppContext,
+) {
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.run_until_parked();
+    click(cx, "composer-model");
+    models::list(&app, cx);
+    click(cx, "menu-item-2");
+    choose(&app, cx, "composer-effort");
+    choose(&app, cx, "composer-mode");
+    assert!(app.commands.is_empty());
+    click(cx, "composer");
+    cx.simulate_keystrokes("h i enter");
+    let Ok(Command::Create(request)) = app.commands.try_recv() else {
+        panic!("expected the agent creation request")
+    };
+    assert_eq!(request.model, "local");
+    assert_eq!(request.engine, "acp:demo");
+    assert_eq!(request.acp_effort_id, "extended");
+    assert_eq!(request.acp_mode_id, "apply");
+    assert_eq!(request.effort(), Effort::Unspecified);
+    assert_eq!(request.permission_mode(), PermissionMode::Unspecified);
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
+fn an_active_server_session_cannot_switch_to_an_agent(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    app.finish(cx);
+    click(cx, "composer-model");
+    models::list(&app, cx);
+    click(cx, "menu-item-2");
     assert!(app.commands.is_empty());
 }
