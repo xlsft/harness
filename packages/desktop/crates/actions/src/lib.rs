@@ -1,4 +1,5 @@
 mod service;
+pub mod socket;
 
 pub use service::{Call, Query, Service};
 
@@ -15,6 +16,7 @@ use std::sync::{Arc, RwLock};
 pub enum Command {
     /// Run a feature operation without blocking command dispatch.
     Query(Query),
+    Socket(Box<Call<(socket::Host, String), socket::Socket>>),
     Login(String),
     CancelLogin,
     Logout,
