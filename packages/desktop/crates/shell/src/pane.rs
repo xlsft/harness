@@ -1,12 +1,13 @@
 //! The window owns the split, not the views that run inside it.
 
+mod shortcuts;
 mod show;
 
 use std::collections::HashMap;
 
 use gpui::{
-    AnyView, App, Context, Div, DragMoveEvent, Empty, FocusHandle, Focusable, KeyDownEvent, Pixels,
-    Window, div, prelude::*, px,
+    AnyView, App, Context, Div, DragMoveEvent, Empty, FocusHandle, Focusable, Pixels, Window, div,
+    prelude::*, px,
 };
 
 use harness_locales::tt;
@@ -314,38 +315,6 @@ impl Shell {
         } else {
             self.open_pane(pane, window, cx);
         }
-    }
-
-    pub(super) fn pane_key(
-        &mut self,
-        event: &KeyDownEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let key = &event.keystroke;
-        if key.key == "escape" && self.panes.expanded {
-            self.panes.expanded = false;
-            cx.notify();
-            return true;
-        }
-        if !key.modifiers.secondary()
-            || key.modifiers.number_of_modifiers() != 1 + u8::from(key.modifiers.shift)
-        {
-            return false;
-        }
-        let pane = match (key.key.as_str(), key.modifiers.shift) {
-            (",", false) => Pane::Settings,
-            ("j", false) => Pane::Terminal,
-            (";", false) => Pane::SideChats,
-            ("b", true) => Pane::Browser,
-            ("e", true) => Pane::Files,
-            _ => return false,
-        };
-        if !self.pane_available(pane) {
-            return false;
-        }
-        self.toggle_pane(pane, window, cx);
-        true
     }
 
     pub(super) fn session_width(&self, window: &Window) -> Pixels {
