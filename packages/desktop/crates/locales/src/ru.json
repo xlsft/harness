@@ -376,6 +376,7 @@
   "extensions.tabs.plugins": "Плагины",
   "files.action.confirmOpen": "Открыть файл в другом приложении?",
   "files.action.defaultApp": "Открыть в приложении по умолчанию",
+  "files.action.diff": "Показать изменения",
   "files.error.reveal": "Не удалось показать файл в папке",
   "files.error.unavailable": "Файл недоступен",
   "files.localSessionRequired": "Просматривать файлы можно только на компьютере, где запущена сессия.",

@@ -376,6 +376,7 @@
   "extensions.tabs.plugins": "Plugins",
   "files.action.confirmOpen": "Open this file in another app?",
   "files.action.defaultApp": "Open in default app",
+  "files.action.diff": "Open in diff",
   "files.error.reveal": "Could not reveal this file",
   "files.error.unavailable": "File unavailable",
   "files.localSessionRequired": "Files can only be browsed on the machine running this session.",

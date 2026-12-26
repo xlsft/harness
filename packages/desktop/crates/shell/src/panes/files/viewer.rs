@@ -105,6 +105,7 @@ impl Files {
                     }))
                     .child(title.to_owned()),
             )
+            .child(self.actions(path, false, false, theme, cx))
             .when(!private, |bar| {
                 let path = path.to_owned();
                 bar.child(copy_button(

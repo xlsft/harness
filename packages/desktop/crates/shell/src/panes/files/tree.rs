@@ -289,6 +289,10 @@ impl Files {
             }
             _ => {}
         }
+        let deleted = matches!(item, Item::Entry(entry) if entry.deleted);
+        if kind.is_some() || deleted {
+            view = view.child(self.actions(path, directory, deleted, theme, cx));
+        }
         let path = path.clone();
         match kind {
             Some(FileKind::Directory) => list_action(view, theme)

@@ -376,6 +376,7 @@
   "extensions.tabs.plugins": "插件",
   "files.action.confirmOpen": "在其他应用中打开此文件吗？",
   "files.action.defaultApp": "用默认应用打开",
+  "files.action.diff": "在差异视图中打开",
   "files.error.reveal": "无法在文件夹中显示此文件",
   "files.error.unavailable": "文件不可用",
   "files.localSessionRequired": "只能在运行此会话的电脑上浏览文件。",

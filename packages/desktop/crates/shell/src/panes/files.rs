@@ -1,4 +1,5 @@
 //! Session-scoped file browser. Only server-listed entries can initiate reads.
+mod actions;
 mod navigation;
 mod tree;
 mod viewer;
