@@ -5,7 +5,7 @@ mod show;
 use harness_locales::{format_tt, tt};
 use harness_workspace::{
     Action, FileTarget, Icon, ToolCall, ToolPresentation, tool_label, tool_label_with, tool_result,
-    with_summary,
+    tool_summary, with_summary,
 };
 
 /// Register media cards independently of any file, diff or browser pane.
@@ -15,12 +15,7 @@ pub const TOOLS: &[ToolPresentation] = &[
     image("media.generate", "ImageGenerate"),
     ToolPresentation {
         icon: Icon::Named("copy"),
-        title: |call| {
-            Some(with_summary(
-                call,
-                tool_label(call, &["title", "file_path", "name"])?,
-            ))
-        },
+        title: |call| tool_summary(call, &["title", "file_path", "name"]),
         ..ToolPresentation::exact("media.publish", "ArtifactPublish")
     },
     ToolPresentation {
