@@ -1,0 +1,112 @@
+//! Global artifact gallery and the session-scoped published files list.
+
+mod catalog;
+mod viewer;
+
+use gpui::{AnyView, App, Context, Entity, Render, Subscription, Window, prelude::*};
+use harness_input::{Submit, TextInput};
+use harness_locales::tt;
+use harness_ui::Theme;
+use harness_wire::harness::library::v1::{
+    GetArtifactRequest, GetArtifactResponse, ListArtifactsRequest, ListArtifactsResponse,
+    list_artifacts_request::Filter,
+};
+
+use super::{PaneContext, resource::Resource};
+use viewer::Editor;
+
+pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
+    cx.new(|cx: &mut Context<Gallery>| {
+        let global = ctx.session_id.is_empty();
+        let search = cx.new(|cx| TextInput::single_line(tt("Search artifacts"), window, cx));
+        let submit = cx.subscribe(&search, |this, _, _: &Submit, cx| this.search(cx));
+        let mut gallery = Gallery {
+            request: ListArtifactsRequest {
+                filter: if global { Filter::All } else { Filter::Mine } as i32,
+                session_id: ctx.session_id.clone(),
+                page_size: 200,
+                ..Default::default()
+            },
+            ctx,
+            grid: global,
+            search,
+            _submit: submit,
+            catalog: Resource::default(),
+            selection: None,
+            details: Resource::default(),
+            editor: None,
+            save: Resource::default(),
+            browser: Resource::default(),
+        };
+        gallery.load(cx);
+        gallery
+    })
+    .into()
+}
+
+struct Gallery {
+    ctx: PaneContext,
+    request: ListArtifactsRequest,
+    grid: bool,
+    search: Entity<TextInput>,
+    _submit: Subscription,
+    catalog: Resource<ListArtifactsResponse>,
+    selection: Option<GetArtifactRequest>,
+    details: Resource<GetArtifactResponse>,
+    editor: Option<Editor>,
+    save: Resource<()>,
+    browser: Resource<String>,
+}
+
+impl Gallery {
+    fn load(&mut self, cx: &mut Context<Self>) {
+        let service = self.ctx.service.clone();
+        let request = self.request.clone();
+        self.catalog.load(cx, |this| &mut this.catalog, async move {
+            service.list_artifacts(request).await
+        });
+    }
+
+    fn search(&mut self, cx: &mut Context<Self>) {
+        self.request.query = self.search.read(cx).value().trim().to_owned();
+        self.request.page_token.clear();
+        self.load(cx);
+    }
+
+    fn select(&mut self, selection: Option<GetArtifactRequest>, cx: &mut Context<Self>) {
+        if self.save.loading() {
+            return;
+        }
+        self.selection = selection;
+        self.editor = None;
+        self.browser.clear();
+        self.save.clear();
+        self.details.clear();
+        cx.notify();
+        let Some(request) = self.selection.clone() else {
+            return;
+        };
+        let service = self.ctx.service.clone();
+        self.details.load(cx, |this| &mut this.details, async move {
+            let result = service.get_artifact(request.clone()).await?;
+            if result
+                .artifact
+                .as_ref()
+                .is_none_or(|item| item.id != request.id)
+            {
+                return Err(tt("Could not open this artifact.").to_owned());
+            }
+            Ok(result)
+        });
+    }
+}
+
+impl Render for Gallery {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::from_appearance(window.appearance());
+        match self.selection.as_ref() {
+            Some(request) => self.viewer(request, theme, cx),
+            None => self.gallery(theme, cx),
+        }
+    }
+}

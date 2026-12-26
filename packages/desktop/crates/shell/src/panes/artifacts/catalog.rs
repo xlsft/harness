@@ -1,0 +1,293 @@
+use chrono::{DateTime, Utc};
+use gpui::{Context, Div, Rgba, SharedString, div, prelude::*, px};
+use harness_locales::{format_tt, tt};
+use harness_ui::{Theme, button, column, icon, icon_button, list_action, pane, row, tooltip};
+use harness_wire::harness::library::v1::{
+    Artifact, ArtifactKind, ArtifactVisibility, GetArtifactRequest, list_artifacts_request::Filter,
+};
+
+use super::Gallery;
+
+pub(super) fn appearance(kind: ArtifactKind, theme: Theme) -> (&'static str, &'static str, Rgba) {
+    match kind {
+        ArtifactKind::Page => (tt("Page"), "page", theme.accent),
+        ArtifactKind::Markdown => (tt("Document"), "doc", theme.ok),
+        ArtifactKind::Text => (tt("Text"), "file", theme.muted),
+        ArtifactKind::Image => (tt("Image"), "image", theme.violet),
+        ArtifactKind::Pdf => ("PDF", "slides", theme.bad),
+        ArtifactKind::File | ArtifactKind::Unspecified => (tt("File"), "file", theme.muted),
+    }
+}
+
+fn updated(item: &Artifact) -> String {
+    let elapsed = DateTime::parse_from_rfc3339(&item.updated_at)
+        .map(|time| match (Utc::now() - time.to_utc()).num_seconds() {
+            ..60 => tt("just now").to_owned(),
+            seconds @ 60..3600 => format_tt("{0} min ago", &[&(seconds / 60)]),
+            seconds @ 3600..86400 => format_tt("{0} h ago", &[&(seconds / 3600)]),
+            86400..172800 => tt("yesterday").to_owned(),
+            seconds @ 172800..2592000 => format_tt("{0} days ago", &[&(seconds / 86400)]),
+            _ => time.date_naive().to_string(),
+        })
+        .unwrap_or_default();
+    if item.mine {
+        return elapsed;
+    }
+    let owner = if item.owner_name.is_empty() {
+        tt("Someone else")
+    } else {
+        &item.owner_name
+    };
+    format!("{owner} · {elapsed}")
+}
+
+impl Gallery {
+    pub(super) fn gallery(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+        let global = self.ctx.session_id.is_empty();
+        let frame = pane::frame(theme).when(global, |frame| frame.child(self.filters(theme, cx)));
+        let mut body = pane::body("artifacts", theme).gap(px(12.));
+        if global {
+            body = body
+                .child(pane::section(tt("Make something new"), theme))
+                .child(self.presets(theme, cx));
+        }
+        if let Some(error) = self.catalog.error() {
+            return frame.child(body.child(pane::retry(
+                error.to_owned(),
+                theme,
+                cx.listener(|this, _, _, cx| this.load(cx)),
+            )));
+        }
+        let Some(data) = self.catalog.data() else {
+            return frame.child(body.child(pane::loading(theme)));
+        };
+        if data.artifacts.is_empty() {
+            let message = if !global {
+                tt("This session has published nothing yet.")
+            } else if self.request.filter() != Filter::All || !self.request.query.is_empty() {
+                tt("Nothing matches.")
+            } else {
+                tt(
+                    "Nothing published yet. Ask an agent to publish a report or a page as an artifact and it stays here after the session, private until you share it.",
+                )
+            };
+            return frame.child(body.child(pane::empty("copy", message, "", theme)));
+        }
+        let mut items = div().flex().flex_none().min_w_0();
+        items = if self.grid {
+            items.flex_wrap().gap(px(14.))
+        } else {
+            items.flex_col()
+        };
+        for item in &data.artifacts {
+            let (label, glyph, color) = appearance(item.kind(), theme);
+            let grid = self.grid;
+            let id = item.id.clone();
+            let shared = matches!(
+                item.visibility(),
+                ArtifactVisibility::Shared | ArtifactVisibility::Public
+            );
+            let preview = row()
+                .justify_center()
+                .bg(Rgba { a: 0.1, ..color })
+                .when(grid, |view| {
+                    view.h(px(120.))
+                        .w_full()
+                        .border_b_1()
+                        .border_color(theme.line)
+                })
+                .when(!grid, |view| view.size(px(32.)).flex_none())
+                .child(icon(glyph, if grid { 34. } else { 16. }, color));
+            let detail = if grid {
+                format!("{label} · {}", updated(item))
+            } else {
+                updated(item)
+            };
+            let caption = row()
+                .min_w_0()
+                .flex_1()
+                .gap(px(8.))
+                .when(grid, |view| view.w_full().px(px(14.)).py(px(12.)))
+                .child(
+                    column()
+                        .min_w_0()
+                        .flex_1()
+                        .gap(px(2.))
+                        .child(
+                            div()
+                                .truncate()
+                                .text_size(px(13.))
+                                .text_color(theme.strong)
+                                .child(item.title.clone()),
+                        )
+                        .child(
+                            div()
+                                .truncate()
+                                .text_size(px(11.5))
+                                .text_color(theme.muted)
+                                .child(detail),
+                        ),
+                )
+                .when(shared, |view| {
+                    view.child(icon("globe-share", 14., theme.text))
+                });
+            let card = div()
+                .flex()
+                .id(SharedString::from(id.clone()))
+                .overflow_hidden()
+                .tooltip(tooltip(item.title.clone()))
+                .border_color(theme.line)
+                .when(grid, |view| {
+                    view.flex_col()
+                        .flex_1()
+                        .min_w(px(240.))
+                        .border_1()
+                        .rounded(px(10.))
+                        .bg(theme.surface)
+                })
+                .when(!grid, |view| {
+                    view.items_center()
+                        .min_w_0()
+                        .gap(px(12.))
+                        .px(px(4.))
+                        .py(px(10.))
+                        .border_b_1()
+                })
+                .child(preview)
+                .child(caption);
+            items = items.child(list_action(card, theme).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.select(
+                        Some(GetArtifactRequest {
+                            id: id.clone(),
+                            version: 0,
+                        }),
+                        cx,
+                    )
+                },
+            )));
+        }
+        body = body.child(items);
+        if !data.next_page_token.is_empty() || !self.request.page_token.is_empty() {
+            let next = data.next_page_token.clone();
+            body = body.child(
+                row()
+                    .gap(px(6.))
+                    .when(!self.request.page_token.is_empty(), |view| {
+                        view.child(
+                            button("first", tt("First page"), theme)
+                                .on_click(cx.listener(|this, _, _, cx| this.search(cx))),
+                        )
+                    })
+                    .when(!next.is_empty(), |view| {
+                        view.child(button("next", tt("Next page"), theme).on_click(cx.listener(
+                            move |this, _, _, cx| {
+                                this.request.page_token.clone_from(&next);
+                                this.load(cx)
+                            },
+                        )))
+                    }),
+            );
+        }
+        frame.child(body)
+    }
+
+    fn filters(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+        let (glyph, hint) = if self.grid {
+            ("list", tt("Show as list"))
+        } else {
+            ("grid", tt("Show as grid"))
+        };
+        column()
+            .flex_none()
+            .child(
+                pane::toolbar(theme)
+                    .gap(px(0.))
+                    .children(
+                        [
+                            (Filter::All, tt("All")),
+                            (Filter::Mine, tt("Yours")),
+                            (Filter::Shared, tt("Shared")),
+                        ]
+                        .map(|(filter, label)| {
+                            pane::tab(
+                                ("artifact-filter", filter as usize),
+                                label,
+                                self.request.filter() == filter,
+                                theme,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.request.filter = filter as i32;
+                                    this.search(cx)
+                                },
+                            ))
+                        }),
+                    )
+                    .child(div().flex_1())
+                    .child(
+                        icon_button("toggle", glyph, hint, theme).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.grid = !this.grid;
+                                cx.notify();
+                            },
+                        )),
+                    )
+                    .child(
+                        icon_button("reload", "refresh", tt("Refresh"), theme)
+                            .disabled(self.catalog.loading())
+                            .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
+                    ),
+            )
+            .child(
+                pane::toolbar(theme)
+                    .child(tt("Search artifacts"))
+                    .child(div().flex_1().min_w_0().child(self.search.clone()))
+                    .child(
+                        icon_button("search", "search", tt("Search"), theme)
+                            .on_click(cx.listener(|this, _, _, cx| this.search(cx))),
+                    ),
+            )
+    }
+
+    fn presets(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+        row().flex_none().gap(px(14.)).flex_wrap().children(
+            [
+                ("page", tt("Page")),
+                ("doc", tt("Docs")),
+                ("grid", tt("Sheets")),
+                ("slides", tt("Slides")),
+                ("design", tt("Design")),
+                ("chart", tt("Dashboard")),
+            ]
+            .map(|(glyph, label)| {
+                let enabled = glyph == "page";
+                let item = column()
+                    .id(SharedString::from(format!("preset-{glyph}")))
+                    .flex_1()
+                    .min_w(px(104.))
+                    .p(px(10.))
+                    .gap(px(8.))
+                    .rounded(px(8.))
+                    .bg(theme.surface)
+                    .tooltip(tooltip(if enabled {
+                        tt("A web page of its own")
+                    } else {
+                        tt("Coming soon")
+                    }))
+                    .child(icon(
+                        glyph,
+                        20.,
+                        if enabled { theme.accent } else { theme.muted },
+                    ))
+                    .child(label);
+                if !enabled {
+                    return item.text_color(theme.muted);
+                }
+                list_action(item, theme).on_click(cx.listener(|this, _, window, cx| {
+                    this.ctx.new_draft("/artifact page ", window, cx)
+                }))
+            }),
+        )
+    }
+}
