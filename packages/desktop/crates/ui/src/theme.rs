@@ -122,8 +122,7 @@ impl Theme {
     /// Serialize public presentation tokens for standalone Harness pages.
     pub fn page_tokens() -> impl Iterator<Item = (&'static str, String)> {
         let theme = Self::current();
-        let scheme = Self::kind();
-        let font = r#"-apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, "Helvetica Neue", sans-serif"#;
+        let palette = Palette::active(Self::kind());
         let colors = [
             ("ground", theme.ground),
             ("surface", theme.surface),
@@ -140,11 +139,11 @@ impl Theme {
             ("bad", theme.bad),
         ];
         [
-            ("scheme", scheme),
-            ("font", font),
-            ("control", "6px"),
-            ("box", "10px"),
-            ("panel", "12px"),
+            ("scheme", palette.mode),
+            ("font", palette.font("sans")),
+            ("control", palette.radius("control")),
+            ("box", palette.radius("box")),
+            ("panel", palette.radius("panel")),
         ]
         .into_iter()
         .map(|(key, value)| (key, value.to_owned()))
@@ -284,6 +283,26 @@ mod tests {
         assert!(ThemeStore::select("dark", "xlsft-dark"));
         assert_eq!(Theme::current().accent, gpui::rgb(0x2b7fff));
         assert_eq!(Theme::revision(), before.wrapping_add(2));
+    }
+
+    #[test]
+    fn standalone_pages_follow_the_effective_scheme_including_fonts_and_radii() {
+        for palette in PALETTES.iter() {
+            ThemeStore::select(palette.mode, palette.id);
+            Theme::set_mode(palette.mode);
+            let tokens: std::collections::BTreeMap<_, _> = Theme::page_tokens().collect();
+            assert_eq!(tokens.len(), 18);
+            assert_eq!(tokens["scheme"], palette.mode);
+            assert_eq!(tokens["font"], palette.font("sans"));
+            for role in ["control", "box", "panel"] {
+                assert_eq!(tokens[role], palette.radius(role));
+            }
+            assert_eq!(
+                tokens["ground"],
+                format!("#{:06x}", u32::from(palette.tokens().ground) >> 8)
+            );
+        }
+        STORE.set(ThemeStore::default());
     }
 
     fn luminance(color: Rgba) -> f32 {
