@@ -267,7 +267,17 @@ impl Shell {
             }
             Update::Profile(profile) => self.profile = Some(profile),
             Update::Folders(folders) => self.folder.recent = folders,
-            Update::Catalog(sessions) => self.sessions = sessions,
+            Update::Catalog(sessions) => {
+                self.sessions = sessions;
+                if self
+                    .selected
+                    .as_deref()
+                    .and_then(|id| self.sessions.get(id))
+                    .is_some_and(|info| info.archived)
+                {
+                    self.select(None, window, cx);
+                }
+            }
             Update::Connected(sessions) => {
                 self.navigating = false;
                 self.sessions = sessions;

@@ -1,5 +1,6 @@
 use gpui::{Context, Div, Focusable, KeyDownEvent, Window, div, prelude::*, px};
 use harness_locales::tt;
+use harness_session::Catalog;
 use harness_ui::{SANS, Theme, button, column, row};
 use harness_wire::harness::agent::v1::SessionInfo;
 
@@ -51,6 +52,21 @@ impl History {
         }
     }
 
+    fn destination(&self, sessions: &Catalog, direction: isize) -> Option<usize> {
+        let mut index = self.current;
+        loop {
+            index = index.checked_add_signed(direction)?;
+            let entry = self.entries.get(index)?;
+            if entry != &self.entries[self.current]
+                && entry
+                    .as_deref()
+                    .is_none_or(|id| sessions.get(id).is_some_and(|info| !info.archived))
+            {
+                return Some(index);
+            }
+        }
+    }
+
     pub(super) fn cancel(&mut self) {
         self.pending = None;
     }
@@ -92,22 +108,26 @@ impl Shell {
     }
 
     pub(super) fn can_go_back(&self) -> bool {
-        !self.busy() && self.history.current > 0
+        !self.busy() && self.history.destination(&self.sessions, -1).is_some()
     }
 
     pub(super) fn can_go_forward(&self) -> bool {
-        !self.busy() && self.history.current + 1 < self.history.entries.len()
+        !self.busy() && self.history.destination(&self.sessions, 1).is_some()
     }
 
     pub(super) fn go_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.can_go_back() {
-            self.visit(self.history.current - 1, window, cx);
+        if !self.busy()
+            && let Some(index) = self.history.destination(&self.sessions, -1)
+        {
+            self.visit(index, window, cx);
         }
     }
 
     pub(super) fn go_forward(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.can_go_forward() {
-            self.visit(self.history.current + 1, window, cx);
+        if !self.busy()
+            && let Some(index) = self.history.destination(&self.sessions, 1)
+        {
+            self.visit(index, window, cx);
         }
     }
 
@@ -278,6 +298,30 @@ impl Render for Shell {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn navigation_skips_archived_sessions_and_duplicate_destinations() {
+        let sessions = Catalog::new(vec![
+            SessionInfo {
+                id: "A".into(),
+                ..Default::default()
+            },
+            SessionInfo {
+                id: "B".into(),
+                archived: true,
+                ..Default::default()
+            },
+        ]);
+        let mut history = History::default();
+        history.visit(Some("A"));
+        history.visit(Some("B"));
+        history.visit(None);
+        assert_eq!(history.destination(&sessions, -1), Some(1));
+        history.current = 1;
+        assert_eq!(history.destination(&sessions, 1), Some(3));
+        history.current = 0;
+        assert_eq!(history.destination(&sessions, -1), None);
+    }
 
     #[test]
     fn failed_navigation_preserves_history_and_new_paths_replace_forward_entries() {
