@@ -23,7 +23,7 @@ use gpui::{
 use harness_locales::tt;
 use harness_session::Session;
 use harness_ui::{SANS, Theme, column};
-use harness_wire::harness::agent::v1::session_event::Event;
+use harness_wire::harness::agent::v1::{SessionInfo, session_event::Event};
 use harness_workspace::{Command, Context as Capabilities, Placement, Registry};
 use timeline::{Row, Timeline};
 
@@ -46,6 +46,12 @@ pub struct AppendDraft {
     pub text: String,
 }
 
+/// Open a side conversation with this message as context, without sending it.
+pub struct AskSideChat {
+    /// Entire authored message, excluding attachments and hidden reasoning.
+    pub text: String,
+}
+
 /// A tool operation for the owning window to dispatch against its active session.
 pub struct Invoke {
     /// Requested operation, revalidated against the current tool.
@@ -59,6 +65,7 @@ pub struct Transcript {
     registry: Arc<Registry>,
     presenters: &'static [EventPresentation],
     session: Option<Arc<RwLock<Session>>>,
+    side_chat: fn(&SessionInfo) -> bool,
     log_id: String,
     capabilities: Capabilities,
     timeline: Timeline,
@@ -71,6 +78,7 @@ pub struct Transcript {
 
 impl EventEmitter<Invoke> for Transcript {}
 impl EventEmitter<AppendDraft> for Transcript {}
+impl EventEmitter<AskSideChat> for Transcript {}
 
 impl From<Arc<Registry>> for Transcript {
     fn from(registry: Arc<Registry>) -> Self {
@@ -91,6 +99,7 @@ impl Transcript {
             registry,
             presenters: &[],
             session: None,
+            side_chat: |_| false,
             log_id: String::new(),
             capabilities: Capabilities::default(),
             timeline: Timeline::default(),
@@ -116,6 +125,12 @@ impl Transcript {
         self
     }
 
+    /// Use the window's side conversation availability check when offering a message quote.
+    pub fn with_side_chat(mut self, available: fn(&SessionInfo) -> bool) -> Self {
+        self.side_chat = available;
+        self
+    }
+
     /// Share the same tool declarations with the window's action dispatcher.
     pub fn registry(&self) -> &Arc<Registry> {
         &self.registry
@@ -125,6 +140,7 @@ impl Transcript {
     pub fn clear(&mut self, cx: &mut Context<Self>) {
         *self = Self {
             presenters: self.presenters,
+            side_chat: self.side_chat,
             ..Self::new(self.registry.clone())
         };
         cx.notify();
@@ -239,7 +255,7 @@ impl Transcript {
                         Some(Event::AssistantMessage(_) | Event::UserMessage(_))
                     ) =>
                 {
-                    self.message(*i, frame, current.writable(), theme, window, cx)
+                    self.message(*i, frame, &current, theme, window, cx)
                 }
                 Some(frame) => content::event(*i, frame.event.as_ref(), theme),
                 None => div(),

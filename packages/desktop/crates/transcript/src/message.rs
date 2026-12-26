@@ -2,13 +2,14 @@ use std::sync::Arc;
 
 use gpui::{Context, Div, SharedString, div, prelude::*, px, relative};
 use harness_locales::tt;
+use harness_session::Session;
 use harness_ui::{Theme, column, copy_button, icon, icon_button, row, tooltip};
 use harness_wire::harness::{
     agent::v1::{SessionEvent, session_event::Event},
     llm::v1::{ContentBlock, content_block::Block},
 };
 
-use crate::{AppendDraft, Transcript, content::metadata, time::timestamp};
+use crate::{AppendDraft, AskSideChat, Transcript, content::metadata, time::timestamp};
 
 fn attachment(text: &str) -> Option<&str> {
     let (name, _) = text
@@ -22,6 +23,42 @@ fn attachment(text: &str) -> Option<&str> {
 enum Author {
     User,
     Assistant,
+}
+
+#[derive(Clone, Copy)]
+enum Action {
+    Edit,
+    Reply,
+    SideChat,
+}
+
+impl Action {
+    fn available(self, session: &Session, view: &Transcript) -> bool {
+        session.writable()
+            && (!matches!(self, Self::SideChat) || session.info().is_some_and(view.side_chat))
+    }
+
+    fn label(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Edit => ("edit", tt("Edit in composer")),
+            Self::Reply => ("quote", tt("Reply")),
+            Self::SideChat => ("chat", tt("New side chat with this message")),
+        }
+    }
+
+    fn dispatch(self, source: &str, cx: &mut Context<Transcript>) {
+        match self {
+            Self::Edit => cx.emit(AppendDraft {
+                text: source.to_owned(),
+            }),
+            Self::Reply => cx.emit(AppendDraft {
+                text: quote(source),
+            }),
+            Self::SideChat => cx.emit(AskSideChat {
+                text: source.to_owned(),
+            }),
+        }
+    }
 }
 
 fn copy_source(parts: &[ContentBlock], author: Author) -> String {
@@ -70,7 +107,7 @@ impl Transcript {
         &self,
         index: usize,
         frame: &SessionEvent,
-        writable: bool,
+        current: &Session,
         theme: Theme,
         window: &mut gpui::Window,
         cx: &mut Context<Self>,
@@ -161,15 +198,20 @@ impl Transcript {
             )
             .disabled(empty),
         );
-        if writable && !empty {
-            let (glyph, label) = match author {
-                Author::User => ("edit", tt("Edit in composer")),
-                Author::Assistant => ("quote", tt("Reply")),
-            };
+        let primary = match author {
+            Author::User => Action::Edit,
+            Author::Assistant => Action::Reply,
+        };
+        for action in [primary, Action::SideChat] {
+            if empty || !action.available(current, self) {
+                continue;
+            }
+            let (glyph, label) = action.label();
+            let source = source.clone();
             let log = self.log_id.clone();
             let session = self.session.as_ref().map(Arc::downgrade);
             footer = footer.child(
-                icon_button("draft", glyph, label, theme)
+                icon_button(glyph, glyph, label, theme)
                     .size(14.)
                     .hit_size(26.)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -182,17 +224,12 @@ impl Transcript {
                         {
                             return;
                         }
-                        if !active
-                            .read()
-                            .is_ok_and(|current| current.log_id() == log && current.writable())
-                        {
+                        if !active.read().is_ok_and(|current| {
+                            current.log_id() == log && action.available(&current, this)
+                        }) {
                             return;
                         }
-                        let text = match author {
-                            Author::User => source.to_string(),
-                            Author::Assistant => quote(&source),
-                        };
-                        cx.emit(AppendDraft { text });
+                        action.dispatch(&source, cx);
                     })),
             );
         }
@@ -228,6 +265,26 @@ mod tests {
                 ..Default::default()
             })),
         }
+    }
+
+    #[test]
+    fn side_chats_require_both_a_registered_pane_and_a_writable_session() {
+        use harness_wire::harness::agent::v1::{SessionInfo, SubscribeResponse};
+        let mut session = Session::new("chat");
+        session.apply(SubscribeResponse {
+            session: Some(SessionInfo {
+                id: "chat".into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+        let view = Transcript::new(Arc::default());
+        assert!(Action::Reply.available(&session, &view));
+        assert!(!Action::SideChat.available(&session, &view));
+        let view = view.with_side_chat(|info| info.id == "chat");
+        assert!(Action::SideChat.available(&session, &view));
+        session.subscribe();
+        assert!(!Action::SideChat.available(&session, &view));
     }
 
     #[test]
