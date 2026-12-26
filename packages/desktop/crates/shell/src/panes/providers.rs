@@ -11,9 +11,7 @@ use gpui::{
 };
 use harness_input::{Changed, TextInput};
 use harness_locales::{format_tt, tt};
-use harness_ui::{
-    Theme, button, column, icon, icon_button, list_action, pane, row, spinner, tooltip,
-};
+use harness_ui::{Theme, button, icon, icon_button, list_action, pane, row, spinner, tooltip};
 use harness_wire::harness::{agent::v1 as agent, llm::v1 as llm};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -199,31 +197,11 @@ impl Providers {
         );
     }
 
-    fn identity(name: &str, description: String, theme: Theme) -> Div {
-        column()
-            .flex_1()
-            .min_w_0()
-            .gap(px(2.))
-            .child(
-                div()
-                    .truncate()
-                    .text_color(theme.strong)
-                    .child(name.to_owned()),
-            )
-            .child(
-                div()
-                    .truncate()
-                    .text_size(px(11.5))
-                    .text_color(theme.muted)
-                    .child(description),
-            )
-    }
-
     fn header(glyph: &'static str, name: &str, address: &str, theme: Theme) -> Div {
         row()
             .gap(px(8.))
             .child(icon(glyph, 16., theme.muted))
-            .child(Self::identity(name, address.into(), theme))
+            .child(pane::caption(name.to_owned(), address.to_owned(), theme))
     }
 
     fn remove(
@@ -249,7 +227,7 @@ impl Providers {
             .py(px(8.))
             .border_t_1()
             .border_color(theme.line)
-            .child(Self::identity(name, description, theme))
+            .child(pane::caption(name.to_owned(), description, theme))
     }
 
     fn toolbar(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
