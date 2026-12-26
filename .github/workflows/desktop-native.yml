@@ -1,0 +1,71 @@
+name: desktop-native
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['packages/desktop/**', 'packages/client/**', 'packages/legacy/web/app/assets/mascot-cat-animated.svg', 'packages/legacy/web/modules/ui/**', 'proto/**', '.github/workflows/desktop-native.yml']
+  pull_request:
+    paths: ['packages/desktop/**', 'packages/client/**', 'packages/legacy/web/app/assets/mascot-cat-animated.svg', 'packages/legacy/web/modules/ui/**', 'proto/**', '.github/workflows/desktop-native.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # GPUI's runtime_shaders feature avoids a separate Metal Toolchain download on macOS.
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: packages/desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: packages/client/go.mod
+          cache-dependency-path: packages/client/go.sum
+      - name: Install Rust checks
+        run: rustup component add clippy rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            packages/desktop
+            packages/desktop/crates/wire/generator
+      - name: Check module boundaries and translations
+        run: |
+          python3 -B -m unittest discover -s scripts -p 'test_*.py'
+          python3 scripts/check-architecture.py
+          python3 scripts/check-locales.py
+          python3 scripts/import-icons.py
+          git diff --exit-code -- crates/ui/src/masks.rs
+      - name: Check formatting
+        run: |
+          cargo fmt --all --check
+          cargo fmt --manifest-path crates/wire/generator/Cargo.toml --check
+      - name: Verify generated Rust bindings
+        run: cargo run --locked --manifest-path crates/wire/generator/Cargo.toml -- --check
+      - name: Lint all targets
+        run: |
+          cargo clippy --locked --workspace --all-features --all-targets -- -D warnings
+          cargo clippy --locked --manifest-path crates/wire/generator/Cargo.toml --all-targets -- -D warnings
+      - name: Test desktop and generator
+        run: |
+          cargo test --locked --workspace --all-features
+          cargo test --locked --manifest-path crates/wire/generator/Cargo.toml
+      - name: Build with and without tool presentations
+        run: |
+          cargo build --locked -p harness-desktop --all-features
+          cargo build --locked -p harness-desktop --no-default-features
+          cargo test --locked -p harness-desktop --no-default-features
+      - name: Verify the signed development bundle
+        run: |
+          binary="$(bash scripts/native-bundle.sh)"
+          test -x "$binary"
+          codesign --verify --strict "${binary%/Contents/MacOS/*}"
+      - name: Exercise the Go sidecar and local echo gateway
+        run: bash crates/smoke/run.sh
