@@ -330,25 +330,55 @@ impl Providers {
         )
     }
 
+    fn choice(
+        id: &str,
+        name: &str,
+        leading: impl IntoElement,
+        description: &str,
+        status: &str,
+        theme: Theme,
+    ) -> Stateful<Div> {
+        list_action(
+            pane::item(gpui::SharedString::from(id.to_owned()), theme),
+            theme,
+        )
+        .h(px(if description.is_empty() { 44. } else { 54. }))
+        .px(px(8.))
+        .gap(px(12.))
+        .text_size(px(14.))
+        .text_color(theme.strong)
+        .tooltip(tooltip(name.to_owned()))
+        .child(harness_ui::monogram(leading, theme))
+        .child(pane::caption(
+            name.to_owned(),
+            description.to_owned(),
+            theme,
+        ))
+        .when(!status.is_empty(), |view| {
+            view.child(
+                row()
+                    .gap(px(6.))
+                    .text_size(px(12.))
+                    .text_color(theme.muted)
+                    .child(div().size(px(8.)).rounded_full().bg(theme.accent))
+                    .child(status.to_owned()),
+            )
+        })
+        .child(icon("right", 14., theme.muted))
+    }
+
     fn entry(
         &self,
         id: &str,
         name: &str,
         glyph: &'static str,
+        status: &str,
         theme: Theme,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let key = id.to_owned();
-        list_action(
-            pane::item(gpui::SharedString::from(key.clone()), theme),
-            theme,
-        )
-        .h(px(38.))
-        .tooltip(tooltip(name.to_owned()))
-        .child(icon(glyph, 15., theme.muted))
-        .child(div().min_w_0().flex_1().truncate().child(name.to_owned()))
-        .child(icon("right", 12., theme.muted))
-        .on_click(cx.listener(move |this, _, _, cx| this.select(Some(key.clone()), cx)))
+        Self::choice(id, name, icon(glyph, 16., theme.strong), "", status, theme)
+            .on_click(cx.listener(move |this, _, _, cx| this.select(Some(key.clone()), cx)))
     }
 
     fn render_catalog(
@@ -359,7 +389,8 @@ impl Providers {
     ) -> Stateful<Div> {
         let query = self.query.read(cx).value().trim().to_lowercase();
         let matches = |text: &str| text.to_lowercase().contains(&query);
-        let mut body = pane::body("providers-body", theme);
+        let mut body = pane::body("providers-body", theme)
+            .when(self.selected.is_none(), |body| body.gap(px(0.)));
         let mut empty = true;
         match catalog {
             Catalog::Local(data) => {
@@ -385,6 +416,7 @@ impl Providers {
                             &provider.id,
                             &provider.name,
                             "server",
+                            "",
                             theme,
                             cx,
                         ));
@@ -402,6 +434,7 @@ impl Providers {
                             &provider.id,
                             &provider.display_name,
                             "box",
+                            "",
                             theme,
                             cx,
                         ));

@@ -171,16 +171,14 @@ impl Providers {
             }
             let id = preset.id.clone();
             body = body.child(
-                list_action(
-                    pane::item(gpui::SharedString::from(format!("offer-{id}")), theme),
+                Self::choice(
+                    &format!("offer-{id}"),
+                    &preset.display_name,
+                    div().text_size(px(11.)).child(preset.icon.clone()),
+                    &preset.description,
+                    "",
                     theme,
                 )
-                .child(pane::caption(
-                    preset.display_name.clone(),
-                    preset.description.clone(),
-                    theme,
-                ))
-                .child(icon("plus", 14., theme.muted))
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.open_preset(&id, window, cx)),
                 ),

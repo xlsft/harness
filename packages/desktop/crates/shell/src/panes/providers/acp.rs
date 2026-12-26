@@ -149,7 +149,7 @@ impl Providers {
                         .any(|s| s.to_lowercase().contains(query))
             }) {
                 empty = false;
-                body = body.child(self.entry(&agent.id, &agent.name, "agent", theme, cx));
+                body = body.child(self.entry(&agent.id, &agent.name, "agent", "", theme, cx));
             }
         }
         body.when(empty, |body| {

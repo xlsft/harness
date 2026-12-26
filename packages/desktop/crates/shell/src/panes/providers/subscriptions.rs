@@ -240,26 +240,23 @@ impl Providers {
             } else {
                 ""
             };
-            body = body.child(
-                self.entry(plan.id(), plan.name(), "box", theme, cx)
-                    .child(status),
-            );
+            body = body.child(self.entry(plan.id(), plan.name(), "box", status, theme, cx));
             empty = false;
         }
         if "github copilot".contains(query) {
             body = body.child(
-                list_action(pane::item("copilot", theme), theme)
-                    .h(px(38.))
-                    .child(icon("agent", 15., theme.muted))
-                    .child(pane::caption(
-                        "GitHub Copilot",
-                        tt("providers.subscription.copilot"),
-                        theme,
-                    ))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.switch(Tab::Acp, window, cx);
-                        this.select(Some(COPILOT.into()), cx);
-                    })),
+                Self::choice(
+                    "copilot",
+                    "GitHub Copilot",
+                    icon("agent", 16., theme.strong),
+                    tt("providers.subscription.copilot"),
+                    "",
+                    theme,
+                )
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.switch(Tab::Acp, window, cx);
+                    this.select(Some(COPILOT.into()), cx);
+                })),
             );
             empty = false;
         }
