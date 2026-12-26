@@ -52,8 +52,8 @@ impl Shell {
                     self.pending_link = Some(link);
                 }
             }
-            DeepLink::Settings { .. } => {
-                self.error = Some(tt("Settings are not available in this build.").into());
+            DeepLink::Settings { section } => {
+                self.open_settings(Some(section.clone()), window, cx);
             }
         }
         cx.notify();

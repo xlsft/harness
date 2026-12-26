@@ -47,3 +47,24 @@ fn device_events_refresh_the_closed_pane_and_cancel_obsolete_reads(cx: &mut Test
     assert_eq!(Theme::mode(), "light");
     Theme::set_mode("system");
 }
+
+#[gpui::test]
+fn a_settings_link_opens_the_requested_section_without_starting_a_session(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    app.shell.update_in(cx, |shell, window, cx| {
+        shell.open_link(
+            harness_links::DeepLink::Settings {
+                section: "memory".into(),
+            },
+            window,
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("pane-host").is_some());
+    assert!(matches!(
+        app.commands.try_recv(),
+        Ok(Command::Query(Query::GetUserPreferences(_)))
+    ));
+    assert!(app.commands.is_empty());
+}
