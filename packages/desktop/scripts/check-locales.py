@@ -7,8 +7,26 @@ import re
 import sys
 
 
-CALL = re.compile(r'\b(?:format_)?tt\s*\(\s*("(?:[^"\\]|\\.)*")\s*[,)]')
+# Consume comments and unrelated strings first so examples inside them stay inert.
+STRING = r'"(?:[^"\\]|\\.)*"'
+TOKEN = re.compile(
+    r"'(?:[^'\\]|\\.)'|"
+    rf'//[^\n]*|/\*.*?\*/|r(?P<skip>#*)".*?"(?P=skip)|{STRING}|'
+    rf'\b(?:format_)?tt\s*\(\s*(?:(?P<quoted>{STRING})|'
+    r'r(?P<hashes>#*)"(?P<raw>.*?)"(?P=hashes))\s*[,)]',
+    re.DOTALL,
+)
 PLACEHOLDER = re.compile(r'\{\d+\}')
+
+
+def messages(source):
+    """Yield lines and literal translation keys from a Rust source file."""
+    for token in TOKEN.finditer(source):
+        key = token["raw"]
+        if token["quoted"] is not None:
+            key = json.loads(token["quoted"])
+        if key is not None:
+            yield source.count("\n", 0, token.start()) + 1, key
 
 
 def check(root):
@@ -18,14 +36,13 @@ def check(root):
         tag: json.loads((directory / f"{tag}.json").read_text(encoding="utf-8"))
         for tag in ("ru", "zh-Hans")
     }
-    for pattern in ("app/src/**/*.rs", "crates/*/src/**/*.rs", "features/*/src/**/*.rs"):
+    # Check optional modules even when the local Cargo build omits those features.
+    for pattern in ("app/src/**/*.rs", "crates/*/src/**/*.rs", "features/**/src/**/*.rs"):
         for path in sorted(root.glob(pattern)):
             relative = path.relative_to(root)
             if relative.parts[:2] in (("crates", "locales"), ("crates", "wire")):
                 continue
-            source = path.read_text(encoding="utf-8")
-            for call in CALL.finditer(source):
-                key = json.loads(call.group(1))
+            for line, key in messages(path.read_text(encoding="utf-8")):
                 for tag, pack in packs.items():
                     value = pack.get(key)
                     if not value or not value.strip():
@@ -34,7 +51,6 @@ def check(root):
                         reason = "placeholder mismatch"
                     else:
                         continue
-                    line = source.count("\n", 0, call.start()) + 1
                     yield f"{relative}:{line}: {tag} {reason} for {key!r}"
 
 
