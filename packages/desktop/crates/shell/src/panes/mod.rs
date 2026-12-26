@@ -147,6 +147,15 @@ impl PaneContext {
         self.new_folder_draft("", text, window, cx);
     }
 
+    fn new_issue_draft(
+        &self,
+        draft: harness_wire::harness::agent::v1::PrepareIssueSessionResponse,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let _ = self.shell.update(cx, |shell, cx| shell.new_issue_draft(draft, window, cx));
+    }
+
     fn new_folder_draft(&self, folder: &str, text: &str, window: &mut Window, cx: &mut App) {
         let _ = self.shell.update(cx, |shell, cx| {
             if shell.new_session(window, cx) {
