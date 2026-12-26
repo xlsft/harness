@@ -1,5 +1,7 @@
 //! Present file and notebook changes without reading the current file.
 
+mod net;
+
 use std::fmt::Write;
 
 use harness_locales::tt;
@@ -41,6 +43,7 @@ const fn edit(id: &'static str, name: &'static str) -> ToolPresentation {
         group: |_| Some("files.edit".into()),
         body: diff,
         patch: Some(file_diff),
+        net_patch: Some(net::net_patch),
         ..ToolPresentation::exact(id, name)
     }
 }

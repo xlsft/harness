@@ -5,6 +5,7 @@ edition.workspace = true
 publish = false
 
 [dependencies]
+git2 = { version = "0.20", default-features = false }
 harness-locales = { path = "../../crates/locales" }
 harness-workspace = { path = "../../crates/workspace" }
 harness-wire = { path = "../../crates/wire" }

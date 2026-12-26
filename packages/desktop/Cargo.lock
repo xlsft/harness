@@ -2556,6 +2556,7 @@ dependencies = [
 name = "harness-edit"
 version = "0.1.0"
 dependencies = [
+ "git2",
  "harness-locales",
  "harness-wire",
  "harness-workspace",
