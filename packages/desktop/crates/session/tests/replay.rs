@@ -151,3 +151,30 @@ fn background_markers_stay_with_their_calls_across_replay() {
         );
     }
 }
+
+#[test]
+fn goal_updates_obey_presence_order_and_log_replacement() {
+    use harness_wire::harness::agent::v1::GoalState::{Active, Paused};
+    let mut session = Session::new(SESSION);
+    replay(
+        &mut session,
+        [
+            control("first", None),
+            fixtures::goal(1, Some(Active)),
+            fixtures::goal(2, Some(Paused)),
+        ],
+    );
+    assert_eq!(
+        session.apply(fixtures::goal(1, Some(Active))),
+        Apply::Duplicate
+    );
+    assert_eq!(session.goal().unwrap().state(), Paused);
+    replay(&mut session, [fixtures::goal(3, None)]);
+    assert!(session.goal().is_none());
+    replay(&mut session, [fixtures::goal(4, Some(Active))]);
+    assert_eq!(
+        session.apply(control("second", None)),
+        Apply::ReplayRequired
+    );
+    assert!(session.goal().is_none());
+}

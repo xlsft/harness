@@ -10,7 +10,7 @@ pub use activity::subagent_running;
 pub use catalog::Catalog;
 
 use harness_wire::harness::agent::v1::{
-    PermissionRequest, SessionEvent, SessionInfo, SimulatorActivity, SlashCommandResult,
+    Goal, PermissionRequest, SessionEvent, SessionInfo, SimulatorActivity, SlashCommandResult,
     SubscribeRequest, SubscribeResponse, UserMessage, session_event::Event,
 };
 pub use tools::ToolCall;
@@ -45,6 +45,7 @@ pub struct Session {
     tools: Tools,
     activity: Activity,
     pending: Vec<usize>,
+    goal: Option<usize>,
     queue: Option<usize>,
     simulator: Option<usize>,
     slash: Option<usize>,
@@ -67,6 +68,7 @@ impl Session {
             tools: Tools::default(),
             activity: Activity::default(),
             pending: Vec::new(),
+            goal: None,
             queue: None,
             simulator: None,
             slash: None,
@@ -161,6 +163,14 @@ impl Session {
             return None;
         };
         Some((result, &frame.timestamp))
+    }
+
+    /// The latest goal on this log. An explicit empty update clears the previous goal.
+    pub fn goal(&self) -> Option<&Goal> {
+        match self.events[self.goal?].event.as_ref()? {
+            Event::GoalUpdated(update) => update.goal.as_ref(),
+            _ => None,
+        }
     }
 
     /// Latest queue snapshot, including held messages that survive a turn ending.
@@ -258,6 +268,7 @@ impl Session {
                 Event::DeviceSettingsChanged(_) => self.device_revision += 1,
                 Event::SimulatorActivity(_) => self.simulator = Some(self.events.len()),
                 Event::SlashCommandResult(_) => self.slash = Some(self.events.len()),
+                Event::GoalUpdated(_) => self.goal = Some(self.events.len()),
                 Event::QueueChanged(_) => self.queue = Some(self.events.len()),
                 Event::TurnStarted(_) => self.running = true,
                 Event::TurnFinished(_) => self.finish_turn(),

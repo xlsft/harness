@@ -205,3 +205,20 @@ pub fn bash(index: i64, reason: Option<BackgroundReason>) -> [SubscribeResponse;
         ),
     ]
 }
+
+pub fn goal(
+    seq: i64,
+    state: Option<harness_wire::harness::agent::v1::GoalState>,
+) -> SubscribeResponse {
+    use harness_wire::harness::agent::v1::{Goal, GoalUpdated};
+    frame(
+        seq,
+        Event::GoalUpdated(GoalUpdated {
+            goal: state.map(|state| Goal {
+                condition: "All checks pass".into(),
+                state: state.into(),
+                ..Default::default()
+            }),
+        }),
+    )
+}
