@@ -57,6 +57,12 @@ impl Connection {
                     .read()
                     .is_ok_and(|session| crate::eligibility::can_send(&session, &call.request))
             }),
+            Query::RunShellCommand(call) => {
+                self.selected(&call.request.session_id) && !call.request.command.trim().is_empty()
+            }
+            Query::StopShellCommand(call) => {
+                self.selected(&call.request.session_id) && !call.request.command_id.is_empty()
+            }
             Query::StopTask(call) => {
                 self.selected(&call.request.session_id) && !call.request.task_id.is_empty()
             }
