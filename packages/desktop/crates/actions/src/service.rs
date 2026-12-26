@@ -307,6 +307,10 @@ macro_rules! feature_queries {
                 list_connection_fields LIST_CONNECTION_FIELDS ListConnectionFields ListConnectionFieldsRequest ListConnectionFieldsResponse;
                 start_tracker_oauth START_TRACKER_O_AUTH StartTrackerOAuth StartTrackerOAuthRequest StartTrackerOAuthResponse;
             }
+            llm::usage_service {
+                get_my_usage GET_MY_USAGE GetMyUsage GetMyUsageRequest GetMyUsageResponse;
+                get_usage GET_USAGE GetUsage GetUsageRequest GetUsageResponse;
+            }
             llm::provider_service {
                 list_providers LIST_PROVIDERS ListProviders ListProvidersRequest ListProvidersResponse;
                 list_presets LIST_PRESETS ListPresets ListPresetsRequest ListPresetsResponse;
