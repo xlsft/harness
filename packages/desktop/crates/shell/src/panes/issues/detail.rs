@@ -152,6 +152,7 @@ impl Issues {
                     .child(card.title.clone()),
             )
             .child(div().text_color(theme.muted).child(meta))
+            .child(self.actions(card, board, members.map_or(&[], Vec::as_slice), theme, cx))
             .when(!card.labels.is_empty(), |v| v.child(card.labels.join(", ")))
             .child(div().child(card.description.clone()))
             .when_some(detail.issue.as_ref(), |view, issue| {

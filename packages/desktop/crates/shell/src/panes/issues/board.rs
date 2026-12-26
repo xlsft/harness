@@ -1,9 +1,20 @@
 use gpui::{Context, Div, SharedString, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, column, list_action, menu_item, pane, row, tooltip};
+use harness_ui::{Theme, button, column, list_action, menu_item, pane, row, tooltip};
 use harness_wire::harness::library::v1::{Board, BoardScope, Card, CardOutputStatus};
 
 use super::{Issues, filters::priority};
+
+struct Drag(SharedString);
+
+impl Render for Drag {
+    fn render(&mut self, window: &mut gpui::Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .bg(Theme::from_appearance(window.appearance()).surface)
+            .p_2()
+            .child(self.0.clone())
+    }
+}
 
 fn board_name(board: &Board) -> String {
     if board.scope() == BoardScope::Personal {
@@ -28,7 +39,20 @@ impl Issues {
                     .selected(self.route.board == id)
                     .on_click(cx.listener(move |this, _, _, cx| this.select_board(id.clone(), cx)))
             }));
-        let frame = pane::frame(theme).child(pane::toolbar(theme).child(menu));
+        let frame = pane::frame(theme).child(
+            pane::toolbar(theme).child(menu).when(
+                self.board
+                    .data()
+                    .and_then(|data| data.board.as_ref())
+                    .is_some_and(|board| board.can_configure),
+                |bar| {
+                    bar.child(
+                        button("sync", tt("issues.board.sync"), theme)
+                            .on_click(cx.listener(|this, _, _, cx| this.sync_board(cx))),
+                    )
+                },
+            ),
+        );
         let Some(response) = self.board.data() else {
             return if self.loading() {
                 frame.child(pane::loading(theme))
@@ -53,6 +77,12 @@ impl Issues {
                         .filter(|card| card.stage_id == stage.id);
                     column().w(px(280.)).flex_none().h_full().min_h_0().child(
                         pane::body(SharedString::from(stage.id.clone()), theme)
+                            .when(board.can_edit, |view| {
+                                let id = stage.id.clone();
+                                view.on_drop(cx.listener(move |this, card: &Card, _, cx| {
+                                    this.drop_card(card, &id, "", cx)
+                                }))
+                            })
                             .child(
                                 pane::section(stage.name.clone(), theme)
                                     .child(cards.clone().count().to_string()),
@@ -103,6 +133,25 @@ impl Issues {
             .p(px(10.))
             .bg(theme.surface)
             .tooltip(tooltip(card.title.clone()))
+            .when(
+                !self.filters.active
+                    && self
+                        .board
+                        .data()
+                        .and_then(|data| data.board.as_ref())
+                        .is_some_and(|board| board.can_edit),
+                |view| {
+                    let stage = card.stage_id.clone();
+                    let before = card.id.clone();
+                    view.on_drag(card.clone(), |card, _, _, cx| {
+                        cx.new(|_| Drag(card.key.clone().into()))
+                    })
+                    .on_drop(cx.listener(move |this, card: &Card, _, cx| {
+                        cx.stop_propagation();
+                        this.drop_card(card, &stage, &before, cx);
+                    }))
+                },
+            )
             .child(
                 div()
                     .text_color(theme.strong)

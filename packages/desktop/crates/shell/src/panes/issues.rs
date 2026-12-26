@@ -1,5 +1,6 @@
 //! The issue workspace owns project and board navigation, list filters and the selected card.
 
+mod actions;
 mod board;
 mod detail;
 mod filters;
@@ -61,6 +62,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             board: Resource::default(),
             filters: Filters::new(window, cx),
             detail: Detail::default(),
+            save: Resource::default(),
         };
         issues.refresh(cx);
         issues
@@ -76,6 +78,7 @@ struct Issues {
     board: Resource<GetBoardResponse>,
     filters: Filters,
     detail: Detail,
+    save: Resource<actions::Effect>,
 }
 
 impl Issues {
@@ -244,6 +247,19 @@ fn project_name(project: &Project) -> String {
 impl Render for Issues {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::from_appearance(window.appearance());
+        if self.save.loading() {
+            return pane::frame(theme).child(pane::loading(theme));
+        }
+        if let Some(error) = self.save.error() {
+            return pane::frame(theme).child(pane::error(error.to_owned(), theme).child(
+                harness_ui::button("return", tt("common.action.back"), theme).on_click(
+                    cx.listener(|this, _, _, cx| {
+                        this.save.clear();
+                        this.refresh(cx);
+                    }),
+                ),
+            ));
+        }
         if !self.route.card.is_empty() {
             return self.render_detail(theme, cx);
         }
