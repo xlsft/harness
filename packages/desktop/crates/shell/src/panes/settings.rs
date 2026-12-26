@@ -34,7 +34,8 @@ impl Section {
     }
 }
 
-fn sections() -> [Section; 8] {
+fn sections() -> Vec<Section> {
+    let speech = Pane::settings("speech");
     [
         Section {
             key: "appearance",
@@ -67,6 +68,12 @@ fn sections() -> [Section; 8] {
             keywords: "auto notes remember forget index project",
         },
         Section {
+            key: "speech",
+            label: speech.title(),
+            glyph: speech.icon(),
+            keywords: "voice dictation microphone stt tts read aloud",
+        },
+        Section {
             key: "sandbox",
             label: tt("Sandbox"),
             glyph: "box",
@@ -84,7 +91,7 @@ fn sections() -> [Section; 8] {
             glyph: "info",
             keywords: "version status",
         },
-    ]
+    ].into_iter().filter(|item| item.key != "speech" || speech != Pane::Settings).collect()
 }
 
 struct Settings {
@@ -289,6 +296,10 @@ mod tests {
         assert!(entries[1].matches("Locale"));
         assert!(entries[2].matches(tt("Models")));
         assert!(!entries[0].matches("hooks"));
+        assert_eq!(
+            entries.iter().any(|item| item.key == "speech"),
+            Pane::settings("speech") != Pane::Settings
+        );
         for item in entries {
             assert!(item.matches(""));
         }
