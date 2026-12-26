@@ -318,6 +318,8 @@ macro_rules! feature_queries {
                 update_project UPDATE_PROJECT UpdateProject UpdateProjectRequest UpdateProjectResponse;
             }
             agent::real_browser_service {
+                get_real_chrome GET_REAL_CHROME GetRealChrome GetRealChromeRequest GetRealChromeResponse;
+                revoke_browser_site REVOKE_BROWSER_SITE RevokeBrowserSite RevokeBrowserSiteRequest RevokeBrowserSiteResponse;
                 record_browser RECORD_BROWSER RecordBrowser RecordBrowserRequest RecordBrowserResponse;
             }
             library::tracker_connection_service {

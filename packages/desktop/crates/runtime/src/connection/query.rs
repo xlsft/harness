@@ -102,6 +102,7 @@ impl Connection {
             Query::DeleteDocument(call) => {
                 !call.request.id.is_empty() && call.request.base_version.is_some_and(|v| v > 0)
             }
+            Query::RevokeBrowserSite(call) => !call.request.site.trim().is_empty(),
             Query::StopTask(call) => {
                 self.selected(&call.request.session_id) && !call.request.task_id.is_empty()
             }
