@@ -10,9 +10,9 @@ use harness_input::Confirmation;
 use harness_locales::tt;
 use harness_ui::{Theme, icon_button, menu_item, pane, spinner};
 use harness_wire::harness::agent::v1::{
-    InspectMcpServerResponse, ListMcpCommandsRequest, ListMcpCommandsResponse,
-    ListMcpResourcesRequest, ListMcpResourcesResponse, ListMcpServersRequest,
-    ListMcpServersResponse, SessionInfo,
+    InspectMcpServerResponse, ListExtensionConnectorsRequest, ListExtensionConnectorsResponse,
+    ListMcpCommandsRequest, ListMcpCommandsResponse, ListMcpResourcesRequest,
+    ListMcpResourcesResponse, SessionInfo,
 };
 
 use super::{PaneContext, resource::Resource};
@@ -25,7 +25,7 @@ enum Tab {
 }
 
 enum Listing {
-    Connectors(ListMcpServersResponse),
+    Connectors(ListExtensionConnectorsResponse),
     Commands(ListMcpCommandsResponse),
     Resources(ListMcpResourcesResponse),
 }
@@ -125,7 +125,7 @@ impl Extensions {
         self.listing.load(cx, |this| &mut this.listing, async move {
             match tab {
                 Tab::Connectors => service
-                    .list_mcp_servers(ListMcpServersRequest { folder })
+                    .list_extension_connectors(ListExtensionConnectorsRequest { cwd: folder })
                     .await
                     .map(Listing::Connectors),
                 Tab::Commands => service

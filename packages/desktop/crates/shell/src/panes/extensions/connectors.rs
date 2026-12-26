@@ -2,22 +2,44 @@ use gpui::{AnyElement, Context, Div, Rgba, SharedString, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Theme, column, icon, list_action, pane, row, tooltip};
 use harness_wire::harness::{
-    agent::v1::{InspectMcpServerRequest, ListMcpServersResponse, McpServerEntry, McpServerState},
-    mcp::v1::{Server, Transport},
+    agent::v1::{
+        ConnectorStatus, ExtensionConnector, InspectMcpServerRequest,
+        ListExtensionConnectorsResponse, McpServerEntry, McpServerState,
+    },
+    mcp::v1::Server,
 };
 
 use super::{Extensions, Listing, Tab};
 
-fn state_label(state: McpServerState, theme: Theme) -> (&'static str, Rgba) {
+fn state_label(state: ConnectorStatus, theme: Theme) -> (&'static str, Rgba) {
     match state {
-        McpServerState::Ready => (tt("Ready"), theme.ok),
-        McpServerState::Disabled => (tt("Off"), theme.muted),
-        McpServerState::NeedsTrust => (tt("Folder not trusted"), theme.muted),
-        McpServerState::NeedsApproval => (tt("Needs your approval"), theme.bad),
-        McpServerState::Denied => (tt("Not allowed here"), theme.muted),
-        McpServerState::NeedsAuth => (tt("Needs sign-in"), theme.bad),
-        McpServerState::Unavailable => (tt("Unavailable"), theme.bad),
-        McpServerState::Unspecified => (tt("Unknown"), theme.muted),
+        ConnectorStatus::Connected => (tt("Connected"), theme.ok),
+        ConnectorStatus::InSessions => (tt("Connects in sessions"), theme.muted),
+        ConnectorStatus::Off => (tt("Off"), theme.muted),
+        ConnectorStatus::NeedsTrust => (tt("Folder not trusted"), theme.muted),
+        ConnectorStatus::NeedsApproval => (tt("Needs approval"), theme.warn),
+        ConnectorStatus::Blocked => (tt("Blocked by policy"), theme.muted),
+        ConnectorStatus::NeedsSignIn => (tt("Needs sign-in"), theme.warn),
+        ConnectorStatus::Error => (tt("Error"), theme.bad),
+        ConnectorStatus::Unspecified => (tt("Unknown"), theme.muted),
+    }
+}
+
+fn provenance(connector: &ExtensionConnector) -> String {
+    let mut providers = Vec::new();
+    for provider in &connector.providers {
+        let name = provider.plugin_name.as_str();
+        if !name.is_empty() && !providers.contains(&name) {
+            providers.push(name);
+        }
+    }
+    match providers.split_last() {
+        None => connector.badges.join(", "),
+        Some((name, [])) => format_tt("Provided by the {0} plugin", &[name]),
+        Some((last, others)) => format_tt(
+            "Provided by the {0} and {1} plugins",
+            &[&others.join(", "), last],
+        ),
     }
 }
 
@@ -26,12 +48,15 @@ impl Extensions {
         let Listing::Connectors(list) = self.listing.data()? else {
             return None;
         };
-        list.servers.iter().find(|entry| {
-            entry
-                .server
-                .as_ref()
-                .is_some_and(|s| s.id == id && !id.is_empty())
-        })
+        list.connectors
+            .iter()
+            .filter_map(|connector| connector.entry.as_ref())
+            .find(|entry| {
+                entry
+                    .server
+                    .as_ref()
+                    .is_some_and(|s| s.id == id && !id.is_empty())
+            })
     }
 
     pub(super) fn select(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -64,7 +89,7 @@ impl Extensions {
 
     pub(super) fn connectors(
         &self,
-        data: &ListMcpServersResponse,
+        data: &ListExtensionConnectorsResponse,
         theme: Theme,
         cx: &Context<Self>,
     ) -> AnyElement {
@@ -96,39 +121,44 @@ impl Extensions {
                     .child(tt("Could not load project connectors.")),
             );
         }
-        if !data.servers.iter().any(|entry| entry.server.is_some()) {
+        if data.connectors.is_empty() {
             return body
                 .child(pane::empty("box", Tab::Connectors.empty(), "", theme))
                 .into_any_element();
         }
-        for entry in &data.servers {
-            let Some(server) = entry.server.as_ref() else {
-                continue;
-            };
-            let selected = self.selected.as_ref() == Some(&server.id);
-            let id = server.id.clone();
-            let (status, color) = state_label(entry.state(), theme);
-            let glyph = if server.transport() == Transport::Stdio {
-                "term"
-            } else {
-                "globe"
-            };
-            let item = pane::item(SharedString::from(format!("mcp-server-{id}")), theme)
-                .h(px(44.))
-                .tooltip(tooltip(format!("{} {}", server.name, entry.state_detail)))
-                .when(selected, |view| view.bg(theme.raised))
-                .child(icon(glyph, 14., theme.muted))
-                .child(pane::caption(
-                    server.name.clone(),
-                    entry.managed_by.clone(),
-                    theme,
-                ))
-                .child(div().text_size(px(12.)).text_color(color).child(status))
-                .child(icon(
+        for connector in &data.connectors {
+            let managed = connector
+                .entry
+                .as_ref()
+                .and_then(|entry| Some((entry, entry.server.as_ref()?)));
+            let id = managed.map_or_else(String::new, |(_, server)| server.id.clone());
+            let selected = self.selected.as_ref() == Some(&id);
+            let (status, color) = state_label(connector.status(), theme);
+            let glyph = if connector.remote { "globe" } else { "term" };
+            let item = pane::item(
+                SharedString::from(format!("mcp-server-{}", connector.id)),
+                theme,
+            )
+            .h(px(44.))
+            .tooltip(tooltip(format!(
+                "{} {} {}",
+                connector.name, connector.endpoint, connector.status_detail
+            )))
+            .when(selected, |view| view.bg(theme.raised))
+            .child(icon(glyph, 14., theme.muted))
+            .child(pane::caption(
+                connector.name.clone(),
+                provenance(connector),
+                theme,
+            ))
+            .child(div().text_size(px(12.)).text_color(color).child(status))
+            .when(managed.is_some(), |item| {
+                item.child(icon(
                     if selected { "down" } else { "right" },
                     12.,
                     theme.muted,
-                ));
+                ))
+            });
             body = body.child(item.when(!self.save.loading() && !id.is_empty(), |view| {
                 list_action(view, theme).on_click(cx.listener(move |this, _, _, cx| {
                     if this.save.loading() {
@@ -146,7 +176,7 @@ impl Extensions {
                     }
                 }))
             }));
-            if selected {
+            if selected && let Some((entry, server)) = managed {
                 body = body.child(self.details(entry, server, theme, cx));
             }
         }
@@ -250,5 +280,26 @@ impl Extensions {
             }
         }
         view
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use harness_wire::harness::agent::v1::ConnectorProvider;
+    #[test]
+    fn folded_plugin_endpoints_display_each_provider_once() {
+        let mut connector = ExtensionConnector {
+            badges: vec!["Device".into()],
+            ..Default::default()
+        };
+        assert_eq!(provenance(&connector), "Device");
+        connector.providers = ["A", "B", "A"]
+            .map(|value| ConnectorProvider {
+                plugin_name: value.into(),
+                ..Default::default()
+            })
+            .into();
+        assert_eq!(provenance(&connector), "Provided by the A and B plugins");
     }
 }
