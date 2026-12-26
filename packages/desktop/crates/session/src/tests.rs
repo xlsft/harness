@@ -15,6 +15,24 @@ fn frame(seq: i64, event: Event) -> SessionEvent {
 }
 
 #[test]
+fn check_results_follow_the_current_attempt_log() {
+    let mut session = Session::new("s");
+    for seq in 1..=2 {
+        let check = AttemptCheck {
+            output: seq.to_string(),
+            ..Default::default()
+        };
+        session.record(frame(seq, Event::AttemptChecked(check.clone())));
+        assert_eq!(session.attempt_check(), Some(&check));
+    }
+    session.apply(SubscribeResponse {
+        log_id: "new".into(),
+        ..Default::default()
+    });
+    assert!(session.attempt_check().is_none());
+}
+
+#[test]
 fn repeated_deltas_are_live_but_a_missing_durable_event_requires_replay() {
     let mut session = Session::new("s");
     let turn = frame(1, Event::TurnStarted(Default::default()));

@@ -9,6 +9,7 @@ use activity::Activity;
 pub use activity::subagent_running;
 pub use catalog::Catalog;
 
+use harness_wire::harness::agent::v1::AttemptCheck;
 use harness_wire::harness::agent::v1::{
     Goal, PermissionRequest, SessionEvent, SessionInfo, SimulatorActivity, SlashCommandResult,
     SubscribeRequest, SubscribeResponse, UserMessage, session_event::Event,
@@ -37,6 +38,7 @@ pub struct Session {
     cursor: i64,
     mcp_revision: u64,
     device_revision: u64,
+    attempt_check: Option<usize>,
     caught_up: bool,
     info: Option<SessionInfo>,
     running: bool,
@@ -52,6 +54,14 @@ pub struct Session {
 }
 
 impl Session {
+    /// Most recent test result for this attempt on the current log.
+    pub fn attempt_check(&self) -> Option<&AttemptCheck> {
+        match self.events[self.attempt_check?].event.as_ref()? {
+            Event::AttemptChecked(check) => Some(check),
+            _ => None,
+        }
+    }
+
     /// Start an empty projection for the given session on the active endpoint.
     pub fn new(id: impl Into<String>) -> Self {
         Self {
@@ -60,6 +70,7 @@ impl Session {
             cursor: 0,
             mcp_revision: 0,
             device_revision: 0,
+            attempt_check: None,
             caught_up: false,
             info: None,
             running: false,
@@ -264,6 +275,7 @@ impl Session {
             self.tools.record(event, self.events.len());
             self.record_metadata(event, frame.seq);
             match event {
+                Event::AttemptChecked(_) => self.attempt_check = Some(self.events.len()),
                 Event::McpListChanged(_) => self.mcp_revision += 1,
                 Event::DeviceSettingsChanged(_) => self.device_revision += 1,
                 Event::SimulatorActivity(_) => self.simulator = Some(self.events.len()),
