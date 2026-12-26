@@ -2469,6 +2469,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-browser"
+version = "0.1.0"
+dependencies = [
+ "harness-wire",
+ "harness-workspace",
+]
+
+[[package]]
 name = "harness-computer"
 version = "0.1.0"
 dependencies = [
