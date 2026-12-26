@@ -198,6 +198,67 @@ class ArchitectureTests(unittest.TestCase):
             "features/task/src/lib.rs:2 use a shared button or list action from crates/ui",
         ])
 
+    def test_theme_cannot_cross_named_or_anonymous_component_boundaries(self):
+        self.assertEqual(self.check({
+            "crates/ui": "",
+            "crates/shell": "",
+            "features/task": "",
+        }, {
+            "crates/ui": "struct Legacy { palette: Theme }\nstruct Cached(pub(crate) Option<&'static Theme>);",
+            "crates/shell": (
+                "use harness_ui::{row, Theme as Palette};\n"
+                "fn paint(value: &mut Palette) {}\n"
+                "type Callback = fn(&str, harness_ui::Theme);\n"
+                "fn install(cb: impl FnOnce(&'static Theme)) {}\n"
+                "fn draw(_: \n &crate::Theme) {}\n"
+                "fn main() { let f = |tokens: Theme| tokens; }"
+            ),
+            "features/task": "fn render(color: Theme) {}",
+        }), [
+            f"{path}/src/lib.rs:{line} resolve Theme::current() at render time"
+            for path, lines in [
+                ("crates/shell", [2, 3, 4, 6, 7]),
+                ("crates/ui", [1, 2]),
+                ("features/task", [1]),
+            ] for line in lines
+        ])
+
+    def test_only_the_shared_theme_store_holds_the_palette(self):
+        directory = self.root / "crates/ui/src"
+        directory.mkdir(parents=True)
+        (directory / "theme.rs").write_text(
+            "struct ThemeStore { palette: Theme, mode: String }\n"
+            "struct Cached { palette: Theme }\n"
+            "impl Theme { pub fn from_appearance(window: WindowAppearance) -> Self { todo!() } }"
+        )
+        self.assertEqual(self.check({"crates/ui": "", "app": ""}, {
+            "app": "fn draw() { let _ = harness_ui::Theme :: from_appearance(window.appearance()); }",
+        }), [
+            "app/src/lib.rs:1 resolve Theme::current() at render time",
+            "crates/ui/src/theme.rs:2 resolve Theme::current() at render time",
+            "crates/ui/src/theme.rs:3 resolve Theme::current() at render time",
+        ])
+
+    def test_wire_preferences_and_local_theme_lookups_are_valid(self):
+        self.assertEqual(self.check({
+            "crates/shell": "",
+            "crates/wire": "",
+        }, {
+            "crates/wire": "pub struct DeviceSettings { pub theme: Option<Theme> }",
+            "crates/shell": r"""
+                use harness_ui::{row, Theme, column};
+                struct Settings { theme: Option<String> }
+                fn from_appearance(appearance: WindowAppearance) -> String { todo!() }
+                fn update(theme: &str, style: wire::Theme) {
+                    let palette: Theme = Theme::current();
+                    let request = Settings { theme: Some(theme.into()) };
+                    apply(request, Theme::mode());
+                    let _ = r#"fn example(_: Theme) { Theme::from_appearance(); }"#;
+                    // fn draw(theme: Theme)
+                }
+            """,
+        }), [])
+
     def test_control_uses_and_sample_code_are_not_declarations(self):
         self.assertEqual(self.check({
             "crates/input": "",

@@ -49,6 +49,45 @@ CONTROL = re.compile(
 POINTER_ACTION = re.compile(r"\.cursor_pointer\s*\(\s*\)\s*\.(?:hover|active|tab_index|on_click)\s*\(")
 
 
+def check_theme(path, source):
+    """Keep palette values out of component interfaces and persistent state."""
+    if "Theme" not in source and "from_appearance" not in source:
+        return
+    names = {"Theme"}
+
+    def import_aliases(match):
+        names.update(re.findall(r"\bTheme\s+as\s+(\w+)", match[0]))
+        return "\n" * match[0].count("\n")
+
+    # Grouped imports also contain comma-separated names, like callback types.
+    source = re.sub(r"\buse\s+[^;]+;", import_aliases, source)
+    store = path == Path("crates/ui/src/theme.rs")
+    if store:
+        # The store itself owns one palette. Other UI definitions still follow the rule.
+        source = re.sub(
+            r"(\bstruct\s+ThemeStore\s*\{[^{}]*?\bpalette\s*:\s*)Theme\b",
+            r"\1_", source, count=1,
+        )
+    palette = r"\b(?:" + "|".join(sorted(names)) + r")\b"
+    forbidden = re.compile(
+        # Named arguments and fields, tuple fields, generics and anonymous fn/Fn parameters.
+        r"(?:(?<!:):(?!:)|[(,<\[])\s*"
+        r"(?:pub(?:\s*\([^)]*\))?\s+)?"
+        r"(?:&\s*(?:'\w+\s*)?(?:mut\s+)?|\*\s*(?:const|mut)\s+)*"
+        r"(?:::\s*)?(?:(?:harness_ui|ui|crate|self|super|theme)\s*::\s*)*"
+        r"(?P<value>" + palette + r")(?!\s*::)"
+        r"|(?P<old>" + palette + r"\s*::\s*from_appearance\b)"
+        r"|(?P<definition>\bfn\s+from_appearance\s*\()"
+    )
+    for match in forbidden.finditer(source):
+        if match["definition"] and not store:
+            continue
+        if match["value"] and re.search(r"\blet\s+(?:mut\s+)?\w+\s*$", source[:match.start()]):
+            continue
+        line = source.count("\n", 0, match.start(match.lastgroup)) + 1
+        yield f"{path}:{line} resolve Theme::current() at render time"
+
+
 def rust_imports(tree):
     """Expand nested Rust use groups without treating aliases as module names."""
     parts = []
@@ -91,7 +130,7 @@ def check_panes(root, sources):
 
 
 def check_sources(root, roles):
-    """Check shared control ownership and imports between panes in the shell crate."""
+    """Check shared controls, theme ownership and imports between shell panes."""
     definitions = {}
     panes = {}
     for directory, role in sorted(roles.items()):
@@ -101,6 +140,7 @@ def check_sources(root, roles):
             source = RUST_LITERAL.sub(
                 lambda match: "\n" * match[0].count("\n") + " ", path.read_text(encoding="utf-8")
             )
+            yield from check_theme(path.relative_to(root), source)
             if role == "shell" and path.is_relative_to(directory / "src/panes"):
                 panes[path] = source
             for match in CONTROL.finditer(source):
