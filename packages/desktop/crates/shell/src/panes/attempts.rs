@@ -4,18 +4,15 @@ mod status;
 mod tests;
 mod view;
 
-use std::{
-    collections::{HashMap, HashSet},
-    sync::{Arc, RwLock},
-};
+use std::collections::{HashMap, HashSet};
 
 use super::{Pane, PaneContext, Shell, resource::Resource};
 use gpui::{AnyView, App, Context, Task, Window, prelude::*};
 use harness_locales::tt;
-use harness_session::Session;
+use harness_session::{Catalog, Session};
 use harness_wire::harness::agent::v1::{
     Attempt, AttemptGroup, AttemptState, DiscardAttemptsRequest, KeepAttemptRequest,
-    ListSessionsRequest, SessionInfo, WatchAttemptGroupRequest,
+    ListSessionsRequest, WatchAttemptGroupRequest,
 };
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
@@ -112,10 +109,7 @@ impl Comparison {
                             .await?;
                         if view
                             .update_in(cx, |this, window, cx| {
-                                for info in response.sessions {
-                                    this.attach(info, window, cx);
-                                }
-                                cx.notify();
+                                this.mount_changes(&Catalog::new(response.sessions), window, cx);
                             })
                             .is_err()
                         {
@@ -153,47 +147,36 @@ impl Comparison {
             .retain(|id, _| shown(&group).any(|a| &a.session_id == id));
         self.expanded
             .retain(|index| shown(&group).any(|a| a.index == *index));
-        let ids: Vec<_> = shown(&group)
-            .filter(|a| !a.session_id.is_empty() && !self.diffs.contains_key(&a.session_id))
-            .map(|a| a.session_id.clone())
-            .collect();
         self.group = Some(group);
+        self.mount_changes(&self.ctx.catalog(cx), window, cx)
+    }
+
+    fn mount_changes(
+        &mut self,
+        catalog: &Catalog,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(group) = &self.group else {
+            return false;
+        };
         let mut missing = false;
-        for id in ids {
-            let info = self
-                .ctx
-                .shell
-                .upgrade()
-                .and_then(|shell| shell.read(cx).sessions.get(&id).cloned());
-            if let Some(info) = info {
-                self.attach(info, window, cx);
-            } else {
+        for attempt in shown(group) {
+            let id = &attempt.session_id;
+            if id.is_empty() || self.diffs.contains_key(id) {
+                continue;
+            }
+            let Some(info) = catalog.get(id) else {
                 missing = true;
+                continue;
+            };
+            if !info.remote {
+                self.diffs
+                    .insert(id.clone(), self.ctx.changes_for(info, window, cx));
             }
         }
         cx.notify();
         missing
-    }
-
-    fn attach(&mut self, info: SessionInfo, window: &mut Window, cx: &mut Context<Self>) {
-        if info.remote
-            || info.id.is_empty()
-            || self.diffs.contains_key(&info.id)
-            || !self
-                .group
-                .as_ref()
-                .is_some_and(|g| shown(g).any(|a| a.session_id == info.id))
-        {
-            return;
-        }
-        let id = info.id.clone();
-        let ctx = PaneContext {
-            session: Some(Arc::new(RwLock::new(Session::from_info(info)))),
-            session_id: id.clone(),
-            section: None,
-            ..self.ctx.clone()
-        };
-        self.diffs.insert(id, ctx.changes(window, cx));
     }
 
     fn mutate(&mut self, index: Option<i32>, cx: &mut Context<Self>) {

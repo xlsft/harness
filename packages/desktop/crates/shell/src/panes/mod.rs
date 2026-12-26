@@ -29,7 +29,7 @@ pub(super) use artifacts::artifact_appearance;
 use gpui::{AnyView, App, WeakEntity, Window};
 use harness_actions::{Command, Service};
 use harness_locales::tt;
-use harness_session::Session;
+use harness_session::{Catalog, Session};
 use harness_wire::harness::agent::v1::{InitializeResponse, SessionInfo};
 pub(super) use side_chats::append_quote;
 use std::sync::{Arc, RwLock};
@@ -82,8 +82,22 @@ impl PaneContext {
         });
     }
 
-    fn changes(&self, window: &mut Window, cx: &mut App) -> AnyView {
-        changes::open(self.clone(), window, cx)
+    fn catalog(&self, cx: &App) -> Catalog {
+        self.shell
+            .upgrade()
+            .map(|shell| shell.read(cx).sessions.clone())
+            .unwrap_or_default()
+    }
+
+    fn changes_for(&self, info: &SessionInfo, window: &mut Window, cx: &mut App) -> AnyView {
+        let session = Arc::new(RwLock::new(Session::from_info(info.clone())));
+        let ctx = Self {
+            session: Some(session),
+            session_id: info.id.clone(),
+            section: None,
+            ..self.clone()
+        };
+        changes::open(ctx, window, cx)
     }
 
     fn open_session(&self, id: &str, cx: &mut App) {
