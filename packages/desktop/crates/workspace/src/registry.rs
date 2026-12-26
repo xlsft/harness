@@ -44,11 +44,15 @@ impl Registry {
                 if !ids.insert(tool.id) {
                     return Err(RegistryError::DuplicateId(tool.id));
                 }
-                if matches!(tool.matches, Matcher::Exact("") | Matcher::Prefix("")) {
+                let matcher = match tool.matches {
+                    Matcher::Hidden(name) => Matcher::Exact(name),
+                    other => other,
+                };
+                if matches!(matcher, Matcher::Exact("") | Matcher::Prefix("")) {
                     return Err(RegistryError::EmptyMatcher(tool.id));
                 }
-                if !matchers.insert(tool.matches) {
-                    return Err(RegistryError::DuplicateMatcher(tool.matches));
+                if !matchers.insert(matcher) {
+                    return Err(RegistryError::DuplicateMatcher(matcher));
                 }
                 for (index, action) in tool.actions.iter().enumerate() {
                     if tool.actions[..index]
@@ -62,7 +66,7 @@ impl Registry {
             }
         }
         tools.sort_unstable_by_key(|tool| match tool.matches {
-            Matcher::Exact(_) => 0,
+            Matcher::Exact(_) | Matcher::Hidden(_) => 0,
             Matcher::Prefix(prefix) => usize::MAX - prefix.len(),
         });
         Ok(Self { tools })
@@ -70,9 +74,15 @@ impl Registry {
 
     fn resolve(&self, name: &str) -> Option<&ToolPresentation> {
         self.tools.iter().find(|tool| match tool.matches {
-            Matcher::Exact(value) => name == value,
+            Matcher::Exact(value) | Matcher::Hidden(value) => name == value,
             Matcher::Prefix(value) => name.starts_with(value),
         })
+    }
+
+    /// True when a registered event renderer replaces this exact tool.
+    pub fn hidden(&self, name: &str) -> bool {
+        self.resolve(name)
+            .is_some_and(|tool| matches!(tool.matches, Matcher::Hidden(_)))
     }
 
     /// Look up a grouping key for adjacent rows without parsing their output.
@@ -91,7 +101,10 @@ impl Registry {
         let tool = self.resolve(name);
         Card {
             id: tool.map_or(GENERIC_ID, |tool| tool.id),
-            icon: tool.map_or(Icon::Tool, |tool| tool.icon),
+            icon: tool.map_or(Icon::Tool, |tool| match tool.icon {
+                Icon::Dynamic(resolve) => resolve(call),
+                icon => icon,
+            }),
             title: text::title(call, name, || tool.and_then(|tool| (tool.title)(call))),
             warning: tool
                 .and_then(|tool| tool.warning)

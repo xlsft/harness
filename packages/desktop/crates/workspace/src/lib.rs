@@ -1,11 +1,16 @@
 //! Typed, renderer-independent contributions to the session workspace.
 
 mod action;
+mod label;
 mod registry;
 mod text;
 
 pub use action::{Action, Command, Context, FileTarget};
 pub use harness_session::ToolCall;
+pub use label::{
+    input_first, input_text, permission_mode_label, row_only, search_group, summary, tokens,
+    tool_input, tool_label, tool_label_with, tool_result, with_summary,
+};
 pub use registry::{Registry, RegistryError, tool_name};
 pub use text::{content, input_json, result_json};
 
@@ -14,15 +19,51 @@ pub use text::{content, input_json, result_json};
 pub enum Matcher {
     Exact(&'static str),
     Prefix(&'static str),
+    Hidden(&'static str),
 }
 
 /// Semantic glyph selected by a presentation and drawn by the host.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 pub enum Icon {
     Tool,
     Terminal,
     File,
     Diff,
+    Named(&'static str),
+    Dynamic(fn(ToolCall<'_>) -> Icon),
+}
+
+impl Icon {
+    /// Resolve the asset in the shared desktop icon set.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Tool | Self::Dynamic(_) => "box",
+            Self::Terminal => "term",
+            Self::File => "file",
+            Self::Diff => "diff",
+            Self::Named(name) => name,
+        }
+    }
+}
+
+impl PartialEq for Icon {
+    fn eq(&self, other: &Self) -> bool {
+        match (*self, *other) {
+            (Self::Dynamic(a), Self::Dynamic(b)) => std::ptr::fn_addr_eq(a, b),
+            (Self::Dynamic(_), _) | (_, Self::Dynamic(_)) => false,
+            _ => self.name() == other.name(),
+        }
+    }
+}
+
+impl Eq for Icon {}
+
+/// A feature may contribute a timeline row, pin its current state, or clear it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Placement {
+    Inline,
+    Pinned,
+    Remove,
 }
 
 /// A feature's static declaration. Absent titles and bodies use the plain transcript.
@@ -50,4 +91,36 @@ pub struct Card {
     pub body: Option<String>,
     pub group: Option<String>,
     pub actions: Vec<Command>,
+}
+
+impl ToolPresentation {
+    /// Start a declaration with safe plain-text fallback and no actions.
+    pub const fn exact(id: &'static str, name: &'static str) -> Self {
+        Self {
+            id,
+            matches: Matcher::Exact(name),
+            icon: Icon::Tool,
+            title: |_| None,
+            warning: None,
+            group: |_| None,
+            body: |_| None,
+            actions: &[],
+        }
+    }
+
+    /// Match a family unless a longer prefix or an exact declaration is available.
+    pub const fn prefix(id: &'static str, prefix: &'static str) -> Self {
+        Self {
+            matches: Matcher::Prefix(prefix),
+            ..Self::exact(id, prefix)
+        }
+    }
+
+    /// Delegate this tool's row to a dedicated event contribution.
+    pub const fn hidden(id: &'static str, name: &'static str) -> Self {
+        Self {
+            matches: Matcher::Hidden(name),
+            ..Self::exact(id, name)
+        }
+    }
 }

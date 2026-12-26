@@ -234,3 +234,50 @@ fn unicode_text_is_bounded_and_oversized_json_is_skipped() {
         256
     );
 }
+
+#[test]
+fn dedicated_event_visibility_is_optional_and_conflicts_with_exact_cards() {
+    let hidden = ToolPresentation::hidden("tasks.todos", "TodoWrite");
+    let card = ToolPresentation::exact("task.card", "TodoWrite");
+    assert!(!Registry::default().hidden("TodoWrite"));
+    assert!(Registry::new(&[&[hidden]]).unwrap().hidden("TodoWrite"));
+    for order in [[hidden, card], [card, hidden]] {
+        assert!(Registry::new(&[&order]).is_err());
+    }
+}
+
+#[test]
+fn row_declarations_retain_errors_and_resolve_targets_before_summaries() {
+    use harness_workspace::{row_only, tool_label};
+    let registry = Registry::new(&[&[ToolPresentation {
+        title: |call| tool_label(call, &["path"]),
+        icon: Icon::Dynamic(|_| Icon::Named("folder")),
+        body: row_only,
+        ..ToolPresentation::prefix("test.list", "List")
+    }]])
+    .unwrap();
+    let start = ToolCallStarted {
+        name: "ListFiles".into(),
+        input_json: r#"{"path":"data","description":"  find records  "}"#.into(),
+        summary: "fallback".into(),
+        ..Default::default()
+    };
+    for is_error in [true, false] {
+        let end = ToolCallFinished {
+            is_error,
+            content: vec![text("result")],
+            ..Default::default()
+        };
+        let card = registry.present(
+            ToolCall {
+                started: Some(&start),
+                finished: Some(&end),
+                ..Default::default()
+            },
+            Context::default(),
+        );
+        assert_eq!(card.title, "ListFiles find records");
+        assert_eq!(card.body.as_deref(), is_error.then_some("result"));
+        assert_eq!(card.icon.name(), "folder");
+    }
+}

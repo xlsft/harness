@@ -1,7 +1,7 @@
 use gpui::{Context, Div, Rgba, div, prelude::*, px};
 use harness_locales::tt;
 use harness_ui::{Theme, column, icon, icon_button, mono, panel, row};
-use harness_workspace::{Command, Icon, ToolCall};
+use harness_workspace::{Command, ToolCall};
 
 use crate::{Invoke, Transcript, content::warning, timeline::Row};
 use harness_session::Session;
@@ -48,12 +48,7 @@ impl Transcript {
     ) -> Div {
         let card = self.registry.present(call, self.capabilities);
         let (label, color) = status(call, theme);
-        let glyph = match card.icon {
-            Icon::Tool => "box",
-            Icon::Terminal => "term",
-            Icon::File => "file",
-            Icon::Diff => "diff",
-        };
+        let glyph = card.icon.name();
         let mut header = row()
             .min_w_0()
             .gap(px(9.))

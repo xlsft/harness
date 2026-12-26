@@ -2670,6 +2670,7 @@ dependencies = [
 name = "harness-workspace"
 version = "0.1.0"
 dependencies = [
+ "harness-locales",
  "harness-session",
  "harness-wire",
  "serde_json",

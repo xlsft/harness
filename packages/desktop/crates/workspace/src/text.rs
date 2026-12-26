@@ -71,8 +71,9 @@ pub(crate) fn title(
 }
 
 pub(crate) fn body(call: ToolCall<'_>, custom: Option<String>) -> Option<String> {
-    custom
-        .filter(|text| !text.is_empty())
-        .map(|text| bounded(text.chars(), TOOL_BODY_CHARS))
-        .or_else(|| content(call))
+    match custom {
+        Some(text) if text.is_empty() => None,
+        Some(text) => Some(bounded(text.chars(), TOOL_BODY_CHARS)),
+        None => content(call),
+    }
 }

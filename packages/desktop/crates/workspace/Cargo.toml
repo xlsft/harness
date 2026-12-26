@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+harness-locales = { path = "../locales" }
 harness-session = { path = "../session" }
 harness-wire = { path = "../wire" }
 serde_json.workspace = true
