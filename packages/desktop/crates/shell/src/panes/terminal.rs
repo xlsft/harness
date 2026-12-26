@@ -32,6 +32,7 @@ struct Terminal {
     creating: Resource<CreateTerminalResponse>,
     closing: Resource<()>,
     confirming: bool,
+    _requests: gpui::Subscription,
 }
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
@@ -54,6 +55,12 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             creating: Resource::default(),
             closing: Resource::default(),
             confirming: false,
+            // Wait for in-flight creates, confirmations and kills before listing.
+            _requests: cx.observe_self(|pane: &mut Terminal, cx| {
+                if pane.wanted.is_some() && !pane.busy() && pane.listing.error().is_none() {
+                    pane.load(cx);
+                }
+            }),
         };
         if pane.remote.is_none() && !pane.ctx.session_id.is_empty() {
             pane.focus.focus(window);
@@ -80,8 +87,8 @@ pub(crate) fn reveal_terminal(view: &AnyView, id: String, window: &mut Window, c
             pane.listing.clear();
         } else {
             pane.wanted = Some(id);
-            if !pane.busy() {
-                pane.load(cx);
+            if !pane.listing.loading() {
+                pane.listing.clear();
             }
         }
         cx.notify();
@@ -388,10 +395,6 @@ impl Render for Terminal {
                 "",
                 theme,
             ));
-        }
-        // Defer a reveal until any in-flight create, confirmation or kill has completed.
-        if self.wanted.is_some() && !self.busy() && self.listing.error().is_none() {
-            self.load(cx);
         }
         if self.listing.loading() {
             return frame.child(pane::loading(theme));
