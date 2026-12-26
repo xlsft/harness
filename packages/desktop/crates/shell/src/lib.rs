@@ -49,6 +49,7 @@ enum Screen {
     Login { managed: bool, pending: bool },
     Verification { uri: String, code: String },
     Offline(String),
+    Upgrade(String),
     Sessions,
 }
 
@@ -372,6 +373,7 @@ impl Shell {
                 self.show_login(server, managed, window, cx);
             }
             Update::Code { uri, code } => self.verify_login(uri, code, cx),
+            Update::Upgrade(reason) => self.screen = Screen::Upgrade(reason),
             Update::Connecting => {
                 self.error = None;
                 self.screen = Screen::Connecting;

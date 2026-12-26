@@ -185,6 +185,58 @@ impl Shell {
     }
 
     pub(super) fn connection(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+        if let Screen::Upgrade(reason) = &self.screen {
+            return column()
+                .flex_1()
+                .px(px(20.))
+                .justify_center()
+                .items_center()
+                .child(
+                    column()
+                        .w_full()
+                        .max_w(px(420.))
+                        .gap_4()
+                        .child(wordmark(229., theme.strong))
+                        .child(
+                            div()
+                                .text_size(px(17.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(theme.strong)
+                                .child(tt("auth.upgrade.title")),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(13.))
+                                .line_height(px(20.8))
+                                .text_color(theme.text)
+                                .child(reason.clone()),
+                        )
+                        .when_some(self.error.as_ref(), |card, error| {
+                            card.child(failure(error, theme))
+                        })
+                        .child(
+                            row()
+                                .gap_2()
+                                .child(
+                                    button("releases", tt("common.action.download"), theme)
+                                        .primary()
+                                        .on_click(|_, _, cx| {
+                                            cx.open_url(
+                                                "https://github.com/xlsft/harness/releases/latest",
+                                            )
+                                        }),
+                                )
+                                .child(
+                                    button("disconnect", tt("auth.upgrade.disconnect"), theme)
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            if this.dispatch(Command::Logout, cx) {
+                                                this.screen = Screen::Connecting;
+                                            }
+                                        })),
+                                ),
+                        ),
+                );
+        }
         let card = column()
             .w_full()
             .max_w(px(420.))

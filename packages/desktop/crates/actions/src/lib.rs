@@ -54,6 +54,8 @@ pub enum Command {
 
 /// Ordered state changes for one window. Failures carry user-facing messages.
 pub enum Update {
+    /// The selected server requires a newer desktop. The worker retains credential ownership.
+    Upgrade(String),
     SignedOut {
         server: String,
         managed: bool,

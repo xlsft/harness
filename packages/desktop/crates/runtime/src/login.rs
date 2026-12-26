@@ -1,10 +1,11 @@
 use async_channel::{Receiver, Sender};
 use harness_actions::{Command, Update};
-use harness_auth::{Auth, Error};
-use harness_locales::tt;
+use harness_auth::{Auth, Error, Upgrade};
+use harness_locales::{format_tt, tt};
 
 pub(super) enum Outcome {
     Ready,
+    Logout,
     Recheck,
     Closed,
 }
@@ -18,8 +19,8 @@ pub(super) async fn authenticate(
         .whoami()
         .await
         .map_err(|_| tt("auth.error.checkSession"))?;
-    if status.incompatible.is_some() {
-        return Err(tt("auth.version.updateRequired"));
+    if let Some(upgrade) = status.incompatible {
+        return Ok(require_upgrade(upgrade, commands, updates).await);
     }
     if status.signed_in {
         return Ok(Outcome::Ready);
@@ -76,7 +77,7 @@ pub(super) async fn authenticate(
                 result = &mut login => {
                     match result {
                         Ok(()) => return Ok(Outcome::Recheck),
-                        Err(Error::Incompatible(_)) => return Err(tt("auth.version.updateRequired")),
+                        Err(Error::Incompatible(upgrade)) => return Ok(require_upgrade(upgrade,commands,updates).await),
                         Err(reason) => error = Some(match reason {
                             Error::Expired => tt("auth.error.expired"),
                             Error::Denied => tt("auth.error.denied"),
@@ -90,6 +91,31 @@ pub(super) async fn authenticate(
             }
         }
     }
+}
+
+async fn require_upgrade(
+    upgrade: Upgrade,
+    commands: &Receiver<Command>,
+    updates: &Sender<Update>,
+) -> Outcome {
+    let reason = format_tt(
+        "auth.upgrade.reason",
+        &[&upgrade.server_version, &upgrade.minimum, &upgrade.current],
+    );
+    if updates.send(Update::Upgrade(reason)).await.is_err() {
+        return Outcome::Closed;
+    }
+    while let Ok(command) = commands.recv().await {
+        if matches!(command, Command::Logout) {
+            // An incompatible new server has no authority over a previously saved device.
+            return if upgrade.saved {
+                Outcome::Logout
+            } else {
+                Outcome::Recheck
+            };
+        }
+    }
+    Outcome::Closed
 }
 
 async fn verify(auth: &Auth, server: &str, updates: &Sender<Update>) -> Result<(), Error> {
@@ -203,20 +229,37 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_upgrade_required_before_a_code_is_reported_to_the_window() {
-        let (_home, auth) = profile();
-        let (commands, requests) = async_channel::bounded(1);
-        let (events, _updates) = async_channel::bounded(1);
-        commands
-            .send(Command::Login("https://upgrade.test".into()))
+    async fn disconnect_revokes_only_an_incompatible_saved_device() {
+        for saved in [false, true] {
+            let (home, auth) = profile();
+            if saved {
+                fs::write(home.path().join("upgrade"), "").unwrap();
+            }
+            let (commands, requests) = async_channel::bounded(1);
+            let (events, updates) = async_channel::bounded(1);
+            let window = async {
+                if !saved {
+                    assert!(matches!(
+                        updates.recv().await.unwrap(),
+                        Update::SignedOut { .. }
+                    ));
+                    commands
+                        .send(Command::Login("https://upgrade.test".into()))
+                        .await
+                        .unwrap();
+                }
+                assert!(matches!(updates.recv().await.unwrap(), Update::Upgrade(_)));
+                commands.send(Command::Logout).await.unwrap();
+            };
+            let (result, ()) = timeout(Duration::from_secs(10), async {
+                tokio::join!(authenticate(&auth, &requests, &events), window)
+            })
             .await
             .unwrap();
-        let result = timeout(
-            Duration::from_secs(10),
-            authenticate(&auth, &requests, &events),
-        )
-        .await
-        .unwrap();
-        assert!(matches!(result, Err(message) if message == tt("auth.version.updateRequired")));
+            assert!(matches!(
+                (saved, result),
+                (true, Ok(Outcome::Logout)) | (false, Ok(Outcome::Recheck))
+            ));
+        }
     }
 }

@@ -90,6 +90,7 @@ impl Desktop {
     ) -> Result<Option<Command>, &'static str> {
         match login::authenticate(&self.auth, commands, updates).await? {
             login::Outcome::Ready => {}
+            login::Outcome::Logout => return Ok(Some(Command::Logout)),
             login::Outcome::Recheck => {
                 *route = host::Route::default();
                 return Ok(Some(Command::Retry));
