@@ -1,5 +1,6 @@
 //! Authenticated Connect RPCs to the desktop's local harness-client process.
 
+mod artifact;
 mod error;
 pub mod socket;
 mod subscription;
