@@ -13,6 +13,7 @@ use gpui::{
     prelude::*, px,
 };
 
+use harness_session::Session;
 use harness_ui::{Theme, column, pane, row};
 use harness_wire::harness::agent::v1::{SessionFeature, SessionInfo};
 
@@ -155,6 +156,15 @@ impl Host {
         self.layout.close(pane);
     }
 
+    fn reconcile(&mut self, session: &Session) {
+        // A replay may temporarily lack metadata. Only authoritative denials remove layout entries.
+        for pane in self.layout.tabs() {
+            if pane.uses_session() && access(pane, session) == Access::Denied {
+                self.dismiss(pane);
+            }
+        }
+    }
+
     pub(super) fn clear(&mut self) {
         self.requests = show::Requests::default();
         self.saved.clear();
@@ -190,6 +200,27 @@ pub(super) fn available(pane: Pane, info: &SessionInfo) -> bool {
         .any(|unsupported| unsupported == feature)
 }
 
+#[derive(PartialEq, Eq)]
+enum Access {
+    Pending,
+    Allowed,
+    Denied,
+}
+
+fn access(pane: Pane, session: &Session) -> Access {
+    if session.ended() {
+        return Access::Denied;
+    }
+    let Some(info) = session.info().filter(|_| session.caught_up()) else {
+        return Access::Pending;
+    };
+    if available(pane, info) {
+        Access::Allowed
+    } else {
+        Access::Denied
+    }
+}
+
 struct Resize;
 
 impl Shell {
@@ -209,11 +240,9 @@ impl Shell {
             return true;
         }
         self.active.as_ref().is_some_and(|active| {
-            active.read().is_ok_and(|session| {
-                session.caught_up()
-                    && !session.ended()
-                    && session.info().is_some_and(|info| available(pane, info))
-            })
+            active
+                .read()
+                .is_ok_and(|session| access(pane, &session) == Access::Allowed)
         })
     }
 
@@ -249,6 +278,11 @@ impl Shell {
     }
 
     pub(super) fn sync_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(active) = &self.active
+            && let Ok(session) = active.read()
+        {
+            self.panes.reconcile(&session);
+        }
         self.show_requested(window, cx);
         for pane in self.panes.layout.tabs() {
             if !self.pane_available(pane) {
@@ -448,6 +482,62 @@ impl Shell {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui::test]
+    fn replay_keeps_layout_and_revocation_releases_hidden_session_views(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        use harness_wire::harness::agent::v1::{
+            SessionEvent, SubscribeResponse, session_event::Event,
+        };
+
+        cx.update(|cx| {
+            let mut host = Host::new(cx);
+            let mut session = Session::new("chat");
+            let snapshot = |remote| SubscribeResponse {
+                session: Some(SessionInfo {
+                    id: "chat".into(),
+                    remote,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+            session.apply(snapshot(false));
+            for pane in [Pane::Inbox, Pane::Browser, Pane::Changes] {
+                host.layout.show(pane, px(1300.), &host.widths);
+                host.views.insert(pane, cx.new(|_| Empty).into());
+            }
+            let browser = host.views[&Pane::Browser].entity_id();
+            session.subscribe();
+            host.reconcile(&session);
+            assert_eq!(host.views[&Pane::Browser].entity_id(), browser);
+            assert_eq!(
+                host.layout.tabs(),
+                [Pane::Inbox, Pane::Browser, Pane::Changes]
+            );
+
+            session.apply(snapshot(true));
+            host.reconcile(&session);
+            assert!(!host.views.contains_key(&Pane::Browser));
+            assert_eq!(host.layout.tabs(), [Pane::Inbox, Pane::Changes]);
+            assert_eq!(host.active(), Some(Pane::Changes));
+
+            session.apply(SubscribeResponse {
+                event: Some(SessionEvent {
+                    session_id: "chat".into(),
+                    seq: 1,
+                    event: Some(Event::SessionEnded(Default::default())),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            });
+            host.reconcile(&session);
+            assert_eq!(host.layout.tabs(), [Pane::Inbox]);
+            assert_eq!(host.active(), Some(Pane::Inbox));
+            assert_eq!(host.views.len(), 1);
+            assert!(host.views.contains_key(&Pane::Inbox));
+        });
+    }
 
     #[test]
     fn session_features_and_relay_scope_gate_the_same_routes() {
