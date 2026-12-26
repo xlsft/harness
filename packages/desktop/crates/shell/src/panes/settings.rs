@@ -109,6 +109,7 @@ struct Settings {
     preferences: Resource<UserPreferences>,
     edit: Option<limits::Edit>,
     sandbox: Resource<GetSandboxStatusResponse>,
+    sandbox_form: Option<sandbox::Form>,
 }
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
@@ -132,6 +133,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             preferences: Resource::default(),
             edit: None,
             sandbox: Resource::default(),
+            sandbox_form: None,
         };
         settings.load(cx);
         settings
@@ -160,6 +162,7 @@ impl Settings {
         match Pane::settings(key) {
             Pane::Settings => {
                 self.edit = None;
+                self.sandbox_form = None;
                 self.section = key.into();
                 self.load(cx);
                 cx.notify();
@@ -238,7 +241,7 @@ impl Settings {
             .into_any_element()
     }
 
-    fn content(&self, theme: Theme, cx: &mut Context<Self>) -> AnyElement {
+    fn content(&mut self, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let body = pane::body(SharedString::from(self.section.clone()), theme)
             .px(px(if self.wide { 28. } else { 16. }))
             .pt(px(20.))
@@ -246,7 +249,7 @@ impl Settings {
         match self.section.as_str() {
             "appearance" => body.child(self.device_options(theme, cx)),
             "account" => body.child(self.language(theme, cx)),
-            "sandbox" => body.child(self.sandbox_options(theme, cx)),
+            "sandbox" => body.child(self.sandbox_options(theme, window, cx)),
             "sessions" | "memory" => body
                 .when(self.section == "sessions", |body| {
                     body.child(self.device_options(theme, cx))
@@ -290,7 +293,7 @@ impl Render for Settings {
                 .inset_0(),
             )
             .child(self.navigation(theme, cx))
-            .child(self.content(theme, cx))
+            .child(self.content(theme, window, cx))
     }
 }
 
