@@ -40,11 +40,13 @@ pub(super) struct Sidebar {
     folded: HashSet<String>,
     expanded: HashSet<String>,
     search: Option<(Entity<TextInput>, Subscription)>,
+    context_menu: Option<String>,
     rename: Option<actions::Rename>,
 }
 
 impl Sidebar {
     pub(super) fn close_overlays(&mut self) {
+        self.context_menu = None;
         self.rename = None;
         self.search = None;
     }

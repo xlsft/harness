@@ -1,6 +1,6 @@
 use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px};
-use harness_locales::tt;
-use harness_ui::{Theme, column, icon, icon_button, row, tooltip};
+use harness_locales::{format_tt, tt};
+use harness_ui::{Theme, column, icon, icon_button, row, spinner, tooltip};
 use harness_wire::harness::agent::v1::{SessionInfo, SessionStatus};
 
 use super::{
@@ -107,7 +107,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Div {
         let key = section.key();
-        let closed = self.sidebar.closed.contains(key);
+        let closed = section != Section::Pinned && self.sidebar.closed.contains(key);
         let mut group = column().flex_none().min_w_0();
         if section != Section::Flat {
             let label = section.label().to_owned();
@@ -151,12 +151,13 @@ impl Shell {
                     Section::Project(entry) => entry.primary().to_owned(),
                     _ => section.label().to_owned(),
                 }));
-            let toggle = key.to_owned();
-            let mut header =
-                row()
-                    .mx(px(9.))
-                    .gap(px(4.))
-                    .mb(px(4.))
+            let heading = row().mx(px(9.)).gap(px(4.)).mb(px(4.));
+            let header = if section == Section::Pinned {
+                heading.child(header)
+            } else {
+                let toggle = key.to_owned();
+                heading
+                    .group("history-group")
                     .child(interactive(header, theme).on_click(cx.listener(
                         move |this, _, _, cx| {
                             if !this.sidebar.closed.remove(&toggle) {
@@ -164,10 +165,9 @@ impl Shell {
                             }
                             cx.notify();
                         },
-                    )));
-            if section != Section::Pinned {
-                header = header.children(self.group_actions(section, items, theme, cx));
-            }
+                    )))
+                    .children(self.group_actions(section, items, theme, cx))
+            };
             group = group.child(header);
         }
         if closed {
@@ -210,8 +210,9 @@ impl Shell {
 
     fn session_row(&self, entry: Entry<'_>, theme: Theme, cx: &mut Context<Self>) -> Stateful<Div> {
         let info = entry.info;
+        let inset = 26. * entry.depth.min(7) as f32;
         if let Some(view) = self.rename_row(info, Location::Sidebar, theme, cx) {
-            return view;
+            return view.ml(px(2. + inset)).mr(px(2.)).h(px(28.));
         }
         let id = info.id.clone();
         let selected = self.selected.as_ref() == Some(&id);
@@ -221,7 +222,6 @@ impl Shell {
             .relative()
             .when(selected, |v| v.bg(theme.hover).text_color(theme.strong))
             .when(entry.depth > 0, |view| {
-                let inset = 26. * entry.depth.min(7) as f32;
                 view.pl(px(9. + inset)).child(
                     div()
                         .absolute()
@@ -271,38 +271,73 @@ impl Shell {
                     }),
             )
             .when(info.remote, |v| {
+                let name = if info.device_name.is_empty() {
+                    tt("session.history.remote")
+                } else {
+                    &info.device_name
+                };
                 v.child(
                     div()
+                        .id("device")
+                        .flex_none()
                         .max_w(px(84.))
                         .truncate()
                         .text_size(px(10.5))
                         .text_color(theme.muted)
-                        .child(if info.device_name.is_empty() {
-                            tt("session.history.remote").to_owned()
-                        } else {
-                            info.device_name.clone()
-                        }),
+                        .when(info.device_online == Some(false), |view| view.opacity(0.6))
+                        .when(!self.busy(), |view| {
+                            view.group_hover("session-row", |style| style.opacity(0.))
+                        })
+                        .tooltip(tooltip(device_title(info, name)))
+                        .child(name.to_owned()),
                 )
             })
-            .children(mark(info, theme))
+            .children(mark(info, theme).map(|badge| {
+                badge.when(!self.busy(), |view| {
+                    view.group_hover("session-row", |style| style.opacity(0.))
+                })
+            }))
             .tooltip(tooltip(title(info).to_owned()));
         if self.busy() {
             return control;
         }
-        let control = control.child(
-            div()
-                .absolute()
-                .right(px(5.))
-                .top(px(4.))
-                .child(self.session_actions(info, Location::Sidebar, theme, cx)),
-        );
-        interactive(control, theme).on_click(cx.listener(move |this, _, _, cx| {
+        let target = id.clone();
+        let control = control
+            .on_mouse_down(
+                gpui::MouseButton::Right,
+                cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.sidebar.context_menu = Some(target.clone());
+                    cx.notify();
+                }),
+            )
+            .child(
+                div().absolute().right(px(5.)).top(px(4.)).child(
+                    self.session_actions(info, Location::Sidebar, theme, cx)
+                        .request_open(self.sidebar.context_menu.as_deref() == Some(&id))
+                        .on_open(cx.listener(|this, _, _, _| this.sidebar.context_menu = None)),
+                ),
+            );
+        interactive(control, theme).on_click(cx.listener(move |this, event, window, cx| {
+            if event.click_count() == 2 {
+                this.rename(&id, Location::Sidebar, window, cx);
+                return;
+            }
             if !selected || this.active.is_none() {
                 this.navigate(Command::Open(id.clone()), cx);
             }
             this.show_sidebar = false;
             cx.notify();
         }))
+    }
+}
+
+fn device_title(info: &SessionInfo, name: &str) -> String {
+    match (info.remote_controllable, info.device_online) {
+        (true, _) => format_tt("session.history.device.controllable", &[&name]),
+        (_, Some(true)) => format_tt("session.history.device.inactive", &[&name]),
+        (_, Some(false)) => format_tt("session.history.device.offline", &[&name]),
+        (_, None) => format_tt("session.history.device.host", &[&name]),
     }
 }
 
@@ -315,8 +350,8 @@ fn mark(info: &SessionInfo, theme: Theme) -> Option<Div> {
         SessionStatus::Error => mark
             .text_color(theme.bad)
             .child(tt("session.history.failureBadge")),
-        SessionStatus::Working => mark.child(icon("loading", 10., theme.accent)),
-        SessionStatus::NeedsInput => mark.child(icon("loading", 10., theme.warn)),
+        SessionStatus::Working => mark.child(spinner("working", 10., theme.accent)),
+        SessionStatus::NeedsInput => mark.child(spinner("waiting", 10., theme.warn)),
         _ => {
             if let Some(pr) = &info.pull_request {
                 mark.text_color(theme.muted)

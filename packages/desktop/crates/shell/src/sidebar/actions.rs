@@ -197,7 +197,7 @@ impl Shell {
         );
     }
 
-    fn rename(
+    pub(super) fn rename(
         &mut self,
         id: &str,
         location: Location,
