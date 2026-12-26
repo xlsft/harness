@@ -2460,6 +2460,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-runtime"
+version = "0.1.0"
+dependencies = [
+ "async-channel 2.5.0",
+ "harness-actions",
+ "harness-auth",
+ "harness-locales",
+ "harness-platform",
+ "harness-session",
+ "harness-transport",
+ "harness-wire",
+ "harness-workspace",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "harness-session"
 version = "0.1.0"
 dependencies = [
