@@ -1,4 +1,5 @@
 mod links;
+mod menu;
 mod quit;
 use gpui::{
     App, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
@@ -78,6 +79,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             })
             .expect("could not open Harness");
         quit::install(window, cx);
+        menu::install(cx);
         links.attach(window, cx);
         cx.activate(true);
     });

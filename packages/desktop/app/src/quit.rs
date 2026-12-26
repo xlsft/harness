@@ -2,9 +2,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui::{
-    App, KeyBinding, Menu, MenuItem, PromptButton, PromptLevel, Window, WindowHandle, actions,
-};
+use gpui::{App, KeyBinding, PromptButton, PromptLevel, Window, WindowHandle, actions};
 use harness_locales::tt;
 use harness_shell::Shell;
 
@@ -46,10 +44,6 @@ pub(super) fn install(handle: WindowHandle<Shell>, cx: &mut App) {
         KeyBinding::new(&format!("{modifier}-q"), Quit, None),
         KeyBinding::new(&format!("{modifier}-w"), Quit, None),
     ]);
-    cx.set_menus(vec![Menu {
-        name: "Harness".into(),
-        items: vec![MenuItem::action(tt("Quit"), Quit)],
-    }]);
 }
 
 fn allow_close(pending: &Rc<Cell<bool>>, active: bool, window: &mut Window, cx: &mut App) -> bool {
