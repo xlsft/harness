@@ -33,8 +33,10 @@ impl Gallery {
         } else {
             tt("artifacts.editor.actions").to_owned()
         };
+        let target = item.id.clone();
         let trigger = row()
             .id(SharedString::from(format!("actions-trigger-{}", item.id)))
+            .debug_selector(move || format!("artifact-actions-{target}"))
             .size(px(26.))
             .justify_center()
             .tooltip(tooltip(hint))
@@ -56,17 +58,21 @@ impl Gallery {
         }
         if item.mine {
             let id = item.id.clone();
-            actions = actions.item(menu_item(tt("common.action.rename")).icon("edit").on_click(
-                cx.listener(move |this, _, window, cx| {
-                    this.start_edit(&id, Edit::Rename, window, cx)
-                }),
-            ));
+            actions = actions.item(
+                menu_item(tt("common.action.rename"))
+                    .debug_id("artifact-rename")
+                    .icon("edit")
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.start_edit(&id, Edit::Rename, window, cx)
+                    })),
+            );
         }
         if self.selection.is_none() {
             if share_link(item).is_some() {
                 let id = item.id.clone();
                 actions = actions.item(
                     menu_item(tt("common.action.copyLink"))
+                        .debug_id("artifact-copy-link")
                         .icon("link")
                         .on_click(cx.listener(move |this, _, _, cx| this.copy_link(&id, cx))),
                 );
