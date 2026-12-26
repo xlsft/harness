@@ -102,3 +102,28 @@ fn visible_web_link_opens_only_on_an_explicit_click(cx: &mut TestAppContext) {
     cx.simulate_click(point, Default::default());
     assert_eq!(cx.opened_url().as_deref(), Some("https://example.org/"));
 }
+
+#[gpui::test]
+fn duplicate_tab_uses_the_original_working_directory(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    app.open(cx);
+    app.finish(cx);
+    click(cx, "tool-Terminal");
+    let (_output, input) = terminal::attach(&app, cx);
+    let point = cx.debug_bounds("terminal-tab-0").unwrap().center();
+    cx.simulate_mouse_move(point, None, Default::default());
+    cx.simulate_mouse_down(point, gpui::MouseButton::Right, Default::default());
+    cx.simulate_mouse_up(point, gpui::MouseButton::Right, Default::default());
+    cx.run_until_parked();
+    click(cx, "menu-item-1");
+    let harness_actions::Command::Query(harness_actions::Query::CreateTerminal(create)) =
+        app.commands.try_recv().unwrap()
+    else {
+        panic!("expected a new PTY request");
+    };
+    assert_eq!(create.request.session_id, "chat");
+    assert_eq!(create.request.cwd, "/demo");
+    assert!(!input.is_closed());
+    assert!(app.commands.is_empty());
+}

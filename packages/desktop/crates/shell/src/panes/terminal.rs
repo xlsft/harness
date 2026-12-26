@@ -7,15 +7,16 @@ mod mouse;
 mod screen;
 mod selection;
 mod stream;
+mod tabs;
 mod viewport;
 
 use super::{PaneContext, resource::Resource};
 use gpui::{
-    AnyView, App, ClipboardItem, Context, Div, FocusHandle, KeyDownEvent, PromptButton,
-    PromptLevel, Window, div, prelude::*, px,
+    AnyView, App, ClipboardItem, Context, FocusHandle, KeyDownEvent, PromptButton, PromptLevel,
+    Window, div, prelude::*, px,
 };
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, button, copy_button, icon, icon_button, pane, row};
+use harness_ui::{Theme, button, copy_button, icon_button, pane, row};
 use harness_wire::harness::agent::v1::{
     CreateTerminalRequest, CreateTerminalResponse, KillTerminalRequest, ListTerminalsRequest,
     ListTerminalsResponse,
@@ -26,6 +27,7 @@ struct Terminal {
     ctx: PaneContext,
     remote: Option<String>,
     tabs: Vec<Tab>,
+    menu: pane::TabMenu<String>,
     selected: usize,
     wanted: Option<String>,
     missing: bool,
@@ -57,6 +59,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             ctx,
             remote,
             tabs: Vec::new(),
+            menu: pane::TabMenu::default().with_duplicate(),
             selected: 0,
             wanted: None,
             missing: false,
@@ -268,9 +271,20 @@ impl Terminal {
     }
 
     fn kill(&mut self, id: String, cx: &mut Context<Self>) {
-        if self.busy() || self.find(&id).is_none() {
+        self.kill_next(std::iter::once(id), cx);
+    }
+
+    fn kill_next(
+        &mut self,
+        mut ids: impl Iterator<Item = String> + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        if self.busy() {
             return;
         }
+        let Some(id) = ids.find(|id| self.find(id).is_some()) else {
+            return;
+        };
         let service = self.ctx.service.clone();
         let request = KillTerminalRequest {
             terminal_id: id.clone(),
@@ -279,12 +293,18 @@ impl Terminal {
             cx,
             |pane| &mut pane.closing,
             async move { service.kill_terminal(request).await.map(|_| ()) },
-            move |pane, _| {
+            move |pane, cx| {
                 if let Some(index) = pane.tabs.iter().position(|t| t.info.terminal_id == id) {
                     pane.tabs.remove(index);
                     if index <= pane.selected {
                         pane.selected = pane.selected.saturating_sub(1);
                     }
+                }
+                if pane.tabs.is_empty() && pane.wanted.is_none() {
+                    pane.ctx
+                        .close_pane(super::Pane::Terminal, cx.entity_id(), cx);
+                } else {
+                    pane.kill_next(ids, cx);
                 }
             },
         );
@@ -340,64 +360,6 @@ impl Terminal {
             return;
         }
         cx.stop_propagation();
-    }
-
-    fn toolbar(&self, theme: Theme, cx: &Context<Self>) -> Div {
-        pane::toolbar(theme)
-            .child(icon("term", 13., theme.muted))
-            .child(
-                row()
-                    .id("terminal-tabs")
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .overflow_x_scroll()
-                    .children(self.tabs.iter().enumerate().map(|(index, tab)| {
-                        let title = if tab.info.title.is_empty() {
-                            tab.info.cwd.clone()
-                        } else {
-                            tab.info.title.clone()
-                        };
-                        pane::tab(
-                            ("terminal-tab", index),
-                            title,
-                            index == self.selected,
-                            theme,
-                        )
-                        .on_click(cx.listener(move |pane, _, window, cx| {
-                            pane.missing = false;
-                            pane.selected = index;
-                            pane.focus.focus(window);
-                            cx.notify();
-                        }))
-                        .child(
-                            icon_button(
-                                ("terminal-close", index),
-                                "close",
-                                tt("session.terminal.closeTab"),
-                                theme,
-                            )
-                            .disabled(self.busy())
-                            .size(11.)
-                            .hit_size(20.)
-                            .on_click(cx.listener(
-                                move |pane, _, window, cx| {
-                                    cx.stop_propagation();
-                                    pane.close(index, window, cx);
-                                },
-                            )),
-                        )
-                    })),
-            )
-            .child(self.cursor.menu(theme, cx))
-            .child(
-                icon_button("terminal-new", "plus", tt("session.terminal.newTab"), theme)
-                    .disabled(self.busy())
-                    .on_click(cx.listener(|pane, _, window, cx| {
-                        pane.focus.focus(window);
-                        pane.create(String::new(), None, cx);
-                    })),
-            )
     }
 }
 
