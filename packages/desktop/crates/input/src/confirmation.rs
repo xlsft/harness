@@ -10,6 +10,12 @@ pub struct Confirmation {
     _watch: Subscription,
 }
 
+impl Focusable for Confirmation {
+    fn focus_handle(&self, cx: &App) -> gpui::FocusHandle {
+        self.input.read(cx).focus_handle(cx)
+    }
+}
+
 impl Confirmation {
     /// Focus the empty response and refresh the form as composition or text changes.
     pub fn new<T: 'static>(target: String, window: &mut Window, cx: &mut Context<T>) -> Self {
@@ -59,6 +65,7 @@ mod tests {
         let form = owner.update_in(cx, |_, window, cx| {
             Confirmation::new("例".into(), window, cx)
         });
+        cx.update(|window, cx| assert!(form.focus_handle(cx).is_focused(window)));
         form.input.update_in(cx, |field, window, cx| {
             assert!(field.focus_handle(cx).is_focused(window));
             field.replace_and_mark_text_in_range(None, "例", None, window, cx);
