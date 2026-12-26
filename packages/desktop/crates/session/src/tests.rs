@@ -1,0 +1,148 @@
+use super::*;
+use harness_wire::harness::agent::v1::{
+    AssistantDelta, PlanProposed, PlanResolved, Question, QuestionResolved, QueueChanged,
+    ToolCallStarted, ToolTitle,
+};
+
+fn frame(seq: i64, event: Event) -> SessionEvent {
+    SessionEvent {
+        session_id: "s".into(),
+        seq,
+        event: Some(event),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn repeated_deltas_are_live_but_a_missing_durable_event_requires_replay() {
+    let mut session = Session::new("s");
+    let turn = frame(1, Event::TurnStarted(Default::default()));
+    assert_eq!(session.record(turn.clone()), Apply::Applied);
+    assert_eq!(session.record(turn), Apply::Duplicate);
+    let delta = frame(1, Event::AssistantDelta(AssistantDelta::default()));
+    assert_eq!(session.record(delta.clone()), Apply::Applied);
+    assert_eq!(session.record(delta), Apply::Applied);
+    assert_eq!(session.events().len(), 3);
+    let future_delta = frame(2, Event::AssistantDelta(AssistantDelta::default()));
+    assert_eq!(session.record(future_delta), Apply::ReplayRequired);
+    assert_eq!(session.subscribe().after_seq, 1);
+    let end = frame(3, Event::TurnFinished(Default::default()));
+    assert_eq!(session.record(end.clone()), Apply::ReplayRequired);
+    assert!(session.turn_running());
+    assert_eq!(session.subscribe().after_seq, 1);
+    session.record(frame(2, Event::AssistantMessage(Default::default())));
+    assert_eq!(session.record(end), Apply::Applied);
+    assert!(!session.turn_running());
+}
+
+#[test]
+fn a_title_cannot_create_a_phantom_call_or_reorder_invocations() {
+    let mut session = Session::new("s");
+    let title = |text: &str| {
+        Event::ToolTitle(ToolTitle {
+            tool_use_id: "b".into(),
+            title: text.into(),
+        })
+    };
+    let start = |id: &str| {
+        Event::ToolCallStarted(ToolCallStarted {
+            tool_use_id: id.into(),
+            ..Default::default()
+        })
+    };
+    session.record(frame(1, title("before")));
+    assert!(session.tool("b").is_none());
+    assert_eq!(session.tools().count(), 0);
+    session.record(frame(2, start("a")));
+    session.record(frame(3, start("b")));
+    assert_eq!(session.tool("b").unwrap().title.unwrap().title, "before");
+    session.record(frame(4, title("after")));
+    session.record(frame(5, title("")));
+    assert_eq!(
+        session.tools().next().unwrap().started.unwrap().tool_use_id,
+        "a"
+    );
+    assert_eq!(session.tool("b").unwrap().title.unwrap().title, "after");
+}
+
+#[test]
+fn settling_a_turn_preserves_only_non_blocking_questions() {
+    let mut session = Session::new("s");
+    session.record(frame(
+        1,
+        Event::Question(Question {
+            request_id: "q".into(),
+            non_blocking: true,
+            ..Default::default()
+        }),
+    ));
+    session.record(frame(
+        2,
+        Event::PlanProposed(PlanProposed {
+            request_id: "p".into(),
+            ..Default::default()
+        }),
+    ));
+    session.record(frame(
+        3,
+        Event::PlanResolved(PlanResolved {
+            request_id: "p".into(),
+            ..Default::default()
+        }),
+    ));
+    assert_eq!(session.pending().count(), 1);
+    session.record(frame(4, Event::PermissionRequest(Default::default())));
+    session.record(frame(5, Event::TurnFinished(Default::default())));
+    assert_eq!(session.pending_permissions().count(), 0);
+    assert_eq!(session.pending().count(), 1);
+    session.record(frame(
+        6,
+        Event::QuestionResolved(QuestionResolved {
+            request_id: "q".into(),
+            ..Default::default()
+        }),
+    ));
+    assert_eq!(session.pending().count(), 0);
+}
+
+#[test]
+fn queue_updates_replace_all_messages_and_held_messages_survive_turns() {
+    let mut session = Session::new("s");
+    session.record(frame(
+        1,
+        Event::QueueChanged(QueueChanged {
+            queued: vec![UserMessage {
+                uuid: "queued".into(),
+                held: true,
+                ..Default::default()
+            }],
+        }),
+    ));
+    session.record(frame(2, Event::TurnFinished(Default::default())));
+    assert_eq!(session.queued()[0].uuid, "queued");
+    session.record(frame(3, Event::QueueChanged(Default::default())));
+    assert!(session.queued().is_empty());
+}
+
+#[test]
+fn relay_presence_keeps_the_cursor_and_foreign_frames_are_ignored() {
+    let mut session = Session::new("s");
+    let mut other = frame(1, Event::TurnStarted(Default::default()));
+    other.session_id = "another".into();
+    assert_eq!(session.record(other), Apply::Duplicate);
+    assert!(!session.turn_running());
+    session.record(frame(1, Event::TurnStarted(Default::default())));
+    session.record(frame(
+        0,
+        Event::SessionUpdated(Box::new(SessionInfo {
+            id: "s".into(),
+            remote: true,
+            device_online: Some(false),
+            ..Default::default()
+        })),
+    ));
+    assert!(session.caught_up());
+    assert_eq!(session.info().unwrap().device_online, Some(false));
+    assert_eq!(session.subscribe().after_seq, 1);
+    assert!(!session.caught_up());
+}

@@ -1,0 +1,243 @@
+//! Projection of one AgentService subscription, independent of transport and rendering.
+
+mod tools;
+
+use harness_wire::harness::agent::v1::{
+    PermissionRequest, SessionEvent, SessionInfo, SessionStatus, SubscribeRequest,
+    SubscribeResponse, UserMessage, session_event::Event,
+};
+pub use tools::ToolCall;
+use tools::Tools;
+
+/// Result of applying one subscription frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Apply {
+    /// A new event is available, including ephemeral events at a shared sequence.
+    Applied,
+    /// The frame was already consumed or belongs to a different session.
+    Duplicate,
+    /// A log announcement, authoritative snapshot or heartbeat.
+    Control,
+    /// Drop this stream and call [Session::subscribe] to resume at the correct cursor.
+    ReplayRequired,
+}
+
+/// Owns an append-only event log and indices scoped to its log ID.
+/// The service must stop the previous reader before feeding a replacement stream.
+pub struct Session {
+    id: String,
+    log_id: String,
+    cursor: i64,
+    caught_up: bool,
+    info: Option<SessionInfo>,
+    running: bool,
+    ended: bool,
+    events: Vec<SessionEvent>,
+    tools: Tools,
+    pending: Vec<usize>,
+    queue: Option<usize>,
+}
+
+impl Session {
+    /// Start an empty projection for the given session on the active endpoint.
+    pub fn new(id: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            log_id: String::new(),
+            cursor: 0,
+            caught_up: false,
+            info: None,
+            running: false,
+            ended: false,
+            events: Vec::new(),
+            tools: Tools::default(),
+            pending: Vec::new(),
+            queue: None,
+        }
+    }
+
+    /// The session ID used by all requests against this log.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// The announced log ID, empty before the first control and on remote streams.
+    pub fn log_id(&self) -> &str {
+        &self.log_id
+    }
+
+    /// Latest session update or authoritative post-replay snapshot.
+    pub fn info(&self) -> Option<&SessionInfo> {
+        self.info.as_ref()
+    }
+
+    /// Whether replay has finished on the current subscription.
+    pub fn caught_up(&self) -> bool {
+        self.caught_up
+    }
+
+    /// Whether a turn is active, including one waiting for input.
+    pub fn turn_running(&self) -> bool {
+        self.running
+    }
+
+    /// Whether the host ended this session and the stream should stay closed.
+    pub fn ended(&self) -> bool {
+        self.ended
+    }
+
+    /// Ordered frames, including live deltas and excluding controls.
+    pub fn events(&self) -> &[SessionEvent] {
+        &self.events
+    }
+
+    /// Resolve an invocation by its tool_use_id, without copying message payloads.
+    pub fn tool(&self, tool_use_id: &str) -> Option<ToolCall<'_>> {
+        self.tools.get(tool_use_id, &self.events)
+    }
+
+    /// One entry per tool_use_id in order of first appearance.
+    pub fn tools(&self) -> impl Iterator<Item = ToolCall<'_>> {
+        self.tools.iter(&self.events)
+    }
+
+    /// Latest queue snapshot, including held messages that survive a turn ending.
+    pub fn queued(&self) -> &[UserMessage] {
+        match self.queue.and_then(|i| self.events[i].event.as_ref()) {
+            Some(Event::QueueChanged(queue)) => &queue.queued,
+            _ => &[],
+        }
+    }
+
+    /// Unresolved permission, question and plan events in arrival order.
+    pub fn pending(&self) -> impl Iterator<Item = &SessionEvent> {
+        self.pending.iter().map(|&index| &self.events[index])
+    }
+
+    /// Permission requests awaiting a decision independently of any tool renderer.
+    pub fn pending_permissions(&self) -> impl Iterator<Item = &PermissionRequest> {
+        self.pending().filter_map(|frame| match &frame.event {
+            Some(Event::PermissionRequest(request)) => Some(request),
+            _ => None,
+        })
+    }
+
+    /// Request controls and resume after the last consumed durable event.
+    pub fn subscribe(&mut self) -> SubscribeRequest {
+        self.caught_up = false;
+        SubscribeRequest {
+            session_id: self.id.clone(),
+            after_seq: self.cursor,
+            control: true,
+        }
+    }
+
+    /// Consume one frame in stream order. A changed log invalidates every previous index.
+    pub fn apply(&mut self, frame: SubscribeResponse) -> Apply {
+        if let Some(event) = frame.event {
+            return self.record(event);
+        }
+        if frame
+            .session
+            .as_ref()
+            .is_some_and(|info| info.id != self.id)
+        {
+            return Apply::Duplicate;
+        }
+        if frame.log_id != self.log_id && (!self.log_id.is_empty() || self.cursor > 0) {
+            *self = Self::new(std::mem::take(&mut self.id));
+            self.log_id = frame.log_id;
+            return Apply::ReplayRequired;
+        }
+        self.log_id = frame.log_id;
+        if let Some(info) = frame.session {
+            self.update(info);
+            self.caught_up = true;
+        }
+        Apply::Control
+    }
+
+    fn record(&mut self, frame: SessionEvent) -> Apply {
+        if frame.session_id != self.id || self.ended {
+            return Apply::Duplicate;
+        }
+        // Relay presence uses sequence zero. Live fragments share the previous durable seq.
+        if frame.seq != 0 {
+            let ephemeral = matches!(
+                frame.event,
+                Some(
+                    Event::AssistantDelta(_)
+                        | Event::McpToolProgress(_)
+                        | Event::McpListChanged(_)
+                        | Event::DeviceSettingsChanged(_)
+                        | Event::EditorReview(_)
+                )
+            );
+            // Worktree setup publishes both durable transitions and live progress.
+            let progress = matches!(frame.event, Some(Event::WorktreeSetupUpdated(_)));
+            if frame.seq < self.cursor || (frame.seq == self.cursor && !ephemeral && !progress) {
+                return Apply::Duplicate;
+            }
+            if frame.seq > self.cursor.saturating_add(1) || (ephemeral && frame.seq > self.cursor) {
+                self.caught_up = false;
+                return Apply::ReplayRequired;
+            }
+            self.cursor = frame.seq;
+        }
+        if let Some(event) = &frame.event {
+            self.tools.record(event, self.events.len());
+            match event {
+                Event::SessionUpdated(info) => {
+                    // The relay sends host presence (seq 0) after replay. Read-only snapshots
+                    // instead end with a durable SessionUpdated.
+                    if self.log_id.is_empty() && info.remote && (frame.seq == 0 || !info.remote_controllable) {
+                        self.caught_up = true;
+                    }
+                    self.update(info.as_ref().clone());
+                }
+                Event::QueueChanged(_) => self.queue = Some(self.events.len()),
+                Event::TurnStarted(_) => self.running = true,
+                Event::TurnFinished(_) => self.finish_turn(),
+                Event::SessionEnded(_) => {
+                    self.ended = true;
+                    self.running = false;
+                    self.pending.clear();
+                }
+                Event::PermissionRequest(_) | Event::Question(_) | Event::PlanProposed(_) => {
+                    self.pending.push(self.events.len());
+                }
+                Event::PermissionResolved(resolved) => self.pending.retain(|&i| {
+                    !matches!(&self.events[i].event, Some(Event::PermissionRequest(p)) if p.request_id == resolved.request_id)
+                }),
+                Event::QuestionResolved(resolved) => self.pending.retain(|&i| {
+                    !matches!(&self.events[i].event, Some(Event::Question(q)) if q.request_id == resolved.request_id)
+                }),
+                Event::PlanResolved(resolved) => self.pending.retain(|&i| {
+                    !matches!(&self.events[i].event, Some(Event::PlanProposed(p)) if p.request_id == resolved.request_id)
+                }),
+                _ => {}
+            }
+        }
+        self.events.push(frame);
+        Apply::Applied
+    }
+
+    fn update(&mut self, info: SessionInfo) {
+        match info.status() {
+            SessionStatus::Idle | SessionStatus::Error => self.finish_turn(),
+            SessionStatus::Working | SessionStatus::NeedsInput => self.running = !self.ended,
+            _ => {}
+        }
+        self.info = Some(info);
+    }
+
+    fn finish_turn(&mut self) {
+        self.running = false;
+        self.pending.retain(
+            |&i| matches!(&self.events[i].event, Some(Event::Question(q)) if q.non_blocking),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests;

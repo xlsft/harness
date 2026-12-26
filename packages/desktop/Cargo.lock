@@ -170,6 +170,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-session"
+version = "0.1.0"
+dependencies = [
+ "harness-wire",
+]
+
+[[package]]
 name = "harness-transport"
 version = "0.1.0"
 dependencies = [
