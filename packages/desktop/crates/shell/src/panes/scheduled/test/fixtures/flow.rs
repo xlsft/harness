@@ -192,3 +192,19 @@ fn queued_run_refreshes_the_open_history_without_dispatching_twice(cx: &mut Test
     });
     assert!(requests.is_empty());
 }
+
+#[gpui::test]
+fn task_actions_fit_below_the_toolbar_at_sidebar_and_page_widths(cx: &mut TestAppContext) {
+    use gpui::{px, size};
+    let (_pane, requests, cx) = fixture(cx);
+    for width in [320., 900.] {
+        cx.simulate_resize(size(px(width), px(600.)));
+        cx.run_until_parked();
+        let toolbar = cx.debug_bounds("schedule-toolbar").unwrap();
+        let actions = cx.debug_bounds("schedule-actions-old").unwrap();
+        assert!(actions.top() >= toolbar.bottom());
+        assert!(actions.left() >= px(0.) && actions.right() <= px(width));
+        assert!(actions.size.width >= px(5. * 26.));
+    }
+    assert!(requests.is_empty());
+}

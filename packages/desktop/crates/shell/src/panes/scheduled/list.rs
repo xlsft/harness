@@ -117,23 +117,30 @@ impl Scheduled {
     ) -> Div {
         let can_create = data.synced && !self.busy();
         let toolbar = pane::toolbar(theme)
-            .children(
-                [
-                    (false, tt("common.filter.owned")),
-                    (true, tt("scheduled.templates.title")),
-                ]
-                .map(|(templates, label)| {
-                    pane::tab(
-                        ("schedule-tab", templates as usize),
-                        label,
-                        self.templates == templates,
-                        theme,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.templates = templates;
-                        cx.notify();
-                    }))
-                }),
+            .debug_selector(|| "schedule-toolbar".into())
+            .h_auto()
+            .min_h(px(44.))
+            .py(px(6.))
+            .flex_wrap()
+            .child(
+                pane::filter_tabs().children(
+                    [
+                        (false, tt("common.filter.owned")),
+                        (true, tt("scheduled.templates.title")),
+                    ]
+                    .map(|(templates, label)| {
+                        pane::filter_tab(
+                            ("schedule-tab", templates as usize),
+                            label,
+                            self.templates == templates,
+                            theme,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.templates = templates;
+                            cx.notify();
+                        }))
+                    }),
+                ),
             )
             .child(div().flex_1())
             .child(
@@ -354,7 +361,12 @@ impl Scheduled {
         };
         let id = s.id.clone();
         let expanded = self.expanded.as_deref() == Some(&id);
-        let mut actions = row().ml_auto().flex_wrap().gap(px(2.)).justify_end();
+        let mut actions = row()
+            .debug_selector(|| format!("schedule-actions-{}", s.id))
+            .ml_auto()
+            .flex_wrap()
+            .gap(px(2.))
+            .justify_end();
         if s.needs_trust {
             let id = id.clone();
             actions = actions.child(
