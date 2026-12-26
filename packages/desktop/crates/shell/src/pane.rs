@@ -203,23 +203,7 @@ impl Shell {
     }
 
     pub(super) fn sync_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.pane_available(Pane::Terminal)
-            && let Some(id) = self.active.as_ref().and_then(|session| {
-                let session = session.read().ok()?;
-                if session.info()?.remote {
-                    return None;
-                }
-                self.panes
-                    .requests
-                    .take(session.log_id(), session.events())
-                    .map(|request| request.terminal_id.clone())
-            })
-        {
-            self.open_pane(Pane::Terminal, window, cx);
-            if let Some(view) = self.panes.views.get(&Pane::Terminal) {
-                super::panes::reveal_terminal(view, id, window, cx);
-            }
-        }
+        self.show_requested(window, cx);
         for pane in self.panes.layout.tabs.clone() {
             if !self.pane_available(pane) {
                 continue;
