@@ -89,27 +89,19 @@ impl Terminal {
                             index == self.selected,
                         )
                         .debug_selector(|| format!("terminal-tab-{index}"))
-                        .on_click(cx.listener(move |pane, _, window, cx| {
-                            pane.missing = false;
-                            pane.selected = index;
-                            pane.focus.focus(window);
-                            cx.notify();
-                        }))
-                        .child(
-                            icon_button(
-                                ("terminal-close", index),
-                                "close",
-                                tt("session.terminal.closeTab"),
-                            )
-                            .disabled(self.busy())
-                            .size(11.)
-                            .hit_size(20.)
-                            .on_click(cx.listener(
-                                move |pane, _, window, cx| {
-                                    cx.stop_propagation();
-                                    pane.close(index, window, cx);
-                                },
-                            )),
+                        .on_click(cx.listener(
+                            move |pane, _, window, cx| {
+                                pane.missing = false;
+                                pane.selected = index;
+                                pane.focus.focus(window);
+                                cx.notify();
+                            },
+                        ));
+                        let trigger = pane::closable_tab(
+                            trigger,
+                            index == self.selected,
+                            self.busy(),
+                            cx.listener(move |pane, _, window, cx| pane.close(index, window, cx)),
                         );
                         Some(
                             self.menu

@@ -64,15 +64,13 @@ impl SideChats {
                 }
             }))
             .when(chat.info.is_some(), |tab| {
-                tab.child(
-                    icon_button(("close-chat", id), "close", tt("session.sideChat.close"))
-                        .size(11.)
-                        .hit_size(20.)
-                        .disabled(disabled)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.stop_propagation();
-                            this.command(&TabCommand::Close(vec![id]), cx);
-                        })),
+                pane::closable_tab(
+                    tab,
+                    self.selected == index,
+                    disabled,
+                    cx.listener(move |this, _, _, cx| {
+                        this.command(&TabCommand::Close(vec![id]), cx);
+                    }),
                 )
             });
             Some(

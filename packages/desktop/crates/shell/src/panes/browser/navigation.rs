@@ -60,7 +60,7 @@ impl Browser {
         let id = tab.tab_id.clone();
         let selected = self.tab().is_some_and(|current| current.tab_id == id);
         let close = id.clone();
-        pane::tab(("browser-tab", index), title.to_owned(), selected)
+        let tab = pane::tab(("browser-tab", index), title.to_owned(), selected)
             .when(tab.loading, |item| {
                 item.child(spinner(("browser-progress", index), 13., theme.accent))
             })
@@ -73,25 +73,23 @@ impl Browser {
             })
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.send(json!({"type":"switchTab","tab":id}), cx);
-            }))
-            .child(
-                icon_button(("close-tab", index), "close", tt("browser.tab.close"))
-                    .size(12.)
-                    .hit_size(22.)
-                    .disabled(self.busy())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        if this
-                            .state
-                            .as_ref()
-                            .is_some_and(|state| state.tabs.len() == 1)
-                        {
-                            this.stop(cx);
-                        } else {
-                            this.send(json!({"type":"closeTab","tab":close}), cx);
-                        }
-                    })),
-            )
+            }));
+        pane::closable_tab(
+            tab,
+            selected,
+            self.busy(),
+            cx.listener(move |this, _, _, cx| {
+                if this
+                    .state
+                    .as_ref()
+                    .is_some_and(|state| state.tabs.len() == 1)
+                {
+                    this.stop(cx);
+                } else {
+                    this.send(json!({"type":"closeTab","tab":close}), cx);
+                }
+            }),
+        )
     }
 
     pub(super) fn navigation(&self, cx: &Context<Self>) -> Div {

@@ -236,6 +236,41 @@ pub fn filter_tab(
         })
 }
 
+/// Add the shared workspace close button and Delete key to a tab without activating it.
+pub fn closable_tab(
+    tab: Stateful<Div>,
+    selected: bool,
+    disabled: bool,
+    close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let close = std::rc::Rc::new(close);
+    let activate = close.clone();
+    let mut button = crate::icon_button("tab-close", "close", tt("common.tabs.close"))
+        .size(11.)
+        .hit_size(20.)
+        .disabled(disabled)
+        .on_click(move |event, window, cx| {
+            cx.stop_propagation();
+            activate(event, window, cx);
+        });
+    if !selected {
+        button = button.reveal_on_hover("workspace-tab");
+    }
+    tab.group("workspace-tab")
+        .pr(px(4.))
+        .child(button)
+        .on_key_down(move |event, window, cx| {
+            if event.keystroke.key == "delete"
+                && event.keystroke.modifiers.number_of_modifiers() == 0
+            {
+                cx.stop_propagation();
+                if !event.is_held && !disabled {
+                    close(&ClickEvent::default(), window, cx);
+                }
+            }
+        })
+}
+
 /// Create a workspace tab whose activation remains with its pane.
 pub fn tab(
     id: impl Into<ElementId>,
@@ -349,6 +384,52 @@ pub fn retry(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui::test]
+    fn delete_only_closes_an_enabled_tab_and_never_selects_it(cx: &mut gpui::TestAppContext) {
+        struct Example {
+            focus: gpui::FocusHandle,
+            disabled: bool,
+            closed: usize,
+            selected: bool,
+        }
+        impl Render for Example {
+            fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+                let tab = tab("work-tab", "Work", false)
+                    .track_focus(&self.focus)
+                    .on_click(cx.listener(|this, _, _, _| this.selected = true));
+                toolbar().child(closable_tab(
+                    tab,
+                    false,
+                    self.disabled,
+                    cx.listener(|this, _, _, _| this.closed += 1),
+                ))
+            }
+        }
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let focus = cx.focus_handle();
+            window.focus(&focus);
+            Example {
+                focus,
+                disabled: true,
+                closed: 0,
+                selected: false,
+            }
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("delete");
+        view.update(cx, |example, cx| {
+            assert_eq!(example.closed, 0);
+            example.disabled = false;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("delete");
+        view.read_with(cx, |example, _| {
+            assert_eq!(example.closed, 1);
+            assert!(!example.selected);
+        });
+    }
 
     #[gpui::test]
     fn filter_choices_wrap_in_narrow_panes(cx: &mut gpui::TestAppContext) {
