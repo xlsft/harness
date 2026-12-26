@@ -467,6 +467,7 @@
   "models.catalog.title": "Модели",
   "models.effort.high": "Высокий",
   "models.effort.low": "Низкий",
+  "models.price.free": "Бесплатно",
   "models.search.loading": "Поиск моделей…",
   "pane.browser.title": "Браузер",
   "pane.changes.title": "Изменения",

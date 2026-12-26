@@ -467,6 +467,7 @@
   "models.catalog.title": "Models",
   "models.effort.high": "High",
   "models.effort.low": "Low",
+  "models.price.free": "Free",
   "models.search.loading": "Finding models…",
   "pane.browser.title": "Browser",
   "pane.changes.title": "Changes",

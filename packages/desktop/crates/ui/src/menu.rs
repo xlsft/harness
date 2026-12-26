@@ -28,6 +28,7 @@ pub enum MenuAnchor {
 pub struct MenuItem {
     label: SharedString,
     description: Option<SharedString>,
+    value: Option<SharedString>,
     trailing: Option<AnyElement>,
     section: Option<SharedString>,
     glyph: Option<&'static str>,
@@ -44,6 +45,7 @@ pub fn menu_item(label: impl Into<SharedString>) -> MenuItem {
     MenuItem {
         label: label.into(),
         description: None,
+        value: None,
         trailing: None,
         section: None,
         glyph: None,
@@ -72,6 +74,12 @@ impl MenuItem {
     /// Group this entry under a non-selectable heading.
     pub fn section(mut self, title: impl Into<SharedString>) -> Self {
         self.section = Some(title.into());
+        self
+    }
+
+    /// Show a secondary value inside the clickable row.
+    pub fn value(mut self, value: impl Into<SharedString>) -> Self {
+        self.value = Some(value.into());
         self
     }
 
@@ -328,6 +336,7 @@ fn render_entry(
         theme.text
     };
     let mut entry = list_row(("menu-item", i), theme)
+        .group("menu-item")
         .debug_selector(|| {
             item.selector
                 .map_or_else(|| format!("menu-item-{i}"), str::to_owned)
@@ -352,17 +361,28 @@ fn render_entry(
                     )
                 }),
         )
+        .when_some(item.value.clone(), |row, value| {
+            row.child(
+                div()
+                    .flex_none()
+                    .text_size(px(12.))
+                    .text_color(theme.muted)
+                    .child(value),
+            )
+        })
         .when(item.selected, |row| {
             row.child(icon("check", 14., theme.accent))
         });
     if item.enabled() {
         let state = state.clone();
         let items = items.clone();
-        entry = group_action(entry, theme).on_click(move |event, window, cx| {
-            if let Some(item) = &items[i] {
-                activate(&state, item, i, event, window, cx);
-            }
-        });
+        entry = crate::folder_action(entry, theme, crate::RowFocus::Group).on_click(
+            move |event, window, cx| {
+                if let Some(item) = &items[i] {
+                    activate(&state, item, i, event, window, cx);
+                }
+            },
+        );
     }
     if let Some(control) = trailing {
         entry = entry.child(
@@ -457,10 +477,10 @@ impl RenderOnce for Menu {
                 .id("menu-panel")
                 .debug_selector(|| "menu-panel".into())
                 .occlude()
-                .bg(theme.surface)
+                .bg(theme.hover)
                 .border_1()
                 .border_color(theme.line_strong)
-                .rounded(px(8.))
+                .rounded(px(10.))
                 .shadow_lg()
                 .p_1()
                 .w(px(self.width).min(window.viewport_size().width - px(16.)))

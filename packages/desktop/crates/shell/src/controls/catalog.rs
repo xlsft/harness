@@ -47,6 +47,35 @@ pub(super) fn option<T: 'static, V: Clone + 'static>(
     }))
 }
 
+fn model_value(model: &ModelInfo) -> Option<String> {
+    let tokens = model.context_window;
+    if tokens <= 0 {
+        return None;
+    }
+    let context = if tokens >= 1_000_000 {
+        format!("{}M", (tokens as f64 / 100_000.).round() / 10.)
+    } else {
+        format!("{}k", (tokens as f64 / 1000.).round())
+    };
+    match (model.input_price, model.output_price) {
+        (Some(input), Some(output)) if !model.local => {
+            let price = if input == 0. && output == 0. {
+                tt("models.price.free").to_owned()
+            } else {
+                let amount = |value: f64| {
+                    format!("{value:.2}")
+                        .trim_end_matches('0')
+                        .trim_end_matches('.')
+                        .to_owned()
+                };
+                format!("${} / ${}", amount(input), amount(output))
+            };
+            Some(format!("{context} · {price}"))
+        }
+        _ => Some(context),
+    }
+}
+
 pub(super) fn model_item<T: 'static>(
     model: &ModelInfo,
     current: &str,
@@ -59,14 +88,18 @@ pub(super) fn model_item<T: 'static>(
     } else {
         fallback(&model.display_id, &model.id)
     };
-    option(
+    let item = option(
         name,
         detail,
         model.id.clone(),
         model.id == current,
         cx,
         on_select,
-    )
+    );
+    match model_value(model) {
+        Some(value) => item.value(value),
+        None => item,
+    }
 }
 
 pub(crate) fn model_items<T: 'static>(
@@ -139,8 +172,43 @@ pub(crate) fn picker(
         trigger,
         theme,
     )
-    .width(if id.ends_with("-effort") { 210. } else { 320. })
+    .width(if id.ends_with("-model") {
+        420.
+    } else if id.ends_with("-effort") {
+        240.
+    } else {
+        340.
+    })
     .anchor(MenuAnchor::TopRight)
     .disabled(disabled)
     .items(choices)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn context_and_price_follow_catalog_presence_and_locality() {
+        let mut model = ModelInfo {
+            input_price: Some(0.),
+            output_price: Some(0.),
+            ..Default::default()
+        };
+        assert_eq!(model_value(&model), None);
+        model.context_window = 128_400;
+        assert_eq!(
+            model_value(&model),
+            Some(format!("128k · {}", tt("models.price.free")))
+        );
+        model.context_window = 1_250_000;
+        model.input_price = Some(0.1251);
+        model.output_price = Some(10.);
+        assert_eq!(model_value(&model).as_deref(), Some("1.3M · $0.13 / $10"));
+        model.local = true;
+        assert_eq!(model_value(&model).as_deref(), Some("1.3M"));
+        model.local = false;
+        model.output_price = None;
+        assert_eq!(model_value(&model).as_deref(), Some("1.3M"));
+    }
 }

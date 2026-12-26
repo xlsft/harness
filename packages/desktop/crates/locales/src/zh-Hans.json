@@ -467,6 +467,7 @@
   "models.catalog.title": "模型",
   "models.effort.high": "高",
   "models.effort.low": "低",
+  "models.price.free": "免费",
   "models.search.loading": "正在查找模型…",
   "pane.browser.title": "浏览器",
   "pane.changes.title": "更改",

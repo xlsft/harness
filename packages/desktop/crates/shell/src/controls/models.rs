@@ -125,12 +125,22 @@ impl<'a> Sections<'a> {
             self.theme,
         )
         .size(14.)
+        .color(if pinned {
+            self.theme.warn
+        } else {
+            self.theme.muted
+        })
         .hit_size(24.)
         .on_click(cx.listener(move |this, _, _, cx| {
             cx.stop_propagation();
             this.controls.toggle(&key);
             cx.notify();
         }));
+        let star = if pinned {
+            star
+        } else {
+            star.reveal_on_hover("menu-item")
+        };
         let item = item.trailing(div().debug_selector(move || selector).child(star));
         if pinned {
             self.favorites.push(item);
