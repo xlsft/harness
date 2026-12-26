@@ -5,6 +5,7 @@ mod actions;
 mod group;
 mod groups;
 mod history;
+mod projects;
 mod tree;
 
 use std::collections::HashSet;
@@ -27,6 +28,7 @@ use groups::Grouping;
 pub(super) struct Sidebar {
     grouping: Grouping,
     pins: HashSet<String>,
+    pub(super) projects: projects::Projects,
     closed: HashSet<String>,
     folded: HashSet<String>,
     expanded: HashSet<String>,

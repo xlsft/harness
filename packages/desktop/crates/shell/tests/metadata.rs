@@ -135,3 +135,71 @@ fn group_pin_does_not_change_the_session_or_open_it(cx: &mut TestAppContext) {
         assert!(app.commands.is_empty());
     }
 }
+
+#[gpui::test]
+fn inherited_links_can_be_overridden_but_only_direct_links_can_be_removed(cx: &mut TestAppContext) {
+    use harness_actions::Query;
+    use harness_wire::harness::{
+        agent::v1::{
+            FolderProject, ListFolderProjectsResponse, SessionInfo, SetFolderProjectResponse,
+        },
+        library::v1::{ListProjectsResponse, Project},
+    };
+
+    let (app, cx) = sidebar(cx);
+    let cwd = "/work/example";
+    app.catalog(
+        vec![SessionInfo {
+            id: "local".into(),
+            cwd: cwd.into(),
+            ..Default::default()
+        }],
+        cx,
+    );
+    assert!(app.commands.is_empty());
+    let load = |folder: &str, cx: &mut VisualTestContext| {
+        let Ok(Command::Query(Query::ListProjects(call))) = app.commands.try_recv() else {
+            panic!("expected the issue project list");
+        };
+        call.reply
+            .try_send(Ok(ListProjectsResponse {
+                projects: vec![Project {
+                    id: "project".into(),
+                    ..Default::default()
+                }],
+            }))
+            .unwrap();
+        cx.run_until_parked();
+        let Ok(Command::Query(Query::ListFolderProjects(call))) = app.commands.try_recv() else {
+            panic!("expected device-local links");
+        };
+        call.reply
+            .try_send(Ok(ListFolderProjectsResponse {
+                links: vec![FolderProject {
+                    project_id: "project".into(),
+                    folder: folder.into(),
+                }],
+            }))
+            .unwrap();
+        cx.run_until_parked();
+    };
+    for (parent, action, target) in [
+        ("/work", "group-link", "project"),
+        (cwd, "group-unlink", ""),
+    ] {
+        click(cx, "group-actions-/work/example");
+        load(parent, cx);
+        assert_eq!(cx.debug_bounds("group-unlink").is_some(), parent == cwd);
+        click(cx, action);
+        let Ok(Command::Query(Query::SetFolderProject(call))) = app.commands.try_recv() else {
+            panic!("expected a binding change");
+        };
+        assert_eq!(call.request.folder, cwd);
+        assert_eq!(call.request.project_id, target);
+        call.reply
+            .try_send(Ok(SetFolderProjectResponse {}))
+            .unwrap();
+        cx.run_until_parked();
+        load(if target.is_empty() { "/work" } else { cwd }, cx);
+    }
+}

@@ -65,8 +65,12 @@ impl Replay {
     }
 
     pub fn list(&self, cx: &mut VisualTestContext) {
+        self.catalog(vec![info()], cx);
+    }
+
+    pub fn catalog(&self, sessions: Vec<SessionInfo>, cx: &mut VisualTestContext) {
         self.events
-            .try_send(Update::Catalog(Catalog::new(vec![info()])))
+            .try_send(Update::Catalog(Catalog::new(sessions)))
             .unwrap();
         cx.run_until_parked();
     }

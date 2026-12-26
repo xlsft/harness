@@ -112,7 +112,8 @@ impl Shell {
                 cx.notify();
             }));
         [
-            folder_actions(actions.item(pin), path).into_any_element(),
+            self.project_actions(folder_actions(actions.item(pin), path), path, cx)
+                .into_any_element(),
             button.into_any_element(),
         ]
     }
