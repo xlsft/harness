@@ -41,57 +41,60 @@ fn sections() -> Vec<Section> {
             key: "appearance",
             label: tt("settings.appearance.title"),
             glyph: "palette",
-            keywords: "theme light dark mode system colours",
+            keywords: tt("settings.search.appearance"),
         },
         Section {
             key: "account",
             label: tt("settings.account.title"),
             glyph: "lock",
-            keywords: "language locale",
+            keywords: tt("settings.search.account"),
         },
         Section {
             key: "models",
             label: tt("models.catalog.title"),
             glyph: "ai",
-            keywords: "providers llm keys slots default model title effort",
+            keywords: tt("settings.search.models"),
         },
         Section {
             key: "sessions",
             label: tt("settings.sessions.title"),
             glyph: "session",
-            keywords: "notifications compact idle compaction context agents language servers editor pull requests commits",
+            keywords: tt("settings.search.sessions"),
         },
         Section {
             key: "memory",
             label: tt("settings.memory.title"),
             glyph: "doc",
-            keywords: "auto notes remember forget index project",
+            keywords: tt("settings.search.memory"),
         },
         Section {
             key: "speech",
             label: speech.title(),
             glyph: speech.icon(),
-            keywords: "voice dictation microphone stt tts read aloud",
+            keywords: tt("settings.search.speech"),
         },
         Section {
             key: "sandbox",
             label: tt("diagnostics.check.sandbox"),
             glyph: "box",
-            keywords: "seatbelt restrict commands bash write paths network hosts proxy allowlist localhost",
+            keywords: tt("settings.search.sandbox"),
         },
         Section {
             key: "hooks",
             label: tt("hooks.title"),
             glyph: "hook",
-            keywords: "scripts automation trust",
+            keywords: tt("settings.search.hooks"),
         },
         Section {
             key: "about",
             label: tt("settings.about.title"),
             glyph: "info",
-            keywords: "version status",
+            keywords: tt("settings.search.about"),
         },
-    ].into_iter().filter(|item| item.key != "speech" || speech != Pane::Settings).collect()
+    ]
+    .into_iter()
+    .filter(|item| item.key != "speech" || speech != Pane::Settings)
+    .collect()
 }
 
 struct Settings {
@@ -288,6 +291,15 @@ impl Render for Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn search_matches_localized_terms_without_changing_the_global_language() {
+        let mut entry = sections().remove(0);
+        entry.keywords = "тема светлая тёмная";
+        assert!(entry.matches("  ТЁМНАЯ "));
+        entry.keywords = "主题 浅色 深色";
+        assert!(entry.matches("深色"));
+    }
 
     #[test]
     fn navigation_search_uses_keywords_and_translated_labels() {
