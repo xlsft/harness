@@ -5,6 +5,7 @@ mod fonts;
 mod icons;
 mod keycap;
 mod masks;
+mod rows;
 mod theme;
 mod tooltip;
 
@@ -14,6 +15,7 @@ pub use button::{Button, Button as IconButton, button, icon_button};
 pub use fonts::{MONO, SANS, mono};
 pub use icons::{Icons, icon, wordmark};
 pub use keycap::{keycap, primary_shortcut};
+pub use rows::{RowFocus, folder_action, group_action, list_action, list_row};
 pub use theme::Theme;
 pub use tooltip::tooltip;
 

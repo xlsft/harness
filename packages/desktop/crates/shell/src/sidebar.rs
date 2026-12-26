@@ -8,13 +8,13 @@ mod tree;
 use std::collections::HashSet;
 
 use gpui::{
-    Context, Div, ElementId, Entity, Focusable, KeyDownEvent, Stateful, Subscription, Window, div,
-    prelude::*, px,
+    Context, Div, Entity, Focusable, KeyDownEvent, Subscription, Window, div, prelude::*, px,
 };
 use harness_input::{Changed, TextInput};
 use harness_locales::tt;
 use harness_ui::{
-    SANS, Theme, column, icon, icon_button, primary_shortcut, row, tooltip, wordmark,
+    SANS, Theme, column, icon, icon_button, list_action as interactive, list_row as item,
+    primary_shortcut, row, tooltip, wordmark,
 };
 
 use super::Shell;
@@ -29,28 +29,6 @@ pub(super) struct Sidebar {
     expanded: HashSet<String>,
     search: Option<(Entity<TextInput>, Subscription)>,
     menu: Option<Menu>,
-}
-
-fn item(id: impl Into<ElementId>, theme: Theme) -> Stateful<Div> {
-    row()
-        .id(id)
-        .h(px(28.))
-        .flex_none()
-        .px(px(9.))
-        .gap(px(9.))
-        .rounded(px(6.))
-        .overflow_hidden()
-        .whitespace_nowrap()
-        .text_size(px(12.5))
-        .text_color(theme.text)
-}
-
-fn interactive(view: Stateful<Div>, theme: Theme) -> Stateful<Div> {
-    view.cursor_pointer()
-        .tab_index(0)
-        .hover(|s| s.bg(theme.hover))
-        .active(|s| s.bg(theme.raised))
-        .focus(|s| s.bg(theme.raised).text_color(theme.strong))
 }
 
 impl Sidebar {

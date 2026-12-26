@@ -2,7 +2,7 @@ use std::{path::Path, rc::Rc};
 
 use gpui::{Context, Div, KeyDownEvent, PathPromptOptions, div, prelude::*, px, relative};
 use harness_locales::tt;
-use harness_ui::{Theme, column, icon, icon_button, row, tooltip};
+use harness_ui::{RowFocus, Theme, column, folder_action, icon, icon_button, row, tooltip};
 use harness_wire::harness::agent::v1::RecentFolder;
 
 use super::{Screen, Shell};
@@ -219,12 +219,9 @@ impl Shell {
                                     .text_color(theme.strong)
                             })
                             .when(!disabled, |view| {
-                                view.cursor_pointer()
-                                    .hover(|style| style.bg(theme.raised).text_color(theme.strong))
-                                    .active(|style| style.bg(theme.hover))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.choose_folder(path.clone(), cx)
-                                    }))
+                                folder_action(view, theme, RowFocus::Group).on_click(cx.listener(
+                                    move |this, _, _, cx| this.choose_folder(path.clone(), cx),
+                                ))
                             })
                             .child(icon(glyph, 14., theme.muted))
                             .child(div().min_w_0().flex_1().truncate().child(name.to_owned()))
@@ -283,11 +280,7 @@ impl Shell {
             .tooltip(tooltip(hint.to_owned()))
             .min_w_0()
             .when(enabled, |view| {
-                view.tab_index(0)
-                    .cursor_pointer()
-                    .focus(|style| style.bg(theme.raised).text_color(theme.strong))
-                    .hover(|style| style.bg(theme.raised).text_color(theme.strong))
-                    .active(|style| style.bg(theme.hover))
+                folder_action(view, theme, RowFocus::Item)
                     .on_click(cx.listener(|this, _, _, cx| this.select_folder(cx)))
             })
             .child(icon(
