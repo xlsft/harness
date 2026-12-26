@@ -21,6 +21,7 @@ harness-actions = { path = "../actions" }
 harness-links = { path = "../links" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 uuid = { version = "1", features = ["v4"] }
+image = { version = "0.25", default-features = false, features = ["png", "tiff", "bmp"] }
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

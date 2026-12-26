@@ -32,8 +32,47 @@ impl Shell {
                 view = view.child(self.queued_messages(active, theme, cx));
             }
         }
-        view.child(self.message_box(session, theme, window, cx))
-            .child(self.composer_footer(session, theme, cx))
+        view.on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
+            this.attach_files(Some(paths.paths().to_vec()), cx)
+        }))
+        .children(self.attachment_list(theme, cx))
+        .child(self.message_box(session, theme, window, cx))
+        .child(self.composer_footer(session, theme, cx))
+    }
+
+    fn attachment_list(&self, theme: Theme, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let attachments = &self.drafts.attachments;
+        if attachments.is_empty() && !attachments.loading() {
+            return None;
+        }
+        Some(
+            column()
+                .id("attachments")
+                .max_h(px(88.))
+                .overflow_y_scroll()
+                .children(attachments.names().enumerate().map(|(index, name)| {
+                    row()
+                        .gap_2()
+                        .child(div().flex_1().truncate().child(name.to_owned()))
+                        .child(
+                            icon_button(
+                                ("remove-attachment", index),
+                                "close",
+                                tt("Remove attachment"),
+                                theme,
+                            )
+                            .disabled(!self.can_attach())
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| {
+                                    this.remove_attachment(index, cx)
+                                }),
+                            ),
+                        )
+                }))
+                .when(attachments.loading(), |list| {
+                    list.child(tt("Reading attachments…"))
+                }),
+        )
     }
 
     fn queued_messages(
@@ -85,9 +124,10 @@ impl Shell {
         let running = session.filter(|active| active.turn_running());
         let sending = self.drafts.sending();
         let enabled = self.can_send(session, cx);
+        let empty = editor.value().trim().is_empty() && self.drafts.attachments.is_empty();
         let label = if sending {
             tt("Sending…")
-        } else if editor.value().trim().is_empty() {
+        } else if empty {
             tt("Enter a message")
         } else if !enabled {
             tt("Busy. Try again.")
@@ -112,13 +152,9 @@ impl Shell {
             })
             .rounded(px(10.))
             .child(
-                icon_button(
-                    "add",
-                    "plus",
-                    tt("Attachments are not available in this build."),
-                    theme,
-                )
-                .disabled(true),
+                icon_button("add", "plus", tt("Attach files"), theme)
+                    .disabled(!self.can_attach())
+                    .on_click(cx.listener(|this, _, _, cx| this.attach_files(None, cx))),
             )
             .child(div().flex_1().min_w_0().child(self.editor.clone()));
         if running.is_none() && !editor.value().contains('\n') {
@@ -132,7 +168,7 @@ impl Shell {
                 .disabled(true),
             );
         }
-        if running.is_none() || !editor.value().trim().is_empty() {
+        if running.is_none() || !empty {
             field = field.child(
                 icon_button("send", if sending { "loading" } else { "up" }, label, theme)
                     .primary()

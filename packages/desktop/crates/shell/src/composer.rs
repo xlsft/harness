@@ -2,24 +2,23 @@ use std::collections::HashMap;
 
 use gpui::Context;
 use harness_session::Session;
-use harness_wire::harness::{
-    agent::v1::{CreateSessionRequest, SendUserMessageRequest},
-    llm::v1::{ContentBlock, TextBlock, content_block::Block},
-};
+use harness_wire::harness::agent::v1::{CreateSessionRequest, SendUserMessageRequest};
 use uuid::Uuid;
 
-use super::{Command, Screen, Shell};
+use super::{Command, Screen, Shell, attachments::Attachments};
 
 #[derive(Default)]
 pub(super) struct Drafts {
-    saved: HashMap<String, String>,
-    new_session: String,
+    saved: HashMap<String, (String, Attachments)>,
+    new_session: (String, Attachments),
+    pub(super) attachments: Attachments,
     pub(super) options: CreateSessionRequest,
     attempts: HashMap<String, Attempt>,
     pending: Option<Submission>,
 }
 
 struct Attempt {
+    revision: Option<Uuid>,
     text: String,
     uuid: String,
 }
@@ -42,17 +41,21 @@ impl Drafts {
             }
             self.pending = None;
         }
+        self.attachments.cancel();
+        let files = std::mem::take(&mut self.attachments);
         if let Some(id) = from {
-            if !text.is_empty() {
-                self.saved.insert(id, text.to_owned());
+            if !text.is_empty() || !files.is_empty() {
+                self.saved.insert(id, (text.to_owned(), files));
             }
         } else {
-            self.new_session = text.to_owned();
+            self.new_session = (text.to_owned(), files);
         }
-        match to {
+        let (draft, files) = match to {
             Some(id) => self.saved.remove(id).unwrap_or_default(),
             None => std::mem::take(&mut self.new_session),
-        }
+        };
+        self.attachments = files;
+        draft
     }
 
     pub(super) fn opened(&mut self, id: &str) {
@@ -82,8 +85,11 @@ impl Drafts {
         let attempt = self
             .attempts
             .remove(id)
-            .filter(|previous| previous.text == text)
+            .filter(|previous| {
+                previous.text == text && previous.revision == self.attachments.revision()
+            })
             .unwrap_or_else(|| Attempt {
+                revision: self.attachments.revision(),
                 text: text.clone(),
                 uuid: Uuid::new_v4().to_string(),
             });
@@ -93,12 +99,7 @@ impl Drafts {
         Command::Send(SendUserMessageRequest {
             session_id: id.to_owned(),
             uuid,
-            content: vec![ContentBlock {
-                block: Some(Block::Text(TextBlock {
-                    text,
-                    ..Default::default()
-                })),
-            }],
+            content: self.attachments.content(text),
             ..Default::default()
         })
     }
@@ -112,10 +113,19 @@ impl Drafts {
         let Some(submitted) = self.attempts.remove(id) else {
             return false;
         };
-        if self.saved.get(id) == Some(&submitted.text) {
-            self.saved.remove(id);
+        if let Some((text, files)) = self.saved.get_mut(id)
+            && files.revision() == submitted.revision
+        {
+            *files = Default::default();
+            if text == &submitted.text {
+                self.saved.remove(id);
+            }
         }
-        active == Some(id) && submitted.text == current
+        if active != Some(id) || self.attachments.revision() != submitted.revision {
+            return false;
+        }
+        self.attachments = Default::default();
+        submitted.text == current
     }
 
     pub(super) fn failed(&mut self) {
@@ -148,7 +158,9 @@ impl Shell {
     pub(super) fn can_send(&self, session: Option<&Session>, cx: &Context<Self>) -> bool {
         if !matches!(self.screen, Screen::Sessions)
             || self.busy()
-            || self.editor.read(cx).value().trim().is_empty()
+            || self.drafts.attachments.loading()
+            || (self.editor.read(cx).value().trim().is_empty()
+                && self.drafts.attachments.is_empty())
         {
             return false;
         }

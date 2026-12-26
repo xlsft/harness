@@ -140,3 +140,43 @@ fn submission_locks_navigation_and_decisions_until_acknowledged(cx: &mut TestApp
     cx.simulate_click(new_session, Default::default());
     assert!(app.commands.is_empty());
 }
+
+#[gpui::test]
+fn pasted_image_survives_open_and_retry_but_clears_on_ack(cx: &mut TestAppContext) {
+    use gpui::{ClipboardItem, Image, ImageFormat};
+    use harness_input::Edit;
+    let (app, cx) = Replay::start(cx);
+    let mut data = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgba8(1, 1)
+        .write_to(&mut data, image::ImageFormat::Png)
+        .unwrap();
+    let image = Image::from_bytes(ImageFormat::Png, data.into_inner());
+    cx.write_to_clipboard(ClipboardItem::new_image(&image));
+    cx.dispatch_action(Edit::Paste);
+    cx.run_until_parked();
+    assert!(app.commands.is_empty());
+    cx.simulate_keystrokes("enter");
+    assert!(matches!(app.commands.try_recv(), Ok(Command::Create(_))));
+    app.open(cx);
+    app.finish(cx);
+    let Command::Send(request) = app.commands.try_recv().unwrap() else {
+        panic!("expected pasted image")
+    };
+    assert_eq!(request.content.len(), 1);
+    assert!(
+        matches!(&request.content[0].block, Some(Block::Image(block)) if block.media_type == "image/png" && block.data == image.bytes)
+    );
+    app.fail(cx);
+    cx.simulate_keystrokes("enter");
+    assert!(matches!(app.commands.try_recv(), Ok(Command::Send(retry)) if retry == request));
+    app.fail(cx);
+    cx.dispatch_action(Edit::Paste);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    assert!(
+        matches!(app.commands.try_recv(), Ok(Command::Send(edited)) if edited.uuid != request.uuid && edited.content.len() == 2)
+    );
+    app.acknowledge(cx);
+    cx.simulate_keystrokes("enter");
+    assert!(app.commands.is_empty());
+}

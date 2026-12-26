@@ -2724,6 +2724,7 @@ dependencies = [
  "harness-ui",
  "harness-wire",
  "harness-workspace",
+ "image",
  "serde_json",
  "uuid",
  "vt100",

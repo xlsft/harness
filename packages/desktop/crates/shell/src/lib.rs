@@ -1,5 +1,6 @@
 //! The desktop window owns navigation, focus and drafts. All operations cross a typed channel.
 
+mod attachments;
 mod composer;
 mod composer_view;
 mod controls;
@@ -123,6 +124,9 @@ impl Shell {
                 },
             ),
             cx.subscribe(&editor, |this, _, _: &Submit, cx| this.send(cx)),
+            cx.subscribe(&editor, |this, _, event: &harness_input::Pasted, cx| {
+                this.paste_attachment(&event.0, cx)
+            }),
             cx.subscribe(&server, |this, _, _: &Submit, cx| this.login(cx)),
             cx.subscribe(&editor, |_, _, _: &Changed, cx| cx.notify()),
             cx.subscribe(&server, |_, _, _: &Changed, cx| cx.notify()),
