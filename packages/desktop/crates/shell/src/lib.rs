@@ -78,6 +78,7 @@ pub struct Shell {
     slash: slash::Menu,
     drafts: Drafts,
     dictation: dictation::Dictation,
+    reader: speech::Reader,
     decision: Option<Decision>,
     pending_link: Option<harness_links::DeepLink>,
     linked: HashSet<String>,
@@ -103,6 +104,7 @@ impl Shell {
     ) -> Self {
         let transcript = transcript
             .into()
+            .with_read_hint(speech::read_hint)
             .with_side_chat(|info| pane::available(panes::Pane::SideChats, info));
         let registry = transcript.registry().clone();
         let transcript = cx.new(|_| transcript);
@@ -117,6 +119,14 @@ impl Shell {
             )
         });
         let subscriptions = vec![
+            cx.on_release(|_, cx| playback::stop(cx)),
+            cx.observe_global::<playback::Playback>(|this, cx| this.sync_speech(cx)),
+            cx.subscribe(
+                &transcript,
+                |this, _, answer: &harness_transcript::ReadAloud, cx| {
+                    this.read_answer(answer, cx);
+                },
+            ),
             cx.subscribe_in(
                 &transcript,
                 window,
@@ -167,6 +177,7 @@ impl Shell {
                 this.reset_preferences(cx);
                 this.sidebar.projects = Default::default();
                 this.dictation.cancel();
+                this.stop_speech(cx);
                 this.screen = Screen::Offline(tt("connection.error.closed").into());
                 cx.notify();
             });
@@ -196,6 +207,7 @@ impl Shell {
             slash: Default::default(),
             drafts: Drafts::default(),
             dictation: Default::default(),
+            reader: Default::default(),
             decision: None,
             pending_link: None,
             linked: HashSet::new(),
@@ -272,6 +284,7 @@ impl Shell {
 
     fn select(&mut self, id: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         self.dictation.cancel();
+        self.stop_speech(cx);
         if self.editor.read(cx).value().is_empty() {
             if let Some(id) = &self.selected {
                 self.linked.remove(id);
@@ -418,6 +431,7 @@ impl Shell {
                     return;
                 }
                 self.observe_preferences(&data, cx);
+                self.observe_answers(&data, cx);
                 if !data.writable() || data.turn_running() {
                     self.dictation.cancel();
                 }
