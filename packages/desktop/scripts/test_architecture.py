@@ -122,7 +122,7 @@ class ArchitectureTests(unittest.TestCase):
     def test_panes_can_use_shared_resources_and_markdown_but_not_each_other(self):
         panes = self.root / "crates/shell/src/panes"
         (panes / "tasks").mkdir(parents=True)
-        (panes / "mod.rs").write_text("use self::{tasks, files};")
+        (panes / "mod.rs").write_text("pub(super) use files::Viewer; fn open() {}")
         (panes / "resource.rs").write_text("pub struct Resource;")
         (panes / "files.rs").write_text("pub(super) fn open() {}")
         (panes / "tasks.rs").write_text(

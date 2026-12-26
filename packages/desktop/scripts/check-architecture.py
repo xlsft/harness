@@ -71,7 +71,7 @@ def check_panes(root, sources):
     panes = root / "crates/shell/src/panes"
     names = {
         path.stem for path, source in sources.items()
-        if path.parent == panes and re.search(r"\bfn\s+open\s*\(", source)
+        if path.parent == panes and path.name != "mod.rs" and re.search(r"\bfn\s+open\s*\(", source)
     }
     for path, source in sources.items():
         relative = path.relative_to(panes)
