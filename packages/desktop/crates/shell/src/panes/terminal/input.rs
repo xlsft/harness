@@ -27,6 +27,17 @@ pub(super) fn paste(text: &str, bracketed: bool) -> Option<Vec<u8>> {
     (data.len() <= INPUT_LIMIT).then(|| data.into_bytes())
 }
 
+pub(super) fn cursor_sequence(letter: char, application: bool, modifier: u8) -> Vec<u8> {
+    let prefix = if modifier > 1 {
+        format!("[1;{modifier}")
+    } else if application {
+        "O".into()
+    } else {
+        "[".into()
+    };
+    format!("\x1b{prefix}{letter}").into_bytes()
+}
+
 pub(super) fn encode(key: &Keystroke, application_cursor: bool) -> Option<Vec<u8>> {
     let mods = key.modifiers;
     if mods.platform {
@@ -53,16 +64,7 @@ pub(super) fn encode(key: &Keystroke, application_cursor: bool) -> Option<Vec<u8
             .into_bytes(),
         )
     };
-    let cursor = |letter: char, application: bool| {
-        let prefix = if modifier > 1 {
-            format!("[1;{modifier}")
-        } else if application {
-            "O".into()
-        } else {
-            "[".into()
-        };
-        Some(format!("\x1b{prefix}{letter}").into_bytes())
-    };
+    let cursor = |letter, application| Some(cursor_sequence(letter, application, modifier));
     let sequence = match name {
         "enter" => "\r",
         "escape" => "\x1b",

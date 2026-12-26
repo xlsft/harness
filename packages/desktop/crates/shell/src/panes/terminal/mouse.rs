@@ -49,6 +49,20 @@ impl Pointer {
         mods: Modifiers,
     ) -> Option<Vec<u8>> {
         let mode = grid.mouse_protocol_mode();
+        // With no mouse reporting, xterm maps wheel ticks to cursor keys in an alternate buffer.
+        if matches!(mode, Mode::None | Mode::Press)
+            && grid.alternate_screen()
+            && !mods.shift
+            && let Action::Wheel(lines) = action
+            && lines != 0
+        {
+            let key = super::input::cursor_sequence(
+                if lines > 0 { 'A' } else { 'B' },
+                grid.application_cursor(),
+                1,
+            );
+            return Some(key.repeat(lines.unsigned_abs().min(usize::from(grid.size().0.get()))));
+        }
         if mode == Mode::None {
             self.pressed = None;
             return None;
@@ -121,12 +135,8 @@ impl Pointer {
                 u8::try_from(row + 32).ok()?,
             ],
         };
-        if let Action::Wheel(lines) = action {
-            // Bound a single inertial scroll event to one screenful.
-            Some(data.repeat(lines.unsigned_abs().min(usize::from(grid.size().0.get()))))
-        } else {
-            Some(data)
-        }
+        // Xterm emits one pointer report per wheel event, independent of the scroll distance.
+        Some(data)
     }
 }
 
@@ -193,7 +203,7 @@ mod tests {
             pointer
                 .report(grid, (2, 6), Action::Wheel(lines), mods)
                 .unwrap(),
-            b"\x1b[<64;7;3M\x1b[<64;7;3M"
+            b"\x1b[<64;7;3M"
         );
     }
 
@@ -221,5 +231,27 @@ mod tests {
                 .unwrap(),
             "\x1b[MCā!".as_bytes()
         );
+    }
+
+    #[test]
+    fn wheel_navigates_only_when_an_alternate_screen_has_no_scrollback() {
+        let mut parser = vt100::Parser::default();
+        let mut pointer = Pointer::default();
+        let scroll = |pointer: &mut Pointer, grid: &Screen, n| {
+            pointer.report(grid, (0, 0), Action::Wheel(n), Modifiers::default())
+        };
+        assert!(scroll(&mut pointer, parser.screen(), 2).is_none());
+        parser.process(b"\x1b[?1049h");
+        assert_eq!(
+            scroll(&mut pointer, parser.screen(), 2).unwrap(),
+            b"\x1b[A\x1b[A"
+        );
+        parser.process(b"\x1b[?1h");
+        assert_eq!(
+            scroll(&mut pointer, parser.screen(), -1).unwrap(),
+            b"\x1bOB"
+        );
+        parser.process(b"\x1b[?1049l");
+        assert!(scroll(&mut pointer, parser.screen(), 2).is_none());
     }
 }
