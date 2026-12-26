@@ -3,6 +3,7 @@
 mod appearance;
 mod limits;
 mod preferences;
+mod sandbox;
 
 use gpui::{
     AnyElement, AnyView, App, Context, Entity, SharedString, Subscription, Window, canvas, div,
@@ -11,7 +12,7 @@ use gpui::{
 use harness_input::{Changed, TextInput};
 use harness_locales::tt;
 use harness_ui::{Theme, icon, list_action, menu_item, pane, tooltip};
-use harness_wire::harness::agent::v1::{DeviceSettings, UserPreferences};
+use harness_wire::harness::agent::v1::{DeviceSettings, GetSandboxStatusResponse, UserPreferences};
 
 use super::{Pane, PaneContext, resource::Resource};
 
@@ -33,7 +34,7 @@ impl Section {
     }
 }
 
-fn sections() -> [Section; 7] {
+fn sections() -> [Section; 8] {
     [
         Section {
             key: "appearance",
@@ -66,6 +67,12 @@ fn sections() -> [Section; 7] {
             keywords: "auto notes remember forget index project",
         },
         Section {
+            key: "sandbox",
+            label: tt("Sandbox"),
+            glyph: "box",
+            keywords: "seatbelt restrict commands bash write paths network hosts proxy allowlist localhost",
+        },
+        Section {
             key: "hooks",
             label: tt("Hooks"),
             glyph: "hook",
@@ -91,6 +98,7 @@ struct Settings {
     device: Resource<DeviceSettings>,
     preferences: Resource<UserPreferences>,
     edit: Option<limits::Edit>,
+    sandbox: Resource<GetSandboxStatusResponse>,
 }
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
@@ -107,6 +115,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             device: Resource::default(),
             preferences: Resource::default(),
             edit: None,
+            sandbox: Resource::default(),
         };
         settings.load(cx);
         settings
@@ -123,6 +132,7 @@ impl Settings {
                 self.load_preferences(None, cx);
             }
             "memory" => self.load_preferences(None, cx),
+            "sandbox" => self.load_sandbox(cx),
             _ => {}
         }
     }
@@ -220,6 +230,7 @@ impl Settings {
         match self.section.as_str() {
             "appearance" => body.child(self.device_options(theme, cx)),
             "account" => body.child(self.language(theme, cx)),
+            "sandbox" => body.child(self.sandbox_options(theme, cx)),
             "sessions" | "memory" => body
                 .when(self.section == "sessions", |body| {
                     body.child(self.device_options(theme, cx))
