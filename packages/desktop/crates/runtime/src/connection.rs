@@ -14,7 +14,7 @@ use harness_session::{Catalog, Session};
 use harness_transport::{Client, Error};
 use harness_wire::harness::agent::v1::*;
 use harness_workspace::Registry;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, RwLock, Weak};
 use tokio::task::JoinSet;
 
 pub(super) struct Connection {
@@ -23,6 +23,7 @@ pub(super) struct Connection {
     registry: Arc<Registry>,
     catalog: Catalog,
     active: Option<Shared>,
+    last_redraw: Weak<RwLock<Session>>,
     readers: JoinSet<Result<(), Error>>,
 }
 
@@ -34,6 +35,7 @@ impl Connection {
             registry,
             catalog: Catalog::default(),
             active: None,
+            last_redraw: Weak::new(),
             readers: JoinSet::new(),
         }
     }
@@ -147,7 +149,7 @@ impl Connection {
                 command => self.apply(command).await,
             };
             let update = response.unwrap_or_else(|error| Update::Error(describe(error).into()));
-            if updates.send(update).await.is_err() {
+            if self.emit(updates, update).await.is_err() {
                 return Ok(None);
             }
         }
@@ -163,10 +165,28 @@ impl Connection {
             return Ok(());
         }
         self.observe(updates).await?;
-        updates
-            .send(Update::Session(session))
-            .await
-            .map_err(|_| Error::Connection)
+        self.emit(updates, Update::Session(session)).await
+    }
+
+    async fn emit(&mut self, updates: &Sender<Update>, update: Update) -> Result<(), Error> {
+        // This connection is the only producer. A nonempty FIFO still contains its last
+        // send. A queued redraw reads the live session, including every newer frame.
+        let redraw = if let Update::Session(session) = &update {
+            let current = Arc::downgrade(session);
+            if current.ptr_eq(&self.last_redraw)
+                && !updates.is_empty()
+                && !updates.is_full()
+                && !updates.is_closed()
+            {
+                return Ok(());
+            }
+            current
+        } else {
+            Weak::new()
+        };
+        updates.send(update).await.map_err(|_| Error::Connection)?;
+        self.last_redraw = redraw;
+        Ok(())
     }
 
     async fn observe(&mut self, updates: &Sender<Update>) -> Result<(), Error> {
@@ -183,11 +203,9 @@ impl Connection {
         Ok(())
     }
 
-    async fn publish(&self, updates: &Sender<Update>) -> Result<(), Error> {
-        updates
-            .send(Update::Catalog(self.catalog.clone()))
+    async fn publish(&mut self, updates: &Sender<Update>) -> Result<(), Error> {
+        self.emit(updates, Update::Catalog(self.catalog.clone()))
             .await
-            .map_err(|_| Error::Connection)
     }
 
     async fn open(
@@ -218,10 +236,8 @@ impl Connection {
         };
         self.readers.shutdown().await;
         self.observe(updates).await?;
-        updates
-            .send(Update::Opening(selected.clone()))
-            .await
-            .map_err(|_| Error::Connection)?;
+        self.emit(updates, Update::Opening(selected.clone()))
+            .await?;
         if created.is_some_and(|info| self.catalog.upsert(&info)) {
             self.publish(updates).await?;
         }
@@ -330,6 +346,65 @@ mod tests {
         ));
         assert!(pending_control(&commands).is_none());
         assert!(commands.is_empty());
+    }
+
+    #[tokio::test]
+    async fn queued_redraw_reads_the_latest_frames_without_crossing_a_reply_or_reopen() {
+        let client = Client::new("http://127.0.0.1:12345", "unused").unwrap();
+        let mut connection = Connection::new(client, Default::default());
+        let (updates, receiver) = async_channel::bounded(8);
+        let current = Arc::new(RwLock::new(Session::new("same")));
+        connection.active = Some(current.clone());
+        for seq in 1..=16 {
+            current.write().unwrap().apply(SubscribeResponse {
+                event: Some(SessionEvent {
+                    session_id: "same".into(),
+                    seq,
+                    event: Some(session_event::Event::Notice(Default::default())),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            });
+            connection.redraw(current.clone(), &updates).await.unwrap();
+            assert_eq!(receiver.len(), 1);
+        }
+        connection.emit(&updates, Update::Resolved).await.unwrap();
+        connection.redraw(current.clone(), &updates).await.unwrap();
+        let reopened = Arc::new(RwLock::new(Session::new("same")));
+        connection.active = Some(reopened.clone());
+        connection.redraw(reopened.clone(), &updates).await.unwrap();
+
+        let Update::Session(first) = receiver.try_recv().unwrap() else {
+            panic!("expected the pending redraw")
+        };
+        assert_eq!(first.read().unwrap().events().len(), 16);
+        assert!(matches!(receiver.try_recv(), Ok(Update::Resolved)));
+        assert!(
+            matches!(receiver.try_recv(), Ok(Update::Session(data)) if Arc::ptr_eq(&data, &current))
+        );
+        assert!(
+            matches!(receiver.try_recv(), Ok(Update::Session(data)) if Arc::ptr_eq(&data, &reopened))
+        );
+        assert!(receiver.is_empty());
+    }
+
+    #[tokio::test]
+    async fn full_redraw_queue_still_backpressures_the_reader() {
+        let client = Client::new("http://127.0.0.1:12345", "unused").unwrap();
+        let mut connection = Connection::new(client, Default::default());
+        let (updates, receiver) = async_channel::bounded(1);
+        let current = Arc::new(RwLock::new(Session::new("same")));
+        connection.active = Some(current.clone());
+        connection.redraw(current.clone(), &updates).await.unwrap();
+        let next = connection.redraw(current, &updates);
+        tokio::pin!(next);
+        tokio::select! {
+            biased;
+            _ = &mut next => panic!("redraw bypassed the queue limit"),
+            first = receiver.recv() => assert!(matches!(first, Ok(Update::Session(_)))),
+        }
+        next.await.unwrap();
+        assert!(matches!(receiver.try_recv(), Ok(Update::Session(_))));
     }
 
     #[tokio::test]
