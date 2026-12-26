@@ -4,7 +4,7 @@ use harness_actions::{Call, Query};
 use harness_locales::tt;
 use harness_transport::Client;
 use harness_wire::{
-    harness::{agent, library, llm},
+    harness::{agent, library, llm, mcp},
     prost::Message,
 };
 use std::time::Instant;

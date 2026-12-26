@@ -3,7 +3,7 @@
 use crate::Command;
 use async_channel::Sender;
 use harness_locales::tt;
-use harness_wire::harness::{agent, library, llm};
+use harness_wire::harness::{agent, library, llm, mcp};
 use std::time::Instant;
 
 /// A handle to the window worker. No service endpoint or token enters a feature.
@@ -73,6 +73,10 @@ macro_rules! feature_queries {
     ($define:ident) => {
         $define! {
             agent::agent_service {
+                create_mcp_server CREATE_MCP_SERVER CreateMcpServer CreateMcpServerRequest CreateMcpServerResponse;
+                get_speech_settings GET_SPEECH_SETTINGS GetSpeechSettings GetSpeechSettingsRequest GetSpeechSettingsResponse;
+                transcribe_audio TRANSCRIBE_AUDIO TranscribeAudio TranscribeAudioRequest TranscribeAudioResponse;
+                list_speech_providers LIST_SPEECH_PROVIDERS ListSpeechProviders ListSpeechProvidersRequest ListSpeechProvidersResponse;
                 initialize INITIALIZE Initialize InitializeRequest InitializeResponse;
                 list_sessions LIST_SESSIONS ListSessions ListSessionsRequest ListSessionsResponse;
                 list_recent_folders LIST_RECENT_FOLDERS ListRecentFolders ListRecentFoldersRequest ListRecentFoldersResponse;
@@ -168,6 +172,11 @@ macro_rules! feature_queries {
                 list_subscriptions LIST_SUBSCRIPTIONS ListSubscriptions ListSubscriptionsRequest ListSubscriptionsResponse;
             }
             agent::extensions_service {
+                create_skill CREATE_SKILL CreateSkill CreateSkillRequest CreateSkillResponse;
+                remove_skill REMOVE_SKILL RemoveSkill RemoveSkillRequest RemoveSkillResponse;
+                set_external_skill_approval SET_EXTERNAL_SKILL_APPROVAL SetExternalSkillApproval SetExternalSkillApprovalRequest SetExternalSkillApprovalResponse;
+                remove_external_skill REMOVE_EXTERNAL_SKILL RemoveExternalSkill RemoveExternalSkillRequest RemoveExternalSkillResponse;
+                install_external_skill INSTALL_EXTERNAL_SKILL InstallExternalSkill InstallExternalSkillRequest InstallExternalSkillResponse;
                 list_extension_skills LIST_EXTENSION_SKILLS ListExtensionSkills ListExtensionSkillsRequest ListExtensionSkillsResponse;
                 list_extension_plugins LIST_EXTENSION_PLUGINS ListExtensionPlugins ListExtensionPluginsRequest ListExtensionPluginsResponse;
                 list_extension_connectors LIST_EXTENSION_CONNECTORS ListExtensionConnectors ListExtensionConnectorsRequest ListExtensionConnectorsResponse;
@@ -176,6 +185,8 @@ macro_rules! feature_queries {
                 get_external_skill GET_EXTERNAL_SKILL GetExternalSkill GetExternalSkillRequest GetExternalSkillResponse;
             }
             agent::plugin_service {
+                set_plugin_enabled SET_PLUGIN_ENABLED SetPluginEnabled SetPluginEnabledRequest SetPluginEnabledResponse;
+                set_plugin_approval SET_PLUGIN_APPROVAL SetPluginApproval SetPluginApprovalRequest SetPluginApprovalResponse;
                 list_plugins LIST_PLUGINS ListPlugins ListPluginsRequest ListPluginsResponse;
                 list_plugin_ui LIST_PLUGIN_UI ListPluginUi ListPluginUiRequest ListPluginUiResponse;
             }
@@ -190,6 +201,21 @@ macro_rules! feature_queries {
                 open_artifact OPEN_ARTIFACT OpenArtifact OpenArtifactRequest OpenArtifactResponse;
                 update_artifact UPDATE_ARTIFACT UpdateArtifact UpdateArtifactRequest UpdateArtifactResponse;
                 delete_artifact DELETE_ARTIFACT DeleteArtifact DeleteArtifactRequest DeleteArtifactResponse;
+            }
+            mcp::mcp_service {
+                start_oauth START_O_AUTH StartOAuth StartOAuthRequest StartOAuthResponse;
+                get_oauth_flow GET_O_AUTH_FLOW GetOAuthFlow GetOAuthFlowRequest GetOAuthFlowResponse;
+                revoke_auth REVOKE_AUTH RevokeAuth RevokeAuthRequest RevokeAuthResponse;
+            }
+            agent::local_tracker_service {
+                list_folder_projects LIST_FOLDER_PROJECTS ListFolderProjects ListFolderProjectsRequest ListFolderProjectsResponse;
+                set_folder_project SET_FOLDER_PROJECT SetFolderProject SetFolderProjectRequest SetFolderProjectResponse;
+                list_local_provider_projects LIST_LOCAL_PROVIDER_PROJECTS ListLocalProviderProjects ListLocalProviderProjectsRequest ListLocalProviderProjectsResponse;
+            }
+            library::project_service {
+                list_projects LIST_PROJECTS ListProjects ListProjectsRequest ListProjectsResponse;
+                create_project CREATE_PROJECT CreateProject CreateProjectRequest CreateProjectResponse;
+                update_project UPDATE_PROJECT UpdateProject UpdateProjectRequest UpdateProjectResponse;
             }
             llm::provider_service {
                 list_providers LIST_PROVIDERS ListProviders ListProvidersRequest ListProvidersResponse;
