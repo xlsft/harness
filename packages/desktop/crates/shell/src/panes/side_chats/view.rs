@@ -2,9 +2,7 @@ use gpui::{Context, Div, Focusable, Window, div, prelude::*, px, relative};
 use harness_input::{Changed, Placeholder, Submit, TextInput};
 use harness_locales::{format_tt, tt};
 use harness_transcript::{message_quote, message_text, user_bubble};
-use harness_ui::{
-    LoaderSize, Theme, column, copy_button, icon, icon_button, loading_mark, pane, row,
-};
+use harness_ui::{Theme, column, copy_button, icon, icon_button, loading_row, pane, row};
 use harness_wire::harness::agent::v1::SideChatMessage;
 use harness_workspace::tokens;
 
@@ -171,13 +169,7 @@ impl Chat {
             });
         let bar = row().gap(px(8.)).min_h(px(42.));
         let bar = if answering {
-            bar.child(loading_mark("answer-pending", LoaderSize::Inline))
-                .child(
-                    div()
-                        .flex_1()
-                        .text_color(theme.muted)
-                        .child(tt("session.sideChat.answering")),
-                )
+            bar.child(loading_row("answer-pending", tt("session.sideChat.answering")).flex_1())
                 .child(
                     icon_button("stop-side-chat", "stop", tt("common.action.stop"))
                         .primary()
@@ -186,8 +178,7 @@ impl Chat {
                         .on_click(cx.listener(|this, _, _, cx| this.stop(cx))),
                 )
         } else if pending {
-            bar.child(loading_mark("saving-chat", LoaderSize::Inline))
-                .child(tt("common.status.loading"))
+            bar.child(loading_row("saving-chat", tt("common.status.loading")))
         } else {
             let input = self.input.get_or_insert_with(|| {
                 let input = cx.new(|cx| {

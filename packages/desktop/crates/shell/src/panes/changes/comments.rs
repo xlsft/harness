@@ -400,14 +400,17 @@ impl Changes {
                     )
                     .debug_selector(move || format!("review-failed-{index}")),
                 );
-            } else {
-                pending = pending.child(div().text_color(theme.muted).child(
-                    if delivery.result.loading() {
-                        tt("session.changes.review.sending")
-                    } else {
-                        tt("common.status.queued")
-                    },
+            } else if delivery.result.loading() {
+                pending = pending.child(harness_ui::loading_row(
+                    ("review-sending", index),
+                    tt("session.changes.review.sending"),
                 ));
+            } else {
+                pending = pending.child(
+                    div()
+                        .text_color(theme.muted)
+                        .child(tt("common.status.queued")),
+                );
             }
             slots = slots.with(delivery.anchor.clone(), pending);
         }

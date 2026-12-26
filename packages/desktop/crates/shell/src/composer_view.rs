@@ -80,7 +80,10 @@ impl Shell {
                         )
                 }))
                 .when(attachments.loading(), |list| {
-                    list.child(tt("composer.attachments.reading"))
+                    list.child(harness_ui::loading_row(
+                        "attachments-reading",
+                        tt("composer.attachments.reading"),
+                    ))
                 }),
         )
     }

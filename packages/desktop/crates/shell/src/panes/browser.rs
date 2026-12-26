@@ -329,11 +329,9 @@ impl Render for Browser {
         }
         match &self.phase {
             Phase::Opening => frame.child(pane::loading()),
-            Phase::Reconnecting => frame.child(pane::empty(
-                "globe",
-                tt("browser.connection.reconnecting"),
-                "",
-            )),
+            Phase::Reconnecting => {
+                frame.child(pane::loading_status(tt("browser.connection.reconnecting")))
+            }
             Phase::Unavailable(_) => frame.child(
                 pane::empty(
                     "globe",
@@ -356,20 +354,13 @@ impl Render for Browser {
                 ),
             ),
             Phase::Installing(frame_data) => frame.child(
-                pane::empty("globe", tt("browser.install.pending"), "")
-                    .when_some(
-                        harness_ui::download_percent(
-                            frame_data.downloaded_bytes,
-                            frame_data.total_bytes,
-                        ),
-                        |card, percent| card.child(harness_ui::download_progress(percent)),
-                    )
-                    .when(frame_data.total_bytes <= 0, |card| {
-                        card.child(harness_ui::loading_mark(
-                            "browser-installing",
-                            harness_ui::LoaderSize::Inline,
-                        ))
-                    }),
+                pane::loading_status(tt("browser.install.pending")).when_some(
+                    harness_ui::download_percent(
+                        frame_data.downloaded_bytes,
+                        frame_data.total_bytes,
+                    ),
+                    |card, percent| card.child(harness_ui::download_progress(percent)),
+                ),
             ),
             Phase::Failed(error) => frame.child(pane::retry(
                 error.clone(),

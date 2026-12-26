@@ -2,8 +2,8 @@ use gpui::{Context, Div, Focusable, FontWeight, Window, div, prelude::*, px};
 use harness_links::browser_address;
 use harness_locales::tt;
 use harness_ui::{
-    Button, LoaderSize, Theme, button, column, icon, list_action, loading_mark, panel, row,
-    wordmark,
+    Button, LoaderSize, Theme, button, column, icon, list_action, loading_mark, loading_row, panel,
+    row, wordmark,
 };
 
 use super::{Command, Screen, Shell};
@@ -156,12 +156,7 @@ impl Shell {
                             .join("\u{2009}"),
                     ),
             )
-            .child(
-                row()
-                    .gap_2()
-                    .child(loading_mark("verification-wait", LoaderSize::Inline))
-                    .child(tt("auth.device.wait")),
-            )
+            .child(loading_row("verification-wait", tt("auth.device.wait")))
             .child(
                 row()
                     .gap_2()
@@ -195,11 +190,8 @@ impl Shell {
                 .items_center()
                 .gap_4()
                 .child(
-                    harness_ui::loading_mark(
-                        "application-startup",
-                        harness_ui::LoaderSize::Fullscreen,
-                    )
-                    .debug_selector(|| "application-loading".into()),
+                    loading_mark("application-startup", LoaderSize::Fullscreen)
+                        .debug_selector(|| "application-loading".into()),
                 )
                 .when_some(self.error.as_ref(), |view, error| {
                     view.child(failure(error))

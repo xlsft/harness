@@ -1,6 +1,6 @@
 use gpui::{Context, Div, FontWeight, Window, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
-use harness_ui::{LoaderSize, Theme, button, column, loading_mark, mono, pane, row};
+use harness_ui::{Theme, button, column, mono, pane, row};
 
 use super::{Attempt, AttemptGroup, Comparison, Pane, can_discard, can_keep, shown, status};
 
@@ -59,12 +59,10 @@ impl Render for Comparison {
             page.child(tt("attempts.empty"))
         } else {
             page.when(error.is_none(), |p| {
-                p.child(
-                    row()
-                        .gap_2()
-                        .child(loading_mark("loading-attempts", LoaderSize::Inline))
-                        .child(tt("attempts.loading")),
-                )
+                p.child(harness_ui::loading_row(
+                    "loading-attempts",
+                    tt("attempts.loading"),
+                ))
             })
         }
     }

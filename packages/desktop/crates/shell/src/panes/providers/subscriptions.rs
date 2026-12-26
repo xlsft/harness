@@ -342,10 +342,15 @@ impl Providers {
         }
         if self.save.loading() {
             if let Some(url) = self.plans.authorization.clone() {
-                body = body.child(tt("auth.device.waiting")).child(
-                    button("reopen", tt("auth.device.signIn"))
-                        .on_click(move |_, _, cx| cx.open_url(&url)),
-                );
+                body = body
+                    .child(harness_ui::loading_row(
+                        "provider-login",
+                        tt("auth.device.waiting"),
+                    ))
+                    .child(
+                        button("reopen", tt("auth.device.signIn"))
+                            .on_click(move |_, _, cx| cx.open_url(&url)),
+                    );
             }
             return body.child(self.cancel_transfer(cx));
         }

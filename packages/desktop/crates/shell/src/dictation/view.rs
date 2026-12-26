@@ -1,6 +1,6 @@
 use gpui::{Context, Div, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Button, LoaderSize, Theme, column, icon_button, loading_mark, row};
+use harness_ui::{Button, Theme, column, icon_button, loading_row, row};
 
 use super::{Clip, Shell};
 
@@ -34,13 +34,12 @@ impl Shell {
                 tt("dictation.state.starting")
             };
             return field
-                .child(loading_mark("dictation-wait", LoaderSize::Inline))
-                .child(div().flex_1().truncate().child(label))
+                .child(loading_row("dictation-wait", label).flex_1())
                 .child(cancel);
         };
         let Some(start) = clip.start else {
             return field
-                .child(div().flex_1().child(tt("dictation.state.permission")))
+                .child(loading_row("dictation-wait", tt("dictation.state.permission")).flex_1())
                 .child(cancel);
         };
         let seconds = start.elapsed().as_secs();

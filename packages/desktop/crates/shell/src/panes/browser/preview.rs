@@ -246,11 +246,15 @@ impl Render for Preview {
                         .line_height(px(16.7))
                         .text_color(theme.strong)
                         .child(if !lines.is_empty() {
-                            lines
+                            lines.into_any_element()
                         } else if self.logs.loading() {
-                            tt("common.status.loading").into()
+                            harness_ui::loading_row(
+                                "preview-logs-loading",
+                                tt("common.status.loading"),
+                            )
+                            .into_any_element()
                         } else {
-                            tt("browser.preview.emptyLogs").into()
+                            tt("browser.preview.emptyLogs").into_any_element()
                         }),
                 );
         }

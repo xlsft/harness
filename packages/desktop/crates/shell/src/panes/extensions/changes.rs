@@ -100,7 +100,10 @@ impl Extensions {
         if self.login.loading() {
             return row()
                 .gap(gpui::px(6.))
-                .child(tt("auth.device.waiting"))
+                .child(harness_ui::loading_row(
+                    "mcp-login",
+                    tt("auth.device.waiting"),
+                ))
                 .child(
                     button("cancel-login", tt("common.action.cancel")).on_click(cx.listener(
                         |this, _, _, cx| {
