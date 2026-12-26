@@ -3,6 +3,7 @@ mod layout;
 mod links;
 mod menu;
 mod microphone;
+mod palette;
 mod pins;
 mod playback;
 mod quit;
@@ -43,10 +44,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         runtime.block_on(desktop.run(requests, events));
     })?;
     let placement = layout::Placement::load();
+    let palettes = palette::Palettes::load();
     let application = Application::new().with_assets(harness_ui::Icons);
     application.on_reopen(layout::reopen);
     let links = links::listen(&application);
     application.run(move |cx: &mut App| {
+        palettes.install(cx);
         harness_input::init(cx);
         playback::install(cx);
         harness_shell::AutoRead::install(

@@ -19,6 +19,11 @@ impl Preferences {
         Self::resolve("language.json")
     }
 
+    /// Paired light and dark theme IDs, independent of the active connection.
+    pub fn palette() -> io::Result<Self> {
+        Self::resolve("palette.json")
+    }
+
     /// Whether this profile reads new answers aloud.
     pub fn auto_read() -> io::Result<Self> {
         Self::resolve("read-aloud.json")
