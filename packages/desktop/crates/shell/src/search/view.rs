@@ -2,8 +2,8 @@ use gpui::{AnyElement, Context, Focusable, Render, Window, div, prelude::*, px};
 use harness_input::{Direction, Key};
 use harness_locales::tt;
 use harness_ui::{
-    Theme, column, group_action, icon, icon_button, keycap, list_row, modal, pane, row, spinner,
-    tooltip,
+    LoaderSize, Theme, column, group_action, icon, icon_button, keycap, list_row, loading_mark,
+    modal, pane, row, tooltip,
 };
 
 use super::{Scope, Search, results::Line};
@@ -74,7 +74,7 @@ impl Search {
                 .px(px(20.))
                 .py(px(8.))
                 .text_color(theme.muted)
-                .child(spinner(("loading", index), 13., theme.muted))
+                .child(loading_mark(("loading", index), LoaderSize::Inline))
                 .child(tt("common.status.loading"))
                 .into_any_element(),
             Line::Item {

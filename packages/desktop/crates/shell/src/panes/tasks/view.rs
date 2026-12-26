@@ -3,7 +3,8 @@ use gpui::{AnyElement, Context, Div, Render, SharedString, Window, div, prelude:
 use harness_locales::{format_tt, tt};
 use harness_session::{Session, subagent_running};
 use harness_ui::{
-    Theme, button, column, icon, icon_button, list_action, mono, pane, panel, row, spinner, tooltip,
+    LoaderSize, Theme, button, column, icon, icon_button, list_action, loading_mark, mono, pane,
+    panel, row, tooltip,
 };
 use harness_wire::harness::agent::v1::{SubagentInfo, SubagentState, task_finished::Reason};
 use harness_workspace::duration;
@@ -218,7 +219,7 @@ impl Activity {
                         elapsed(ms, true)
                     }
                     None => {
-                        glyph = spinner(key.clone(), 13., theme.accent).into_any_element();
+                        glyph = loading_mark(key.clone(), LoaderSize::Inline).into_any_element();
                         time(task.started(), "")
                     }
                 };

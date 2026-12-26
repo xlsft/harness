@@ -365,7 +365,10 @@ impl Render for Browser {
                         |card, percent| card.child(harness_ui::download_progress(percent)),
                     )
                     .when(frame_data.total_bytes <= 0, |card| {
-                        card.child(harness_ui::spinner("browser-installing", 14., theme.muted))
+                        card.child(harness_ui::loading_mark(
+                            "browser-installing",
+                            harness_ui::LoaderSize::Inline,
+                        ))
                     }),
             ),
             Phase::Failed(error) => frame.child(pane::retry(

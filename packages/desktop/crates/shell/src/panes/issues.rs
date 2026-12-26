@@ -12,7 +12,7 @@ mod views;
 
 use gpui::{AnyView, App, Context, Div, Render, Window, div, prelude::*};
 use harness_locales::tt;
-use harness_ui::{Theme, icon_button, menu_item, pane, spinner};
+use harness_ui::{LoaderSize, icon_button, loading_mark, menu_item, pane};
 use harness_wire::harness::library::v1::{
     Board, EnsureDefaultProjectRequest, GetBoardRequest, GetBoardResponse, ListBoardsRequest,
     ListBoardsResponse, ListProjectsRequest, Project, TrackerConnection,
@@ -188,8 +188,6 @@ impl Issues {
     }
 
     fn toolbar(&self, cx: &Context<Self>) -> Div {
-        let theme = Theme::current();
-
         let project = self
             .current_project()
             .map(project_name)
@@ -225,7 +223,7 @@ impl Issues {
             )
             .child(div().flex_1().min_w_0().child(projects))
             .when(self.loading(), |bar| {
-                bar.child(spinner("issues-loading", 14., theme.muted))
+                bar.child(loading_mark("issues-loading", LoaderSize::Inline))
             })
             .child(
                 icon_button("issues-refresh", "refresh", tt("common.action.refresh"))

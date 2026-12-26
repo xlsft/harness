@@ -1,6 +1,6 @@
 use gpui::{Context, Div, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, button, column, pane, panel, row, spinner};
+use harness_ui::{LoaderSize, Theme, button, column, loading_mark, pane, panel, row};
 use harness_wire::harness::agent::v1::{DoctorCheck, DoctorStatus, RunDoctorRequest};
 
 use super::Diagnostics;
@@ -91,8 +91,6 @@ impl Diagnostics {
     }
 
     pub(super) fn health(&self, cx: &Context<Self>) -> Div {
-        let theme = Theme::current();
-
         let report = self.doctor.data();
         let heading = if let Some(result) = report.filter(|r| !r.checks.is_empty()) {
             let count = result.checks.iter().filter(|item| problem(item)).count();
@@ -124,7 +122,7 @@ impl Diagnostics {
                             .on_click(cx.listener(|this, _, _, cx| this.run(true, cx))),
                     )
                     .when(self.doctor.loading(), |view| {
-                        view.child(spinner("checking", 14., theme.muted))
+                        view.child(loading_mark("checking", LoaderSize::Inline))
                     }),
             );
         if self.doctor.error().is_some() {

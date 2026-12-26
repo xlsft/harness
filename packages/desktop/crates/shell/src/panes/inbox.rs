@@ -18,7 +18,7 @@ use gpui::{
     list, prelude::*, px,
 };
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, button, icon, icon_button, pane, row, spinner};
+use harness_ui::{LoaderSize, Theme, button, icon, icon_button, loading_mark, pane, row};
 use harness_wire::harness::agent::v1::{InboxGroup, ListInboxRequest, ListInboxResponse};
 
 use super::{PaneContext, resource::Resource};
@@ -180,8 +180,6 @@ impl Inbox {
 
 impl Render for Inbox {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::current();
-
         let tabs = row()
             .id("inbox-tabs")
             .h_full()
@@ -218,7 +216,7 @@ impl Render for Inbox {
         let toolbar = pane::toolbar()
             .child(tabs)
             .when(self.read.loading(), |bar| {
-                bar.child(spinner("refreshing-inbox", 14., theme.muted))
+                bar.child(loading_mark("refreshing-inbox", LoaderSize::Inline))
             })
             .child(
                 icon_button("refresh-inbox", "refresh", tt("common.action.refresh"))

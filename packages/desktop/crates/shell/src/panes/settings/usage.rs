@@ -7,7 +7,7 @@ use crate::panes::file_actions::download;
 use chrono::{Days, Utc};
 use gpui::{AnyView, App, Context, Div, Window, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, button, menu_item, pane, row, spinner};
+use harness_ui::{LoaderSize, Theme, button, loading_mark, menu_item, pane, row};
 use harness_wire::harness::{
     auth::v1::{ExportUsageCsvRequest, GetMyAccessResponse},
     llm::v1::{GetMyUsageRequest, GetUsageRequest, GetUsageResponse, UsageRange, UsageUser},
@@ -198,8 +198,6 @@ impl Usage {
     }
 
     fn filters(&self, cx: &Context<Self>) -> Div {
-        let theme = Theme::current();
-
         let choices = [1, 7, 30, DIRECTORY_DAYS].into_iter().map(|days| {
             menu_item(period(days))
                 .selected(self.days == days)
@@ -244,7 +242,7 @@ impl Usage {
                     .on_click(cx.listener(|this, _, _, cx| this.export(cx))),
             )
             .when(disabled, |bar| {
-                bar.child(spinner("usage-saving", 14., theme.accent))
+                bar.child(loading_mark("usage-saving", LoaderSize::Inline))
             })
             .when(
                 self.report

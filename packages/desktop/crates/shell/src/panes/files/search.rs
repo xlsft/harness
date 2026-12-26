@@ -3,7 +3,7 @@ use std::{cmp::Reverse, collections::HashSet, time::Duration};
 use gpui::{Context, Div, Entity, Subscription, Timer, Window, div, prelude::*, px};
 use harness_input::{Changed, Placeholder, Submit, TextInput};
 use harness_locales::tt;
-use harness_ui::{Theme, icon, list_action, pane, spinner};
+use harness_ui::{LoaderSize, Theme, icon, list_action, loading_mark, pane};
 use harness_wire::harness::agent::v1::{
     FileKind, FileRoot, SuggestFilesRequest, SuggestFilesResponse,
 };
@@ -192,7 +192,7 @@ impl Files {
             pane::body("file-search")
                 .gap(px(0.))
                 .when(self.search.suggestions.loading(), |body| {
-                    body.child(spinner("file-matches", 12., theme.muted))
+                    body.child(loading_mark("file-matches", LoaderSize::Compact))
                 })
                 .children(hits.into_iter().enumerate().map(|(index, hit)| {
                     list_action(pane::item(("file-match", index)))

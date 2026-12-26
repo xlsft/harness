@@ -1,7 +1,8 @@
 use gpui::{Context, Div, Rgba, div, prelude::*, px};
 use harness_locales::tt;
 use harness_ui::{
-    Diff, Theme, column, copy_button, icon, icon_button, panel, row, spinner, tooltip,
+    Diff, LoaderSize, Theme, column, copy_button, icon, icon_button, loading_mark, panel, row,
+    tooltip,
 };
 use harness_wire::harness::agent::v1::SubagentState;
 use harness_workspace::{Command, Icon, ToolCall};
@@ -131,7 +132,7 @@ impl Transcript {
                     }))
             })
             .child(if running {
-                spinner(("active", index), 14., theme.accent).into_any_element()
+                loading_mark(("active", index), LoaderSize::Inline).into_any_element()
             } else {
                 icon(card.icon.name(), 14., theme.muted).into_any_element()
             })

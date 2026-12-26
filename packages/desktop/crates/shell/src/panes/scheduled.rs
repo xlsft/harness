@@ -13,7 +13,7 @@ use editor::Editor;
 use gpui::{AnyView, App, Context, Div, Subscription, Window, div, prelude::*, px};
 use harness_input::Confirmation;
 use harness_locales::tt;
-use harness_ui::{Theme, button, column, pane, row, spinner};
+use harness_ui::{LoaderSize, Theme, button, column, loading_mark, pane, row};
 use harness_wire::harness::agent::v1::{
     CreateScheduleRequest, DeleteScheduleRequest, ListScheduleRunsResponse, ListSchedulesResponse,
     RotateScheduleWebhookRequest, RunScheduleNowRequest, Schedule, ScheduleTriggerKind,
@@ -335,7 +335,7 @@ impl Render for Scheduled {
 
         let mut frame = pane::frame();
         if self.busy() && self.tasks.data().is_some() && self.editor.is_none() {
-            frame = frame.child(spinner("schedule-busy", 14., theme.accent));
+            frame = frame.child(loading_mark("schedule-busy", LoaderSize::Inline));
         }
         if let Some(error) = self.change.error() {
             frame = frame.child(div().text_color(theme.bad).child(error.to_owned()));

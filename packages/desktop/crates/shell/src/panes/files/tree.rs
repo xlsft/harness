@@ -2,7 +2,7 @@ use std::{collections::HashMap, path::Path, rc::Rc};
 
 use gpui::{AnyElement, Context, Div, Rgba, div, prelude::*, px, uniform_list};
 use harness_locales::tt;
-use harness_ui::{Theme, icon, list_action, pane, spinner, tooltip};
+use harness_ui::{LoaderSize, Theme, icon, list_action, loading_mark, pane, tooltip};
 use harness_wire::harness::agent::v1::{
     FileEntry, FileKind, FileRoot, GitFileStatus, ListFileRootsResponse, ListFilesResponse,
 };
@@ -259,7 +259,7 @@ impl Files {
         if directory {
             let listing = self.expanded.get(path);
             view = if listing.is_some_and(Resource::loading) {
-                view.child(spinner("loading", 12., theme.muted))
+                view.child(loading_mark("loading", LoaderSize::Compact))
             } else {
                 view.child(icon(
                     if listing.is_some() { "down" } else { "right" },

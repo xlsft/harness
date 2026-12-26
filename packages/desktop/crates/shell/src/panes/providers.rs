@@ -18,7 +18,9 @@ use gpui::{
 };
 use harness_input::{Changed, Placeholder, TextInput};
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, button, icon, icon_button, list_action, pane, row, spinner, tooltip};
+use harness_ui::{
+    LoaderSize, Theme, button, icon, icon_button, list_action, loading_mark, pane, row, tooltip,
+};
 use harness_wire::harness::{agent::v1 as agent, llm::v1 as llm};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -305,8 +307,6 @@ impl Providers {
     }
 
     fn toolbar(&self, cx: &mut Context<Self>) -> Div {
-        let theme = Theme::current();
-
         let detail = self.selected.is_some() || self.form.is_some();
         let mut bar = pane::toolbar();
         if detail {
@@ -327,7 +327,7 @@ impl Providers {
             bar = bar.child(div().flex_1().min_w_0().child(self.query.clone()));
         }
         if self.busy() {
-            return bar.child(spinner("provider-busy", 14., theme.muted));
+            return bar.child(loading_mark("provider-busy", LoaderSize::Inline));
         }
         if self.form.is_some() {
             return bar;

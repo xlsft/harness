@@ -1,6 +1,6 @@
 use gpui::{Context, Div, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Button, Theme, column, icon_button, row, spinner};
+use harness_ui::{Button, LoaderSize, Theme, column, icon_button, loading_mark, row};
 
 use super::{Clip, Shell};
 
@@ -34,7 +34,7 @@ impl Shell {
                 tt("dictation.state.starting")
             };
             return field
-                .child(spinner("dictation-wait", 14., theme.muted))
+                .child(loading_mark("dictation-wait", LoaderSize::Inline))
                 .child(div().flex_1().truncate().child(label))
                 .child(cancel);
         };

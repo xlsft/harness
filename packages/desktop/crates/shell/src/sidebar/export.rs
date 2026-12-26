@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use gpui::{Context, Div, div, prelude::*};
 use harness_locales::tt;
-use harness_ui::{Menu, Theme, icon_button, menu_item, row, spinner, tooltip};
+use harness_ui::{LoaderSize, Menu, Theme, icon_button, loading_mark, menu_item, row, tooltip};
 use harness_wire::harness::agent::v1::{ExportFormat, ExportSessionRequest, ExportSessionResponse};
 
 use crate::{Shell, panes::save_download, resource::Resource};
@@ -102,7 +102,7 @@ impl Shell {
         let status = if export.busy() {
             return Some(
                 status
-                    .child(spinner("exporting", 12., theme.accent))
+                    .child(loading_mark("exporting", LoaderSize::Compact))
                     .child(tt("session.export.progress")),
             );
         } else if let Some(error) = export

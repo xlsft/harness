@@ -1,6 +1,8 @@
 use gpui::{Context, Div, SharedString, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Theme, button, column, icon, list_action, row, spinner, tooltip};
+use harness_ui::{
+    LoaderSize, Theme, button, column, icon, list_action, loading_mark, row, tooltip,
+};
 use harness_wire::harness::agent::v1::{InboxItem, respond_to_permission_request::Decision};
 
 use super::{Inbox, actions::Write, text};
@@ -186,7 +188,7 @@ impl Inbox {
             .gap(px(4.))
             .when_some(hint, |view, rule| view.tooltip(tooltip(rule)))
             .when(busy && (name == "control" || index == 0), |view| {
-                view.child(spinner("saving", 12., theme.muted))
+                view.child(loading_mark("saving", LoaderSize::Compact))
             })
             .child(action.on_click(cx.listener(move |this, _, window, cx| {
                 this.write(key.clone(), write.clone(), false, window, cx);

@@ -1,7 +1,10 @@
 use gpui::{Context, Div, Focusable, FontWeight, Window, div, prelude::*, px};
 use harness_links::browser_address;
 use harness_locales::tt;
-use harness_ui::{Button, Theme, button, column, icon, list_action, panel, row, spinner, wordmark};
+use harness_ui::{
+    Button, LoaderSize, Theme, button, column, icon, list_action, loading_mark, panel, row,
+    wordmark,
+};
 
 use super::{Command, Screen, Shell};
 
@@ -156,7 +159,7 @@ impl Shell {
             .child(
                 row()
                     .gap_2()
-                    .child(spinner("verification-wait", 13., theme.accent))
+                    .child(loading_mark("verification-wait", LoaderSize::Inline))
                     .child(tt("auth.device.wait")),
             )
             .child(

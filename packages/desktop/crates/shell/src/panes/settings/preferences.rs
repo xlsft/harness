@@ -1,7 +1,7 @@
 use super::Settings;
 use gpui::{AppContext, Context, Div, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Theme, column, menu_item, pane, spinner, tooltip};
+use harness_ui::{LoaderSize, Theme, column, loading_mark, menu_item, pane, tooltip};
 use harness_wire::harness::agent::v1::{UpdateUserPreferencesRequest, UserPreferences};
 
 impl Settings {
@@ -43,7 +43,7 @@ impl Settings {
         };
         let pending = self.preferences.loading();
         body = body.when(pending, |body| {
-            body.child(spinner("preferences-saving", 14., theme.muted))
+            body.child(loading_mark("preferences-saving", LoaderSize::Inline))
         });
         macro_rules! switch {
             ($key:ident, $title:expr) => {

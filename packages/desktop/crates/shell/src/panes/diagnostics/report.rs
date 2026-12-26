@@ -1,7 +1,7 @@
 use super::Diagnostics;
 use gpui::{ClipboardItem, Context, Div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Theme, button, column, pane, panel, row, spinner};
+use harness_ui::{LoaderSize, button, column, loading_mark, pane, panel, row};
 use harness_wire::harness::agent::v1::GetDiagnosticsRequest;
 use std::path::{Component, Path};
 
@@ -72,8 +72,6 @@ impl Diagnostics {
     }
 
     pub(super) fn troubleshooting(&self, cx: &Context<Self>) -> Div {
-        let theme = Theme::current();
-
         let copy = if self.copied {
             tt("common.status.copied")
         } else {
@@ -93,7 +91,7 @@ impl Diagnostics {
                     .on_click(cx.listener(move |this, _, _, cx| this.export(action, cx)))
             }))
             .when(self.report.loading(), |view| {
-                view.child(spinner("report", 14., theme.muted))
+                view.child(loading_mark("report", LoaderSize::Inline))
             });
         column()
             .flex_none()

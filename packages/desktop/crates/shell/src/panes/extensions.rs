@@ -14,7 +14,7 @@ mod search;
 use gpui::{AnyElement, AnyView, App, Context, Window, div, prelude::*};
 use harness_input::Confirmation;
 use harness_locales::tt;
-use harness_ui::{Theme, icon_button, menu_item, pane, spinner};
+use harness_ui::{LoaderSize, Theme, icon_button, loading_mark, menu_item, pane};
 use harness_wire::harness::agent::v1::{
     DiscoverExtensionsResponse, GetSkillDetailResponse, InspectMcpServerResponse,
     ListExtensionConnectorsRequest, ListExtensionConnectorsResponse, ListExtensionPluginsRequest,
@@ -314,7 +314,7 @@ impl Render for Extensions {
                     .child(div().flex_1())
                     .children(self.add_action(cx))
                     .when(self.save.loading(), |bar| {
-                        bar.child(spinner("mcp-saving", 14., theme.accent))
+                        bar.child(loading_mark("mcp-saving", LoaderSize::Inline))
                     })
                     .child(
                         icon_button("mcp-refresh", "refresh", tt("common.action.refresh"))

@@ -3,7 +3,10 @@
 use super::{PaneContext, Resource};
 use gpui::{App, Context, Entity, Render, Task, Timer, Window, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, button, column, icon, menu, menu_item, mono, pane, row, spinner, tooltip};
+use harness_ui::{
+    LoaderSize, Theme, button, column, icon, loading_mark, menu, menu_item, mono, pane, row,
+    tooltip,
+};
 use harness_wire::harness::agent::v1::{
     GetPreviewLogsRequest, GetPreviewLogsResponse, ListPreviewServersRequest,
     ListPreviewServersResponse, PreviewServer, StopPreviewServerRequest, StopPreviewServerResponse,
@@ -208,7 +211,7 @@ impl Render for Preview {
                     .map(|(index, server)| self.server(index, server, cx)),
             )
             .when(self.stop.loading(), |bar| {
-                bar.child(spinner("stopping-preview", 14., theme.warn))
+                bar.child(loading_mark("stopping-preview", LoaderSize::Inline))
             })
             .when_some(error, |bar, error| bar.child(pane::error(error.to_owned())));
         if !self.filter.server_id.is_empty() {

@@ -1,6 +1,6 @@
 use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, column, icon, icon_button, row, spinner, tooltip};
+use harness_ui::{LoaderSize, Theme, column, icon, icon_button, loading_mark, row, tooltip};
 use harness_wire::harness::agent::v1::{SessionInfo, SessionStatus};
 
 use super::{
@@ -350,8 +350,8 @@ fn mark(info: &SessionInfo) -> Option<Div> {
         SessionStatus::Error => mark
             .text_color(theme.bad)
             .child(tt("session.history.failureBadge")),
-        SessionStatus::Working => mark.child(spinner("working", 10., theme.accent)),
-        SessionStatus::NeedsInput => mark.child(spinner("waiting", 10., theme.warn)),
+        SessionStatus::Working => mark.child(loading_mark("working", LoaderSize::Compact)),
+        SessionStatus::NeedsInput => mark.child(loading_mark("waiting", LoaderSize::Compact)),
         _ => {
             if let Some(pr) = &info.pull_request {
                 mark.text_color(theme.muted)

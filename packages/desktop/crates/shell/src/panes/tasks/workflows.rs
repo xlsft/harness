@@ -1,6 +1,6 @@
 use gpui::{Context, Div, SharedString, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
-use harness_ui::{Theme, column, icon, panel, row, spinner, tooltip};
+use harness_ui::{LoaderSize, Theme, column, icon, loading_mark, panel, row, tooltip};
 use harness_wire::harness::agent::v1::{
     SessionEvent, TaskNode, TaskNodeStatus, WorkflowAgent, WorkflowInfo, WorkflowState,
 };
@@ -37,10 +37,9 @@ impl Activity {
         let (status, glyph) = match run.state() {
             WorkflowState::Running | WorkflowState::Unspecified => (
                 run.current_phase.as_str(),
-                spinner(
+                loading_mark(
                     SharedString::from(format!("workflow-{}", run.id)),
-                    13.,
-                    theme.accent,
+                    LoaderSize::Inline,
                 )
                 .into_any_element(),
             ),
