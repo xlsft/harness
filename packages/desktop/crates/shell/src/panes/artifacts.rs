@@ -8,8 +8,7 @@ mod images;
 mod presets;
 mod viewer;
 
-use gpui::{AnyView, App, Context, Div, Entity, Render, Subscription, Window, div, prelude::*, px};
-use harness_input::{Placeholder, Submit, TextInput};
+use gpui::{AnyView, App, Context, Div, Render, Window, div, prelude::*, px};
 use harness_locales::tt;
 use harness_ui::Theme;
 use harness_wire::harness::library::v1::{
@@ -26,14 +25,6 @@ use editor::Editor;
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx: &mut Context<Gallery>| {
         let global = ctx.session_id.is_empty();
-        let search = cx.new(|cx| {
-            TextInput::single_line(
-                Placeholder::Localized(|| tt("artifacts.catalog.search")),
-                window,
-                cx,
-            )
-        });
-        let submit = cx.subscribe(&search, |this, _, _: &Submit, cx| this.search(cx));
         cx.on_release_in(window, |this, window, cx| {
             this.thumbnails.clear(Some(window), cx)
         })
@@ -48,8 +39,6 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             ctx,
             grid: global,
             width: 320.,
-            search,
-            _submit: submit,
             catalog: Resource::default(),
             selection: None,
             details: Resource::default(),
@@ -84,8 +73,6 @@ struct Gallery {
     request: ListArtifactsRequest,
     grid: bool,
     width: f32,
-    search: Entity<TextInput>,
-    _submit: Subscription,
     catalog: Resource<ListArtifactsResponse>,
     selection: Option<GetArtifactRequest>,
     details: Resource<GetArtifactResponse>,
@@ -164,8 +151,7 @@ impl Gallery {
         );
     }
 
-    fn search(&mut self, cx: &mut Context<Self>) {
-        self.request.query = self.search.read(cx).value().trim().to_owned();
+    fn first_page(&mut self, cx: &mut Context<Self>) {
         self.request.page_token.clear();
         self.load(cx);
     }

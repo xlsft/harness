@@ -137,7 +137,7 @@ impl Gallery {
         if data.artifacts.is_empty() {
             let message = if !global {
                 tt("artifacts.catalog.sessionEmpty")
-            } else if self.request.filter() != Filter::All || !self.request.query.is_empty() {
+            } else if self.request.filter() != Filter::All {
                 tt("common.filter.empty")
             } else {
                 tt("artifacts.catalog.emptyHint")
@@ -313,7 +313,7 @@ impl Gallery {
                     .when(!self.request.page_token.is_empty(), |view| {
                         view.child(
                             button("first", tt("common.pagination.first"), theme)
-                                .on_click(cx.listener(|this, _, _, cx| this.search(cx))),
+                                .on_click(cx.listener(|this, _, _, cx| this.first_page(cx))),
                         )
                     })
                     .when(!next.is_empty(), |view| {
@@ -337,55 +337,48 @@ impl Gallery {
         } else {
             ("grid", tt("common.view.grid"))
         };
-        column()
+        row()
             .flex_none()
+            .flex_wrap()
+            .gap(px(8.))
             .child(
-                pane::toolbar(theme)
-                    .gap(px(0.))
-                    .children(
-                        [
-                            (Filter::All, tt("common.filter.all")),
-                            (Filter::Mine, tt("common.filter.owned")),
-                            (Filter::Shared, tt("common.visibility.shared")),
-                        ]
-                        .map(|(filter, label)| {
-                            pane::tab(
-                                ("artifact-filter", filter as usize),
-                                label,
-                                self.request.filter() == filter,
-                                theme,
-                            )
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
-                                    this.request.filter = filter as i32;
-                                    this.search(cx)
-                                },
-                            ))
-                        }),
-                    )
-                    .child(div().flex_1())
-                    .child(
-                        icon_button("toggle", glyph, hint, theme).on_click(cx.listener(
-                            |this, _, _, cx| {
-                                this.grid = !this.grid;
-                                cx.notify();
-                            },
-                        )),
-                    )
-                    .child(
-                        icon_button("reload", "refresh", tt("common.action.refresh"), theme)
-                            .disabled(self.catalog.loading())
-                            .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
-                    ),
+                row().gap(px(0.)).children(
+                    [
+                        (Filter::All, tt("common.filter.all")),
+                        (Filter::Mine, tt("common.filter.owned")),
+                        (Filter::Shared, tt("common.visibility.shared")),
+                    ]
+                    .map(|(filter, label)| {
+                        pane::tab(
+                            ("artifact-filter", filter as usize),
+                            label,
+                            self.request.filter() == filter,
+                            theme,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.request.filter = filter as i32;
+                            this.first_page(cx)
+                        }))
+                    }),
+                ),
+            )
+            .child(div().flex_1())
+            .child(
+                icon_button("search", "search", tt("artifacts.catalog.search"), theme).on_click(
+                    cx.listener(|this, _, window, cx| {
+                        let _ = this.ctx.shell.update(cx, |shell, cx| {
+                            shell.open_search(crate::search::Scope::Artifacts, window, cx)
+                        });
+                    }),
+                ),
             )
             .child(
-                pane::toolbar(theme)
-                    .child(tt("artifacts.catalog.search"))
-                    .child(div().flex_1().min_w_0().child(self.search.clone()))
-                    .child(
-                        icon_button("search", "search", tt("common.action.search"), theme)
-                            .on_click(cx.listener(|this, _, _, cx| this.search(cx))),
-                    ),
+                icon_button("toggle", glyph, hint, theme).on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.grid = !this.grid;
+                        cx.notify();
+                    },
+                )),
             )
     }
 }
