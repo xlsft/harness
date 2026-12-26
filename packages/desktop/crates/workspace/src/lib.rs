@@ -1,6 +1,7 @@
 //! Typed, renderer-independent contributions to the session workspace.
 
 mod action;
+pub mod duration;
 mod label;
 mod registry;
 pub mod size;

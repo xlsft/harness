@@ -1,12 +1,5 @@
 use harness_locales::format_tt;
-
-fn seconds(value: impl std::fmt::Display) -> String {
-    format_tt("common.duration.secondsShort", &[&value])
-}
-
-fn minutes(value: u64) -> String {
-    format_tt("common.duration.minutesShort", &[&value])
-}
+use harness_workspace::duration::{self, minutes, seconds};
 
 /// Show the requested timeout in whole seconds, omitting an empty remainder.
 pub(super) fn limit(ms: u64) -> String {
@@ -29,19 +22,7 @@ pub(super) fn elapsed(ms: u64) -> String {
     if ms < 60_000 {
         return seconds(format_args!("{:.1}", ms as f64 / 1000.));
     }
-    let rounded = ms.saturating_add(500) / 1000;
-    if rounded < 3600 {
-        return format!(
-            "{} {}",
-            minutes(rounded / 60),
-            seconds(format_args!("{:02}", rounded % 60))
-        );
-    }
-    format!(
-        "{} {}",
-        format_tt("common.duration.hoursShort", &[&(rounded / 3600)]),
-        minutes(rounded / 60 % 60)
-    )
+    duration::elapsed(ms)
 }
 
 #[cfg(test)]
