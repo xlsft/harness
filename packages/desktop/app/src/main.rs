@@ -46,6 +46,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let links = links::listen(&application);
     application.run(move |cx: &mut App| {
         harness_input::init(cx);
+        harness_shell::AutoRead::install(
+            harness_platform::Preferences::auto_read()
+                .and_then(|file| file.read())
+                .unwrap_or_default()
+                .unwrap_or(false),
+            |enabled| harness_platform::Preferences::auto_read()?.write(&enabled),
+            cx,
+        );
         cx.on_window_closed(|cx| {
             if cx.windows().is_empty() {
                 cx.quit();

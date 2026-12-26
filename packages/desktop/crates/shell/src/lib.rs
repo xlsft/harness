@@ -20,6 +20,7 @@ mod pet;
 mod preferences;
 mod sidebar;
 mod slash;
+mod speech;
 mod start;
 
 use std::collections::HashSet;
@@ -40,6 +41,7 @@ pub use dictation::Recording;
 pub use harness_actions::{Command, Update};
 pub use layout::Layout;
 pub use preferences::LanguageChanged;
+pub use speech::AutoRead;
 
 enum Screen {
     Connecting,

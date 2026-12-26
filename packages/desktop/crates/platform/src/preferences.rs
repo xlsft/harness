@@ -19,6 +19,11 @@ impl Preferences {
         Self::resolve("language.json")
     }
 
+    /// Whether this profile reads new answers aloud.
+    pub fn auto_read() -> io::Result<Self> {
+        Self::resolve("read-aloud.json")
+    }
+
     /// Ordered keys for model shortcuts.
     pub fn pinned_models() -> io::Result<Self> {
         Self::resolve("models.json")
