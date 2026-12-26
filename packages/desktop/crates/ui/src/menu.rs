@@ -24,13 +24,22 @@ pub enum MenuAnchor {
     BottomLeft,
     /// Below the trigger, with right edges aligned.
     BottomRight,
+    /// Beside the trigger, with top edges aligned. Flip left if needed.
+    RightStart,
+}
+
+#[derive(Clone)]
+enum Value {
+    Text(SharedString),
+    Badge(SharedString),
 }
 
 /// One localized command or informational label within a menu.
 pub struct MenuItem {
     label: SharedString,
     description: Option<SharedString>,
-    value: Option<SharedString>,
+    value: Option<Value>,
+    current: bool,
     trailing: Option<AnyElement>,
     section: Option<SharedString>,
     glyph: Option<&'static str>,
@@ -50,6 +59,7 @@ pub fn menu_item(label: impl Into<SharedString>) -> MenuItem {
         label: label.into(),
         description: None,
         value: None,
+        current: false,
         trailing: None,
         section: None,
         glyph: None,
@@ -85,7 +95,19 @@ impl MenuItem {
 
     /// Show a secondary value inside the clickable row.
     pub fn value(mut self, value: impl Into<SharedString>) -> Self {
-        self.value = Some(value.into());
+        self.value = Some(Value::Text(value.into()));
+        self
+    }
+
+    /// Highlight the current navigation destination without a check mark.
+    pub fn current(mut self, current: bool) -> Self {
+        self.current = current;
+        self
+    }
+
+    /// Render a compact outlined label inside the row's clickable area.
+    pub fn badge(mut self, label: impl Into<SharedString>) -> Self {
+        self.value = Some(Value::Badge(label.into()));
         self
     }
 
@@ -385,7 +407,9 @@ fn render_entry(
             item.selector
                 .map_or_else(|| format!("menu-item-{i}"), str::to_owned)
         })
-        .when(current.active == Some(i), |row| row.bg(theme.raised))
+        .when(current.active == Some(i) || item.current, |row| {
+            row.bg(theme.raised)
+        })
         .text_color(tint)
         .tooltip(tooltip(item.description.as_ref().unwrap_or(label).clone()))
         .when_some(item.glyph, |row, glyph| row.child(icon(glyph, 14., tint)))
@@ -406,13 +430,18 @@ fn render_entry(
                 }),
         )
         .when_some(item.value.clone(), |row, value| {
-            row.child(
-                div()
-                    .flex_none()
-                    .text_size(px(12.))
-                    .text_color(theme.muted)
-                    .child(value),
-            )
+            let label = div().flex_none();
+            row.child(match value {
+                Value::Text(text) => label.text_size(px(12.)).text_color(theme.muted).child(text),
+                Value::Badge(text) => label
+                    .px_1()
+                    .border_1()
+                    .border_color(theme.accent)
+                    .text_size(px(10.))
+                    .line_height(px(14.))
+                    .text_color(theme.accent)
+                    .child(text),
+            })
         })
         .when(item.selected, |row| {
             row.child(icon("check", 14., theme.accent))
@@ -525,6 +554,24 @@ impl RenderOnce for Menu {
                 if right { rect.right() } else { rect.left() },
                 if above { top } else { rect.bottom() + px(4.) },
             );
+            let (position, corner, max_height) = if matches!(self.anchor, MenuAnchor::RightStart) {
+                let right = rect.right() + px(4.);
+                let left = rect.left() - px(4.);
+                let (x, corner) = if right + px(self.width) <= window.viewport_size().width
+                    || left < px(self.width)
+                {
+                    (right, Corner::TopLeft)
+                } else {
+                    (left, Corner::TopRight)
+                };
+                (
+                    point(x, rect.top()),
+                    corner,
+                    window.viewport_size().height - px(16.),
+                )
+            } else {
+                (position, corner, top.max(bottom) - px(8.))
+            };
             let popup =
                 column()
                     .id("menu-panel")
@@ -537,7 +584,7 @@ impl RenderOnce for Menu {
                     .shadow_lg()
                     .p_1()
                     .w(px(self.width).min(window.viewport_size().width - px(16.)))
-                    .max_h(height.min(top.max(bottom) - px(8.)))
+                    .max_h(height.min(max_height))
                     .when_some(search, |panel, input| {
                         panel.child(div().flex_none().h(px(38.)).p_1().child(input))
                     })
@@ -585,7 +632,11 @@ impl RenderOnce for Menu {
                 },
             )
         };
-        let first = if search_focus.is_some() {
+        let first = if matches!(self.anchor, MenuAnchor::RightStart) {
+            items
+                .iter()
+                .position(|item| item.as_ref().is_some_and(|i| i.current && i.enabled()))
+        } else if search_focus.is_some() {
             navigate(&items, None, "home")
         } else {
             items

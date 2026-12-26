@@ -136,3 +136,41 @@ fn separated_choices_omit_leading_dividers_and_keep_keyboard_navigation() {
     assert!(picker.items[1].is_none());
     assert_eq!(navigate(&picker.items, Some(0), "down"), Some(2));
 }
+
+#[gpui::test]
+fn side_menu_aligns_to_its_trigger_and_activates_badged_items(cx: &mut gpui::TestAppContext) {
+    struct Navigation(bool);
+    impl Render for Navigation {
+        fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+            column().items_start().child(
+                menu(
+                    "nav",
+                    div().w(px(120.)).h(px(28.)).debug_selector(|| "nav".into()),
+                )
+                .anchor(MenuAnchor::RightStart)
+                .item(
+                    menu_item("Page")
+                        .badge("Beta")
+                        .current(true)
+                        .on_click(cx.listener(|this, _, _, _| this.0 = true)),
+                ),
+            )
+        }
+    }
+    let (owner, cx) = cx.add_window_view(|_, _| Navigation(false));
+    cx.simulate_resize(gpui::size(px(560.), px(400.)));
+    cx.run_until_parked();
+    let trigger = cx.debug_bounds("nav").unwrap();
+    cx.simulate_mouse_move(trigger.center(), None, Default::default());
+    cx.simulate_click(trigger.center(), Default::default());
+    cx.run_until_parked();
+    let panel = cx.debug_bounds("menu-panel").unwrap();
+    assert_eq!(panel.top(), trigger.top());
+    assert!(panel.left() >= trigger.right());
+    let item = cx.debug_bounds("menu-item-0").unwrap();
+    let point = point(item.right() - px(18.), item.center().y);
+    cx.simulate_mouse_move(point, None, Default::default());
+    cx.simulate_click(point, Default::default());
+    cx.run_until_parked();
+    owner.read_with(cx, |state, _| assert!(state.0));
+}
