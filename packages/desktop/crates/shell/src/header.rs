@@ -2,7 +2,7 @@ use gpui::{
     Context, Div, FontWeight, MouseButton, Stateful, Window, WindowControlArea, div, prelude::*, px,
 };
 use harness_locales::tt;
-use harness_ui::{Theme, icon, icon_button, menu, row, spinner, tooltip};
+use harness_ui::{LoaderSize, Theme, icon, icon_button, loading_mark, menu, row, tooltip};
 
 use super::{Shell, navigation::narrow, panes::Pane, sidebar::Location};
 
@@ -50,7 +50,7 @@ impl Shell {
             )
             .when_else(
                 self.busy(),
-                |button| button.child(spinner("session-title-busy", 15., theme.muted)),
+                |button| button.child(loading_mark("session-title-busy", LoaderSize::Inline)),
                 |button| button.child(icon("down", 15., theme.muted)),
             )
     }
