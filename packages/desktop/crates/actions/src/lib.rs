@@ -1,7 +1,7 @@
 use harness_session::Session;
 use harness_wire::harness::agent::v1::{
-    AnswerQuestionRequest, RemoveQueuedMessageRequest, RespondToPermissionRequest,
-    RespondToPlanRequest, SessionInfo,
+    AnswerQuestionRequest, InitializeResponse, RecentFolder, RemoveQueuedMessageRequest,
+    RespondToPermissionRequest, RespondToPlanRequest, SessionInfo,
 };
 use std::sync::{Arc, RwLock};
 
@@ -17,6 +17,7 @@ pub enum Command {
     /// Start in a folder, or without one for an empty path.
     Create(String),
     Send {
+        uuid: String,
         session_id: String,
         text: String,
     },
@@ -43,6 +44,8 @@ pub enum Update {
         code: String,
     },
     Connecting,
+    Profile(Box<InitializeResponse>),
+    Folders(Vec<RecentFolder>),
     Connected(Vec<SessionInfo>),
     Opening(String),
     Session(Arc<RwLock<Session>>),

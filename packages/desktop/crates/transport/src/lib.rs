@@ -78,6 +78,12 @@ impl Client {
         ListSessionsResponse
     );
     unary!(
+        list_recent_folders,
+        LIST_RECENT_FOLDERS,
+        ListRecentFoldersRequest,
+        ListRecentFoldersResponse
+    );
+    unary!(
         create_session,
         CREATE_SESSION,
         CreateSessionRequest,
