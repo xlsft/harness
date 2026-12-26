@@ -522,6 +522,7 @@
   "files.tree.truncated": "仅显示前几项。",
   "files.viewer.close": "关闭文件",
   "files.viewer.empty": "空文件",
+  "files.viewer.source": "显示 Markdown 源代码",
   "files.viewer.tooLarge": "文件过大",
   "files.viewer.truncated": "文件已截断",
   "files.viewer.unsupported": "无法预览此文件",

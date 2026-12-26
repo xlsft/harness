@@ -6,9 +6,30 @@ use gpui::{
 };
 use harness_locales::tt;
 use harness_ui::{Previews, Theme, column, copy_button, icon_button, mono, pane, row, tooltip};
-use harness_wire::harness::agent::v1::ReadFileRequest;
+use harness_wire::harness::agent::v1::{ReadFileRequest, ReadFileResponse};
 
 use super::Files;
+
+// Markdown lays out the entire document. Keep large files on the virtualized source list.
+const MAX_MARKDOWN_BYTES: usize = 256 * 1024;
+const MAX_MARKDOWN_LINES: usize = 5000;
+
+fn can_preview(path: &str, file: &ReadFileResponse, lines: usize) -> bool {
+    !file.is_binary
+        && !file.too_large
+        && !file.truncated
+        && !file.text.is_empty()
+        && file.text.len() <= MAX_MARKDOWN_BYTES
+        && lines <= MAX_MARKDOWN_LINES
+        && Path::new(path)
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| {
+                ["md", "markdown", "mdx"]
+                    .iter()
+                    .any(|suffix| ext.eq_ignore_ascii_case(suffix))
+            })
+}
 
 fn line_starts(text: &str) -> Vec<usize> {
     std::iter::once(0)
@@ -30,6 +51,7 @@ impl Files {
         }
         if self.selected.as_ref() != Some(&path) {
             self.nav.source = Default::default();
+            self.nav.show_source = false;
             self.nav.highlight = None;
         }
         self.nav.invalid = false;
@@ -92,6 +114,10 @@ impl Files {
             .file_name()
             .and_then(|name| name.to_str())
             .unwrap_or_else(|| tt("files.error.unavailable"));
+        let markdown = self
+            .content
+            .data()
+            .is_some_and(|file| can_preview(path, file, self.lines.len()));
         let toolbar = pane::toolbar()
             .child(
                 div()
@@ -106,6 +132,16 @@ impl Files {
                     }))
                     .child(title.to_owned()),
             )
+            .when(markdown, |bar| {
+                bar.child(
+                    icon_button("source", "code", tt("files.viewer.source"))
+                        .selected(self.nav.show_source)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.nav.show_source = !this.nav.show_source;
+                            cx.notify();
+                        })),
+                )
+            })
             .child(self.actions(path, false, false, cx))
             .when(!private, |bar| {
                 let path = path.to_owned();
@@ -159,6 +195,12 @@ impl Files {
         }
         if file.text.is_empty() {
             return view.child(pane::empty("file", tt("files.viewer.empty"), ""));
+        }
+        if markdown && !self.nav.show_source {
+            return view.child(
+                pane::body(SharedString::from(format!("markdown-{path}")))
+                    .child(harness_markdown::blocks("file-markdown", &file.text)),
+            );
         }
         let font = mono(cx);
         let key = SharedString::from(format!("file-source-{path}"));
@@ -221,6 +263,27 @@ impl Files {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_complete_bounded_markdown_gets_a_preview() {
+        let mut file = ReadFileResponse {
+            text: "# Title".into(),
+            ..Default::default()
+        };
+        for path in ["README.MD", "notes.markdown", "doc.mdx"] {
+            assert!(can_preview(path, &file, 1));
+        }
+        assert!(!can_preview("notes.md.txt", &file, 1));
+        assert!(!can_preview("notes.md", &file, MAX_MARKDOWN_LINES + 1));
+        file.is_binary = true;
+        assert!(!can_preview("notes.md", &file, 1));
+        file.is_binary = false;
+        file.truncated = true;
+        assert!(!can_preview("notes.md", &file, 1));
+        file.truncated = false;
+        file.text = "x".repeat(MAX_MARKDOWN_BYTES + 1);
+        assert!(!can_preview("notes.md", &file, 1));
+    }
 
     #[test]
     fn source_rows_preserve_empty_lines_and_unicode_boundaries() {

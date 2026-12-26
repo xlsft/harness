@@ -13,6 +13,7 @@ pub(super) struct Navigation {
     pub pending: Option<(String, Option<RangeInclusive<usize>>)>,
     pub highlight: Option<RangeInclusive<usize>>,
     pub source: UniformListScrollHandle,
+    pub show_source: bool,
     pub reveal: Option<String>,
     pub tree: UniformListScrollHandle,
     pub invalid: bool,
@@ -121,6 +122,7 @@ impl Files {
         self.reveal_in_tree();
         if !directory {
             self.read(path, cx);
+            self.nav.show_source |= lines.is_some();
             self.nav.highlight = lines;
             self.nav.show_lines(self.lines.len());
         }

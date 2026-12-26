@@ -522,6 +522,7 @@
   "files.tree.truncated": "Only the first entries are shown.",
   "files.viewer.close": "Close file",
   "files.viewer.empty": "Empty file",
+  "files.viewer.source": "Show Markdown source",
   "files.viewer.tooLarge": "File too large",
   "files.viewer.truncated": "File truncated",
   "files.viewer.unsupported": "No preview for this file",

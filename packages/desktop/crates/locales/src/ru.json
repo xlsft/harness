@@ -522,6 +522,7 @@
   "files.tree.truncated": "Показаны только первые записи.",
   "files.viewer.close": "Закрыть файл",
   "files.viewer.empty": "Пустой файл",
+  "files.viewer.source": "Показать исходный текст Markdown",
   "files.viewer.tooLarge": "Слишком большой файл",
   "files.viewer.truncated": "Показана часть файла",
   "files.viewer.unsupported": "Предпросмотр файла недоступен",
