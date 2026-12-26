@@ -280,7 +280,19 @@ impl Terminal {
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = &event.keystroke;
         let clipboard = key.modifiers.platform || (key.modifiers.control && key.modifiers.shift);
-        if clipboard && key.key == "c" {
+        if key.modifiers.shift
+            && !key.modifiers.platform
+            && matches!(key.key.as_str(), "pageup" | "pagedown")
+        {
+            if let Some(tab) = self.tabs.get_mut(self.selected) {
+                let screen = tab.parser.screen_mut();
+                let page = isize::try_from(screen.size().0.get().saturating_sub(1)).unwrap_or(1);
+                let delta = if key.key == "pageup" { page } else { -page };
+                screen.set_scrollback(screen.scrollback().saturating_add_signed(delta));
+                tab.selection = Default::default();
+                cx.notify();
+            }
+        } else if (clipboard && key.key == "c") || (key.modifiers.control && key.key == "insert") {
             if let Some(text) = self
                 .tabs
                 .get(self.selected)
@@ -288,7 +300,7 @@ impl Terminal {
             {
                 cx.write_to_clipboard(ClipboardItem::new_string(text));
             }
-        } else if key.key == "v" && clipboard {
+        } else if (key.key == "v" && clipboard) || (key.modifiers.shift && key.key == "insert") {
             self.paste(window, cx);
         } else if let Some(tab) = self.tabs.get_mut(self.selected)
             && let Some(data) = input::encode(key, tab.parser.screen().application_cursor())
