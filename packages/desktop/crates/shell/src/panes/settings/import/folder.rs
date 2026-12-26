@@ -29,7 +29,13 @@ impl Imports {
         if self.run.busy() || self.picker.loading() {
             return;
         }
-        let pick = crate::folder::pick_directory(cx);
+        let Ok(pick) = self
+            .ctx
+            .shell
+            .update(cx, |shell, cx| shell.pick_directory(cx))
+        else {
+            return;
+        };
         self.picker.load_then(
             cx,
             |this| &mut this.picker,
