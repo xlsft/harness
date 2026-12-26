@@ -10,6 +10,7 @@ gpui.workspace = true
 serde_json.workspace = true
 vt100 = "0.18.1"
 harness-input = { path = "../input" }
+harness-markdown = { path = "../markdown" }
 harness-session = { path = "../session" }
 harness-transcript = { path = "../transcript" }
 harness-ui = { path = "../ui" }
