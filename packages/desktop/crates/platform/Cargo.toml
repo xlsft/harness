@@ -10,3 +10,6 @@ getrandom = { version = "0.3.4", features = ["std"] }
 serde = "1"
 serde_json.workspace = true
 tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.build-dependencies]
+cc = "1"

@@ -1,8 +1,12 @@
 //! Native file and process boundaries for the desktop.
 
+#[cfg(target_os = "macos")]
+mod microphone;
 mod preferences;
 mod reveal;
 
+#[cfg(target_os = "macos")]
+pub use microphone::Microphone;
 pub use preferences::Preferences;
 pub use reveal::resolve_reveal_path;
 

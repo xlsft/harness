@@ -41,6 +41,7 @@ cat > "$contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>$name</string>
   <key>CFBundleIconFile</key><string>icon.icns</string>
   <key>CFBundleVersion</key><string>1</string>
+  <key>NSMicrophoneUsageDescription</key><string>Dictation turns what you say into a message.</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
