@@ -70,8 +70,24 @@ fn mask(modifiers: Modifiers) -> u8 {
         | (u8::from(modifiers.shift) << 3)
 }
 
-fn key_event(stroke: &Keystroke, event: &str) -> Value {
-    let text = stroke.key_char.as_deref().unwrap_or_default();
+fn paste(stroke: &Keystroke) -> bool {
+    let modifiers = stroke.modifiers;
+    stroke.key == "v"
+        && (modifiers.platform || (!cfg!(target_os = "macos") && modifiers.control))
+        && !modifiers.alt
+        && !modifiers.shift
+}
+
+fn key_event(stroke: &Keystroke, event: &str) -> Option<Value> {
+    // System shortcuts stay with the host. Paste sends the actual clipboard once.
+    if stroke.modifiers.platform || paste(stroke) {
+        return None;
+    }
+    let text = stroke
+        .key_char
+        .as_deref()
+        .filter(|text| text.chars().count() == 1 && !text.contains(char::is_control))
+        .unwrap_or_default();
     let (key, code) = match stroke.key.as_str() {
         "backspace" => ("Backspace", 8),
         "tab" => ("Tab", 9),
@@ -87,10 +103,11 @@ fn key_event(stroke: &Keystroke, event: &str) -> Value {
         "right" => ("ArrowRight", 39),
         "down" => ("ArrowDown", 40),
         "delete" => ("Delete", 46),
-        value => (
+        value if value.len() == 1 => (
             if text.is_empty() { value } else { text },
-            value.as_bytes().first().map_or(0, u8::to_ascii_uppercase),
+            value.as_bytes()[0].to_ascii_uppercase(),
         ),
+        value => (value, 0),
     };
     let physical = match code {
         b'A'..=b'Z' => format!("Key{}", char::from(code)),
@@ -98,8 +115,11 @@ fn key_event(stroke: &Keystroke, event: &str) -> Value {
         32 => "Space".into(),
         _ => key.to_owned(),
     };
-    json!({"type":"key","event":event,"key":key,"code":physical,"keyCode":code,
-        "text": if key == " " {" "} else {text}, "modifiers":mask(stroke.modifiers)})
+    let mut message = json!({"type":"key","event":event,"key":key,"code":physical,"keyCode":code,"modifiers":mask(stroke.modifiers)});
+    if event == "down" && key.chars().count() == 1 {
+        message["text"] = key.into();
+    }
+    Some(message)
 }
 
 impl Browser {
@@ -161,18 +181,26 @@ impl Browser {
             }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 let key = &event.keystroke;
-                if (key.modifiers.platform || key.modifiers.control) && key.key == "v" {
-                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                if paste(key) {
+                    if let Some(text) = cx
+                        .read_from_clipboard()
+                        .and_then(|item| item.text())
+                        .filter(|text| !text.is_empty())
+                    {
                         this.send(json!({"type":"paste","text":text}), cx);
                     }
+                } else if let Some(message) = key_event(key, "down") {
+                    this.send(message, cx);
                 } else {
-                    this.send(key_event(key, "down"), cx);
+                    return;
                 }
                 cx.stop_propagation();
             }))
             .on_key_up(cx.listener(|this, event: &gpui::KeyUpEvent, _, cx| {
-                this.send(key_event(&event.keystroke, "up"), cx);
-                cx.stop_propagation();
+                if let Some(message) = key_event(&event.keystroke, "up") {
+                    this.send(message, cx);
+                    cx.stop_propagation();
+                }
             }));
         for button in [MouseButton::Left, MouseButton::Middle, MouseButton::Right] {
             let up = || {
@@ -240,13 +268,35 @@ mod tests {
             key_char: None,
             modifiers: Modifiers {
                 shift: true,
+                control: true,
+                ..Default::default()
+            },
+        };
+        let message = key_event(&key, "down").unwrap();
+        assert_eq!(message["modifiers"], 10);
+        assert_eq!(message["key"], "ArrowLeft");
+        assert_eq!(message["keyCode"], 37);
+    }
+
+    #[test]
+    fn platform_shortcuts_stay_in_the_host_and_keyup_never_repeats_text() {
+        let mut key = Keystroke {
+            key: "v".into(),
+            key_char: None,
+            modifiers: Modifiers {
                 platform: true,
                 ..Default::default()
             },
         };
-        let message = key_event(&key, "down");
-        assert_eq!(message["modifiers"], 12);
-        assert_eq!(message["key"], "ArrowLeft");
-        assert_eq!(message["keyCode"], 37);
+        assert!(paste(&key));
+        assert!(key_event(&key, "up").is_none());
+        key.key = "w".into();
+        assert!(!paste(&key));
+        assert!(key_event(&key, "down").is_none());
+        key.modifiers = Modifiers::default();
+        key.key_char = Some("ц".into());
+        assert_eq!(key_event(&key, "down").unwrap()["text"], "ц");
+        assert_eq!(key_event(&key, "down").unwrap()["code"], "KeyW");
+        assert!(key_event(&key, "up").unwrap().get("text").is_none());
     }
 }
