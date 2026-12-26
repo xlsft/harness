@@ -209,6 +209,12 @@ impl Timeline {
                         self.rows.push(Row::Event(index));
                     }
                 }
+                Event::SlashCommandResult(result) if !result.text.is_empty() => {
+                    self.rows.push(Row::Event(index));
+                }
+                Event::SkillInvoked(skill) if skill.tool_use_id.is_empty() => {
+                    self.rows.push(Row::Event(index));
+                }
                 Event::UserMessage(_)
                 | Event::Notice(_)
                 | Event::PermissionRequest(_)

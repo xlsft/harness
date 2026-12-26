@@ -15,6 +15,30 @@ fn frame(event: Event) -> SessionEvent {
     }
 }
 
+#[test]
+fn command_notices_keep_order_and_exclude_empty_actions_and_model_invocations() {
+    use harness_wire::harness::agent::v1::{SkillInvoked, SlashCommandResult};
+
+    let mut timeline = Timeline::default();
+    let events = [
+        frame(Event::SlashCommandResult(Default::default())),
+        frame(Event::SkillInvoked(SkillInvoked {
+            name: "deploy".into(),
+            ..Default::default()
+        })),
+        frame(Event::SkillInvoked(SkillInvoked {
+            tool_use_id: "call".into(),
+            ..Default::default()
+        })),
+        frame(Event::SlashCommandResult(SlashCommandResult {
+            text: "Ready".into(),
+            ..Default::default()
+        })),
+    ];
+    timeline.append(&events, &Default::default(), &[]);
+    assert!(matches!(timeline.rows[..], [Row::Event(1), Row::Event(3)]));
+}
+
 fn fragment(text: &str) -> SessionEvent {
     frame(Event::AssistantDelta(AssistantDelta {
         message_id: "message".into(),

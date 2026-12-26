@@ -51,6 +51,29 @@ fn message(title: &'static str, theme: Theme) -> Div {
 
 pub(super) fn event(index: usize, event: Option<&Event>, theme: Theme) -> Div {
     match event {
+        Some(Event::SlashCommandResult(result)) if result.is_error => {
+            warning(result.text.clone(), theme)
+        }
+        Some(Event::SlashCommandResult(result)) => {
+            notice_line("info", theme.muted, result.text.clone())
+        }
+        Some(Event::SkillInvoked(skill)) => {
+            let mut label = format_tt("transcript.command.started", &[&skill.name]);
+            let mut details = Vec::new();
+            if !matches!(skill.source.as_str(), "" | "builtin") {
+                details.push(harness_workspace::slash::source(&skill.source).to_owned());
+            }
+            if !skill.model.is_empty() {
+                details.push(format_tt("transcript.command.model", &[&skill.model]));
+            }
+            if !skill.agent_id.is_empty() {
+                details.push(tt("transcript.command.subagent").to_owned());
+            }
+            if !details.is_empty() {
+                label.push_str(&format!(" ({})", details.join(", ")));
+            }
+            notice_line("info", theme.muted, label)
+        }
         Some(Event::Notice(notice)) => match notice.level() {
             notice::Level::Warning => warning(notice.text.clone(), theme),
             notice::Level::Error => notice_line("warn", theme.bad, notice.text.clone()),
