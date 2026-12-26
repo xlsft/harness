@@ -303,7 +303,7 @@ impl Search {
                         shell.choose_folder(folder, cx);
                     }
                 }
-                Some(Target::Settings) => shell.open_pane(Pane::Settings, window, cx),
+                Some(Target::Settings) => shell.open_settings(None, window, cx),
                 Some(Target::File(path))
                     if self.local.is_some() && self.local == shell.search_session() =>
                 {

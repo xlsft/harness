@@ -53,7 +53,12 @@ impl Shell {
             return false;
         }
         let pane = match (key.key.as_str(), key.modifiers.shift) {
-            (",", false) => Pane::Settings,
+            (",", false) => {
+                if !event.is_held {
+                    self.open_settings(None, window, cx);
+                }
+                return true;
+            }
             ("j", false) => Pane::Terminal,
             (";", false) => Pane::SideChats,
             ("b", true) => Pane::Browser,

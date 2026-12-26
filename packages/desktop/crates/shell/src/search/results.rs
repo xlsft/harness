@@ -312,7 +312,7 @@ impl Search {
         if scope == Scope::All {
             for (target, glyph, label) in [
                 (Target::New, "plus", tt("session.action.create")),
-                (Target::Settings, "settings", Pane::Settings.title()),
+                (Target::Settings, "settings", tt("pane.settings.title")),
             ] {
                 if matches(label, &needle) {
                     results.add(

@@ -61,7 +61,8 @@ fn a_settings_link_opens_the_requested_section_without_starting_a_session(cx: &m
         );
     });
     cx.run_until_parked();
-    assert!(cx.debug_bounds("pane-host").is_some());
+    assert!(cx.debug_bounds("pane-host").is_none());
+    assert!(cx.debug_bounds("modal-dialog").is_some());
     assert!(matches!(
         app.commands.try_recv(),
         Ok(Command::Query(Query::GetUserPreferences(_)))

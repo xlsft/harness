@@ -279,6 +279,9 @@ impl Shell {
     }
 
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings.is_some() {
+            return;
+        }
         let key = &event.keystroke;
         if matches!(self.screen, Screen::Sessions) {
             if key.modifiers.secondary()
@@ -347,8 +350,8 @@ impl Render for Shell {
             .font_family(SANS)
             .text_size(px(13.))
             .line_height(px(19.5))
-            .on_action(cx.listener(
-                |this, action: &harness_intents::ShowActivity, window, cx| {
+            .on_action(
+                cx.listener(|this, action: &harness_intents::ShowActivity, window, cx| {
                     if this.selected.as_deref() != Some(action.session_id.as_str()) {
                         return;
                     }
@@ -358,8 +361,8 @@ impl Render for Shell {
                     if action.tasks {
                         this.open_pane(super::panes::Pane::Tasks, window, cx);
                     }
-                },
-            ))
+                }),
+            )
             .on_key_down(cx.listener(Self::key_down))
             .children(self.export_status(cx))
             .when_some(
@@ -385,6 +388,7 @@ impl Render for Shell {
                 Screen::Sessions => self.sessions(window, cx),
                 _ => self.connection(cx),
             })
+            .children(self.settings_dialog(cx))
             .children(self.directory_dialog(cx))
             .when_some(self.search.clone(), |view, search| view.child(search))
     }

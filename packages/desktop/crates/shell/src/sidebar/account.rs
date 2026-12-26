@@ -2,7 +2,7 @@ use gpui::{Context, Div, FontWeight, Hsla, div, hsla, prelude::*, px, white};
 use harness_locales::tt;
 use harness_ui::{MenuAnchor, Theme, icon, icon_button, menu, menu_item, row, tooltip};
 
-use crate::{Command, Shell, panes::Pane};
+use crate::{Command, Shell};
 
 // Keep the same letter avatar as modules/ui/utils/avatarColor.ts, including UTF-16 hashing.
 fn avatar_color(seed: &str) -> Hsla {
@@ -70,7 +70,6 @@ impl Shell {
             menu_item(label)
                 .icon(glyph)
                 .debug_id(selector)
-                .disabled(!self.pane_available(Pane::Settings))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.open_settings(section.map(str::to_owned), window, cx);
                 }))
@@ -164,7 +163,7 @@ impl Shell {
             .child(server)
             .child(
                 icon_button("settings", "settings", tt("pane.settings.title"))
-                    .selected(self.panes.active() == Some(Pane::Settings))
+                    .selected(self.settings.is_some())
                     .on_click(
                         cx.listener(|this, _, window, cx| this.open_settings(None, window, cx)),
                     ),

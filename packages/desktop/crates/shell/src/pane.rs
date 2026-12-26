@@ -102,7 +102,7 @@ impl Layout {
         }
         let active = self.active?;
         let default = match active {
-            Pane::Files | Pane::Artifacts | Pane::Settings => px(640.),
+            Pane::Files | Pane::Artifacts => px(640.),
             _ => px(600.),
         };
         Some(
@@ -249,6 +249,30 @@ impl Shell {
         })
     }
 
+    pub(super) fn pane_context(
+        &self,
+        uses_session: bool,
+        section: Option<String>,
+        cx: &Context<Self>,
+    ) -> PaneContext {
+        let session = if uses_session {
+            self.active.clone()
+        } else {
+            None
+        };
+        PaneContext {
+            shell: cx.weak_entity(),
+            service: self.service(),
+            session_id: if uses_session {
+                self.selected.clone().unwrap_or_default()
+            } else {
+                String::new()
+            },
+            session,
+            section,
+        }
+    }
+
     fn mount_pane(
         &mut self,
         pane: Pane,
@@ -259,22 +283,7 @@ impl Shell {
         if section.is_none() && self.panes.views.contains_key(&pane) {
             return;
         }
-        let session = if pane.uses_session() {
-            self.active.clone()
-        } else {
-            None
-        };
-        let context = PaneContext {
-            shell: cx.weak_entity(),
-            service: self.service(),
-            session_id: if pane.uses_session() {
-                self.selected.clone().unwrap_or_default()
-            } else {
-                String::new()
-            },
-            session,
-            section,
-        };
+        let context = self.pane_context(pane.uses_session(), section, cx);
         self.panes
             .views
             .insert(pane, pane.open(context, window, cx));
@@ -349,19 +358,6 @@ impl Shell {
         if let Some(view) = self.panes.views.get(&pane) {
             super::panes::append_quote(view, text, window, cx);
         }
-    }
-
-    pub(super) fn open_settings(
-        &mut self,
-        section: Option<String>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let pane = section
-            .as_deref()
-            .map(Pane::settings)
-            .unwrap_or(Pane::Settings);
-        self.show_pane(pane, section, window, cx);
     }
 
     pub(super) fn close_pane_source(

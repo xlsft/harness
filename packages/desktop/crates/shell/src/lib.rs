@@ -66,6 +66,7 @@ pub struct Shell {
     profile: Option<Arc<InitializeResponse>>,
     controls: controls::Models,
     preferences: Option<preferences::Preferences>,
+    settings: Option<gpui::AnyView>,
     search: Option<Entity<search::Search>>,
     sidebar: sidebar::Sidebar,
     sidebar_collapsed: bool,
@@ -181,6 +182,7 @@ impl Shell {
                 }
             }
             let _ = view.update(cx, |this, cx| {
+                this.settings = None;
                 this.reset_preferences(cx);
                 this.sidebar.disconnect();
                 this.dictation.cancel();
@@ -199,6 +201,7 @@ impl Shell {
             profile: None,
             controls: controls::Models::new(window, cx),
             preferences: None,
+            settings: None,
             search: None,
             sidebar: Default::default(),
             sidebar_collapsed: false,
@@ -295,6 +298,7 @@ impl Shell {
     }
 
     fn select(&mut self, id: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        self.settings = None;
         self.search = None;
         self.dictation.cancel();
         self.stop_speech(cx);

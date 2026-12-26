@@ -19,6 +19,7 @@ pub(crate) mod resource;
 mod scheduled;
 mod search;
 mod settings;
+mod settings_dialog;
 mod side_chats;
 mod simulator;
 mod speech;
@@ -230,7 +231,6 @@ panes! {
     Browser("browser","globe",tt("pane.browser.title"),true,browser::open),
     Simulator("simulator","phone",tt("simulator.title"),true,simulator::open),
     Remote("remote","terminal",tt("remote.title"),false,remote::open),
-    Settings("settings","settings",tt("pane.settings.title"),false,settings::open),
     Speech("speech","speaker",tt("settings.speech.title"),false,speech::open),
     Inbox("inbox","list",tt("workspace.pane.inbox"),false,inbox::open),
     Issues("issues","tasks",tt("issues.title"),false,issues::open),
@@ -245,19 +245,7 @@ panes! {
 
 impl Pane {
     pub(crate) fn uses_session(self) -> bool {
-        self.session() || matches!(self, Self::Extensions | Self::Hooks | Self::Settings)
-    }
-
-    pub(crate) fn settings(section: &str) -> Self {
-        match section {
-            "providers" | "models" => Self::Providers,
-            "speech" | "stt" | "tts" => Self::Speech,
-            "trackers" | "issues" => Self::Issues,
-            "ssh" | "cloud" | "remote" => Self::Remote,
-            "hooks" => Self::Hooks,
-            "diagnostics" | "about" => Self::Diagnostics,
-            _ => Self::Settings,
-        }
+        self.session() || matches!(self, Self::Extensions | Self::Hooks)
     }
 }
 
