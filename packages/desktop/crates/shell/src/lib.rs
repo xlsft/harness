@@ -163,6 +163,10 @@ impl Shell {
         self.drafts.sending() || self.sessions.has_active_work(current.as_deref())
     }
 
+    fn service(&self) -> harness_actions::Service {
+        harness_actions::Service::new(self.commands.clone())
+    }
+
     fn busy(&self) -> bool {
         self.navigating || self.resolving || self.drafts.sending()
     }
