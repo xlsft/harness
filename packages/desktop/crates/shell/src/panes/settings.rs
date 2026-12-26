@@ -1,0 +1,281 @@
+//! Native settings navigation. Remote preferences and device choices have different lifetimes.
+
+mod appearance;
+mod preferences;
+
+use gpui::{
+    AnyElement, AnyView, App, Context, Entity, SharedString, Subscription, Window, canvas, div,
+    prelude::*, px,
+};
+use harness_input::{Changed, TextInput};
+use harness_locales::tt;
+use harness_ui::{Theme, icon, list_action, menu_item, pane, tooltip};
+use harness_wire::harness::agent::v1::{DeviceSettings, UserPreferences};
+
+use super::{Pane, PaneContext, resource::Resource};
+
+const SETTINGS_WIDE: f32 = 768.;
+
+struct Section {
+    key: &'static str,
+    label: &'static str,
+    glyph: &'static str,
+    keywords: &'static str,
+}
+
+impl Section {
+    fn matches(&self, query: &str) -> bool {
+        let query = query.trim().to_lowercase();
+        self.label.to_lowercase().contains(&query)
+            || self.key.contains(&query)
+            || self.keywords.contains(&query)
+    }
+}
+
+fn sections() -> [Section; 7] {
+    [
+        Section {
+            key: "appearance",
+            label: tt("Appearance"),
+            glyph: "palette",
+            keywords: "theme light dark mode system colours",
+        },
+        Section {
+            key: "account",
+            label: tt("Account"),
+            glyph: "lock",
+            keywords: "language locale",
+        },
+        Section {
+            key: "models",
+            label: tt("Models"),
+            glyph: "ai",
+            keywords: "providers llm keys slots default model title effort",
+        },
+        Section {
+            key: "sessions",
+            label: tt("Sessions"),
+            glyph: "session",
+            keywords: "notifications compact idle compaction context agents language servers editor pull requests commits",
+        },
+        Section {
+            key: "memory",
+            label: tt("Memory"),
+            glyph: "doc",
+            keywords: "auto notes remember forget index project",
+        },
+        Section {
+            key: "hooks",
+            label: tt("Hooks"),
+            glyph: "hook",
+            keywords: "scripts automation trust",
+        },
+        Section {
+            key: "about",
+            label: tt("About"),
+            glyph: "info",
+            keywords: "version status",
+        },
+    ]
+}
+
+struct Settings {
+    ctx: PaneContext,
+    section: String,
+    search: Entity<TextInput>,
+    _changed: Subscription,
+    _device_changed: Subscription,
+    language_save: Resource<()>,
+    wide: bool,
+    device: Resource<DeviceSettings>,
+    preferences: Resource<UserPreferences>,
+}
+
+pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
+    cx.new(|cx| {
+        let search = cx.new(|cx| TextInput::single_line(tt("Search"), window, cx));
+        let mut settings = Settings {
+            section: ctx.section.clone().unwrap_or_else(|| "appearance".into()),
+            ctx,
+            _changed: cx.subscribe(&search, |_, _, _: &Changed, cx| cx.notify()),
+            _device_changed: cx.observe_global::<crate::preferences::Device>(|_, cx| cx.notify()),
+            language_save: Resource::default(),
+            search,
+            wide: false,
+            device: Resource::default(),
+            preferences: Resource::default(),
+        };
+        settings.load(cx);
+        settings
+    })
+    .into()
+}
+
+impl Settings {
+    fn load(&mut self, cx: &mut Context<Self>) {
+        match self.section.as_str() {
+            "appearance" => self.load_device(None, cx),
+            "sessions" => {
+                self.load_device(None, cx);
+                self.load_preferences(None, cx);
+            }
+            "memory" => self.load_preferences(None, cx),
+            _ => {}
+        }
+    }
+
+    fn select(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.section == key {
+            return;
+        }
+        match Pane::settings(key) {
+            Pane::Settings => {
+                self.section = key.into();
+                self.load(cx);
+                cx.notify();
+            }
+            pane => self.ctx.open_pane(pane, window, cx),
+        }
+    }
+
+    fn navigation(&self, theme: Theme, cx: &mut Context<Self>) -> AnyElement {
+        if !self.wide {
+            let choices = sections();
+            let label = choices
+                .iter()
+                .find(|item| item.key == self.section)
+                .map_or(tt("Settings"), |item| item.label);
+            return pane::toolbar(theme)
+                .child(pane::select_menu("settings-sections", label, theme).items(
+                    choices.into_iter().map(|item| {
+                        let enabled = self.ctx.can_open(Pane::settings(item.key), cx);
+                        let entry = menu_item(item.label);
+                        let entry = if enabled {
+                            entry
+                        } else {
+                            entry
+                                .disabled(true)
+                                .description(tt("Open a session first."))
+                        };
+                        entry
+                            .icon(item.glyph)
+                            .selected(self.section == item.key)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.select(item.key, window, cx)
+                            }))
+                    }),
+                ))
+                .into_any_element();
+        }
+        let query = self.search.read(cx).value();
+        let mut list = pane::body("settings-sections", theme)
+            .flex_none()
+            .w(px(200.))
+            .h_full()
+            .gap(px(2.))
+            .border_r_1()
+            .border_color(theme.line)
+            .child(div().mb(px(8.)).child(self.search.clone()));
+        let mut found = false;
+        for item in sections().into_iter().filter(|item| item.matches(query)) {
+            found = true;
+            let current = item.key == self.section;
+            let enabled = self.ctx.can_open(Pane::settings(item.key), cx);
+            list = list.child(
+                pane::item(item.key, theme)
+                    .when(current, |view| {
+                        view.bg(theme.raised).text_color(theme.strong)
+                    })
+                    .tooltip(tooltip(if enabled {
+                        item.label
+                    } else {
+                        tt("Open a session first.")
+                    }))
+                    .child(icon(item.glyph, 14., theme.text))
+                    .child(div().min_w_0().truncate().child(item.label))
+                    .when_else(
+                        enabled,
+                        |view| {
+                            list_action(view, theme).on_click(cx.listener(
+                                move |this, _, window, cx| this.select(item.key, window, cx),
+                            ))
+                        },
+                        |view| view.text_color(theme.disabled),
+                    ),
+            );
+        }
+        list.when(!found, |list| list.child(tt("Nothing matches.")))
+            .into_any_element()
+    }
+
+    fn content(&self, theme: Theme, cx: &mut Context<Self>) -> AnyElement {
+        let body = pane::body(SharedString::from(self.section.clone()), theme)
+            .px(px(if self.wide { 28. } else { 16. }))
+            .pt(px(20.))
+            .pb(px(32.));
+        match self.section.as_str() {
+            "appearance" => body.child(self.device_options(theme, cx)),
+            "account" => body.child(self.language(theme, cx)),
+            "sessions" | "memory" => body
+                .when(self.section == "sessions", |body| {
+                    body.child(self.device_options(theme, cx))
+                })
+                .child(self.preference_options(theme, cx)),
+            _ => body.child(pane::empty(
+                "settings",
+                tt("This feature is not available in this build."),
+                tt("Choose another settings section."),
+                theme,
+            )),
+        }
+        .into_any_element()
+    }
+}
+
+impl Render for Settings {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::from_appearance(window.appearance());
+        let owner = cx.weak_entity();
+        let wide = self.wide;
+        pane::frame(theme)
+            .relative()
+            .when(wide, |view| view.flex_row())
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, _, _, cx| {
+                        let next = bounds.size.width >= px(SETTINGS_WIDE);
+                        if next != wide {
+                            cx.defer(move |cx| {
+                                let _ = owner.update(cx, |this, cx| {
+                                    this.wide = next;
+                                    cx.notify();
+                                });
+                            });
+                        }
+                    },
+                )
+                .absolute()
+                .inset_0(),
+            )
+            .child(self.navigation(theme, cx))
+            .child(self.content(theme, cx))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn navigation_search_uses_keywords_and_translated_labels() {
+        let entries = sections();
+        assert!(entries[0].matches("  DARK "));
+        assert!(entries[1].matches("Locale"));
+        assert!(entries[2].matches(tt("Models")));
+        assert!(!entries[0].matches("hooks"));
+        for item in entries {
+            assert!(item.matches(""));
+        }
+    }
+}
