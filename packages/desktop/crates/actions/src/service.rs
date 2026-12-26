@@ -85,6 +85,12 @@ macro_rules! feature_queries {
     ($define:ident) => {
         $define! {
             agent::agent_service {
+                scan_claude_import SCAN_CLAUDE_IMPORT ScanClaudeImport ScanClaudeImportRequest ScanClaudeImportResponse;
+                scan_project_import SCAN_PROJECT_IMPORT ScanProjectImport ScanProjectImportRequest ScanProjectImportResponse;
+                run_project_import RUN_PROJECT_IMPORT RunProjectImport RunProjectImportRequest RunProjectImportResponse;
+                dismiss_project_import DISMISS_PROJECT_IMPORT DismissProjectImport DismissProjectImportRequest DismissProjectImportResponse;
+                list_import_sources LIST_IMPORT_SOURCES ListImportSources ListImportSourcesRequest ListImportSourcesResponse;
+                scan_import_source SCAN_IMPORT_SOURCE ScanImportSource ScanImportSourceRequest ScanImportSourceResponse;
                 get_computer_use_status GET_COMPUTER_USE_STATUS GetComputerUseStatus GetComputerUseStatusRequest GetComputerUseStatusResponse;
                 set_computer_use_enabled SET_COMPUTER_USE_ENABLED SetComputerUseEnabled SetComputerUseEnabledRequest SetComputerUseEnabledResponse;
                 set_computer_use_profile SET_COMPUTER_USE_PROFILE SetComputerUseProfile SetComputerUseProfileRequest SetComputerUseProfileResponse;

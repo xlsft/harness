@@ -51,6 +51,8 @@ macro_rules! streams {
 }
 
 streams! {
+    run_import_source RunImportSource RunImportSourceRequest RunImportSourceResponse;
+    run_claude_import RunClaudeImport RunClaudeImportRequest RunClaudeImportResponse;
     watch_attempt_group WatchAttemptGroup WatchAttemptGroupRequest WatchAttemptGroupResponse;
     update_acp_agent UpdateAcpAgent UpdateAcpAgentRequest UpdateAcpAgentResponse;
     install_acp_agent InstallAcpAgent InstallAcpAgentRequest InstallAcpAgentResponse;
