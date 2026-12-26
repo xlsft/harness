@@ -2469,6 +2469,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-desktop"
+version = "0.1.0"
+dependencies = [
+ "async-channel 2.5.0",
+ "gpui",
+ "harness-auth",
+ "harness-bash",
+ "harness-edit",
+ "harness-grep",
+ "harness-input",
+ "harness-links",
+ "harness-locales",
+ "harness-mcp",
+ "harness-platform",
+ "harness-read",
+ "harness-runtime",
+ "harness-session",
+ "harness-shell",
+ "harness-ui",
+ "harness-wire",
+ "harness-workspace",
+ "tokio",
+]
+
+[[package]]
 name = "harness-edit"
 version = "0.1.0"
 dependencies = [

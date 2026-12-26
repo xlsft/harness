@@ -1,0 +1,36 @@
+[package]
+name = "harness-desktop"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+default = ["bash", "read", "edit", "grep", "mcp"]
+grep = ["dep:harness-grep"]
+mcp = ["dep:harness-mcp"]
+bash = ["dep:harness-bash"]
+read = ["dep:harness-read"]
+edit = ["dep:harness-edit"]
+
+[dependencies]
+harness-links = { path = "../crates/links" }
+harness-grep = { path = "../features/grep", optional = true }
+harness-mcp = { path = "../features/mcp", optional = true }
+async-channel.workspace = true
+gpui.workspace = true
+harness-ui = { path = "../crates/ui" }
+harness-auth = { path = "../crates/auth" }
+harness-bash = { path = "../features/bash", optional = true }
+harness-edit = { path = "../features/edit", optional = true }
+harness-input = { path = "../crates/input" }
+harness-locales = { path = "../crates/locales" }
+harness-platform = { path = "../crates/platform" }
+harness-read = { path = "../features/read", optional = true }
+harness-runtime = { path = "../crates/runtime" }
+harness-shell = { path = "../crates/shell" }
+harness-workspace = { path = "../crates/workspace" }
+tokio = { workspace = true, features = ["rt"] }
+
+[dev-dependencies]
+harness-session = { path = "../crates/session" }
+harness-wire = { path = "../crates/wire" }
