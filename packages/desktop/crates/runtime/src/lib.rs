@@ -2,6 +2,7 @@
 
 mod connection;
 mod eligibility;
+mod host;
 mod login;
 mod reader;
 
@@ -38,60 +39,91 @@ impl Desktop {
     }
 
     async fn drive(&mut self, commands: &Receiver<Command>, updates: &Sender<Update>) {
+        let mut route = host::Route::default();
+        let mut failure = None;
         loop {
-            if updates.send(Update::Connecting).await.is_err() {
-                return;
-            }
-            let result = self.connect(commands, updates).await;
-            let message = match result {
+            let result = if let Some(message) = failure.take() {
+                if updates.send(Update::Offline(message)).await.is_err() {
+                    return;
+                }
+                Ok(offline(commands).await)
+            } else {
+                if updates.send(Update::Connecting).await.is_err() {
+                    return;
+                }
+                self.connect(commands, updates, &mut route).await
+            };
+            match result {
                 Ok(None) => return,
                 Ok(Some(Command::Retry)) => continue,
-                Ok(Some(Command::Logout)) => {
-                    if self.supervisor.stop().is_err() {
-                        tt("runtime.agent.stopError")
-                    } else if self.auth.logout().await.is_err() {
-                        tt("auth.error.signOut")
-                    } else {
-                        continue;
+                Ok(Some(Command::SwitchHost(next))) => {
+                    route.switch(next.clone());
+                    if updates.send(Update::Host(next)).await.is_err() {
+                        return;
                     }
                 }
+                Ok(Some(Command::Logout)) => match self.logout().await {
+                    Ok(()) => route = host::Route::default(),
+                    Err(error) => failure = Some(error.into()),
+                },
                 Ok(Some(_)) => unreachable!("only connection commands leave the session loop"),
-                Err(message) => message,
-            };
-            if updates.send(Update::Offline(message.into())).await.is_err() {
-                return;
-            }
-            while let Ok(command) = commands.recv().await {
-                if matches!(command, Command::Retry) {
-                    break;
-                }
-            }
-            if commands.is_closed() {
-                return;
+                Err(message) => failure = Some(message.into()),
             }
         }
+    }
+
+    async fn logout(&mut self) -> Result<(), &'static str> {
+        self.supervisor
+            .stop()
+            .map_err(|_| tt("runtime.agent.stopError"))?;
+        self.auth
+            .logout()
+            .await
+            .map_err(|_| tt("auth.error.signOut"))
     }
 
     async fn connect(
         &mut self,
         commands: &Receiver<Command>,
         updates: &Sender<Update>,
+        route: &mut host::Route,
     ) -> Result<Option<Command>, &'static str> {
         match login::authenticate(&self.auth, commands, updates).await? {
             login::Outcome::Ready => {}
-            login::Outcome::Recheck => return Ok(Some(Command::Retry)),
+            login::Outcome::Recheck => {
+                *route = host::Route::default();
+                return Ok(Some(Command::Retry));
+            }
             login::Outcome::Closed => return Ok(None),
         }
         let endpoint = self
             .supervisor
             .endpoint()
             .map_err(|_| tt("runtime.agent.startError"))?;
-        let client = Client::new(endpoint.url(), endpoint.token()).map_err(describe)?;
-        Connection::new(client, self.registry.clone())
-            .serve(commands, updates)
-            .await
-            .map_err(describe)
+        let local = Client::new(endpoint.url(), endpoint.token()).map_err(describe)?;
+        let connection = Connection::new(local, self.registry.clone());
+        let Some(active) = route.resolve(&connection.local).await? else {
+            return connection.serve(commands, updates).await.map_err(describe);
+        };
+        let local = connection.local.clone();
+        let remote = Client::new(&active.url, &active.token).map_err(describe)?;
+        tokio::select! {
+            message = host::monitor(&local, &active) => Err(message),
+            result = connection.with_host(remote).serve(commands, updates) => result.map_err(describe),
+        }
     }
+}
+
+async fn offline(commands: &Receiver<Command>) -> Option<Command> {
+    while let Ok(command) = commands.recv().await {
+        if matches!(
+            command,
+            Command::Retry | Command::SwitchHost(_) | Command::Logout
+        ) {
+            return Some(command);
+        }
+    }
+    None
 }
 
 fn describe(error: Error) -> &'static str {

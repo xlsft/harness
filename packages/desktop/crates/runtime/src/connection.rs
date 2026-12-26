@@ -18,6 +18,7 @@ use std::sync::{Arc, RwLock};
 use tokio::task::JoinSet;
 
 pub(super) struct Connection {
+    pub(super) local: Client,
     client: Client,
     registry: Arc<Registry>,
     catalog: Catalog,
@@ -28,6 +29,7 @@ pub(super) struct Connection {
 impl Connection {
     pub(super) fn new(client: Client, registry: Arc<Registry>) -> Self {
         Self {
+            local: client.clone(),
             client,
             registry,
             catalog: Catalog::default(),
@@ -36,12 +38,16 @@ impl Connection {
         }
     }
 
+    pub(super) fn with_host(mut self, remote: Client) -> Self {
+        self.client = remote;
+        self
+    }
+
     pub(super) async fn serve(
         mut self,
         commands: &Receiver<Command>,
         updates: &Sender<Update>,
     ) -> Result<Option<Command>, Error> {
-        let connected = std::time::Instant::now();
         let mut queries = JoinSet::<()>::new();
         let mut sockets = JoinSet::<()>::new();
         let profile = self
@@ -58,6 +64,12 @@ impl Connection {
         );
         self.catalog = Catalog::new(sessions?.sessions);
         let folders = folders?.folders;
+        // No interaction can target this connection until its profile is published.
+        // Never deliver queued mutations, even for a matching session ID, to a new host.
+        let connected = std::time::Instant::now();
+        if let Some(command) = pending_control(commands) {
+            return Ok(Some(command));
+        }
         if updates
             .send(Update::Profile(Box::new(profile)))
             .await
@@ -119,8 +131,10 @@ impl Connection {
                     self.active = None;
                     continue;
                 }
-                Command::Logout | Command::Retry => {
+                Command::Logout | Command::Retry | Command::SwitchHost(_) => {
                     self.readers.shutdown().await;
+                    queries.shutdown().await;
+                    sockets.shutdown().await;
                     return Ok(Some(command));
                 }
                 Command::Open(id) => {
@@ -286,9 +300,36 @@ impl Connection {
     }
 }
 
+fn pending_control(commands: &Receiver<Command>) -> Option<Command> {
+    for _ in 0..commands.len() {
+        let command = commands.try_recv().ok()?;
+        if matches!(
+            command,
+            Command::Logout | Command::Retry | Command::SwitchHost(_)
+        ) {
+            return Some(command);
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn startup_drops_queued_actions_but_keeps_host_selection() {
+        let (sender, commands) = async_channel::bounded(3);
+        sender.try_send(Command::Create(Box::default())).unwrap();
+        sender.try_send(Command::SwitchHost(None)).unwrap();
+        sender.try_send(Command::Open("same".into())).unwrap();
+        assert!(matches!(
+            pending_control(&commands),
+            Some(Command::SwitchHost(None))
+        ));
+        assert!(pending_control(&commands).is_none());
+        assert!(commands.is_empty());
+    }
 
     #[tokio::test]
     async fn redraw_ignores_retired_readers_and_only_publishes_new_metadata() {

@@ -58,6 +58,7 @@ pub struct Shell {
     screen: Screen,
     server: Entity<TextInput>,
     sessions: Catalog,
+    active_host: Option<String>,
     profile: Option<Arc<InitializeResponse>>,
     controls: controls::Models,
     preferences: Option<preferences::Preferences>,
@@ -175,6 +176,7 @@ impl Shell {
             screen: Screen::Connecting,
             server,
             sessions: Catalog::default(),
+            active_host: None,
             profile: None,
             controls: controls::Models::new(window, cx),
             preferences: None,
@@ -216,6 +218,16 @@ impl Shell {
 
     fn service(&self) -> harness_actions::Service {
         harness_actions::Service::new(self.commands.clone())
+    }
+
+    fn switch_host(&mut self, host: Option<String>, cx: &mut Context<Self>) -> bool {
+        if self.busy() || self.active_host == host || !self.dispatch(Command::SwitchHost(host), cx) {
+            return false;
+        }
+        self.navigating = true;
+        self.screen = Screen::Connecting;
+        cx.notify();
+        true
     }
 
     fn busy(&self) -> bool {
@@ -301,7 +313,7 @@ impl Shell {
     fn apply(&mut self, update: Update, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(
             update,
-            Update::Connecting | Update::Offline(_) | Update::SignedOut { .. }
+            Update::Host(_) | Update::Connecting | Update::Offline(_) | Update::SignedOut { .. }
         ) {
             self.select(None, window, cx);
             self.reset_preferences(cx);
@@ -319,16 +331,23 @@ impl Shell {
             self.error = None;
             self.drafts.failed();
         }
+        if matches!(update, Update::Host(_) | Update::SignedOut { .. }) {
+            self.sessions = Catalog::default();
+            self.sidebar = Default::default();
+            self.folder.reset();
+            self.editor
+                .update(cx, |input, cx| input.set_value("", window, cx));
+            self.linked.clear();
+            self.linked_draft = false;
+            self.drafts = Drafts::default();
+        }
         match update {
+            Update::Host(host) => {
+                self.active_host = host;
+                self.screen = Screen::Connecting;
+            }
             Update::SignedOut { server, managed } => {
-                self.sessions = Catalog::default();
-                self.sidebar = Default::default();
-                self.folder.reset();
-                self.editor
-                    .update(cx, |input, cx| input.set_value("", window, cx));
-                self.linked.clear();
-                self.linked_draft = false;
-                self.drafts = Drafts::default();
+                self.active_host = None;
                 self.server
                     .update(cx, |input, cx| input.set_value(server, window, cx));
                 self.screen = Screen::Login {

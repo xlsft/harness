@@ -25,6 +25,8 @@ pub enum Command {
     CancelLogin,
     Logout,
     Retry,
+    /// Select a tunnel owned by the local client. None returns to this computer.
+    SwitchHost(Option<String>),
     Open(String),
     /// Release the window reader without interrupting a running turn.
     Deselect,
@@ -59,6 +61,8 @@ pub enum Update {
         uri: String,
         code: String,
     },
+    /// The requested host identity. Only the worker receives tunnel credentials.
+    Host(Option<String>),
     Connecting,
     Profile(Box<InitializeResponse>),
     Folders(Vec<RecentFolder>),
