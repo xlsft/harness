@@ -2,20 +2,15 @@
 
 use std::{
     hash::{DefaultHasher, Hash, Hasher},
-    io::Cursor,
     sync::Arc,
 };
 
 use gpui::{AnyElement, App, Context, RenderImage, Task, Window, div, img, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{Theme, row, spinner};
+use harness_ui::{PREVIEW_BYTES, Theme, decode_preview, row, spinner};
 use harness_wire::harness::llm::v1::{ImageBlock, content_block::Block};
 use harness_workspace::ToolCall;
-use image::{Frame, ImageFormat, ImageReader, Limits};
 
-const PREVIEW_BYTES: usize = 8 * 1024 * 1024;
-const PREVIEW_EDGE: u32 = 8192;
-const PREVIEW_ALLOCATION: u64 = 64 * 1024 * 1024;
 const PREVIEW_HEIGHT: u32 = 420;
 const PREVIEW_WIDTH: u32 = 800;
 // Keep an entire DemoRecording response visible within one virtual row.
@@ -107,7 +102,14 @@ impl State {
             }
         })
         .detach();
-        let decode = cx.background_spawn(async move { decode(&source) });
+        let decode = cx.background_spawn(async move {
+            decode_preview(
+                &source.media_type,
+                &source.data,
+                2 * PREVIEW_WIDTH,
+                2 * PREVIEW_HEIGHT,
+            )
+        });
         Self::Loading {
             _task: cx.spawn(async move |state, cx| {
                 let image = decode.await;
@@ -120,37 +122,11 @@ impl State {
     }
 }
 
-fn decode(source: &ImageBlock) -> Option<Arc<RenderImage>> {
-    let format = match source.media_type.as_str() {
-        "image/png" => ImageFormat::Png,
-        "image/jpeg" => ImageFormat::Jpeg,
-        "image/gif" => ImageFormat::Gif,
-        "image/webp" => ImageFormat::WebP,
-        _ => return None,
-    };
-    let mut reader = ImageReader::with_format(Cursor::new(&source.data), format);
-    let mut limits = Limits::default();
-    limits.max_image_width = Some(PREVIEW_EDGE);
-    limits.max_image_height = Some(PREVIEW_EDGE);
-    limits.max_alloc = Some(PREVIEW_ALLOCATION);
-    reader.limits(limits);
-    let image = reader.decode().ok()?;
-    let image = if image.width() > 2 * PREVIEW_WIDTH || image.height() > 2 * PREVIEW_HEIGHT {
-        image.thumbnail(2 * PREVIEW_WIDTH, 2 * PREVIEW_HEIGHT)
-    } else {
-        image
-    };
-    let mut pixels = image.into_rgba8();
-    // GPUI uploads BGRA pixels to its atlas.
-    for pixel in pixels.pixels_mut() {
-        pixel.0.swap(0, 2);
-    }
-    Some(Arc::new(RenderImage::new([Frame::new(pixels)])))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use image::ImageFormat;
+    use std::io::Cursor;
 
     fn png(width: u32) -> ImageBlock {
         let mut data = Cursor::new(Vec::new());
@@ -207,14 +183,6 @@ mod tests {
     }
 
     #[test]
-    fn preview_uses_bgra_and_stays_within_the_display_budget() {
-        let image = decode(&png(1)).unwrap();
-        assert_eq!(image.as_bytes(0), Some([3, 2, 1, 255].as_slice()));
-        assert_eq!(image.frame_count(), 1);
-        assert_eq!(decode(&png(3200)).unwrap().size(0).width.0, 1600);
-    }
-
-    #[test]
     fn one_row_never_queues_more_than_its_budget() {
         let mut previews = Previews::default();
         let block = png(1);
@@ -231,18 +199,5 @@ mod tests {
         };
         assert!(!previews.reserve(block.data.len()));
         assert_eq!(previews.count, PREVIEW_BATCH);
-    }
-
-    #[test]
-    fn rejected_sources_never_fall_back_to_a_resource_or_another_decoder() {
-        assert!(decode(&png(PREVIEW_EDGE + 1)).is_none());
-        let mut image = png(1);
-        for invalid in ["image/svg+xml", "image/jpeg", "https://example.org/"] {
-            image.media_type = invalid.into();
-            assert!(decode(&image).is_none());
-        }
-        image.media_type = "image/png".into();
-        image.data = b"https://example.org/image.png".to_vec();
-        assert!(decode(&image).is_none());
     }
 }
