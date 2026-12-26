@@ -1,8 +1,8 @@
 use super::*;
 use harness_wire::harness::agent::v1::{
     AssistantDelta, PlanProposed, PlanResolved, Question, QuestionResolved, QueueChanged,
-    SubagentInfo, SubagentState, SubagentUpdated, TaskFinished, TaskStarted, ToolCallStarted,
-    ToolTitle,
+    SessionStatus, SubagentInfo, SubagentState, SubagentUpdated, TaskFinished, TaskStarted,
+    ToolCallStarted, ToolTitle,
 };
 
 fn frame(seq: i64, event: Event) -> SessionEvent {

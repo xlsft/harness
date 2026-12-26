@@ -2,14 +2,15 @@
 
 mod activity;
 mod catalog;
+mod metadata;
 mod tools;
 
 use activity::Activity;
 pub use catalog::Catalog;
 
 use harness_wire::harness::agent::v1::{
-    PermissionRequest, SessionEvent, SessionInfo, SessionStatus, SubscribeRequest,
-    SubscribeResponse, UserMessage, session_event::Event,
+    PermissionRequest, SessionEvent, SessionInfo, SubscribeRequest, SubscribeResponse, UserMessage,
+    session_event::Event,
 };
 pub use tools::ToolCall;
 use tools::Tools;
@@ -73,7 +74,7 @@ impl Session {
         &self.log_id
     }
 
-    /// Latest session update or authoritative post-replay snapshot.
+    /// Latest generated snapshot, including subsequent mode, usage and presence changes.
     pub fn info(&self) -> Option<&SessionInfo> {
         self.info.as_ref()
     }
@@ -175,14 +176,17 @@ impl Session {
         }
         self.log_id = frame.log_id;
         if let Some(info) = frame.session {
-            self.update(info);
+            self.replace_info(info);
             self.caught_up = true;
         }
         Apply::Control
     }
 
     fn record(&mut self, frame: SessionEvent) -> Apply {
-        if frame.session_id != self.id || self.ended {
+        if frame.session_id != self.id
+            || self.ended
+            || matches!(&frame.event, Some(Event::SessionUpdated(info)) if info.id != self.id)
+        {
             return Apply::Duplicate;
         }
         // Relay presence uses sequence zero. Live fragments share the previous durable seq.
@@ -211,15 +215,8 @@ impl Session {
         if let Some(event) = &frame.event {
             self.activity.record(event);
             self.tools.record(event, self.events.len());
+            self.record_metadata(event, frame.seq);
             match event {
-                Event::SessionUpdated(info) => {
-                    // The relay sends host presence (seq 0) after replay. Read-only snapshots
-                    // instead end with a durable SessionUpdated.
-                    if self.log_id.is_empty() && info.remote && (frame.seq == 0 || !info.remote_controllable) {
-                        self.caught_up = true;
-                    }
-                    self.update(info.as_ref().clone());
-                }
                 Event::QueueChanged(_) => self.queue = Some(self.events.len()),
                 Event::TurnStarted(_) => self.running = true,
                 Event::TurnFinished(_) => self.finish_turn(),
@@ -245,15 +242,6 @@ impl Session {
         }
         self.events.push(frame);
         Apply::Applied
-    }
-
-    fn update(&mut self, info: SessionInfo) {
-        match info.status() {
-            SessionStatus::Idle | SessionStatus::Error => self.finish_turn(),
-            SessionStatus::Working | SessionStatus::NeedsInput => self.running = !self.ended,
-            _ => {}
-        }
-        self.info = Some(info);
     }
 
     fn finish_turn(&mut self) {
