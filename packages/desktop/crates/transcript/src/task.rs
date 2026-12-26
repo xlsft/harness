@@ -97,24 +97,27 @@ mod tests {
 
     #[test]
     fn runner_output_highlights_preserve_utf8_ranges_and_skip_partial_words() {
-        let theme = Theme::current();
-
         let text = "  ✓ café\nTests 2 passed, 1 skipped, 2 failed\nFAIL [skipped] Errors";
-        Theme::set_mode("dark");
-        let spans = highlights(text)
-            .map(|(range, color)| (&text[range], color))
-            .collect::<Vec<_>>();
-        assert_eq!(
-            spans,
-            [
-                ("  ✓", theme.ok),
-                ("Tests", theme.muted),
-                ("2 passed", theme.ok),
-                ("1 skipped", theme.warn),
-                ("failed", theme.bad),
-                ("FAIL", theme.bad),
-                ("[skipped]", theme.muted)
-            ]
-        );
+        let original = Theme::mode();
+        for mode in ["dark", "light"] {
+            Theme::set_mode(mode);
+            let theme = Theme::current();
+            let spans = highlights(text)
+                .map(|(range, color)| (&text[range], color))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                spans,
+                [
+                    ("  ✓", theme.ok),
+                    ("Tests", theme.muted),
+                    ("2 passed", theme.ok),
+                    ("1 skipped", theme.warn),
+                    ("failed", theme.bad),
+                    ("FAIL", theme.bad),
+                    ("[skipped]", theme.muted)
+                ]
+            );
+        }
+        Theme::set_mode(original);
     }
 }
