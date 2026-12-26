@@ -1,9 +1,45 @@
-use gpui::{Rgba, WindowAppearance, rgb};
+use gpui::{App, Rgba, Subscription, Window, WindowAppearance, rgb};
 use std::cell::Cell;
 
+#[derive(Clone, Copy)]
+struct ThemeStore {
+    mode: &'static str,
+    system_dark: bool,
+    palette: Theme,
+}
+
 thread_local! {
-    // GPUI renders every window on the application thread.
-    static MODE: Cell<&'static str> = const { Cell::new("system") };
+    // The application owns one GPUI thread. Independent test apps run on separate threads.
+    static STORE: Cell<ThemeStore> = Cell::new(ThemeStore {
+        mode: "system",
+        system_dark: false,
+        palette: Theme::light(),
+    });
+}
+
+impl ThemeStore {
+    fn update(change: impl FnOnce(&mut Self)) -> bool {
+        let mut store = STORE.get();
+        let previous = store.palette;
+        change(&mut store);
+        store.palette = match store.mode {
+            "dark" => Theme::dark(),
+            "light" => Theme::light(),
+            _ if store.system_dark => Theme::dark(),
+            _ => Theme::light(),
+        };
+        STORE.set(store);
+        previous != store.palette
+    }
+
+    fn appearance(appearance: WindowAppearance) -> bool {
+        Self::update(|store| {
+            store.system_dark = matches!(
+                appearance,
+                WindowAppearance::Dark | WindowAppearance::VibrantDark
+            );
+        })
+    }
 }
 
 /// Surface, foreground and semantic tokens shared by native controls.
@@ -34,32 +70,50 @@ pub struct Theme {
 }
 
 impl Theme {
+    /// Resolve the current tokens at render time, including inside overlays and dialogs.
+    pub fn current() -> Self {
+        STORE.get().palette
+    }
+
+    /// Follow the system even while an explicit device preference masks its appearance.
+    pub fn observe(window: &Window) -> Subscription {
+        ThemeStore::appearance(window.appearance());
+        window.observe_window_appearance(|window, cx| {
+            if ThemeStore::appearance(window.appearance()) {
+                cx.refresh_windows();
+            }
+        })
+    }
+
     /// Return the device preference currently applied to native windows.
     pub fn mode() -> &'static str {
-        MODE.get()
+        STORE.get().mode
     }
 
-    /// Apply the acknowledged device setting and report whether windows need a refresh.
-    pub fn set_mode(value: &str) -> bool {
-        let mode = match value {
-            "dark" => "dark",
-            "light" => "light",
-            _ => "system",
-        };
-        MODE.replace(mode) != mode
+    /// Apply an acknowledged preference and invalidate all views when it changes.
+    pub fn apply(value: &str, cx: &mut App) {
+        let previous = Self::mode();
+        Self::set_mode(value);
+        if Self::mode() != previous {
+            cx.refresh_windows();
+        }
     }
 
-    /// Resolve a device override or follow live system appearance.
+    /// Set the initial preference before mounting a view.
+    pub fn set_mode(value: &str) {
+        ThemeStore::update(|store| {
+            store.mode = match value {
+                "dark" => "dark",
+                "light" => "light",
+                _ => "system",
+            };
+        });
+    }
+
+    /// Resolve an appearance for callers that have not mounted the root view yet.
     pub fn from_appearance(appearance: WindowAppearance) -> Self {
-        match Self::mode() {
-            "light" => return Self::light(),
-            "dark" => return Self::dark(),
-            _ => {}
-        }
-        match appearance {
-            WindowAppearance::Dark | WindowAppearance::VibrantDark => Self::dark(),
-            WindowAppearance::Light | WindowAppearance::VibrantLight => Self::light(),
-        }
+        ThemeStore::appearance(appearance);
+        Self::current()
     }
 
     /// Return the macOS dark palette with small-label contrast corrections.
@@ -168,34 +222,21 @@ mod tests {
 
     #[test]
     fn device_mode_can_override_and_release_the_system_appearance() {
-        assert!(Theme::set_mode("light"));
-        assert!(!Theme::set_mode("light"));
-        assert_eq!(
-            Theme::from_appearance(WindowAppearance::Dark),
-            Theme::light()
-        );
-        assert!(Theme::set_mode("dark"));
-        assert_eq!(
-            Theme::from_appearance(WindowAppearance::Light),
-            Theme::dark()
-        );
-        assert!(Theme::set_mode(""));
+        Theme::set_mode("system");
+        ThemeStore::appearance(WindowAppearance::Dark);
+        assert_eq!(Theme::current(), Theme::dark());
+        Theme::set_mode("light");
+        assert_eq!(Theme::current(), Theme::light());
+        assert!(!ThemeStore::appearance(WindowAppearance::VibrantDark));
+        Theme::set_mode("dark");
+        assert!(!ThemeStore::appearance(WindowAppearance::VibrantLight));
+        assert_eq!(Theme::current(), Theme::dark());
+        Theme::set_mode("");
         assert_eq!(Theme::mode(), "system");
-        assert_eq!(
-            Theme::from_appearance(WindowAppearance::Light),
-            Theme::light()
-        );
-    }
-
-    #[test]
-    fn vibrant_windows_keep_their_base_palette() {
-        assert_eq!(
-            Theme::from_appearance(WindowAppearance::VibrantDark),
-            Theme::dark()
-        );
-        assert_eq!(
-            Theme::from_appearance(WindowAppearance::VibrantLight),
-            Theme::light()
-        );
+        assert_eq!(Theme::current(), Theme::light());
+        assert!(ThemeStore::appearance(WindowAppearance::VibrantDark));
+        assert_eq!(Theme::current(), Theme::dark());
+        assert!(ThemeStore::appearance(WindowAppearance::VibrantLight));
+        assert_eq!(Theme::current(), Theme::light());
     }
 }

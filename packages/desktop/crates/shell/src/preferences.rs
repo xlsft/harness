@@ -23,9 +23,7 @@ impl Device {
     }
 
     pub(crate) fn apply(settings: DeviceSettings, cx: &mut App) {
-        if Theme::set_mode(&settings.theme) {
-            cx.refresh_windows();
-        }
+        Theme::apply(&settings.theme, cx);
         cx.set_global(Self(settings, Self::revision(cx) + 1));
     }
 }

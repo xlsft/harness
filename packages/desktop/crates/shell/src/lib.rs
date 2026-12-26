@@ -119,6 +119,7 @@ impl Shell {
             )
         });
         let subscriptions = vec![
+            harness_ui::Theme::observe(window),
             cx.on_release(|_, cx| playback::stop(cx)),
             cx.observe_global::<playback::Playback>(|this, cx| this.sync_speech(cx)),
             cx.subscribe(
