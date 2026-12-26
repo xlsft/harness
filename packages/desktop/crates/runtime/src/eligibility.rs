@@ -344,6 +344,7 @@ mod tests {
             icon: Icon::Tool,
             title: |_| None,
             warning: None,
+            patch: None,
             group: |_| None,
             body: |_| None,
             actions: &[Declaration::new(

@@ -13,6 +13,7 @@ const FAMILY: ToolPresentation = ToolPresentation {
     icon: Icon::Tool,
     title: |_| Some("Family".into()),
     warning: None,
+    patch: None,
     body: |_| None,
     group: |_| Some("mcp".into()),
     actions: &[],
@@ -318,4 +319,36 @@ fn summary_labels_do_not_leak_descriptions_or_repeat_tool_names() {
         tool_summary(list, &["folder", "path"]).as_deref(),
         Some("List docs · Updated")
     );
+}
+
+#[test]
+fn only_registered_successes_contribute_to_file_history() {
+    let tool = ToolPresentation {
+        patch: Some(|_| Some(Default::default())),
+        ..EXACT
+    };
+    let registry = Registry::new(&[&[tool]]).unwrap();
+    let started = ToolCallStarted {
+        name: "mcp__files__read".into(),
+        ..Default::default()
+    };
+    let mut finish = ToolCallFinished::default();
+    let call = ToolCall {
+        started: Some(&started),
+        ..Default::default()
+    };
+    assert!(registry.file_diff(call).is_none());
+    for (is_error, interrupted) in [(false, false), (true, false), (false, true)] {
+        finish.is_error = is_error;
+        finish.interrupted = interrupted;
+        let complete = ToolCall {
+            finished: Some(&finish),
+            ..call
+        };
+        assert_eq!(
+            registry.file_diff(complete).is_some(),
+            !is_error && !interrupted
+        );
+        assert!(Registry::default().file_diff(complete).is_none());
+    }
 }

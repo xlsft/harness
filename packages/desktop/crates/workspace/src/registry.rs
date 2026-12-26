@@ -1,3 +1,4 @@
+use harness_wire::harness::agent::v1::FileDiff;
 use std::{collections::HashSet, fmt};
 
 use crate::{
@@ -88,6 +89,15 @@ impl Registry {
     /// Look up a grouping key for adjacent rows without parsing their output.
     pub fn group(&self, call: ToolCall<'_>) -> Option<String> {
         (self.resolve(tool_name(call))?.group)(call)
+    }
+
+    /// Resolve a successful edit for a view that cannot read the session's disk.
+    pub fn file_diff(&self, call: ToolCall<'_>) -> Option<FileDiff> {
+        let result = call.finished?;
+        if result.is_error || result.interrupted {
+            return None;
+        }
+        (self.resolve(tool_name(call))?.patch?)(call)
     }
 
     /// Read a notice for a collapsed group without building output or resolving actions.

@@ -11,6 +11,7 @@ mod text;
 
 pub use action::{Action, Command, Context, FileTarget};
 pub use harness_session::ToolCall;
+use harness_wire::harness::agent::v1::FileDiff;
 pub use label::{
     input_first, input_text, named_target, permission_mode_label, row_only, search_group, summary,
     tokens, tool_input, tool_label, tool_label_with, tool_result, tool_summary, tool_summary_with,
@@ -82,6 +83,8 @@ pub struct ToolPresentation {
     pub warning: Option<fn(ToolCall<'_>) -> Option<String>>,
     pub group: fn(ToolCall<'_>) -> Option<String>,
     pub body: fn(ToolCall<'_>) -> Option<String>,
+    /// Contribute a structured change independently of the bounded transcript preview.
+    pub patch: Option<fn(ToolCall<'_>) -> Option<FileDiff>>,
     pub actions: &'static [Action],
 }
 
@@ -109,6 +112,7 @@ impl ToolPresentation {
             warning: None,
             group: |_| None,
             body: |_| None,
+            patch: None,
             actions: &[],
         }
     }

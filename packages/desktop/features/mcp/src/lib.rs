@@ -11,6 +11,7 @@ pub const TOOLS: &[ToolPresentation] = &[ToolPresentation {
     icon: Icon::Tool,
     title,
     warning: None,
+    patch: None,
     group: |_| None,
     body: |_| None,
     actions: &[],
