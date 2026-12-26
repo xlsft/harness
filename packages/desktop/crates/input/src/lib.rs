@@ -64,6 +64,7 @@ pub struct TextInput {
     placeholder: Placeholder,
     multiline: bool,
     menu_search: bool,
+    submit_on_modifier: bool,
     masked: bool,
     embedded: bool,
     layout: Option<TextLayout>,
@@ -96,6 +97,7 @@ impl TextInput {
             placeholder: placeholder.into(),
             multiline: true,
             menu_search: false,
+            submit_on_modifier: false,
             masked: false,
             embedded: false,
             layout: None,
@@ -133,6 +135,12 @@ impl TextInput {
             multiline: false,
             ..Self::new(placeholder, window, cx)
         }
+    }
+
+    /// In a multiline form, use Enter for a newline and Cmd/Ctrl-Enter for submission.
+    pub fn submit_on_modifier(mut self) -> Self {
+        self.submit_on_modifier = self.multiline;
+        self
     }
 
     /// Let an enclosing menu handle submission and vertical navigation while filtering.
@@ -320,7 +328,11 @@ impl Render for TextInput {
             .w_full()
             .min_w_0()
             .track_focus(&self.focus)
-            .key_context(keys::CONTEXT)
+            .key_context(if self.submit_on_modifier {
+                keys::MODIFIED_SUBMIT
+            } else {
+                keys::CONTEXT
+            })
             .cursor_text()
             .text_size(px(13.))
             .line_height(height)

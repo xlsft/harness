@@ -239,3 +239,30 @@ fn mac_text_shortcuts_move_extend_and_delete_in_the_focused_field(cx: &mut TestA
     cx.simulate_keystrokes("ctrl-d ctrl-e ctrl-h");
     assert_eq!(value(&input, cx), "a");
 }
+
+#[gpui::test]
+fn multiline_forms_require_modified_enter_to_submit(cx: &mut TestAppContext) {
+    cx.update(harness_input::init);
+    let (input, cx) =
+        cx.add_window_view(|window, cx| TextInput::new("", window, cx).submit_on_modifier());
+    let submits = std::rc::Rc::new(std::cell::Cell::new(0));
+    let sink = submits.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&input, move |_, _: &harness_input::Submit, _| {
+            sink.set(sink.get() + 1);
+        })
+        .detach();
+    });
+    cx.focus(&input);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("a enter b shift-enter c");
+    assert_eq!(submits.get(), 0);
+    assert_eq!(value(&input, cx), "a\nb\nc");
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-enter"
+    } else {
+        "ctrl-enter"
+    });
+    assert_eq!(submits.get(), 1);
+    assert_eq!(value(&input, cx), "a\nb\nc");
+}

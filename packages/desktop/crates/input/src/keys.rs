@@ -2,6 +2,7 @@ use crate::{Pasted, Submit, TextInput};
 use gpui::{Action, App, ClipboardEntry, ClipboardItem, Context, KeyBinding, Window, point};
 
 pub(super) const CONTEXT: &str = "HarnessInput";
+pub(super) const MODIFIED_SUBMIT: &str = "HarnessInput ModifierSubmit";
 
 /// Native menu and shortcut actions routed to the focused text field.
 #[derive(Clone, Copy, PartialEq, Action)]
@@ -58,7 +59,16 @@ pub fn init(cx: &mut App) {
         edit("c", Edit::Copy),
         edit("x", Edit::Cut),
         edit("v", Edit::Paste),
-        binding("enter", Key::Submit),
+        KeyBinding::new(
+            "enter",
+            Key::Submit,
+            Some("HarnessInput && !ModifierSubmit"),
+        ),
+        KeyBinding::new(
+            "enter",
+            Key::Newline,
+            Some("HarnessInput && ModifierSubmit"),
+        ),
         binding(&format!("{primary}-enter"), Key::Submit),
         binding("shift-enter", Key::Newline),
         binding("backspace", Key::Delete(Left)),
