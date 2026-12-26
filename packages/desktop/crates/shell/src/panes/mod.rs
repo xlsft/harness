@@ -6,6 +6,7 @@ mod checkpoints;
 mod context;
 mod diagnostics;
 mod extensions;
+mod file_actions;
 mod files;
 mod hooks;
 mod inbox;
@@ -87,6 +88,18 @@ impl PaneContext {
             .update(cx, |shell, cx| shell.open_pane(pane, window, cx));
     }
 
+    fn open_target(&self, pane: Pane, target: &str, window: &mut Window, cx: &mut App) {
+        let _ = self.shell.update(cx, |shell, cx| {
+            if shell.selected.as_deref().unwrap_or_default() == self.session_id {
+                shell.open_target(pane, target, window, cx);
+            }
+        });
+    }
+
+    fn registry(&self, cx: &App) -> Option<Arc<harness_workspace::Registry>> {
+        Some(self.shell.upgrade()?.read(cx).registry.clone())
+    }
+
     fn append_draft(&self, text: &str, window: &mut Window, cx: &mut App) {
         let _ = self.shell.update(cx, |shell, cx| {
             if shell.can_navigate() && shell.selected.as_deref() == Some(&self.session_id) {
@@ -98,8 +111,15 @@ impl PaneContext {
     }
 
     fn new_draft(&self, text: &str, window: &mut Window, cx: &mut App) {
+        self.new_folder_draft("", text, window, cx);
+    }
+
+    fn new_folder_draft(&self, folder: &str, text: &str, window: &mut Window, cx: &mut App) {
         let _ = self.shell.update(cx, |shell, cx| {
             if shell.new_session(window, cx) {
+                if !folder.is_empty() {
+                    shell.choose_folder(folder.to_owned(), cx);
+                }
                 shell.append_draft(text, window, cx);
             }
         });
@@ -148,7 +168,7 @@ panes! {
 
 impl Pane {
     pub(crate) fn uses_session(self) -> bool {
-        self.session() || matches!(self, Self::Extensions | Self::Hooks)
+        self.session() || matches!(self, Self::Extensions | Self::Hooks | Self::Settings)
     }
 
     pub(crate) fn settings(section: &str) -> Self {
