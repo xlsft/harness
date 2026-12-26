@@ -330,13 +330,7 @@ impl Providers {
             );
         }
         if let Plan::Other(provider) = plan {
-            if harness_links::browser_address(&provider.key_url) {
-                let url = provider.key_url.clone();
-                body = body.child(
-                    button("get-key", tt("providers.subscription.getKey"), theme)
-                        .on_click(move |_, _, cx| cx.open_url(&url)),
-                );
-            }
+            body = body.children(Self::get_key(&provider.key_url, theme));
             body =
                 body.child(
                     button(

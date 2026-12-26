@@ -47,6 +47,7 @@ impl Change {
 }
 
 pub(super) enum Form {
+    Preset(preset::PresetForm),
     Secret {
         target: Target,
         label: Option<Entity<TextInput>>,
@@ -250,6 +251,11 @@ impl Providers {
         }
         let service = self.ctx.service.clone();
         match &self.form {
+            Some(Form::Preset(draft)) => {
+                if let Some(request) = draft.request(self, cx) {
+                    self.mutate(async move { service.create_provider(request).await }, cx);
+                }
+            }
             Some(Form::Secret {
                 input,
                 target,
@@ -395,6 +401,7 @@ impl Providers {
             return body.child(pane::loading(theme));
         }
         let (body, label, enabled) = match form {
+            Form::Preset(draft) => self.preset_fields(body, draft, theme, cx),
             Form::Secret {
                 input,
                 target,

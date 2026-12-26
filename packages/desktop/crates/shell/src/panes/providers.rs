@@ -5,6 +5,7 @@ mod credentials;
 mod discovery;
 mod form;
 mod local;
+mod preset;
 mod pull;
 mod remote;
 mod subscriptions;
@@ -245,6 +246,17 @@ impl Providers {
         );
     }
 
+    fn get_key(url: &str, theme: Theme) -> Option<harness_ui::Button> {
+        if !harness_links::browser_address(url) {
+            return None;
+        }
+        let url = url.to_owned();
+        Some(
+            button("get-key", tt("providers.subscription.getKey"), theme)
+                .on_click(move |_, _, cx| cx.open_url(&url)),
+        )
+    }
+
     fn header(glyph: &'static str, name: &str, address: &str, theme: Theme) -> Div {
         row()
             .gap(px(8.))
@@ -395,6 +407,7 @@ impl Providers {
                         ));
                     }
                 }
+                return self.offers(body, data, &query, empty, theme, cx);
             }
             Catalog::Plans(data) => return self.subscriptions(body, data, &query, theme, cx),
             Catalog::Acp(data) => return self.acp(body, data, &query, theme, cx),
