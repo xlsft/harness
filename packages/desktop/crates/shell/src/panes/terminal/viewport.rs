@@ -102,6 +102,7 @@ impl Terminal {
             }))
             .child(
                 div()
+                    .relative()
                     .size_full()
                     .overflow_hidden()
                     .font_family(family)
@@ -112,11 +113,13 @@ impl Terminal {
                         div().h(px(LINE_HEIGHT)).child(screen::line(
                             screen,
                             r,
-                            cursor,
                             &tab.selection,
                             theme,
                         ))
-                    })),
+                    }))
+                    .when(cursor, |grid| {
+                        grid.children(self.cursor.overlay(screen, width, theme))
+                    }),
             )
     }
 }

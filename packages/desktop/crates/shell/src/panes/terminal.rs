@@ -1,4 +1,5 @@
 //! Interactive session terminals. Detaching the view leaves the sidecar process alive.
+mod cursor;
 mod input;
 mod screen;
 mod selection;
@@ -23,6 +24,7 @@ struct Terminal {
     remote: Option<String>,
     tabs: Vec<Tab>,
     selected: usize,
+    cursor: cursor::Cursor,
     focus: FocusHandle,
     listing: Resource<ListTerminalsResponse>,
     creating: Resource<CreateTerminalResponse>,
@@ -42,6 +44,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             remote,
             tabs: Vec::new(),
             selected: 0,
+            cursor: Default::default(),
             focus: cx.focus_handle(),
             listing: Resource::default(),
             creating: Resource::default(),
@@ -305,6 +308,7 @@ impl Terminal {
                         )
                     })),
             )
+            .child(self.cursor.menu(theme, cx))
             .child(
                 icon_button("terminal-new", "plus", tt("New terminal tab"), theme)
                     .disabled(self.busy())

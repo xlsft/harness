@@ -49,14 +49,11 @@ fn color(value: Color, fallback: Rgba, theme: Theme) -> Rgba {
 pub(super) fn line(
     screen: &Screen,
     row: u16,
-    cursor: bool,
     selection: &super::selection::Selection,
     theme: Theme,
 ) -> StyledText {
     let mut text = String::new();
     let mut spans: Vec<(Range<usize>, HighlightStyle)> = Vec::new();
-    let cursor = (cursor && !screen.hide_cursor() && screen.scrollback() == 0)
-        .then(|| screen.cursor_position());
     for col in 0..screen.size().1.get() {
         let Some(cell) = screen.cell(row, col) else {
             break;
@@ -74,10 +71,6 @@ pub(super) fn line(
         let mut bg = color(cell.bgcolor(), theme.surface, theme);
         if cell.inverse() {
             std::mem::swap(&mut fg, &mut bg);
-        }
-        if cursor == Some((row, col)) {
-            fg = theme.surface;
-            bg = theme.strong;
         }
         if selection.contains((row, col)) {
             bg = bg.blend(Rgba {
