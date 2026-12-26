@@ -7,7 +7,13 @@ use harness_auth::Auth;
 use harness_platform::Supervisor;
 use harness_runtime::Desktop;
 use harness_session::{Catalog, Session};
-use harness_wire::harness::agent::v1::{session_event::Event, turn_finished};
+use harness_wire::harness::{
+    agent::v1::{
+        PermissionMode, SessionInfo, SetEffortRequest, SetModelRequest, SetPermissionModeRequest,
+        UpdateSessionRequest, session_event::Event, turn_finished,
+    },
+    llm::v1::Effort,
+};
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -37,7 +43,9 @@ async fn sign_in_send_reconnect_and_sign_out() {
         let handle = tokio::spawn(worker.run(receiver, sender));
         window.sign_in(common::gateway()).await;
         let id = window.send_prompt(&project).await;
-        window.reconnect(id, &project).await;
+        window.reconnect(&id, &project).await;
+        window.configure(&id).await;
+        window.organize(&id).await;
         window.submit(Command::Logout).await;
         assert!(matches!(window.response().await, Update::Connecting));
         assert!(matches!(window.response().await, Update::SignedOut { .. }));
@@ -138,10 +146,10 @@ impl Window {
         id
     }
 
-    async fn reconnect(&self, id: String, project: &Path) {
+    async fn reconnect(&self, id: &str, project: &Path) {
         self.submit(Command::Deselect).await;
         self.submit(Command::Send {
-            session_id: id.clone(),
+            session_id: id.into(),
             uuid: "a9d93815-23c8-49de-9d55-0c8f51beaa3a".into(),
             text: "stale".into(),
         })
@@ -153,9 +161,9 @@ impl Window {
         assert_eq!(sessions[0].id, id);
         self.submit(Command::Open("missing".into())).await;
         assert!(matches!(self.response().await, Update::Error(_)));
-        self.submit(Command::Open(id.clone())).await;
+        self.submit(Command::Open(id.into())).await;
         assert!(matches!(self.response().await, Update::Opening(opened) if opened == id));
-        self.wait_for(&id, |session| session.caught_up() && completed(session))
+        self.wait_for(id, |session| session.caught_up() && completed(session))
             .await;
         self.submit(Command::Send {
             session_id: "stale".into(),
@@ -164,6 +172,95 @@ impl Window {
         })
         .await;
         assert!(matches!(self.response().await, Update::Error(_)));
+    }
+
+    async fn configure(&self, id: &str) {
+        for model in ["unavailable-model", "fake-model"] {
+            self.submit(Command::SetModel(SetModelRequest {
+                session_id: id.into(),
+                model: model.into(),
+                ..Default::default()
+            }))
+            .await;
+            let result = self.response().await;
+            if model == "fake-model" {
+                assert!(matches!(result, Update::Resolved));
+            } else {
+                assert!(matches!(result, Update::Error(_)));
+            }
+        }
+        self.submit(Command::SetEffort(SetEffortRequest {
+            session_id: id.into(),
+            effort: Effort::High.into(),
+            ..Default::default()
+        }))
+        .await;
+        self.expect_change(id, |info| {
+            info.effort == "high" && info.model == "fake-model"
+        })
+        .await;
+        self.submit(Command::SetPermissionMode(SetPermissionModeRequest {
+            session_id: id.into(),
+            mode: PermissionMode::Plan.into(),
+        }))
+        .await;
+        self.expect_change(id, |info| info.permission_mode() == PermissionMode::Plan)
+            .await;
+    }
+
+    async fn organize(&self, id: &str) {
+        const TITLE: &str = "Review the project";
+        self.submit(Command::UpdateSession(UpdateSessionRequest {
+            session_id: id.into(),
+            pinned: Some(true),
+            title: Some(TITLE.into()),
+            ..Default::default()
+        }))
+        .await;
+        self.expect_change(id, |info| info.pinned && info.title == TITLE)
+            .await;
+        self.submit(Command::UpdateSession(UpdateSessionRequest {
+            session_id: id.into(),
+            pinned: Some(false),
+            ..Default::default()
+        }))
+        .await;
+        self.expect_change(id, |info| !info.pinned && info.title == TITLE)
+            .await;
+        self.submit(Command::UpdateSession(UpdateSessionRequest {
+            session_id: id.into(),
+            archived: Some(true),
+            ..Default::default()
+        }))
+        .await;
+        self.expect_change(id, |info| info.archived && info.title == TITLE)
+            .await;
+        self.submit(Command::SetEffort(SetEffortRequest {
+            session_id: id.into(),
+            effort: Effort::Low.into(),
+            ..Default::default()
+        }))
+        .await;
+        assert!(matches!(self.response().await, Update::Error(_)));
+    }
+
+    // Catalog changes may come from either the command reply or a later stream redraw.
+    async fn expect_change(&self, id: &str, matches: impl Fn(&SessionInfo) -> bool) {
+        let mut changed = false;
+        let mut resolved = false;
+        while !changed || !resolved {
+            match self.updates.recv().await.expect("worker stopped") {
+                Update::Resolved => resolved = true,
+                Update::Catalog(catalog) => {
+                    changed = matches(catalog.get(id).expect("session missing from catalog"))
+                }
+                Update::Session(_) => continue,
+                Update::Error(message) | Update::Offline(message) => {
+                    panic!("mutation failed: {message}")
+                }
+                _ => panic!("unexpected response to session mutation"),
+            }
+        }
     }
 
     async fn wait_for(&self, id: &str, ready: impl Fn(&Session) -> bool) {
