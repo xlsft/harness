@@ -31,6 +31,8 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
                 window,
                 cx,
             )
+            .regular()
+            .leading_icon("globe")
         });
         cx.subscribe_in(&address, window, |pane, field, _: &Submit, window, cx| {
             let url = navigation::destination(field.read(cx).value());
