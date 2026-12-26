@@ -88,25 +88,30 @@ def owner(directory):
     return None
 
 
-def check(root):
-    """Return all invalid desktop dependency edges, including inactive Cargo features."""
+def workspace_packages(root):
+    """Index declared Cargo packages by directory, including inactive dependencies."""
     result = subprocess.run(
         ["cargo", "metadata", "--format-version", "1", "--no-deps", "--offline"],
         cwd=root, stdout=subprocess.PIPE, text=True, check=True,
     )
-    packages = {
-        Path(package["manifest_path"]).parent: package["dependencies"]
+    return {
+        Path(package["manifest_path"]).parent: package
         for package in json.loads(result.stdout)["packages"]
     }
+
+
+def check(root):
+    """Return all invalid desktop dependency edges, including inactive Cargo features."""
+    packages = workspace_packages(root)
     roles = {directory: owner(directory.relative_to(root)) for directory in packages}
     problems = list(check_controls(root, roles))
-    for directory, dependencies in packages.items():
+    for directory, package in packages.items():
         manifest = directory.relative_to(root) / "Cargo.toml"
         role = roles[directory]
         if role not in ALLOWED:
             problems.append(f"{manifest} has no dependency policy")
             continue
-        for dependency in dependencies:
+        for dependency in package["dependencies"]:
             if dependency["kind"] == "dev":
                 continue
             name = dependency["name"]

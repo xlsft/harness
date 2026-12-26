@@ -1,12 +1,46 @@
-"""Exercise the desktop boundary checker with real, offline Cargo workspaces."""
+"""Check desktop composition and exercise its boundaries with offline Cargo workspaces."""
 from graphlib import TopologicalSorter
 from pathlib import Path
+import re
 import runpy
 import tempfile
 import unittest
 
 
 checker = runpy.run_path(str(Path(__file__).with_name("check-architecture.py")))
+
+
+class CompositionTests(unittest.TestCase):
+    def test_every_feature_is_installed_by_default_and_independently_removable(self):
+        root = Path(__file__).resolve().parents[1]
+        packages = checker["workspace_packages"](root)
+        app = packages[root / "app"]
+        directories = {manifest.parent for manifest in root.glob("features/*/Cargo.toml")}
+        self.assertTrue(directories, "no feature crates found")
+        self.assertCountEqual(app["features"]["default"], [path.name for path in directories])
+        modules = []
+        for path in sorted(directories):
+            self.assertIn(path, packages)
+            deps = [
+                dep for dep in app["dependencies"]
+                if dep.get("path") == str(path) and dep["kind"] is None
+            ]
+            self.assertEqual(len(deps), 1, f"expected one app dependency on {path.name}")
+            self.assertTrue(deps[0]["optional"], path.name)
+            name = deps[0]["rename"] or deps[0]["name"]
+            self.assertEqual(app["features"][path.name], [f"dep:{name}"], path.name)
+            modules.append((path.name, name.replace("-", "_")))
+
+        source = (root / "app/src/lib.rs").read_text(encoding="utf-8")
+        # Keep cfg feature strings but ignore commented-out registrations.
+        source = checker["RUST_LITERAL"].sub(lambda m: " " if m[0].startswith("/") else m[0], source)
+        declaration = re.search(r"\bconst\s+MODULES\b[^=]*=\s*&\[(.*?)\]\s*;", source, re.S)
+        self.assertIsNotNone(declaration, "missing app MODULES declaration")
+        entry = re.compile(
+            r'#\s*\[\s*cfg\s*\(\s*feature\s*=\s*"([^"]+)"\s*\)\s*\]\s*(\w+)\s*::\s*TOOLS\b'
+        )
+        self.assertCountEqual(entry.findall(declaration[1]), modules)
+        self.assertFalse(entry.sub("", declaration[1]).replace(",", "").strip(), "ungated MODULES entry")
 
 
 class ArchitectureTests(unittest.TestCase):
