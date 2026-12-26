@@ -4,6 +4,7 @@ use harness_input::{Confirmation, Placeholder};
 #[derive(Clone)]
 pub(super) enum Change {
     Disconnect,
+    RemoteModel { model_id: String, global: bool },
     Credential { credential_id: String, global: bool },
     Uninstall,
     Endpoint,
@@ -21,6 +22,13 @@ impl Change {
                     tt("providers.keys.globalWarning")
                 } else {
                     tt("providers.keys.warning")
+                }
+            }
+            Self::RemoteModel { global, .. } => {
+                if *global {
+                    tt("providers.discovery.globalRemove")
+                } else {
+                    tt("providers.discovery.remove")
                 }
             }
             Self::Disconnect => tt("providers.subscription.disconnectNotice"),
@@ -306,6 +314,17 @@ impl Providers {
                             async move { service.delete_provider_credential(request).await },
                             cx,
                         );
+                    }
+                    Change::RemoteModel { model_id, .. } => {
+                        if !self.provider().is_some_and(|p| {
+                            p.editable && p.models.iter().any(|model| model.id == *model_id)
+                        }) {
+                            return;
+                        }
+                        let request = llm::RemoveModelRequest {
+                            model_id: model_id.clone(),
+                        };
+                        self.mutate(async move { service.remove_model(request).await }, cx);
                     }
                     Change::Disconnect => self.disconnect(cx),
                     Change::Endpoint => {

@@ -2,6 +2,7 @@
 
 mod acp;
 mod credentials;
+mod discovery;
 mod form;
 mod local;
 mod pull;
@@ -57,6 +58,7 @@ struct Providers {
     presets: Resource<llm::ListPresetsResponse>,
     form: Option<Form>,
     plans: subscriptions::Subscriptions,
+    discovery: discovery::Discovery,
     login: Resource<agent::AuthenticateAcpAgentResponse>,
     progress: Option<(String, u8)>,
 }
@@ -88,6 +90,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             selected: None,
             form: None,
             plans: Default::default(),
+            discovery: Default::default(),
             login: Default::default(),
             progress: None,
         };
@@ -183,6 +186,7 @@ impl Providers {
         self.plans.authorization = None;
         self.login.clear();
         self.progress = None;
+        self.discovery = Default::default();
         self.selected = id;
         self.form = None;
         self.save.clear();
@@ -226,6 +230,7 @@ impl Providers {
                 }
                 this.plans.authorization = None;
                 this.form = None;
+                this.discovery = Default::default();
                 this.catalog.clear();
                 this.load(true, cx);
             },

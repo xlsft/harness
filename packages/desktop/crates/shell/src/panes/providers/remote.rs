@@ -44,19 +44,40 @@ impl Providers {
             .child(provider.api_key_hint.clone()),
         );
         body = self.credentials(body, provider, theme, cx);
-        for model in &provider.models {
+        body = self.discovery(body, provider, theme, cx);
+        for (index, model) in provider.models.iter().enumerate() {
             let name = if model.display_name.is_empty() {
                 &model.id
             } else {
                 &model.display_name
             };
-            body = body.child(self.model(name, model.upstream_model.clone(), theme).child(
-                if model.enabled {
-                    tt("common.status.enabled")
-                } else {
-                    tt("common.status.disabled")
-                },
-            ));
+            let mut line =
+                self.model(name, model.upstream_model.clone(), theme)
+                    .child(if model.enabled {
+                        tt("common.status.enabled")
+                    } else {
+                        tt("common.status.disabled")
+                    });
+            if provider.editable {
+                let target = name.clone();
+                let change = Change::RemoteModel {
+                    model_id: model.id.clone(),
+                    global: provider.scope() == llm::ProviderScope::Global,
+                };
+                line = line.child(
+                    icon_button(
+                        ("remove-model", index),
+                        "trash",
+                        tt("common.action.remove"),
+                        theme,
+                    )
+                    .disabled(self.busy())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.confirm(target.clone(), change.clone(), window, cx)
+                    })),
+                );
+            }
+            body = body.child(line);
         }
         if can_remove(provider) {
             let target = provider.display_name.clone();
