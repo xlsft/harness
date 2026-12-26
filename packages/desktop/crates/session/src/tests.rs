@@ -272,3 +272,47 @@ fn revisions_track_only_accepted_invalidations_in_the_current_log() {
     assert_eq!(session.mcp_revision(), 0);
     assert_eq!(session.device_revision(), 0);
 }
+
+#[test]
+fn recent_tool_events_keep_their_own_timestamps_and_reset_with_the_log() {
+    let mut session = Session::new("s");
+    let mut device = frame(
+        1,
+        Event::SimulatorActivity(SimulatorActivity {
+            udid: "phone".into(),
+            action: "Tap".into(),
+        }),
+    );
+    device.timestamp = "2025-02-01T00:00:00Z".into();
+    session.record(device);
+    let mut command = frame(
+        2,
+        Event::SlashCommandResult(SlashCommandResult {
+            uuid: "one".into(),
+            ..Default::default()
+        }),
+    );
+    command.timestamp = "2025-02-01T00:00:01Z".into();
+    session.record(command);
+    let (activity, at) = session.simulator_activity().unwrap();
+    assert_eq!(
+        (activity.action.as_str(), at),
+        ("Tap", "2025-02-01T00:00:00Z")
+    );
+    session.record(frame(
+        3,
+        Event::SimulatorActivity(SimulatorActivity {
+            udid: "phone".into(),
+            action: String::new(),
+        }),
+    ));
+    assert!(session.simulator_activity().unwrap().0.action.is_empty());
+    let (result, at) = session.latest_slash().unwrap();
+    assert_eq!((result.uuid.as_str(), at), ("one", "2025-02-01T00:00:01Z"));
+    session.apply(SubscribeResponse {
+        log_id: "new".into(),
+        ..Default::default()
+    });
+    assert!(session.latest_slash().is_none());
+    assert!(session.simulator_activity().is_none());
+}

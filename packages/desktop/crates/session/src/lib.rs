@@ -10,8 +10,8 @@ pub use activity::subagent_running;
 pub use catalog::Catalog;
 
 use harness_wire::harness::agent::v1::{
-    PermissionRequest, SessionEvent, SessionInfo, SubscribeRequest, SubscribeResponse, UserMessage,
-    session_event::Event,
+    PermissionRequest, SessionEvent, SessionInfo, SimulatorActivity, SlashCommandResult,
+    SubscribeRequest, SubscribeResponse, UserMessage, session_event::Event,
 };
 pub use tools::ToolCall;
 use tools::Tools;
@@ -46,6 +46,8 @@ pub struct Session {
     activity: Activity,
     pending: Vec<usize>,
     queue: Option<usize>,
+    simulator: Option<usize>,
+    slash: Option<usize>,
 }
 
 impl Session {
@@ -66,6 +68,8 @@ impl Session {
             activity: Activity::default(),
             pending: Vec::new(),
             queue: None,
+            simulator: None,
+            slash: None,
         }
     }
 
@@ -139,6 +143,24 @@ impl Session {
     /// One entry per tool_use_id in order of first appearance.
     pub fn tools(&self) -> impl Iterator<Item = ToolCall<'_>> {
         self.tools.iter(&self.events)
+    }
+
+    /// Latest device activity and its original RFC 3339 event time, including an empty stop action.
+    pub fn simulator_activity(&self) -> Option<(&SimulatorActivity, &str)> {
+        let frame = &self.events[self.simulator?];
+        let Event::SimulatorActivity(activity) = frame.event.as_ref()? else {
+            return None;
+        };
+        Some((activity, &frame.timestamp))
+    }
+
+    /// Latest slash response and its original RFC 3339 event time.
+    pub fn latest_slash(&self) -> Option<(&SlashCommandResult, &str)> {
+        let frame = &self.events[self.slash?];
+        let Event::SlashCommandResult(result) = frame.event.as_ref()? else {
+            return None;
+        };
+        Some((result, &frame.timestamp))
     }
 
     /// Latest queue snapshot, including held messages that survive a turn ending.
@@ -234,6 +256,8 @@ impl Session {
             match event {
                 Event::McpListChanged(_) => self.mcp_revision += 1,
                 Event::DeviceSettingsChanged(_) => self.device_revision += 1,
+                Event::SimulatorActivity(_) => self.simulator = Some(self.events.len()),
+                Event::SlashCommandResult(_) => self.slash = Some(self.events.len()),
                 Event::QueueChanged(_) => self.queue = Some(self.events.len()),
                 Event::TurnStarted(_) => self.running = true,
                 Event::TurnFinished(_) => self.finish_turn(),
