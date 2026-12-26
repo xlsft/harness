@@ -7,10 +7,17 @@ if [[ "$(uname -s)" != Darwin ]]; then
 fi
 
 cd "$(dirname "$0")/.."
-cargo build --locked --target-dir target -p harness-desktop >&2
+profile=debug
+if [[ "${1:-}" == --release ]]; then
+  profile=release
+  shift
+  cargo build --locked --target-dir target -p harness-desktop --release >&2
+else
+  cargo build --locked --target-dir target -p harness-desktop >&2
+fi
 
 name="Harness Native"
-output="$PWD/target/debug"
+output="$PWD/target/$profile"
 case "${1:-}" in
   "") bash scripts/build-client.sh "$(rustc -vV | sed -n 's/^host: //p')" "$output" >&2 ;;
   --no-build-sidecar) ;;
@@ -21,7 +28,7 @@ bundle="$output/$name.app"
 contents="$bundle/Contents"
 binary="$contents/MacOS/$name"
 mkdir -p "$contents/MacOS" "$contents/Resources"
-install -m 755 target/debug/harness-desktop "$binary"
+install -m 755 "target/$profile/harness-desktop" "$binary"
 # The demo supplies a temporary client explicitly and never changes the standalone app.
 if [[ "${1:-}" != --demo ]]; then
   for helper in harness-client harness-computer-helper; do
