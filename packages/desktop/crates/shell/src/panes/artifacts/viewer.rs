@@ -23,7 +23,7 @@ impl Gallery {
     ) -> Div {
         let frame = pane::frame(theme);
         let header = pane::toolbar(theme).child(
-            icon_button("back", "arrow-left", tt("Back"), theme)
+            icon_button("back", "arrow-left", tt("common.action.back"), theme)
                 .disabled(self.save.loading() || self.download.loading())
                 .on_click(cx.listener(|this, _, _, cx| this.select(None, cx))),
         );
@@ -40,7 +40,7 @@ impl Gallery {
         let Some(item) = details.artifact.as_ref() else {
             return frame
                 .child(header)
-                .child(pane::error(tt("Could not open this artifact."), theme));
+                .child(pane::error(tt("artifacts.error.open"), theme));
         };
         let (_, glyph, color) = appearance(item.kind(), theme);
         let latest = request.version == 0;
@@ -62,7 +62,7 @@ impl Gallery {
                 header.child(copy_button(
                     "share",
                     "link",
-                    tt("Copy link"),
+                    tt("common.action.copyLink"),
                     theme,
                     move || link.clone(),
                 ))
@@ -74,7 +74,7 @@ impl Gallery {
             )
             .when(latest, |header| {
                 header.child(
-                    icon_button("open", "external", tt("Open in browser"), theme)
+                    icon_button("open", "external", tt("common.action.openInBrowser"), theme)
                         .disabled(busy)
                         .on_click(cx.listener(|this, _, _, cx| this.open_browser(cx))),
                 )
@@ -116,7 +116,7 @@ impl Gallery {
         }
         if !item.owner_name.is_empty() {
             body = body.child(pane::section(
-                format_tt("by {0}", &[&item.owner_name]),
+                format_tt("artifacts.author.byline", &[&item.owner_name]),
                 theme,
             ));
         }
@@ -165,9 +165,9 @@ impl Gallery {
             glyph,
             file_label(selected, true).unwrap_or_else(|| item.title.clone()),
             if latest {
-                tt("Open in browser")
+                tt("common.action.openInBrowser")
             } else {
-                tt("This version has no text preview.")
+                tt("artifacts.viewer.noTextPreview")
             },
             theme,
         )))
@@ -189,14 +189,14 @@ impl Gallery {
         };
         let trigger = row()
             .gap(px(6.))
-            .child(format_tt("Version {0}", &[&selected]))
+            .child(format_tt("artifacts.viewer.version", &[&selected]))
             .child(icon("down", 12., theme.muted));
         menu("versions", trigger, theme)
             .disabled(self.editor.is_some())
             .items(details.versions.iter().map(|version| {
                 let number = version.number;
                 let id = item.id.clone();
-                menu_item(format_tt("Version {0}", &[&number]))
+                menu_item(format_tt("artifacts.viewer.version", &[&number]))
                     .selected(number == selected)
                     .description(version.created_at.clone())
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -232,7 +232,7 @@ impl Gallery {
             async move {
                 let response = service.open_artifact(request).await?;
                 if !browser_address(&response.url) {
-                    return Err(tt("Could not open this artifact.").to_owned());
+                    return Err(tt("artifacts.error.open").to_owned());
                 }
                 Ok(response.url)
             },

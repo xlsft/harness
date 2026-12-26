@@ -44,20 +44,23 @@ impl Activity {
                 .into_any_element(),
             ),
             WorkflowState::Finished => (
-                tt("Finished"),
+                tt("common.status.finished"),
                 icon("check", 13., theme.ok).into_any_element(),
             ),
-            WorkflowState::Failed => (tt("Failed"), icon("x", 13., theme.bad).into_any_element()),
+            WorkflowState::Failed => (
+                tt("common.status.failed"),
+                icon("x", 13., theme.bad).into_any_element(),
+            ),
             WorkflowState::Interrupted => (
-                tt("Interrupted"),
+                tt("common.status.interrupted"),
                 icon("x", 13., theme.muted).into_any_element(),
             ),
             WorkflowState::Stopped => (
-                tt("Stopped"),
+                tt("common.status.stopped"),
                 icon("x", 13., theme.muted).into_any_element(),
             ),
         };
-        let count = format_tt("{0} agents", &[&run.agents.len()]);
+        let count = format_tt("session.workflows.agentCount", &[&run.agents.len()]);
         let line = if status.is_empty() {
             count
         } else {
@@ -110,7 +113,7 @@ impl Activity {
             }
             for agent in agents {
                 let status = if agent.cached {
-                    tt("Cached")
+                    tt("session.workflows.cached")
                 } else {
                     state(
                         self.index
@@ -157,23 +160,27 @@ pub(super) fn graph(tasks: &[TaskNode], theme: Theme) -> Div {
         .text_size(px(12.))
         .text_color(theme.muted)
         .child(format_tt(
-            "Task graph · {0} of {1} done",
+            "session.workflows.graphProgress",
             &[&done, &tasks.len()],
         ))
         .children(tasks.iter().enumerate().map(|(index, task)| {
             let (status, color) = match task.status() {
-                TaskNodeStatus::InProgress if !task.owner_name.is_empty() => {
-                    (format_tt("{0} is on it", &[&task.owner_name]), theme.accent)
-                }
-                TaskNodeStatus::InProgress => (tt("In progress").into(), theme.accent),
-                TaskNodeStatus::Done => (tt("Done").into(), theme.ok),
-                TaskNodeStatus::Failed => (tt("Failed").into(), theme.bad),
-                TaskNodeStatus::Cancelled => (tt("Cancelled").into(), theme.muted),
+                TaskNodeStatus::InProgress if !task.owner_name.is_empty() => (
+                    format_tt("session.workflows.assignee", &[&task.owner_name]),
+                    theme.accent,
+                ),
+                TaskNodeStatus::InProgress => (tt("common.status.inProgress").into(), theme.accent),
+                TaskNodeStatus::Done => (tt("common.status.done").into(), theme.ok),
+                TaskNodeStatus::Failed => (tt("common.status.failed").into(), theme.bad),
+                TaskNodeStatus::Cancelled => (tt("common.status.cancelled").into(), theme.muted),
                 _ if !task.waiting_for.is_empty() => (
-                    format_tt("Waits for {0}", &[&task.waiting_for.join(", ")]),
+                    format_tt(
+                        "session.workflows.dependencies",
+                        &[&task.waiting_for.join(", ")],
+                    ),
                     theme.muted,
                 ),
-                _ => (tt("Free").into(), theme.muted),
+                _ => (tt("session.workflows.unassigned").into(), theme.muted),
             };
             let note = if task.note.is_empty() {
                 &task.description

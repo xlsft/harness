@@ -17,9 +17,9 @@ pub(super) async fn authenticate(
     let status = auth
         .whoami()
         .await
-        .map_err(|_| tt("Could not check sign-in"))?;
+        .map_err(|_| tt("auth.error.checkSession"))?;
     if status.incompatible.is_some() {
-        return Err(tt("Update Harness to continue"));
+        return Err(tt("auth.version.updateRequired"));
     }
     if status.signed_in {
         return Ok(Outcome::Ready);
@@ -30,7 +30,7 @@ pub(super) async fn authenticate(
         let policy = auth
             .machine()
             .await
-            .map_err(|_| tt("Could not load server settings"))?;
+            .map_err(|_| tt("auth.error.serverSettings"))?;
         let managed = !policy.server_url.is_empty();
         if managed {
             server = policy.server_url;
@@ -76,8 +76,8 @@ pub(super) async fn authenticate(
                 result = &mut login => {
                     match result {
                         Ok(()) => return Ok(Outcome::Recheck),
-                        Err(Error::Incompatible(_)) => return Err(tt("Update Harness to continue")),
-                        Err(_) => error = Some(tt("Could not sign in").into()),
+                        Err(Error::Incompatible(_)) => return Err(tt("auth.version.updateRequired")),
+                        Err(_) => error = Some(tt("auth.error.signIn").into()),
                     }
                     break;
                 }
@@ -211,6 +211,6 @@ mod tests {
         )
         .await
         .unwrap();
-        assert!(matches!(result, Err(message) if message == tt("Update Harness to continue")));
+        assert!(matches!(result, Err(message) if message == tt("auth.version.updateRequired")));
     }
 }

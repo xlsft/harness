@@ -21,7 +21,7 @@ impl<T> Stream<T> {
         let result = receiver
             .recv()
             .await
-            .unwrap_or_else(|_| Err(tt("The connection closed").into()));
+            .unwrap_or_else(|_| Err(tt("connection.error.closed").into()));
         if !matches!(result, Ok(Some(_))) {
             self.receiver = None;
         }

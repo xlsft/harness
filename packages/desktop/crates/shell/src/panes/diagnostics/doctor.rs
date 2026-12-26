@@ -11,17 +11,17 @@ fn problem(check: &DoctorCheck) -> bool {
 
 fn title(id: &str) -> &'static str {
     match id {
-        "signin" => tt("Sign-in"),
-        "server" => tt("Server"),
-        "version" => tt("Version skew"),
-        "version_policy" => tt("Version policy"),
-        "keychain" => tt("Keychain"),
-        "sandbox" => tt("Sandbox"),
-        "mcp" => tt("MCP servers"),
-        "disk" => tt("Disk space"),
-        "git" => tt("git"),
-        "proxy" => tt("Proxy"),
-        _ => tt("Health check"),
+        "signin" => tt("diagnostics.check.signIn"),
+        "server" => tt("common.label.server"),
+        "version" => tt("diagnostics.check.versionSkew"),
+        "version_policy" => tt("diagnostics.check.versionPolicy"),
+        "keychain" => tt("diagnostics.check.keychain"),
+        "sandbox" => tt("diagnostics.check.sandbox"),
+        "mcp" => tt("diagnostics.check.mcpServers"),
+        "disk" => tt("diagnostics.check.diskSpace"),
+        "git" => tt("diagnostics.check.git"),
+        "proxy" => tt("diagnostics.check.proxy"),
+        _ => tt("diagnostics.health.title"),
     }
 }
 
@@ -37,10 +37,10 @@ fn detail(check: &DoctorCheck) -> &str {
 
 fn check_card(check: &DoctorCheck, theme: Theme) -> Div {
     let (label, color) = match check.status() {
-        DoctorStatus::Pass => (tt("Pass"), theme.ok),
-        DoctorStatus::Warn => (tt("Warn"), theme.warn),
-        DoctorStatus::Fail => (tt("Fail"), theme.bad),
-        DoctorStatus::Skip | DoctorStatus::Unspecified => (tt("Skip"), theme.muted),
+        DoctorStatus::Pass => (tt("diagnostics.health.pass"), theme.ok),
+        DoctorStatus::Warn => (tt("diagnostics.health.warn"), theme.warn),
+        DoctorStatus::Fail => (tt("diagnostics.health.fail"), theme.bad),
+        DoctorStatus::Skip | DoctorStatus::Unspecified => (tt("common.action.skip"), theme.muted),
     };
     let description = detail(check);
     let hint = problem(check)
@@ -93,24 +93,24 @@ impl Diagnostics {
         let heading = if let Some(result) = report.filter(|r| !r.checks.is_empty()) {
             let count = result.checks.iter().filter(|item| problem(item)).count();
             let state = if count == 0 {
-                tt("all good").to_owned()
+                tt("diagnostics.health.healthy").to_owned()
             } else {
-                format_tt("{0} to look at", &[&count])
+                format_tt("diagnostics.health.issueCount", &[&count])
             };
-            format!("{} · {state}", tt("Health check"))
+            format!("{} · {state}", tt("diagnostics.health.title"))
         } else {
-            tt("Health check").to_owned()
+            tt("diagnostics.health.title").to_owned()
         };
         let action = if self.with_mcp {
-            tt("Check again")
+            tt("diagnostics.health.retry")
         } else {
-            tt("Also start MCP servers")
+            tt("diagnostics.health.startMcpServers")
         };
         let view = column()
             .flex_none()
             .gap(px(8.))
             .child(pane::section(heading, theme))
-            .child(tt("Check this device for connection and setup issues."))
+            .child(tt("diagnostics.health.description"))
             .child(
                 row()
                     .gap(px(8.))
@@ -125,14 +125,14 @@ impl Diagnostics {
             );
         if self.doctor.error().is_some() {
             return view.child(pane::retry(
-                tt("Could not run health checks"),
+                tt("diagnostics.health.runFailed"),
                 theme,
                 cx.listener(|this, _, _, cx| this.run(this.with_mcp, cx)),
             ));
         }
         let Some(result) = report else { return view };
         if result.checks.is_empty() {
-            return view.child(tt("No checks available"));
+            return view.child(tt("diagnostics.health.empty"));
         }
         view.child(column().children(result.checks.iter().map(|check| check_card(check, theme))))
     }

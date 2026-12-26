@@ -51,7 +51,7 @@ impl RenderOnce for CopyButton {
         });
         let copied = !self.disabled && feedback.read(cx).is_some();
         let (glyph, label) = if copied {
-            ("check", tt("Copied"))
+            ("check", tt("common.status.copied"))
         } else {
             (self.glyph, self.label)
         };

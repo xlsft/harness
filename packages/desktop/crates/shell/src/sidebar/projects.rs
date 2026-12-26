@@ -55,17 +55,20 @@ impl Projects {
     fn choices(&self, path: &str, cx: &Context<Shell>) -> Vec<MenuItem> {
         let mut rows = Vec::new();
         if let Some(error) = self.binding.error() {
-            rows.push(menu_item(tt("Could not link the folder")).description(error.to_owned()));
+            rows.push(menu_item(tt("issues.folder.linkError")).description(error.to_owned()));
         }
         let Some(catalog) = self.catalog.data() else {
             rows.push(menu_item(
-                self.catalog.error().unwrap_or(tt("Loading")).to_owned(),
+                self.catalog
+                    .error()
+                    .unwrap_or(tt("common.status.loading"))
+                    .to_owned(),
             ));
             return rows;
         };
         let link = catalog.link(path);
         if catalog.projects.is_empty() {
-            rows.push(menu_item(tt("No issues projects yet.")));
+            rows.push(menu_item(tt("issues.project.empty")));
         }
         let choice = |label: String, project_id: String| {
             let folder = path.to_owned();
@@ -90,16 +93,15 @@ impl Projects {
             if let Some(link) = link.filter(|link| link.project_id == project.id) {
                 item = item.selected(true);
                 if link.folder != path {
-                    item = item.description(format_tt(
-                        "Linked to the parent folder {0}",
-                        &[&link.folder],
-                    ));
+                    item = item.description(format_tt("issues.folder.inherited", &[&link.folder]));
                 }
             }
             rows.push(item);
         }
         if link.is_some_and(|link| link.folder == path) {
-            rows.push(choice(tt("Unlink").into(), String::new()).debug_id("group-unlink"));
+            rows.push(
+                choice(tt("common.action.unlink").into(), String::new()).debug_id("group-unlink"),
+            );
         }
         rows
     }
@@ -123,7 +125,7 @@ impl Shell {
             return menu;
         };
         menu.separator()
-            .item(first.section(tt("Issues project")))
+            .item(first.section(tt("issues.folder.project")))
             .items(items)
     }
 

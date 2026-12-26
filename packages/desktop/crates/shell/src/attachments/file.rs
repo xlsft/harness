@@ -25,10 +25,10 @@ pub(super) enum Failure {
 impl Failure {
     pub(super) fn message(&self) -> &'static str {
         match self {
-            Self::Read => tt("Could not read attachment"),
-            Self::Unsupported => tt("Unsupported attachment"),
-            Self::Large => tt("Attachment exceeds 50 MiB"),
-            Self::LargeText => tt("Text attachment exceeds 1 MiB"),
+            Self::Read => tt("composer.attachments.readError"),
+            Self::Unsupported => tt("composer.attachments.unsupported"),
+            Self::Large => tt("composer.attachments.fileTooLarge"),
+            Self::LargeText => tt("composer.attachments.textTooLarge"),
         }
     }
 }

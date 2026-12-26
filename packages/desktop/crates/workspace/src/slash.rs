@@ -5,13 +5,13 @@ use harness_wire::harness::agent::v1::{SlashCommand, SlashCommandKind};
 /// Human-readable origin, preserving sources added by newer clients.
 pub fn source(value: &str) -> &str {
     match value {
-        "personal" => tt("Personal"),
-        "project" => tt("Project"),
-        "imported" => tt("Imported"),
-        "organization" => tt("Organization"),
-        "builtin" => tt("Built-in"),
-        "agent" => tt("Agent"),
-        "plugin" => tt("Plugin"),
+        "personal" => tt("slash.source.personal"),
+        "project" => tt("common.scope.project"),
+        "imported" => tt("slash.source.imported"),
+        "organization" => tt("slash.source.organization"),
+        "builtin" => tt("slash.source.builtin"),
+        "agent" => tt("common.label.agent"),
+        "plugin" => tt("slash.source.plugin"),
         _ => value,
     }
 }
@@ -19,10 +19,10 @@ pub fn source(value: &str) -> &str {
 /// Compact type tag used for command rows.
 pub fn kind(command: &SlashCommand) -> &'static str {
     match command.kind() {
-        SlashCommandKind::Builtin => tt("built-in"),
-        SlashCommandKind::Skill => tt("skill"),
-        SlashCommandKind::Command => tt("command"),
-        SlashCommandKind::Agent => tt("agent"),
+        SlashCommandKind::Builtin => tt("slash.kind.builtin"),
+        SlashCommandKind::Skill => tt("slash.kind.skill"),
+        SlashCommandKind::Command => tt("slash.kind.command"),
+        SlashCommandKind::Agent => tt("slash.kind.agent"),
         SlashCommandKind::Unspecified => "",
     }
 }
@@ -32,7 +32,7 @@ pub fn facts(command: &SlashCommand) -> Vec<String> {
     let mut labels = Vec::new();
     if !command.shadowed_by.is_empty() {
         labels.push(format_tt(
-            "replaced by {0}",
+            "slash.fact.shadowed",
             &[&source(&command.shadowed_by).to_lowercase()],
         ));
     }
@@ -41,29 +41,29 @@ pub fn facts(command: &SlashCommand) -> Vec<String> {
         SlashCommandKind::Builtin | SlashCommandKind::Agent
     ) {
         if !command.user_invocable && command.model_invocable {
-            labels.push(tt("model only").into());
+            labels.push(tt("slash.fact.modelOnly").into());
         }
         if command.user_invocable && !command.model_invocable {
-            labels.push(tt("you only").into());
+            labels.push(tt("slash.fact.userOnly").into());
         }
     }
     if command.fork {
-        labels.push(tt("runs in a subagent").into());
+        labels.push(tt("slash.fact.fork").into());
     }
     if !command.model.is_empty() {
-        labels.push(format_tt("model {0}", &[&command.model]));
+        labels.push(format_tt("slash.fact.model", &[&command.model]));
     }
     if !command.effort.is_empty() {
-        labels.push(format_tt("effort {0}", &[&command.effort]));
+        labels.push(format_tt("slash.fact.effort", &[&command.effort]));
     }
     if !command.allowed_tools.is_empty() {
         labels.push(format_tt(
-            "may use {0}",
+            "slash.fact.allowedTools",
             &[&command.allowed_tools.join(", ")],
         ));
     }
     if !command.paths.is_empty() {
-        labels.push(format_tt("for {0}", &[&command.paths.join(", ")]));
+        labels.push(format_tt("slash.fact.paths", &[&command.paths.join(", ")]));
     }
     labels
 }

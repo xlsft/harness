@@ -21,7 +21,7 @@ impl Providers {
             header = header.child(
                 pane::switch(
                     "enabled",
-                    format_tt("Use {0}", &[&target]),
+                    format_tt("providers.model.select", &[&target]),
                     provider.enabled,
                     theme,
                 )
@@ -34,9 +34,9 @@ impl Providers {
         body = body.child(header).child(
             pane::section(
                 if provider.scope() == llm::ProviderScope::Global {
-                    tt("Shared")
+                    tt("common.visibility.shared")
                 } else {
-                    tt("Only you")
+                    tt("common.visibility.private")
                 },
                 theme,
             )
@@ -51,9 +51,9 @@ impl Providers {
             };
             body = body.child(self.model(name, model.upstream_model.clone(), theme).child(
                 if model.enabled {
-                    tt("Enabled")
+                    tt("common.status.enabled")
                 } else {
-                    tt("Disabled")
+                    tt("common.status.disabled")
                 },
             ));
         }

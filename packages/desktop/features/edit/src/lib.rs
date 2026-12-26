@@ -10,7 +10,7 @@ use serde_json::Value;
 pub const TOOLS: &[ToolPresentation] = &[
     edit("files.edit", "Edit"),
     ToolPresentation {
-        title: |call| file_title(call, tt("Write")),
+        title: |call| file_title(call, tt("tools.edit.write")),
         ..edit("files.write", "Write")
     },
     edit("files.multi-edit", "MultiEdit"),
@@ -34,7 +34,7 @@ pub const TOOLS: &[ToolPresentation] = &[
 const fn edit(id: &'static str, name: &'static str) -> ToolPresentation {
     ToolPresentation {
         icon: Icon::Diff,
-        title: |call| file_title(call, tt("Edit")),
+        title: |call| file_title(call, tt("common.action.edit")),
         group: |_| Some("files.edit".into()),
         body: diff,
         ..ToolPresentation::exact(id, name)
@@ -51,15 +51,15 @@ fn notebook_path(input: &Value) -> Option<String> {
 
 fn notebook_edit(call: ToolCall<'_>) -> Option<String> {
     let input = tool_input(call)?;
-    let mut label = format!("{} {} · ", tt("Edit"), notebook_path(&input)?);
+    let mut label = format!("{} {} · ", tt("common.action.edit"), notebook_path(&input)?);
     let result = tool_result(call).unwrap_or_default();
     let mode = result["editMode"]
         .as_str()
         .or_else(|| input["edit_mode"].as_str());
     label.push_str(match mode {
-        Some("insert") => tt("insert cell"),
-        Some("delete") => tt("delete cell"),
-        _ => tt("replace cell"),
+        Some("insert") => tt("tools.notebook.insertCell"),
+        Some("delete") => tt("tools.notebook.deleteCell"),
+        _ => tt("tools.notebook.replaceCell"),
     });
     if let Some(cell) = [
         &result["cellId"],

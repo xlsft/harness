@@ -16,15 +16,15 @@ pub(super) fn matches(query: &str, fields: &[&str]) -> bool {
 
 pub(super) fn availability(tool: &SessionTool) -> &'static str {
     if tool.offered {
-        return tt("Offered");
+        return tt("tools.catalog.status.offered");
     }
     // The client also uses mcp_deferred when the server stopped offering a tool.
     if tool.reason == "deferred"
         || (tool.reason == "mcp_deferred" && tool.detail.starts_with("deferred"))
     {
-        return tt("Loaded on demand");
+        return tt("tools.catalog.status.deferred");
     }
-    tt("Not offered")
+    tt("tools.catalog.status.excluded")
 }
 
 pub(super) fn tool_row(
@@ -35,7 +35,7 @@ pub(super) fn tool_row(
 ) -> Option<AnyElement> {
     let source = match tool.source.as_str() {
         "mcp" => "MCP",
-        "browser" => tt("Browser"),
+        "browser" => tt("pane.browser.title"),
         source => slash::source(source),
     };
     let detail = [source, availability(tool), &tool.detail]
@@ -55,21 +55,21 @@ pub(super) fn command_details(command: &SlashCommand) -> String {
         details.push(kind.to_owned());
     }
     if !command.enabled {
-        details.push(tt("Disabled").into());
+        details.push(tt("common.status.disabled").into());
     } else if slash::eligible(command, true) {
-        details.push(tt("Available").into());
+        details.push(tt("tools.catalog.status.available").into());
     } else if command.shadowed_by.is_empty() && !command.model_invocable {
-        details.push(tt("Unavailable").into());
+        details.push(tt("common.status.unavailable").into());
     }
     if command.listed {
-        details.push(tt("Listed for the model").into());
+        details.push(tt("tools.catalog.status.listed").into());
     }
     details.extend([command.argument_hint.clone(), command.description.clone()]);
     details.extend(slash::facts(command));
     details.extend(command.problems.iter().cloned());
     if !command.skipped_fields.is_empty() {
         details.push(format_tt(
-            "Skipped fields · {0}",
+            "tools.catalog.skippedFields",
             &[&command.skipped_fields.join(", ")],
         ));
     }

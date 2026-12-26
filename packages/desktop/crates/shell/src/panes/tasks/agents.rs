@@ -11,12 +11,12 @@ use super::{Activity, Target, view::output};
 
 pub(super) fn state(state: SubagentState) -> &'static str {
     match state {
-        SubagentState::Unspecified | SubagentState::Queued => tt("Queued"),
-        SubagentState::Running => tt("Running"),
-        SubagentState::Finished => tt("Finished"),
-        SubagentState::Failed => tt("Failed"),
-        SubagentState::Stopped => tt("Stopped"),
-        SubagentState::Interrupted => tt("Interrupted"),
+        SubagentState::Unspecified | SubagentState::Queued => tt("common.status.queued"),
+        SubagentState::Running => tt("common.status.running"),
+        SubagentState::Finished => tt("common.status.finished"),
+        SubagentState::Failed => tt("common.status.failed"),
+        SubagentState::Stopped => tt("common.status.stopped"),
+        SubagentState::Interrupted => tt("common.status.interrupted"),
     }
 }
 
@@ -78,7 +78,7 @@ impl Activity {
                     .py(px(6.))
                     .pr(px(10.))
                     .pl(px(29.))
-                    .child(format_tt("{0} tool calls", &[&agent.tool_calls]))
+                    .child(format_tt("agents.usage.toolCalls", &[&agent.tool_calls]))
                     .children(agent.steps.iter().map(|step| {
                         let (glyph, color) = match step.status() {
                             SubagentStepStatus::Done => ("check", theme.ok),
@@ -123,7 +123,7 @@ impl Activity {
             ));
         } else if let Some(response) = self.history.data() {
             if response.items.is_empty() {
-                history = history.child(tt("Nothing yet"));
+                history = history.child(tt("session.agents.emptyOutput"));
             }
             for (i, item) in response.items.iter().enumerate() {
                 if item.kind() == Kind::Tool {

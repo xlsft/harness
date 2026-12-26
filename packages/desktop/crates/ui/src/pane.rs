@@ -221,7 +221,7 @@ fn status(theme: Theme) -> Div {
 pub fn loading(theme: Theme) -> Div {
     status(theme)
         .child(spinner("pane-loading", 14., theme.muted))
-        .child(tt("Loading"))
+        .child(tt("common.status.loading"))
 }
 
 /// Explain an empty pane. An empty glyph or description omits the corresponding slot.
@@ -260,7 +260,8 @@ pub fn retry(
     theme: Theme,
     handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Div {
-    error(message, theme).child(button("pane-retry", tt("Retry"), theme).on_click(handler))
+    error(message, theme)
+        .child(button("pane-retry", tt("common.action.retry"), theme).on_click(handler))
 }
 
 #[cfg(test)]

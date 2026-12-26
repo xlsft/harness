@@ -85,23 +85,23 @@ async fn choose(service: Service) -> Result<SttSettings, String> {
         .settings
         .and_then(|settings| settings.stt)
         .filter(|settings| !settings.provider_id.is_empty())
-        .ok_or_else(|| tt("Choose a dictation provider in Settings › Speech to text."))?;
+        .ok_or_else(|| tt("dictation.provider.select"))?;
     let list = service
         .list_speech_providers(ListSpeechProvidersRequest {
             kind: SpeechKind::Stt as i32,
         })
         .await?;
     if !supported(&settings, &list.providers) {
-        return Err(tt("The dictation provider of Settings › Speech is not available.").into());
+        return Err(tt("dictation.provider.unavailable").into());
     }
     Ok(settings)
 }
 
 fn failure(error: io::Error) -> String {
     match error.kind() {
-        io::ErrorKind::PermissionDenied => tt("Microphone access was denied."),
-        io::ErrorKind::Unsupported => tt("Open the macOS app bundle to use dictation."),
-        _ => tt("Could not record audio."),
+        io::ErrorKind::PermissionDenied => tt("dictation.microphone.denied"),
+        io::ErrorKind::Unsupported => tt("dictation.microphone.requiresBundle"),
+        _ => tt("dictation.record.failed"),
     }
     .into()
 }
@@ -226,7 +226,7 @@ impl Shell {
                     return;
                 };
                 if response.text.trim().is_empty() {
-                    this.error = Some(tt("Could not transcribe").into());
+                    this.error = Some(tt("dictation.transcription.failed").into());
                     return;
                 }
                 let unchanged = this.editor.read(cx).value() == draft
@@ -236,7 +236,7 @@ impl Shell {
                     input.replace(range, &text, cx)
                 });
                 if !inserted {
-                    this.error = Some(tt("Could not transcribe").into());
+                    this.error = Some(tt("dictation.transcription.failed").into());
                     return;
                 }
                 this.focus_composer = true;

@@ -13,7 +13,7 @@ pub const TOOLS: &[ToolPresentation] = &[
                 Some(
                     input["key"]
                         .as_str()
-                        .unwrap_or_else(|| tt("Settings"))
+                        .unwrap_or_else(|| tt("pane.settings.title"))
                         .into(),
                 )
             })
@@ -30,9 +30,9 @@ pub const TOOLS: &[ToolPresentation] = &[
         title: |call| {
             tool_label_with(call, |input| {
                 let label = if input["enabled"].as_bool()? {
-                    tt("Keep computer awake")
+                    tt("settings.power.preventSleep")
                 } else {
-                    tt("Allow sleep")
+                    tt("settings.power.restoreSleep")
                 };
                 Some(label.into())
             })

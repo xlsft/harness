@@ -23,7 +23,7 @@ impl Connection {
                 if $call.submitted < connected || !allowed {
                     let _ = $call
                         .reply
-                        .try_send(Err(tt("This action is no longer available").into()));
+                        .try_send(Err(tt("common.error.staleAction").into()));
                 } else {
                     queries.spawn(read(self.client.clone(), agent_service::$path, *$call));
                 }

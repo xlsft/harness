@@ -26,10 +26,10 @@ enum Tab {
 impl Tab {
     fn title(self) -> &'static str {
         match self {
-            Self::Api => tt("API providers"),
-            Self::Subscriptions => tt("Subscriptions"),
-            Self::Local => tt("Local providers"),
-            Self::Acp => tt("ACP providers"),
+            Self::Api => tt("providers.category.api"),
+            Self::Subscriptions => tt("providers.category.subscriptions"),
+            Self::Local => tt("providers.category.local"),
+            Self::Acp => tt("providers.category.acp"),
         }
     }
 }
@@ -62,7 +62,8 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             Some("acp") => Tab::Acp,
             _ => Tab::Api,
         };
-        let query = cx.new(|cx| TextInput::single_line(tt("Search providers"), window, cx));
+        let query =
+            cx.new(|cx| TextInput::single_line(tt("providers.search.placeholder"), window, cx));
         let mut this = Providers {
             ctx,
             tab,
@@ -215,7 +216,7 @@ impl Providers {
         theme: Theme,
         cx: &mut Context<Self>,
     ) -> harness_ui::Button {
-        button("remove-provider", tt("Remove"), theme)
+        button("remove-provider", tt("common.action.remove"), theme)
             .color(theme.bad)
             .disabled(self.busy())
             .on_click(cx.listener(move |this, _, window, cx| {
@@ -240,7 +241,7 @@ impl Providers {
         if detail {
             bar = bar
                 .child(
-                    icon_button("back", "arrow-left", tt("Back"), theme)
+                    icon_button("back", "arrow-left", tt("common.action.back"), theme)
                         .disabled(self.save.loading())
                         .on_click(cx.listener(|this, _, _, cx| {
                             if this.form.take().is_none() {
@@ -263,7 +264,7 @@ impl Providers {
         let disabled =
             matches!(self.catalog.data(), Some(Catalog::Local(data)) if data.disabled_by_policy);
         bar.child(
-            icon_button("refresh", "refresh", tt("Refresh"), theme)
+            icon_button("refresh", "refresh", tt("common.action.refresh"), theme)
                 .disabled(disabled)
                 .on_click(cx.listener(|this, _, _, cx| this.load(true, cx))),
         )
@@ -305,7 +306,7 @@ impl Providers {
                 if data.disabled_by_policy {
                     return body.child(pane::empty(
                         "server",
-                        tt("Your administrator turned off local models."),
+                        tt("providers.local.disabledByPolicy"),
                         "",
                         theme,
                     ));
@@ -353,24 +354,21 @@ impl Providers {
                     body = body.child(
                         pane::section(plan.name.clone(), theme)
                             .child(if plan.disabled {
-                                tt("Disabled")
+                                tt("common.status.disabled")
                             } else if plan.connected {
-                                tt("Connected")
+                                tt("common.status.connected")
                             } else {
-                                tt("Not connected")
+                                tt("common.status.disconnected")
                             })
                             .when(plan.connected, |row| {
-                                row.child(format_tt("{0} models", &[&plan.model_count]))
+                                row.child(format_tt("providers.models.count", &[&plan.model_count]))
                             }),
                     );
                 }
             }
             Catalog::Acp(data) => {
                 if !data.registry_error.is_empty() {
-                    body = body.child(pane::error(
-                        tt("Could not refresh the agent registry."),
-                        theme,
-                    ));
+                    body = body.child(pane::error(tt("providers.registry.refreshError"), theme));
                 }
                 for agent in data.agents.iter().filter(|a| matches(&a.name)) {
                     empty = false;
@@ -390,7 +388,7 @@ impl Providers {
         body.when(empty, |body| {
             body.child(pane::empty(
                 "search",
-                tt("No available providers match."),
+                tt("providers.search.noMatches"),
                 "",
                 theme,
             ))

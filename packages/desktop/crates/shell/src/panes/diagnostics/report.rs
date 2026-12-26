@@ -35,10 +35,10 @@ impl Diagnostics {
                 let report = service
                     .get_diagnostics(GetDiagnosticsRequest {})
                     .await
-                    .map_err(|_| tt("Could not load diagnostics").to_owned())?;
+                    .map_err(|_| tt("diagnostics.report.loadFailed").to_owned())?;
                 match action {
                     Export::Copy if report.text.trim().is_empty() => {
-                        Err(tt("Could not load diagnostics").to_owned())
+                        Err(tt("diagnostics.report.loadFailed").to_owned())
                     }
                     Export::Logs => {
                         executor
@@ -47,7 +47,7 @@ impl Diagnostics {
                                 if !valid_logs(path)
                                     || !path.symlink_metadata().is_ok_and(|info| info.is_dir())
                                 {
-                                    return Err(tt("Could not open the logs folder").to_owned());
+                                    return Err(tt("diagnostics.report.openLogsFailed").to_owned());
                                 }
                                 Ok(report)
                             })
@@ -73,17 +73,15 @@ impl Diagnostics {
 
     pub(super) fn troubleshooting(&self, theme: Theme, cx: &Context<Self>) -> Div {
         let copy = if self.copied {
-            tt("Copied")
+            tt("common.status.copied")
         } else {
-            tt("Copy diagnostics")
+            tt("diagnostics.report.copy")
         };
         let controls = [
             ("copy-report", copy, Export::Copy),
-            ("open-logs", tt("Open logs folder"), Export::Logs),
+            ("open-logs", tt("diagnostics.report.openLogs"), Export::Logs),
         ];
-        let description = tt(
-            "The client keeps a log on this machine. The diagnostics report has versions, sync and the tools each open session offers its model, without tokens or messages.",
-        );
+        let description = tt("diagnostics.report.description");
         let actions = row()
             .gap(px(8.))
             .flex_wrap()
@@ -98,7 +96,7 @@ impl Diagnostics {
         column()
             .flex_none()
             .gap(px(8.))
-            .child(pane::section(tt("Troubleshooting"), theme))
+            .child(pane::section(tt("diagnostics.report.title"), theme))
             .child(
                 panel(theme)
                     .p(px(16.))

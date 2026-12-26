@@ -10,18 +10,22 @@ pub(super) fn install(cx: &App) {
     cx.set_menus(vec![
         Menu {
             name: "Harness".into(),
-            items: vec![MenuItem::action(tt("Quit"), Quit)],
+            items: vec![MenuItem::action(tt("common.action.quit"), Quit)],
         },
         Menu {
-            name: tt("Edit").into(),
+            name: tt("common.action.edit").into(),
             items: vec![
-                MenuItem::os_action(tt("Undo"), Edit::Undo, OsAction::Undo),
-                MenuItem::os_action(tt("Redo"), Edit::Redo, OsAction::Redo),
+                MenuItem::os_action(tt("common.action.undo"), Edit::Undo, OsAction::Undo),
+                MenuItem::os_action(tt("common.action.redo"), Edit::Redo, OsAction::Redo),
                 MenuItem::separator(),
-                MenuItem::os_action(tt("Cut"), Edit::Cut, OsAction::Cut),
-                MenuItem::os_action(tt("Copy"), Edit::Copy, OsAction::Copy),
-                MenuItem::os_action(tt("Paste"), Edit::Paste, OsAction::Paste),
-                MenuItem::os_action(tt("Select All"), Edit::SelectAll, OsAction::SelectAll),
+                MenuItem::os_action(tt("common.action.cut"), Edit::Cut, OsAction::Cut),
+                MenuItem::os_action(tt("common.action.copy"), Edit::Copy, OsAction::Copy),
+                MenuItem::os_action(tt("common.action.paste"), Edit::Paste, OsAction::Paste),
+                MenuItem::os_action(
+                    tt("common.action.selectAll"),
+                    Edit::SelectAll,
+                    OsAction::SelectAll,
+                ),
             ],
         },
     ]);

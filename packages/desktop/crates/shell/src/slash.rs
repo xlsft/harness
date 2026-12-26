@@ -252,10 +252,10 @@ impl Shell {
                                 .gap(px(2.))
                                 .child(keycap("↑", theme))
                                 .child(keycap("↓", theme)),
-                            tt("navigate"),
+                            tt("common.shortcut.navigate"),
                         ))
-                        .child(key_hint(keycap("↵", theme), tt("select")))
-                        .child(key_hint(keycap("Esc", theme), tt("close"))),
+                        .child(key_hint(keycap("↵", theme), tt("common.shortcut.select")))
+                        .child(key_hint(keycap("Esc", theme), tt("common.shortcut.close"))),
                 )
                 .when(rows.is_empty(), |view| {
                     view.child(
@@ -264,7 +264,7 @@ impl Shell {
                             .py(px(6.))
                             .text_size(px(12.5))
                             .text_color(theme.muted)
-                            .child(tt("No matches")),
+                            .child(tt("common.search.noResults")),
                     )
                 }),
         )

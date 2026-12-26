@@ -19,9 +19,7 @@ impl Connection {
                 .as_ref()
                 .is_some_and(|title| title.trim().is_empty())
         {
-            return Ok(Update::Error(
-                tt("This action is no longer available").into(),
-            ));
+            return Ok(Update::Error(tt("common.error.staleAction").into()));
         }
         let mut changed = false;
         let mut result = Ok(Update::Resolved);

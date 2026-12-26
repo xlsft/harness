@@ -6,12 +6,12 @@ use serde_json::Value;
 /// Share permission names between the composer and tool cards.
 pub fn permission_mode_label(mode: PermissionMode) -> &'static str {
     match mode {
-        PermissionMode::Unspecified | PermissionMode::Default => tt("Ask"),
-        PermissionMode::AcceptEdits => tt("Accept edits"),
-        PermissionMode::Auto => tt("Auto"),
-        PermissionMode::Plan => tt("Plan"),
-        PermissionMode::DontAsk => tt("Don't ask"),
-        PermissionMode::BypassPermissions => tt("Bypass"),
+        PermissionMode::Unspecified | PermissionMode::Default => tt("permissions.action.ask"),
+        PermissionMode::AcceptEdits => tt("permissions.mode.acceptEdits"),
+        PermissionMode::Auto => tt("permissions.mode.auto"),
+        PermissionMode::Plan => tt("common.label.plan"),
+        PermissionMode::DontAsk => tt("permissions.mode.dontAsk"),
+        PermissionMode::BypassPermissions => tt("permissions.mode.bypass"),
     }
 }
 

@@ -59,7 +59,7 @@ fn desktop(call: ToolCall<'_>) -> Option<String> {
         let app = || input["app"].as_str();
         match tool_name(call) {
             "ComputerAccess" => joined(&input["apps"], ", "),
-            "ComputerApps" => Some(tt("apps on this machine").into()),
+            "ComputerApps" => Some(tt("tools.computer.localApps").into()),
             "ComputerType" => Some(format!("{}: {}", app()?, preview(input)?)),
             "ComputerKey" => Some(format!("{}: {}", app()?, input["keys"].as_str()?)),
             "ComputerMenu" => Some(format!("{}: {}", app()?, joined(&input["path"], " > ")?)),
@@ -76,9 +76,9 @@ fn simulator(call: ToolCall<'_>) -> Option<String> {
         match tool_name(call) {
             "SimulatorList" => Some(
                 if input["all"] == true {
-                    tt("all simulators")
+                    tt("tools.simulator.allDevices")
                 } else {
-                    tt("simulators")
+                    tt("tools.simulator.devices")
                 }
                 .into(),
             ),
@@ -88,7 +88,7 @@ fn simulator(call: ToolCall<'_>) -> Option<String> {
                     .filter(|device| !device.is_empty())
                     .map(str::to_owned)
                     .or_else(|| summary(call))
-                    .unwrap_or_else(|| tt("booted device").into()),
+                    .unwrap_or_else(|| tt("tools.simulator.bootedDevice").into()),
             ),
             "SimulatorInstall" => input["app_path"]
                 .as_str()?
@@ -115,12 +115,15 @@ fn recording(call: ToolCall<'_>) -> Option<String> {
             .as_array()
             .filter(|steps| !steps.is_empty())
         else {
-            return Some(tt("the recorded demo").into());
+            return Some(tt("tools.demo.recording").into());
         };
         let indices = steps
             .iter()
             .map(|step| step.as_u64().map(|index| index.to_string()))
             .collect::<Option<Vec<_>>>()?;
-        Some(format_tt("steps {0}", &[&indices.join(", ")]))
+        Some(format_tt(
+            "tools.demo.selectedSteps",
+            &[&indices.join(", ")],
+        ))
     })
 }

@@ -119,14 +119,11 @@ fn available_modes<'a>(
 ) -> impl Iterator<Item = (PermissionMode, &'static str)> + 'a {
     use PermissionMode::*;
     [
-        (Default, tt("Approve every edit and command")),
-        (AcceptEdits, tt("File edits auto, commands ask")),
-        (Auto, tt("Safe actions auto, risky ones ask")),
-        (Plan, tt("Read only, produce a plan")),
-        (
-            BypassPermissions,
-            tt("Permission prompts off. The OS sandbox stays as set"),
-        ),
+        (Default, tt("composer.permissions.askHint")),
+        (AcceptEdits, tt("composer.permissions.acceptEditsHint")),
+        (Auto, tt("composer.permissions.autoHint")),
+        (Plan, tt("composer.permissions.planHint")),
+        (BypassPermissions, tt("composer.permissions.bypassHint")),
     ]
     .into_iter()
     .filter(move |(mode, _)| {
@@ -186,7 +183,7 @@ fn effort_choices(
             .map(|level| {
                 let id = level.id.clone();
                 let detail = if id == default {
-                    tt("Recommended")
+                    tt("common.label.recommended")
                 } else {
                     &level.description
                 };
@@ -332,7 +329,7 @@ impl Shell {
                     row.child(picker(
                         "composer-effort",
                         effort,
-                        tt("Effort"),
+                        tt("composer.effort.label"),
                         efforts,
                         self.busy(),
                         theme,
@@ -343,9 +340,9 @@ impl Shell {
                         "composer-mode",
                         mode,
                         if acp {
-                            tt("Agent mode")
+                            tt("composer.mode.agent")
                         } else {
-                            tt("Permission mode")
+                            tt("composer.mode.permission")
                         },
                         modes,
                         self.busy() || acp && info.is_some_and(|info| info.remote),
@@ -396,7 +393,11 @@ mod tests {
                 Some(&profile),
                 Target::Draft(&CreateSessionRequest::default(), None)
             ),
-            ("Selected", tt("High"), tt("Ask"))
+            (
+                "Selected",
+                tt("models.effort.high"),
+                tt("permissions.action.ask")
+            )
         );
         let info = SessionInfo {
             model: "m".into(),
@@ -406,7 +407,7 @@ mod tests {
         };
         assert_eq!(
             labels(Some(&profile), Target::Active(&info)),
-            ("Selected", tt("Low"), tt("Plan"))
+            ("Selected", tt("models.effort.low"), tt("common.label.plan"))
         );
     }
 

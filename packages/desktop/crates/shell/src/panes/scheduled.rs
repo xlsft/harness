@@ -60,12 +60,12 @@ enum Action {
 impl Action {
     fn label(self) -> &'static str {
         match self {
-            Self::Run => tt("Run now"),
-            Self::Trust => tt("Allow on this machine"),
-            Self::Pause => tt("Pause"),
-            Self::Resume => tt("Resume"),
-            Self::Delete => tt("Delete"),
-            Self::Rotate => tt("New address"),
+            Self::Run => tt("scheduled.action.runNow"),
+            Self::Trust => tt("scheduled.action.trustDevice"),
+            Self::Pause => tt("common.action.pause"),
+            Self::Resume => tt("common.action.resume"),
+            Self::Delete => tt("common.action.delete"),
+            Self::Rotate => tt("scheduled.action.rotateWebhook"),
         }
     }
 
@@ -84,12 +84,10 @@ impl Action {
 
     fn warning(self) -> Option<&'static str> {
         match self {
-            Self::Run => Some(tt("Run this scheduled task now?")),
-            Self::Trust => Some(tt("Allow this task to run automatically on this machine?")),
-            Self::Delete => Some(tt("This deletes the schedule and stops future runs.")),
-            Self::Rotate => Some(tt(
-                "The old webhook address will stop working immediately. Update every caller to use the new address.",
-            )),
+            Self::Run => Some(tt("scheduled.confirm.runNow")),
+            Self::Trust => Some(tt("scheduled.confirm.trustDevice")),
+            Self::Delete => Some(tt("scheduled.confirm.delete")),
+            Self::Rotate => Some(tt("scheduled.confirm.rotateWebhook")),
             Self::Pause | Self::Resume => None,
         }
     }
@@ -260,7 +258,7 @@ impl Scheduled {
                         .run_schedule_now(RunScheduleNowRequest { id })
                         .await?;
                     if result.queued_on_other_device {
-                        return Ok(Some(tt("Queued on the server.")));
+                        return Ok(Some(tt("scheduled.status.queued")));
                     }
                 }
                 Action::Pause | Action::Resume => {
@@ -290,7 +288,7 @@ impl Scheduled {
     }
 
     fn cancel(&self, theme: Theme, cx: &Context<Self>) -> impl IntoElement {
-        button("cancel-schedule", tt("Cancel"), theme)
+        button("cancel-schedule", tt("common.action.cancel"), theme)
             .disabled(self.busy())
             .on_click(cx.listener(|this, _, _, cx| {
                 if this.busy() {

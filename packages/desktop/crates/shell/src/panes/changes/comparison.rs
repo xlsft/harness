@@ -15,7 +15,8 @@ pub(super) struct Filter {
 
 impl Filter {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Changes>) -> Self {
-        let input = cx.new(|cx| TextInput::single_line(tt("Filter branches"), window, cx));
+        let input =
+            cx.new(|cx| TextInput::single_line(tt("session.changes.branches.filter"), window, cx));
         let changed = cx.subscribe(&input, |_, _, _: &Changed, cx| cx.notify());
         Self {
             input,
@@ -44,7 +45,7 @@ impl Changes {
     fn comparison(&self) -> String {
         if let Some(data) = self.diff.data().filter(|data| !data.base_label.is_empty()) {
             let head = if data.head_label.is_empty() {
-                tt("working tree")
+                tt("session.changes.comparison.workingTree")
             } else {
                 &data.head_label
             };
@@ -53,8 +54,8 @@ impl Changes {
         match self.base.kind() {
             DiffBaseKind::Ref => self.base.r#ref.clone(),
             DiffBaseKind::Commit => self.base.sha.chars().take(7).collect(),
-            DiffBaseKind::Uncommitted => tt("Uncommitted changes").into(),
-            _ => tt("All changes").into(),
+            DiffBaseKind::Uncommitted => tt("session.changes.comparison.uncommitted").into(),
+            _ => tt("session.changes.comparison.all").into(),
         }
     }
 
@@ -76,7 +77,7 @@ impl Changes {
                     .child(self.comparison()),
             )
             .child(icon("down", 12., theme.muted));
-        let mut all = menu_item(tt("All changes"));
+        let mut all = menu_item(tt("session.changes.comparison.all"));
         if let Some(data) = bases.filter(|data| !data.default_base_label.is_empty()) {
             all = all.description(data.default_base_label.clone());
         }
@@ -102,7 +103,7 @@ impl Changes {
             compare = compare
                 .search(self.filter.input.clone())
                 .item(self.option(
-                    menu_item(tt("Uncommitted changes")),
+                    menu_item(tt("session.changes.comparison.uncommitted")),
                     DiffBase {
                         kind: DiffBaseKind::Uncommitted.into(),
                         ..Default::default()
@@ -110,14 +111,14 @@ impl Changes {
                     cx,
                 ))
                 .separator()
-                .item(menu_item(tt("Compare against")));
+                .item(menu_item(tt("session.changes.comparison.base")));
             let mut branches = data
                 .branches
                 .iter()
                 .filter(|item| query.is_empty() || item.name.to_lowercase().contains(&query))
                 .peekable();
             if branches.peek().is_none() {
-                compare = compare.item(menu_item(tt("No matching branches")));
+                compare = compare.item(menu_item(tt("session.changes.branches.noMatches")));
             }
             compare = compare.items(branches.map(|item| {
                 self.option(
@@ -128,24 +129,25 @@ impl Changes {
             }));
             if data.branches_truncated {
                 compare = compare.item(menu_item(format_tt(
-                    "Showing the first {0} branches",
+                    "session.changes.branches.limit",
                     &[&data.branches.len()],
                 )));
             }
             if query.is_empty() && !data.commits.is_empty() {
-                compare = compare.separator().item(menu_item(tt("Commits"))).items(
-                    data.commits.iter().map(|item| {
+                compare = compare
+                    .separator()
+                    .item(menu_item(tt("session.changes.commits.title")))
+                    .items(data.commits.iter().map(|item| {
                         self.option(
                             menu_item(item.subject.clone())
                                 .description(item.sha.chars().take(7).collect::<String>()),
                             commit(&item.sha),
                             cx,
                         )
-                    }),
-                );
+                    }));
                 if data.commits_truncated {
                     compare = compare.item(menu_item(format_tt(
-                        "Showing the first {0} commits",
+                        "session.changes.commits.limit",
                         &[&data.commits.len()],
                     )));
                 }
@@ -159,7 +161,7 @@ impl Changes {
                     .id("compare-hint")
                     .min_w_0()
                     .flex_1()
-                    .tooltip(tooltip(tt("Compare with")))
+                    .tooltip(tooltip(tt("session.changes.comparison.select")))
                     .child(compare),
             )
             .child(
@@ -178,7 +180,7 @@ impl Changes {
                 icon_button(
                     "refresh-changes",
                     if busy { "loading" } else { "refresh" },
-                    tt("Refresh"),
+                    tt("common.action.refresh"),
                     theme,
                 )
                 .disabled(busy)

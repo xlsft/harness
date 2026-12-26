@@ -13,7 +13,10 @@ pub const TOOLS: &[ToolPresentation] = &[
         icon: FOLDER,
         title: |call| {
             tool_summary_with(call, |input| {
-                Some(format_tt("Move to {0}", &[&input["path"].as_str()?]))
+                Some(format_tt(
+                    "tools.directory.change",
+                    &[&input["path"].as_str()?],
+                ))
             })
         },
         body: row_only,
@@ -23,7 +26,10 @@ pub const TOOLS: &[ToolPresentation] = &[
         icon: FOLDER,
         title: |call| {
             tool_summary_with(call, |input| {
-                Some(format_tt("Ask for {0}", &[&input["path"].as_str()?]))
+                Some(format_tt(
+                    "tools.directory.requestAccess",
+                    &[&input["path"].as_str()?],
+                ))
             })
         },
         body: row_only,

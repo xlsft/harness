@@ -20,7 +20,7 @@ use catalog::{command_row, tool_row};
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx: &mut Context<Tools>| {
-        let search = cx.new(|cx| TextInput::single_line(tt("Search"), window, cx));
+        let search = cx.new(|cx| TextInput::single_line(tt("common.action.search"), window, cx));
         let changed = cx.subscribe(&search, |_, _, _: &Changed, cx| cx.notify());
         let session = cx.observe_self(|this, cx| {
             if this.tab == Tab::Tools && this.revision != this.ctx.mcp_revision() {
@@ -64,7 +64,7 @@ struct Tools {
 impl Tools {
     fn unavailable(&self) -> Option<&'static str> {
         if self.ctx.session_id.is_empty() {
-            return Some(tt("Open a session to see its tools."));
+            return Some(tt("tools.catalog.availability.noSession"));
         }
         // Only the slash catalog is relayed to remote sessions.
         if self.tab == Tab::Tools
@@ -74,7 +74,7 @@ impl Tools {
                     .is_ok_and(|session| session.info().is_some_and(|info| info.remote))
             })
         {
-            return Some(tt("Tools are available on the session’s machine."));
+            return Some(tt("tools.catalog.availability.remote"));
         }
         None
     }
@@ -124,7 +124,10 @@ impl Tools {
             Catalog::Tools(report) => {
                 if !report.prompt_bundle_version.is_empty() {
                     body = body.child(pane::section(
-                        format_tt("Prompt bundle {0}", &[&report.prompt_bundle_version]),
+                        format_tt(
+                            "tools.catalog.promptBundle",
+                            &[&report.prompt_bundle_version],
+                        ),
                         theme,
                     ));
                 }
@@ -132,11 +135,11 @@ impl Tools {
                     body = body.child(
                         div()
                             .text_color(theme.warn)
-                            .child(format_tt("Sync off · {0}", &[&report.sync_off])),
+                            .child(format_tt("tools.catalog.syncDisabled", &[&report.sync_off])),
                     );
                 }
                 (
-                    tt("No tools"),
+                    tt("tools.catalog.empty"),
                     report
                         .tools
                         .iter()
@@ -147,21 +150,23 @@ impl Tools {
             }
             Catalog::Commands(report) => {
                 if report.project_skipped_untrusted {
-                    body = body.child(div().text_color(theme.warn).child(tt(
-                        "Project commands are hidden until you trust this folder.",
-                    )));
+                    body = body.child(
+                        div()
+                            .text_color(theme.warn)
+                            .child(tt("tools.catalog.projectTrustRequired")),
+                    );
                 }
                 if report.listing_budget_chars > 0 {
                     body = body.child(pane::section(
                         format_tt(
-                            "Model listing · {0} of {1} characters",
+                            "tools.catalog.modelListingSize",
                             &[&report.listing_used_chars, &report.listing_budget_chars],
                         ),
                         theme,
                     ));
                 }
                 (
-                    tt("No commands"),
+                    tt("commands.catalog.empty"),
                     report
                         .commands
                         .iter()
@@ -177,7 +182,10 @@ impl Tools {
             let (title, details) = if query.is_empty() {
                 (empty, "")
             } else {
-                (tt("No matches"), tt("Try a different search."))
+                (
+                    tt("common.search.noResults"),
+                    tt("common.search.refineHint"),
+                )
             };
             return body
                 .child(pane::empty("search", title, details, theme))
@@ -194,8 +202,8 @@ impl Render for Tools {
         let toolbar = pane::toolbar(theme)
             .children(
                 [
-                    (Tab::Tools, tt("Tools")),
-                    (Tab::Commands, tt("Slash commands")),
+                    (Tab::Tools, tt("tools.catalog.title")),
+                    (Tab::Commands, tt("tools.catalog.slashCommands")),
                 ]
                 .map(|(tab, label)| {
                     pane::tab(("tool-tab", tab as usize), label, tab == self.tab, theme).on_click(
@@ -213,7 +221,7 @@ impl Render for Tools {
                 icon_button(
                     "refresh-tools",
                     "refresh",
-                    unavailable.unwrap_or(tt("Refresh")),
+                    unavailable.unwrap_or(tt("common.action.refresh")),
                     theme,
                 )
                 .disabled(self.catalog.loading() || unavailable.is_some())
@@ -221,11 +229,16 @@ impl Render for Tools {
             );
         let frame = pane::frame(theme).child(toolbar);
         if let Some(reason) = unavailable {
-            return frame.child(pane::empty("box", tt("Unavailable"), reason, theme));
+            return frame.child(pane::empty(
+                "box",
+                tt("common.status.unavailable"),
+                reason,
+                theme,
+            ));
         }
         frame
             .child(
-                pane::field(tt("Search"), self.search.clone(), theme)
+                pane::field(tt("common.action.search"), self.search.clone(), theme)
                     .px(px(12.))
                     .pt(px(8.)),
             )

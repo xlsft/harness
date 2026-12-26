@@ -49,8 +49,8 @@ pub fn placement(event: &Event) -> Option<Placement> {
 fn running_label(count: usize) -> Option<String> {
     match count {
         0 => None,
-        1 => Some(tt("1 running task").into()),
-        _ => Some(format_tt("{0} running tasks", &[&count])),
+        1 => Some(tt("tools.todo.runningCountOne").into()),
+        _ => Some(format_tt("tools.todo.runningCountMany", &[&count])),
     }
 }
 
@@ -79,7 +79,7 @@ pub fn render(event: &Event, session: &Session, theme: Theme) -> Div {
             div()
                 .text_size(px(12.))
                 .text_color(theme.muted)
-                .child(tt("Plan")),
+                .child(tt("common.label.plan")),
         )
         .children(update.todos.iter().enumerate().map(|(index, todo)| {
             let status = todo.status();

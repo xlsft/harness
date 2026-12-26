@@ -34,7 +34,7 @@ impl Settings {
                             .settings
                     }
                 };
-                settings.ok_or_else(|| tt("Could not load device settings.").into())
+                settings.ok_or_else(|| tt("settings.appearance.loadError").into())
             },
             move |this, cx| {
                 if let Some(settings) = this.device.data()
@@ -65,32 +65,36 @@ impl Settings {
         if self.section == "sessions" {
             let enabled = device.notifications;
             return body
-                .child(pane::section(tt("New sessions"), theme))
+                .child(pane::section(tt("settings.sessions.defaults"), theme))
                 .child(pane::setting(
-                    tt("Notifications"),
-                    pane::switch("notifications", tt("Notifications"), enabled, theme).on_click(
-                        cx.listener(move |this, _, _, cx| {
-                            this.load_device(
-                                Some(UpdateDeviceSettingsRequest {
-                                    notifications: Some(!enabled),
-                                    ..Default::default()
-                                }),
-                                cx,
-                            );
-                        }),
-                    ),
+                    tt("settings.notifications.title"),
+                    pane::switch(
+                        "notifications",
+                        tt("settings.notifications.title"),
+                        enabled,
+                        theme,
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.load_device(
+                            Some(UpdateDeviceSettingsRequest {
+                                notifications: Some(!enabled),
+                                ..Default::default()
+                            }),
+                            cx,
+                        );
+                    })),
                     theme,
                 ));
         }
         let modes = [
-            ("system", tt("System")),
-            ("light", tt("Light")),
-            ("dark", tt("Dark")),
+            ("system", tt("settings.appearance.theme.system")),
+            ("light", tt("settings.appearance.theme.light")),
+            ("dark", tt("settings.appearance.theme.dark")),
         ];
         let label = modes
             .iter()
             .find(|(mode, _)| *mode == Theme::mode())
-            .map_or(tt("System"), |(_, label)| *label);
+            .map_or(tt("settings.appearance.theme.system"), |(_, label)| *label);
         let options = modes.map(|(value, label)| {
             menu_item(label)
                 .selected(Theme::mode() == value)
@@ -106,16 +110,16 @@ impl Settings {
                     }
                 }))
         });
-        body.child(pane::section(tt("Appearance"), theme))
+        body.child(pane::section(tt("settings.appearance.title"), theme))
             .child(pane::setting(
-                tt("Mode"),
+                tt("settings.appearance.theme.label"),
                 pane::select_menu("appearance-mode", label, theme).items(options),
                 theme,
             ))
             .child(
                 div()
                     .text_color(theme.muted)
-                    .child(tt("Light, dark, or the same as the system.")),
+                    .child(tt("settings.appearance.theme.hint")),
             )
     }
 
@@ -130,7 +134,7 @@ impl Settings {
             {
                 return Ok(());
             }
-            Err(tt("Could not save the language on this device.").into())
+            Err(tt("settings.language.saveError").into())
         });
         self.language_save.load_then(
             cx,
@@ -138,8 +142,9 @@ impl Settings {
             write,
             move |this, cx| {
                 if set_locale(tag) {
-                    this.search
-                        .update(cx, |input, cx| input.set_placeholder(tt("Search"), cx));
+                    this.search.update(cx, |input, cx| {
+                        input.set_placeholder(tt("common.action.search"), cx)
+                    });
                     cx.refresh_windows();
                 }
             },
@@ -154,9 +159,9 @@ impl Settings {
         });
         column()
             .gap(px(8.))
-            .child(pane::section(tt("Account"), theme))
+            .child(pane::section(tt("settings.account.title"), theme))
             .child(pane::setting(
-                tt("Language"),
+                tt("settings.language.label"),
                 pane::select_menu("settings-language", native_name(locale()), theme)
                     .disabled(self.language_save.loading())
                     .items(choices),

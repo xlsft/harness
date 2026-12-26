@@ -12,14 +12,14 @@ pub(super) enum Change {
 impl Change {
     fn warning(&self) -> &'static str {
         match self {
-            Self::Endpoint => tt("This removes the local endpoint."),
-            Self::Model(_) => tt("This removes the model from this device."),
-            Self::Provider => tt("This removes the provider and its models."),
+            Self::Endpoint => tt("providers.remove.endpointWarning"),
+            Self::Model(_) => tt("providers.remove.localModelWarning"),
+            Self::Provider => tt("providers.remove.providerWarning"),
             Self::Toggle(enabled) => {
                 if *enabled {
-                    tt("Enable provider")
+                    tt("providers.action.enable")
                 } else {
-                    tt("Disable provider")
+                    tt("providers.action.disable")
                 }
             }
         }
@@ -71,8 +71,10 @@ fn personal_provider(
 impl Providers {
     pub(super) fn endpoint_label(&self) -> Option<&'static str> {
         match self.catalog.data()? {
-            Catalog::Local(data) if !data.disabled_by_policy => Some(tt("Custom endpoint")),
-            Catalog::Api(_) => Some(tt("Custom provider")),
+            Catalog::Local(data) if !data.disabled_by_policy => {
+                Some(tt("providers.endpoint.custom"))
+            }
+            Catalog::Api(_) => Some(tt("providers.type.custom")),
             _ => None,
         }
     }
@@ -121,13 +123,13 @@ impl Providers {
         });
         self.form = Some(Form::Endpoint {
             protocol: String::new(),
-            name: cx.new(|cx| TextInput::single_line(tt("Name"), window, cx)),
+            name: cx.new(|cx| TextInput::single_line(tt("common.field.name"), window, cx)),
             key: cx.new(|cx| {
                 TextInput::password(
                     if local {
-                        tt("API key (optional, kept on this computer)")
+                        tt("providers.form.localApiKeyHint")
                     } else {
-                        tt("API key")
+                        tt("providers.form.apiKey")
                     },
                     window,
                     cx,
@@ -267,13 +269,13 @@ impl Providers {
                         theme,
                     ))
                     .child(
-                        button("cancel-pull", tt("Cancel"), theme).on_click(cx.listener(
-                            |this, _, _, cx| {
+                        button("cancel-pull", tt("common.action.cancel"), theme).on_click(
+                            cx.listener(|this, _, _, cx| {
                                 this.save.clear();
                                 this.form = None;
                                 this.load(true, cx);
-                            },
-                        )),
+                            }),
+                        ),
                     );
             }
             return body.child(pane::loading(theme));
@@ -281,11 +283,11 @@ impl Providers {
         let (body, label, enabled) = match form {
             Form::Pull { input, .. } => (
                 body.child(pane::field(
-                    tt("Ollama model to pull"),
+                    tt("providers.pull.modelLabel"),
                     input.clone(),
                     theme,
                 )),
-                tt("Pull"),
+                tt("providers.action.pull"),
                 !input.read(cx).value().trim().is_empty(),
             ),
             Form::Endpoint {
@@ -315,7 +317,7 @@ impl Providers {
                     let Some(current) = protocols.clone().find(|p| p.id == *protocol) else {
                         return body.child(pane::empty(
                             "server",
-                            tt("No available providers match."),
+                            tt("providers.search.noMatches"),
                             "",
                             theme,
                         ));
@@ -333,7 +335,7 @@ impl Providers {
                     });
                     body = body
                         .child(pane::setting(
-                            tt("Protocol"),
+                            tt("providers.connection.protocol"),
                             pane::select_menu("protocol", current.label.clone(), theme)
                                 .items(choices),
                             theme,
@@ -341,14 +343,22 @@ impl Providers {
                         .child(
                             div()
                                 .text_color(theme.muted)
-                                .child(tt("The server stores your personal API key.")),
+                                .child(tt("providers.credentials.storageNotice")),
                         );
                 }
                 (
-                    body.child(pane::field(tt("Name"), name.clone(), theme))
-                        .child(pane::field(tt("Base URL"), url.clone(), theme))
-                        .child(pane::field(tt("API key"), key.clone(), theme)),
-                    if local { tt("Add") } else { tt("Add provider") },
+                    body.child(pane::field(tt("common.field.name"), name.clone(), theme))
+                        .child(pane::field(
+                            tt("providers.form.baseUrl"),
+                            url.clone(),
+                            theme,
+                        ))
+                        .child(pane::field(tt("providers.form.apiKey"), key.clone(), theme)),
+                    if local {
+                        tt("common.action.add")
+                    } else {
+                        tt("speech.providers.add")
+                    },
                     harness_links::browser_address(url.read(cx).value().trim()),
                 )
             }
@@ -358,7 +368,7 @@ impl Providers {
             } => (
                 body.child(div().text_color(theme.warn).child(change.warning()))
                     .child(confirmation.field(theme)),
-                tt("Confirm"),
+                tt("common.action.confirm"),
                 confirmation.valid(cx),
             ),
         };
@@ -366,13 +376,15 @@ impl Providers {
             row()
                 .justify_end()
                 .gap(px(8.))
-                .child(button("cancel", tt("Cancel"), theme).on_click(cx.listener(
-                    |this, _, _, cx| {
-                        this.form = None;
-                        this.save.clear();
-                        cx.notify();
-                    },
-                )))
+                .child(
+                    button("cancel", tt("common.action.cancel"), theme).on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.form = None;
+                            this.save.clear();
+                            cx.notify();
+                        },
+                    )),
+                )
                 .child(
                     button("submit", label, theme)
                         .primary()

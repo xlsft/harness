@@ -185,27 +185,27 @@ impl Usage {
             controls = controls.child(pane::error(error.to_owned(), theme));
         } else if let Some(result) = self.compact.data() {
             controls = controls.child(format_tt(
-                "Compacted from {0} to {1} tokens",
+                "session.context.compact.result",
                 &[&result.tokens_before, &result.tokens_after],
             ));
         }
         if self.confirming {
             return controls
-                .child(tt("Compact this session?"))
-                .child(tt(
-                    "Earlier messages will be summarized to free context space.",
-                ))
+                .child(tt("session.context.compact.confirmTitle"))
+                .child(tt("session.context.compact.confirmDescription"))
                 .child(
                     row()
                         .gap(px(6.))
-                        .child(button("cancel", tt("Cancel"), theme).on_click(cx.listener(
-                            |this, _, _, cx| {
-                                this.confirming = false;
-                                cx.notify();
-                            },
-                        )))
                         .child(
-                            button("confirm", tt("Compact session"), theme)
+                            button("cancel", tt("common.action.cancel"), theme).on_click(
+                                cx.listener(|this, _, _, cx| {
+                                    this.confirming = false;
+                                    cx.notify();
+                                }),
+                            ),
+                        )
+                        .child(
+                            button("confirm", tt("session.context.compact.action"), theme)
                                 .primary()
                                 .on_click(cx.listener(|this, _, _, cx| this.compact(cx))),
                         ),
@@ -218,16 +218,16 @@ impl Usage {
                 .and_then(|data| data.usage.as_ref())
                 .is_some_and(|usage| usage.compacting);
         let label = if compacting {
-            tt("Compacting…")
+            tt("session.context.compact.inProgress")
         } else {
-            tt("Compact session")
+            tt("session.context.compact.action")
         };
         controls
             .when(!compacting && self.access() == Access::Busy, |view| {
                 view.child(
                     div()
                         .text_color(theme.muted)
-                        .child(tt("Wait for the session to become idle.")),
+                        .child(tt("session.context.compact.busy")),
                 )
             })
             .child(
@@ -247,9 +247,9 @@ impl Render for Usage {
         let frame = pane::frame(theme);
         let access = self.access();
         let reason = match access {
-            Access::Missing => Some(tt("Open a session to see its context usage.")),
-            Access::Unsupported => Some(tt("This agent does not support context breakdown.")),
-            Access::Remote => Some(tt("The breakdown is available on the session’s machine.")),
+            Access::Missing => Some(tt("session.context.breakdown.noSession")),
+            Access::Unsupported => Some(tt("session.context.breakdown.unsupported")),
+            Access::Remote => Some(tt("session.context.breakdown.remote")),
             _ => None,
         };
         if let Some(reason) = reason {
@@ -258,7 +258,7 @@ impl Render for Usage {
             self.cursor = Cursor::default();
             return frame.child(pane::empty(
                 "",
-                tt("Context breakdown unavailable"),
+                tt("session.context.breakdown.unavailable"),
                 reason,
                 theme,
             ));
@@ -277,7 +277,7 @@ impl Render for Usage {
         self.confirming &= self.eligible();
         let frame = frame.child(
             pane::toolbar(theme).child(
-                icon_button("refresh", "refresh", tt("Refresh"), theme)
+                icon_button("refresh", "refresh", tt("common.action.refresh"), theme)
                     .disabled(self.usage.loading() || self.compact.loading())
                     .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
             ),
@@ -294,7 +294,7 @@ impl Render for Usage {
         };
         let Some(usage) = &data.usage else {
             return frame.child(pane::retry(
-                tt("Context breakdown unavailable"),
+                tt("session.context.breakdown.unavailable"),
                 theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));

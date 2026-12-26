@@ -11,7 +11,7 @@ impl Shell {
         }
         let server = self.server.read(cx).value().trim().to_owned();
         if server.is_empty() {
-            self.error = Some(tt("Enter your server URL").into());
+            self.error = Some(tt("auth.server.prompt").into());
             cx.notify();
             return;
         }
@@ -31,22 +31,22 @@ impl Shell {
         );
         let card = match &self.screen {
             Screen::Login { managed, pending } => card
-                .child(tt("Server URL"))
+                .child(tt("auth.server.url"))
                 .when(*managed || *pending, |card| {
                     card.child(self.server.read(cx).value().to_owned())
                 })
                 .when(!managed && !pending, |card| card.child(self.server.clone()))
-                .when(*pending, |card| card.child(tt("Waiting for sign-in…")))
+                .when(*pending, |card| card.child(tt("auth.device.waiting")))
                 .when(!pending, |card| {
                     card.child(
-                        button("login", tt("Sign in with browser"), theme)
+                        button("login", tt("auth.device.signIn"), theme)
                             .primary()
                             .on_click(cx.listener(|this, _, _, cx| this.login(cx))),
                     )
                 }),
             Screen::Verification { uri, code } => {
                 let uri = uri.clone();
-                card.child(tt("Confirm this code in your browser"))
+                card.child(tt("auth.device.codePrompt"))
                     .child(
                         div()
                             .text_size(px(22.))
@@ -54,13 +54,13 @@ impl Shell {
                             .child(code.clone()),
                     )
                     .child(
-                        button("browser", tt("Open browser"), theme)
+                        button("browser", tt("common.action.openBrowser"), theme)
                             .primary()
                             .on_click(move |_, _, cx| cx.open_url(&uri)),
                     )
             }
             Screen::Offline(error) => card.child(error.clone()).child(
-                button("retry", tt("Retry"), theme)
+                button("retry", tt("common.action.retry"), theme)
                     .primary()
                     .on_click(cx.listener(|this, _, _, cx| {
                         if this.dispatch(Command::Retry, cx) {
@@ -68,7 +68,7 @@ impl Shell {
                         }
                     })),
             ),
-            _ => card.child(tt("Connecting…")),
+            _ => card.child(tt("common.status.connecting")),
         };
         column()
             .flex_1()
@@ -81,11 +81,13 @@ impl Shell {
                     Screen::Verification { .. } | Screen::Login { pending: true, .. }
                 ),
                 |card| {
-                    card.child(button("cancel", tt("Cancel"), theme).on_click(cx.listener(
-                        |this, _, _, cx| {
-                            this.dispatch(Command::CancelLogin, cx);
-                        },
-                    )))
+                    card.child(
+                        button("cancel", tt("common.action.cancel"), theme).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.dispatch(Command::CancelLogin, cx);
+                            },
+                        )),
+                    )
                 },
             ))
     }

@@ -217,7 +217,7 @@ impl Changes {
                     .as_ref()
                     .is_none_or(|file| file.path != expected)
                 {
-                    return Err(tt("Could not load this file").into());
+                    return Err(tt("changes.error.loadFile").into());
                 }
                 Ok(response)
             },
@@ -240,8 +240,8 @@ impl Render for Changes {
         if !self.local() {
             return view.child(pane::empty(
                 "diff",
-                tt("No changes yet"),
-                tt("Cannot compare files in a remote session"),
+                tt("session.changes.empty"),
+                tt("session.changes.remoteUnavailable"),
                 theme,
             ));
         }
@@ -267,8 +267,8 @@ impl Render for Changes {
         if data.files.is_empty() {
             return view.child(pane::empty(
                 "diff",
-                tt("No changes yet"),
-                tt("Files changed in this session show up here for review."),
+                tt("session.changes.empty"),
+                tt("session.changes.emptyHint"),
                 theme,
             ));
         }
@@ -287,18 +287,16 @@ impl Render for Changes {
                         .flex_1()
                         .truncate()
                         .text_color(theme.strong)
-                        .child(format_tt("{0} files changed", &[&data.files.len()])),
+                        .child(format_tt("session.changes.fileCount", &[&data.files.len()])),
                 )
                 .when(data.large, |row| {
                     row.child(
                         div()
                             .id("large-diff")
-                            .tooltip(tooltip(tt(
-                                "A large diff: files stay collapsed until you open them",
-                            )))
+                            .tooltip(tooltip(tt("session.changes.largeDiffHint")))
                             .text_color(theme.muted)
                             .text_size(px(11.))
-                            .child(tt("Large diff")),
+                            .child(tt("session.changes.largeDiff")),
                     )
                 })
                 .child(diff_stats(
@@ -309,10 +307,7 @@ impl Render for Changes {
         )
         .when(data.truncated, |view| {
             view.child(pane::section(
-                format_tt(
-                    "Too many changed files: showing the first {0}.",
-                    &[&data.files.len()],
-                ),
+                format_tt("session.changes.fileLimit", &[&data.files.len()]),
                 theme,
             ))
         })

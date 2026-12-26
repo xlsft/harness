@@ -208,13 +208,13 @@ impl Activity {
         self.pending = Some(target.clone());
         let prompt = window.prompt(
             PromptLevel::Warning,
-            tt("Stop this work?"),
+            tt("tasks.stop.confirm"),
             Some(match &target {
                 Target::Task(id) | Target::Agent(id) | Target::Workflow(id) => id,
             }),
             &[
-                PromptButton::cancel(tt("Cancel")),
-                PromptButton::new(tt("Stop")),
+                PromptButton::cancel(tt("common.action.cancel")),
+                PromptButton::new(tt("common.action.stop")),
             ],
             cx,
         );

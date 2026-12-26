@@ -13,11 +13,11 @@ pub(crate) fn parse_effort(name: &str) -> Option<Effort> {
 pub(crate) fn effort_label(level: Effort) -> &'static str {
     match level {
         Effort::Unspecified => "",
-        Effort::Low => tt("Low"),
-        Effort::Medium => tt("Medium"),
-        Effort::High => tt("High"),
-        Effort::Xhigh => tt("Extra high"),
-        Effort::Max => tt("Max"),
+        Effort::Low => tt("models.effort.low"),
+        Effort::Medium => tt("composer.effort.medium"),
+        Effort::High => tt("models.effort.high"),
+        Effort::Xhigh => tt("composer.effort.extraHigh"),
+        Effort::Max => tt("composer.effort.max"),
     }
 }
 
@@ -96,7 +96,7 @@ pub(crate) fn effort_items<T: 'static>(
             option(
                 effort_label(level),
                 if level == model.default_effort() {
-                    tt("Recommended")
+                    tt("common.label.recommended")
                 } else {
                     ""
                 },

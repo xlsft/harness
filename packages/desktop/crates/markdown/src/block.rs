@@ -86,7 +86,9 @@ pub(super) fn inline_runs(
 
 pub(super) fn code_info(info: &str) -> (&str, Option<&str>) {
     let mut fields = info.split_whitespace();
-    let language = fields.next().unwrap_or_else(|| tt("text"));
+    let language = fields
+        .next()
+        .unwrap_or_else(|| tt("markdown.code.plainLanguage"));
     let filename = info.strip_prefix(language).and_then(|rest| {
         let (_, name) = rest.split_once('[')?;
         let (name, _) = name.split_once(']')?;
@@ -169,9 +171,9 @@ fn code_panel(
                 "copy",
                 "clipboard",
                 if empty {
-                    tt("Empty code block")
+                    tt("markdown.code.empty")
                 } else {
-                    tt("Copy code")
+                    tt("markdown.code.copy")
                 },
                 theme,
                 move || source.clone(),

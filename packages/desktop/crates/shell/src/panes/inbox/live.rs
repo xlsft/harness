@@ -71,7 +71,7 @@ impl Inbox {
                     this.live.error = Some(
                         result
                             .err()
-                            .unwrap_or_else(|| tt("The connection closed").into()),
+                            .unwrap_or_else(|| tt("connection.error.closed").into()),
                     );
                     cx.notify();
                 })

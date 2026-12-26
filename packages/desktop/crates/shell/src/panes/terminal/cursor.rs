@@ -81,16 +81,16 @@ impl Cursor {
 
     pub(super) fn menu(&self, theme: Theme, cx: &Context<Terminal>) -> Menu {
         let entries = [
-            (Shape::Block, tt("Block")),
-            (Shape::Bar, tt("Bar")),
-            (Shape::Underline, tt("Underline")),
+            (Shape::Block, tt("terminal.cursor.block")),
+            (Shape::Bar, tt("terminal.cursor.bar")),
+            (Shape::Underline, tt("terminal.cursor.underline")),
         ];
         menu(
             "terminal-settings",
             div()
                 .id("cursor-options")
                 .p_1()
-                .tooltip(tooltip(tt("Terminal settings")))
+                .tooltip(tooltip(tt("terminal.settings.title")))
                 .child(icon("settings", 14., theme.muted)),
             theme,
         )
@@ -101,7 +101,7 @@ impl Cursor {
                 .map(|(index, (shape, label))| {
                     let item = menu_item(label).selected(shape == self.shape);
                     let item = if index == 0 {
-                        item.section(tt("Cursor style"))
+                        item.section(tt("terminal.cursor.style"))
                     } else {
                         item
                     };
@@ -113,7 +113,7 @@ impl Cursor {
                 }),
         )
         .item(
-            menu_item(tt("Blink cursor"))
+            menu_item(tt("terminal.cursor.blink"))
                 .selected(self.blink)
                 .on_click(cx.listener(|pane, _, window, cx| {
                     pane.cursor.blink = !pane.cursor.blink;

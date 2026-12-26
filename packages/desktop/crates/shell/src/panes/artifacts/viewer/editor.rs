@@ -52,27 +52,31 @@ impl Gallery {
             .id("actions-trigger")
             .size(px(26.))
             .justify_center()
-            .tooltip(tooltip(tt("Artifact actions")))
+            .tooltip(tooltip(tt("artifacts.editor.actions")))
             .child(icon("more", 16., theme.text));
         let current = item.visibility();
         let mut actions = menu("artifact-actions", trigger, theme)
             .disabled(self.busy() || self.editor.is_some())
-            .item(menu_item(tt("Rename")).icon("edit").on_click(
+            .item(menu_item(tt("common.action.rename")).icon("edit").on_click(
                 cx.listener(|this, _, window, cx| this.start_edit(Edit::Rename, window, cx)),
             ))
             .separator()
             .items(
                 [
-                    (ArtifactVisibility::Private, tt("Private"), tt("Only you")),
+                    (
+                        ArtifactVisibility::Private,
+                        tt("artifacts.visibility.private"),
+                        tt("common.visibility.private"),
+                    ),
                     (
                         ArtifactVisibility::Shared,
-                        tt("Organisation"),
-                        tt("Everyone on this server, signed in"),
+                        tt("artifacts.access.organization"),
+                        tt("artifacts.access.organizationHint"),
                     ),
                     (
                         ArtifactVisibility::Public,
-                        tt("Public"),
-                        tt("Anyone the link reaches"),
+                        tt("artifacts.access.public"),
+                        tt("artifacts.access.publicHint"),
                     ),
                 ]
                 .map(|(visibility, label, hint)| {
@@ -85,7 +89,7 @@ impl Gallery {
                         .description(hint)
                         .selected(visibility == current)
                         .disabled(visibility == current)
-                        .confirm(tt("Confirm access change"))
+                        .confirm(tt("artifacts.access.confirm"))
                         .on_click(
                             cx.listener(move |this, _, _, cx| this.update(request.clone(), cx)),
                         )
@@ -99,17 +103,20 @@ impl Gallery {
                 ..Default::default()
             };
             actions = actions.item(
-                menu_item(tt("Indexed"))
+                menu_item(tt("artifacts.access.indexable"))
                     .selected(item.indexable)
-                    .description(tt("Let search engines index the public page"))
-                    .confirm(tt("Confirm access change"))
+                    .description(tt("artifacts.access.indexableHint"))
+                    .confirm(tt("artifacts.access.confirm"))
                     .on_click(cx.listener(move |this, _, _, cx| this.update(request.clone(), cx))),
             );
         }
         actions.separator().item(
-            menu_item(tt("Delete")).icon("trash").danger().on_click(
-                cx.listener(|this, _, window, cx| this.start_edit(Edit::Delete, window, cx)),
-            ),
+            menu_item(tt("common.action.delete"))
+                .icon("trash")
+                .danger()
+                .on_click(
+                    cx.listener(|this, _, window, cx| this.start_edit(Edit::Delete, window, cx)),
+                ),
         )
     }
 
@@ -130,7 +137,8 @@ impl Gallery {
             Edit::Delete => Editor::Delete(Confirmation::new(item.title.clone(), window, cx)),
             Edit::Rename => {
                 let field = cx.new(|cx| {
-                    let mut field = TextInput::single_line(tt("Title"), window, cx);
+                    let mut field =
+                        TextInput::single_line(tt("artifacts.editor.title"), window, cx);
                     field.set_value(item.title.clone(), window, cx);
                     field
                 });
@@ -153,19 +161,17 @@ impl Gallery {
         let enabled = !self.busy() && editor.valid(item, cx);
         let (control, action, color) = match editor {
             Editor::Rename { field, .. } => (
-                pane::field(tt("Title"), field.clone(), theme),
-                tt("Save"),
+                pane::field(tt("artifacts.editor.title"), field.clone(), theme),
+                tt("common.action.save"),
                 theme.strong,
             ),
             Editor::Delete(confirmation) => (
                 column()
                     .gap(px(6.))
                     .text_color(theme.bad)
-                    .child(tt(
-                        "Type the title to delete this artifact and all its versions.",
-                    ))
+                    .child(tt("artifacts.delete.confirmHint"))
                     .child(confirmation.field(theme)),
-                tt("Delete for good"),
+                tt("artifacts.delete.permanent"),
                 theme.bad,
             ),
         };
@@ -178,7 +184,7 @@ impl Gallery {
                 row()
                     .gap(px(8.))
                     .child(
-                        button("cancel", tt("Cancel"), theme)
+                        button("cancel", tt("common.action.cancel"), theme)
                             .disabled(self.busy())
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.editor = None;

@@ -55,24 +55,32 @@ impl Settings {
         }
         if self.section == "memory" {
             return body
-                .child(pane::section(tt("Memory"), theme))
-                .child(switch!(auto_memory_enabled, tt("Auto memory")));
+                .child(pane::section(tt("settings.memory.title"), theme))
+                .child(switch!(
+                    auto_memory_enabled,
+                    tt("settings.memory.autoMemory")
+                ));
         }
         let forced = prefs
             .managed_policy
             .as_ref()
             .and_then(|policy| policy.defer_builtin_tools);
-        body.child(pane::section(tt("Context"), theme))
-            .child(div().text_color(theme.muted).child(tt(
-                "Saved to your account on the server, so it applies on every machine.",
-            )))
+        body.child(pane::section(tt("session.context.title"), theme))
+            .child(
+                div()
+                    .text_color(theme.muted)
+                    .child(tt("settings.preferences.syncHint")),
+            )
             .child(self.threshold(prefs, theme, cx))
-            .child(switch!(compact_idle_sessions, tt("Compact idle sessions")))
+            .child(switch!(
+                compact_idle_sessions,
+                tt("settings.context.compactIdle")
+            ))
             .child(if let Some(value) = forced {
-                let label = tt("Load rarely used tools on demand");
+                let label = tt("settings.context.deferTools");
                 div()
                     .id("managed-defer")
-                    .tooltip(tooltip(tt("Set by your administrator")))
+                    .tooltip(tooltip(tt("settings.preferences.managed")))
                     .child(pane::setting(
                         label,
                         pane::switch("defer_builtin_tools", label, value, theme).disabled(true),
@@ -81,25 +89,33 @@ impl Settings {
                     .child(
                         div()
                             .text_color(theme.muted)
-                            .child(tt("Set by your administrator")),
+                            .child(tt("settings.preferences.managed")),
                     )
                     .into_any_element()
             } else {
-                switch!(defer_builtin_tools, tt("Load rarely used tools on demand"))
-                    .into_any_element()
+                switch!(defer_builtin_tools, tt("settings.context.deferTools")).into_any_element()
             })
-            .child(pane::section(tt("Language servers"), theme))
-            .child(switch!(lsp_enabled, tt("Language server tool")))
-            .child(switch!(lsp_diagnostics, tt("Errors after edits")))
+            .child(pane::section(tt("settings.languageServers.title"), theme))
+            .child(switch!(lsp_enabled, tt("settings.languageServers.tool")))
+            .child(switch!(
+                lsp_diagnostics,
+                tt("settings.languageServers.diagnostics")
+            ))
             .child(switch!(
                 lsp_diagnostics_start_server,
-                tt("Start a server for an edit")
+                tt("settings.languageServers.startOnEdit")
             ))
-            .child(pane::section(tt("Editor"), theme))
-            .child(switch!(ide_diffs, tt("Prompts open a diff")))
-            .child(switch!(ide_review_all_edits, tt("Review every edit first")))
-            .child(pane::section(tt("Pull requests"), theme))
-            .child(switch!(contribution, tt("Commit attribution")))
+            .child(pane::section(tt("settings.editor.title"), theme))
+            .child(switch!(ide_diffs, tt("settings.editor.diffPrompts")))
+            .child(switch!(
+                ide_review_all_edits,
+                tt("settings.editor.reviewAllEdits")
+            ))
+            .child(pane::section(tt("settings.pullRequests.title"), theme))
+            .child(switch!(
+                contribution,
+                tt("settings.pullRequests.attribution")
+            ))
             .child(self.limits(prefs, theme, cx))
     }
 
@@ -127,7 +143,7 @@ impl Settings {
         let current = prefs.auto_compact_pct;
         let label = |value| {
             if value == 95 {
-                tt("95% (default)").to_owned()
+                tt("settings.context.defaultThreshold").to_owned()
             } else {
                 format!("{value}%")
             }
@@ -148,7 +164,7 @@ impl Settings {
                 }))
         });
         pane::setting(
-            tt("Auto-compact threshold"),
+            tt("settings.context.compactThreshold"),
             pane::select_menu("threshold", label(current), theme)
                 .disabled(self.preferences.loading())
                 .items(choices),

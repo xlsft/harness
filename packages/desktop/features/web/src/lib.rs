@@ -17,8 +17,8 @@ pub const TOOLS: &[ToolPresentation] = &[
     },
     ToolPresentation {
         title: |call| {
-            let document =
-                input_text(call, "document_id").unwrap_or_else(|| tt("documents").into());
+            let document = input_text(call, "document_id")
+                .unwrap_or_else(|| tt("tools.knowledge.documents").into());
             Some(with_summary(call, format!("KnowledgeRead {document}")))
         },
         icon: Icon::Named("page"),

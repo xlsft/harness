@@ -64,7 +64,7 @@ impl Extensions {
                         ..Default::default()
                     })
                     .await?;
-                let failed = tt("Could not sign in");
+                let failed = tt("auth.error.signIn");
                 if flow.flow_id.is_empty()
                     || !harness_links::browser_address(&flow.authorization_url)
                 {

@@ -169,7 +169,7 @@ impl Inbox {
                 view.child(
                     div()
                         .text_color(theme.accent)
-                        .child(format_tt("{0} new", &[&unread])),
+                        .child(format_tt("inbox.unreadCount", &[&unread])),
                 )
             })
             .into_any_element()
@@ -191,7 +191,7 @@ impl Render for Inbox {
                     .enumerate()
                     .map(|(index, filter)| {
                         let label = filter.map_or_else(
-                            || tt("All").to_owned(),
+                            || tt("common.filter.all").to_owned(),
                             |group| {
                                 format!(
                                     "{} {}",
@@ -217,9 +217,14 @@ impl Render for Inbox {
                 bar.child(spinner("refreshing-inbox", 14., theme.muted))
             })
             .child(
-                icon_button("refresh-inbox", "refresh", tt("Refresh"), theme)
-                    .disabled(self.read.loading())
-                    .on_click(cx.listener(|this, _, _, cx| this.retry(cx))),
+                icon_button(
+                    "refresh-inbox",
+                    "refresh",
+                    tt("common.action.refresh"),
+                    theme,
+                )
+                .disabled(self.read.loading())
+                .on_click(cx.listener(|this, _, _, cx| this.retry(cx))),
             );
         let mut frame = pane::frame(theme).child(toolbar);
         if let Some(error) = self
@@ -245,16 +250,11 @@ impl Render for Inbox {
                 return frame;
             }
             let empty = if self.filter.is_some() {
-                tt("No sessions in this group.")
+                tt("inbox.group.empty")
             } else {
-                tt("Your inbox is empty.")
+                tt("inbox.empty.title")
             };
-            return frame.child(pane::empty(
-                "",
-                empty,
-                tt("Review questions, permissions and plans from all your machines here."),
-                theme,
-            ));
+            return frame.child(pane::empty("", empty, tt("inbox.empty.description"), theme));
         }
         frame
             .child(
@@ -268,7 +268,7 @@ impl Render for Inbox {
             )
             .when(self.pages.next(self.filter).is_some(), |frame| {
                 frame.child(
-                    button("inbox-more", tt("Load more"), theme)
+                    button("inbox-more", tt("common.action.loadMore"), theme)
                         .disabled(self.read.loading())
                         .on_click(cx.listener(|this, _, _, cx| this.load_more(cx))),
                 )

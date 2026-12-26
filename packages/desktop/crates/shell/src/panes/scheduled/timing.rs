@@ -21,37 +21,39 @@ pub(super) fn when(value: &str) -> String {
 
 pub(super) fn trigger_text(t: &ScheduleTrigger) -> String {
     match t.kind() {
-        ScheduleTriggerKind::Once => format_tt("Once, {0}", &[&when(&t.at)]),
+        ScheduleTriggerKind::Once => format_tt("scheduled.summary.once", &[&when(&t.at)]),
         ScheduleTriggerKind::Interval => interval(t.every_seconds),
         ScheduleTriggerKind::Cron if t.timezone.is_empty() => cron_text(&t.cron),
         ScheduleTriggerKind::Cron => format!("{} ({})", cron_text(&t.cron), t.timezone),
-        ScheduleTriggerKind::FileChanged => format_tt("When {0} change", &[&t.paths.join(", ")]),
-        ScheduleTriggerKind::Webhook => tt("When a webhook arrives").into(),
-        ScheduleTriggerKind::Unspecified => tt("No trigger").into(),
+        ScheduleTriggerKind::FileChanged => {
+            format_tt("scheduled.summary.fileChange", &[&t.paths.join(", ")])
+        }
+        ScheduleTriggerKind::Webhook => tt("scheduled.trigger.webhook").into(),
+        ScheduleTriggerKind::Unspecified => tt("scheduled.trigger.none").into(),
     }
 }
 
 fn interval(seconds: i64) -> String {
     match seconds {
-        86400 => tt("Every day").into(),
-        3600 => tt("Every hour").into(),
-        60 => tt("Every minute").into(),
-        n if n % 86400 == 0 => format_tt("Every {0} days", &[&(n / 86400)]),
-        n if n % 3600 == 0 => format_tt("Every {0} hours", &[&(n / 3600)]),
-        n if n % 60 == 0 => format_tt("Every {0} minutes", &[&(n / 60)]),
-        n => format_tt("Every {0} seconds", &[&n]),
+        86400 => tt("scheduled.interval.daily").into(),
+        3600 => tt("scheduled.interval.hourly").into(),
+        60 => tt("scheduled.interval.minutely").into(),
+        n if n % 86400 == 0 => format_tt("scheduled.interval.days", &[&(n / 86400)]),
+        n if n % 3600 == 0 => format_tt("scheduled.interval.hours", &[&(n / 3600)]),
+        n if n % 60 == 0 => format_tt("scheduled.interval.minutes", &[&(n / 60)]),
+        n => format_tt("scheduled.interval.seconds", &[&n]),
     }
 }
 
 pub(super) fn day_name(day: u8) -> &'static str {
     match day {
-        1 => tt("Monday"),
-        2 => tt("Tuesday"),
-        3 => tt("Wednesday"),
-        4 => tt("Thursday"),
-        5 => tt("Friday"),
-        6 => tt("Saturday"),
-        _ => tt("Sunday"),
+        1 => tt("calendar.weekday.monday"),
+        2 => tt("calendar.weekday.tuesday"),
+        3 => tt("calendar.weekday.wednesday"),
+        4 => tt("calendar.weekday.thursday"),
+        5 => tt("calendar.weekday.friday"),
+        6 => tt("calendar.weekday.saturday"),
+        _ => tt("calendar.weekday.sunday"),
     }
 }
 
@@ -67,11 +69,11 @@ pub(super) enum Frequency {
 impl Frequency {
     pub(super) fn label(self) -> &'static str {
         match self {
-            Self::Hourly => tt("Hourly"),
-            Self::Daily => tt("Daily"),
-            Self::Weekdays => tt("Weekdays"),
-            Self::Weekly => tt("Weekly"),
-            Self::Custom => tt("Custom (cron)"),
+            Self::Hourly => tt("scheduled.preset.hourly"),
+            Self::Daily => tt("scheduled.preset.daily"),
+            Self::Weekdays => tt("scheduled.preset.weekdays"),
+            Self::Weekly => tt("scheduled.preset.weekly"),
+            Self::Custom => tt("scheduled.preset.customCron"),
         }
     }
     pub(super) fn parse(cron: &str) -> Option<(Self, String, u8)> {
@@ -117,13 +119,13 @@ impl Frequency {
 
 pub(super) fn cron_text(cron: &str) -> String {
     match Frequency::parse(cron) {
-        Some((Frequency::Hourly, time, _)) => format_tt("Every hour at :{0}", &[&&time[3..]]),
-        Some((Frequency::Daily, time, _)) => format_tt("Daily at {0}", &[&time]),
-        Some((Frequency::Weekdays, time, _)) => format_tt("Weekdays at {0}", &[&time]),
+        Some((Frequency::Hourly, time, _)) => format_tt("scheduled.summary.hourly", &[&&time[3..]]),
+        Some((Frequency::Daily, time, _)) => format_tt("scheduled.summary.daily", &[&time]),
+        Some((Frequency::Weekdays, time, _)) => format_tt("scheduled.summary.weekdays", &[&time]),
         Some((Frequency::Weekly, time, day)) => {
-            format_tt("Every {0} at {1}", &[&day_name(day), &time])
+            format_tt("scheduled.summary.weekly", &[&day_name(day), &time])
         }
-        _ => format_tt("Cron {0}", &[&cron.trim()]),
+        _ => format_tt("scheduled.summary.cron", &[&cron.trim()]),
     }
 }
 

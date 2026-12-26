@@ -101,9 +101,8 @@ impl Shell {
             .with_side_chat(|info| pane::available(panes::Pane::SideChats, info));
         let registry = transcript.registry().clone();
         let transcript = cx.new(|_| transcript);
-        let server = cx.new(|cx| TextInput::single_line(tt("Server URL"), window, cx));
-        let editor = cx
-            .new(|cx| TextInput::embedded(tt("Message agent · / commands · @ files"), window, cx));
+        let server = cx.new(|cx| TextInput::single_line(tt("auth.server.url"), window, cx));
+        let editor = cx.new(|cx| TextInput::embedded(tt("composer.input.placeholder"), window, cx));
         let subscriptions = vec![
             cx.subscribe_in(
                 &transcript,
@@ -155,7 +154,7 @@ impl Shell {
                 this.reset_preferences(cx);
                 this.sidebar.projects = Default::default();
                 this.dictation.cancel();
-                this.screen = Screen::Offline(tt("The connection closed").into());
+                this.screen = Screen::Offline(tt("connection.error.closed").into());
                 cx.notify();
             });
         });
@@ -215,8 +214,8 @@ impl Shell {
         let locks_tools = self.active.is_some() && !matches!(command, Command::Deselect);
         self.error = match self.commands.try_send(command) {
             Ok(()) => None,
-            Err(TrySendError::Closed(_)) => Some(tt("The connection closed").into()),
-            Err(TrySendError::Full(_)) => Some(tt("Busy. Try again.").into()),
+            Err(TrySendError::Closed(_)) => Some(tt("connection.error.closed").into()),
+            Err(TrySendError::Full(_)) => Some(tt("common.status.busyRetry").into()),
         };
         if self.error.is_none() && locks_tools {
             self.transcript
@@ -269,9 +268,9 @@ impl Shell {
         self.editor.update(cx, |input, cx| {
             input.set_placeholder(
                 if self.selected.is_some() {
-                    tt("Message agent · / commands · @ files · $ shell")
+                    tt("composer.input.shellPlaceholder")
                 } else {
-                    tt("Message agent · / commands · @ files")
+                    tt("composer.input.placeholder")
                 },
                 cx,
             );
@@ -375,7 +374,7 @@ impl Shell {
             Update::Session(session) => {
                 let Ok(data) = session.read() else {
                     self.apply(
-                        Update::Offline(tt("Session unavailable").into()),
+                        Update::Offline(tt("session.error.unavailable").into()),
                         window,
                         cx,
                     );

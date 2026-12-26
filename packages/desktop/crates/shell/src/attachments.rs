@@ -146,7 +146,7 @@ impl Shell {
             files: true,
             directories: false,
             multiple: true,
-            prompt: Some(tt("Attach files").into()),
+            prompt: Some(tt("composer.attachments.add").into()),
         });
         self.load_attachments(
             async move {

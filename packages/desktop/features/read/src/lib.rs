@@ -39,7 +39,10 @@ fn read(call: ToolCall<'_>) -> Option<String> {
     if let Some(result) = tool_result(call)
         && let Some(count) = result["file"]["numLines"].as_u64().filter(|n| *n > 0)
     {
-        return Some(format!("{label} · {}", format_tt("{0} lines", &[&count])));
+        return Some(format!(
+            "{label} · {}",
+            format_tt("tools.read.lineCount", &[&count])
+        ));
     }
     if let Some(result) = call.finished
         && !result.is_error

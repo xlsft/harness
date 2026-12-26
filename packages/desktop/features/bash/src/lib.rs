@@ -98,12 +98,12 @@ fn powershell(call: ToolCall<'_>) -> Option<String> {
     if let Some(finish) = call.finished.filter(|finish| !finish.interrupted) {
         if input["run_in_background"] == true || finish.background.is_some() {
             label.push_str(" · ");
-            label.push_str(tt("background"));
+            label.push_str(tt("tools.bash.background"));
         } else if let Some(result) = command_result(call)
             && let Some(code) = result["exitCode"].as_i64()
         {
             label.push_str(" · ");
-            label.push_str(&format_tt("exit {0}", &[&code]));
+            label.push_str(&format_tt("process.status.exitCode", &[&code]));
             label.push_str(" · ");
             label.push_str(&timing::elapsed(finish.duration_ms.max(0) as u64));
         }
@@ -119,7 +119,7 @@ fn stdout(call: ToolCall<'_>) -> Option<String> {
 
 fn warning(call: ToolCall<'_>) -> Option<String> {
     let result = command_result(call)?;
-    (result["sandbox"] == "outside").then(|| tt("Outside the sandbox").into())
+    (result["sandbox"] == "outside").then(|| tt("tools.bash.outsideSandbox").into())
 }
 
 // Older and backgrounded results may retain the terminal control sequences stripped
@@ -131,17 +131,13 @@ static TERMINAL_CODES: LazyLock<Regex> = LazyLock::new(|| {
 fn background_note(background: &ToolBackground) -> String {
     let id = &background.task_id;
     match background.reason() {
-        BackgroundReason::User => format_tt("You moved the command to background task {0}.", &[id]),
-        BackgroundReason::QueuedMessage => format_tt(
-            "The command moved to background task {0} to deliver your message.",
-            &[id],
-        ),
-        BackgroundReason::Auto => format_tt(
-            "The command moved to background task {0} after its timeout.",
-            &[id],
-        ),
-        BackgroundReason::Agent => format_tt("The agent started background task {0}.", &[id]),
-        BackgroundReason::Unspecified => format_tt("Background task {0}.", &[id]),
+        BackgroundReason::User => format_tt("tools.bash.backgroundReason.user", &[id]),
+        BackgroundReason::QueuedMessage => {
+            format_tt("tools.bash.backgroundReason.queuedMessage", &[id])
+        }
+        BackgroundReason::Auto => format_tt("tools.bash.backgroundReason.timeout", &[id]),
+        BackgroundReason::Agent => format_tt("tools.bash.backgroundReason.agent", &[id]),
+        BackgroundReason::Unspecified => format_tt("tools.bash.backgroundReason.unknown", &[id]),
     }
 }
 

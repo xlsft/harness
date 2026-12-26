@@ -100,7 +100,7 @@ fn enqueue<I, O: Send + 'static, F>(
     if call.submitted < connected || !allowed {
         let _ = call
             .reply
-            .try_send(Err(tt("This action is no longer available").into()));
+            .try_send(Err(tt("common.error.staleAction").into()));
         return;
     }
     let request = operation(call.request);

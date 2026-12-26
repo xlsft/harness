@@ -48,12 +48,20 @@ fn limits() -> [Limit; 6] {
     [
         count!(
             pr_monitor_wakes_per_hour,
-            tt("Auto-fix wakes per hour"),
+            tt("settings.limits.autoFixHourlyWakes"),
             240
         ),
-        count!(subagent_max_depth, tt("Nesting depth"), 5),
-        count!(subagent_max_running, tt("Agents running at once"), 32),
-        count!(workflow_max_agents, tt("Agents per workflow"), 200),
+        count!(subagent_max_depth, tt("settings.limits.subagentDepth"), 5),
+        count!(
+            subagent_max_running,
+            tt("settings.limits.concurrentAgents"),
+            32
+        ),
+        count!(
+            workflow_max_agents,
+            tt("settings.limits.workflowAgents"),
+            200
+        ),
         Limit {
             // The wire sentinel 0 means all attempts, with five available in the picker.
             value: |prefs| {
@@ -63,11 +71,15 @@ fn limits() -> [Limit; 6] {
                     f64::from(prefs.best_of_n_parallel)
                 }
             },
-            ..count!(best_of_n_parallel, tt("Attempts working at once"), 5)
+            ..count!(
+                best_of_n_parallel,
+                tt("settings.limits.parallelAttempts"),
+                5
+            )
         },
         Limit {
             key: "best_of_n_budget_usd",
-            label: tt("Budget per attempt"),
+            label: tt("settings.limits.attemptBudget"),
             min: 0,
             max: 1000,
             step: 0.5,
@@ -143,7 +155,7 @@ impl Settings {
         let mut body = column().min_w_0().flex_none();
         for limit in limits() {
             if limit.key == "subagent_max_depth" {
-                body = body.child(pane::section(tt("Agents"), theme));
+                body = body.child(pane::section(tt("agents.title"), theme));
             }
             if let Some(edit) = self
                 .edit
@@ -165,7 +177,7 @@ impl Settings {
                     edit.invalid,
                     |body| {
                         body.child(div().text_color(theme.bad).child(format_tt(
-                            "Enter a number from {0} to {1}.",
+                            "common.validation.numberRange",
                             &[&limit.min, &limit.max],
                         )))
                     },

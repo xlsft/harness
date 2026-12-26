@@ -20,7 +20,7 @@ fn metadata(message: &SideChatMessage) -> String {
         if !label.is_empty() {
             label.push_str(" · ");
         }
-        label.push_str(&format_tt("{0} tok", &[&tokens(total)]));
+        label.push_str(&format_tt("common.usage.tokensShort", &[&tokens(total)]));
     }
     label
 }
@@ -54,7 +54,7 @@ fn message(index: usize, message: &SideChatMessage, theme: Theme) -> Div {
                 div()
                     .text_size(px(12.))
                     .text_color(theme.bad)
-                    .child(tt("The answer failed")),
+                    .child(tt("session.sideChat.answerFailed")),
             )
         })
         .when(message.error.is_empty() && message.stopped, |view| {
@@ -62,7 +62,7 @@ fn message(index: usize, message: &SideChatMessage, theme: Theme) -> Div {
                 div()
                     .text_size(px(11.))
                     .text_color(theme.muted)
-                    .child(tt("Stopped")),
+                    .child(tt("common.status.stopped")),
             )
         })
         .when(!message.text.is_empty(), |view| {
@@ -75,7 +75,7 @@ fn message(index: usize, message: &SideChatMessage, theme: Theme) -> Div {
                     .child(copy_button(
                         ("copy-side-message", index),
                         "copy",
-                        tt("Copy"),
+                        tt("common.action.copy"),
                         theme,
                         move || text.clone(),
                     ))
@@ -97,7 +97,7 @@ impl Chat {
                     .min_w_0()
                     .flex_1()
                     .truncate()
-                    .child(tt("read-only · sees the main session")),
+                    .child(tt("session.sideChat.readOnly")),
             );
         let Some(profile) = self.ctx.profile(cx) else {
             return footer;
@@ -108,7 +108,7 @@ impl Chat {
         let footer = footer.child(picker(
             "side-model",
             &model,
-            tt("Side chat model"),
+            tt("session.sideChat.model"),
             choices,
             locked,
             theme,
@@ -123,7 +123,7 @@ impl Chat {
         footer.child(picker(
             "side-effort",
             effort_label(level),
-            tt("Side chat effort"),
+            tt("session.sideChat.effort"),
             choices,
             locked,
             theme,
@@ -155,12 +155,17 @@ impl Chat {
                                 .border_color(theme.accent),
                         )
                         .child(
-                            icon_button("remove-quote", "close", tt("Remove quote"), theme)
-                                .disabled(answering || pending)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.quote.clear();
-                                    cx.notify();
-                                })),
+                            icon_button(
+                                "remove-quote",
+                                "close",
+                                tt("session.sideChat.removeQuote"),
+                                theme,
+                            )
+                            .disabled(answering || pending)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.quote.clear();
+                                cx.notify();
+                            })),
                         ),
                 )
             });
@@ -171,10 +176,10 @@ impl Chat {
                     div()
                         .flex_1()
                         .text_color(theme.muted)
-                        .child(tt("Answering…")),
+                        .child(tt("session.sideChat.answering")),
                 )
                 .child(
-                    icon_button("stop-side-chat", "stop", tt("Stop"), theme)
+                    icon_button("stop-side-chat", "stop", tt("common.action.stop"), theme)
                         .primary()
                         .hit_size(26.)
                         .disabled(self.stop.loading() || self.stop.data().is_some())
@@ -182,11 +187,12 @@ impl Chat {
                 )
         } else if pending {
             bar.child(spinner("saving-chat", 14., theme.accent))
-                .child(tt("Loading"))
+                .child(tt("common.status.loading"))
         } else {
             let input = self.input.get_or_insert_with(|| {
-                let input =
-                    cx.new(|cx| TextInput::single_line(tt("Ask a quick question"), window, cx));
+                let input = cx.new(|cx| {
+                    TextInput::single_line(tt("session.sideChat.placeholder"), window, cx)
+                });
                 if !self.quote.is_empty() {
                     window.focus(&input.read(cx).focus_handle(cx));
                 }
@@ -199,7 +205,7 @@ impl Chat {
             let empty = input.read(cx).value().trim().is_empty();
             bar.child(div().flex_1().min_w_0().child(input.clone()))
                 .child(
-                    icon_button("send-side-chat", "enter", tt("Send"), theme)
+                    icon_button("send-side-chat", "enter", tt("common.action.send"), theme)
                         .hit_size(26.)
                         .disabled(empty)
                         .on_click(cx.listener(|this, _, _, cx| this.send(cx))),
@@ -225,7 +231,12 @@ impl Render for Chat {
             ));
         }
         let frame = if self.messages.is_empty() {
-            frame.child(pane::empty("",tt("No messages yet"),tt("A side chat sees this session but never changes it: no files, no tools, nothing added to the main thread."),theme))
+            frame.child(pane::empty(
+                "",
+                tt("session.sideChat.empty"),
+                tt("session.sideChat.emptyHint"),
+                theme,
+            ))
         } else {
             frame.child(
                 pane::body("side-thread", theme)

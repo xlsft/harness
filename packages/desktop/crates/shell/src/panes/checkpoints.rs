@@ -61,15 +61,9 @@ fn allows(point: &Checkpoint, mode: Mode) -> bool {
 
 fn effects(mode: Mode) -> &'static str {
     match mode {
-        Mode::Code => tt(
-            "Restore tracked files to their state before this message. The conversation will stay intact.",
-        ),
-        Mode::CodeAndConversation => tt(
-            "Restore tracked files and remove this message and everything after it from the conversation.",
-        ),
-        Mode::Conversation => tt(
-            "Remove this message and everything after it from the conversation. Files will stay as they are.",
-        ),
+        Mode::Code => tt("session.checkpoints.filesEffect"),
+        Mode::CodeAndConversation => tt("session.checkpoints.combinedEffect"),
+        Mode::Conversation => tt("session.checkpoints.conversationEffect"),
         _ => unreachable!("unsupported modes never enter the preview"),
     }
 }
@@ -167,13 +161,16 @@ impl Checkpoints {
             |this| &mut this.rewind,
             async move {
                 let result = service.rewind(request.clone()).await?.result;
-                result.filter(|result| acknowledged(&request, result)).ok_or_else(|| {
-                    tt("Could not verify the rewind. Refresh the checkpoints before trying again.").into()
-                })
+                result
+                    .filter(|result| acknowledged(&request, result))
+                    .ok_or_else(|| tt("session.checkpoints.verificationFailed").into())
             },
             move |this, cx| {
                 if let Some(result) = this.rewind.data()
-                    && matches!(result.mode(), Mode::Conversation | Mode::CodeAndConversation)
+                    && matches!(
+                        result.mode(),
+                        Mode::Conversation | Mode::CodeAndConversation
+                    )
                     && !result.restored_prompt.is_empty()
                 {
                     let _ = handle.update(cx, |_, window, cx| {
@@ -195,10 +192,13 @@ impl Checkpoints {
         let choices = [
             (
                 Mode::CodeAndConversation,
-                tt("Restore files and conversation"),
+                tt("session.checkpoints.restoreBoth"),
             ),
-            (Mode::Conversation, tt("Restore conversation")),
-            (Mode::Code, tt("Restore files")),
+            (
+                Mode::Conversation,
+                tt("session.checkpoints.restoreConversation"),
+            ),
+            (Mode::Code, tt("session.checkpoints.restoreFiles")),
         ];
         pane::body("rewind-preview", theme)
             .child(pane::section(point.created_at.clone(), theme))
@@ -233,15 +233,15 @@ impl Checkpoints {
                 row()
                     .gap(px(8.))
                     .child(
-                        button("cancel-rewind", tt("Cancel"), theme).on_click(cx.listener(
-                            |this, _, _, cx| {
+                        button("cancel-rewind", tt("common.action.cancel"), theme).on_click(
+                            cx.listener(|this, _, _, cx| {
                                 this.preview = None;
                                 cx.notify();
-                            },
-                        )),
+                            }),
+                        ),
                     )
                     .child(
-                        button("confirm-rewind", tt("Rewind"), theme)
+                        button("confirm-rewind", tt("session.checkpoints.rewind"), theme)
                             .color(theme.bad)
                             .on_click(cx.listener(|this, _, window, cx| this.confirm(window, cx))),
                     ),
@@ -269,15 +269,15 @@ impl Checkpoints {
         if current.is_none() {
             return pane::empty(
                 "history",
-                tt("Rewind unavailable"),
-                tt("Open a writable session that supports rewind and wait for the turn to finish."),
+                tt("session.checkpoints.unavailable"),
+                tt("session.checkpoints.requirements"),
                 theme,
             )
             .into_any_element();
         }
         if self.revision != current {
             return pane::retry(
-                tt("This session changed. Refresh the checkpoints."),
+                tt("session.checkpoints.stale"),
                 theme,
                 cx.listener(|this, _, _, cx| this.load(cx)),
             )
@@ -289,8 +289,8 @@ impl Checkpoints {
         let Some(list) = self.list.data().filter(|list| !list.checkpoints.is_empty()) else {
             return pane::empty(
                 "history",
-                tt("No checkpoints yet"),
-                tt("Send a message to start a turn."),
+                tt("session.checkpoints.empty"),
+                tt("session.checkpoints.emptyHint"),
                 theme,
             )
             .into_any_element();
@@ -303,14 +303,14 @@ impl Checkpoints {
                     .rev()
                     .map(|(index, point)| {
                         let label = if point.prompt_preview.is_empty() {
-                            tt("Message")
+                            tt("session.checkpoints.messageFallback")
                         } else {
                             &point.prompt_preview
                         };
                         let hint = if point.has_code_changes {
-                            tt("Tracked files changed")
+                            tt("session.checkpoints.trackedChanges")
                         } else {
-                            tt("No tracked file changes")
+                            tt("session.checkpoints.noTrackedChanges")
                         };
                         let item = pane::item(("checkpoint", index), theme)
                             .tooltip(tooltip(format!(
@@ -355,13 +355,18 @@ impl Render for Checkpoints {
             .child(
                 pane::toolbar(theme)
                     .child(
-                        icon_button("refresh-checkpoints", "refresh", tt("Refresh"), theme)
-                            .disabled(self.list.loading() || self.rewind.loading())
-                            .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
+                        icon_button(
+                            "refresh-checkpoints",
+                            "refresh",
+                            tt("common.action.refresh"),
+                            theme,
+                        )
+                        .disabled(self.list.loading() || self.rewind.loading())
+                        .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
                     )
                     .when_some(self.rewind.data(), |bar, result| {
                         bar.child(format_tt(
-                            "Files restored: {0} · Skipped: {1}",
+                            "session.checkpoints.restoreSummary",
                             &[&result.files_restored, &result.files_skipped],
                         ))
                     }),

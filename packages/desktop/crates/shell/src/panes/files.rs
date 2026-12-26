@@ -139,14 +139,14 @@ impl Render for Files {
         let Some(private) = self.local() else {
             return frame.child(pane::empty(
                 "folder",
-                tt("Files can only be browsed on the machine running this session."),
+                tt("files.localSessionRequired"),
                 "",
                 theme,
             ));
         };
         let controls = pane::toolbar(theme)
             .child(
-                icon_button("tree", "list", tt("Toggle file tree"), theme)
+                icon_button("tree", "list", tt("files.tree.toggle"), theme)
                     .selected(self.show_tree)
                     .disabled(self.selected.is_none())
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -154,9 +154,9 @@ impl Render for Files {
                         cx.notify();
                     })),
             )
-            .child(div().flex_1().truncate().child(tt("Project files")))
+            .child(div().flex_1().truncate().child(tt("files.tree.title")))
             .child(
-                icon_button("ignored", "filter", tt("Show ignored files"), theme)
+                icon_button("ignored", "filter", tt("files.tree.showIgnored"), theme)
                     .selected(self.ignored)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.ignored = !this.ignored;
@@ -167,7 +167,7 @@ impl Render for Files {
                     })),
             )
             .child(
-                icon_button("refresh", "refresh", tt("Refresh"), theme)
+                icon_button("refresh", "refresh", tt("common.action.refresh"), theme)
                     .disabled(self.roots.loading())
                     .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
             );
@@ -175,7 +175,7 @@ impl Render for Files {
         if let Some(error) = self.roots.error() {
             return frame.child(pane::retry(
                 if private {
-                    tt("File unavailable").to_owned()
+                    tt("files.error.unavailable").to_owned()
                 } else {
                     error.to_owned()
                 },
@@ -187,7 +187,7 @@ impl Render for Files {
             return frame.child(pane::loading(theme));
         };
         if roots.roots.is_empty() {
-            return frame.child(pane::empty("folder", tt("No files"), "", theme));
+            return frame.child(pane::empty("folder", tt("files.tree.empty"), "", theme));
         }
         frame
             .when(self.show_tree, |frame| {

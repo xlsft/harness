@@ -41,14 +41,14 @@ pub(super) fn share(count: i64, window: i64) -> String {
 
 fn category_label(category: Category) -> Option<&'static str> {
     Some(match category {
-        Category::Messages => tt("Messages"),
-        Category::McpTools => tt("MCP tools"),
-        Category::SystemTools => tt("System tools"),
-        Category::SystemPrompt => tt("System prompt"),
-        Category::Skills => tt("Skills"),
-        Category::McpServerInstructions => tt("MCP server instructions"),
-        Category::AutocompactBuffer => tt("Autocompact buffer"),
-        Category::FreeSpace => tt("Free space"),
+        Category::Messages => tt("session.context.category.messages"),
+        Category::McpTools => tt("session.context.category.mcpTools"),
+        Category::SystemTools => tt("session.context.category.systemTools"),
+        Category::SystemPrompt => tt("session.context.category.systemPrompt"),
+        Category::Skills => tt("session.context.category.skills"),
+        Category::McpServerInstructions => tt("session.context.category.mcpInstructions"),
+        Category::AutocompactBuffer => tt("session.context.category.autoCompactBuffer"),
+        Category::FreeSpace => tt("session.context.category.freeSpace"),
         Category::Unspecified => return None,
     })
 }
@@ -151,7 +151,7 @@ impl Usage {
                     .child(
                         div()
                             .text_color(theme.strong)
-                            .child(format_tt("{0}% used", &[&percent])),
+                            .child(format_tt("session.context.usage.percent", &[&percent])),
                     )
                     .child(
                         div()
@@ -159,7 +159,7 @@ impl Usage {
                             .text_color(theme.muted)
                             .truncate()
                             .when(usage.estimated, |view| {
-                                view.tooltip(tooltip(tt("Estimated: no provider count yet")))
+                                view.tooltip(tooltip(tt("session.context.usage.estimate")))
                             })
                             .child(amount),
                     ),
@@ -168,13 +168,13 @@ impl Usage {
             .child(
                 categories
                     .child(category_row(
-                        tt("MCP tools (deferred)"),
+                        tt("session.context.usage.deferredMcpTools"),
                         usage.deferred_mcp_tools_tokens,
                         None,
                         theme,
                     ))
                     .child(category_row(
-                        tt("System tools (deferred)"),
+                        tt("session.context.usage.deferredSystemTools"),
                         usage.deferred_system_tools_tokens,
                         None,
                         theme,
@@ -183,7 +183,7 @@ impl Usage {
         if !usage.mcp_tools.is_empty() {
             body = body.child(
                 list_action(pane::item("mcp-tools", theme), theme)
-                    .child(tt("MCP tools"))
+                    .child(tt("session.context.category.mcpTools"))
                     .child(icon(
                         if self.expanded { "down" } else { "right" },
                         12.,
@@ -204,7 +204,7 @@ impl Usage {
                 body = body.child(column().children(usage.mcp_tools.iter().enumerate().map(
                     |(index, tool)| {
                         let title = if tool.deferred {
-                            format_tt("{0} (deferred)", &[&tool.name])
+                            format_tt("session.context.usage.deferredLabel", &[&tool.name])
                         } else {
                             tool.name.clone()
                         };
@@ -224,10 +224,10 @@ impl Usage {
             }
         }
         let remaining = if usage.autocompact_threshold == 0 {
-            tt("Auto-compact off").to_owned()
+            tt("session.context.usage.autoCompactDisabled").to_owned()
         } else {
             format_tt(
-                "{0} until auto-compact",
+                "session.context.usage.untilAutoCompact",
                 &[&tokens(usage.tokens_until_autocompact)],
             )
         };

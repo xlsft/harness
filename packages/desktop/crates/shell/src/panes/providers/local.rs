@@ -17,18 +17,18 @@ fn details(model: &agent::LocalModel) -> String {
     }
     if model.context_window >= 1000 {
         parts.push(format_tt(
-            "{0}k context",
+            "providers.model.contextThousands",
             &[&((model.context_window as f64 / 1e3).round())],
         ));
     }
     if model.tools == Some(false) {
-        parts.push(tt("no tools").into());
+        parts.push(tt("providers.model.noToolSupport").into());
     }
     if model.vision == Some(true) {
-        parts.push(tt("vision").into());
+        parts.push(tt("providers.model.vision").into());
     }
     if model.thinking == Some(true) {
-        parts.push(tt("thinking").into());
+        parts.push(tt("providers.model.thinking").into());
     }
     parts.join(" · ")
 }
@@ -59,18 +59,18 @@ impl Providers {
     ) -> Stateful<Div> {
         let enabled = provider.enabled;
         let status = if !enabled {
-            tt("off")
+            tt("providers.local.off")
         } else if provider.reachable {
-            tt("running")
+            tt("process.status.running")
         } else {
-            tt("not running")
+            tt("providers.local.stopped")
         };
         body = body
             .child(
                 Self::header("server", &provider.name, &provider.base_url, theme).child(
                     pane::switch(
                         "enabled",
-                        format_tt("Use {0}", &[&provider.name]),
+                        format_tt("providers.model.select", &[&provider.name]),
                         enabled,
                         theme,
                     )
@@ -82,10 +82,11 @@ impl Providers {
             )
             .child(pane::section(status, theme).child(provider.version.clone()));
         if !provider.reachable && enabled {
-            body = body.child(div().text_color(theme.muted).child(format_tt(
-                "Start {0} on this computer, then refresh.",
-                &[&provider.name],
-            )));
+            body = body.child(
+                div()
+                    .text_color(theme.muted)
+                    .child(format_tt("providers.local.startHint", &[&provider.name])),
+            );
         }
         if enabled {
             for (index, model) in provider.models.iter().enumerate() {
@@ -99,17 +100,24 @@ impl Providers {
                     let target = name.clone();
                     let name = model.name.clone();
                     item = item.child(
-                        icon_button(("delete-model", index), "trash", tt("Delete"), theme)
-                            .disabled(self.busy())
-                            .color(theme.bad)
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                        icon_button(
+                            ("delete-model", index),
+                            "trash",
+                            tt("common.action.delete"),
+                            theme,
+                        )
+                        .disabled(self.busy())
+                        .color(theme.bad)
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
                                 this.confirm(
                                     target.clone(),
                                     Change::Model(name.clone()),
                                     window,
                                     cx,
                                 )
-                            })),
+                            },
+                        )),
                     );
                 }
                 body = body.child(item);
@@ -120,7 +128,7 @@ impl Providers {
             && provider.reachable
         {
             body = body.child(
-                button("pull-model", tt("Pull"), theme)
+                button("pull-model", tt("providers.action.pull"), theme)
                     .disabled(self.busy())
                     .on_click(cx.listener(|this, _, window, cx| this.start_pull(window, cx))),
             );

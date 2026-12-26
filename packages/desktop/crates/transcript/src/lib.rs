@@ -302,11 +302,11 @@ impl Render for Transcript {
                 .items_center()
                 .justify_center()
                 .gap_2()
-                .child(tt("Start the conversation"))
+                .child(tt("transcript.empty.title"))
                 .child(
                     div()
                         .text_color(theme.muted)
-                        .child(tt("Send a message below to begin.")),
+                        .child(tt("transcript.empty.hint")),
                 );
         }
         view.child(

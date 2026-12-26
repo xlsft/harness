@@ -31,7 +31,7 @@ impl Service {
                     .preferences
             }
         }
-        .ok_or_else(|| tt("Could not load preferences.").into())
+        .ok_or_else(|| tt("settings.preferences.loadError").into())
     }
 
     /// Queue one call on the window worker. Dropping the receiver cancels its work.
@@ -50,7 +50,7 @@ impl Service {
         self.commands
             .send(command(call))
             .await
-            .map_err(|_| tt("The connection closed"))?;
+            .map_err(|_| tt("connection.error.closed"))?;
         Ok(receiver)
     }
 
@@ -64,7 +64,7 @@ impl Service {
             .await?
             .recv()
             .await
-            .map_err(|_| tt("The connection closed"))?
+            .map_err(|_| tt("connection.error.closed"))?
     }
 }
 

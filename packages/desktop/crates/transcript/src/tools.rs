@@ -32,20 +32,24 @@ impl Target {
 fn status(call: ToolCall<'_>, theme: Theme) -> (&'static str, Rgba) {
     if let Some(agent) = call.subagent {
         return match agent.state() {
-            SubagentState::Queued | SubagentState::Unspecified => (tt("Queued"), theme.muted),
-            SubagentState::Running => (tt("Running"), theme.accent),
-            SubagentState::Finished => (tt("Completed"), theme.muted),
-            SubagentState::Failed => (tt("Failed"), theme.bad),
-            SubagentState::Stopped | SubagentState::Interrupted => (tt("Interrupted"), theme.warn),
+            SubagentState::Queued | SubagentState::Unspecified => {
+                (tt("common.status.queued"), theme.muted)
+            }
+            SubagentState::Running => (tt("common.status.running"), theme.accent),
+            SubagentState::Finished => (tt("common.status.completed"), theme.muted),
+            SubagentState::Failed => (tt("common.status.failed"), theme.bad),
+            SubagentState::Stopped | SubagentState::Interrupted => {
+                (tt("common.status.interrupted"), theme.warn)
+            }
         };
     }
     match call.finished {
-        Some(result) if result.interrupted => (tt("Interrupted"), theme.warn),
-        Some(result) if result.is_error => (tt("Failed"), theme.bad),
-        Some(result) if result.background.is_some() => (tt("In background"), theme.cyan),
-        Some(_) => (tt("Completed"), theme.muted),
-        None if call.started.is_some() => (tt("Running"), theme.accent),
-        None => (tt("Pending"), theme.muted),
+        Some(result) if result.interrupted => (tt("common.status.interrupted"), theme.warn),
+        Some(result) if result.is_error => (tt("common.status.failed"), theme.bad),
+        Some(result) if result.background.is_some() => (tt("common.status.background"), theme.cyan),
+        Some(_) => (tt("common.status.completed"), theme.muted),
+        None if call.started.is_some() => (tt("common.status.running"), theme.accent),
+        None => (tt("common.status.pending"), theme.muted),
     }
 }
 
@@ -105,9 +109,9 @@ impl Transcript {
                 let target = target.clone();
                 view.cursor_pointer()
                     .tooltip(tooltip(if open {
-                        tt("Hide output")
+                        tt("transcript.tool.collapseOutput")
                     } else {
-                        tt("Show output")
+                        tt("transcript.tool.expandOutput")
                     }))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !target.active(this) {
@@ -168,19 +172,21 @@ impl Transcript {
             header = header.child(copy_button(
                 ("copy-output", index),
                 "clipboard",
-                tt("Copy text"),
+                tt("common.action.copyText"),
                 theme,
                 move || text.clone(),
             ));
         }
         for command in card.actions {
             let (glyph, label) = match command {
-                Command::BackgroundToolCall => ("background", tt("Run in background")),
-                Command::InterruptTurn => ("stop", tt("Stop turn")),
+                Command::BackgroundToolCall => {
+                    ("background", tt("transcript.tool.moveToBackground"))
+                }
+                Command::InterruptTurn => ("stop", tt("session.turn.interrupt")),
                 #[cfg(target_os = "macos")]
-                Command::OpenFile => ("folder", tt("Show in Finder")),
+                Command::OpenFile => ("folder", tt("common.action.revealInFinder")),
                 #[cfg(not(target_os = "macos"))]
-                Command::OpenFile => ("folder", tt("Show in folder")),
+                Command::OpenFile => ("folder", tt("common.action.revealInFolder")),
             };
             let target = target.clone();
             header = header.child(
@@ -292,7 +298,7 @@ mod tests {
             finished: Some(&Default::default()),
             ..Default::default()
         };
-        assert_eq!(status(call, Theme::dark()).0, tt("Running"));
+        assert_eq!(status(call, Theme::dark()).0, tt("common.status.running"));
     }
 
     #[test]

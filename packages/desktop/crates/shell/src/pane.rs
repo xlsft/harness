@@ -328,9 +328,9 @@ impl Shell {
                         "expand-pane",
                         if expanded { "arrow-left" } else { "full" },
                         if expanded {
-                            tt("Restore pane")
+                            tt("workspace.pane.restore")
                         } else {
-                            tt("Expand pane")
+                            tt("workspace.pane.expand")
                         },
                         theme,
                     )
@@ -342,7 +342,7 @@ impl Shell {
                 )
             })
             .child(
-                icon_button("close-pane", "x", tt("Close pane"), theme).on_click(
+                icon_button("close-pane", "x", tt("workspace.pane.close"), theme).on_click(
                     cx.listener(move |this, _, window, cx| this.close_pane(active, window, cx)),
                 ),
             );

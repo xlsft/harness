@@ -29,7 +29,7 @@ impl Folder {
 
     pub(super) fn label(&self) -> &str {
         if self.path.is_empty() {
-            return tt("No folder");
+            return tt("workspace.folder.none");
         }
         Path::new(&self.path)
             .file_name()
@@ -117,7 +117,7 @@ impl Shell {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some(tt("Choose folder").into()),
+            prompt: Some(tt("session.folder.pickerTitle").into()),
         });
         cx.notify();
         cx.spawn(async move |view, cx| {
@@ -140,10 +140,10 @@ impl Shell {
                         {
                             this.choose_folder(path.to_owned(), cx);
                         } else {
-                            this.error = Some(tt("Invalid folder path").into());
+                            this.error = Some(tt("session.folder.invalidPath").into());
                         }
                     }
-                    _ => this.error = Some(tt("Could not open the folder picker").into()),
+                    _ => this.error = Some(tt("session.folder.pickerError").into()),
                 }
             });
         })
@@ -153,7 +153,11 @@ impl Shell {
     pub(super) fn folder_options(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
         let disabled = !self.can_pick_folder();
         let current = self.folder.path();
-        let mut choices = vec![("", tt("No folder"), tt("chat"))];
+        let mut choices = vec![(
+            "",
+            tt("workspace.folder.none"),
+            tt("session.folder.chatBadge"),
+        )];
         choices.extend(
             self.folder
                 .recent
@@ -205,7 +209,7 @@ impl Shell {
                         row()
                             .id(("start-folder", index))
                             .tooltip(tooltip(if path.is_empty() {
-                                tt("The session gets a private folder of its own").to_owned()
+                                tt("session.folder.privateHint").to_owned()
                             } else {
                                 path.clone()
                             }))
@@ -262,7 +266,7 @@ impl Shell {
         let enabled = self.can_pick_folder();
         let empty = self.folder.path().is_empty();
         let (id, glyph, label) = match variant {
-            Picker::Card => ("start-picker", "plus", tt("Choose folder…")),
+            Picker::Card => ("start-picker", "plus", tt("session.folder.browse")),
             Picker::Compact => (
                 "composer-folder",
                 if empty { "chat" } else { "folder" },
@@ -270,11 +274,11 @@ impl Shell {
             ),
         };
         let hint = if !enabled {
-            tt("Busy. Try again.")
+            tt("common.status.busyRetry")
         } else if matches!(variant, Picker::Compact) && !empty {
             self.folder.path()
         } else {
-            tt("Choose folder")
+            tt("session.folder.pickerTitle")
         };
         let button = row()
             .id(id)
@@ -306,7 +310,7 @@ impl Shell {
                 .child(button.h(px(24.)).gap(px(5.)).px_1().rounded(px(5.)))
                 .when(!empty, |view| {
                     view.child(
-                        icon_button("clear-folder", "close", tt("No folder"), theme)
+                        icon_button("clear-folder", "close", tt("workspace.folder.none"), theme)
                             .size(12.)
                             .hit_size(24.)
                             .disabled(!enabled)
@@ -349,7 +353,7 @@ mod tests {
         assert!(!folder.finish(&pending));
         assert!(!folder.picking());
         assert_eq!(folder.path(), "");
-        assert_eq!(folder.label(), tt("No folder"));
+        assert_eq!(folder.label(), tt("workspace.folder.none"));
     }
     #[test]
     fn keyboard_wraps_and_skips_the_native_picker() {

@@ -88,7 +88,7 @@ impl Shell {
         let warning = linked.then(|| {
             div()
                 .text_color(theme.warn)
-                .child(tt("Review the draft from this link before sending."))
+                .child(tt("session.link.draftNotice"))
         });
         if self.selected.is_some() {
             return warning;
@@ -112,7 +112,7 @@ impl Shell {
                     view.child(
                         div()
                             .text_color(theme.warn)
-                            .child(tt("The folder from this link is unavailable.")),
+                            .child(tt("session.link.folderUnavailable")),
                     )
                 })
                 .children(warning)
@@ -120,13 +120,13 @@ impl Shell {
                     view.child(div().truncate().child(folder.to_owned()))
                 })
                 .child(
-                    button("dismiss-link", tt("Dismiss"), theme).on_click(cx.listener(
-                        |this, _, _, cx| {
+                    button("dismiss-link", tt("common.action.dismiss"), theme).on_click(
+                        cx.listener(|this, _, _, cx| {
                             this.pending_link = None;
                             this.linked_draft = false;
                             cx.notify();
-                        },
-                    )),
+                        }),
+                    ),
                 ),
         )
     }

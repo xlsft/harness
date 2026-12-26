@@ -6,13 +6,13 @@ use harness_ui::tooltip;
 fn relative(then: DateTime<Utc>, now: DateTime<Utc>) -> String {
     let minutes = (now - then).num_minutes();
     match minutes {
-        ..1 => tt("just now").into(),
-        1 => tt("1 minute ago").into(),
-        2..60 => format_tt("{0} minutes ago", &[&minutes]),
-        60..120 => tt("1 hour ago").into(),
-        120..1440 => format_tt("{0} hours ago", &[&(minutes / 60)]),
-        1440..2880 => tt("yesterday").into(),
-        2880..10080 => format_tt("{0} days ago", &[&(minutes / 1440)]),
+        ..1 => tt("common.time.justNow").into(),
+        1 => tt("transcript.time.minuteAgo").into(),
+        2..60 => format_tt("transcript.time.minutesAgo", &[&minutes]),
+        60..120 => tt("transcript.time.hourAgo").into(),
+        120..1440 => format_tt("transcript.time.hoursAgo", &[&(minutes / 60)]),
+        1440..2880 => tt("common.time.yesterday").into(),
+        2880..10080 => format_tt("common.time.daysAgo", &[&(minutes / 1440)]),
         _ => then.with_timezone(&Local).format("%Y-%m-%d").to_string(),
     }
 }

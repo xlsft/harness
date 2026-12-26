@@ -62,7 +62,7 @@ impl Shell {
         let trigger = icon_button(
             "trigger",
             "more",
-            format_tt("More for {0}", &[&section.label()]),
+            format_tt("session.group.actions", &[&section.label()]),
             theme,
         )
         .hit_size(20.)
@@ -78,7 +78,7 @@ impl Shell {
         .anchor(MenuAnchor::BottomLeft)
         .disabled(self.busy())
         .item(
-            menu_item(tt("New session"))
+            menu_item(tt("session.action.create"))
                 .icon("plus")
                 .debug_id("group-create")
                 .on_click(
@@ -87,16 +87,18 @@ impl Shell {
         );
         if !path.is_empty() && self.pane_available(Pane::Terminal) {
             let cwd = path.to_owned();
-            actions = actions.item(menu_item(tt("Open in terminal")).icon("term").on_click(
-                cx.listener(move |this, _, window, cx| {
-                    this.show_pane(Pane::Terminal, Some(cwd.clone()), window, cx)
-                }),
-            ));
+            actions = actions.item(
+                menu_item(tt("session.tasks.openTerminal"))
+                    .icon("term")
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.show_pane(Pane::Terminal, Some(cwd.clone()), window, cx)
+                    })),
+            );
         }
         let button = icon_button(
             SharedString::from(format!("group-create-{key}")),
             "plus",
-            tt("New session"),
+            tt("session.action.create"),
             theme,
         )
         .hit_size(20.)

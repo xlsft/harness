@@ -131,7 +131,7 @@ impl Terminal {
                 if !response.terminal.as_ref().is_some_and(|info| {
                     !info.terminal_id.is_empty() && info.session_id == session_id
                 }) {
-                    return Err(tt("That terminal tab has ended").into());
+                    return Err(tt("terminal.error.tabEnded").into());
                 }
                 Ok(response)
             },
@@ -177,11 +177,11 @@ impl Terminal {
         cx.notify();
         let prompt = window.prompt(
             PromptLevel::Warning,
-            tt("Kill this process?"),
+            tt("session.terminal.killConfirm"),
             Some(&tab.info.title),
             &[
-                PromptButton::cancel(tt("Cancel")),
-                PromptButton::new(tt("Kill process")),
+                PromptButton::cancel(tt("common.action.cancel")),
+                PromptButton::new(tt("session.terminal.kill")),
             ],
             cx,
         );
@@ -232,8 +232,7 @@ impl Terminal {
         if let Some(data) = input::paste(&text, tab.parser.screen().bracketed_paste()) {
             tab.write(data);
         } else {
-            tab.notice =
-                Some(tt("Paste a single line without control characters in this terminal.").into());
+            tab.notice = Some(tt("session.terminal.pasteRestriction").into());
         }
         cx.notify();
     }
@@ -293,7 +292,7 @@ impl Terminal {
                             icon_button(
                                 ("terminal-close", index),
                                 "close",
-                                tt("Close terminal tab"),
+                                tt("session.terminal.closeTab"),
                                 theme,
                             )
                             .disabled(self.busy())
@@ -310,7 +309,7 @@ impl Terminal {
             )
             .child(self.cursor.menu(theme, cx))
             .child(
-                icon_button("terminal-new", "plus", tt("New terminal tab"), theme)
+                icon_button("terminal-new", "plus", tt("session.terminal.newTab"), theme)
                     .disabled(self.busy())
                     .on_click(cx.listener(|pane, _, window, cx| {
                         pane.focus.focus(window);
@@ -326,16 +325,13 @@ impl Render for Terminal {
         let frame = pane::frame(theme);
         if let Some(device) = &self.remote {
             let name = if device.is_empty() {
-                tt("another computer")
+                tt("session.terminal.remoteFallback")
             } else {
                 device
             };
             return frame.child(pane::empty(
                 "term",
-                format_tt(
-                    "This session runs on {0}; terminals open on the computer a session runs on.",
-                    &[&name],
-                ),
+                format_tt("terminal.availability.remote", &[&name]),
                 "",
                 theme,
             ));
@@ -360,8 +356,8 @@ impl Render for Terminal {
             } else {
                 pane::empty(
                     "term",
-                    tt("No terminal tabs"),
-                    tt("Open a new terminal tab."),
+                    tt("terminal.tabs.empty"),
+                    tt("terminal.tabs.emptyHint"),
                     theme,
                 )
             });
@@ -369,9 +365,9 @@ impl Render for Terminal {
         let cwd = tab.info.cwd.clone();
         let selection = tab.selection.text(tab.parser.screen());
         let label = if selection.is_some() {
-            tt("Copy selection")
+            tt("common.action.copySelection")
         } else {
-            tt("Copy terminal output")
+            tt("terminal.action.copyOutput")
         };
         let output = selection
             .clone()
@@ -384,14 +380,16 @@ impl Render for Terminal {
                     .text_color(theme.warn)
                     .child(notice.clone())
                     .when(tab.failed, |bar| {
-                        bar.child(button("terminal-retry", tt("Retry"), theme).on_click(
-                            cx.listener(|pane, _, _, cx| {
-                                if let Some(tab) = pane.tabs.get_mut(pane.selected) {
-                                    tab.attach(pane.ctx.service.clone(), None, cx);
-                                    cx.notify();
-                                }
-                            }),
-                        ))
+                        bar.child(
+                            button("terminal-retry", tt("common.action.retry"), theme).on_click(
+                                cx.listener(|pane, _, _, cx| {
+                                    if let Some(tab) = pane.tabs.get_mut(pane.selected) {
+                                        tab.attach(pane.ctx.service.clone(), None, cx);
+                                        cx.notify();
+                                    }
+                                }),
+                            ),
+                        )
                     }),
             );
         }
@@ -401,10 +399,10 @@ impl Render for Terminal {
                 row()
                     .gap(px(9.))
                     .p_2()
-                    .child(tt("Process exited with code"))
+                    .child(tt("terminal.process.exitCode"))
                     .child(code.to_string())
                     .child(
-                        button("terminal-restart", tt("Restart"), theme)
+                        button("terminal-restart", tt("terminal.action.restart"), theme)
                             .disabled(self.busy())
                             .on_click(cx.listener(move |pane, _, window, cx| {
                                 pane.focus.focus(window);
@@ -418,7 +416,7 @@ impl Render for Terminal {
                 .gap_1()
                 .px_2()
                 .when(tab.input.is_none() && !tab.failed, |bar| {
-                    bar.child(tt("Reconnecting…"))
+                    bar.child(tt("terminal.status.reconnecting"))
                 })
                 .child(
                     div()
@@ -431,17 +429,21 @@ impl Render for Terminal {
                 .child(copy_button(
                     "terminal-copy-path",
                     "folder",
-                    tt("Copy working directory"),
+                    tt("terminal.action.copyDirectory"),
                     theme,
                     move || cwd.clone(),
                 ))
                 .when_some(selection, |bar, text| {
                     bar.child(
-                        icon_button("terminal-add", "plus", tt("Add to prompt"), theme).on_click(
-                            cx.listener(move |pane, _, window, cx| {
-                                pane.ctx.append_draft(&text, window, cx)
-                            }),
-                        ),
+                        icon_button(
+                            "terminal-add",
+                            "plus",
+                            tt("composer.action.addToPrompt"),
+                            theme,
+                        )
+                        .on_click(cx.listener(
+                            move |pane, _, window, cx| pane.ctx.append_draft(&text, window, cx),
+                        )),
                     )
                 })
                 .child(copy_button(
@@ -452,21 +454,30 @@ impl Render for Terminal {
                     move || output.clone(),
                 ))
                 .child(
-                    icon_button("terminal-paste", "clipboard", tt("Paste"), theme)
-                        .disabled(tab.failed)
-                        .on_click(cx.listener(|pane, _, window, cx| pane.paste(window, cx))),
+                    icon_button(
+                        "terminal-paste",
+                        "clipboard",
+                        tt("common.action.paste"),
+                        theme,
+                    )
+                    .disabled(tab.failed)
+                    .on_click(cx.listener(|pane, _, window, cx| pane.paste(window, cx))),
                 )
                 .child(
-                    icon_button("terminal-clear", "trash", tt("Clear terminal"), theme).on_click(
-                        cx.listener(|pane, _, _, cx| {
-                            if let Some(tab) = pane.tabs.get_mut(pane.selected) {
-                                tab.selection = Default::default();
-                                tab.parser.screen_mut().clear_scrollback();
-                                tab.parser.process(b"\x1b[2J\x1b[H");
-                                cx.notify();
-                            }
-                        }),
-                    ),
+                    icon_button(
+                        "terminal-clear",
+                        "trash",
+                        tt("terminal.action.clear"),
+                        theme,
+                    )
+                    .on_click(cx.listener(|pane, _, _, cx| {
+                        if let Some(tab) = pane.tabs.get_mut(pane.selected) {
+                            tab.selection = Default::default();
+                            tab.parser.screen_mut().clear_scrollback();
+                            tab.parser.process(b"\x1b[2J\x1b[H");
+                            cx.notify();
+                        }
+                    })),
                 ),
         )
     }

@@ -17,11 +17,11 @@ impl Providers {
             return;
         }
         let input =
-            cx.new(|cx| TextInput::single_line(tt("Model to pull, e.g. qwen3:8b"), window, cx));
+            cx.new(|cx| TextInput::single_line(tt("providers.pull.placeholder"), window, cx));
         self.form = Some(Form::Pull {
             _watch: cx.subscribe(&input, |_, _, _: &Changed, cx| cx.notify()),
             input,
-            status: tt("Starting").into(),
+            status: tt("browser.preview.starting").into(),
             percent: 0,
         });
         cx.notify();
@@ -56,7 +56,7 @@ impl Providers {
                         }
                     });
                 }
-                Err(tt("The download ended unexpectedly.").to_owned())
+                Err(tt("providers.pull.interrupted").to_owned())
             },
             cx,
         );

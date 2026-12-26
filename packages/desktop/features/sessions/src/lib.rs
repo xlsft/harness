@@ -51,23 +51,32 @@ pub const TOOLS: &[ToolPresentation] = &[
     },
     control("sessions.model", "SessionSetModel", |call| {
         tool_label_with(call, |input| {
-            Some(format_tt("Model: {0}", &[&input["model"].as_str()?]))
+            Some(format_tt(
+                "tools.session.model",
+                &[&input["model"].as_str()?],
+            ))
         })
     }),
     control("sessions.effort", "SessionSetEffort", |call| {
         tool_label_with(call, |input| {
-            Some(format_tt("Effort: {0}", &[&input["effort"].as_str()?]))
+            Some(format_tt(
+                "tools.session.effort",
+                &[&input["effort"].as_str()?],
+            ))
         })
     }),
     control("sessions.title", "SessionSetTitle", |call| {
         tool_label_with(call, |input| {
-            Some(format_tt("Title: {0}", &[&input["title"].as_str()?]))
+            Some(format_tt(
+                "tools.session.title",
+                &[&input["title"].as_str()?],
+            ))
         })
     }),
     control("sessions.mode", "SessionSetMode", |call| {
         tool_label_with(call, |input| {
             Some(format_tt(
-                "Mode: {0}",
+                "tools.session.mode",
                 &[&mode_label(input["mode"].as_str()?)],
             ))
         })
@@ -126,7 +135,7 @@ const fn launch(id: &'static str, name: &'static str) -> ToolPresentation {
             Some(format!(
                 "{}\n{}",
                 input["prompt"].as_str()?,
-                tt("Not available here")
+                tt("tools.session.unavailable")
             ))
         },
         ..ToolPresentation::exact(id, name)
@@ -139,14 +148,14 @@ fn launch_title(call: ToolCall<'_>) -> Option<String> {
     let initiation = input["initiation"].as_str();
     if initiation == Some("own_initiative") {
         if call.finished.is_some_and(|result| result.is_error) {
-            return Some(tt("Could not propose a session").to_owned());
+            return Some(tt("tools.session.proposalFailed").to_owned());
         }
         return Some(title.to_owned());
     }
     if let Some(result) = call.finished {
         if result.is_error {
             return Some(if result.summary.is_empty() {
-                tt("Could not start the session").to_owned()
+                tt("tools.session.startFailed").to_owned()
             } else {
                 result.summary.clone()
             });
@@ -155,14 +164,14 @@ fn launch_title(call: ToolCall<'_>) -> Option<String> {
         return session_row(&data, data["session_id"].as_str()?, title);
     }
     (initiation != Some("offer") && call.started.is_some())
-        .then(|| format_tt("Starting a session: {0}", &[&title]))
+        .then(|| format_tt("tools.session.starting", &[&title]))
 }
 
 fn session_list(call: ToolCall<'_>) -> Option<String> {
     let data = tool_result(call)?;
     let sessions = data["sessions"].as_array()?;
     if sessions.is_empty() {
-        return Some(tt("No sessions").to_owned());
+        return Some(tt("tools.session.empty").to_owned());
     }
     let rows = sessions
         .iter()

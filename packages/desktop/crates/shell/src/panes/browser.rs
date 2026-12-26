@@ -22,7 +22,8 @@ use surface::Surface;
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx: &mut Context<Browser>| {
-        let address = cx.new(|cx| TextInput::single_line(tt("Type a URL"), window, cx));
+        let address =
+            cx.new(|cx| TextInput::single_line(tt("browser.address.placeholder"), window, cx));
         cx.subscribe_in(&address, window, |pane, field, _: &Submit, window, cx| {
             let url = navigation::destination(field.read(cx).value());
             if !url.is_empty() && pane.send(json!({"type":"navigate","url":url}), cx) {
@@ -162,7 +163,7 @@ impl Browser {
             },
             |this, _| {
                 this.confirmation = None;
-                this.notice = Some(tt("Browsing data cleared"));
+                this.notice = Some(tt("browser.data.cleared"));
             },
         );
     }
@@ -175,31 +176,53 @@ impl Render for Browser {
         if !self.local() {
             return frame.child(pane::empty(
                 "globe",
-                tt("This session cannot open a local browser."),
+                tt("browser.session.unavailable"),
                 "",
                 theme,
             ));
         }
         let frame = frame
-            .when(self.state.is_some() && self.confirmation.is_none(), |frame| frame.child(self.navigation(theme, cx)))
+            .when(
+                self.state.is_some() && self.confirmation.is_none(),
+                |frame| frame.child(self.navigation(theme, cx)),
+            )
             .children(self.preview.clone())
-            .when_some(self.stop.error().or(self.clear.error()).or(self.notice), |frame, text| frame.child(
-                div().px(px(12.)).py(px(6.)).text_color(theme.muted).child(text.to_owned())))
-            .when(self.state.as_ref().is_some_and(|state|state.real_chrome), |frame| frame.child(
-                div().px(px(12.)).py(px(6.)).text_color(theme.warn)
-                    .child(tt("In your own Chrome, with your sign-ins. The agent reaches only sites you allow."))));
+            .when_some(
+                self.stop.error().or(self.clear.error()).or(self.notice),
+                |frame, text| {
+                    frame.child(
+                        div()
+                            .px(px(12.))
+                            .py(px(6.))
+                            .text_color(theme.muted)
+                            .child(text.to_owned()),
+                    )
+                },
+            )
+            .when(
+                self.state.as_ref().is_some_and(|state| state.real_chrome),
+                |frame| {
+                    frame.child(
+                        div()
+                            .px(px(12.))
+                            .py(px(6.))
+                            .text_color(theme.warn)
+                            .child(tt("browser.profile.personalHint")),
+                    )
+                },
+            );
         if let Some(confirmation) = &self.confirmation {
             return frame.child(
                 column()
                     .p_3()
                     .gap_2()
-                    .child(tt("Clear browsing data"))
+                    .child(tt("browser.action.clearData"))
                     .child(confirmation.field(theme))
                     .child(
                         row()
                             .gap_2()
                             .child(
-                                button("cancel-clear", tt("Cancel"), theme)
+                                button("cancel-clear", tt("common.action.cancel"), theme)
                                     .disabled(self.busy())
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.confirmation = None;
@@ -208,7 +231,7 @@ impl Render for Browser {
                                     })),
                             )
                             .child(
-                                button("confirm-clear", tt("Clear browsing data"), theme)
+                                button("confirm-clear", tt("browser.action.clearData"), theme)
                                     .color(theme.bad)
                                     .disabled(self.busy() || !confirmation.valid(cx))
                                     .on_click(cx.listener(|this, _, _, cx| this.clear(cx))),
@@ -218,16 +241,47 @@ impl Render for Browser {
         }
         match &self.phase {
             Phase::Opening => frame.child(pane::loading(theme)),
-            Phase::Reconnecting => frame.child(pane::empty("globe", tt("Reconnecting to the browser…"), "", theme)),
-            Phase::Unavailable => frame.child(pane::empty("globe", tt("No browser found on this computer"), tt("Install Chrome, Chromium, Edge or Brave."), theme)
-                .child(button("check-browser", tt("Retry"), theme).on_click(cx.listener(|this, _, window, cx| this.start(window, cx))))),
-            Phase::Failed(error) => frame.child(pane::retry(error.clone(), theme, cx.listener(|this, _, window, cx| this.start(window, cx)))),
-            Phase::Stopped => {
-                frame.child(pane::empty("globe", tt("Browser disconnected"), "", theme)
-                    .child(button("open-browser", tt("Open browser"), theme).on_click(cx.listener(|this, _, window, cx| this.start(window, cx)))))
+            Phase::Reconnecting => frame.child(pane::empty(
+                "globe",
+                tt("browser.connection.reconnecting"),
+                "",
+                theme,
+            )),
+            Phase::Unavailable => frame.child(
+                pane::empty(
+                    "globe",
+                    tt("browser.install.missing"),
+                    tt("browser.install.supported"),
+                    theme,
+                )
+                .child(
+                    button("check-browser", tt("common.action.retry"), theme)
+                        .on_click(cx.listener(|this, _, window, cx| this.start(window, cx))),
+                ),
+            ),
+            Phase::Failed(error) => frame.child(pane::retry(
+                error.clone(),
+                theme,
+                cx.listener(|this, _, window, cx| this.start(window, cx)),
+            )),
+            Phase::Stopped => frame.child(
+                pane::empty("globe", tt("browser.status.disconnected"), "", theme).child(
+                    button("open-browser", tt("common.action.openBrowser"), theme)
+                        .on_click(cx.listener(|this, _, window, cx| this.start(window, cx))),
+                ),
+            ),
+            Phase::Watching
+                if self
+                    .tab()
+                    .is_none_or(|tab| matches!(tab.url.as_str(), "" | "about:blank")) =>
+            {
+                frame.child(pane::empty(
+                    "globe",
+                    tt("browser.empty.title"),
+                    tt("browser.empty.description"),
+                    theme,
+                ))
             }
-            Phase::Watching if self.tab().is_none_or(|tab| matches!(tab.url.as_str(), ""|"about:blank")) => frame.child(
-                pane::empty("globe", tt("Browse with the agent"), tt("Type a URL, or ask the agent to open, click and check pages. It sees this same browser, and asks before acting on a new site."), theme)),
             Phase::Watching => frame.child(self.stage(theme, cx)),
         }
     }

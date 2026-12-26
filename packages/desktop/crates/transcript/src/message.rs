@@ -42,9 +42,9 @@ impl Action {
 
     fn label(self) -> (&'static str, &'static str) {
         match self {
-            Self::Edit => ("edit", tt("Edit in composer")),
-            Self::Reply => ("quote", tt("Reply")),
-            Self::SideChat => ("chat", tt("New side chat with this message")),
+            Self::Edit => ("edit", tt("transcript.message.editDraft")),
+            Self::Reply => ("quote", tt("transcript.message.reply")),
+            Self::SideChat => ("chat", tt("transcript.message.startSideChat")),
         }
     }
 
@@ -112,7 +112,9 @@ impl Transcript {
         let mut previews = harness_ui::Previews::default();
         for (part_index, part) in parts.iter().enumerate() {
             body = match part.block.as_ref() {
-                Some(Block::Text(text)) if text.object.is_some() => body.child(tt("Attachment")),
+                Some(Block::Text(text)) if text.object.is_some() => {
+                    body.child(tt("common.label.attachment"))
+                }
                 Some(Block::Text(text)) if author == Author::Assistant => body.child(
                     harness_markdown::blocks(("markdown", part_index), &text.text, &theme),
                 ),
@@ -134,7 +136,7 @@ impl Transcript {
                 Some(Block::Document(document)) if !document.title.is_empty() => {
                     body.child(document.title.clone())
                 }
-                Some(Block::Document(_)) => body.child(tt("Document")),
+                Some(Block::Document(_)) => body.child(tt("common.label.document")),
                 _ => body,
             };
         }
@@ -150,7 +152,7 @@ impl Transcript {
                 .child(
                     row()
                         .id("read")
-                        .tooltip(tooltip(tt("Read")))
+                        .tooltip(tooltip(tt("transcript.message.readReceipt")))
                         .child(icon("check", 12., theme.accent))
                         .child(div().ml(px(-7.)).child(icon("check", 12., theme.accent))),
                 )
@@ -162,9 +164,9 @@ impl Transcript {
                     "plain",
                     "clipboard",
                     if empty {
-                        tt("No text to copy")
+                        tt("transcript.message.copyUnavailable")
                     } else {
-                        tt("Copy text")
+                        tt("common.action.copyText")
                     },
                     theme,
                     move || harness_markdown::plain_text(&plain, &theme),
@@ -173,15 +175,19 @@ impl Transcript {
             );
         }
         let (glyph, label) = match author {
-            Author::User => ("copy", tt("Copy message")),
-            Author::Assistant => ("md", tt("Copy Markdown")),
+            Author::User => ("copy", tt("transcript.message.copy")),
+            Author::Assistant => ("md", tt("transcript.message.copyMarkdown")),
         };
         let raw = source.clone();
         footer = footer.child(
             copy_button(
                 "source",
                 glyph,
-                if empty { tt("No text to copy") } else { label },
+                if empty {
+                    tt("transcript.message.copyUnavailable")
+                } else {
+                    label
+                },
                 theme,
                 move || raw.to_string(),
             )

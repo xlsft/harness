@@ -27,7 +27,10 @@ pub const TOOLS: &[ToolPresentation] = &[
         body: row_only,
         title: |call| {
             tool_summary_with(call, |input| {
-                Some(format_tt("Suggest branch {0}", &[&input["name"].as_str()?]))
+                Some(format_tt(
+                    "tools.git.proposeBranch",
+                    &[&input["name"].as_str()?],
+                ))
             })
         },
         ..ToolPresentation::exact("git.propose", "ProposeBranch")
@@ -39,8 +42,8 @@ pub const TOOLS: &[ToolPresentation] = &[
             tool_summary_with(call, |input| {
                 Some(
                     match input["base_ref"].as_str().filter(|base| !base.is_empty()) {
-                        Some(base) => format_tt("Sync with {0}", &[&base]),
-                        None => tt("Sync with base").into(),
+                        Some(base) => format_tt("tools.git.syncWithRef", &[&base]),
+                        None => tt("tools.git.syncWithBase").into(),
                     },
                 )
             })
@@ -66,8 +69,8 @@ pub const TOOLS: &[ToolPresentation] = &[
         icon: PULL_REQUEST,
         title: |call| {
             tool_summary_with(call, |input| match input["enabled"].as_bool()? {
-                true => Some(tt("Watch the pull request").into()),
-                false => Some(tt("Stop watching the pull request").into()),
+                true => Some(tt("tools.pullRequest.watch").into()),
+                false => Some(tt("tools.pullRequest.unwatch").into()),
             })
         },
         ..ToolPresentation::exact("git.monitor", "PrMonitor")
@@ -83,10 +86,12 @@ fn enter_worktree(call: ToolCall<'_>) -> Option<String> {
     tool_summary_with(call, |input| {
         let field = |key: &str| input[key].as_str().filter(|s| !s.is_empty());
         Some(match (field("name"), field("base_ref")) {
-            (Some(name), Some(base)) => format_tt("Enter worktree {0} from {1}", &[&name, &base]),
-            (Some(name), None) => format_tt("Enter worktree {0}", &[&name]),
-            (None, Some(base)) => format_tt("Enter worktree from {0}", &[&base]),
-            (None, None) => tt("Enter worktree").into(),
+            (Some(name), Some(base)) => {
+                format_tt("tools.worktree.enterNamedFromRef", &[&name, &base])
+            }
+            (Some(name), None) => format_tt("tools.worktree.enterNamed", &[&name]),
+            (None, Some(base)) => format_tt("tools.worktree.enterFromRef", &[&base]),
+            (None, None) => tt("tools.worktree.enter").into(),
         })
     })
 }
@@ -94,11 +99,9 @@ fn enter_worktree(call: ToolCall<'_>) -> Option<String> {
 fn exit_worktree(call: ToolCall<'_>) -> Option<String> {
     tool_summary_with(call, |input| {
         let label = match input["action"].as_str()? {
-            "remove" if input["discard_changes"] == true => {
-                tt("Remove worktree, discarding changes")
-            }
-            "remove" => tt("Remove worktree"),
-            "keep" => tt("Leave worktree"),
+            "remove" if input["discard_changes"] == true => tt("tools.worktree.discard"),
+            "remove" => tt("tools.worktree.remove"),
+            "keep" => tt("tools.worktree.leave"),
             _ => return None,
         };
         Some(label.into())
@@ -118,12 +121,14 @@ fn pull_request(call: ToolCall<'_>) -> Option<String> {
 fn auto_merge(call: ToolCall<'_>) -> Option<String> {
     tool_summary_with(call, |input| {
         if !input["enabled"].as_bool()? {
-            return Some(tt("Turn off auto-merge").into());
+            return Some(tt("tools.pullRequest.disableAutoMerge").into());
         }
         Some(
             match input["method"].as_str().filter(|method| !method.is_empty()) {
-                Some(method) => format_tt("Turn on auto-merge ({0})", &[&method]),
-                None => tt("Turn on auto-merge").into(),
+                Some(method) => {
+                    format_tt("tools.pullRequest.enableAutoMergeWithMethod", &[&method])
+                }
+                None => tt("tools.pullRequest.enableAutoMerge").into(),
             },
         )
     })

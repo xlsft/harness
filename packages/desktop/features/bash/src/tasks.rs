@@ -12,7 +12,7 @@ pub(super) fn row(call: ToolCall<'_>) -> Option<String> {
 
 fn task(input: &Value) -> Option<String> {
     let id = input["task_id"].as_str().filter(|id| !id.is_empty())?;
-    Some(format_tt("task {0}", &[&id]))
+    Some(format_tt("tools.bash.task.target", &[&id]))
 }
 
 fn pattern(input: &Value) -> String {
@@ -31,9 +31,9 @@ pub(super) fn monitor(call: ToolCall<'_>) -> Option<String> {
     if let Some(persistent) = tool_result(call).and_then(|result| result["persistent"].as_bool()) {
         label.push_str(" · ");
         label.push_str(if persistent {
-            tt("watching")
+            tt("tools.bash.monitor.watching")
         } else {
-            tt("until first match")
+            tt("tools.monitor.firstMatch")
         });
     }
     Some(label)
@@ -45,7 +45,7 @@ fn condition(input: &Value) -> Option<String> {
             Some(host) if !host.is_empty() => format!("{host}:{port}"),
             _ => port.to_string(),
         };
-        return Some(format_tt("port {0}", &[&address]));
+        return Some(format_tt("tools.wait.port", &[&address]));
     }
     if let Some(task) = task(input) {
         return Some(format!("{task}{}", pattern(input)));
@@ -56,7 +56,7 @@ fn condition(input: &Value) -> Option<String> {
         .next()
         .filter(|name| !name.is_empty())?;
     let target = if input["changed"] == true {
-        format_tt("{0} to change", &[&file])
+        format_tt("tools.wait.pathChange", &[&file])
     } else {
         file.to_owned()
     };
@@ -69,7 +69,7 @@ pub(super) fn wait(call: ToolCall<'_>) -> Option<String> {
     let mut label = tool_name(call).to_owned();
     if let Some(ms) = input["timeout"].as_u64() {
         label.push(' ');
-        label.push_str(&format_tt("up to {0}", &[&timing::limit(ms)]));
+        label.push_str(&format_tt("tools.wait.limit", &[&timing::limit(ms)]));
         label.push_str(" ·");
     }
     label.push(' ');
@@ -83,11 +83,11 @@ pub(super) fn wait(call: ToolCall<'_>) -> Option<String> {
         let elapsed = timing::elapsed(ms);
         label.push_str(" · ");
         if met {
-            label.push_str(tt("ready"));
+            label.push_str(tt("tools.wait.ready"));
             label.push_str(" · ");
             label.push_str(&elapsed);
         } else {
-            label.push_str(&format_tt("waited {0}", &[&elapsed]));
+            label.push_str(&format_tt("tools.wait.elapsed", &[&elapsed]));
         }
     }
     Some(label)
@@ -100,10 +100,10 @@ pub(super) fn output(call: ToolCall<'_>) -> Option<String> {
     let mut label = format!("{} {id}{}", tool_name(call), pattern(&input));
     if let Some(result) = tool_result(call) {
         let state = match result["status"].as_str() {
-            Some("running") => tt("running").to_owned(),
-            Some("killed") => tt("killed").to_owned(),
+            Some("running") => tt("process.status.running").to_owned(),
+            Some("killed") => tt("process.status.killed").to_owned(),
             Some("exited") => format_tt(
-                "exit {0}",
+                "process.status.exitCode",
                 &[&result["exit_code"].as_i64().unwrap_or_default()],
             ),
             _ => return Some(label),
@@ -112,7 +112,7 @@ pub(super) fn output(call: ToolCall<'_>) -> Option<String> {
         label.push_str(&state);
         if result["timed_out"] == true {
             label.push_str(" · ");
-            label.push_str(tt("timed out"));
+            label.push_str(tt("process.status.timedOut"));
         }
     }
     Some(label)

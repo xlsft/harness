@@ -43,7 +43,7 @@ impl Shell {
             .id("session-tools-more")
             .size(px(28.))
             .justify_center()
-            .tooltip(tooltip(tt("More tools")))
+            .tooltip(tooltip(tt("session.header.moreTools")))
             .child(icon("more", 15., theme.muted));
         row()
             .gap(px(6.))
@@ -99,8 +99,13 @@ impl Shell {
             .h_full()
             .pl(px(left))
             .child(
-                icon_button("sidebar", "sidebar", tt("Toggle sidebar"), theme)
-                    .on_click(cx.listener(|this, _, window, cx| this.toggle_sidebar(window, cx))),
+                icon_button(
+                    "sidebar",
+                    "sidebar",
+                    tt("session.header.toggleSidebar"),
+                    theme,
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_sidebar(window, cx))),
             )
             .when(expanded, |view| {
                 view.when(sidebar_only, |view| view.w_full())
@@ -113,14 +118,14 @@ impl Shell {
                     .gap(px(2.))
                     .child(drag_region())
                     .child(
-                        icon_button("back", "left", tt("Back"), theme)
+                        icon_button("back", "left", tt("common.action.back"), theme)
                             .size(14.)
                             .hit_size(26.)
                             .disabled(!self.can_go_back())
                             .on_click(cx.listener(|this, _, window, cx| this.go_back(window, cx))),
                     )
                     .child(
-                        icon_button("forward", "right", tt("Forward"), theme)
+                        icon_button("forward", "right", tt("common.action.forward"), theme)
                             .size(14.)
                             .hit_size(26.)
                             .disabled(!self.can_go_forward())
@@ -145,8 +150,8 @@ impl Shell {
             .and_then(|id| self.sessions.get(id));
         let heading = match current {
             Some(session) => title(session),
-            None if self.selected.is_some() => tt("Opening session…"),
-            None => tt("New session"),
+            None if self.selected.is_some() => tt("session.status.opening"),
+            None => tt("session.action.create"),
         };
         let label = row()
             .pl(px(if expanded { 16. } else { 6. }))

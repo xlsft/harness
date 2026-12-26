@@ -215,7 +215,12 @@ impl Render for SideChats {
         let theme = Theme::from_appearance(window.appearance());
         let frame = pane::frame(theme);
         if self.remote {
-            return frame.child(pane::empty("chat", tt("Side chats run on the session's machine"), tt("This session belongs to another machine. Open a side chat from that machine's app."), theme));
+            return frame.child(pane::empty(
+                "chat",
+                tt("session.sideChat.remoteTitle"),
+                tt("session.sideChat.remoteHint"),
+                theme,
+            ));
         }
         if let Some(error) = self.listing.error() {
             return frame.child(pane::retry(
@@ -244,7 +249,9 @@ impl Render for SideChats {
                                 |(index, (tab, _))| {
                                     let title = match &tab.read(cx).info {
                                         Some(info) => info.title.clone(),
-                                        None if self.tabs.len() > 1 => tt("Side chat").to_owned(),
+                                        None if self.tabs.len() > 1 => {
+                                            tt("sideChat.title").to_owned()
+                                        }
                                         None => return None,
                                     };
                                     Some(
@@ -265,7 +272,7 @@ impl Render for SideChats {
                     )
                     .when(tab.info.is_some(), |bar| {
                         bar.child(
-                            icon_button("close-chat", "close", tt("Close side chat"), theme)
+                            icon_button("close-chat", "close", tt("session.sideChat.close"), theme)
                                 .disabled(locked || tab.saving())
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     let Some(info) = &this.tabs[this.selected].0.read(cx).info
@@ -279,7 +286,7 @@ impl Render for SideChats {
                         )
                     })
                     .child(
-                        icon_button("new-chat", "plus", tt("New side chat"), theme)
+                        icon_button("new-chat", "plus", tt("session.sideChat.create"), theme)
                             .disabled(locked || tab.saving())
                             .on_click(cx.listener(|this, _, _, cx| this.new_chat(cx))),
                     ),
@@ -291,17 +298,17 @@ impl Render for SideChats {
             return view
                 .child(
                     pane::body("delete-chat", theme)
-                        .child(pane::section(tt("Delete side chat?"), theme))
+                        .child(pane::section(tt("session.sideChat.deleteTitle"), theme))
                         .child(
                             div()
                                 .text_color(theme.bad)
-                                .child(tt("This deletes the side chat and all its messages.")),
+                                .child(tt("session.sideChat.deleteWarning")),
                         )
                         .child(field.field(theme))
                         .child(
                             row()
                                 .child(
-                                    button("cancel-delete", tt("Cancel"), theme)
+                                    button("cancel-delete", tt("common.action.cancel"), theme)
                                         .disabled(locked)
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.confirmation = None;
@@ -310,14 +317,16 @@ impl Render for SideChats {
                                         })),
                                 )
                                 .child(
-                                    button("delete-chat-confirm", tt("Delete"), theme)
-                                        .color(theme.bad)
-                                        .disabled(
-                                            locked
-                                                || field.target() != info.title
-                                                || !field.valid(cx),
-                                        )
-                                        .on_click(cx.listener(|this, _, _, cx| this.delete(cx))),
+                                    button(
+                                        "delete-chat-confirm",
+                                        tt("common.action.delete"),
+                                        theme,
+                                    )
+                                    .color(theme.bad)
+                                    .disabled(
+                                        locked || field.target() != info.title || !field.valid(cx),
+                                    )
+                                    .on_click(cx.listener(|this, _, _, cx| this.delete(cx))),
                                 ),
                         ),
                 )

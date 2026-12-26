@@ -52,7 +52,7 @@ impl Files {
                     })
                     .await?;
                 if response.not_modified {
-                    previous.ok_or_else(|| tt("File unavailable").to_owned())
+                    previous.ok_or_else(|| tt("files.error.unavailable").to_owned())
                 } else {
                     Ok(response)
                 }
@@ -84,7 +84,7 @@ impl Files {
         let title = Path::new(path)
             .file_name()
             .and_then(|name| name.to_str())
-            .unwrap_or_else(|| tt("File unavailable"));
+            .unwrap_or_else(|| tt("files.error.unavailable"));
         let toolbar = pane::toolbar(theme)
             .child(
                 div()
@@ -104,13 +104,13 @@ impl Files {
                 bar.child(copy_button(
                     "copy-path",
                     "copy",
-                    tt("Copy path"),
+                    tt("common.action.copyPath"),
                     theme,
                     move || path.clone(),
                 ))
             })
             .child(
-                icon_button("close-file", "x", tt("Close file"), theme)
+                icon_button("close-file", "x", tt("files.viewer.close"), theme)
                     .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
             );
         let view = column()
@@ -124,7 +124,7 @@ impl Files {
             let path = path.to_owned();
             return view.child(pane::retry(
                 if private {
-                    tt("File unavailable").to_owned()
+                    tt("files.error.unavailable").to_owned()
                 } else {
                     error.to_owned()
                 },
@@ -136,7 +136,7 @@ impl Files {
             return view.child(pane::loading(theme));
         };
         if file.too_large {
-            return view.child(pane::empty("file", tt("File too large"), "", theme));
+            return view.child(pane::empty("file", tt("files.viewer.tooLarge"), "", theme));
         }
         if !file.data.is_empty() && file.mime.starts_with("image/") {
             return view.child(
@@ -148,13 +148,13 @@ impl Files {
         if file.is_binary {
             return view.child(pane::empty(
                 "file",
-                tt("No preview for this file"),
+                tt("files.viewer.unsupported"),
                 file.mime.clone(),
                 theme,
             ));
         }
         if file.text.is_empty() {
-            return view.child(pane::empty("file", tt("Empty file"), "", theme));
+            return view.child(pane::empty("file", tt("files.viewer.empty"), "", theme));
         }
         let font = mono(cx);
         let key = SharedString::from(format!("file-source-{path}"));
@@ -198,7 +198,7 @@ impl Files {
         .flex_1()
         .min_h_0();
         view.when(file.truncated, |view| {
-            view.child(pane::section(tt("File truncated"), theme).text_color(theme.warn))
+            view.child(pane::section(tt("files.viewer.truncated"), theme).text_color(theme.warn))
         })
         .child(source)
     }

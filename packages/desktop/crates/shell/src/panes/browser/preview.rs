@@ -133,8 +133,11 @@ impl Preview {
         let active = self.filter.server_id == id;
         let (color, label) = match server.status() {
             Status::Running => (theme.ok, String::new()),
-            Status::Starting => (theme.warn, tt("Starting").to_owned()),
-            _ => (theme.bad, format_tt("Exited {0}", &[&server.exit_code])),
+            Status::Starting => (theme.warn, tt("browser.preview.starting").to_owned()),
+            _ => (
+                theme.bad,
+                format_tt("browser.preview.exitCode", &[&server.exit_code]),
+            ),
         };
         pane::item(("preview", index), theme)
             .tooltip(tooltip(server.command_line.clone()))
@@ -149,7 +152,7 @@ impl Preview {
             .child(format!(":{}", server.port))
             .child(div().flex_1().truncate().child(label))
             .child(
-                button(("logs", index), tt("Logs"), theme)
+                button(("logs", index), tt("browser.preview.logs"), theme)
                     .selected(active)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.select(
@@ -166,14 +169,16 @@ impl Preview {
                     view.child(
                         menu(
                             ("stop-preview", index),
-                            div().text_color(theme.bad).child(tt("Stop")),
+                            div().text_color(theme.bad).child(tt("common.action.stop")),
                             theme,
                         )
                         .disabled(self.stop.loading())
                         .item(
-                            menu_item(tt("Stop server? Click again")).danger().on_click(
-                                cx.listener(move |this, _, _, cx| this.stop(id.clone(), cx)),
-                            ),
+                            menu_item(tt("browser.preview.confirmStop"))
+                                .danger()
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.stop(id.clone(), cx)),
+                                ),
                         ),
                     )
                 },
@@ -221,7 +226,7 @@ impl Render for Preview {
             bar = bar
                 .child(
                     row().px(px(12.)).child(
-                        button("errors", tt("Errors only"), theme)
+                        button("errors", tt("browser.preview.errorsOnly"), theme)
                             .selected(self.filter.errors_only)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.select(
@@ -246,9 +251,9 @@ impl Render for Preview {
                         .child(if !lines.is_empty() {
                             lines
                         } else if self.logs.loading() {
-                            tt("Loading").into()
+                            tt("common.status.loading").into()
                         } else {
-                            tt("No output.").into()
+                            tt("browser.preview.emptyLogs").into()
                         }),
                 );
         }

@@ -41,7 +41,7 @@ impl Confirmation {
     /// Render the localized prompt with its single-line response field.
     pub fn field(&self, theme: Theme) -> Div {
         pane::field(
-            format_tt("Type {0} to confirm", &[&self.target]),
+            format_tt("common.confirmation.typeName", &[&self.target]),
             self.input.clone(),
             theme,
         )

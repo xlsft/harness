@@ -48,17 +48,27 @@ impl Diagnostics {
             .unwrap_or_default();
         let facts = [
             (
-                tt("App"),
-                format!("{} {}", tt("Desktop"), env!("CARGO_PKG_VERSION")),
+                tt("diagnostics.version.app"),
+                format!(
+                    "{} {}",
+                    tt("common.label.desktop"),
+                    env!("CARGO_PKG_VERSION")
+                ),
             ),
-            (tt("Client"), client.unwrap_or_default().to_owned()),
-            (tt("Server"), server.unwrap_or_default().to_owned()),
             (
-                tt("Models"),
+                tt("diagnostics.version.client"),
+                client.unwrap_or_default().to_owned(),
+            ),
+            (
+                tt("common.label.server"),
+                server.unwrap_or_default().to_owned(),
+            ),
+            (
+                tt("models.catalog.title"),
                 if models == 0 {
                     String::new()
                 } else {
-                    format_tt("{0} available", &[&models])
+                    format_tt("diagnostics.version.updateAvailable", &[&models])
                 },
             ),
         ];
@@ -75,11 +85,9 @@ impl Diagnostics {
                         div()
                             .text_size(px(17.))
                             .text_color(theme.strong)
-                            .child(tt("Your workflow, unbounded.")),
+                            .child(tt("about.tagline")),
                     )
-                    .child(tt(
-                        "The coding agent you already know, with any model and a server you own.",
-                    )),
+                    .child(tt("about.description")),
             )
             .child(
                 row()
@@ -112,26 +120,30 @@ impl Diagnostics {
 
 fn links(theme: Theme) -> Div {
     let items = [
-        ("globe", tt("Website"), "https://harness.xlsft.com"),
+        (
+            "globe",
+            tt("about.links.website"),
+            "https://harness.xlsft.com",
+        ),
         (
             "code",
-            tt("Source code"),
+            tt("about.links.source"),
             "https://github.com/xlsft/harness",
         ),
         (
             "box",
-            tt("Self-host the server"),
+            tt("about.links.selfHost"),
             "https://github.com/xlsft/harness/tree/main/deploy",
         ),
         (
             "flag",
-            tt("Report an issue"),
+            tt("about.links.reportIssue"),
             "https://github.com/xlsft/harness/issues",
         ),
     ];
     column()
         .flex_none()
-        .child(pane::section(tt("Links"), theme))
+        .child(pane::section(tt("about.links.title"), theme))
         .children(items.map(|(glyph, label, url)| {
             list_action(pane::item(glyph, theme), theme)
                 .child(icon(glyph, 14., theme.muted))

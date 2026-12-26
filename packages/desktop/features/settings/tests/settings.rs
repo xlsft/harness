@@ -23,7 +23,7 @@ fn present(name: &str, input: &str) -> Card {
 fn settings_preserve_boolean_false_and_unquoted_text() {
     assert_eq!(
         present("SettingsGet", "{}").title,
-        format!("SettingsGet {}", tt("Settings"))
+        format!("SettingsGet {}", tt("pane.settings.title"))
     );
     assert_eq!(
         present("SettingsGet", r#"{"key":"theme"}"#).title,
@@ -48,8 +48,8 @@ fn settings_preserve_boolean_false_and_unquoted_text() {
 #[test]
 fn sleep_requires_an_explicit_boolean() {
     for (input, label) in [
-        (r#"{"enabled":true}"#, tt("Keep computer awake")),
-        (r#"{"enabled":false}"#, tt("Allow sleep")),
+        (r#"{"enabled":true}"#, tt("settings.power.preventSleep")),
+        (r#"{"enabled":false}"#, tt("settings.power.restoreSleep")),
     ] {
         assert_eq!(
             present("KeepAwake", input).title,

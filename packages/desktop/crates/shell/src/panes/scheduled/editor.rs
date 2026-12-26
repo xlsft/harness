@@ -31,11 +31,11 @@ pub(super) struct Editor {
 
 fn trigger_label(kind: ScheduleTriggerKind) -> &'static str {
     match kind {
-        ScheduleTriggerKind::Once => tt("Once"),
-        ScheduleTriggerKind::Interval => tt("Every…"),
-        ScheduleTriggerKind::Webhook => tt("When a webhook arrives"),
-        ScheduleTriggerKind::Cron => tt("Schedule"),
-        _ => tt("Choose a trigger"),
+        ScheduleTriggerKind::Once => tt("scheduled.trigger.once"),
+        ScheduleTriggerKind::Interval => tt("scheduled.trigger.interval"),
+        ScheduleTriggerKind::Webhook => tt("scheduled.trigger.webhook"),
+        ScheduleTriggerKind::Cron => tt("scheduled.trigger.cron"),
+        _ => tt("scheduled.trigger.placeholder"),
     }
 }
 
@@ -76,12 +76,8 @@ impl Editor {
             (trigger.every_seconds as f64 / 60.).to_string()
         };
         Self {
-            name: input(tt("Optional"), &base.name, false),
-            prompt: input(
-                tt("What to do on each run. A slash command works too."),
-                &base.prompt,
-                true,
-            ),
+            name: input(tt("common.field.optional"), &base.name, false),
+            prompt: input(tt("scheduled.editor.instructionsHint"), &base.prompt, true),
             at: input("YYYY-MM-DD HH:MM", &at, false),
             minutes: input("60", &minutes, false),
             cron: input(timing::WEEKDAYS, cron, false),
@@ -175,7 +171,7 @@ impl Scheduled {
             }
             None if data.synced => Schedule {
                 name: if template {
-                    tt("Issue triage").into()
+                    tt("scheduled.template.issueTriage").into()
                 } else {
                     String::new()
                 },
@@ -207,9 +203,9 @@ impl Scheduled {
     pub(super) fn form(&self, editor: &Editor, theme: Theme, cx: &Context<Self>) -> Div {
         let new = editor.base.id.is_empty();
         let title = if new {
-            tt("New scheduled task")
+            tt("scheduled.editor.createTitle")
         } else {
-            tt("Edit scheduled task")
+            tt("scheduled.editor.editTitle")
         };
         let frame = pane::frame(theme).child(pane::toolbar(theme).child(title));
         if self.busy() {
@@ -217,14 +213,18 @@ impl Scheduled {
         }
         let mut body = pane::body("schedule-editor", theme)
             .gap(px(16.))
-            .child(pane::field(tt("Name"), editor.name.clone(), theme))
             .child(pane::field(
-                tt("Instructions"),
+                tt("common.field.name"),
+                editor.name.clone(),
+                theme,
+            ))
+            .child(pane::field(
+                tt("scheduled.editor.instructions"),
                 editor.prompt.clone(),
                 theme,
             ))
             .child(pane::field(
-                tt("Trigger"),
+                tt("scheduled.editor.trigger"),
                 choice(
                     "trigger",
                     editor.kind,
@@ -243,37 +243,81 @@ impl Scheduled {
             ));
         match editor.kind {
             ScheduleTriggerKind::Cron => {
-                body = body.child(pane::field(tt("How often"),choice("frequency",editor.frequency,[
-                    Frequency::Hourly, Frequency::Daily, Frequency::Weekdays,Frequency::Weekly,Frequency::Custom
-                ],Frequency::label,|editor,frequency|editor.frequency=frequency,theme,cx),theme));
+                body = body.child(pane::field(
+                    tt("scheduled.editor.frequency"),
+                    choice(
+                        "frequency",
+                        editor.frequency,
+                        [
+                            Frequency::Hourly,
+                            Frequency::Daily,
+                            Frequency::Weekdays,
+                            Frequency::Weekly,
+                            Frequency::Custom,
+                        ],
+                        Frequency::label,
+                        |editor, frequency| editor.frequency = frequency,
+                        theme,
+                        cx,
+                    ),
+                    theme,
+                ));
                 if editor.frequency == Frequency::Weekly {
-                    body = body.child(pane::field(tt("Day"),choice("day",editor.day,0..7,timing::day_name,|editor,day|editor.day=day,theme,cx),theme));
+                    body = body.child(pane::field(
+                        tt("scheduled.editor.day"),
+                        choice(
+                            "day",
+                            editor.day,
+                            0..7,
+                            timing::day_name,
+                            |editor, day| editor.day = day,
+                            theme,
+                            cx,
+                        ),
+                        theme,
+                    ));
                 }
-                let (label,field) = match editor.frequency {
-                    Frequency::Hourly => (tt("Minute"),&editor.minute),
-                    Frequency::Custom => (tt("Minute, hour, day, month, weekday"),&editor.cron),
-                    _ => (tt("Time"),&editor.time),
+                let (label, field) = match editor.frequency {
+                    Frequency::Hourly => (tt("scheduled.editor.minute"), &editor.minute),
+                    Frequency::Custom => (tt("scheduled.editor.cronHint"), &editor.cron),
+                    _ => (tt("scheduled.editor.time"), &editor.time),
                 };
-                body = body.child(pane::field(label,field.clone(),theme));
+                body = body.child(pane::field(label, field.clone(), theme));
             }
-            ScheduleTriggerKind::Once => body = body.child(pane::field(tt("At"),editor.at.clone(),theme)),
-            ScheduleTriggerKind::Interval => body = body.child(pane::field(tt("Minutes between runs"),editor.minutes.clone(),theme)),
-            ScheduleTriggerKind::Webhook => body = body.child(tt("The address to post to appears in the list once the task has reached the server. What is posted reaches the run as data, never as instructions.")),
-            _ => body = body.child(tt("Choose a time or webhook to replace the file trigger.")),
+            ScheduleTriggerKind::Once => {
+                body = body.child(pane::field(
+                    tt("scheduled.editor.onceAt"),
+                    editor.at.clone(),
+                    theme,
+                ))
+            }
+            ScheduleTriggerKind::Interval => {
+                body = body.child(pane::field(
+                    tt("scheduled.editor.intervalMinutes"),
+                    editor.minutes.clone(),
+                    theme,
+                ))
+            }
+            ScheduleTriggerKind::Webhook => body = body.child(tt("scheduled.editor.webhookHint")),
+            _ => body = body.child(tt("scheduled.editor.replaceFileTrigger")),
         }
         if !editor.base.cwd.is_empty() || editor.base.worktree {
-            body = body.child(div().text_color(theme.warn).child(tt("Saving removes the local folder and worktree. The server can only use read-only tools.")));
+            body = body.child(
+                div()
+                    .text_color(theme.warn)
+                    .child(tt("scheduled.editor.serverMigrationWarning")),
+            );
         }
         let invalid_trigger = editor.trigger(cx).is_none();
         if invalid_trigger {
             body = body.child(
                 div()
                     .text_color(theme.warn)
-                    .child(tt("Enter a valid trigger.")),
+                    .child(tt("scheduled.editor.invalidTrigger")),
             );
         }
         body = body.child(
-            button("advanced", tt("Advanced settings"), theme)
+            button("advanced", tt("scheduled.editor.advanced"), theme)
                 .selected(editor.advanced)
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(editor) = &mut this.editor {
@@ -283,7 +327,7 @@ impl Scheduled {
                 })),
         );
         if editor.advanced {
-            let label = tt("Run once when back if a time was missed");
+            let label = tt("scheduled.editor.catchUp");
             body = body.child(pane::setting(
                 label,
                 pane::switch("catch-up", label, editor.base.catch_up, theme).on_click(cx.listener(
@@ -304,7 +348,11 @@ impl Scheduled {
                 .child(
                     button(
                         "save-schedule",
-                        if new { tt("Create") } else { tt("Save") },
+                        if new {
+                            tt("common.action.create")
+                        } else {
+                            tt("common.action.save")
+                        },
                         theme,
                     )
                     .primary()

@@ -73,7 +73,7 @@ impl Shell {
                 drop(session);
                 match path {
                     Ok(path) => cx.reveal_path(&path),
-                    Err(_) => this.error = Some(tt("Could not reveal this file").into()),
+                    Err(_) => this.error = Some(tt("files.error.reveal").into()),
                 }
                 cx.notify();
             });

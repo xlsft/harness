@@ -35,9 +35,9 @@ fn destinations(
     admin: bool,
 ) -> impl Iterator<Item = (McpServerSource, &'static str)> {
     [
-        (McpServerSource::Device, tt("This device only")),
-        (McpServerSource::Account, tt("My account (every device)")),
-        (McpServerSource::Org, tt("Everyone (organization)")),
+        (McpServerSource::Device, tt("extensions.scope.device")),
+        (McpServerSource::Account, tt("extensions.scope.account")),
+        (McpServerSource::Org, tt("extensions.scope.organization")),
     ]
     .into_iter()
     .filter(move |(source, _)| match source {
@@ -178,10 +178,14 @@ impl Extensions {
         let busy = self.save.loading();
         let mut editor = pane::body("create-connector", theme)
             .gap(px(10.))
-            .child(pane::section(tt("Add an MCP server"), theme))
-            .child(pane::field(tt("Name"), form.name.clone(), theme))
+            .child(pane::section(tt("extensions.server.createTitle"), theme))
+            .child(pane::field(
+                tt("common.field.name"),
+                form.name.clone(),
+                theme,
+            ))
             .child(pane::setting(
-                tt("Transport"),
+                tt("extensions.server.transport"),
                 pane::select_menu("connector-transport", transport, theme)
                     .disabled(busy)
                     .items(transports().map(|(value, label)| {
@@ -205,7 +209,7 @@ impl Extensions {
                 theme,
             ))
             .child(pane::field(
-                tt("Where the server goes"),
+                tt("extensions.scope.label"),
                 pane::select_menu("connector-scope", destination, theme)
                     .disabled(busy)
                     .items(destinations(form.transport, admin).map(|(value, label)| {
@@ -221,20 +225,32 @@ impl Extensions {
                 theme,
             ));
         if form.source == McpServerSource::Device {
-            editor = editor.child(gpui::div().text_color(theme.warn).child(tt("Stays on this computer; nothing about it goes to the xlsft`s harness server. It can reach localhost, and you approve it by adding it.")));
+            editor = editor.child(
+                gpui::div()
+                    .text_color(theme.warn)
+                    .child(tt("extensions.scope.deviceWarning")),
+            );
         }
         if form.transport == Transport::Stdio {
             editor = editor
-                .child(pane::field(tt("Command"), form.command.clone(), theme))
                 .child(pane::field(
-                    tt("Arguments, one per line"),
+                    tt("extensions.server.command"),
+                    form.command.clone(),
+                    theme,
+                ))
+                .child(pane::field(
+                    tt("extensions.server.argumentsHint"),
                     form.arguments.clone(),
                     theme,
                 ));
         } else {
-            editor = editor.child(pane::field(tt("URL"), form.address.clone(), theme));
+            editor = editor.child(pane::field(
+                tt("common.field.url"),
+                form.address.clone(),
+                theme,
+            ));
         }
-        let label = tt("Always load its tools");
+        let label = tt("extensions.server.alwaysLoadTools");
         editor
             .child(pane::setting(
                 label,
@@ -252,7 +268,7 @@ impl Extensions {
                 row()
                     .gap(px(8.))
                     .child(
-                        button("cancel-add", tt("Cancel"), theme)
+                        button("cancel-add", tt("common.action.cancel"), theme)
                             .disabled(busy)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.form = None;
@@ -261,12 +277,12 @@ impl Extensions {
                             })),
                     )
                     .child(
-                        pane::select_menu("add-connector", tt("Add server"), theme)
+                        pane::select_menu("add-connector", tt("extensions.server.add"), theme)
                             .disabled(busy || !form.valid(cx))
                             .item(
-                                menu_item(tt("Add server"))
+                                menu_item(tt("extensions.server.add"))
                                     .description(format_tt(
-                                        "Confirm changes to {0}?",
+                                        "extensions.connectors.confirmUpdate",
                                         &[&form.name.read(cx).value()],
                                     ))
                                     .on_click(cx.listener(|this, _, _, cx| this.create(cx))),

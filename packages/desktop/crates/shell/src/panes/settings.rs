@@ -39,31 +39,31 @@ fn sections() -> Vec<Section> {
     [
         Section {
             key: "appearance",
-            label: tt("Appearance"),
+            label: tt("settings.appearance.title"),
             glyph: "palette",
             keywords: "theme light dark mode system colours",
         },
         Section {
             key: "account",
-            label: tt("Account"),
+            label: tt("settings.account.title"),
             glyph: "lock",
             keywords: "language locale",
         },
         Section {
             key: "models",
-            label: tt("Models"),
+            label: tt("models.catalog.title"),
             glyph: "ai",
             keywords: "providers llm keys slots default model title effort",
         },
         Section {
             key: "sessions",
-            label: tt("Sessions"),
+            label: tt("settings.sessions.title"),
             glyph: "session",
             keywords: "notifications compact idle compaction context agents language servers editor pull requests commits",
         },
         Section {
             key: "memory",
-            label: tt("Memory"),
+            label: tt("settings.memory.title"),
             glyph: "doc",
             keywords: "auto notes remember forget index project",
         },
@@ -75,19 +75,19 @@ fn sections() -> Vec<Section> {
         },
         Section {
             key: "sandbox",
-            label: tt("Sandbox"),
+            label: tt("diagnostics.check.sandbox"),
             glyph: "box",
             keywords: "seatbelt restrict commands bash write paths network hosts proxy allowlist localhost",
         },
         Section {
             key: "hooks",
-            label: tt("Hooks"),
+            label: tt("hooks.title"),
             glyph: "hook",
             keywords: "scripts automation trust",
         },
         Section {
             key: "about",
-            label: tt("About"),
+            label: tt("settings.about.title"),
             glyph: "info",
             keywords: "version status",
         },
@@ -110,7 +110,7 @@ struct Settings {
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
-        let search = cx.new(|cx| TextInput::single_line(tt("Search"), window, cx));
+        let search = cx.new(|cx| TextInput::single_line(tt("common.action.search"), window, cx));
         let mut settings = Settings {
             section: ctx.section.clone().unwrap_or_else(|| "appearance".into()),
             ctx,
@@ -165,7 +165,7 @@ impl Settings {
             let label = choices
                 .iter()
                 .find(|item| item.key == self.section)
-                .map_or(tt("Settings"), |item| item.label);
+                .map_or(tt("pane.settings.title"), |item| item.label);
             return pane::toolbar(theme)
                 .child(pane::select_menu("settings-sections", label, theme).items(
                     choices.into_iter().map(|item| {
@@ -176,7 +176,7 @@ impl Settings {
                         } else {
                             entry
                                 .disabled(true)
-                                .description(tt("Open a session first."))
+                                .description(tt("settings.sessions.openRequired"))
                         };
                         entry
                             .icon(item.glyph)
@@ -210,7 +210,7 @@ impl Settings {
                     .tooltip(tooltip(if enabled {
                         item.label
                     } else {
-                        tt("Open a session first.")
+                        tt("settings.sessions.openRequired")
                     }))
                     .child(icon(item.glyph, 14., theme.text))
                     .child(div().min_w_0().truncate().child(item.label))
@@ -225,7 +225,7 @@ impl Settings {
                     ),
             );
         }
-        list.when(!found, |list| list.child(tt("Nothing matches.")))
+        list.when(!found, |list| list.child(tt("common.filter.empty")))
             .into_any_element()
     }
 
@@ -245,8 +245,8 @@ impl Settings {
                 .child(self.preference_options(theme, cx)),
             _ => body.child(pane::empty(
                 "settings",
-                tt("This feature is not available in this build."),
-                tt("Choose another settings section."),
+                tt("common.status.unsupportedBuild"),
+                tt("settings.section.unavailable"),
                 theme,
             )),
         }
@@ -294,7 +294,7 @@ mod tests {
         let entries = sections();
         assert!(entries[0].matches("  DARK "));
         assert!(entries[1].matches("Locale"));
-        assert!(entries[2].matches(tt("Models")));
+        assert!(entries[2].matches(tt("models.catalog.title")));
         assert!(!entries[0].matches("hooks"));
         assert_eq!(
             entries.iter().any(|item| item.key == "speech"),

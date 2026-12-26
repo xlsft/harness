@@ -53,7 +53,7 @@ impl Previews {
         cx: &mut App,
     ) -> AnyElement {
         if !self.reserve(data.len()) {
-            return tt("Image unavailable").into_any_element();
+            return tt("preview.image.unavailable").into_any_element();
         }
         let mut key = DefaultHasher::new();
         (index, self.count, media_type, data).hash(&mut key);
@@ -72,9 +72,9 @@ impl Previews {
                 row()
                     .gap_2()
                     .child(spinner(("loading-image", key), 14., theme.muted))
-                    .child(tt("Loading image…")),
+                    .child(tt("preview.image.loading")),
             ),
-            State::Unavailable => view.child(tt("Image unavailable")),
+            State::Unavailable => view.child(tt("preview.image.unavailable")),
         }
         .into_any_element()
     }

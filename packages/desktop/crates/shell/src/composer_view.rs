@@ -20,9 +20,9 @@ impl Shell {
                     .py_4()
                     .text_color(theme.muted)
                     .child(if active.caught_up() {
-                        tt("Read-only session")
+                        tt("session.status.readOnly")
                     } else {
-                        tt("Restoring session…")
+                        tt("session.status.restoring")
                     });
             }
             view = view
@@ -61,7 +61,7 @@ impl Shell {
                             icon_button(
                                 ("remove-attachment", index),
                                 "close",
-                                tt("Remove attachment"),
+                                tt("composer.attachments.remove"),
                                 theme,
                             )
                             .disabled(!self.can_attach())
@@ -73,7 +73,7 @@ impl Shell {
                         )
                 }))
                 .when(attachments.loading(), |list| {
-                    list.child(tt("Reading attachments…"))
+                    list.child(tt("composer.attachments.reading"))
                 }),
         )
     }
@@ -100,13 +100,17 @@ impl Shell {
                         Block::Text(content) => Some(content.text.clone()),
                         _ => None,
                     })
-                    .unwrap_or_else(|| tt("Attachment").into());
+                    .unwrap_or_else(|| tt("common.label.attachment").into());
                 row()
                     .gap_2()
-                    .child(div().text_color(theme.muted).child(tt("Queued")))
+                    .child(
+                        div()
+                            .text_color(theme.muted)
+                            .child(tt("common.status.queued")),
+                    )
                     .child(div().flex_1().truncate().child(text))
                     .child(
-                        button(("withdraw", i), tt("Withdraw"), theme)
+                        button(("withdraw", i), tt("composer.queue.withdraw"), theme)
                             .disabled(self.busy())
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.resolve(Command::Withdraw(request.clone()), cx)
@@ -129,15 +133,15 @@ impl Shell {
         let enabled = self.can_send(session, cx);
         let empty = editor.value().trim().is_empty() && self.drafts.attachments.is_empty();
         let label = if sending {
-            tt("Sending…")
+            tt("composer.status.sending")
         } else if empty {
-            tt("Enter a message")
+            tt("composer.input.emptyHint")
         } else if !enabled {
-            tt("Busy. Try again.")
+            tt("common.status.busyRetry")
         } else if running.is_some() {
-            tt("Queue")
+            tt("composer.action.enqueue")
         } else {
-            tt("Send")
+            tt("common.action.send")
         };
         let mut field = row()
             .debug_selector(|| "composer".into())
@@ -159,7 +163,7 @@ impl Shell {
         }
         field = field
             .child(
-                icon_button("add", "plus", tt("Attach files"), theme)
+                icon_button("add", "plus", tt("composer.attachments.add"), theme)
                     .disabled(!self.can_attach())
                     .on_click(cx.listener(|this, _, _, cx| this.attach_files(None, cx))),
             )
@@ -178,7 +182,7 @@ impl Shell {
         if let Some(active) = running {
             let id = active.id().to_owned();
             field = field.child(
-                icon_button("interrupt", "stop", tt("Stop turn"), theme)
+                icon_button("interrupt", "stop", tt("session.turn.interrupt"), theme)
                     .disabled(self.busy())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.resolve(Command::Interrupt(id.clone()), cx)
@@ -197,9 +201,12 @@ impl Shell {
         let mut left = row().flex_1().min_w_0().overflow_hidden().gap(px(10.));
         if let Some(active) = session {
             if !active.turn_running() {
-                left = left.child(key_hint(keycap("↵", theme), tt("send")));
+                left = left.child(key_hint(keycap("↵", theme), tt("composer.shortcut.send")));
             }
-            left = left.child(key_hint(primary_shortcut("↵", theme), tt("queue")));
+            left = left.child(key_hint(
+                primary_shortcut("↵", theme),
+                tt("composer.shortcut.enqueue"),
+            ));
         } else {
             left = left
                 .child(
@@ -207,7 +214,7 @@ impl Shell {
                         .gap(px(5.))
                         .flex_none()
                         .child(icon("monitor", 14., theme.muted))
-                        .child(tt("This computer")),
+                        .child(tt("host.label.local")),
                 )
                 .child(self.folder_picker(Picker::Compact, theme, cx));
         }

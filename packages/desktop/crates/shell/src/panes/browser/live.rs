@@ -50,7 +50,7 @@ impl Browser {
         }
         if input.try_send(Frame::Text(command.to_string())).is_err() {
             if command["event"] != "move" {
-                self.notice = Some(tt("Could not update the browser"));
+                self.notice = Some(tt("browser.connection.updateFailed"));
                 cx.notify();
             }
             return false;
@@ -106,7 +106,7 @@ async fn watch(
             Err(_) => {}
         }
         let Some(delay) = retry_delay(attempt) else {
-            return Err(tt("Browser disconnected").into());
+            return Err(tt("browser.status.disconnected").into());
         };
         let retry = pane
             .update_in(cx, |pane, window, cx| {
@@ -177,7 +177,7 @@ async fn connect(
                     Some("closed") => return Ok(true),
                     Some("error") => {
                         let _ = pane.update(cx, |pane, cx| {
-                            pane.notice = Some(tt("Could not update the browser"));
+                            pane.notice = Some(tt("browser.connection.updateFailed"));
                             cx.notify();
                         });
                     }

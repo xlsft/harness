@@ -55,11 +55,11 @@ fn allow_close(pending: &Rc<Cell<bool>>, active: bool, window: &mut Window, cx: 
     let pending = pending.clone();
     let answer = window.prompt(
         PromptLevel::Warning,
-        tt("Quit Harness?"),
-        Some(tt("Active work may be interrupted.")),
+        tt("app.quit.confirm"),
+        Some(tt("app.quit.activeWarning")),
         &[
-            PromptButton::cancel(tt("Cancel")),
-            PromptButton::new(tt("Quit")),
+            PromptButton::cancel(tt("common.action.cancel")),
+            PromptButton::new(tt("common.action.quit")),
         ],
         cx,
     );

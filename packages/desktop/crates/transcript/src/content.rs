@@ -34,7 +34,7 @@ pub(super) fn metadata(message: &AssistantMessage) -> String {
                 label.push_str(" · ");
             }
             label.push_str(&format_tt(
-                "{0} in · {1} out",
+                "transcript.turn.tokenUsage",
                 &[&tokens(input), &tokens(usage.output_tokens)],
             ));
         }
@@ -57,18 +57,24 @@ pub(super) fn event(index: usize, event: Option<&Event>, theme: Theme) -> Div {
             _ => notice_line("info", theme.muted, notice.text.clone()),
         },
         Some(Event::TurnFinished(turn)) if turn.result() == turn_finished::Result::Interrupted => {
-            notice_line("interrupt", theme.muted, tt("Interrupted"))
+            notice_line("interrupt", theme.muted, tt("common.status.interrupted"))
         }
-        Some(Event::TurnFinished(_)) => notice_line("warn", theme.bad, tt("Turn failed")),
-        Some(Event::PermissionRequest(request)) => message(tt("Permission"), theme)
-            .child(request.tool_name.clone())
-            .child(request.reason.clone()),
-        Some(Event::Question(question)) => message(tt("Question"), theme)
+        Some(Event::TurnFinished(_)) => {
+            notice_line("warn", theme.bad, tt("transcript.turn.failed"))
+        }
+        Some(Event::PermissionRequest(request)) => {
+            message(tt("transcript.prompt.permission"), theme)
+                .child(request.tool_name.clone())
+                .child(request.reason.clone())
+        }
+        Some(Event::Question(question)) => message(tt("transcript.prompt.question"), theme)
             .children(question.items.iter().map(|item| item.question.clone())),
-        Some(Event::PlanProposed(plan)) => message(tt("Plan"), theme).child(
+        Some(Event::PlanProposed(plan)) => message(tt("common.label.plan"), theme).child(
             harness_markdown::blocks(("plan", index), &plan.plan, &theme),
         ),
-        Some(Event::Rewound(_)) => notice_line("history", theme.muted, tt("Conversation rewound")),
+        Some(Event::Rewound(_)) => {
+            notice_line("history", theme.muted, tt("transcript.event.rewound"))
+        }
         _ => div(),
     }
 }

@@ -18,46 +18,46 @@ struct Greeting {
 fn greeting(day: u32, hour: u32, general: bool) -> &'static str {
     let pool: &[&str] = match hour {
         _ if general => &[
-            tt("Where should we begin?"),
-            tt("What’s on your mind?"),
-            tt("Let’s create something new."),
-            tt("What would you like to build?"),
-            tt("What should we explore?"),
-            tt("Let’s bring an idea to life."),
-            tt("What are we working on?"),
-            tt("What would you like to try?"),
+            tt("session.greeting.start"),
+            tt("session.greeting.reflection"),
+            tt("session.greeting.create"),
+            tt("session.greeting.build"),
+            tt("session.greeting.explore"),
+            tt("session.greeting.idea"),
+            tt("session.greeting.work"),
+            tt("session.greeting.experiment"),
         ],
         5..12 => &[
-            tt("Morning! What’s first?"),
-            tt("Coffee ready? Let’s get started."),
-            tt("Good morning! What’s on the agenda?"),
-            tt("Early start? I’m in."),
-            tt("What shall we make this morning?"),
-            tt("Fresh morning, fresh idea?"),
+            tt("session.greeting.morning.priority"),
+            tt("session.greeting.morning.coffee"),
+            tt("session.greeting.morning.agenda"),
+            tt("session.greeting.morning.early"),
+            tt("session.greeting.morning.create"),
+            tt("session.greeting.morning.idea"),
         ],
         12..17 => &[
-            tt("Afternoon! What’s next?"),
-            tt("What’s on the afternoon agenda?"),
-            tt("Got an afternoon project in mind?"),
-            tt("Afternoon brainstorm? Let’s go."),
-            tt("What should we finish before dinner?"),
-            tt("How’s the day going so far?"),
+            tt("session.greeting.afternoon.next"),
+            tt("session.greeting.afternoon.agenda"),
+            tt("session.greeting.afternoon.project"),
+            tt("session.greeting.afternoon.brainstorm"),
+            tt("session.greeting.afternoon.finish"),
+            tt("session.greeting.afternoon.progress"),
         ],
         17..23 => &[
-            tt("Evening sesh? Let’s do it!"),
-            tt("What are we building tonight?"),
-            tt("Evening! Where did we leave off?"),
-            tt("Got a side project for tonight?"),
-            tt("One last idea before bed?"),
-            tt("What’s on your mind this evening?"),
+            tt("session.greeting.evening.start"),
+            tt("session.greeting.evening.build"),
+            tt("session.greeting.evening.resume"),
+            tt("session.greeting.evening.sideProject"),
+            tt("session.greeting.evening.bedtime"),
+            tt("session.greeting.evening.reflection"),
         ],
         _ => &[
-            tt("Night owl? Me too."),
-            tt("Late-night idea? Let’s hear it."),
-            tt("Still up? What’s on your mind?"),
-            tt("Midnight brainstorm? I’m in."),
-            tt("Can’t sleep? Let’s make something."),
-            tt("Quiet night. Big plans?"),
+            tt("session.greeting.night.nightOwl"),
+            tt("session.greeting.night.idea"),
+            tt("session.greeting.night.reflection"),
+            tt("session.greeting.night.brainstorm"),
+            tt("session.greeting.night.insomnia"),
+            tt("session.greeting.night.planning"),
         ],
     };
     // Match the web client's 32-bit local calendar hash, including DST boundaries.
@@ -140,7 +140,7 @@ mod tests {
             .to_epoch_days() as u32;
         assert_eq!(
             greeting(day, 5, false),
-            tt("Good morning! What’s on the agenda?")
+            tt("session.greeting.morning.agenda")
         );
         for (first, last) in [(5, 11), (12, 16), (17, 22), (23, 4)] {
             assert_eq!(greeting(day, first, false), greeting(day, last, false));

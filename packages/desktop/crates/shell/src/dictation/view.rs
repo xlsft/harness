@@ -7,11 +7,11 @@ use super::{Clip, Shell};
 impl Shell {
     pub(crate) fn dictation_button(&self, theme: Theme, cx: &Context<Self>) -> Button {
         let label = if self.dictation.request.is_none() {
-            tt("Dictation is not available in this build.")
+            tt("composer.dictation.unavailable")
         } else if !self.can_dictate(cx) {
-            tt("Busy. Try again.")
+            tt("common.status.busyRetry")
         } else {
-            tt("Start dictation")
+            tt("dictation.action.start")
         };
         icon_button("voice", "mic", label, theme)
             .disabled(self.dictation.request.is_none() || !self.can_dictate(cx))
@@ -19,17 +19,22 @@ impl Shell {
     }
 
     pub(crate) fn dictation_view(&self, field: Div, theme: Theme, cx: &Context<Self>) -> Div {
-        let cancel = icon_button("cancel-dictation", "close", tt("Cancel recording"), theme)
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.dictation.cancel();
-                cx.notify();
-            }));
+        let cancel = icon_button(
+            "cancel-dictation",
+            "close",
+            tt("dictation.action.cancel"),
+            theme,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.dictation.cancel();
+            cx.notify();
+        }));
         let field = field.gap(px(10.));
         let Some(clip) = &self.dictation.recording else {
             let label = if self.dictation.transcription.loading() {
-                tt("Transcribing…")
+                tt("dictation.state.transcribing")
             } else {
-                tt("Starting dictation…")
+                tt("dictation.state.starting")
             };
             return field
                 .child(spinner("dictation-wait", 14., theme.muted))
@@ -38,7 +43,7 @@ impl Shell {
         };
         let Some(start) = clip.start else {
             return field
-                .child(div().flex_1().child(tt("Waiting for microphone access…")))
+                .child(div().flex_1().child(tt("dictation.state.permission")))
                 .child(cancel);
         };
         let seconds = start.elapsed().as_secs();
@@ -60,13 +65,13 @@ impl Shell {
                         icon_button(
                             "insert-dictation",
                             "check",
-                            tt("Insert the text without sending"),
+                            tt("dictation.action.insert"),
                             theme,
                         )
                         .on_click(cx.listener(|this, _, _, cx| this.transcribe(false, cx))),
                     )
                     .child(
-                        icon_button("send-dictation", "up", tt("Send what you said"), theme)
+                        icon_button("send-dictation", "up", tt("dictation.action.send"), theme)
                             .primary()
                             .on_click(cx.listener(|this, _, _, cx| this.transcribe(true, cx))),
                     ),

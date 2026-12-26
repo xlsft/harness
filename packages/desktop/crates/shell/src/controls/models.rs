@@ -17,8 +17,9 @@ pub(crate) struct Models {
 
 impl Models {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Shell>) -> Self {
-        let query =
-            cx.new(|cx| TextInput::single_line(tt("Search models"), window, cx).menu_search());
+        let query = cx.new(|cx| {
+            TextInput::single_line(tt("composer.model.search"), window, cx).menu_search()
+        });
         let changes = cx.subscribe(&query, |_, _, _: &Changed, cx| cx.notify());
         Self {
             agents: Resource::default(),
@@ -80,9 +81,9 @@ impl<'a> Sections<'a> {
         let pinned = self.pinned.contains(&key);
         let label = fallback(name, id);
         let hint = if pinned {
-            format_tt("Remove {0} from favorites", &[&label])
+            format_tt("composer.model.removeFavorite", &[&label])
         } else {
-            format_tt("Add {0} to favorites", &[&label])
+            format_tt("composer.model.addFavorite", &[&label])
         };
         let selector = format!("pin-{key}");
         let star = icon_button(
@@ -112,7 +113,8 @@ impl<'a> Sections<'a> {
 
     fn finish(self) -> Vec<MenuItem> {
         let mut choices = Vec::new();
-        for (title, items) in std::iter::once((tt("Favorites"), self.favorites)).chain(self.groups)
+        for (title, items) in
+            std::iter::once((tt("composer.model.favorites"), self.favorites)).chain(self.groups)
         {
             for (index, item) in items.into_iter().enumerate() {
                 choices.push(if index == 0 {
@@ -123,7 +125,7 @@ impl<'a> Sections<'a> {
             }
         }
         if choices.is_empty() {
-            choices.push(menu_item(tt("No models match.")).disabled(true));
+            choices.push(menu_item(tt("composer.model.noMatches")).disabled(true));
         }
         choices
     }
@@ -181,7 +183,7 @@ impl Shell {
                     sections.groups.push((
                         &agent.name,
                         vec![
-                            menu_item(tt("Try again")).on_click(
+                            menu_item(tt("common.action.tryAgain")).on_click(
                                 cx.listener(|this, _, _, cx| this.refresh_agents(true, cx)),
                             ),
                         ],
@@ -192,24 +194,24 @@ impl Shell {
                 {
                     sections.groups.push((
                         &agent.name,
-                        vec![menu_item(tt("Finding models…")).disabled(true)],
+                        vec![menu_item(tt("models.search.loading")).disabled(true)],
                     ));
                 }
             }
         }
         if let Some(error) = agents.error() {
             sections.groups.push((
-                tt("Agents"),
+                tt("agents.title"),
                 vec![
-                    menu_item(tt("Try again"))
+                    menu_item(tt("common.action.tryAgain"))
                         .description(error.to_owned())
                         .on_click(cx.listener(|this, _, _, cx| this.refresh_agents(true, cx))),
                 ],
             ));
         } else if agents.loading() && agents.data().is_none() {
             sections.groups.push((
-                tt("Agents"),
-                vec![menu_item(tt("Finding models…")).disabled(true)],
+                tt("agents.title"),
+                vec![menu_item(tt("models.search.loading")).disabled(true)],
             ));
         }
     }
@@ -257,7 +259,7 @@ impl Shell {
                     select.clone(),
                 );
                 sections.add(
-                    fallback(&agent.agent_name, tt("Agent")),
+                    fallback(&agent.agent_name, tt("common.label.agent")),
                     &info.engine,
                     &model.id,
                     &model.name,
@@ -283,7 +285,7 @@ impl Shell {
                     .filter(|id| !remote || !id.starts_with("local:"))
                 {
                     sections.add(
-                        tt("Models"),
+                        tt("models.catalog.title"),
                         "",
                         id,
                         id,
@@ -295,7 +297,7 @@ impl Shell {
                 for model in profile.models.iter().filter(|m| !remote || !m.local) {
                     let group = fallback(
                         &model.provider_name,
-                        fallback(&model.provider, tt("Models")),
+                        fallback(&model.provider, tt("models.catalog.title")),
                     );
                     sections.add(
                         group,
@@ -315,7 +317,7 @@ impl Shell {
         picker(
             "composer-model",
             label,
-            tt("Model"),
+            tt("composer.model.label"),
             sections.finish(),
             self.busy(),
             theme,

@@ -77,12 +77,12 @@ fn selectable(entry: &FileEntry) -> Option<FileKind> {
 fn git(status: GitFileStatus, theme: Theme) -> Option<(&'static str, &'static str, Rgba)> {
     use GitFileStatus::*;
     Some(match status {
-        Added => ("A", tt("Added"), theme.ok),
-        Modified => ("M", tt("Modified"), theme.warn),
-        Deleted => ("D", tt("Deleted"), theme.bad),
-        Untracked => ("U", tt("Untracked"), theme.ok),
-        Renamed => ("R", tt("Renamed"), theme.ok),
-        Conflicted => ("C", tt("Conflicted"), theme.bad),
+        Added => ("A", tt("files.status.added"), theme.ok),
+        Modified => ("M", tt("files.status.modified"), theme.warn),
+        Deleted => ("D", tt("files.status.deleted"), theme.bad),
+        Untracked => ("U", tt("git.status.untracked"), theme.ok),
+        Renamed => ("R", tt("files.status.renamed"), theme.ok),
+        Conflicted => ("C", tt("git.status.conflicted"), theme.bad),
         Unspecified => return None,
     })
 }
@@ -150,14 +150,14 @@ impl Files {
                                     if let Some(error) = resource.error() {
                                         let path = parent.to_string();
                                         let label = if private {
-                                            tt("File unavailable").to_owned()
+                                            tt("files.error.unavailable").to_owned()
                                         } else {
                                             error.to_owned()
                                         };
                                         return Some(
                                             list_action(base, theme)
                                                 .child(icon("refresh", 13., theme.bad))
-                                                .child(tt("Retry"))
+                                                .child(tt("common.action.retry"))
                                                 .child(
                                                     div()
                                                         .truncate()
@@ -172,9 +172,9 @@ impl Files {
                                         );
                                     }
                                     let label = if resource.data()?.truncated {
-                                        tt("Only the first entries are shown.")
+                                        tt("files.tree.truncated")
                                     } else {
-                                        tt("No files")
+                                        tt("files.tree.empty")
                                     };
                                     return Some(
                                         base.text_color(theme.muted)
@@ -203,7 +203,7 @@ impl Files {
         let (name, path, kind) = match item {
             Item::Root(root) => (
                 if private {
-                    tt("No folder")
+                    tt("workspace.folder.none")
                 } else {
                     root.name.as_str()
                 },
@@ -244,7 +244,7 @@ impl Files {
             Item::Root(root) if root.missing => {
                 return view
                     .text_color(theme.muted)
-                    .child(tt("Folder not found"))
+                    .child(tt("files.tree.missingFolder"))
                     .into_any_element();
             }
             Item::Entry(entry) => {

@@ -44,15 +44,15 @@ impl Action {
 
     fn label(self, server: &Server) -> &'static str {
         match self {
-            Self::Approve => tt("Allow"),
-            Self::Deny => tt("Deny"),
-            Self::Revoke => tt("Stop allowing"),
-            Self::Toggle if server.enabled => tt("Turn off"),
-            Self::Toggle => tt("Turn on"),
-            Self::Remove => tt("Remove"),
-            Self::SignIn if super::auth::connected(server) => tt("Reconnect"),
-            Self::SignIn => tt("Sign in"),
-            Self::SignOut => tt("Sign out"),
+            Self::Approve => tt("permissions.action.allow"),
+            Self::Deny => tt("permissions.action.deny"),
+            Self::Revoke => tt("extensions.connectors.revokeTrust"),
+            Self::Toggle if server.enabled => tt("common.action.disable"),
+            Self::Toggle => tt("common.action.enable"),
+            Self::Remove => tt("common.action.remove"),
+            Self::SignIn if super::auth::connected(server) => tt("common.action.reconnect"),
+            Self::SignIn => tt("account.action.signIn"),
+            Self::SignOut => tt("account.signOut"),
         }
     }
 }
@@ -97,27 +97,30 @@ impl Extensions {
         if self.login.loading() {
             return row()
                 .gap(gpui::px(6.))
-                .child(tt("Waiting for sign-in…"))
+                .child(tt("auth.device.waiting"))
                 .child(
-                    button("cancel-login", tt("Cancel"), theme).on_click(cx.listener(
-                        |this, _, _, cx| {
+                    button("cancel-login", tt("common.action.cancel"), theme).on_click(
+                        cx.listener(|this, _, _, cx| {
                             this.login.clear();
                             cx.notify();
-                        },
-                    )),
+                        }),
+                    ),
                 );
         }
         if let Some(confirmation) = &self.removal {
             let id = server.id.clone();
             return column()
                 .gap(gpui::px(6.))
-                .child(format_tt("Remove the connector {0}?", &[&server.name]))
+                .child(format_tt(
+                    "extensions.connectors.confirmRemoval",
+                    &[&server.name],
+                ))
                 .child(confirmation.field(theme))
                 .child(
                     row()
                         .gap(gpui::px(6.))
                         .child(
-                            button("cancel-removal", tt("Cancel"), theme)
+                            button("cancel-removal", tt("common.action.cancel"), theme)
                                 .disabled(self.save.loading())
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.removal = None;
@@ -125,7 +128,7 @@ impl Extensions {
                                 })),
                         )
                         .child(
-                            button("remove-connector", tt("Remove"), theme)
+                            button("remove-connector", tt("common.action.remove"), theme)
                                 .color(theme.bad)
                                 .disabled(self.save.loading() || !confirmation.valid(cx))
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -153,7 +156,7 @@ impl Extensions {
         row().child(
             pane::select_menu(
                 SharedString::from(format!("mcp-actions-{}", server.id)),
-                tt("Actions"),
+                tt("common.action.menu"),
                 theme,
             )
             .disabled(self.save.loading())
@@ -171,8 +174,11 @@ impl Extensions {
                             }
                         }));
                 }
-                item.confirm(format_tt("Confirm changes to {0}?", &[&server.name]))
-                    .on_click(cx.listener(move |this, _, _, cx| this.change(&id, action, cx)))
+                item.confirm(format_tt(
+                    "extensions.connectors.confirmUpdate",
+                    &[&server.name],
+                ))
+                .on_click(cx.listener(move |this, _, _, cx| this.change(&id, action, cx)))
             })),
         )
     }
@@ -216,9 +222,7 @@ impl Extensions {
                     async move {
                         let result = service.update_mcp_server(request).await?;
                         if result.conflict.is_some() {
-                            return Err(
-                                tt("The server changed. Refresh before trying again.").into()
-                            );
+                            return Err(tt("extensions.connectors.versionConflict").into());
                         }
                         Ok(())
                     },
@@ -265,16 +269,16 @@ impl Extensions {
         cx: &Context<Self>,
     ) -> Menu {
         let options = [
-            ("", tt("Default")),
-            ("allow", tt("Allow")),
-            ("ask", tt("Ask")),
-            ("deny", tt("Deny")),
+            ("", tt("common.option.default")),
+            ("allow", tt("permissions.action.allow")),
+            ("ask", tt("permissions.action.ask")),
+            ("deny", tt("permissions.action.deny")),
         ];
         let current = tool.map_or("", |t| t.rule.as_str());
         let value = options
             .iter()
             .find(|(rule, _)| *rule == current)
-            .map_or(tt("Default"), |(_, label)| *label);
+            .map_or(tt("common.option.default"), |(_, label)| *label);
         let name = tool.map_or("", |t| t.name.as_str());
         pane::select_menu(
             SharedString::from(format!("mcp-rule-{}-{name}", server.id)),
@@ -293,7 +297,7 @@ impl Extensions {
             Some(
                 menu_item(label)
                     .selected(rule == current)
-                    .confirm(format_tt("Confirm changes to {0}?", &[&target]))
+                    .confirm(format_tt("extensions.connectors.confirmUpdate", &[&target]))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if this.login.loading()
                             || this.save.loading()

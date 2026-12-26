@@ -13,15 +13,18 @@ use super::{Extensions, Listing, Tab};
 
 fn state_label(state: ConnectorStatus, theme: Theme) -> (&'static str, Rgba) {
     match state {
-        ConnectorStatus::Connected => (tt("Connected"), theme.ok),
-        ConnectorStatus::InSessions => (tt("Connects in sessions"), theme.muted),
-        ConnectorStatus::Off => (tt("Off"), theme.muted),
-        ConnectorStatus::NeedsTrust => (tt("Folder not trusted"), theme.muted),
-        ConnectorStatus::NeedsApproval => (tt("Needs approval"), theme.warn),
-        ConnectorStatus::Blocked => (tt("Blocked by policy"), theme.muted),
-        ConnectorStatus::NeedsSignIn => (tt("Needs sign-in"), theme.warn),
-        ConnectorStatus::Error => (tt("Error"), theme.bad),
-        ConnectorStatus::Unspecified => (tt("Unknown"), theme.muted),
+        ConnectorStatus::Connected => (tt("common.status.connected"), theme.ok),
+        ConnectorStatus::InSessions => (tt("extensions.connection.inSession"), theme.muted),
+        ConnectorStatus::Off => (tt("common.status.off"), theme.muted),
+        ConnectorStatus::NeedsTrust => (tt("workspace.trust.untrustedFolder"), theme.muted),
+        ConnectorStatus::NeedsApproval => (tt("extensions.connection.needsApproval"), theme.warn),
+        ConnectorStatus::Blocked => (tt("hooks.status.policyBlocked"), theme.muted),
+        ConnectorStatus::NeedsSignIn => (
+            tt("extensions.connectors.status.signInRequired"),
+            theme.warn,
+        ),
+        ConnectorStatus::Error => (tt("common.status.error"), theme.bad),
+        ConnectorStatus::Unspecified => (tt("common.status.unknown"), theme.muted),
     }
 }
 
@@ -35,9 +38,9 @@ fn provenance(connector: &ExtensionConnector) -> String {
     }
     match providers.split_last() {
         None => connector.badges.join(", "),
-        Some((name, [])) => format_tt("Provided by the {0} plugin", &[name]),
+        Some((name, [])) => format_tt("extensions.source.plugin", &[name]),
         Some((last, others)) => format_tt(
-            "Provided by the {0} and {1} plugins",
+            "extensions.source.multiplePlugins",
             &[&others.join(", "), last],
         ),
     }
@@ -98,18 +101,21 @@ impl Extensions {
             body = body.child(
                 div()
                     .text_color(theme.warn)
-                    .child(tt("Could not load account connectors.")),
+                    .child(tt("extensions.connectors.accountLoadError")),
             );
         }
         if !data.project_root.is_empty() {
             body = body
-                .child(pane::section(tt("In this project"), theme))
+                .child(pane::section(
+                    tt("extensions.connectors.projectScope"),
+                    theme,
+                ))
                 .child(pane::caption(
                     data.project_root.clone(),
                     if data.project_trusted {
                         ""
                     } else {
-                        tt("Folder not trusted")
+                        tt("workspace.trust.untrustedFolder")
                     },
                     theme,
                 ));
@@ -118,7 +124,7 @@ impl Extensions {
             body = body.child(
                 div()
                     .text_color(theme.warn)
-                    .child(tt("Could not load project connectors.")),
+                    .child(tt("extensions.connectors.projectLoadError")),
             );
         }
         if data.connectors.is_empty() {
@@ -203,7 +209,10 @@ impl Extensions {
             })
             .child(self.actions(entry, server, theme, cx));
         if let Some(auth) = server.auth.as_ref().filter(|a| !a.account.is_empty()) {
-            view = view.child(format_tt("Signed in as {0}.", &[&auth.account]));
+            view = view.child(format_tt(
+                "extensions.connectors.identity",
+                &[&auth.account],
+            ));
         }
         if self.inspection.loading() {
             return view.child(pane::loading(theme));
@@ -212,7 +221,7 @@ impl Extensions {
         if let Some(error) = self.inspection.error().or_else(|| {
             inspection
                 .filter(|i| !i.error.is_empty() || !i.connected)
-                .map(|_| tt("Could not connect to the server."))
+                .map(|_| tt("extensions.connectors.connectionError"))
         }) {
             let id = server.id.clone();
             view = view.child(pane::retry(
@@ -226,16 +235,16 @@ impl Extensions {
         };
         if !info.server_name.is_empty() {
             view = view.child(format_tt(
-                "Reports itself as {0} {1}.",
+                "extensions.connectors.serverVersion",
                 &[&info.server_name, &info.server_version],
             ));
         }
         if !info.tools.is_empty() {
             view = view.child(
                 row()
-                    .child(pane::section(tt("Tools"), theme))
+                    .child(pane::section(tt("tools.catalog.title"), theme))
                     .child(div().flex_1())
-                    .child(tt("Whole server"))
+                    .child(tt("extensions.permissions.serverScope"))
                     .gap(px(6.))
                     .child(self.rules(entry, server, None, theme, cx)),
             );
@@ -258,14 +267,17 @@ impl Extensions {
             }
         }
         if !info.prompts.is_empty() {
-            view = view.child(pane::section(tt("Prompts"), theme));
+            view = view.child(pane::section(tt("extensions.connectors.prompts"), theme));
             for prompt in &info.prompts {
-                let command = format_tt("/mcp__{0}__{1}", &[&server.name, &prompt.name]);
+                let command = format_tt(
+                    "extensions.connectors.promptCommand",
+                    &[&server.name, &prompt.name],
+                );
                 view = view.child(pane::caption(command, prompt.description.clone(), theme));
             }
         }
         if !info.resources.is_empty() {
-            view = view.child(pane::section(tt("Resources"), theme));
+            view = view.child(pane::section(tt("extensions.resources.title"), theme));
             for resource in &info.resources {
                 let uri = if resource.uri.is_empty() {
                     &resource.uri_template

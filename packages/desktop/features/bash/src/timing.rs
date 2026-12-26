@@ -1,11 +1,11 @@
 use harness_locales::format_tt;
 
 fn seconds(value: impl std::fmt::Display) -> String {
-    format_tt("{0}s", &[&value])
+    format_tt("common.duration.secondsShort", &[&value])
 }
 
 fn minutes(value: u64) -> String {
-    format_tt("{0}m", &[&value])
+    format_tt("common.duration.minutesShort", &[&value])
 }
 
 /// Show the requested timeout in whole seconds, omitting an empty remainder.
@@ -24,7 +24,7 @@ pub(super) fn limit(ms: u64) -> String {
 /// Show observed timings with the precision used in the legacy tool rows.
 pub(super) fn elapsed(ms: u64) -> String {
     if ms < 1000 && (ms == 0 || !ms.is_multiple_of(100)) {
-        return format_tt("{0}ms", &[&ms]);
+        return format_tt("common.duration.millisecondsShort", &[&ms]);
     }
     if ms < 60_000 {
         return seconds(format_args!("{:.1}", ms as f64 / 1000.));
@@ -39,7 +39,7 @@ pub(super) fn elapsed(ms: u64) -> String {
     }
     format!(
         "{} {}",
-        format_tt("{0}h", &[&(rounded / 3600)]),
+        format_tt("common.duration.hoursShort", &[&(rounded / 3600)]),
         minutes(rounded / 60 % 60)
     )
 }

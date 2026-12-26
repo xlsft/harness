@@ -95,7 +95,7 @@ impl Tab {
                                 return;
                             }
                         }
-                        tt("The connection closed").to_owned()
+                        tt("connection.error.closed").to_owned()
                     }
                     Err(error) => error,
                 };
@@ -151,7 +151,7 @@ impl Tab {
             // The socket viewer owns its own size. The unary resize affects every viewer.
             let message = json!({"type":"resize", "cols":cols.get(), "rows":rows.get()});
             if sender.try_send(Frame::Text(message.to_string())).is_err() {
-                self.notice = Some(tt("The terminal is not ready").into());
+                self.notice = Some(tt("terminal.error.notReady").into());
                 return;
             }
         }
@@ -172,7 +172,7 @@ impl Tab {
             self.pending.extend(bytes);
             return;
         }
-        self.notice = Some(tt("The terminal is not ready").into());
+        self.notice = Some(tt("terminal.error.notReady").into());
     }
 
     fn receive(&mut self, frame: Frame) -> bool {
@@ -183,9 +183,7 @@ impl Tab {
                     return true;
                 };
                 match control["type"].as_str() {
-                    Some("skipped") => {
-                        self.notice = Some(tt("The terminal lost some output").into())
-                    }
+                    Some("skipped") => self.notice = Some(tt("terminal.error.outputLoss").into()),
                     Some("exit") => {
                         self.info.exit_code = Some(
                             control["code"]
@@ -236,7 +234,7 @@ async fn open(
                 .terminal
                 .is_some_and(|t| t.terminal_id == id && t.session_id == session_id)
             {
-                return Err(tt("That terminal tab has ended").into());
+                return Err(tt("terminal.error.tabEnded").into());
             }
             response.ticket
         }

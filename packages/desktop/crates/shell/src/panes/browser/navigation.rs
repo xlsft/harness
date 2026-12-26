@@ -59,7 +59,7 @@ impl Browser {
         } else if !tab.url.is_empty() && tab.url != "about:blank" {
             &tab.url
         } else {
-            tt("New tab")
+            tt("browser.tab.untitled")
         };
         let id = tab.tab_id.clone();
         let selected = self.tab().is_some_and(|current| current.tab_id == id);
@@ -79,22 +79,27 @@ impl Browser {
                 this.send(json!({"type":"switchTab","tab":id}), cx);
             }))
             .child(
-                icon_button(("close-tab", index), "close", tt("Close tab"), theme)
-                    .size(12.)
-                    .hit_size(22.)
-                    .disabled(self.busy())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        if this
-                            .state
-                            .as_ref()
-                            .is_some_and(|state| state.tabs.len() == 1)
-                        {
-                            this.stop(cx);
-                        } else {
-                            this.send(json!({"type":"closeTab","tab":close}), cx);
-                        }
-                    })),
+                icon_button(
+                    ("close-tab", index),
+                    "close",
+                    tt("browser.tab.close"),
+                    theme,
+                )
+                .size(12.)
+                .hit_size(22.)
+                .disabled(self.busy())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    if this
+                        .state
+                        .as_ref()
+                        .is_some_and(|state| state.tabs.len() == 1)
+                    {
+                        this.stop(cx);
+                    } else {
+                        this.send(json!({"type":"closeTab","tab":close}), cx);
+                    }
+                })),
             )
     }
 
@@ -109,29 +114,34 @@ impl Browser {
         let controls = [
             (
                 "arrow-left",
-                tt("Back"),
+                tt("common.action.back"),
                 "back",
                 tab.is_some_and(|tab| tab.can_go_back),
             ),
             (
                 "arrow-right",
-                tt("Forward"),
+                tt("common.action.forward"),
                 "forward",
                 tab.is_some_and(|tab| tab.can_go_forward),
             ),
             if tab.is_some_and(|tab| tab.loading) {
-                ("close", tt("Stop"), "stop", true)
+                ("close", tt("common.action.stop"), "stop", true)
             } else {
-                ("reload", tt("Reload"), "reload", tab.is_some())
+                (
+                    "reload",
+                    tt("browser.navigation.reload"),
+                    "reload",
+                    tab.is_some(),
+                )
             },
         ];
         let viewport = menu("viewport", icon("phone", 15., theme.muted), theme)
             .disabled(busy || state.real_chrome)
             .items(
                 [
-                    (Preset::Desktop, "desktop", tt("Desktop")),
-                    (Preset::Tablet, "tablet", tt("Tablet")),
-                    (Preset::Mobile, "mobile", tt("Phone")),
+                    (Preset::Desktop, "desktop", tt("common.label.desktop")),
+                    (Preset::Tablet, "tablet", tt("browser.viewport.tablet")),
+                    (Preset::Mobile, "mobile", tt("browser.viewport.phone")),
                 ]
                 .map(|(preset, wire, label)| {
                     menu_item(label)
@@ -152,16 +162,16 @@ impl Browser {
                 .id("browser-settings-trigger")
                 .size(px(24.))
                 .justify_center()
-                .tooltip(tooltip(tt("Browser settings")))
+                .tooltip(tooltip(tt("browser.settings.title")))
                 .child(icon("more", 15., theme.muted)),
             theme,
         )
         .disabled(busy)
         .item(
             menu_item(if state.taken_over {
-                tt("Hand back")
+                tt("browser.control.release")
             } else {
-                tt("Take over")
+                tt("browser.control.acquire")
             })
             .on_click(cx.listener(|this, _, _, cx| {
                 let on = this.state.as_ref().is_some_and(|state| !state.taken_over);
@@ -169,20 +179,23 @@ impl Browser {
             })),
         )
         .item(
-            menu_item(tt("Clear browsing data"))
+            menu_item(tt("browser.action.clearData"))
                 .danger()
                 .disabled(state.real_chrome)
                 .on_click(cx.listener(|this, _, window, cx| {
-                    this.confirmation =
-                        Some(super::Confirmation::new(tt("Browser").into(), window, cx));
+                    this.confirmation = Some(super::Confirmation::new(
+                        tt("pane.browser.title").into(),
+                        window,
+                        cx,
+                    ));
                     cx.notify();
                 })),
         )
         .separator()
         .item(
-            menu_item(tt("Stop browser"))
+            menu_item(tt("browser.session.stop"))
                 .danger()
-                .confirm(tt("Stop browser? Click again"))
+                .confirm(tt("browser.session.confirmStop"))
                 .on_click(cx.listener(|this, _, _, cx| this.stop(cx))),
         );
         column()
@@ -207,7 +220,7 @@ impl Browser {
                             ),
                     )
                     .child(
-                        icon_button("add-tab", "plus", tt("New browser tab"), theme)
+                        icon_button("add-tab", "plus", tt("browser.tab.create"), theme)
                             .disabled(busy)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.send(json!({"type":"newTab"}), cx);
@@ -234,7 +247,7 @@ impl Browser {
                         copy_button(
                             "copy-page",
                             "copy",
-                            tt("Copy page address"),
+                            tt("browser.address.copy"),
                             theme,
                             move || url.clone(),
                         )

@@ -67,13 +67,15 @@ pub(super) fn message(file: &FileDiff) -> Option<&'static str> {
         )
     });
     match () {
-        _ if file.binary && document => Some(tt("Document that cannot be compared by content")),
-        _ if file.binary => Some(tt("Binary file")),
-        _ if file.too_large => Some(tt("Too large to show")),
+        _ if file.binary && document => Some(tt("session.changes.file.unsupportedDocument")),
+        _ if file.binary => Some(tt("session.changes.file.binary")),
+        _ if file.too_large => Some(tt("session.changes.file.sizeLimit")),
         _ if !file.hunks.is_empty() => None,
-        _ if document => Some(tt("The file changed, its readable content did not")),
-        _ if file.status() == FileDiffStatus::Renamed => Some(tt("Renamed, no line changes")),
-        _ => Some(tt("No line changes")),
+        _ if document => Some(tt("session.changes.file.metadataOnly")),
+        _ if file.status() == FileDiffStatus::Renamed => {
+            Some(tt("session.changes.file.renameOnly"))
+        }
+        _ => Some(tt("session.changes.file.noLineChanges")),
     }
 }
 
@@ -134,8 +136,8 @@ impl Changes {
                 .and_then(|value| GitFileStatus::try_from(*value).ok())
         {
             let state = match status {
-                GitFileStatus::Conflicted => Some(tt("Conflicted")),
-                GitFileStatus::Untracked => Some(tt("Untracked")),
+                GitFileStatus::Conflicted => Some(tt("git.status.conflicted")),
+                GitFileStatus::Untracked => Some(tt("git.status.untracked")),
                 _ => None,
             };
             if let Some(state) = state {
@@ -152,20 +154,30 @@ impl Changes {
         let attach = label.clone();
         let mut actions = menu(
             ("change-actions", index),
-            icon_button(("change-more", index), "more", tt("File actions"), theme)
-                .size(13.)
-                .hit_size(26.),
+            icon_button(
+                ("change-more", index),
+                "more",
+                tt("session.changes.file.actions"),
+                theme,
+            )
+            .size(13.)
+            .hit_size(26.),
             theme,
         )
-        .item(menu_item(tt("Attach as context")).on_click(cx.listener(
-            move |this, _, window, cx| {
-                this.ctx.attach(&attach, window, cx);
-            },
-        )))
+        .item(
+            menu_item(tt("session.changes.file.attach")).on_click(cx.listener(
+                move |this, _, window, cx| {
+                    this.ctx.attach(&attach, window, cx);
+                },
+            )),
+        )
         .items(
             [
-                (tt("Copy relative path"), label.clone()),
-                (tt("Copy absolute path"), file.path.clone()),
+                (tt("session.changes.file.copyRelativePath"), label.clone()),
+                (
+                    tt("session.changes.file.copyAbsolutePath"),
+                    file.path.clone(),
+                ),
             ]
             .into_iter()
             .map(|(title, path)| {
@@ -177,7 +189,7 @@ impl Changes {
         let loaded = self.patch(file);
         let copy_path = file.path.clone();
         actions = actions.item(
-            menu_item(tt("Copy diff"))
+            menu_item(tt("session.changes.file.copyPatch"))
                 .disabled(loaded.hunks.is_empty())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     let Some(file) = this
@@ -234,9 +246,9 @@ impl Changes {
                     ("viewed", index),
                     "check",
                     if viewed {
-                        tt("Mark as not viewed")
+                        tt("session.changes.review.markUnviewed")
                     } else {
-                        tt("Mark as viewed")
+                        tt("session.changes.review.markViewed")
                     },
                     theme,
                 )
@@ -286,7 +298,7 @@ impl Changes {
         }
         let Some(diff) = patch(file) else {
             return view
-                .child(pane::error(tt("Could not load this file"), theme))
+                .child(pane::error(tt("changes.error.loadFile"), theme))
                 .into_any_element();
         };
         let limit = LINES_STEP + review.map_or(0, |review| review.extra);
@@ -297,7 +309,7 @@ impl Changes {
             view = view.child(
                 list_action(pane::item(("more-lines", index), theme), theme)
                     .child(format_tt(
-                        "Show {0} more of {1} lines",
+                        "session.changes.file.expandLines",
                         &[&hidden.min(LINES_STEP), &hidden],
                     ))
                     .on_click(cx.listener(move |this, _, _, cx| {

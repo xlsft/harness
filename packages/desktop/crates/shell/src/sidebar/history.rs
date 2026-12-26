@@ -39,13 +39,17 @@ impl Shell {
                     .flex_1()
                     .text_size(px(12.))
                     .text_color(theme.strong)
-                    .child(tt("Recent")),
+                    .child(tt("session.history.grouping.recent")),
             )
             .children(
                 [
-                    (Grouping::Directory, "folder", tt("Directory")),
-                    (Grouping::Project, "box", tt("Project")),
-                    (Grouping::Flat, "list", tt("None")),
+                    (
+                        Grouping::Directory,
+                        "folder",
+                        tt("session.history.grouping.directory"),
+                    ),
+                    (Grouping::Project, "box", tt("common.scope.project")),
+                    (Grouping::Flat, "list", tt("session.history.grouping.none")),
                 ]
                 .map(|(mode, name, label)| {
                     icon_button(name, name, label, theme)
@@ -78,9 +82,9 @@ impl Shell {
                         .text_color(theme.muted)
                         .text_size(px(12.))
                         .child(if query.is_empty() {
-                            tt("No sessions yet")
+                            tt("session.history.empty")
                         } else {
-                            tt("Nothing found")
+                            tt("common.search.empty")
                         }),
                 )
             })
@@ -176,7 +180,7 @@ impl Shell {
                     )
                     .text_color(theme.muted)
                     .text_size(px(11.))
-                    .child(tt("Show more"))
+                    .child(tt("session.history.showMore"))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.sidebar.expanded.insert(key.clone());
                         cx.notify();
@@ -219,9 +223,9 @@ impl Shell {
                             SharedString::from(format!("fold-{key}")),
                             if folded { "right" } else { "down" },
                             if folded {
-                                tt("Show sub-sessions")
+                                tt("session.history.expandChildren")
                             } else {
-                                tt("Hide sub-sessions")
+                                tt("session.history.collapseChildren")
                             },
                             theme,
                         )
@@ -255,7 +259,7 @@ impl Shell {
                         .text_size(px(10.5))
                         .text_color(theme.muted)
                         .child(if info.device_name.is_empty() {
-                            tt("Remote").to_owned()
+                            tt("session.history.remote").to_owned()
                         } else {
                             info.device_name.clone()
                         }),
@@ -289,7 +293,9 @@ fn mark(info: &SessionInfo, theme: Theme) -> Option<Div> {
         return Some(mark.size(px(6.)).rounded_full().bg(theme.accent));
     }
     Some(match info.status() {
-        SessionStatus::Error => mark.text_color(theme.bad).child(tt("fail")),
+        SessionStatus::Error => mark
+            .text_color(theme.bad)
+            .child(tt("session.history.failureBadge")),
         SessionStatus::Working => mark.child(icon("loading", 10., theme.accent)),
         SessionStatus::NeedsInput => mark.child(icon("loading", 10., theme.warn)),
         _ => {

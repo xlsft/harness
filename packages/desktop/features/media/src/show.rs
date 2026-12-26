@@ -21,10 +21,10 @@ fn title(call: ToolCall<'_>) -> Option<String> {
     let mut label = tool_label_with(call, target)?;
     if let Some(result) = tool_result(call) {
         let pane = match result["target"].as_str() {
-            _ if result["shown"] == false => tt("not shown"),
-            Some("file") => tt("Files"),
-            Some("diff") => tt("Changes"),
-            Some("url") => tt("Browser"),
+            _ if result["shown"] == false => tt("tools.show.unavailable"),
+            Some("file") => tt("pane.files.title"),
+            Some("diff") => tt("pane.changes.title"),
+            Some("url") => tt("pane.browser.title"),
             _ => return Some(label),
         };
         label.push_str(" · ");
@@ -50,8 +50,8 @@ fn target(input: &Value) -> Option<String> {
             Some(label)
         }
         "diff" => match input["path"].as_str().filter(|path| !path.is_empty()) {
-            Some(path) => Some(format_tt("Diff {0}", &[&path])),
-            None => Some(tt("Diff").into()),
+            Some(path) => Some(format_tt("tools.show.namedDiff", &[&path])),
+            None => Some(tt("tools.show.diff").into()),
         },
         "url" => {
             let url = input["url"].as_str()?;

@@ -29,7 +29,7 @@ impl Shell {
             .split('@')
             .next()
             .filter(|s| !s.is_empty())
-            .unwrap_or(tt("Account"));
+            .unwrap_or(tt("settings.account.title"));
         let initial = name
             .chars()
             .next()
@@ -65,16 +65,16 @@ impl Shell {
             .anchor(MenuAnchor::TopLeft)
             .items((!email.is_empty()).then(|| menu_item(email.to_owned())))
             .item(
-                menu_item(tt("Sign out"))
+                menu_item(tt("account.signOut"))
                     .debug_id("account-logout")
                     .danger()
-                    .confirm(tt("Sign out? Click again"))
+                    .confirm(tt("account.signOutConfirm"))
                     .disabled(self.busy())
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.navigate(Command::Logout, cx);
                     })),
             );
-        let mut version = tt("Server").to_owned();
+        let mut version = tt("common.label.server").to_owned();
         if let Some(profile) = self
             .profile
             .as_deref()
@@ -89,7 +89,7 @@ impl Shell {
                 .id("server-icon")
                 .size(px(28.))
                 .justify_center()
-                .tooltip(tooltip(tt("Server")))
+                .tooltip(tooltip(tt("common.label.server")))
                 .child(icon("server", 15., theme.muted)),
             theme,
         )
@@ -97,7 +97,7 @@ impl Shell {
         .disabled(self.busy())
         .item(menu_item(version))
         .item(
-            menu_item(tt("Refresh"))
+            menu_item(tt("common.action.refresh"))
                 .icon("refresh")
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.navigate(Command::Retry, cx);
@@ -115,7 +115,7 @@ impl Shell {
             .child(div().flex_1())
             .child(server)
             .child(
-                icon_button("settings", "settings", tt("Settings"), theme).on_click(
+                icon_button("settings", "settings", tt("pane.settings.title"), theme).on_click(
                     cx.listener(|this, _, window, cx| this.open_settings(None, window, cx)),
                 ),
             )

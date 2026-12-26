@@ -10,7 +10,7 @@ pub(super) fn title(call: ToolCall<'_>) -> Option<String> {
     let mut label = format!(r#"Grep "{pattern}""#);
     if let Some(path) = input["path"].as_str().filter(|path| !path.is_empty()) {
         label.push(' ');
-        label.push_str(&format_tt("in {0}", &[&path]));
+        label.push_str(&format_tt("tools.grep.scope", &[&path]));
     }
     Some(with_summary(call, label))
 }
@@ -22,7 +22,7 @@ pub(super) fn body(call: ToolCall<'_>) -> Option<String> {
     }
     let result = tool_result(call).unwrap_or_default();
     if result["total"].as_u64() == Some(0) {
-        return Some(tt("Nothing found").into());
+        return Some(tt("common.search.empty").into());
     }
 
     // The Go client sends match text in content blocks. Legacy cards also
@@ -37,7 +37,7 @@ pub(super) fn body(call: ToolCall<'_>) -> Option<String> {
             .iter()
             .any(|empty| text.trim().eq_ignore_ascii_case(empty))
     {
-        return Some(tt("Nothing found").into());
+        return Some(tt("common.search.empty").into());
     }
     match result["mode"].as_str() {
         Some("files_with_matches") if text.is_none() => {
@@ -47,7 +47,7 @@ pub(super) fn body(call: ToolCall<'_>) -> Option<String> {
                 .map(Value::as_str)
                 .collect::<Option<Vec<_>>>()?;
             if paths.is_empty() {
-                return Some(tt("Nothing found").into());
+                return Some(tt("common.search.empty").into());
             }
             Some(paths.join("\n"))
         }

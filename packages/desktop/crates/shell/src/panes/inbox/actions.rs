@@ -62,7 +62,7 @@ impl Write {
                 return Vec::new();
             };
             return vec![(
-                tt("Resume the helpers").into(),
+                tt("inbox.action.resumeHelpers").into(),
                 Self::Resume(ControlProjectRunRequest {
                     id: run.id.clone(),
                     action: Action::Resume as i32,
@@ -85,7 +85,7 @@ impl Write {
                     })
                 };
                 let mut choices = vec![(
-                    tt("Allow").into(),
+                    tt("permissions.action.allow").into(),
                     permission(Permission::Allow, String::new()),
                 )];
                 if !request.one_time_only
@@ -95,18 +95,18 @@ impl Write {
                         .filter(|rule| !rule.is_empty())
                 {
                     choices.push((
-                        tt("Always allow").into(),
+                        tt("permissions.action.allowAlways").into(),
                         permission(Permission::AllowAlways, rule.clone()),
                     ));
                 }
                 choices.push((
-                    tt("Deny").into(),
+                    tt("permissions.action.deny").into(),
                     permission(Permission::Deny, String::new()),
                 ));
                 choices
             }
             Kind::Plan => vec![(
-                tt("Approve plan").into(),
+                tt("plans.action.approve").into(),
                 Self::Plan(RespondToPlanRequest {
                     session_id: session_id.clone(),
                     request_id: request_id.clone(),
@@ -155,17 +155,25 @@ impl Write {
 
     fn confirmation(&self) -> Option<(&'static str, &str, &'static str)> {
         match self {
-            Self::Stop(request) => Some((tt("Stop this work?"), &request.session_id, tt("Stop"))),
-            Self::Permission(request) if request.decision() == Permission::AllowAlways => {
-                Some((tt("Always allow"), &request.rule, tt("Always allow")))
-            }
-            Self::Plan(request) => {
-                Some((tt("Approve plan"), &request.session_id, tt("Approve plan")))
-            }
+            Self::Stop(request) => Some((
+                tt("tasks.stop.confirm"),
+                &request.session_id,
+                tt("common.action.stop"),
+            )),
+            Self::Permission(request) if request.decision() == Permission::AllowAlways => Some((
+                tt("permissions.action.allowAlways"),
+                &request.rule,
+                tt("permissions.action.allowAlways"),
+            )),
+            Self::Plan(request) => Some((
+                tt("plans.action.approve"),
+                &request.session_id,
+                tt("plans.action.approve"),
+            )),
             Self::Resume(request) => Some((
-                tt("Resume the helpers"),
+                tt("inbox.action.resumeHelpers"),
                 &request.id,
-                tt("Resume the helpers"),
+                tt("inbox.action.resumeHelpers"),
             )),
             _ => None,
         }
@@ -220,7 +228,7 @@ impl Inbox {
                 title,
                 Some(detail),
                 &[
-                    PromptButton::cancel(tt("Cancel")),
+                    PromptButton::cancel(tt("common.action.cancel")),
                     PromptButton::new(accept),
                 ],
                 cx,

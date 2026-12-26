@@ -32,7 +32,7 @@ pub const TOOLS: &[ToolPresentation] = &[
         ..ToolPresentation::exact("agents.send", "SendMessage")
     },
     ToolPresentation {
-        title: |call| named_target(call, Some(tt("agents").into())),
+        title: |call| named_target(call, Some(tt("tools.agents.listTarget").into())),
         icon: Icon::Named("agent"),
         ..ToolPresentation::exact("agents.list", "ListAgents")
     },
@@ -47,7 +47,7 @@ fn workflow(call: ToolCall<'_>) -> Option<String> {
 
 fn description(call: ToolCall<'_>) -> Option<String> {
     let input = tool_input(call)?;
-    let label = tt("Agent");
+    let label = tt("common.label.agent");
     let field = |key: &str| {
         input[key]
             .as_str()
@@ -87,13 +87,13 @@ fn progress(call: ToolCall<'_>) -> Option<String> {
         lines.push(agent.error.clone());
     }
     let mut footer = match agent.tool_calls {
-        1 => tt("1 tool call").to_owned(),
-        count => format_tt("{0} tool calls", &[&count]),
+        1 => tt("tools.agents.singleCall").to_owned(),
+        count => format_tt("agents.usage.toolCalls", &[&count]),
     };
     let total = agent.input_tokens.saturating_add(agent.output_tokens);
     if total > 0 {
         footer.push_str(" · ");
-        footer.push_str(&format_tt("{0} tok", &[&tokens(total)]));
+        footer.push_str(&format_tt("common.usage.tokensShort", &[&tokens(total)]));
     }
     lines.push(footer);
     Some(lines.join("\n"))

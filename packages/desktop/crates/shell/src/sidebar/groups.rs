@@ -59,9 +59,9 @@ impl<'a> Section<'a> {
 
     pub(super) fn label(self) -> &'a str {
         match self {
-            Self::Pinned => tt("Pinned"),
-            Self::Chats => tt("Chats"),
-            Self::Folder("") => tt("No folder"),
+            Self::Pinned => tt("session.history.group.pinned"),
+            Self::Chats => tt("session.history.group.chats"),
+            Self::Folder("") => tt("workspace.folder.none"),
             Self::Folder(path) => basename(path),
             Self::Flat => "",
         }

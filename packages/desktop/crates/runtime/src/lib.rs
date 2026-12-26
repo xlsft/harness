@@ -48,9 +48,9 @@ impl Desktop {
                 Ok(Some(Command::Retry)) => continue,
                 Ok(Some(Command::Logout)) => {
                     if self.supervisor.stop().is_err() {
-                        tt("Could not stop the agent")
+                        tt("runtime.agent.stopError")
                     } else if self.auth.logout().await.is_err() {
-                        tt("Could not sign out")
+                        tt("auth.error.signOut")
                     } else {
                         continue;
                     }
@@ -85,7 +85,7 @@ impl Desktop {
         let endpoint = self
             .supervisor
             .endpoint()
-            .map_err(|_| tt("Could not start the agent"))?;
+            .map_err(|_| tt("runtime.agent.startError"))?;
         let client = Client::new(endpoint.url(), endpoint.token()).map_err(describe)?;
         Connection::new(client, self.registry.clone())
             .serve(commands, updates)
@@ -96,11 +96,11 @@ impl Desktop {
 
 fn describe(error: Error) -> &'static str {
     match error {
-        Error::Unauthenticated => tt("Sign in again to continue"),
-        Error::Timeout => tt("The agent timed out"),
-        Error::Rpc { code } if code == "permission_denied" => tt("Permission denied"),
-        Error::Rpc { code } if code == "not_found" => tt("Session unavailable"),
-        Error::Connection => tt("The connection closed"),
-        _ => tt("The agent could not complete this action"),
+        Error::Unauthenticated => tt("auth.session.expired"),
+        Error::Timeout => tt("runtime.agent.timeout"),
+        Error::Rpc { code } if code == "permission_denied" => tt("common.error.permissionDenied"),
+        Error::Rpc { code } if code == "not_found" => tt("session.error.unavailable"),
+        Error::Connection => tt("connection.error.closed"),
+        _ => tt("runtime.agent.actionError"),
     }
 }

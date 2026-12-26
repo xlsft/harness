@@ -22,7 +22,8 @@ use viewer::Editor;
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx: &mut Context<Gallery>| {
         let global = ctx.session_id.is_empty();
-        let search = cx.new(|cx| TextInput::single_line(tt("Search artifacts"), window, cx));
+        let search =
+            cx.new(|cx| TextInput::single_line(tt("artifacts.catalog.search"), window, cx));
         let submit = cx.subscribe(&search, |this, _, _: &Submit, cx| this.search(cx));
         cx.on_release_in(window, |this, window, cx| {
             this.thumbnails.clear(Some(window), cx)
@@ -130,7 +131,7 @@ impl Gallery {
                     .as_ref()
                     .is_none_or(|item| item.id != request.id)
                 {
-                    return Err(tt("Could not open this artifact.").to_owned());
+                    return Err(tt("artifacts.error.open").to_owned());
                 }
                 Ok(result)
             },

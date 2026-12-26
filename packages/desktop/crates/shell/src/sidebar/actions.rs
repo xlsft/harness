@@ -25,7 +25,12 @@ pub(super) struct Rename {
 }
 
 pub(super) fn pin_action(pinned: bool) -> MenuItem {
-    menu_item(if pinned { tt("Unpin") } else { tt("Pin") }).icon("pin")
+    menu_item(if pinned {
+        tt("session.history.unpin")
+    } else {
+        tt("session.history.pin")
+    })
+    .icon("pin")
 }
 
 pub(super) fn folder_actions(menu: Menu, path: &str) -> Menu {
@@ -35,12 +40,12 @@ pub(super) fn folder_actions(menu: Menu, path: &str) -> Menu {
     let folder = std::path::PathBuf::from(path);
     let text = path.to_owned();
     menu.item(
-        menu_item(tt("Show in Finder"))
+        menu_item(tt("common.action.revealInFinder"))
             .icon("folder")
             .on_click(move |_, _, cx| cx.reveal_path(&folder)),
     )
     .item(
-        menu_item(tt("Copy path"))
+        menu_item(tt("common.action.copyPath"))
             .icon("copy")
             .on_click(move |_, _, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(text.clone()))
@@ -69,7 +74,7 @@ impl Shell {
                     .opacity(0.)
                     .group_hover("session-row", |style| style.opacity(1.))
                     .bg(theme.hover)
-                    .tooltip(tooltip(tt("Session actions")))
+                    .tooltip(tooltip(tt("session.history.actions")))
                     .child(icon("more", 14., theme.strong)),
                 MenuAnchor::TopRight,
             ),
@@ -77,7 +82,7 @@ impl Shell {
                 trigger
                     .debug_selector(|| "header-session-actions".into())
                     .size(px(16.))
-                    .tooltip(tooltip(tt("Session menu")))
+                    .tooltip(tooltip(tt("session.history.menu")))
                     .child(icon("down", 14., theme.muted)),
                 MenuAnchor::BottomLeft,
             ),
@@ -109,7 +114,7 @@ impl Shell {
                     })),
             )
             .item(
-                menu_item(tt("Rename"))
+                menu_item(tt("common.action.rename"))
                     .debug_id("session-rename-action")
                     .icon("edit")
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -118,11 +123,11 @@ impl Shell {
             )
             .separator()
             .item(
-                menu_item(tt("Archive"))
+                menu_item(tt("session.history.archive"))
                     .debug_id("session-archive")
                     .icon("archive")
-                    .description(tt("Running sessions will stop."))
-                    .confirm(tt("Archive session and sub-sessions?"))
+                    .description(tt("session.history.archiveWarning"))
+                    .confirm(tt("session.history.archiveConfirm"))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.archive_session(&id, cx);
                     })),
@@ -163,7 +168,7 @@ impl Shell {
             return;
         };
         let field = cx.new(|cx| {
-            let mut field = TextInput::single_line(tt("Session title"), window, cx);
+            let mut field = TextInput::single_line(tt("session.history.title"), window, cx);
             field.set_value(info.title.clone(), window, cx);
             field
         });
@@ -236,7 +241,7 @@ impl Shell {
         if *id != info.id || location != *current {
             return None;
         }
-        let cancel = icon_button("dismiss", "x", tt("Cancel"), theme)
+        let cancel = icon_button("dismiss", "x", tt("common.action.cancel"), theme)
             .hit_size(22.)
             .size(13.)
             .on_click(cx.listener(|this, _, _, cx| {
@@ -257,7 +262,7 @@ impl Shell {
                         .child(field.clone()),
                 )
                 .child(
-                    icon_button("save", "check", tt("Save"), theme)
+                    icon_button("save", "check", tt("common.action.save"), theme)
                         .hit_size(22.)
                         .size(13.)
                         .disabled(self.busy())

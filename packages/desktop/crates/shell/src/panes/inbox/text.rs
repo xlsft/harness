@@ -3,27 +3,27 @@ use harness_wire::harness::agent::v1::{InboxGroup, InboxItem, SubagentState, inb
 
 pub(super) fn group_title(group: InboxGroup) -> &'static str {
     match group {
-        InboxGroup::NeedsInput => tt("Needs you"),
-        InboxGroup::Failed => tt("Failed"),
-        InboxGroup::Finished => tt("Finished"),
-        InboxGroup::Running => tt("Running"),
+        InboxGroup::NeedsInput => tt("inbox.group.needsInput"),
+        InboxGroup::Failed => tt("common.status.failed"),
+        InboxGroup::Finished => tt("common.status.finished"),
+        InboxGroup::Running => tt("common.status.running"),
         InboxGroup::Unspecified => "",
     }
 }
 
 pub(super) fn device(item: &InboxItem) -> String {
     let name = if !item.remote {
-        tt("This computer")
+        tt("host.label.local")
     } else if item.device_name.is_empty() {
-        tt("Remote computer")
+        tt("inbox.remoteDevice")
     } else {
         &item.device_name
     };
     if item.device_online == Some(false) {
-        return format_tt("{0}, offline", &[&name]);
+        return format_tt("inbox.device.offline", &[&name]);
     }
     if !item.open {
-        return format_tt("{0}, closed", &[&name]);
+        return format_tt("inbox.session.closed", &[&name]);
     }
     name.to_owned()
 }
@@ -31,15 +31,16 @@ pub(super) fn device(item: &InboxItem) -> String {
 pub(super) fn line(item: &InboxItem) -> String {
     if let Some(request) = item.requests.first() {
         return match request.kind() {
-            Kind::Permission => {
-                format_tt("Allow {0}: {1}", &[&request.tool_name, &request.summary])
-            }
+            Kind::Permission => format_tt(
+                "inbox.request.permission",
+                &[&request.tool_name, &request.summary],
+            ),
             Kind::Question => request.questions.first().map_or_else(
-                || tt("A question").into(),
+                || tt("inbox.request.questionFallback").into(),
                 |question| question.question.clone(),
             ),
-            Kind::Plan => tt("A plan to approve").into(),
-            Kind::ProjectRun => format_tt("Project run paused: {0}", &[&request.summary]),
+            Kind::Plan => tt("inbox.request.planApproval").into(),
+            Kind::ProjectRun => format_tt("inbox.status.projectPaused", &[&request.summary]),
             Kind::Unspecified => String::new(),
         };
     }
@@ -50,22 +51,22 @@ pub(super) fn line(item: &InboxItem) -> String {
         return item.report.clone();
     }
     if item.working {
-        return tt("Working").into();
+        return tt("common.status.working").into();
     }
     item.agents
         .iter()
         .find(|agent| agent.state() == SubagentState::Running)
-        .map(|agent| format_tt("Agent {0} running", &[&agent.name]))
+        .map(|agent| format_tt("inbox.status.agentRunning", &[&agent.name]))
         .unwrap_or_default()
 }
 
 fn failure(message: &str) -> &str {
     let lower = message.to_ascii_lowercase();
     if lower.contains("invalid x-api-key") || lower.contains("upstream rejected credentials") {
-        return tt("The provider rejected the credentials.");
+        return tt("providers.error.credentialsRejected");
     }
     if lower.contains("resolves to blocked address") {
-        return tt("The provider address is blocked by the network policy.");
+        return tt("providers.error.networkPolicy");
     }
     if let Some(suffix) = lower.strip_prefix("harness server error ")
         && let Some((code, reason)) = suffix.split_once(' ')
@@ -78,7 +79,7 @@ fn failure(message: &str) -> &str {
     {
         let detail = message[message.len() - rest.len()..].trim_start();
         return if detail.is_empty() {
-            tt("Session failed")
+            tt("inbox.status.sessionFailed")
         } else {
             detail
         };

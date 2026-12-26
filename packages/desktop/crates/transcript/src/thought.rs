@@ -29,9 +29,9 @@ impl Transcript {
         let key = (origin, part);
         let closed = self.collapsed.contains(&key);
         let label = match self.timeline.elapsed(key) {
-            Some(seconds) => format_tt("Thought for {0}s", &[&seconds]),
-            None if streaming => tt("Thinking").to_owned(),
-            None => tt("Thought").to_owned(),
+            Some(seconds) => format_tt("transcript.thought.duration", &[&seconds]),
+            None if streaming => tt("transcript.thought.active").to_owned(),
+            None => tt("transcript.thought.completed").to_owned(),
         };
         let toggle = icon_button(
             ("thought", part),

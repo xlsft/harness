@@ -114,14 +114,14 @@ impl Shell {
                     ..Default::default()
                 };
                 let buttons = [
-                    (Permission::Deny, tt("Deny")),
-                    (Permission::Allow, tt("Allow once")),
+                    (Permission::Deny, tt("permissions.action.deny")),
+                    (Permission::Allow, tt("session.permission.allowOnce")),
                 ];
                 Some(
                     card.child(
                         div()
                             .text_color(theme.warn)
-                            .child(tt("Permission required")),
+                            .child(tt("session.permission.title")),
                     )
                     .child(
                         body.child(req.tool_name.clone())
@@ -155,14 +155,14 @@ impl Shell {
                     ..Default::default()
                 };
                 let buttons = [
-                    (Plan::KeepPlanning, tt("Keep planning")),
-                    (Plan::ApproveManual, tt("Approve with review")),
+                    (Plan::KeepPlanning, tt("session.plan.continuePlanning")),
+                    (Plan::ApproveManual, tt("session.plan.approveWithReview")),
                 ];
                 Some(
-                    card.child(tt("Proposed plan"))
+                    card.child(tt("session.plan.title"))
                         .child(
                             body.child(req.plan.clone())
-                                .child(tt("Feedback"))
+                                .child(tt("session.plan.feedback"))
                                 .child(draft.fields[0].clone()),
                         )
                         .child(row().flex_wrap().gap_2().children(buttons.into_iter().map(
@@ -204,14 +204,14 @@ impl Shell {
                         row()
                             .gap_2()
                             .child(
-                                button("skip", tt("Skip"), theme)
+                                button("skip", tt("common.action.skip"), theme)
                                     .disabled(self.busy())
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.resolve(Command::Question(request.clone()), cx)
                                     })),
                             )
                             .child(
-                                button("answer", tt("Answer"), theme)
+                                button("answer", tt("session.question.submit"), theme)
                                     .primary()
                                     .disabled(self.busy())
                                     .on_click(cx.listener(|this, _, _, cx| this.answer(cx))),
@@ -242,9 +242,9 @@ impl Shell {
                 let multi = multiple(item);
                 let selected = draft.answers[i].selected.contains(&label);
                 let action = if selected {
-                    tt("Selected")
+                    tt("common.status.selected")
                 } else {
-                    tt("Select")
+                    tt("common.action.select")
                 };
                 let id = (gpui::SharedString::from(format!("answer-{i}")), j);
                 let field = draft.fields[i].clone();
@@ -279,7 +279,8 @@ impl Shell {
                 )
             }))
             .when(text, |view| {
-                view.child(tt("Your answer")).child(draft.fields[i].clone())
+                view.child(tt("session.question.answerLabel"))
+                    .child(draft.fields[i].clone())
             })
     }
 
@@ -308,7 +309,7 @@ impl Shell {
         {
             answer.text = field.read(cx).value().trim().to_owned();
             if !validate(item, answer) {
-                self.error = Some(tt("Check the number of selected answers").into());
+                self.error = Some(tt("session.question.invalidSelectionCount").into());
                 cx.notify();
                 return;
             }

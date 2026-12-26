@@ -49,7 +49,7 @@ impl Shell {
             self.toggle_sidebar(window, cx);
         }
         let (field, _) = self.sidebar.search.get_or_insert_with(|| {
-            let input = cx.new(|cx| TextInput::single_line(tt("Search"), window, cx));
+            let input = cx.new(|cx| TextInput::single_line(tt("common.action.search"), window, cx));
             let changed = cx.subscribe(&input, |_, _, _: &Changed, cx| cx.notify());
             (input, changed)
         });
@@ -112,19 +112,19 @@ impl Shell {
             brand
                 .child(div().flex_1().min_w_0().child(input.clone()))
                 .child(
-                    icon_button("close-search", "x", tt("Dismiss"), theme).on_click(cx.listener(
-                        |this, _, _, cx| {
+                    icon_button("close-search", "x", tt("common.action.dismiss"), theme).on_click(
+                        cx.listener(|this, _, _, cx| {
                             this.sidebar.search = None;
                             cx.notify();
-                        },
-                    )),
+                        }),
+                    ),
                 )
         } else {
             brand
                 .justify_between()
                 .child(wordmark(125., theme.strong))
                 .child(
-                    icon_button("search", "search", tt("Search"), theme).on_click(
+                    icon_button("search", "search", tt("common.action.search"), theme).on_click(
                         cx.listener(|this, _, window, cx| this.search_sessions(window, cx)),
                     ),
                 )
@@ -133,13 +133,13 @@ impl Shell {
             .debug_selector(|| "sidebar-new".into())
             .text_color(theme.strong)
             .child(icon("plus", 15., theme.strong))
-            .child(div().flex_1().child(tt("New session")))
+            .child(div().flex_1().child(tt("session.action.create")))
             .child(primary_shortcut("N", theme));
         let shortcuts = [Pane::Artifacts, Pane::Scheduled, Pane::Extensions];
         let more = item("sidebar-more", theme)
             .w_full()
             .child(icon("more", 15., theme.text))
-            .child(div().flex_1().child(tt("More")))
+            .child(div().flex_1().child(tt("common.action.more")))
             .child(icon("right", 11., theme.muted));
         column()
             .flex_none()

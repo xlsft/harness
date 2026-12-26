@@ -21,7 +21,7 @@ const HEADER_HEIGHT: f32 = 44.;
 
 pub(super) fn title(session: &SessionInfo) -> &str {
     if session.title.is_empty() {
-        tt("Untitled session")
+        tt("session.title.untitled")
     } else {
         &session.title
     }
@@ -206,7 +206,7 @@ impl Shell {
         let body = if active.is_some() {
             body.child(self.transcript.clone())
         } else if self.navigating || self.selected.is_some() {
-            body.child(div().p_4().child(tt("Opening session…")))
+            body.child(div().p_4().child(tt("session.status.opening")))
         } else {
             body.child(
                 column()
@@ -341,12 +341,12 @@ impl Render for Shell {
                         .gap_2()
                         .child(div().flex_1().text_color(theme.bad).child(error.clone()))
                         .child(
-                            button("dismiss", tt("Dismiss"), theme).on_click(cx.listener(
-                                |this, _, _, cx| {
+                            button("dismiss", tt("common.action.dismiss"), theme).on_click(
+                                cx.listener(|this, _, _, cx| {
                                     this.error = None;
                                     cx.notify();
-                                },
-                            )),
+                                }),
+                            ),
                         ),
                 )
             })

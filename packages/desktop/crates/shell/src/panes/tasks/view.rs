@@ -37,10 +37,10 @@ impl Render for Activity {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::from_appearance(window.appearance());
         let Some(handle) = self.context.session.clone() else {
-            return pane::empty("session", tt("Open a session"), "", theme);
+            return pane::empty("session", tt("session.tasks.openSession"), "", theme);
         };
         let Ok(session) = handle.read() else {
-            return pane::error(tt("Session unavailable"), theme);
+            return pane::error(tt("session.error.unavailable"), theme);
         };
         self.sync(&session, cx);
         let events = session.events();
@@ -74,13 +74,13 @@ impl Render for Activity {
                 .justify_end()
                 .when(self.mode == Mode::Tasks, |bar| {
                     bar.child(
-                        icon_button("refresh", "refresh", tt("Refresh"), theme)
+                        icon_button("refresh", "refresh", tt("common.action.refresh"), theme)
                             .disabled(self.snapshot.loading())
                             .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
                     )
                 })
                 .child(
-                    icon_button("clear", "trash", tt("Clear finished"), theme)
+                    icon_button("clear", "trash", tt("session.tasks.clearFinished"), theme)
                         .disabled(!removable)
                         .on_click(cx.listener(|this, _, _, cx| this.clear_finished(cx))),
                 ),
@@ -108,22 +108,32 @@ impl Render for Activity {
                 pane::loading(theme)
             } else {
                 match self.mode {
-                    Mode::Agents => pane::empty("ai", tt("No agents running"), tt("Subagents started from this session show up here with their own tasks."), theme),
-                    Mode::Tasks => pane::empty("term", tt("No background tasks"), tt("Dev servers, watchers, long test runs, monitors and workflows the agent starts in the background show up here."), theme),
+                    Mode::Agents => pane::empty(
+                        "ai",
+                        tt("session.agents.empty"),
+                        tt("session.agents.emptyHint"),
+                        theme,
+                    ),
+                    Mode::Tasks => pane::empty(
+                        "term",
+                        tt("session.tasks.empty"),
+                        tt("session.tasks.emptyHint"),
+                        theme,
+                    ),
                 }
             });
         }
         let mut body = pane::body("activity-scroll", theme);
         if !workflows.is_empty() {
             body = body
-                .child(count(tt("Workflows"), workflows.len(), theme))
+                .child(count(tt("session.workflows.title"), workflows.len(), theme))
                 .children(
                     workflows
                         .into_iter()
                         .map(|run| self.workflow(run, events, writable, theme, cx)),
                 );
         }
-        body = body.child(count(tt("Running"), active.len(), theme));
+        body = body.child(count(tt("common.status.running"), active.len(), theme));
         let cwd = session.info().map_or("", |info| info.cwd.as_str());
         let first = active.first().map(Item::target);
         let timed = !active.is_empty();
@@ -145,7 +155,7 @@ impl Render for Activity {
                         11.,
                         theme.muted,
                     ))
-                    .child(count(tt("Finished"), finished.len(), theme))
+                    .child(count(tt("common.status.finished"), finished.len(), theme))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.collapsed = !this.collapsed;
                         cx.notify();
@@ -204,10 +214,10 @@ impl Activity {
                     Some((reason, exit, ms)) => {
                         if matches!(reason, Reason::Stopped | Reason::SessionClosed) {
                             glyph = icon("x", 13., theme.muted).into_any_element();
-                            meta.push(tt("stopped").to_owned());
+                            meta.push(tt("session.tasks.stopped").to_owned());
                         } else if exit != 0 {
                             glyph = icon("x", 13., theme.bad).into_any_element();
-                            meta.push(format_tt("exit {0}", &[&exit]));
+                            meta.push(format_tt("process.status.exitCode", &[&exit]));
                         } else {
                             glyph = icon("check", 13., theme.ok).into_any_element();
                         }
@@ -226,7 +236,7 @@ impl Activity {
                 glyph = if active {
                     meta.extend([agent.team.clone(), agent.r#type.clone()]);
                     meta.push(if agent.state() != SubagentState::Running {
-                        tt("Queued").into()
+                        tt("common.status.queued").into()
                     } else if agent.current_tool.is_empty() {
                         agent.model.clone()
                     } else {
@@ -238,7 +248,7 @@ impl Activity {
                     if !ok {
                         meta.push(super::agents::state(agent.state()).into());
                     }
-                    meta.push(format_tt("{0} tool calls", &[&agent.tool_calls]));
+                    meta.push(format_tt("agents.usage.toolCalls", &[&agent.tool_calls]));
                     icon(
                         if ok { "check" } else { "x" },
                         13.,
@@ -290,15 +300,19 @@ impl Activity {
         cx: &Context<Self>,
     ) -> AnyElement {
         let label = if matches!(target, Target::Agent(_)) {
-            tt("Stop agent")
+            tt("session.agents.stop")
         } else {
-            tt("Stop")
+            tt("common.action.stop")
         };
         let busy = self.stop.loading() || self.pending.is_some() || self.stopped.contains(&target);
         icon_button(
             SharedString::from(format!("stop-{target:?}")),
             "stop",
-            if busy { tt("Loading") } else { label },
+            if busy {
+                tt("common.status.loading")
+            } else {
+                label
+            },
             theme,
         )
         .size(12.)
@@ -350,7 +364,7 @@ impl Activity {
                     .child(
                         button(
                             SharedString::from(format!("terminal-{id}")),
-                            tt("Open in terminal"),
+                            tt("session.tasks.openTerminal"),
                             theme,
                         )
                         .on_click(cx.listener(|this, _, window, cx| {
@@ -362,7 +376,7 @@ impl Activity {
                         actions.child(
                             button(
                                 SharedString::from(format!("draft-{id}")),
-                                tt("Add output to draft"),
+                                tt("session.tasks.appendOutput"),
                                 theme,
                             )
                             .on_click(cx.listener(

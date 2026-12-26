@@ -23,7 +23,8 @@ pub const TOOLS: &[ToolPresentation] = &[
         icon: Icon::File,
         title: |call| tool_label_with(call, |input| FileTarget::list(&input["files"])),
         warning: Some(|call| {
-            (tool_result(call)?["status"] == "proactive").then(|| tt("sent without asking").into())
+            (tool_result(call)?["status"] == "proactive")
+                .then(|| tt("tools.media.proactiveDelivery").into())
         }),
         body: sent_files,
         actions: &[Action::open_file(|call| single_file(call, "path"))],
@@ -58,8 +59,8 @@ fn image_title(call: ToolCall<'_>) -> Option<String> {
     };
     let count = match result["files"].as_array().map(Vec::len) {
         None | Some(0) => return Some(with_summary(call, label)),
-        Some(1) => tt("1 image").to_owned(),
-        Some(count) => format_tt("{0} images", &[&count]),
+        Some(1) => tt("tools.media.imageCountOne").to_owned(),
+        Some(count) => format_tt("tools.media.imageCountMany", &[&count]),
     };
     label.push_str(" · ");
     label.push_str(&count);

@@ -184,7 +184,7 @@ impl Connection {
     ) -> Result<Update, Error> {
         let existing = id.as_deref().and_then(|id| self.catalog.get(id));
         if id.is_some() && existing.is_none_or(|info| info.archived) {
-            return Ok(Update::Error(tt("Session unavailable").into()));
+            return Ok(Update::Error(tt("session.error.unavailable").into()));
         }
         let (selected, created) = if let Some(remote) = existing.filter(|info| info.remote) {
             (remote.id.clone(), None)
@@ -229,9 +229,7 @@ impl Connection {
 
     async fn apply(&self, command: Command) -> Result<Update, Error> {
         if !self.eligible(&command) {
-            return Ok(Update::Error(
-                tt("This action is no longer available").into(),
-            ));
+            return Ok(Update::Error(tt("common.error.staleAction").into()));
         }
         match command {
             Command::Send(request) => {
@@ -279,7 +277,7 @@ impl Connection {
             }
             Command::Withdraw(request) => {
                 if !self.client.remove_queued_message(request).await?.removed {
-                    return Ok(Update::Error(tt("Message already sent").into()));
+                    return Ok(Update::Error(tt("composer.error.alreadySent").into()));
                 }
             }
             _ => unreachable!("only session mutations pass the eligibility check"),

@@ -11,24 +11,19 @@ fn availability(status: &GetSandboxStatusResponse) -> Option<String> {
         return (!status.reason.is_empty()).then(|| status.reason.clone());
     }
     if status.required_by_policy {
-        return Some(
-            tt("Your administrator requires the sandbox, so commands are refused here.").into(),
-        );
+        return Some(tt("settings.sandbox.unsupportedRequired").into());
     }
     let reason = if status.reason.is_empty() {
         &status.platform
     } else {
         &status.reason
     };
-    Some(format_tt(
-        "Not available on this machine: {0}. Commands run with your full rights.",
-        &[reason],
-    ))
+    Some(format_tt("settings.sandbox.unsupported", &[reason]))
 }
 
 fn list(values: &[String]) -> String {
     if values.is_empty() {
-        tt("None").into()
+        tt("session.history.grouping.none").into()
     } else {
         values.join("\n")
     }
@@ -59,7 +54,7 @@ impl Settings {
         }
         let Some(status) = self.sandbox.data() else {
             return pane::retry(
-                tt("Could not load device settings."),
+                tt("settings.appearance.loadError"),
                 theme,
                 cx.listener(|this, _, _, cx| this.load_sandbox(cx)),
             );
@@ -69,11 +64,16 @@ impl Settings {
             .flex_none()
             .gap(px(8.))
             .child(
-                pane::section(tt("Sandbox"), theme)
+                pane::section(tt("diagnostics.check.sandbox"), theme)
                     .child(div().flex_1().child(status.platform.clone()))
                     .child(
-                        icon_button("refresh-sandbox", "refresh", tt("Refresh"), theme)
-                            .on_click(cx.listener(|this, _, _, cx| this.load_sandbox(cx))),
+                        icon_button(
+                            "refresh-sandbox",
+                            "refresh",
+                            tt("common.action.refresh"),
+                            theme,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.load_sandbox(cx))),
                     ),
             )
             .when_some(availability(status), |body, message| {
@@ -82,57 +82,67 @@ impl Settings {
             .child(
                 div()
                     .text_color(theme.muted)
-                    .child(tt("Sandbox settings are read-only in this build.")),
+                    .child(tt("settings.sandbox.readOnly")),
             );
         let Some(prefs) = self
             .preferences
             .data()
             .and_then(|prefs| prefs.sandbox.as_ref())
         else {
-            return body.child(pane::empty("box", tt("Sandbox"), tt("None"), theme));
+            return body.child(pane::empty(
+                "box",
+                tt("diagnostics.check.sandbox"),
+                tt("session.history.grouping.none"),
+                theme,
+            ));
         };
         let state = |label, enabled| {
             pane::setting(
                 label,
-                div().child(if enabled { tt("On") } else { tt("Off") }),
+                div().child(if enabled {
+                    tt("common.status.on")
+                } else {
+                    tt("common.status.off")
+                }),
                 theme,
             )
         };
         body.child(state(
-            tt("Run commands in the sandbox"),
+            tt("settings.sandbox.enabled"),
             status.required_by_policy || prefs.enabled,
         ))
         .when(status.required_by_policy, |body| {
-            body.child(tt("Required by your administrator."))
+            body.child(tt("settings.sandbox.required"))
         })
         .child(pane::field(
-            tt("More write paths"),
+            tt("settings.sandbox.paths"),
             div().child(list(&prefs.allowed_write_paths)),
             theme,
         ))
         .child(pane::field(
-            tt("More allowed hosts"),
+            tt("settings.sandbox.hosts"),
             div().child(list(&prefs.allowed_hosts)),
             theme,
         ))
         .child(pane::field(
-            tt("Always allowed"),
+            tt("settings.sandbox.builtinHosts"),
             div().child(list(&status.builtin_hosts)),
             theme,
         ))
-        .child(state(tt("Allow localhost"), prefs.allow_localhost))
         .child(state(
-            tt("Skip prompts for sandboxed commands"),
+            tt("settings.sandbox.localhost"),
+            prefs.allow_localhost,
+        ))
+        .child(state(
+            tt("settings.sandbox.autoAllow"),
             prefs.auto_allow_bash,
         ))
         .child(state(
-            tt("Run outside the sandbox without a special prompt"),
+            tt("settings.sandbox.outside"),
             !status.outside_refused_by_policy && prefs.outside_without_prompt,
         ))
         .when(status.outside_refused_by_policy, |body| {
-            body.child(tt(
-                "Your administrator does not allow running outside the sandbox.",
-            ))
+            body.child(tt("settings.sandbox.outsideBlocked"))
         })
     }
 }
@@ -150,9 +160,7 @@ mod tests {
         };
         assert_eq!(
             availability(&status).as_deref(),
-            Some(tt(
-                "Your administrator requires the sandbox, so commands are refused here."
-            ))
+            Some(tt("settings.sandbox.unsupportedRequired"))
         );
         status.required_by_policy = false;
         assert!(availability(&status).unwrap().contains("test"));

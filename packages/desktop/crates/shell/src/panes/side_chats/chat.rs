@@ -155,7 +155,7 @@ impl Chat {
                         .await?
                         .side_chat
                 };
-                info.ok_or_else(|| tt("Could not load side chat").to_owned())
+                info.ok_or_else(|| tt("session.sideChat.loadError").to_owned())
             },
             move |this, cx| {
                 this.info = this.save.take();
@@ -210,7 +210,7 @@ impl Chat {
                         return Ok(());
                     }
                 }
-                Err(tt("The answer stream ended unexpectedly").to_owned())
+                Err(tt("session.sideChat.streamInterrupted").to_owned())
             }
             .await;
             if let Err(error) = result {

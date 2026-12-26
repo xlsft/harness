@@ -33,12 +33,15 @@ pub fn suggestion(
         .tooltip(tooltip(details))
         .child(caption)
         .child(
-            copy_button("copy", "copy", tt("Copy"), theme, move || text.to_string())
-                .disabled(empty),
+            copy_button("copy", "copy", tt("common.action.copy"), theme, move || {
+                text.to_string()
+            })
+            .disabled(empty),
         );
     Suggestion {
         view,
-        insert: icon_button("insert", "plus", tt("Add to message"), theme).disabled(empty),
+        insert: icon_button("insert", "plus", tt("composer.suggestion.insert"), theme)
+            .disabled(empty),
         actionable: false,
     }
 }

@@ -17,20 +17,19 @@ impl Render for Hooks {
                 .iter()
                 .filter(|hook| hook.trust_hash == hash)
                 .map(|hook| details(hook, theme, cx));
-            let cancel =
-                button("cancel", tt("Cancel"), theme).on_click(cx.listener(|this, _, _, cx| {
+            let cancel = button("cancel", tt("common.action.cancel"), theme).on_click(cx.listener(
+                |this, _, _, cx| {
                     this.review = None;
                     cx.notify();
-                }));
-            let confirm = button("confirm", tt("Confirm trust"), theme)
+                },
+            ));
+            let confirm = button("confirm", tt("hooks.trust.confirm"), theme)
                 .disabled(!self.available(hash))
                 .on_click(cx.listener({
                     let hash = hash.to_owned();
                     move |this, _, _, cx| this.confirm(&hash, cx)
                 }));
-            let warning = tt(
-                "These hooks will run outside the sandbox with your permissions. Trust them on this machine?",
-            );
+            let warning = tt("hooks.trust.warning");
             return frame.child(
                 pane::body("hook-review", theme)
                     .child(div().text_color(theme.warn).child(warning))
@@ -41,21 +40,17 @@ impl Render for Hooks {
 
         let frame = frame.child(
             pane::toolbar(theme).justify_end().child(
-                icon_button("refresh", "refresh", tt("Refresh"), theme)
+                icon_button("refresh", "refresh", tt("common.action.refresh"), theme)
                     .disabled(self.preferences.loading())
                     .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
             ),
         );
         let enabled = self.enabled();
-        let description = tt(
-            "Review scripts that check actions or add context during a session. They run outside the sandbox with your permissions. ACP providers use their own hooks.",
-        );
-        let scope = tt(
-            "Saved to your account, so it applies on every machine, and to running sessions from their next hook. Hooks in an organization policy keep running.",
-        );
+        let description = tt("hooks.description");
+        let scope = tt("hooks.preferences.scope");
         let toggle = pane::switch(
             "hooks-enabled",
-            tt("Run hooks"),
+            tt("hooks.preferences.enabled"),
             enabled.unwrap_or(true),
             theme,
         )
@@ -70,7 +65,12 @@ impl Render for Hooks {
                     .flex_none()
                     .p(px(10.))
                     .gap(px(4.))
-                    .child(row().justify_between().child(tt("Run hooks")).child(toggle))
+                    .child(
+                        row()
+                            .justify_between()
+                            .child(tt("hooks.preferences.enabled"))
+                            .child(toggle),
+                    )
                     .child(div().text_color(theme.muted).child(scope)),
             );
         if let Some(message) = self.preferences.error() {
@@ -80,7 +80,7 @@ impl Render for Hooks {
                 cx.listener(|this, _, _, cx| this.load(cx)),
             ));
         }
-        body = body.child(pane::section(tt("Configured"), theme));
+        body = body.child(pane::section(tt("hooks.configuration.title"), theme));
         if let Some(message) = self.list.error()
             && self.preferences.error().is_none()
         {
@@ -95,16 +95,13 @@ impl Render for Hooks {
         }
         if let Some(list) = self.list.data() {
             let scope = if list.cwd.is_empty() {
-                tt("What runs whatever the folder. Open a session to see the hooks of its project too.").to_owned()
+                tt("hooks.configuration.globalScope").to_owned()
             } else {
-                format_tt(
-                    "What runs in {0}. Files changed since the session opened apply from its next start.",
-                    &[&list.cwd],
-                )
+                format_tt("hooks.configuration.projectScope", &[&list.cwd])
             };
             body = body.child(div().child(scope));
             if list.hooks.is_empty() {
-                body = body.child(pane::empty("", tt("No hooks are configured."), "", theme));
+                body = body.child(pane::empty("", tt("hooks.configuration.empty"), "", theme));
             }
             for (index, hook) in list.hooks.iter().enumerate() {
                 let mut item = details(hook, theme, cx);
@@ -115,7 +112,7 @@ impl Render for Hooks {
                     }
                     item = item.child(
                         row().child(
-                            button(("trust-hook", index), tt("Trust on this machine"), theme)
+                            button(("trust-hook", index), tt("hooks.trust.grant"), theme)
                                 .disabled(!self.ready(&hash))
                                 .on_click(
                                     cx.listener(move |this, _, _, cx| this.review(&hash, cx)),
@@ -141,25 +138,28 @@ fn details(hook: &ConfiguredHook, theme: Theme, cx: &Context<Hooks>) -> Div {
     } else {
         &hook.command
     };
-    let mut source = format_tt("{0} · {1} settings", &[&hook.handler_type, &hook.source]);
+    let mut source = format_tt("hooks.handler.source", &[&hook.handler_type, &hook.source]);
     if !hook.source_path.is_empty() {
         source.push_str(&format!(" ({})", hook.source_path));
     }
     if hook.timeout_seconds != 0 {
         source.push(' ');
-        source.push_str(&format_tt("· {0} s", &[&hook.timeout_seconds]));
+        source.push_str(&format_tt(
+            "hooks.handler.timeout",
+            &[&hook.timeout_seconds],
+        ));
     }
     if hook.r#async {
         source.push(' ');
-        source.push_str(tt("· on its own"));
+        source.push_str(tt("hooks.handler.async"));
     }
     let (label, color) = match hook.status() {
-        Status::Active => (tt("Runs"), theme.ok),
-        Status::Disabled => (tt("Off"), theme.muted),
-        Status::NeedsWorkspaceTrust => (tt("Folder not trusted"), theme.warn),
-        Status::NeedsDeviceTrust => (tt("Not trusted here"), theme.warn),
-        Status::BlockedByPolicy => (tt("Blocked by policy"), theme.warn),
-        Status::Unsupported | Status::Unspecified => (tt("Does not run"), theme.warn),
+        Status::Active => (tt("hooks.status.active"), theme.ok),
+        Status::Disabled => (tt("common.status.off"), theme.muted),
+        Status::NeedsWorkspaceTrust => (tt("workspace.trust.untrustedFolder"), theme.warn),
+        Status::NeedsDeviceTrust => (tt("hooks.status.untrusted"), theme.warn),
+        Status::BlockedByPolicy => (tt("hooks.status.policyBlocked"), theme.warn),
+        Status::Unsupported | Status::Unspecified => (tt("hooks.status.inactive"), theme.warn),
     };
     panel(theme)
         .flex_none()

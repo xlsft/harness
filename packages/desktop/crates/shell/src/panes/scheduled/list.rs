@@ -46,45 +46,45 @@ fn ordered(list: &[Schedule]) -> Vec<&Schedule> {
 
 fn state(s: &Schedule) -> String {
     if s.needs_trust {
-        return tt("Waiting for your approval").into();
+        return tt("scheduled.status.pendingApproval").into();
     }
     if s.done {
-        return tt("Done").into();
+        return tt("common.status.done").into();
     }
     if s.paused {
-        return tt("Paused").into();
+        return tt("common.status.paused").into();
     }
     if !s.next_run_at.is_empty() {
-        return format_tt("Next {0}", &[&when(&s.next_run_at)]);
+        return format_tt("scheduled.status.nextRun", &[&when(&s.next_run_at)]);
     }
-    tt("Waiting for its trigger").into()
+    tt("scheduled.status.awaitingTrigger").into()
 }
 
 fn machine(s: &Schedule) -> String {
     if s.this_device {
         return if s.device_local {
-            tt("This machine only")
+            tt("scheduled.scope.localOnly")
         } else {
-            tt("Runs on this machine")
+            tt("scheduled.scope.thisDevice")
         }
         .into();
     }
     if s.device_name.is_empty() {
-        return tt("Runs on another machine").into();
+        return tt("scheduled.scope.otherDevice").into();
     }
-    format_tt("Runs on {0}", &[&s.device_name])
+    format_tt("scheduled.scope.namedDevice", &[&s.device_name])
 }
 
 fn status(run: &ScheduleRun, theme: Theme) -> Div {
     let (label, color) = match run.status() {
-        ScheduleRunStatus::Running => (tt("Running"), theme.accent),
-        ScheduleRunStatus::Succeeded => (tt("Finished"), theme.ok),
-        ScheduleRunStatus::Failed => (tt("Failed"), theme.bad),
-        ScheduleRunStatus::Interrupted => (tt("Interrupted"), theme.muted),
-        ScheduleRunStatus::Skipped => (tt("Skipped"), theme.muted),
-        ScheduleRunStatus::Missed => (tt("Missed"), theme.warn),
-        ScheduleRunStatus::NeedsInput => (tt("Needs your input"), theme.warn),
-        ScheduleRunStatus::Started => (tt("Handed to the agent"), theme.muted),
+        ScheduleRunStatus::Running => (tt("common.status.running"), theme.accent),
+        ScheduleRunStatus::Succeeded => (tt("common.status.finished"), theme.ok),
+        ScheduleRunStatus::Failed => (tt("common.status.failed"), theme.bad),
+        ScheduleRunStatus::Interrupted => (tt("common.status.interrupted"), theme.muted),
+        ScheduleRunStatus::Skipped => (tt("scheduled.run.skipped"), theme.muted),
+        ScheduleRunStatus::Missed => (tt("scheduled.run.missed"), theme.warn),
+        ScheduleRunStatus::NeedsInput => (tt("scheduled.run.needsInput"), theme.warn),
+        ScheduleRunStatus::Started => (tt("scheduled.run.dispatched"), theme.muted),
         ScheduleRunStatus::Unspecified => ("", theme.muted),
     };
     div().text_color(color).child(label)
@@ -92,11 +92,11 @@ fn status(run: &ScheduleRun, theme: Theme) -> Div {
 
 fn source(run: &ScheduleRun) -> String {
     let source = match run.source() {
-        ScheduleRunSource::Time => tt("on time"),
-        ScheduleRunSource::CatchUp => tt("caught up after downtime"),
-        ScheduleRunSource::Manual => tt("run by hand"),
-        ScheduleRunSource::File => tt("files changed"),
-        ScheduleRunSource::Webhook => tt("webhook"),
+        ScheduleRunSource::Time => tt("scheduled.origin.timer"),
+        ScheduleRunSource::CatchUp => tt("scheduled.origin.catchUp"),
+        ScheduleRunSource::Manual => tt("scheduled.origin.manual"),
+        ScheduleRunSource::File => tt("scheduled.origin.fileChange"),
+        ScheduleRunSource::Webhook => tt("scheduled.origin.webhook"),
         ScheduleRunSource::Unspecified => "",
     };
     [when(&run.started_at).as_str(), source, &run.device_name]
@@ -117,7 +117,11 @@ impl Scheduled {
         let can_create = data.synced && !self.busy();
         let toolbar = pane::toolbar(theme)
             .children(
-                [(false, tt("Yours")), (true, tt("Templates"))].map(|(templates, label)| {
+                [
+                    (false, tt("common.filter.owned")),
+                    (true, tt("scheduled.templates.title")),
+                ]
+                .map(|(templates, label)| {
                     pane::tab(
                         ("schedule-tab", templates as usize),
                         label,
@@ -132,12 +136,17 @@ impl Scheduled {
             )
             .child(div().flex_1())
             .child(
-                icon_button("refresh-schedules", "refresh", tt("Refresh"), theme)
-                    .disabled(self.busy())
-                    .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
+                icon_button(
+                    "refresh-schedules",
+                    "refresh",
+                    tt("common.action.refresh"),
+                    theme,
+                )
+                .disabled(self.busy())
+                .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
             )
             .child(
-                button("new-schedule", tt("New task"), theme)
+                button("new-schedule", tt("scheduled.action.newTask"), theme)
                     .primary()
                     .disabled(!can_create)
                     .on_click(
@@ -145,23 +154,31 @@ impl Scheduled {
                     ),
             );
         let mut body = pane::body("schedule-list", theme)
-            .child(div().text_color(theme.muted).child(tt(
-                "Scheduled tasks run on the server with read-only tools.",
-            )))
+            .child(
+                div()
+                    .text_color(theme.muted)
+                    .child(tt("scheduled.notice.serverPermissions")),
+            )
             .when(!data.synced, |body| {
-                body.child(tt("Connect a server to schedule tasks."))
+                body.child(tt("scheduled.notice.connectionRequired"))
             })
             .when(!data.enabled, |body| {
                 body.child(
                     row()
                         .gap(px(8.))
-                        .child(div().flex_1().child(tt(
-                            "Automatic runs are disabled. You can still view run history.",
-                        )))
                         .child(
-                            button("schedule-enable", tt("Enable"), theme)
-                                .disabled(self.busy())
-                                .on_click(cx.listener(|this, _, _, cx| this.enable(cx))),
+                            div()
+                                .flex_1()
+                                .child(tt("scheduled.notice.automationDisabled")),
+                        )
+                        .child(
+                            button(
+                                "schedule-enable",
+                                tt("scheduled.action.enableAutomation"),
+                                theme,
+                            )
+                            .disabled(self.busy())
+                            .on_click(cx.listener(|this, _, _, cx| this.enable(cx))),
                         ),
                 )
             });
@@ -170,13 +187,13 @@ impl Scheduled {
                 body = body.child(
                     pane::empty(
                         "clock",
-                        tt("No scheduled tasks yet."),
-                        tt("Start from a template below or set up a task manually."),
+                        tt("scheduled.empty.title"),
+                        tt("scheduled.empty.hint"),
                         theme,
                     )
                     .flex_none()
                     .child(
-                        button("schedule-manual", tt("Set up manually"), theme)
+                        button("schedule-manual", tt("scheduled.action.manualSetup"), theme)
                             .disabled(!can_create)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.edit(None, false, window, cx)
@@ -211,11 +228,9 @@ impl Scheduled {
                             div()
                                 .text_color(theme.strong)
                                 .text_size(px(13.))
-                                .child(tt("Issue triage")),
+                                .child(tt("scheduled.template.issueTriage")),
                         )
-                        .child(tt(
-                            "Sort new issues by kind and urgency and suggest who should take them.",
-                        ))
+                        .child(tt("scheduled.templates.issueTriage.description"))
                         .child(timing::cron_text(timing::TRIAGE)),
                 );
             body = body.child(template.when(can_create, |item| {
@@ -229,14 +244,17 @@ impl Scheduled {
     fn task(&self, s: &Schedule, synced: bool, theme: Theme, cx: &Context<Self>) -> Div {
         let trigger = s.trigger.as_ref();
         let webhook = trigger.filter(|t| t.kind() == ScheduleTriggerKind::Webhook);
-        let mut timing = trigger.map_or_else(|| tt("No trigger").to_owned(), timing::trigger_text);
+        let mut timing = trigger.map_or_else(
+            || tt("scheduled.trigger.none").to_owned(),
+            timing::trigger_text,
+        );
         if !s.cwd.is_empty() {
             timing.push_str(" · ");
             timing.push_str(&s.cwd);
         }
         let origin = match s.origin() {
             ScheduleOrigin::Loop => "/loop",
-            ScheduleOrigin::Wakeup => tt("wake-up"),
+            ScheduleOrigin::Wakeup => tt("scheduled.run.wakeUp"),
             _ => "",
         };
         let details = column()
@@ -273,8 +291,11 @@ impl Scheduled {
             .child(row().gap(px(4.)).flex_wrap().child(machine(s)).when_some(
                 s.last_run.as_ref(),
                 |view, run| {
-                    view.child(format_tt("last run {0}:", &[&when(&run.started_at)]))
-                        .child(status(run, theme))
+                    view.child(format_tt(
+                        "scheduled.run.lastRun",
+                        &[&when(&run.started_at)],
+                    ))
+                    .child(status(run, theme))
                 },
             ))
             .when(!s.problem.is_empty(), |view| {
@@ -301,7 +322,7 @@ impl Scheduled {
         let action_button = |action: Action, glyph: &'static str| {
             let id = s.id.clone();
             let label = if action == Action::Run && !synced {
-                tt("Connect a server to schedule tasks.").to_owned()
+                tt("scheduled.notice.connectionRequired").to_owned()
             } else if action == Action::Run && !s.problem.is_empty() {
                 s.problem.clone()
             } else {
@@ -338,7 +359,7 @@ impl Scheduled {
         if s.session_id.is_empty() {
             let id = id.clone();
             actions = actions.child(
-                icon_button("edit", "edit", tt("Edit"), theme)
+                icon_button("edit", "edit", tt("common.action.edit"), theme)
                     .hit_size(26.)
                     .disabled(self.busy())
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -348,7 +369,7 @@ impl Scheduled {
         }
         actions = actions
             .child(
-                icon_button("history", "history", tt("History"), theme)
+                icon_button("history", "history", tt("scheduled.history.title"), theme)
                     .hit_size(26.)
                     .selected(expanded)
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_history(&id, cx))),
@@ -365,7 +386,7 @@ impl Scheduled {
                     .child(copy_button(
                         "copy-hook",
                         "copy",
-                        tt("Copy"),
+                        tt("common.action.copy"),
                         theme,
                         move || url.clone(),
                     ))
@@ -397,7 +418,7 @@ impl Scheduled {
             return pane::loading(theme).flex_none();
         };
         if data.runs.is_empty() {
-            return pane::empty("", tt("It hasn't run yet."), "", theme).flex_none();
+            return pane::empty("", tt("scheduled.history.empty"), "", theme).flex_none();
         }
         column()
             .gap(px(6.))
@@ -420,7 +441,7 @@ impl Scheduled {
                                 view.child(
                                     button(
                                         SharedString::from(format!("run-{}", run.id)),
-                                        tt("Open session"),
+                                        tt("session.action.open"),
                                         theme,
                                     )
                                     .on_click(cx.listener(

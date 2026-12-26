@@ -44,7 +44,7 @@ impl Inbox {
                         .rounded_full()
                         .flex_none()
                         .bg(theme.accent)
-                        .tooltip(tooltip(tt("Unread"))),
+                        .tooltip(tooltip(tt("inbox.status.unread"))),
                 )
             })
             .child(
@@ -131,15 +131,22 @@ impl Inbox {
                     .justify_end()
                     .child(device)
                     .when_some(Write::stop(item), |bar, stop| {
-                        bar.child(self.action(0, tt("Stop").into(), stop, item, theme, cx))
+                        bar.child(self.action(
+                            0,
+                            tt("common.action.stop").into(),
+                            stop,
+                            item,
+                            theme,
+                            cx,
+                        ))
                     })
                     .child(
                         self.action(
                             1,
                             if item.unread {
-                                tt("Mark read")
+                                tt("inbox.action.markRead")
                             } else {
-                                tt("Mark unread")
+                                tt("inbox.action.markUnread")
                             }
                             .into(),
                             mark.clone(),
@@ -149,7 +156,7 @@ impl Inbox {
                         ),
                     )
                     .child(
-                        button("open", tt("Open"), theme)
+                        button("open", tt("common.action.open"), theme)
                             .hit_size(26.)
                             .disabled(reading)
                             .on_click(open()),

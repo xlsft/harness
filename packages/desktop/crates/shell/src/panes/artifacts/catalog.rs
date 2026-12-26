@@ -10,23 +10,25 @@ use super::{Gallery, file_label};
 
 pub(super) fn appearance(kind: ArtifactKind, theme: Theme) -> (&'static str, &'static str, Rgba) {
     match kind {
-        ArtifactKind::Page => (tt("Page"), "page", theme.accent),
-        ArtifactKind::Markdown => (tt("Document"), "doc", theme.ok),
-        ArtifactKind::Text => (tt("Text"), "file", theme.muted),
-        ArtifactKind::Image => (tt("Image"), "image", theme.violet),
+        ArtifactKind::Page => (tt("artifacts.kind.page"), "page", theme.accent),
+        ArtifactKind::Markdown => (tt("common.label.document"), "doc", theme.ok),
+        ArtifactKind::Text => (tt("artifacts.kind.text"), "file", theme.muted),
+        ArtifactKind::Image => (tt("artifacts.kind.image"), "image", theme.violet),
         ArtifactKind::Pdf => ("PDF", "slides", theme.bad),
-        ArtifactKind::File | ArtifactKind::Unspecified => (tt("File"), "file", theme.muted),
+        ArtifactKind::File | ArtifactKind::Unspecified => {
+            (tt("artifacts.kind.file"), "file", theme.muted)
+        }
     }
 }
 
 fn updated(item: &Artifact) -> String {
     let elapsed = DateTime::parse_from_rfc3339(&item.updated_at)
         .map(|time| match (Utc::now() - time.to_utc()).num_seconds() {
-            ..60 => tt("just now").to_owned(),
-            seconds @ 60..3600 => format_tt("{0} min ago", &[&(seconds / 60)]),
-            seconds @ 3600..86400 => format_tt("{0} h ago", &[&(seconds / 3600)]),
-            86400..172800 => tt("yesterday").to_owned(),
-            seconds @ 172800..2592000 => format_tt("{0} days ago", &[&(seconds / 86400)]),
+            ..60 => tt("common.time.justNow").to_owned(),
+            seconds @ 60..3600 => format_tt("common.time.minutesAgo", &[&(seconds / 60)]),
+            seconds @ 3600..86400 => format_tt("common.time.hoursAgo", &[&(seconds / 3600)]),
+            86400..172800 => tt("common.time.yesterday").to_owned(),
+            seconds @ 172800..2592000 => format_tt("common.time.daysAgo", &[&(seconds / 86400)]),
             _ => time.date_naive().to_string(),
         })
         .unwrap_or_default();
@@ -34,7 +36,7 @@ fn updated(item: &Artifact) -> String {
         return elapsed;
     }
     let owner = if item.owner_name.is_empty() {
-        tt("Someone else")
+        tt("artifacts.author.unknown")
     } else {
         &item.owner_name
     };
@@ -48,7 +50,7 @@ impl Gallery {
         let mut body = pane::body("artifacts", theme).gap(px(12.));
         if global {
             body = body
-                .child(pane::section(tt("Make something new"), theme))
+                .child(pane::section(tt("artifacts.presets.title"), theme))
                 .child(self.presets(theme, cx));
         }
         if let Some(error) = self.catalog.error() {
@@ -63,13 +65,11 @@ impl Gallery {
         };
         if data.artifacts.is_empty() {
             let message = if !global {
-                tt("This session has published nothing yet.")
+                tt("artifacts.catalog.sessionEmpty")
             } else if self.request.filter() != Filter::All || !self.request.query.is_empty() {
-                tt("Nothing matches.")
+                tt("common.filter.empty")
             } else {
-                tt(
-                    "Nothing published yet. Ask an agent to publish a report or a page as an artifact and it stays here after the session, private until you share it.",
-                )
+                tt("artifacts.catalog.emptyHint")
             };
             return frame.child(body.child(pane::empty("copy", message, "", theme)));
         }
@@ -184,17 +184,19 @@ impl Gallery {
                     .gap(px(6.))
                     .when(!self.request.page_token.is_empty(), |view| {
                         view.child(
-                            button("first", tt("First page"), theme)
+                            button("first", tt("common.pagination.first"), theme)
                                 .on_click(cx.listener(|this, _, _, cx| this.search(cx))),
                         )
                     })
                     .when(!next.is_empty(), |view| {
-                        view.child(button("next", tt("Next page"), theme).on_click(cx.listener(
-                            move |this, _, _, cx| {
-                                this.request.page_token.clone_from(&next);
-                                this.load(cx)
-                            },
-                        )))
+                        view.child(
+                            button("next", tt("common.pagination.next"), theme).on_click(
+                                cx.listener(move |this, _, _, cx| {
+                                    this.request.page_token.clone_from(&next);
+                                    this.load(cx)
+                                }),
+                            ),
+                        )
                     }),
             );
         }
@@ -203,9 +205,9 @@ impl Gallery {
 
     fn filters(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
         let (glyph, hint) = if self.grid {
-            ("list", tt("Show as list"))
+            ("list", tt("common.view.list"))
         } else {
-            ("grid", tt("Show as grid"))
+            ("grid", tt("common.view.grid"))
         };
         column()
             .flex_none()
@@ -214,9 +216,9 @@ impl Gallery {
                     .gap(px(0.))
                     .children(
                         [
-                            (Filter::All, tt("All")),
-                            (Filter::Mine, tt("Yours")),
-                            (Filter::Shared, tt("Shared")),
+                            (Filter::All, tt("common.filter.all")),
+                            (Filter::Mine, tt("common.filter.owned")),
+                            (Filter::Shared, tt("common.visibility.shared")),
                         ]
                         .map(|(filter, label)| {
                             pane::tab(
@@ -243,17 +245,17 @@ impl Gallery {
                         )),
                     )
                     .child(
-                        icon_button("reload", "refresh", tt("Refresh"), theme)
+                        icon_button("reload", "refresh", tt("common.action.refresh"), theme)
                             .disabled(self.catalog.loading())
                             .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
                     ),
             )
             .child(
                 pane::toolbar(theme)
-                    .child(tt("Search artifacts"))
+                    .child(tt("artifacts.catalog.search"))
                     .child(div().flex_1().min_w_0().child(self.search.clone()))
                     .child(
-                        icon_button("search", "search", tt("Search"), theme)
+                        icon_button("search", "search", tt("common.action.search"), theme)
                             .on_click(cx.listener(|this, _, _, cx| this.search(cx))),
                     ),
             )
@@ -262,12 +264,12 @@ impl Gallery {
     fn presets(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
         row().flex_none().gap(px(14.)).flex_wrap().children(
             [
-                ("page", tt("Page")),
-                ("doc", tt("Docs")),
-                ("grid", tt("Sheets")),
-                ("slides", tt("Slides")),
-                ("design", tt("Design")),
-                ("chart", tt("Dashboard")),
+                ("page", tt("artifacts.kind.page")),
+                ("doc", tt("artifacts.presets.docs")),
+                ("grid", tt("artifacts.presets.sheets")),
+                ("slides", tt("artifacts.presets.slides")),
+                ("design", tt("artifacts.presets.design")),
+                ("chart", tt("artifacts.presets.dashboard")),
             ]
             .map(|(glyph, label)| {
                 let enabled = glyph == "page";
@@ -280,9 +282,9 @@ impl Gallery {
                     .rounded(px(8.))
                     .bg(theme.surface)
                     .tooltip(tooltip(if enabled {
-                        tt("A web page of its own")
+                        tt("artifacts.presets.pageHint")
                     } else {
-                        tt("Coming soon")
+                        tt("common.status.comingSoon")
                     }))
                     .child(icon(
                         glyph,

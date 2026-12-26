@@ -44,8 +44,8 @@ impl DiffMode {
             })
             .children(
                 [
-                    (Self::Unified, "diff-unified", tt("Unified")),
-                    (Self::Split, "diff-split", tt("Split")),
+                    (Self::Unified, "diff-unified", tt("diff.layout.unified")),
+                    (Self::Split, "diff-split", tt("diff.layout.split")),
                 ]
                 .map(|(mode, id, label)| {
                     let select = select.clone();
