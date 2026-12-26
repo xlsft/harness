@@ -2469,6 +2469,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-computer"
+version = "0.1.0"
+dependencies = [
+ "harness-locales",
+ "harness-wire",
+ "harness-workspace",
+ "serde_json",
+]
+
+[[package]]
 name = "harness-desktop"
 version = "0.1.0"
 dependencies = [
