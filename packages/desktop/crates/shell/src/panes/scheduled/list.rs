@@ -6,7 +6,8 @@ use chrono::DateTime;
 use gpui::{Context, Div, SharedString, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
 use harness_ui::{
-    Theme, button, column, copy_button, icon, icon_button, list_action, pane, panel, row, tooltip,
+    Theme, button, column, copy_button, icon, icon_button, list_action, monogram, pane, panel, row,
+    tooltip,
 };
 use harness_wire::harness::agent::v1::{
     ListSchedulesResponse, Schedule, ScheduleOrigin, ScheduleRun, ScheduleRunSource,
@@ -205,7 +206,13 @@ impl Scheduled {
                     panel(theme).flex_none().children(
                         ordered(&data.schedules)
                             .into_iter()
-                            .map(|s| self.task(s, data.synced, theme, cx)),
+                            .enumerate()
+                            .map(|(index, s)| {
+                                self.task(s, data.synced, theme, cx)
+                                    .when(index > 0, |item| {
+                                        item.border_t_1().border_color(theme.line)
+                                    })
+                            }),
                     ),
                 );
             }
@@ -217,7 +224,7 @@ impl Scheduled {
                 .gap(px(12.))
                 .rounded(px(6.))
                 .items_start()
-                .child(icon("tasks", 16., theme.text))
+                .child(monogram(icon("tasks", 16., theme.text), theme).size(px(36.)))
                 .child(
                     column()
                         .flex_1()
@@ -231,7 +238,14 @@ impl Scheduled {
                                 .child(tt("scheduled.template.issueTriage")),
                         )
                         .child(tt("scheduled.templates.issueTriage.description"))
-                        .child(timing::cron_text(timing::TRIAGE)),
+                        .child(
+                            row()
+                                .gap(px(6.))
+                                .text_size(px(11.5))
+                                .text_color(theme.dimmed)
+                                .child(icon("clock", 11., theme.dimmed))
+                                .child(timing::cron_text(timing::TRIAGE)),
+                        ),
                 );
             body = body.child(template.when(can_create, |item| {
                 list_action(item, theme)
@@ -271,14 +285,27 @@ impl Scheduled {
                         div()
                             .text_size(px(12.5))
                             .text_color(theme.strong)
+                            .min_w_0()
+                            .truncate()
                             .child(name(s)),
                     )
-                    .when(!origin.is_empty(), |view| view.child(origin))
-                    .child(state(s)),
+                    .when(!origin.is_empty(), |view| {
+                        view.child(
+                            div()
+                                .border_1()
+                                .border_color(theme.line)
+                                .px(px(4.))
+                                .text_size(px(10.))
+                                .line_height(px(14.))
+                                .child(origin),
+                        )
+                    })
+                    .child(format!("· {}", state(s))),
             )
             .child(
                 row()
                     .gap(px(6.))
+                    .text_size(px(11.5))
                     .child(icon("clock", 11., theme.muted))
                     .child(
                         div()
@@ -288,37 +315,29 @@ impl Scheduled {
                             .child(timing),
                     ),
             )
-            .child(row().gap(px(4.)).flex_wrap().child(machine(s)).when_some(
-                s.last_run.as_ref(),
-                |view, run| {
-                    view.child(format_tt(
-                        "scheduled.run.lastRun",
-                        &[&when(&run.started_at)],
-                    ))
-                    .child(status(run, theme))
-                },
-            ))
-            .when(!s.problem.is_empty(), |view| {
-                view.child(div().text_color(theme.warn).child(s.problem.clone()))
-            });
-        let mut item = column()
-            .id(SharedString::from(format!("schedule-{}", s.id)))
-            .p(px(10.))
-            .gap(px(6.))
-            .border_b_1()
-            .border_color(theme.line)
             .child(
                 row()
-                    .items_start()
-                    .gap(px(12.))
-                    .when(s.paused || s.done, |view| view.opacity(0.7))
-                    .child(icon(
-                        if webhook.is_some() { "hook" } else { "clock" },
-                        16.,
-                        theme.muted,
-                    ))
-                    .child(details),
-            );
+                    .gap(px(4.))
+                    .flex_wrap()
+                    .text_color(theme.dimmed)
+                    .child(machine(s))
+                    .when_some(s.last_run.as_ref(), |view, run| {
+                        view.child("·")
+                            .child(format_tt(
+                                "scheduled.run.lastRun",
+                                &[&when(&run.started_at)],
+                            ))
+                            .child(status(run, theme))
+                    }),
+            )
+            .when(!s.problem.is_empty(), |view| {
+                view.child(
+                    div()
+                        .text_size(px(11.5))
+                        .text_color(theme.warn)
+                        .child(s.problem.clone()),
+                )
+            });
         let action_button = |action: Action, glyph: &'static str| {
             let id = s.id.clone();
             let label = if action == Action::Run && !synced {
@@ -335,7 +354,7 @@ impl Scheduled {
         };
         let id = s.id.clone();
         let expanded = self.expanded.as_deref() == Some(&id);
-        let mut actions = row().flex_wrap().gap(px(2.)).justify_end();
+        let mut actions = row().ml_auto().flex_wrap().gap(px(2.)).justify_end();
         if s.needs_trust {
             let id = id.clone();
             actions = actions.child(
@@ -376,14 +395,32 @@ impl Scheduled {
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_history(&id, cx))),
             )
             .child(action_button(Action::Delete, "trash").color(theme.bad));
-        item = item.child(actions);
+        let glyph = if webhook.is_some() { "hook" } else { "clock" };
+        let mut item = column()
+            .id(SharedString::from(format!("schedule-{}", s.id)))
+            .px(px(12.))
+            .child(
+                row()
+                    .py(px(10.))
+                    .items_start()
+                    .flex_wrap()
+                    .gap(px(12.))
+                    .when(s.paused || s.done, |view| view.opacity(0.7))
+                    .child(monogram(icon(glyph, 15., theme.strong), theme))
+                    .child(details.min_w(px(120.)))
+                    .child(actions),
+            );
         if let Some(trigger) = webhook.filter(|t| !t.webhook_url.is_empty()) {
             let url = trigger.webhook_url.clone();
             let id = s.id.clone();
             item = item.child(
                 row()
-                    .gap(px(6.))
-                    .child(div().flex_1().truncate().child(url.clone()))
+                    .pb(px(10.))
+                    .pl(px(40.))
+                    .text_size(px(11.5))
+                    .text_color(theme.muted)
+                    .gap(px(8.))
+                    .child(div().flex_1().min_w_0().truncate().child(url.clone()))
                     .child(copy_button(
                         "copy-hook",
                         "copy",
@@ -401,7 +438,7 @@ impl Scheduled {
             );
         }
         if expanded {
-            item = item.child(self.runs(&s.id, theme, cx));
+            item = item.child(self.runs(&s.id, theme, cx).pb(px(10.)).pl(px(40.)));
         }
         div().child(item)
     }
@@ -422,14 +459,15 @@ impl Scheduled {
             return pane::empty("", tt("scheduled.history.empty"), "", theme).flex_none();
         }
         column()
-            .gap(px(6.))
             .text_size(px(11.5))
-            .children(data.runs.iter().map(|run| {
+            .when(self.history.loading(), |view| {
+                view.child(pane::loading(theme).flex_none())
+            })
+            .children(data.runs.iter().enumerate().map(|(index, run)| {
                 let session_id = run.session_id.clone();
                 column()
                     .gap(px(2.))
-                    .border_t_1()
-                    .border_color(theme.line)
+                    .when(index > 0, |item| item.border_t_1().border_color(theme.line))
                     .py(px(6.))
                     .child(
                         row()
@@ -457,7 +495,26 @@ impl Scheduled {
                         view.child(run.summary.clone())
                     })
                     .when(!run.error.is_empty(), |view| {
-                        view.child(div().text_color(theme.bad).child(run.error.clone()))
+                        let error = run.error.clone();
+                        view.child(
+                            row()
+                                .items_start()
+                                .gap(px(6.))
+                                .child(
+                                    div()
+                                        .min_w_0()
+                                        .flex_1()
+                                        .text_color(theme.bad)
+                                        .child(error.clone()),
+                                )
+                                .child(copy_button(
+                                    SharedString::from(format!("copy-error-{}", run.id)),
+                                    "copy",
+                                    tt("common.action.copy"),
+                                    theme,
+                                    move || error.clone(),
+                                )),
+                        )
                     })
             }))
     }
