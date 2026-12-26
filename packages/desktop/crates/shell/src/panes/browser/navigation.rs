@@ -140,10 +140,16 @@ impl Browser {
                     .text_color(theme.bad)
                     .child(tab.console_errors.to_string()),
             )
-        })
-        .on_click(cx.listener(move |this, _, _, cx| {
-            this.send(json!({"type":"switchTab","tab":id}), cx);
-        }));
+        });
+        let tab = self.tabs.activate(
+            tab,
+            id,
+            ordered,
+            cx,
+            cx.listener(|this, id, _, cx| {
+                this.send(json!({"type":"switchTab","tab":id}), cx);
+            }),
+        );
         let tab = pane::closable_tab(
             tab,
             selected,

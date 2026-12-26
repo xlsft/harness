@@ -1,6 +1,6 @@
-use std::{collections::HashSet, hash::Hash, rc::Rc};
+use std::{cell::OnceCell, collections::HashSet, hash::Hash, rc::Rc};
 
-use gpui::{App, ElementId, IntoElement, Window};
+use gpui::{App, Div, ElementId, FocusHandle, IntoElement, Stateful, Window, prelude::*};
 use harness_locales::{format_tt, tt};
 
 use crate::{Menu, menu, menu_item};
@@ -9,6 +9,7 @@ use crate::{Menu, menu, menu_item};
 pub struct TabMenu<Id> {
     pins: HashSet<Id>,
     scroll: gpui::ScrollHandle,
+    focus: OnceCell<FocusHandle>,
     visible: Option<(Id, usize)>,
     duplicate: bool,
 }
@@ -19,6 +20,7 @@ impl<Id> Default for TabMenu<Id> {
             pins: HashSet::new(),
             scroll: gpui::ScrollHandle::new(),
             visible: None,
+            focus: OnceCell::new(),
             duplicate: false,
         }
     }
@@ -66,6 +68,46 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
             self.visible = target;
         }
         self.scroll.clone()
+    }
+
+    /// Route pointer and keyboard selection through the same pane action.
+    pub fn activate(
+        &self,
+        tab: Stateful<Div>,
+        id: Id,
+        ordered: &[Id],
+        cx: &App,
+        select: impl Fn(&Id, &mut Window, &mut App) + 'static,
+    ) -> Stateful<Div> {
+        let selected = self.visible.as_ref().filter(|(current, _)| current == &id);
+        let select = Rc::new(select);
+        let click = select.clone();
+        let tab = tab.on_click(move |_, window, cx| click(&id, window, cx));
+        let Some((_, index)) = selected else {
+            return tab;
+        };
+        // A single focus handle follows the selected tab even after the pane reorders its children.
+        let focus = self
+            .focus
+            .get_or_init(|| cx.focus_handle().tab_index(0).tab_stop(true));
+        let index = *index;
+        let order = ordered.to_vec();
+        tab.track_focus(focus)
+            .on_key_down(move |event, window, cx| {
+                let count = order.len();
+                if count == 0 || event.keystroke.modifiers.number_of_modifiers() != 0 {
+                    return;
+                }
+                let next = match event.keystroke.key.as_str() {
+                    "left" => (index + count - 1) % count,
+                    "right" => (index + 1) % count,
+                    "home" => 0,
+                    "end" => count - 1,
+                    _ => return,
+                };
+                cx.stop_propagation();
+                select(&order[next], window, cx);
+            })
     }
 
     /// Whether this tab is protected from group closing.
@@ -159,7 +201,7 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui::{Context, MouseButton, Render, TestAppContext, div, prelude::*, px};
+    use gpui::{Context, MouseButton, Render, TestAppContext, div, px};
 
     #[test]
     fn ordered_groups_keep_native_order_and_forget_removed_pins() {
@@ -170,6 +212,54 @@ mod tests {
         assert_eq!(tabs.label(&4, "A"), "• A");
         assert_eq!(tabs.order(1..4), [2, 1, 3]);
         assert_eq!(tabs.order(1..=4), [2, 1, 3, 4]);
+    }
+
+    #[gpui::test]
+    fn keyboard_focus_follows_selection_in_pinned_order(cx: &mut TestAppContext) {
+        struct Strip {
+            tabs: TabMenu<u32>,
+            active: u32,
+        }
+        impl Render for Strip {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let order = self.tabs.order(1..=3);
+                self.tabs.reveal(&order, Some(&self.active));
+                crate::row().children(order.iter().map(|&id| {
+                    let tab =
+                        super::super::tab(("tab", id as usize), id.to_string(), id == self.active);
+                    self.tabs.activate(
+                        tab,
+                        id,
+                        &order,
+                        cx,
+                        cx.listener(|this, id, _, cx| {
+                            this.active = *id;
+                            cx.notify();
+                        }),
+                    )
+                }))
+            }
+        }
+        let (view, cx) = cx.add_window_view(|_, _| {
+            let mut tabs = TabMenu::default();
+            tabs.set_pinned(2, true);
+            Strip { tabs, active: 2 }
+        });
+        cx.run_until_parked();
+        view.update_in(cx, |this, window, _| {
+            this.tabs.focus.get().unwrap().focus(window)
+        });
+        for (key, expected) in [
+            ("left", 3),
+            ("right", 2),
+            ("right", 1),
+            ("end", 3),
+            ("home", 2),
+        ] {
+            cx.simulate_keystrokes(key);
+            cx.run_until_parked();
+            view.read_with(cx, |this, _| assert_eq!(this.active, expected));
+        }
     }
 
     #[derive(Default)]

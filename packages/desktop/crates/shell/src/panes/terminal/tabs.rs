@@ -110,12 +110,22 @@ impl Terminal {
                 },
             )
             .debug_selector(|| format!("terminal-tab-{index}"))
-            .on_click(cx.listener(move |pane, _, window, cx| {
-                pane.missing = false;
-                pane.selected = index;
-                pane.focus.focus(window);
-                cx.notify();
-            }));
+            .on_click(cx.listener(|pane, _, window, _| pane.focus.focus(window)));
+            let trigger = self.menu.activate(
+                trigger,
+                id.clone(),
+                &ordered,
+                cx,
+                cx.listener(|pane, id, _, cx| {
+                    if let Some(index) =
+                        pane.tabs.iter().position(|tab| &tab.info.terminal_id == id)
+                    {
+                        pane.missing = false;
+                        pane.selected = index;
+                        cx.notify();
+                    }
+                }),
+            );
             let trigger = pane::closable_tab(
                 trigger,
                 index == self.selected,

@@ -60,22 +60,30 @@ impl SideChats {
                 self.menu.label(&id, title),
                 self.selected == index,
                 Some(harness_ui::icon("chat", 13., theme.muted).into_any_element()),
-            )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                if let Some(index) = this.index(id) {
-                    this.select(index, cx)
-                }
-            }))
-            .when(chat.info.is_some(), |tab| {
-                pane::closable_tab(
+            );
+            let tab = self
+                .menu
+                .activate(
                     tab,
-                    self.selected == index,
-                    disabled,
-                    cx.listener(move |this, _, _, cx| {
-                        this.command(&TabCommand::Close(vec![id]), cx);
+                    id,
+                    &order,
+                    cx,
+                    cx.listener(|this, id, _, cx| {
+                        if let Some(index) = this.index(*id) {
+                            this.select(index, cx)
+                        }
                     }),
                 )
-            });
+                .when(chat.info.is_some(), |tab| {
+                    pane::closable_tab(
+                        tab,
+                        self.selected == index,
+                        disabled,
+                        cx.listener(move |this, _, _, cx| {
+                            this.command(&TabCommand::Close(vec![id]), cx);
+                        }),
+                    )
+                });
             Some(
                 self.menu
                     .menu(
