@@ -59,3 +59,22 @@ pub(super) fn answer() -> AskSideChatResponse {
         }),
     }
 }
+
+pub(super) fn queued(
+    cx: &mut gpui::TestAppContext,
+) -> (
+    gpui::Entity<Chat>,
+    async_channel::Receiver<harness_actions::Command>,
+    &mut gpui::VisualTestContext,
+) {
+    cx.update(harness_input::init);
+    let (sender, receiver) = async_channel::bounded(8);
+    let (tab, cx) = cx.add_window_view(|_, _| {
+        let mut tab = chat();
+        tab.loaded = true;
+        tab.ctx.service = Service::new(sender);
+        tab
+    });
+    cx.run_until_parked();
+    (tab, receiver, cx)
+}

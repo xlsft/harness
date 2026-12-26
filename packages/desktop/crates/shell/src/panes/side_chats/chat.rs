@@ -334,4 +334,44 @@ mod tests {
         assert!(other.messages.is_empty());
         assert_eq!(other.info.unwrap().title, "Side chat");
     }
+
+    #[gpui::test]
+    fn side_chat_keeps_its_draft_before_ack_and_drops_the_finished_stream(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        use harness_actions::{Command, StreamQuery};
+        let (tab, commands, cx) = queued(cx);
+        cx.simulate_keystrokes("h i enter enter");
+        let Command::Stream(StreamQuery::AskSideChat(first)) = commands.try_recv().unwrap() else {
+            panic!("expected a side chat question");
+        };
+        assert_eq!(first.request.text, "hi");
+        assert_eq!(first.request.quote, "the original quotation");
+        assert_eq!(first.request.side_chat_id, "thread");
+        assert_eq!(first.request.session_id, "session");
+        assert!(commands.is_empty());
+        first.reply.try_send(Err("Disconnected".into())).unwrap();
+        cx.run_until_parked();
+        tab.update(cx, |chat, cx| {
+            assert_eq!(chat.text(cx), "hi");
+            assert!(chat.error.is_some());
+            chat.send(cx);
+        });
+        cx.run_until_parked();
+        let Command::Stream(StreamQuery::AskSideChat(retry)) = commands.try_recv().unwrap() else {
+            panic!("expected a side chat retry");
+        };
+        assert_eq!(retry.request, first.request);
+        for frame in [question(), delta("The "), answer()] {
+            retry.reply.try_send(Ok(Some(frame))).unwrap();
+        }
+        cx.run_until_parked();
+        assert!(retry.reply.is_closed());
+        tab.update(cx, |chat, cx| {
+            assert_eq!(chat.messages.len(), 2);
+            assert!(chat.text(cx).is_empty());
+            assert!(chat.quote.is_empty());
+            assert!(chat.stream.is_none());
+        });
+    }
 }
