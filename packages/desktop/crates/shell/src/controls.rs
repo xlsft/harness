@@ -316,6 +316,13 @@ fn mode_choices(
 }
 
 impl Shell {
+    pub(super) fn header_modes(&self, info: &SessionInfo, cx: &Context<Self>) -> Vec<MenuItem> {
+        if info.acp.is_none() && !matches!(info.engine.as_str(), "" | "harness") {
+            return Vec::new();
+        }
+        mode_choices(Target::Active(info), self.profile.as_deref(), cx)
+    }
+
     pub(crate) fn open_model_picker(&mut self, cx: &mut Context<Self>) {
         self.controls.requested.set(Some(models::Picker::Model));
         cx.notify();

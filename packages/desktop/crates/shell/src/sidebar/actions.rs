@@ -182,6 +182,11 @@ impl Shell {
             )
         };
         let actions = self.export_actions(actions, &id, cx);
+        let actions = if location == Location::Header {
+            self.title_actions(actions, info, cx)
+        } else {
+            actions
+        };
         let delete = id.clone();
         actions
             .separator()

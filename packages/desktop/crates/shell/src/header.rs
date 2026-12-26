@@ -1,8 +1,10 @@
+mod tools;
+
 use gpui::{
     Context, Div, FontWeight, MouseButton, Stateful, Window, WindowControlArea, div, prelude::*, px,
 };
 use harness_locales::tt;
-use harness_ui::{LoaderSize, Theme, icon, icon_button, loading_mark, menu, row, tooltip};
+use harness_ui::{LoaderSize, Theme, icon, icon_button, loading_mark, row, tooltip};
 
 use super::{Shell, navigation::narrow, panes::Pane, sidebar::Location};
 
@@ -58,16 +60,12 @@ impl Shell {
     fn session_tools(&self, compact: bool, cx: &Context<Self>) -> Div {
         let theme = Theme::current();
 
-        let buttons = [
-            Pane::Tasks,
-            Pane::Terminal,
-            Pane::Browser,
-            Pane::Files,
-            Pane::Changes,
-        ];
-        let visible = |pane: Pane| !compact || matches!(pane, Pane::Tasks | Pane::Terminal);
         let more = row()
             .id("session-tools-more")
+            .debug_selector(|| "session-tools-more".into())
+            .rounded(px(6.))
+            .hover(|style| style.bg(theme.hover))
+            .active(|style| style.bg(theme.raised))
             .size(px(28.))
             .justify_center()
             .tooltip(tooltip(tt("session.header.moreTools")))
@@ -75,35 +73,19 @@ impl Shell {
         row()
             .gap(px(6.))
             .flex_none()
-            .children(
-                buttons
-                    .iter()
-                    .copied()
-                    .filter(|pane| visible(*pane))
-                    .map(|pane| {
-                        div()
-                            .debug_selector(move || format!("tool-{pane:?}"))
-                            .child(
-                                icon_button(("tool", pane as usize), pane.icon(), pane.title())
-                                    .selected(self.panes.active() == Some(pane))
-                                    .disabled(!self.pane_available(pane))
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.toggle_pane(pane, window, cx)
-                                    })),
-                            )
-                    }),
-            )
-            .child(
-                menu("session-tools", more).items(
-                    Pane::ALL
-                        .iter()
-                        .copied()
-                        .filter(|pane| {
-                            pane.session() && !(visible(*pane) && buttons.contains(pane))
-                        })
-                        .map(|pane| self.pane_item(pane, cx)),
-                ),
-            )
+            .children(tools::buttons(compact).map(|pane| {
+                div()
+                    .debug_selector(move || format!("tool-{pane:?}"))
+                    .child(
+                        icon_button(("tool", pane as usize), pane.icon(), pane.title())
+                            .selected(self.panes.is_open(pane))
+                            .disabled(!self.pane_available(pane))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.toggle_pane(pane, window, cx)
+                            })),
+                    )
+            }))
+            .child(self.tools_menu(more, cx))
     }
 
     pub(super) fn header(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
