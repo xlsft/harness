@@ -1,6 +1,6 @@
 //! Window-local model search and device-local favorites.
 use crate::resource::Resource;
-use gpui::{Context, Entity, SharedString, Subscription, Window, div, prelude::*};
+use gpui::{Context, Entity, Focusable, SharedString, Subscription, Window, div, prelude::*};
 use harness_input::{Changed, TextInput};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Menu, MenuItem, Theme, icon_button, menu_item};
@@ -10,6 +10,9 @@ use super::{Command, Shell, Target, catalog, fallback, on_choice, picker};
 
 pub(crate) struct Models {
     pub(super) agents: Resource<ListAcpAgentsResponse>,
+    pub(super) poll: Option<gpui::Task<()>>,
+    pub(super) watching: bool,
+    _blur: Subscription,
     pinned: Vec<String>,
     query: Entity<TextInput>,
     _changes: Subscription,
@@ -21,7 +24,13 @@ impl Models {
             TextInput::single_line(tt("composer.model.search"), window, cx).menu_search()
         });
         let changes = cx.subscribe(&query, |_, _, _: &Changed, cx| cx.notify());
+        let blur = cx.on_blur(&query.focus_handle(cx), window, |this, _, _| {
+            this.controls.stop_watching();
+        });
         Self {
+            poll: None,
+            watching: false,
+            _blur: blur,
             agents: Resource::default(),
             pinned: Vec::new(),
             query,
@@ -29,7 +38,16 @@ impl Models {
         }
     }
 
+    fn stop_watching(&mut self) {
+        if self.watching {
+            self.watching = false;
+            self.poll = None;
+            self.agents.cancel();
+        }
+    }
+
     pub(crate) fn disconnect(&mut self, window: &mut Window, cx: &mut Context<Shell>) {
+        self.stop_watching();
         self.agents.clear();
         self.query
             .update(cx, |query, cx| query.set_value("", window, cx));
@@ -162,6 +180,7 @@ impl Shell {
                         selected,
                         cx,
                         on_choice(target, move |this, model, _| {
+                            this.controls.stop_watching();
                             if this.selected.is_none() {
                                 super::acp::choose_model(
                                     &mut this.drafts.options,
@@ -232,6 +251,7 @@ impl Shell {
         };
         let engine = target.session().map(|info| info.engine.clone());
         let select = on_choice(target, move |this, model: String, cx| {
+            this.controls.stop_watching();
             if let Some(session_id) = &this.selected {
                 this.resolve(
                     Command::SetModel(SetModelRequest {
@@ -325,6 +345,7 @@ impl Shell {
         .search(self.controls.query.clone())
         .on_open(cx.listener(move |this, _, window, cx| {
             if include_agents {
+                this.controls.watching = true;
                 this.refresh_agents(false, cx);
             }
             this.controls

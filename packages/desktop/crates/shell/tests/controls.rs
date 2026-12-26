@@ -240,3 +240,44 @@ fn an_active_server_session_cannot_switch_to_an_agent(cx: &mut TestAppContext) {
     click(cx, "menu-item-2");
     assert!(app.commands.is_empty());
 }
+
+#[gpui::test]
+fn acp_probes_read_only_cached_models_until_the_picker_closes(cx: &mut TestAppContext) {
+    use std::time::Duration;
+
+    let (app, cx) = open(cx);
+    app.finish(cx);
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    click(cx, "composer-model");
+    models::probing(&app, cx);
+    cx.background_executor
+        .advance_clock(Duration::from_millis(1499));
+    cx.run_until_parked();
+    assert!(app.commands.is_empty());
+    cx.background_executor
+        .advance_clock(Duration::from_millis(1));
+    cx.run_until_parked();
+    let pending = models::request(&app);
+    assert!(pending.request.cached_only);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(pending.reply.is_closed());
+
+    click(cx, "composer-model");
+    models::probing(&app, cx);
+    click(cx, "composer-model");
+    cx.background_executor.advance_clock(Duration::from_secs(3));
+    cx.run_until_parked();
+    assert!(app.commands.is_empty());
+
+    click(cx, "composer-model");
+    models::probing(&app, cx);
+    cx.background_executor
+        .advance_clock(Duration::from_millis(1500));
+    cx.run_until_parked();
+    models::list(&app, cx);
+    cx.background_executor.advance_clock(Duration::from_secs(3));
+    cx.run_until_parked();
+    assert!(app.commands.is_empty());
+}

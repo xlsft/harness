@@ -1,4 +1,6 @@
 //! ACP model IDs belong to their engine. Drafts use the agent catalog, active sessions use their own choices.
+use std::time::Duration;
+
 use gpui::Context;
 use harness_wire::harness::agent::v1::{
     AcpAgent, AcpEffort, AcpMode, AcpModelsStatus, CreateSessionRequest, ListAcpAgentsRequest,
@@ -6,6 +8,8 @@ use harness_wire::harness::agent::v1::{
 };
 
 use super::{Shell, Target, fallback};
+
+const PROBE_INTERVAL: Duration = Duration::from_millis(1500);
 
 fn selected<'a>(
     response: &'a ListAcpAgentsResponse,
@@ -74,8 +78,10 @@ fn reconcile(request: &mut CreateSessionRequest, response: &ListAcpAgentsRespons
 
 impl Shell {
     pub(crate) fn refresh_agents(&mut self, refresh: bool, cx: &mut Context<Self>) {
-        let service = self.service();
-        let agents = &mut self.controls.agents;
+        if refresh {
+            self.controls.watching = false;
+        }
+        let agents = &self.controls.agents;
         let request = ListAcpAgentsRequest {
             refresh,
             cached_only: !refresh
@@ -86,14 +92,48 @@ impl Shell {
                         .any(|agent| agent.models_status() == AcpModelsStatus::Failed)
                 }),
         };
-        agents.refresh_then(
+        self.load_agents(request, cx);
+    }
+
+    fn load_agents(&mut self, request: ListAcpAgentsRequest, cx: &mut Context<Self>) {
+        self.controls.poll = None;
+        let session = self.selected.clone();
+        let service = self.service();
+        self.controls.agents.refresh_then(
             cx,
             |this| &mut this.controls.agents,
             async move { service.list_acp_agents(request).await },
-            |this, _| {
-                if let Some(response) = this.controls.agents.data() {
-                    reconcile(&mut this.drafts.options, response);
+            move |this, cx| {
+                let Some(response) = this.controls.agents.data() else {
+                    return;
+                };
+                if this.selected != session {
+                    return;
                 }
+                reconcile(&mut this.drafts.options, response);
+                if !this.controls.watching
+                    || !response
+                        .agents
+                        .iter()
+                        .any(|agent| agent.models_status() == AcpModelsStatus::Probing)
+                {
+                    return;
+                }
+                let delay = cx.background_executor().timer(PROBE_INTERVAL);
+                this.controls.poll = Some(cx.spawn(async move |owner, cx| {
+                    delay.await;
+                    let _ = owner.update(cx, |this, cx| {
+                        if this.controls.watching && this.selected == session {
+                            this.load_agents(
+                                ListAcpAgentsRequest {
+                                    refresh: false,
+                                    cached_only: true,
+                                },
+                                cx,
+                            );
+                        }
+                    });
+                }));
             },
         );
     }

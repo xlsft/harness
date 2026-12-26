@@ -1,16 +1,45 @@
 use gpui::VisualTestContext;
-use harness_actions::{Command, Query};
+use harness_actions::{Call, Command, Query};
 use harness_wire::harness::agent::v1::{
-    AcpAgent, AcpEffort, AcpMode, AcpModel, AcpModelsStatus, ListAcpAgentsResponse,
+    AcpAgent, AcpEffort, AcpMode, AcpModel, AcpModelsStatus, ListAcpAgentsRequest,
+    ListAcpAgentsResponse,
 };
 
 use super::replay::Replay;
 
-pub fn list(app: &Replay, cx: &mut VisualTestContext) {
+pub fn request(app: &Replay) -> Call<ListAcpAgentsRequest, ListAcpAgentsResponse> {
     let Ok(Command::Query(Query::ListAcpAgents(call))) = app.commands.try_recv() else {
         panic!("expected an agent catalog query")
     };
     assert!(!call.request.refresh);
+    *call
+}
+
+pub fn probing(app: &Replay, cx: &mut VisualTestContext) {
+    request(app)
+        .reply
+        .try_send(Ok(ListAcpAgentsResponse {
+            agents: [
+                ("demo", AcpModelsStatus::Probing),
+                ("offline", AcpModelsStatus::Failed),
+            ]
+            .map(|(id, status)| AcpAgent {
+                engine: format!("acp:{id}"),
+                id: id.into(),
+                name: id.into(),
+                selectable: true,
+                models_status: status.into(),
+                ..Default::default()
+            })
+            .into(),
+            ..Default::default()
+        }))
+        .unwrap();
+    cx.run_until_parked();
+}
+
+pub fn list(app: &Replay, cx: &mut VisualTestContext) {
+    let call = request(app);
     let agent = AcpAgent {
         engine: "acp:demo".into(),
         id: "demo".into(),
