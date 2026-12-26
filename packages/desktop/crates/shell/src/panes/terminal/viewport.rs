@@ -1,13 +1,49 @@
 use super::{
     Terminal,
+    mouse::{self, Action},
     screen::{self, FONT_SIZE, LINE_HEIGHT},
     stream::{self, Tab},
 };
 use gpui::{
-    Context, MouseButton, MouseDownEvent, MouseMoveEvent, ScrollWheelEvent, Window, div, font,
-    prelude::*, px,
+    Context, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
+    ScrollWheelEvent, Window, div, font, prelude::*, px,
 };
 use harness_ui::{Theme, mono};
+impl Tab {
+    fn pointer_input(
+        &mut self,
+        position: Point<Pixels>,
+        width: Pixels,
+        action: Action,
+        mods: Modifiers,
+    ) {
+        let offset = position - self.origin;
+        let grid = self.parser.screen();
+        let cell = mouse::locate(grid, offset, width);
+        if let Some(data) = self.pointer.report(grid, cell, action, mods) {
+            if self.input.is_some() {
+                self.write(data);
+            }
+            return;
+        }
+        if grid.mouse_protocol_mode() != vt100::MouseProtocolMode::None && !mods.shift {
+            return;
+        }
+        match action {
+            Action::Down(MouseButton::Left) | Action::Move(Some(MouseButton::Left)) => {
+                self.selection
+                    .select(grid, offset, width, matches!(action, Action::Move(_)));
+            }
+            Action::Wheel(lines) if lines != 0 => {
+                self.selection = Default::default();
+                let grid = self.parser.screen_mut();
+                grid.set_scrollback(grid.scrollback().saturating_add_signed(lines));
+            }
+            _ => {}
+        }
+    }
+}
+
 impl Terminal {
     pub(super) fn viewport(
         &self,
@@ -54,48 +90,65 @@ impl Terminal {
             .bg(theme.surface)
             .p(px(8.))
             .overflow_hidden()
+            .debug_selector(|| "terminal-screen".into())
             .track_focus(&self.focus)
             .tab_index(0)
             .cursor_text()
-            .on_mouse_down(
-                MouseButton::Left,
+            .on_any_mouse_down(
                 cx.listener(move |pane, event: &MouseDownEvent, window, cx| {
                     pane.focus.focus(window);
                     if let Some(tab) = pane.tabs.get_mut(pane.selected) {
-                        tab.selection.select(
-                            tab.parser.screen(),
-                            event.position - tab.origin,
+                        tab.pointer_input(
+                            event.position,
                             width,
-                            false,
+                            Action::Down(event.button),
+                            event.modifiers,
                         );
                         cx.notify();
                     }
                 }),
             )
+            .map(|mut view| {
+                for button in [MouseButton::Left, MouseButton::Middle, MouseButton::Right] {
+                    let release = || {
+                        cx.listener(move |pane, event: &MouseUpEvent, _, cx| {
+                            if let Some(tab) = pane.tabs.get_mut(pane.selected) {
+                                tab.pointer_input(
+                                    event.position,
+                                    width,
+                                    Action::Up(event.button),
+                                    event.modifiers,
+                                );
+                                cx.notify();
+                            }
+                        })
+                    };
+                    view = view
+                        .on_mouse_up(button, release())
+                        .on_mouse_up_out(button, release());
+                }
+                view
+            })
             .on_mouse_move(cx.listener(move |pane, event: &MouseMoveEvent, _, cx| {
-                if event.pressed_button == Some(MouseButton::Left)
-                    && let Some(tab) = pane.tabs.get_mut(pane.selected)
-                {
-                    tab.selection.select(
-                        tab.parser.screen(),
-                        event.position - tab.origin,
+                if let Some(tab) = pane.tabs.get_mut(pane.selected) {
+                    tab.pointer_input(
+                        event.position,
                         width,
-                        true,
+                        Action::Move(event.pressed_button),
+                        event.modifiers,
                     );
-                    cx.notify();
+                    if event.pressed_button.is_some() {
+                        cx.notify();
+                    }
                 }
             }))
             .on_key_down(cx.listener(Self::key))
-            .on_scroll_wheel(cx.listener(|pane, event: &ScrollWheelEvent, _, cx| {
+            .on_scroll_wheel(cx.listener(move |pane, event: &ScrollWheelEvent, _, cx| {
                 if let Some(tab) = pane.tabs.get_mut(pane.selected) {
-                    tab.selection = Default::default();
-                    let grid = tab.parser.screen_mut();
-                    let amount =
-                        f32::from(event.delta.pixel_delta(px(LINE_HEIGHT)).y) / LINE_HEIGHT;
-                    grid.set_scrollback(
-                        grid.scrollback()
-                            .saturating_add_signed(amount.round() as isize),
+                    let lines = tab.pointer.scroll(
+                        f32::from(event.delta.pixel_delta(px(LINE_HEIGHT)).y) / LINE_HEIGHT,
                     );
+                    tab.pointer_input(event.position, width, Action::Wheel(lines), event.modifiers);
                     cx.stop_propagation();
                     cx.notify();
                 }

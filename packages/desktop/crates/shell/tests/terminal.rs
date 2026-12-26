@@ -54,3 +54,32 @@ fn unknown_requested_id_never_creates_a_process(cx: &mut TestAppContext) {
     terminal::list(&app, vec![], cx);
     assert!(app.commands.is_empty());
 }
+
+#[gpui::test]
+fn mouse_tracking_follows_the_application_and_allows_local_selection(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    app.open(cx);
+    app.finish(cx);
+    click(cx, "tool-Terminal");
+    let (output, input) = terminal::attach(&app, cx);
+    assert!(matches!(input.try_recv(), Ok(Frame::Text(_))));
+    let point = cx.debug_bounds("terminal-screen").unwrap().origin + gpui::point(px(10.), px(10.));
+    cx.simulate_click(point, Default::default());
+    assert!(input.is_empty());
+    output
+        .try_send(Frame::Binary(b"\x1b[?1000;1006h".to_vec()))
+        .unwrap();
+    cx.run_until_parked();
+    cx.simulate_click(point, Default::default());
+    assert!(matches!(input.try_recv(),Ok(Frame::Binary(data)) if data == b"\x1b[<0;1;1M"));
+    assert!(matches!(input.try_recv(),Ok(Frame::Binary(data)) if data == b"\x1b[<0;1;1m"));
+    cx.simulate_click(
+        point,
+        gpui::Modifiers {
+            shift: true,
+            ..Default::default()
+        },
+    );
+    assert!(input.is_empty());
+}

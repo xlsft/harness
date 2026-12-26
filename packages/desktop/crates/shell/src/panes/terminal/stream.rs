@@ -20,6 +20,7 @@ pub(super) fn size(rows: u32, cols: u32) -> (NonZeroU16, NonZeroU16) {
 }
 
 pub(super) struct Tab {
+    pub(super) pointer: super::mouse::Pointer,
     pub(super) selection: super::selection::Selection,
     pub(super) origin: gpui::Point<gpui::Pixels>,
     pub(super) info: TerminalInfo,
@@ -37,6 +38,7 @@ impl Tab {
         let (rows, cols) = size(info.rows, info.cols);
         Self {
             info,
+            pointer: Default::default(),
             selection: Default::default(),
             origin: Default::default(),
             parser: Parser::new(rows, cols, TERMINAL_HISTORY),
@@ -129,6 +131,7 @@ impl Tab {
         let (rows, cols) = self.parser.screen().size();
         // Each attachment replays recent PTY data, so discard the old grid first.
         self.selection = Default::default();
+        self.pointer = Default::default();
         self.parser = Parser::new(rows, cols, TERMINAL_HISTORY);
         self.input = Some(input);
         self.notice = None;

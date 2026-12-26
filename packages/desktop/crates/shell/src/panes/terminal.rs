@@ -1,6 +1,7 @@
 //! Interactive session terminals. Detaching the view leaves the sidecar process alive.
 mod cursor;
 mod input;
+mod mouse;
 mod screen;
 mod selection;
 mod stream;
