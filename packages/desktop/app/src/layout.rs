@@ -3,7 +3,8 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    App, Bounds, Pixels, Size, Window, WindowBounds, WindowHandle, WindowOptions, point, px, size,
+    App, Bounds, Pixels, Size, TitlebarOptions, Window, WindowBounds, WindowHandle, WindowOptions,
+    point, px, size,
 };
 use harness_platform::Preferences;
 use harness_shell::{Layout, Shell};
@@ -11,6 +12,13 @@ use serde::{Deserialize, Serialize};
 
 const INITIAL_SIZE: Size<Pixels> = size(px(1440.), px(900.));
 const MIN_SIZE: Size<Pixels> = size(px(560.), px(480.));
+
+/// Bring the minimized main window forward when the user selects the Dock icon.
+pub(super) fn reopen(cx: &mut App) {
+    if let Some(handle) = cx.windows().first() {
+        let _ = handle.update(cx, |_, window, _| window.activate_window());
+    }
+}
 
 /// Local window geometry and shell preferences, independent of the signed-in account.
 #[derive(Default, Deserialize, PartialEq, Serialize)]
@@ -49,8 +57,16 @@ impl Placement {
             |monitor| fit(self.bounds, monitor.bounds()),
         );
         WindowOptions {
+            titlebar: Some(TitlebarOptions {
+                title: Some("Harness".into()),
+                appears_transparent: true,
+                // GPUI takes the top edge of the buttons, centered within the 44px header.
+                traffic_light_position: Some(point(px(16.), px(15.))),
+            }),
             display_id: display.map(|monitor| monitor.id()),
             window_bounds: Some(WindowBounds::Windowed(bounds)),
+            // The minimum must also hold during live resize, except on smaller screens.
+            window_min_size: Some(MIN_SIZE.min(&bounds.size)),
             ..Default::default()
         }
     }
@@ -124,5 +140,7 @@ mod tests {
         assert_eq!(fit(Some(Bounds::default()), screen), screen);
         let tiny = Bounds::new(point(px(0.), px(0.)), size(px(1.), px(1.)));
         assert_eq!(fit(Some(tiny), screen).size, MIN_SIZE);
+        let small = Bounds::new(point(px(0.), px(0.)), size(px(500.), px(400.)));
+        assert_eq!(fit(Some(normal), small), small);
     }
 }

@@ -6,7 +6,7 @@ mod microphone;
 mod pins;
 mod playback;
 mod quit;
-use gpui::{App, Application, TitlebarOptions, WindowOptions, prelude::*, px};
+use gpui::{App, Application, prelude::*};
 use harness_auth::Auth;
 use harness_desktop::tools;
 use harness_platform::Supervisor;
@@ -44,6 +44,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     })?;
     let placement = layout::Placement::load();
     let application = Application::new().with_assets(harness_ui::Icons);
+    application.on_reopen(layout::reopen);
     let links = links::listen(&application);
     application.run(move |cx: &mut App| {
         harness_input::init(cx);
@@ -62,14 +63,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         })
         .detach();
-        let options = WindowOptions {
-            titlebar: Some(TitlebarOptions {
-                title: Some("Harness".into()),
-                appears_transparent: true,
-                traffic_light_position: Some(gpui::point(px(14.), px(15.))),
-            }),
-            ..placement.options(cx)
-        };
+        let options = placement.options(cx);
         let window = cx
             .open_window(options, move |window, cx| {
                 cx.new(|cx| {
