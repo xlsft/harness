@@ -203,6 +203,7 @@ impl Changes {
             .border_color(theme.line)
             .child(
                 list_action(pane::item(("change", index), theme), theme)
+                    .debug_selector(move || format!("change-row-{index}"))
                     .flex_1()
                     .min_w_0()
                     .text_size(px(12.))
