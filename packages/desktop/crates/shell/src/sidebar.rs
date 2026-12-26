@@ -117,7 +117,7 @@ impl Shell {
         } else {
             brand
                 .justify_between()
-                .child(wordmark(76., theme.strong))
+                .child(wordmark(125., theme.strong))
                 .child(
                     icon_button("search", "search", tt("Search"), theme).on_click(
                         cx.listener(|this, _, window, cx| this.search_sessions(window, cx)),

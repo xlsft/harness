@@ -1,7 +1,7 @@
-use crate::masks::MASKS;
+use crate::{Theme, masks::MASKS};
 use gpui::{
-    Animation, AnimationExt as _, AssetSource, Div, ElementId, Rgba, SharedString, Svg,
-    Transformation, div, percentage, prelude::*, px, rgb, svg,
+    Animation, AnimationExt as _, App, AssetSource, Div, ElementId, Rgba, SharedString, Svg,
+    Transformation, Window, div, percentage, prelude::*, px, svg,
 };
 use std::{borrow::Cow, time::Duration};
 
@@ -45,6 +45,19 @@ pub fn spinner(id: impl Into<ElementId>, size: f32, color: Rgba) -> impl IntoEle
     )
 }
 
+#[derive(IntoElement)]
+struct Mark;
+
+impl RenderOnce for Mark {
+    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        svg()
+            .absolute()
+            .size_full()
+            .path("icons/mark.svg")
+            .text_color(Theme::from_appearance(window.appearance()).accent)
+    }
+}
+
 /// Draw the two original wordmark layers at their shared aspect ratio.
 pub fn wordmark(width: f32, color: Rgba) -> Div {
     div()
@@ -52,13 +65,7 @@ pub fn wordmark(width: f32, color: Rgba) -> Div {
         .flex_none()
         .w(px(width))
         .h(px(width * 155. / 1615.))
-        .child(
-            svg()
-                .absolute()
-                .size_full()
-                .path("icons/mark.svg")
-                .text_color(rgb(0x2b7fff)),
-        )
+        .child(Mark)
         .child(
             svg()
                 .absolute()
@@ -71,6 +78,18 @@ pub fn wordmark(width: f32, color: Rgba) -> Div {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wordmark_layers_share_the_same_coordinates() {
+        for key in ["icons/mark.svg", "icons/wordmark.svg"] {
+            let asset = Icons.load(key).unwrap().unwrap();
+            assert!(
+                std::str::from_utf8(&asset)
+                    .unwrap()
+                    .contains(r#"viewBox="0 0 1615 155""#)
+            );
+        }
+    }
 
     #[test]
     fn every_listed_icon_resolves_to_a_mask() {
