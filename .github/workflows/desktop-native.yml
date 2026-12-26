@@ -66,6 +66,8 @@ jobs:
         run: |
           binary="$(bash scripts/native-bundle.sh)"
           test -x "$binary"
-          codesign --verify --strict "${binary%/Contents/MacOS/*}"
+          test -x "${binary%/*}/harness-client"
+          test -x "${binary%/*}/harness-computer-helper"
+          codesign --verify --deep --strict "${binary%/Contents/MacOS/*}"
       - name: Exercise the Go sidecar and local echo gateway
         run: bash crates/smoke/run.sh

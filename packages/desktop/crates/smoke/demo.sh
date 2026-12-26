@@ -9,7 +9,7 @@ source test/fixtures/gateway.sh
 source test/fixtures/projects.sh
 echo "Opening Harness with a temporary local account"
 if [[ "$(uname -s)" == Darwin ]]; then
-  binary="$(bash ../../scripts/native-bundle.sh)"
+  binary="$(bash ../../scripts/native-bundle.sh --demo)"
   "$binary" --sidecar "$work/harness-client"
 else
   cargo run --locked -p harness-desktop -- --sidecar "$work/harness-client"

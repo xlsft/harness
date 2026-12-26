@@ -6,6 +6,7 @@ Run these commands from `packages/desktop` on macOS with Rust, Go and Xcode inst
 
 ```bash
 bash scripts/native.sh                  # build the Go client and open the native app
+bash scripts/native-bundle.sh           # create target/debug/Harness Native.app for Finder
 bash scripts/native.sh --no-build-sidecar
 bash scripts/native.sh --isolated-home "$(mktemp -d)"
 bash crates/smoke/demo.sh               # temporary account, three projects and a local echo gateway
