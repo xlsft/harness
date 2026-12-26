@@ -1,4 +1,38 @@
-# harness desktop
+# Harness desktop
+
+## GPUI development client
+
+Run these commands from `packages/desktop` on macOS with Rust, Go and Xcode installed.
+
+```bash
+bash scripts/native.sh                  # build the Go client and open the native app
+bash scripts/native-bundle.sh --release # optimized target/release/Harness Native.app for interactive testing
+bash scripts/native-bundle.sh           # create target/debug/Harness Native.app for Finder
+bash scripts/native.sh --no-build-sidecar
+bash scripts/native.sh --isolated-home "$(mktemp -d)"
+bash crates/smoke/demo.sh               # temporary account, three projects and a local echo gateway
+```
+
+The normal launch uses your Harness profile. The isolated launch disables keyring access and sync and clears inherited server and token overrides. The demo uses a separate local server and disposable profile. Its replies exercise the connection without contacting a model provider.
+
+The GPUI executable uses the native Rust workspace and a Go sidecar. No web server or Tauri runtime is required. [The migration plan](PLAN.md) tracks the remaining workflows. The development bundle has its own application identifier. The installed release still owns the `harness://` scheme.
+
+### Checks
+
+```bash
+python3 -B -m unittest discover -s scripts -p 'test_*.py'
+python3 scripts/check-architecture.py
+python3 scripts/check-locales.py
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-features --all-targets -- -D warnings
+cargo test --locked --workspace --all-features
+cargo test --locked -p harness-desktop --no-default-features
+bash crates/smoke/run.sh
+```
+
+The [layout test](crates/shell/tests/layout.rs) compares GPUI bounds with measured positions in the running macOS client. Screenshot comparison is still needed for glyphs, antialiasing, colors and interaction states.
+
+## Shipping Tauri client
 
 The shared UI (`packages/legacy/web`) in a native window (Tauri 2), with `harness-client` as a sidecar.
 

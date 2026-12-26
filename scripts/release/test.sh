@@ -13,13 +13,19 @@ refuse() { if eval "$2" >/dev/null 2>&1; then no "$1"; else ok "$1"; fi; }
 # Capture release flags without building or replacing a developer's sidecar.
 side="$work/packages/desktop"
 mkdir -p "$side/scripts" "$side/src-tauri" "$work/packages/client" "$work/bin"
-cp "$root/packages/desktop/scripts/build-sidecar.sh" "$side/scripts/"
+cp "$root/packages/desktop/scripts/"{build-sidecar,build-client}.sh "$side/scripts/"
 cp "$root/packages/desktop/src-tauri/tauri.conf.json" "$side/src-tauri/"
 printf '%s\n' '#!/bin/sh' 'echo "$@"' >"$work/bin/go"
 chmod +x "$work/bin/go"
 flags="$(PATH="$work/bin:$PATH" HARNESS_VERSION=1.2.3 TAURI_TARGET_TRIPLE=x86_64-unknown-linux-gnu bash "$side/scripts/build-sidecar.sh")"
 key="$(node -p 'require(process.argv[1]).plugins.updater.pubkey' "$side/src-tauri/tauri.conf.json")"
 [[ "$flags" == *"/selfupdate.PublicKey=$key "* ]] && ok "desktop verifies SSH downloads" || no "missing SSH verification key"
+
+[[ "$flags" == *"/config.Version=1.2.3 "* && "$flags" == *"/src-tauri/binaries/harness-client-x86_64-unknown-linux-gnu "* ]] \
+  && ok "desktop keeps the versioned sidecar and bundle path" || no "desktop sidecar stamp or path changed"
+native="$(PATH="$work/bin:$PATH" bash "$side/scripts/build-client.sh" x86_64-unknown-linux-gnu "$side/target/debug")"
+[[ "$native" == *"/config.Distribution=desktop "* && "$native" == *"/target/debug/harness-client "* ]] \
+  && ok "native desktop owns its adjacent client" || no "native client path or distribution changed"
 
 parse="$root/scripts/release/parse-version.sh"
 for good in v0.1.0 v1.20.3 v0.2.0-rc.1 v1.0.0-beta.2.x; do expect "accepts $good" "$parse $good"; done

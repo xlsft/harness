@@ -1,0 +1,15 @@
+[package]
+name = "harness-ui"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+gpui.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+harness-locales = { path = "../locales" }
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }

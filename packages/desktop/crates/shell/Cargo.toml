@@ -1,0 +1,31 @@
+[package]
+name = "harness-shell"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+async-channel = "2"
+base64 = "0.22"
+gpui.workspace = true
+harness-intents = { path = "../intents" }
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+vt100 = "0.18.1"
+harness-input = { path = "../input" }
+harness-markdown = { path = "../markdown" }
+harness-session = { path = "../session" }
+harness-transcript = { path = "../transcript" }
+harness-ui = { path = "../ui" }
+harness-wire = { path = "../wire" }
+harness-workspace = { path = "../workspace" }
+harness-locales = { path = "../locales" }
+harness-actions = { path = "../actions" }
+harness-links = { path = "../links" }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+iana-time-zone = "0.1"
+uuid = { version = "1", features = ["v4"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "tiff", "bmp"] }
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }

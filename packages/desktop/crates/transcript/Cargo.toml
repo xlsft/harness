@@ -1,0 +1,20 @@
+[package]
+name = "harness-transcript"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+gpui.workspace = true
+regex = "1"
+harness-locales = { path = "../locales" }
+harness-markdown = { path = "../markdown" }
+harness-session = { path = "../session" }
+harness-ui = { path = "../ui" }
+harness-wire = { path = "../wire" }
+harness-workspace = { path = "../workspace" }
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+gpui = { workspace = true, features = ["test-support"] }

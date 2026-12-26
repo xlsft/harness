@@ -1,0 +1,11 @@
+[package]
+name = "harness-bash"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+harness-locales = { path = "../../crates/locales" }
+harness-workspace = { path = "../../crates/workspace" }
+harness-wire = { path = "../../crates/wire" }
+serde_json = "1"

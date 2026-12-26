@@ -1,0 +1,12 @@
+[package]
+name = "harness-read"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+harness-locales = { path = "../../crates/locales" }
+harness-workspace = { path = "../../crates/workspace" }
+
+[dev-dependencies]
+harness-wire = { path = "../../crates/wire" }
