@@ -9,6 +9,8 @@ use harness_wire::harness::agent::v1::{
 };
 use std::collections::{HashMap, HashSet};
 
+type SetProfileField<T> = fn(&mut ComputerUseProfile, T);
+
 fn tier_label(tier: ComputerAccessTier) -> &'static str {
     match tier {
         ComputerAccessTier::Read => tt("settings.computer.tier.read"),
@@ -99,7 +101,7 @@ impl Computer {
             .gap(px(8.))
             .child(pane::section(tt("settings.computer.category.title")))
             .child(tt("settings.computer.category.description"));
-        let categories: [(_, _, fn(&mut ComputerUseProfile, ComputerAccessTier)); 3] = [
+        let categories: [(_, _, SetProfileField<ComputerAccessTier>); 3] = [
             (
                 tt("settings.computer.category.browsers"),
                 profile.browsers(),
@@ -146,7 +148,7 @@ impl Computer {
         body = body
             .child(pane::section(tt("settings.computer.rules.title")))
             .child(tt("settings.computer.rules.description"));
-        let rules: [(_, _, _, fn(&mut ComputerUseProfile, bool)); 4] = [
+        let rules: [(_, _, _, SetProfileField<bool>); 4] = [
             (
                 tt("settings.computer.rules.secure"),
                 tt("settings.computer.rules.secureWarning"),
