@@ -59,6 +59,7 @@ pub struct Shell {
     server: Entity<TextInput>,
     sessions: Catalog,
     active_host: Option<String>,
+    host_label: Option<String>,
     profile: Option<Arc<InitializeResponse>>,
     controls: controls::Models,
     preferences: Option<preferences::Preferences>,
@@ -189,6 +190,7 @@ impl Shell {
             server,
             sessions: Catalog::default(),
             active_host: None,
+            host_label: None,
             profile: None,
             controls: controls::Models::new(window, cx),
             preferences: None,
@@ -358,11 +360,15 @@ impl Shell {
         }
         match update {
             Update::Host(host) => {
+                if host.is_none() {
+                    self.host_label = None;
+                }
                 self.active_host = host;
                 self.screen = Screen::Connecting;
             }
             Update::SignedOut { server, managed } => {
                 self.active_host = None;
+                self.host_label = None;
                 self.server
                     .update(cx, |input, cx| input.set_value(server, window, cx));
                 self.screen = Screen::Login {

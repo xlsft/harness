@@ -630,6 +630,7 @@
   "providers.subscription.revocation": "Подписка отключена на этом устройстве. Отзовите доступ в настройках ChatGPT.",
   "providers.subscription.token": "Использовать токен",
   "providers.type.custom": "Свой провайдер",
+  "remote.choose": "Выбрать окружение",
   "remote.cloud": "Облачные машины",
   "remote.cloud.empty": "Пока нет облачных машин.",
   "remote.connect": "Подключиться",

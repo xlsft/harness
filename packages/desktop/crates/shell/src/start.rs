@@ -3,10 +3,10 @@ use std::time::Duration;
 use chrono::{Local, Timelike};
 use gpui::{Context, Div, FontWeight, Task, Timer, Window, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{SANS, Theme, column};
+use harness_ui::{RowFocus, SANS, Theme, column, folder_action, icon, row, tooltip};
 use uuid::Uuid;
 
-use super::{Shell, pet::pet};
+use super::{Shell, folder::Picker, panes::Pane, pet::pet};
 
 const GREETING_TTL: Duration = Duration::from_secs(2 * 60 * 60);
 
@@ -75,6 +75,75 @@ fn choose_greeting() -> &'static str {
 }
 
 impl Shell {
+    pub(super) fn environment_picker(
+        &self,
+        variant: Picker,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let card = matches!(variant, Picker::Card);
+        let id = if card {
+            "start-environment"
+        } else {
+            "composer-environment"
+        };
+        let (glyph, label) = match self.active_host.as_deref() {
+            None => (
+                "monitor",
+                if card {
+                    tt("remote.choose")
+                } else {
+                    tt("host.label.local")
+                },
+            ),
+            Some(id) => (
+                if id.starts_with("cloud:") {
+                    "server"
+                } else {
+                    "terminal"
+                },
+                self.host_label.as_deref().unwrap_or(id),
+            ),
+        };
+        let enabled = !self.busy() && !self.folder.picking();
+        let hint = if enabled {
+            tt("remote.title")
+        } else {
+            tt("common.status.busyRetry")
+        };
+        row()
+            .id(id)
+            .debug_selector(move || id.into())
+            .tooltip(tooltip(hint))
+            .min_w_0()
+            .gap(px(5.))
+            .when_else(
+                card,
+                |item| {
+                    item.h(px(34.))
+                        .px(px(12.))
+                        .border_t_1()
+                        .border_color(theme.line)
+                },
+                |item| {
+                    item.h(px(24.)).max_w(px(180.)).rounded(px(5.)).child(icon(
+                        glyph,
+                        14.,
+                        theme.muted,
+                    ))
+                },
+            )
+            .when(enabled, |item| {
+                folder_action(item, theme, RowFocus::Item).on_click(cx.listener(
+                    |this, _, window, cx| {
+                        this.open_pane(Pane::Remote, window, cx);
+                    },
+                ))
+            })
+            .child(div().min_w_0().truncate().child(label.to_owned()))
+            .when(card, |item| item.child(icon("down", 11., theme.muted)))
+    }
+
     pub(super) fn start(&self, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let greeting = window.use_state(cx, |_, cx: &mut Context<Greeting>| Greeting {
             phrase: choose_greeting(),
@@ -123,7 +192,12 @@ impl Shell {
                             .right(px(27.))
                             .top(px(-50.)),
                     )
-                    .child(self.folder_options(theme, cx)),
+                    .child(
+                        self.folder_options(theme, cx)
+                            .when(!self.folder.path().is_empty(), |card| {
+                                card.child(self.environment_picker(Picker::Card, theme, cx))
+                            }),
+                    ),
             )
             .children(self.link_notice(theme, cx))
     }

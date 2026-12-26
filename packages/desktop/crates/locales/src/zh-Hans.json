@@ -630,6 +630,7 @@
   "providers.subscription.revocation": "已在本地断开连接。请在 ChatGPT 设置中撤销访问权限。",
   "providers.subscription.token": "改用令牌",
   "providers.type.custom": "自定义提供商",
+  "remote.choose": "选择环境",
   "remote.cloud": "云主机",
   "remote.cloud.empty": "暂无实例。",
   "remote.connect": "连接",

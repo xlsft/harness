@@ -75,10 +75,17 @@ impl Remote {
     }
 
     fn enter(&mut self, host: Option<String>, cx: &mut Context<Self>) {
-        let accepted = self
-            .ctx
-            .shell
-            .update(cx, |shell, cx| shell.switch_host(host, cx));
+        let label = match &self.page {
+            Page::Connect(attempt) => Some(attempt.title.clone()),
+            _ => None,
+        };
+        let accepted = self.ctx.shell.update(cx, |shell, cx| {
+            if !shell.switch_host(host, cx) {
+                return false;
+            }
+            shell.host_label = label;
+            true
+        });
         self.back(cx);
         if !accepted.unwrap_or(false) {
             self.error = Some(tt("common.status.busyRetry").into());

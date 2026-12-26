@@ -2,7 +2,7 @@ use super::{Command, Shell, folder::Picker};
 use gpui::{Context, Div, Focusable, Window, div, prelude::*, px};
 use harness_locales::tt;
 use harness_session::Session;
-use harness_ui::{Theme, button, column, icon, icon_button, keycap, primary_shortcut, row};
+use harness_ui::{Theme, button, column, icon_button, keycap, primary_shortcut, row};
 use harness_wire::harness::{agent::v1::RemoveQueuedMessageRequest, llm::v1::content_block::Block};
 
 impl Shell {
@@ -219,13 +219,7 @@ impl Shell {
             ));
         } else {
             left = left
-                .child(
-                    row()
-                        .gap(px(5.))
-                        .flex_none()
-                        .child(icon("monitor", 14., theme.muted))
-                        .child(tt("host.label.local")),
-                )
+                .child(self.environment_picker(Picker::Compact, theme, cx))
                 .child(self.folder_picker(Picker::Compact, theme, cx));
         }
         let footer = row()

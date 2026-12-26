@@ -630,6 +630,7 @@
   "providers.subscription.revocation": "Disconnected locally. Check ChatGPT settings to revoke access.",
   "providers.subscription.token": "Use a token instead",
   "providers.type.custom": "Custom provider",
+  "remote.choose": "Choose environment",
   "remote.cloud": "Cloud machines",
   "remote.cloud.empty": "No instances yet.",
   "remote.connect": "Connect",

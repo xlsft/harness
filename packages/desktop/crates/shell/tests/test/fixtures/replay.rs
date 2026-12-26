@@ -64,6 +64,14 @@ impl Replay {
         self.apply(None, cx);
     }
 
+    pub fn switch_host(&self, host: Option<&str>, cx: &mut VisualTestContext) {
+        self.events
+            .try_send(Update::Host(host.map(str::to_owned)))
+            .unwrap();
+        cx.run_until_parked();
+        self.reconnect(cx);
+    }
+
     pub fn reconnect(&self, cx: &mut VisualTestContext) {
         self.events.try_send(Update::Connecting).unwrap();
         cx.run_until_parked();
