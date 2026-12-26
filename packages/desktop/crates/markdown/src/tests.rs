@@ -9,19 +9,19 @@ fn parse(source: &str) -> document::Document {
 
 #[test]
 fn nested_emphasis_and_code_use_ordered_utf8_ranges() {
+    let doc = parse("∑ **one *二* `🦀`** ~~done~~");
     for mode in ["dark", "light"] {
         Theme::set_mode(mode);
         let theme = Theme::current();
-        let doc = parse("∑ **one *二* `🦀`** ~~done~~");
         assert_eq!(doc.text, "∑ one 二 🦀 done");
-        let runs = doc.highlights;
+        let runs = &doc.highlights;
         assert!(runs.windows(2).all(|pair| pair[0].0.end <= pair[1].0.start));
         let style = |word: &str| {
             runs.iter()
                 .find(|(range, _)| &doc.text[range.clone()] == word)
                 .unwrap()
                 .1
-                .resolve(theme)
+                .resolve()
         };
         assert_eq!(style("二").font_weight, Some(FontWeight::BOLD));
         assert_eq!(style("二").font_style, Some(FontStyle::Italic));

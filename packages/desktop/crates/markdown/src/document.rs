@@ -35,7 +35,8 @@ pub(super) struct Style {
 }
 
 impl Style {
-    pub(super) fn resolve(self, theme: Theme) -> HighlightStyle {
+    pub(super) fn resolve(self) -> HighlightStyle {
+        let theme = Theme::current();
         HighlightStyle {
             color: match self.tone {
                 Tone::Inherit => None,
@@ -66,11 +67,10 @@ pub(super) struct Document {
 
 impl Document {
     pub fn styled(&self) -> StyledText {
-        let theme = Theme::current();
         StyledText::new(self.text.clone()).with_highlights(
             self.highlights
                 .iter()
-                .map(|(range, style)| (range.clone(), style.resolve(theme))),
+                .map(|(range, style)| (range.clone(), style.resolve())),
         )
     }
 
