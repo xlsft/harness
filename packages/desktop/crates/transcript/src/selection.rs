@@ -262,6 +262,60 @@ fn mark(runs: Vec<TextRun>, range: Range<usize>, theme: Theme) -> Vec<TextRun> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[gpui::test]
+    fn drag_across_paragraphs_copies_prose_without_markdown_or_padding(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        use gpui::{point, px, size};
+        use harness_session::Session;
+        use harness_wire::harness::{
+            agent::v1::{AssistantMessage, SessionEvent, SubscribeResponse, session_event::Event},
+            llm::v1::{ContentBlock, TextBlock, content_block::Block},
+        };
+        let mut session = Session::new("s");
+        session.apply(SubscribeResponse {
+            event: Some(SessionEvent {
+                session_id: "s".into(),
+                seq: 1,
+                event: Some(Event::AssistantMessage(AssistantMessage {
+                    content: vec![ContentBlock {
+                        block: Some(Block::Text(TextBlock {
+                            text: "**first** `code`\n\nlast".into(),
+                            ..Default::default()
+                        })),
+                    }],
+                    ..Default::default()
+                })),
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+        let (_, cx) = cx.add_window_view(move |_, cx| {
+            let mut view = Transcript::new(Default::default());
+            view.sync(
+                std::sync::Arc::new(std::sync::RwLock::new(session)),
+                Default::default(),
+                cx,
+            );
+            view
+        });
+        cx.simulate_resize(size(px(640.), px(420.)));
+        cx.run_until_parked();
+        let first = cx.debug_bounds("passage-0-0").unwrap();
+        let last = cx.debug_bounds("passage-0-1").unwrap();
+        let start = point(first.left() + px(1.), first.center().y);
+        let end = point(last.right() - px(1.), last.center().y);
+        cx.simulate_mouse_move(start, None, Default::default());
+        cx.simulate_mouse_down(start, MouseButton::Left, Default::default());
+        cx.simulate_mouse_move(end, Some(MouseButton::Left), Default::default());
+        cx.simulate_mouse_up(end, MouseButton::Left, Default::default());
+        cx.simulate_keystrokes("ctrl-c");
+        assert_eq!(
+            cx.read_from_clipboard().unwrap().text().as_deref(),
+            Some("first code\n\nlast")
+        );
+    }
+
     #[test]
     fn backward_selection_skips_only_synthetic_padding() {
         let document = BTreeMap::from([
