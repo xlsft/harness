@@ -217,7 +217,7 @@ impl Transcript {
             );
         }
         if open && has_images {
-            let mut previews = harness_ui::Previews::default();
+            let mut previews = self.cache.tool_images.previews(index);
             view = view.child(
                 column()
                     .gap(px(6.))

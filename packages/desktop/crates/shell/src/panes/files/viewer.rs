@@ -182,8 +182,10 @@ impl Files {
         }
         if !file.data.is_empty() && file.mime.starts_with("image/") {
             return view.child(
-                pane::body("file-preview")
-                    .child(Previews::default().render(0, &file.mime, &file.data, window, cx)),
+                pane::body("file-preview").child(
+                    Previews::for_revision(self.content.revision())
+                        .render(0, &file.mime, &file.data, window, cx),
+                ),
             );
         }
         if file.is_binary {

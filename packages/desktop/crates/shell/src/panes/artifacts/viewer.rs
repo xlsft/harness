@@ -126,7 +126,10 @@ impl Gallery {
                     .map_or("", |file| file.media_type.as_str())
             };
             return frame.child(
-                body.child(harness_ui::Previews::default().render(0, media, bytes, window, cx)),
+                body.child(
+                    harness_ui::Previews::for_revision(self.image.revision())
+                        .render(0, media, bytes, window, cx),
+                ),
             );
         }
         if !details.text.is_empty() && item.kind() == ArtifactKind::Markdown {

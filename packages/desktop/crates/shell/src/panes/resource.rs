@@ -5,6 +5,7 @@ use gpui::{Context, Task};
 /// One pane-owned operation. The pane chooses the request and owns any retry.
 pub(crate) struct Resource<T> {
     data: Option<T>,
+    revision: u64,
     error: Option<String>,
     pending: Option<(Rc<()>, Task<()>)>,
 }
@@ -13,6 +14,7 @@ impl<T> Default for Resource<T> {
     fn default() -> Self {
         Self {
             data: None,
+            revision: 0,
             error: None,
             pending: None,
         }
@@ -23,6 +25,11 @@ impl<T: 'static> Resource<T> {
     /// Borrow the most recent successful response.
     pub(crate) fn data(&self) -> Option<&T> {
         self.data.as_ref()
+    }
+
+    /// Revision of the last accepted snapshot. Failed or unchanged reads retain it.
+    pub(crate) fn revision(&self) -> u64 {
+        self.revision
     }
 
     /// Transfer a completed response to the pane, for example to append a page.
@@ -140,6 +147,7 @@ impl<T: 'static> Resource<T> {
                 match result {
                     Ok(response) => {
                         if changed(&response) {
+                            resource.revision = resource.revision.wrapping_add(1);
                             resource.data = Some(response);
                         }
                         success(owner, cx);
@@ -253,11 +261,15 @@ mod tests {
                 });
         });
         cx.run_until_parked();
-        pane.update(cx, |pane, _| {
+        pane.update(cx, |pane, cx| {
             assert_eq!(pane.value.data(), Some(&1));
             assert_eq!(pane.value.error(), Some("offline"));
+            assert_eq!(pane.value.revision(), 1);
             pane.value.clear();
             assert!(pane.value.data().is_none() && pane.value.error().is_none());
+            pane.value.load(cx, value, async { Ok(2) });
         });
+        cx.run_until_parked();
+        pane.read_with(cx, |pane, _| assert_eq!(pane.value.revision(), 2));
     }
 }

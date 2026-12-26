@@ -111,7 +111,7 @@ impl Transcript {
             Author::User => user_bubble(),
             Author::Assistant => column().w_full().gap(px(10.)),
         };
-        let mut previews = harness_ui::Previews::default();
+        let mut previews = None;
         for (part_index, part) in parts.iter().enumerate() {
             body = match part.block.as_ref() {
                 Some(Block::Text(text)) if text.object.is_some() => {
@@ -142,6 +142,8 @@ impl Transcript {
                     body.child(self.thought(index, part_index, &thought.thinking, false, cx))
                 }
                 Some(Block::Image(image)) => {
+                    let previews =
+                        previews.get_or_insert_with(|| self.cache.message_images.previews(index));
                     body.child(previews.render(index, &image.media_type, &image.data, window, cx))
                 }
                 Some(Block::Document(document)) if !document.title.is_empty() => {

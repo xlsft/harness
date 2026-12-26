@@ -19,6 +19,7 @@ const PREVIEW_BATCH: usize = 6;
 
 /// Bound work even when a single virtual row contains a large batch of screenshots.
 pub struct Previews {
+    revision: Option<u64>,
     bytes: usize,
     count: usize,
 }
@@ -26,6 +27,7 @@ pub struct Previews {
 impl Default for Previews {
     fn default() -> Self {
         Self {
+            revision: None,
             bytes: 2 * PREVIEW_BYTES,
             count: PREVIEW_BATCH,
         }
@@ -33,6 +35,33 @@ impl Default for Previews {
 }
 
 impl Previews {
+    /// Start a batch whose immutable source has a revision scoped to this view and row.
+    /// Change the revision on replacement, even for images of the same encoded size.
+    pub fn for_revision(revision: u64) -> Self {
+        Self {
+            revision: Some(revision),
+            ..Self::default()
+        }
+    }
+
+    fn key(&self, owner: u64, index: usize, media_type: &str, data: &[u8]) -> u64 {
+        let mut key = DefaultHasher::new();
+        (
+            owner,
+            index,
+            self.count,
+            media_type,
+            data.len(),
+            self.revision,
+        )
+            .hash(&mut key);
+        // Unknown owners may mutate bytes in place. Never use a pointer as identity.
+        if self.revision.is_none() {
+            data.hash(&mut key);
+        }
+        key.finish()
+    }
+
     fn reserve(&mut self, size: usize) -> bool {
         if size == 0 || size > PREVIEW_BYTES || size > self.bytes || self.count == 0 {
             return false;
@@ -56,9 +85,7 @@ impl Previews {
         if !self.reserve(data.len()) {
             return tt("preview.image.unavailable").into_any_element();
         }
-        let mut key = DefaultHasher::new();
-        (index, self.count, media_type, data).hash(&mut key);
-        let key = key.finish();
+        let key = self.key(window.current_view().as_u64(), index, media_type, data);
         let state = window.use_keyed_state(("inline-image", key), cx, |window, cx| {
             State::load(media_type.to_owned(), data.to_vec(), window, cx)
         });
@@ -202,21 +229,59 @@ mod tests {
     }
     #[gpui::test]
     fn replacing_a_row_releases_its_preview(cx: &mut gpui::TestAppContext) {
-        struct View(Vec<u8>);
+        struct View(Vec<u8>, u64);
         impl Render for View {
             fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-                div().child(Previews::default().render(0, "image/png", &self.0, window, cx))
+                div().child(Previews::for_revision(self.1).render(
+                    0,
+                    "image/png",
+                    &self.0,
+                    window,
+                    cx,
+                ))
             }
         }
-        let (view, cx) = cx.add_window_view(|_, _| View(png(8)));
+        let (view, cx) = cx.add_window_view(|_, _| View(png(8), 1));
         cx.run_until_parked();
         assert!(cx.debug_bounds("inline-preview").is_some());
         view.update(cx, |view, cx| {
-            view.0.clear();
+            // Keep the allocation, MIME and size identical while replacing the content.
+            view.0.fill(0);
+            view.1 += 1;
             cx.notify();
         });
         cx.run_until_parked();
         assert!(cx.debug_bounds("inline-preview").is_none());
+        view.update(cx, |view, cx| {
+            view.0 = png(8);
+            view.1 += 1;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("inline-preview").is_some());
+        view.update(cx, |view, cx| {
+            view.0.clear();
+            view.1 += 1;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("inline-preview").is_none());
+    }
+
+    #[test]
+    fn immutable_batches_use_revisions_and_slots_instead_of_scanning_pixels() {
+        let key = |batch: &Previews, bytes: &[u8]| batch.key(1, 7, "image/png", bytes);
+        let mut batch = Previews::for_revision(1);
+        let first = key(&batch, b"abc");
+        assert_eq!(first, key(&batch, b"xyz"));
+        assert_ne!(first, key(&Previews::for_revision(2), b"xyz"));
+        assert_ne!(first, batch.key(2, 7, "image/png", b"abc"));
+        assert_ne!(first, batch.key(1, 8, "image/png", b"abc"));
+        assert_ne!(first, batch.key(1, 7, "image/jpeg", b"abc"));
+        assert!(batch.reserve(3));
+        assert_ne!(first, key(&batch, b"abc"));
+        let unversioned = Previews::default();
+        assert_ne!(key(&unversioned, b"abc"), key(&unversioned, b"xyz"));
     }
 
     #[test]

@@ -7,7 +7,7 @@ use std::{
 };
 
 use harness_markdown::Prepared;
-use harness_ui::{Diff, Theme};
+use harness_ui::{Diff, Previews, Theme};
 use harness_workspace::Card;
 
 use crate::ReadAloud;
@@ -33,12 +33,24 @@ impl<K: Ord, V: Clone> Visible<K, V> {
     }
 }
 
+impl Visible<usize, u64> {
+    /// One small token per visible immutable image batch. A reloaded log or
+    /// invalidated tool must not reuse the previous row's decoding state.
+    pub fn previews(&self, index: usize) -> Previews {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        Previews::for_revision(self.get(index, || NEXT.fetch_add(1, Ordering::Relaxed)))
+    }
+}
+
 type Playback = Option<(Arc<ReadAloud>, Option<&'static str>)>;
 
 #[derive(Default)]
 pub(super) struct Cache {
     appearance: Option<(u64, &'static str)>,
     markdown: Visible<(usize, usize, usize), Prepared>,
+    pub message_images: Visible<usize, u64>,
+    pub tool_images: Visible<usize, u64>,
     pub sources: Visible<usize, Arc<str>>,
     pub playback: Visible<usize, Playback>,
     pub tools: Visible<usize, (Rc<Card>, Option<Diff>)>,
@@ -61,6 +73,7 @@ impl Cache {
         capabilities_changed: bool,
     ) {
         let keep = |index: &usize| !capabilities_changed && *index < rows && !dirty.contains(index);
+        self.tool_images.0.get_mut().retain(|index, _| keep(index));
         self.tools.0.get_mut().retain(|index, _| keep(index));
         self.groups.0.get_mut().retain(|index, _| keep(index));
     }
@@ -75,6 +88,8 @@ impl Cache {
             return;
         }
         self.markdown.advance();
+        self.message_images.advance();
+        self.tool_images.advance();
         self.sources.advance();
         self.playback.advance();
         self.tools.advance();
@@ -125,6 +140,29 @@ mod tests {
         );
         cache.invalidate_tools(&BTreeSet::new(), 2, true);
         assert!(cache.groups.0.borrow().is_empty());
+    }
+
+    #[test]
+    fn image_tokens_expire_with_rows_and_changed_tools_get_new_tokens() {
+        let mut cache = Cache::default();
+        cache.begin();
+        cache.message_images.previews(3);
+        cache.tool_images.previews(3);
+        let token = |images: &Visible<usize, u64>| images.0.borrow()[&3].1;
+        let original = token(&cache.tool_images);
+        let message = token(&cache.message_images);
+        assert_ne!(original, message);
+        cache.begin();
+        cache.tool_images.previews(3);
+        assert_eq!(original, token(&cache.tool_images));
+        cache.invalidate_tools(&[3].into(), 4, false);
+        cache.tool_images.previews(3);
+        assert_ne!(original, token(&cache.tool_images));
+        assert_eq!(message, token(&cache.message_images));
+        cache.begin();
+        assert!(cache.message_images.0.borrow().is_empty());
+        cache.begin();
+        assert!(cache.tool_images.0.borrow().is_empty());
     }
 
     #[test]
