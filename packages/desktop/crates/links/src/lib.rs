@@ -2,7 +2,7 @@
 //! A prompt stays in the composer until the user sends it. Focus-only links foreground
 //! the current window without changing the active session or dialog.
 
-use std::path::{Component, Path};
+use std::path::{Component, Path, Prefix, is_separator};
 use std::sync::Mutex;
 
 use serde::Serialize;
@@ -140,19 +140,21 @@ fn parse(raw: &str, is_dir: impl Fn(&Path) -> bool) -> Option<DeepLink> {
             })
         }
         ("new", None) => {
-            let mut prompt = String::new();
-            let mut folder = String::new();
+            let mut prompt = None;
+            let mut folder = None;
             for (k, v) in params {
                 match k.as_str() {
-                    "prompt" if prompt.is_empty() => prompt = v,
-                    "folder" | "cwd" if folder.is_empty() => folder = v,
+                    "prompt" if prompt.is_none() => prompt = Some(v),
+                    "folder" | "cwd" if folder.is_none() => folder = Some(v),
                     // An unknown or repeated parameter: refuse rather than guess what the link meant.
                     _ => return None,
                 }
             }
+            let prompt = prompt.unwrap_or_default();
             if !valid_prompt(&prompt) {
                 return None;
             }
+            let mut folder = folder.unwrap_or_default();
             let mut folder_dropped = false;
             if !folder.is_empty() && !valid_folder(&folder, &is_dir) {
                 folder.clear();
@@ -189,11 +191,14 @@ fn valid_folder(folder: &str, is_dir: &impl Fn(&Path) -> bool) -> bool {
     if !p.is_absolute() || folder.chars().any(char::is_control) || folder.len() > 4096 {
         return false;
     }
-    // Path::components drops "." in the middle of a path, so the segments are read as written too.
-    if p.components()
-        .any(|c| matches!(c, Component::ParentDir | Component::CurDir))
-        || folder.split('/').any(|s| s == "." || s == "..")
+    // Never probe a network share or device in response to an external URL.
+    if folder.starts_with("//")
+        || matches!(p.components().next(), Some(Component::Prefix(prefix)) if !matches!(prefix.kind(), Prefix::Disk(_)))
     {
+        return false;
+    }
+    // Path::components normalizes interior "." segments away.
+    if folder.split(is_separator).any(|s| s == "." || s == "..") {
         return false;
     }
     is_dir(p)
@@ -238,8 +243,14 @@ fn is_focus_link(url: &str) -> bool {
 mod tests {
     use super::*;
 
+    const HOME: &str = if cfg!(windows) {
+        "C:/Users/ada"
+    } else {
+        "/Users/ada"
+    };
+
     fn dirs(p: &Path) -> bool {
-        p == Path::new("/Users/ada/code") || p == Path::new("/Users/ada/my project")
+        p == Path::new(HOME).join("code") || p == Path::new(HOME).join("my project")
     }
 
     fn new(prompt: &str, folder: &str, dropped: bool) -> Option<DeepLink> {
@@ -362,18 +373,69 @@ mod tests {
     }
 
     #[test]
+    fn reject_duplicate_parameters_even_when_the_first_value_is_empty() {
+        for query in [
+            "prompt=&prompt=second",
+            "prompt&prompt=",
+            "folder=&folder=/dir",
+            "cwd=&cwd=/dir",
+            "folder=&cwd=/dir",
+            "cwd&%66older=/dir",
+        ] {
+            assert_eq!(
+                parse(&format!("harness://new?{query}"), |_| panic!(
+                    "unexpected folder lookup"
+                )),
+                None,
+                "{query}"
+            );
+        }
+        assert_eq!(
+            parse("harness://new?prompt=&cwd=", dirs),
+            new("", "", false)
+        );
+    }
+
+    #[test]
+    fn reject_network_device_and_dot_paths_before_checking_the_filesystem() {
+        for folder in [
+            "//host/share",
+            "%5C%5Chost%5Cshare",
+            r"\\.\pipe\harness",
+            r"\\%3F\C:\code",
+            r"\\%3F\UNC\host\share",
+            r"C:\Users\ada\.\code",
+            r"C:\Users/ada\%2e%2e/code",
+            "/Users/ada/%2e/code",
+            "/Users/ada/../code",
+        ] {
+            assert_eq!(
+                parse(
+                    &format!("harness://new?prompt=x&folder={folder}"),
+                    |_| panic!("unexpected folder lookup")
+                ),
+                new("x", "", true),
+                "{folder}"
+            );
+        }
+    }
+
+    #[test]
     fn drafts() {
         assert_eq!(parse("harness://new", dirs), new("", "", false));
         assert_eq!(
             parse(
-                "harness://new?prompt=fix%20the%20tests%0Aplease&folder=%2FUsers%2Fada%2Fcode",
+                &format!("harness://new?prompt=fix%20the%20tests%0Aplease&folder={HOME}%2Fcode"),
                 dirs
             ),
-            new("fix the tests\nplease", "/Users/ada/code", false)
+            new("fix the tests\nplease", &format!("{HOME}/code"), false)
         );
         assert_eq!(
-            parse("harness://new?folder=/Users/ada/my+project&prompt=hi", dirs),
-            new("hi", "/Users/ada/my project", false)
+            parse(
+                &format!("harness://new?folder={HOME}/my+project&prompt=hi"),
+                dirs
+            ),
+            new("hi", &format!("{HOME}/my project"), false)
         );
         // A folder that isn't a plain absolute path to a directory is dropped, and the UI says so.
         for folder in [
