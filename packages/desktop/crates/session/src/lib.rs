@@ -35,6 +35,7 @@ pub struct Session {
     id: String,
     log_id: String,
     cursor: i64,
+    mcp_revision: u64,
     caught_up: bool,
     info: Option<SessionInfo>,
     running: bool,
@@ -53,6 +54,7 @@ impl Session {
             id: id.into(),
             log_id: String::new(),
             cursor: 0,
+            mcp_revision: 0,
             caught_up: false,
             info: None,
             running: false,
@@ -73,6 +75,11 @@ impl Session {
     /// The announced log ID, empty before the first control and on remote streams.
     pub fn log_id(&self) -> &str {
         &self.log_id
+    }
+
+    /// Count of MCP list invalidations in this log, including those sharing a sequence.
+    pub fn mcp_revision(&self) -> u64 {
+        self.mcp_revision
     }
 
     /// Latest generated snapshot, including subsequent mode, usage and presence changes.
@@ -218,6 +225,7 @@ impl Session {
             self.tools.record(event, self.events.len());
             self.record_metadata(event, frame.seq);
             match event {
+                Event::McpListChanged(_) => self.mcp_revision += 1,
                 Event::QueueChanged(_) => self.queue = Some(self.events.len()),
                 Event::TurnStarted(_) => self.running = true,
                 Event::TurnFinished(_) => self.finish_turn(),

@@ -250,3 +250,21 @@ fn quit_guard_ignores_replaced_logs_and_remote_work() {
     assert!(remote.turn_running());
     assert!(!remote.has_active_work());
 }
+
+#[test]
+fn mcp_revision_tracks_only_accepted_invalidations_in_the_current_log() {
+    let mut session = Session::new("s");
+    session.record(frame(1, Event::TurnStarted(Default::default())));
+    assert_eq!(session.mcp_revision(), 0);
+    let changed = |seq| frame(seq, Event::McpListChanged(Default::default()));
+    session.record(changed(1));
+    session.record(changed(1));
+    assert_eq!(session.record(changed(2)), Apply::ReplayRequired);
+    assert_eq!(session.mcp_revision(), 2);
+    assert_eq!(session.subscribe().after_seq, 1);
+    session.apply(SubscribeResponse {
+        log_id: "replacement".into(),
+        ..Default::default()
+    });
+    assert_eq!(session.mcp_revision(), 0);
+}
