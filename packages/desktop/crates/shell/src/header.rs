@@ -141,10 +141,11 @@ impl Shell {
         let current = self
             .selected
             .as_deref()
+            .filter(|_| !self.navigating)
             .and_then(|id| self.sessions.get(id));
         let heading = match current {
             Some(session) => title(session),
-            None if self.selected.is_some() => tt("session.status.opening"),
+            None if self.navigating || self.selected.is_some() => "",
             None => tt("session.action.create"),
         };
         let label = row()

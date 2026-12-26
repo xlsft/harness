@@ -4,7 +4,7 @@ use gpui::{
 };
 use harness_locales::tt;
 use harness_session::Catalog;
-use harness_ui::{SANS, Theme, button, column, row};
+use harness_ui::{SANS, Theme, button, column, loading_mark, row};
 use harness_wire::harness::agent::v1::SessionInfo;
 
 use super::{Command, Screen, Shell};
@@ -203,10 +203,23 @@ impl Shell {
             .flex_1()
             .min_h_0();
         let active = self.active.as_ref().and_then(|session| session.read().ok());
-        let body = if active.is_some() {
+        let loading = self.navigating
+            || (self.selected.is_some()
+                && active
+                    .as_ref()
+                    .is_none_or(|session| !session.caught_up() && !session.ended()));
+        let body = if loading {
+            // The transcript reserves space below for the overlaid composer in the web client.
+            body.pt(px(21.))
+                .pb(px(144.))
+                .items_center()
+                .justify_center()
+                .child(
+                    loading_mark("session-loading-mark", 28.)
+                        .debug_selector(|| "session-loading".into()),
+                )
+        } else if active.is_some() {
             body.child(self.transcript.clone())
-        } else if self.navigating || self.selected.is_some() {
-            body.child(div().p_4().child(tt("session.status.opening")))
         } else {
             body.child(
                 column()
@@ -223,7 +236,7 @@ impl Shell {
                     ),
             )
         };
-        let body = body.when(active.is_some() || self.selected.is_none(), |body| {
+        let body = body.when(!loading, |body| {
             body.child(self.composer(active.as_deref(), window, cx).flex_none())
         });
         drop(active);
