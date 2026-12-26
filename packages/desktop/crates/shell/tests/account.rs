@@ -26,3 +26,14 @@ fn sign_out_needs_a_second_confirmation_after_dismissal(cx: &mut TestAppContext)
     assert!(matches!(app.commands.try_recv(), Ok(Command::Logout)));
     assert!(app.commands.is_empty());
 }
+
+#[gpui::test]
+fn account_settings_opens_the_settings_pane_and_closes_the_menu(cx: &mut TestAppContext) {
+    let (_app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.run_until_parked();
+    click(cx, "account-trigger");
+    click(cx, "account-settings");
+    assert!(cx.debug_bounds("menu-panel").is_none());
+    assert!(cx.debug_bounds("pane-leaf-settings").is_some());
+}

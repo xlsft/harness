@@ -2,7 +2,7 @@ use gpui::{Context, Div, FontWeight, Hsla, div, hsla, prelude::*, px, white};
 use harness_locales::tt;
 use harness_ui::{MenuAnchor, Theme, icon, icon_button, menu, menu_item, row, tooltip};
 
-use crate::{Command, Shell};
+use crate::{Command, Shell, panes::Pane};
 
 // Keep the same letter avatar as modules/ui/utils/avatarColor.ts, including UTF-16 hashing.
 fn avatar_color(seed: &str) -> Hsla {
@@ -63,12 +63,59 @@ impl Shell {
                     .child(name.to_owned()),
             )
             .child(icon("down", 11., theme.muted));
+        let destination = |label: &'static str,
+                           glyph: &'static str,
+                           selector: &'static str,
+                           section: Option<&'static str>| {
+            menu_item(label)
+                .icon(glyph)
+                .debug_id(selector)
+                .disabled(!self.pane_available(Pane::Settings))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_settings(section.map(str::to_owned), window, cx);
+                }))
+        };
         let account = menu("account", trigger)
             .anchor(MenuAnchor::TopLeft)
-            .items((!email.is_empty()).then(|| menu_item(email.to_owned())))
+            .item(menu_item(name.to_owned()).description(email.to_owned()))
+            .separator()
+            .item(destination(
+                tt("settings.account.title"),
+                "lock",
+                "account-profile",
+                Some("account"),
+            ))
+            .item(destination(
+                tt("settings.usage.title"),
+                "chart",
+                "account-usage",
+                Some("usage"),
+            ))
+            .item(
+                destination(
+                    tt("pane.settings.title"),
+                    "settings",
+                    "account-settings",
+                    None,
+                )
+                .value(if cfg!(target_os = "macos") {
+                    "⌘,"
+                } else {
+                    "Ctrl+,"
+                }),
+            )
+            .separator()
+            .item(destination(
+                tt("settings.about.title"),
+                "info",
+                "account-about",
+                Some("about"),
+            ))
+            .separator()
             .item(
                 menu_item(tt("account.signOut"))
                     .debug_id("account-logout")
+                    .icon("arrow-left")
                     .danger()
                     .confirm(tt("account.signOutConfirm"))
                     .disabled(self.busy())
@@ -116,9 +163,11 @@ impl Shell {
             .child(div().flex_1())
             .child(server)
             .child(
-                icon_button("settings", "settings", tt("pane.settings.title")).on_click(
-                    cx.listener(|this, _, window, cx| this.open_settings(None, window, cx)),
-                ),
+                icon_button("settings", "settings", tt("pane.settings.title"))
+                    .selected(self.panes.active() == Some(Pane::Settings))
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.open_settings(None, window, cx)),
+                    ),
             )
     }
 }
