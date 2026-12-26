@@ -6,12 +6,11 @@ mod view;
 use std::collections::VecDeque;
 
 use gpui::{
-    AnyView, App, Context, Entity, EntityId, Render, ScrollHandle, Subscription, Window, div,
-    prelude::*,
+    AnyView, App, Context, Entity, EntityId, Render, Subscription, Window, div, prelude::*,
 };
 use harness_input::Confirmation;
 use harness_locales::tt;
-use harness_ui::{Theme, button, icon_button, pane, row};
+use harness_ui::{Theme, button, pane, row};
 use harness_wire::harness::agent::v1::{
     DeleteSideChatRequest, DeleteSideChatResponse, ListSideChatsRequest, ListSideChatsResponse,
     SideChatInfo,
@@ -50,7 +49,6 @@ struct SideChats {
     confirmation: Option<Confirmation>,
     closing: VecDeque<EntityId>,
     menu: pane::TabMenu<EntityId>,
-    scroll: ScrollHandle,
 }
 
 const QUOTE_LIMIT: usize = 600;
@@ -89,7 +87,6 @@ impl SideChats {
             confirmation: None,
             closing: VecDeque::new(),
             menu: pane::TabMenu::default(),
-            scroll: ScrollHandle::new(),
         };
         if !remote {
             pane.load(cx);
@@ -147,7 +144,6 @@ impl SideChats {
         let observer = cx.observe(&tab, |_, _, cx| cx.notify());
         self.selected = self.tabs.len();
         self.tabs.push((tab, observer));
-        self.scroll.scroll_to_item(self.selected);
     }
 
     fn select(&mut self, index: usize, cx: &mut Context<Self>) {
@@ -234,7 +230,7 @@ impl Render for SideChats {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::current();
 
-        let frame = pane::frame();
+        let frame = pane::frame().child(self.toolbar(cx));
         if self.remote {
             return frame.child(pane::empty(
                 "chat",
@@ -253,7 +249,7 @@ impl Render for SideChats {
         };
         let active = active.clone();
         let locked = self.deleting.loading();
-        let mut view = frame.child(self.toolbar(cx));
+        let mut view = frame;
         if let Some(error) = self.deleting.error() {
             view = view.child(pane::error(error.to_owned()));
         }
