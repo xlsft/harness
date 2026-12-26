@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use gpui::{AnyElement, Context, Div, Render, SharedString, Window, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
-use harness_session::subagent_running;
+use harness_session::{Session, subagent_running};
 use harness_ui::{
     Theme, button, column, icon, icon_button, list_action, mono, pane, panel, row, spinner, tooltip,
 };
@@ -58,7 +58,7 @@ impl Render for Activity {
             .filter(|item| item.running() || !self.cleared.contains(&item.target()))
             .partition(Item::running);
         let mut frame = pane::frame(theme);
-        let writable = session.writable();
+        let writable = self.writable(&session);
         let workflows: Vec<_> = self
             .index
             .workflows(events)
@@ -135,12 +135,11 @@ impl Render for Activity {
                 );
         }
         body = body.child(count(tt("common.status.running"), active.len(), theme));
-        let cwd = session.info().map_or("", |info| info.cwd.as_str());
         let first = active.first().map(Item::target);
         let timed = !active.is_empty();
         let add = |item: Item<'_>| {
             let auto = self.mode == Mode::Tasks && first.as_ref() == Some(&item.target());
-            self.card(item, auto, cwd, writable, theme, cx)
+            self.card(item, auto, &session, theme, cx)
         };
         body = body.children(active.into_iter().map(add));
         if self.mode == Mode::Tasks && !graph.is_empty() {
@@ -180,8 +179,7 @@ impl Activity {
         &self,
         item: Item<'_>,
         auto: bool,
-        cwd: &str,
-        writable: bool,
+        session: &Session,
         theme: Theme,
         cx: &Context<Self>,
     ) -> Div {
@@ -229,7 +227,7 @@ impl Activity {
                         time(task.started(), "")
                     }
                 };
-                details = open.then(|| self.process(id, task, cwd, theme, cx));
+                details = open.then(|| self.process(id, task, session, theme, cx));
             }
             Item::Agent(agent) => {
                 label = &agent.name;
@@ -287,7 +285,7 @@ impl Activity {
                     .pl(px(10.))
                     .text_color(theme.muted)
                     .child(header)
-                    .when(active && writable, |row| {
+                    .when(active && self.writable(session), |row| {
                         row.child(self.stop_button(target, theme, cx))
                     }),
             )
@@ -325,8 +323,15 @@ impl Activity {
         .into_any_element()
     }
 
-    fn process(&self, id: &str, task: Run<'_>, cwd: &str, theme: Theme, cx: &Context<Self>) -> Div {
-        let mut meta = vec![home(cwd)];
+    fn process(
+        &self,
+        id: &str,
+        task: Run<'_>,
+        session: &Session,
+        theme: Theme,
+        cx: &Context<Self>,
+    ) -> Div {
+        let mut meta = vec![home(session.info().map_or("", |info| info.cwd.as_str()))];
         if task.running() {
             if task.pid() > 0 {
                 meta.push(format!("pid {}", task.pid()));
@@ -357,36 +362,61 @@ impl Activity {
             view = view.child(output(tail(task.tail).to_owned(), theme, cx));
         }
         if task.running() {
+            let writable = self.writable(session);
+            let terminal = session.caught_up()
+                && !session.ended()
+                && session
+                    .info()
+                    .is_some_and(|info| crate::pane::available(Pane::Terminal, info));
+            let sending = self.share.result.loading();
+            let current = self.share.task.as_deref() == Some(id);
             let id = id.to_owned();
             view = view.child(
                 row()
+                    .id(SharedString::from(format!("task-actions-{id}")))
                     .flex_wrap()
                     .gap(px(6.))
                     .child(
-                        button(
-                            SharedString::from(format!("terminal-{id}")),
-                            tt("session.tasks.openTerminal"),
-                            theme,
-                        )
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.context.open_pane(Pane::Terminal, window, cx)
-                        })),
+                        div()
+                            .id("terminal")
+                            .when(!terminal, |view| {
+                                view.tooltip(tooltip(tt("session.tasks.terminalUnavailable")))
+                            })
+                            .child(
+                                button("open", tt("session.tasks.openTerminal"), theme)
+                                    .disabled(!terminal)
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.context.open_pane(Pane::Terminal, window, cx)
+                                    })),
+                            ),
                     )
                     .when(!task.tail.trim().is_empty(), |actions| {
-                        let message = format!("[TaskOutput {id}]\n{}", task.tail);
+                        let label = if current && sending {
+                            tt("common.status.loading")
+                        } else {
+                            tt("session.tasks.sendOutput")
+                        };
+                        let send = button("share", label, theme)
+                            .disabled(!writable || sending)
+                            .on_click(cx.listener(move |this, _, _, cx| this.send_output(&id, cx)));
                         actions.child(
-                            button(
-                                SharedString::from(format!("draft-{id}")),
-                                tt("session.tasks.appendOutput"),
-                                theme,
-                            )
-                            .on_click(cx.listener(
-                                move |this, _, window, cx| {
-                                    this.context.append_draft(&message, window, cx)
-                                },
-                            )),
+                            div()
+                                .id("send-output")
+                                .when(!writable, |view| {
+                                    view.tooltip(tooltip(tt("session.status.readOnly")))
+                                })
+                                .child(send),
                         )
                     }),
+            );
+        }
+        if self.share.task.as_deref() == Some(id)
+            && let Some(error) = self.share.result.error()
+        {
+            view = view.child(
+                div()
+                    .text_color(theme.bad)
+                    .child(format!("{} · {error}", tt("session.tasks.sendFailed"))),
             );
         }
         view

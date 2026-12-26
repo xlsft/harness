@@ -120,3 +120,26 @@ fn process_metadata_matches_the_background_pane() {
     assert_eq!(view::elapsed(72_000, false), "1m 12s");
     assert_eq!(view::elapsed(3_840_000, false), "1h 4m");
 }
+
+#[test]
+fn sharing_uses_the_entire_snapshot_and_preserves_retry_identity() {
+    use harness_wire::harness::llm::v1::content_block::Block;
+    let mut share = super::share::Share::default();
+    assert!(share.begin("s", "id", "  \n").is_none());
+    let tail = "0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n";
+    let request = share.begin("s", "job-1", tail).unwrap();
+    assert_eq!(request.session_id, "s");
+    assert_eq!(request.content.len(), 1);
+    let Some(Block::Text(block)) = &request.content[0].block else {
+        panic!("expected a text block")
+    };
+    assert_eq!(block.text, format!("[TaskOutput job-1]\n{tail}"));
+    assert_eq!(share.begin("s", "job-1", tail).unwrap().uuid, request.uuid);
+    share.acknowledge();
+    let next = share.begin("s", "job-1", tail).unwrap();
+    assert_ne!(next.uuid, request.uuid);
+    assert_ne!(
+        next.uuid,
+        share.begin("s", "job-1", "new tail").unwrap().uuid
+    );
+}

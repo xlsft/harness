@@ -2,6 +2,7 @@
 
 mod agents;
 mod index;
+mod share;
 mod view;
 mod workflows;
 
@@ -39,6 +40,7 @@ struct Activity {
     mode: Mode,
     index: Index,
     snapshot: Resource<ListTasksResponse>,
+    share: share::Share,
     stop: Resource<()>,
     pending: Option<Target>,
     stopped: HashSet<Target>,
@@ -67,6 +69,7 @@ impl Activity {
                 mode,
                 index: Index::default(),
                 snapshot: Resource::default(),
+                share: share::Share::default(),
                 stop: Resource::default(),
                 pending: None,
                 stopped: HashSet::new(),
@@ -109,6 +112,7 @@ impl Activity {
     fn sync(&mut self, session: &Session, cx: &mut Context<Self>) {
         if self.index.update(session.log_id(), session.events()) {
             self.snapshot.clear();
+            self.share = share::Share::default();
             self.history.clear();
             self.stop.clear();
             self.pending = None;
@@ -183,10 +187,15 @@ impl Activity {
         cx.notify();
     }
 
-    fn can_stop(&self, session: &Session, target: &Target) -> bool {
+    fn writable(&self, session: &Session) -> bool {
         session.id() == self.context.session_id
-            && session.log_id() == self.index.log
             && session.writable()
+            && session.info().is_some_and(|info| !info.archived)
+    }
+
+    fn can_stop(&self, session: &Session, target: &Target) -> bool {
+        self.writable(session)
+            && session.log_id() == self.index.log
             && !self.stopped.contains(target)
             && self
                 .index
