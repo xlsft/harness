@@ -1,5 +1,7 @@
 //! Drive the desktop worker through the same bounded channels as the native window.
 mod common;
+#[path = "runtime/service.rs"]
+mod service;
 
 use async_channel::{Receiver, Sender, bounded};
 use harness_actions::{Command, Update};
@@ -42,13 +44,22 @@ async fn sign_in_send_reconnect_and_sign_out() {
     timeout(Duration::from_secs(45), async {
         let handle = tokio::spawn(worker.run(receiver, sender));
         window.sign_in(common::gateway()).await;
+        let service = harness_actions::Service::new(window.commands.clone());
         let id = window.send_prompt(&project).await;
+        window.check_features(&service, &id, &project).await;
         window.reconnect(&id, &project).await;
+        window.check_features(&service, &id, &project).await;
         window.configure(&id).await;
         window.organize(&id).await;
         window.submit(Command::Logout).await;
         assert!(matches!(window.response().await, Update::Connecting));
         assert!(matches!(window.response().await, Update::SignedOut { .. }));
+        assert!(
+            service
+                .list_tasks(harness_wire::harness::agent::v1::ListTasksRequest { session_id: id })
+                .await
+                .is_err()
+        );
         assert!(!home.join("credentials.json").exists());
         drop(window.updates);
         handle.await.unwrap();
