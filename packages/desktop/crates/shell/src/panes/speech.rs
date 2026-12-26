@@ -2,6 +2,7 @@
 
 mod choices;
 mod management;
+mod preview;
 mod view;
 
 use super::{PaneContext, resource::Resource};
@@ -24,6 +25,7 @@ pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
             Kind::Stt
         };
         let mut pane = Speech::new(ctx.service, kind);
+        Speech::watch_playback(cx);
         pane.load(cx);
         pane
     })
@@ -42,6 +44,7 @@ struct Speech {
     form: Option<Form>,
     selected: Option<String>,
     adding: bool,
+    preference_failed: bool,
 }
 
 impl Speech {
@@ -58,6 +61,7 @@ impl Speech {
             form: None,
             selected: None,
             adding: false,
+            preference_failed: false,
         }
     }
 
@@ -78,6 +82,7 @@ impl Speech {
         if self.settings.loading() {
             return;
         }
+        crate::playback::close_preview(cx.entity_id(), cx);
         let service = self.service.clone();
         self.settings.refresh_then(
             cx,
@@ -144,6 +149,9 @@ impl Speech {
     }
 
     fn discover(&mut self, cx: &mut Context<Self>) {
+        if self.kind != Kind::Tts {
+            crate::playback::close_preview(cx.entity_id(), cx);
+        }
         self.voices.clear();
         if self.kind != Kind::Tts || self.providers.loading() || self.settings.loading() {
             return;

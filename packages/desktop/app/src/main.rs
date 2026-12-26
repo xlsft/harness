@@ -4,6 +4,7 @@ mod links;
 mod menu;
 mod microphone;
 mod pins;
+mod playback;
 mod quit;
 use gpui::{App, Application, TitlebarOptions, WindowOptions, prelude::*, px};
 use harness_auth::Auth;
@@ -46,6 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let links = links::listen(&application);
     application.run(move |cx: &mut App| {
         harness_input::init(cx);
+        playback::install(cx);
         harness_shell::AutoRead::install(
             harness_platform::Preferences::auto_read()
                 .and_then(|file| file.read())

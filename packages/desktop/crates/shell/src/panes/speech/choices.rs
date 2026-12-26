@@ -241,7 +241,7 @@ impl Speech {
             }
         }
         let Some(active) = self.active() else {
-            return body;
+            return self.playback(body, theme, cx);
         };
         let local = active.location() == Location::Local;
         let locked = !local && !settings.synced_available;
@@ -313,7 +313,7 @@ impl Speech {
                 cx,
             ));
         }
-        body
+        self.playback(body, theme, cx)
     }
 }
 

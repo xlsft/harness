@@ -17,6 +17,7 @@ mod pane;
 mod panes;
 pub(crate) use panes::resource;
 mod pet;
+pub mod playback;
 mod preferences;
 mod sidebar;
 mod slash;
