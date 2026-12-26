@@ -11,11 +11,36 @@ const PATCH: &str = r#"{"originalFile":"private","structuredPatch":[
 ]}"#;
 
 fn present(patch: &str, is_error: bool, interrupted: bool) -> Card {
-    let started = ToolCallStarted {
-        name: "Edit".into(),
-        input_json: r#"{"file_path":"example.ts"}"#.into(),
+    card(
+        "Edit",
+        r#"{"file_path":"example.ts"}"#,
+        patch,
+        is_error,
+        interrupted,
+    )
+}
+
+fn start(name: &str, input: &str) -> ToolCallStarted {
+    ToolCallStarted {
+        name: name.into(),
+        input_json: input.into(),
         ..Default::default()
-    };
+    }
+}
+
+fn pending(name: &str, input: &str) -> Card {
+    let started = start(name, input);
+    Registry::new(&[TOOLS]).unwrap().present(
+        ToolCall {
+            started: Some(&started),
+            ..Default::default()
+        },
+        Context::default(),
+    )
+}
+
+fn card(name: &str, input: &str, patch: &str, is_error: bool, interrupted: bool) -> Card {
+    let started = start(name, input);
     let finished = ToolCallFinished {
         structured_result_json: patch.into(),
         content: vec![ContentBlock {
@@ -67,7 +92,6 @@ fn falls_back_to_plain_output_for_unsuccessful_or_malformed_results() {
 
 #[test]
 fn edit_title_uses_valid_paths_and_falls_back_to_the_tool_name() {
-    let registry = Registry::new(&[TOOLS]).unwrap();
     for (input, expected) in [
         (
             r#"{"file_path":"src/name with spaces.rs"}"#,
@@ -77,15 +101,83 @@ fn edit_title_uses_valid_paths_and_falls_back_to_the_tool_name() {
         (r#"{"file_path":"src/a\u0000.rs"}"#, "Edit"),
         (r#"{"file_path":4}"#, "Edit"),
     ] {
-        let started = ToolCallStarted {
-            name: "Edit".into(),
-            input_json: input.into(),
-            ..Default::default()
-        };
-        let call = ToolCall {
-            started: Some(&started),
-            ..Default::default()
-        };
-        assert_eq!(registry.present(call, Context::default()).title, expected);
+        assert_eq!(pending("Edit", input).title, expected);
+    }
+}
+
+#[test]
+fn file_variants_share_the_same_patch_and_group() {
+    let edit = present(PATCH, false, false);
+    for (name, title) in [
+        ("Write", "Write notes.md"),
+        ("DocumentEdit", "Edit notes.md"),
+        ("MultiEdit", "Edit notes.md"),
+    ] {
+        let row = card(name, r#"{"file_path":"notes.md"}"#, PATCH, false, false);
+        assert_eq!(row.title, title);
+        assert_eq!(row.icon, Icon::Diff);
+        assert_eq!(row.body, edit.body);
+        assert_eq!(row.group.as_deref(), Some("files.edit"));
+    }
+}
+
+#[test]
+fn notebook_edits_prefer_the_applied_mode_and_cell_over_the_input() {
+    let input = r#"{"notebook_path":"notes.ipynb","edit_mode":"insert","cell_index":2}"#;
+    let patch = PATCH.replacen(
+        '{',
+        r#"{"editMode":"delete","cellId":"3f2a","cellIndex":1,"#,
+        1,
+    );
+    let row = card("NotebookEdit", input, &patch, false, false);
+    assert_eq!(row.title, "Edit notes.ipynb · delete cell 3f2a");
+    assert_eq!(row.body, present(PATCH, false, false).body);
+    assert_eq!(row.group.as_deref(), Some("files.edit"));
+    for (result, expected) in [
+        (r#"{"cellId":"","cellIndex":0}"#, "insert cell 0"),
+        ("{}", "insert cell 2"),
+    ] {
+        assert_eq!(
+            card("NotebookEdit", input, result, false, false).title,
+            format!("Edit notes.ipynb · {expected}")
+        );
+    }
+    let failed = card("NotebookEdit", input, &patch, true, false);
+    assert_eq!(failed.title, "Edit notes.ipynb · insert cell 2");
+    assert_eq!(failed.body.as_deref(), Some("plain output"));
+}
+
+#[test]
+fn execution_uses_the_notebook_path_and_never_joins_edit_groups() {
+    let row = card(
+        "NotebookRun",
+        r#"{"notebook_path":"notes.ipynb"}"#,
+        r#"{"type":"notebook_run","filePath":"notes.ipynb","cellsRun":2,"failed":""}"#,
+        false,
+        false,
+    );
+    assert_eq!(row.title, "NotebookRun notes.ipynb");
+    assert_eq!(row.icon, Icon::Named("play"));
+    assert_eq!(row.body.as_deref(), Some("plain output"));
+    assert_eq!(row.group, None);
+}
+
+#[test]
+fn notebook_edits_show_the_requested_cell_when_no_result_is_available() {
+    for (input, expected) in [
+        (
+            r#"{"notebook_path":"notes.ipynb","cell_id":"a42"}"#,
+            "Edit notes.ipynb · replace cell a42",
+        ),
+        (
+            r#"{"notebook_path":"notes.ipynb","edit_mode":"insert"}"#,
+            "Edit notes.ipynb · insert cell",
+        ),
+        (r#"{"file_path":"other.py"}"#, "NotebookEdit"),
+        (r#"{"notebook_path":"\u0000notes.ipynb"}"#, "NotebookEdit"),
+    ] {
+        let row = pending("NotebookEdit", input);
+        assert_eq!(row.title, expected);
+        assert!(row.body.is_none());
     }
 }

@@ -1,35 +1,86 @@
-//! Render the agent's structured edit result without reading the current file.
+//! Present file and notebook changes without reading the current file.
 
 use std::fmt::Write;
 
-use harness_workspace::{FileTarget, Icon, Matcher, ToolCall, ToolPresentation, result_json};
+use harness_locales::tt;
+use harness_workspace::{FileTarget, Icon, ToolCall, ToolPresentation, tool_input, tool_result};
 use serde_json::Value;
 
-/// Present successful Edit calls as a unified patch in the transcript.
-pub const TOOLS: &[ToolPresentation] = &[ToolPresentation {
-    id: "files.edit",
-    matches: Matcher::Exact("Edit"),
-    icon: Icon::Diff,
-    title,
-    warning: None,
-    group: |_| None,
-    body: diff,
-    actions: &[],
-}];
+/// Register tools that return one file patch, plus notebook execution with plain output.
+pub const TOOLS: &[ToolPresentation] = &[
+    edit("files.edit", "Edit"),
+    ToolPresentation {
+        title: |call| file_title(call, tt("Write")),
+        ..edit("files.write", "Write")
+    },
+    edit("files.multi-edit", "MultiEdit"),
+    edit("files.document-edit", "DocumentEdit"),
+    ToolPresentation {
+        title: notebook_edit,
+        ..edit("files.notebook-edit", "NotebookEdit")
+    },
+    ToolPresentation {
+        icon: Icon::Named("play"),
+        title: |call| {
+            Some(format!(
+                "NotebookRun {}",
+                notebook_path(&tool_input(call)?)?
+            ))
+        },
+        ..ToolPresentation::exact("files.notebook-run", "NotebookRun")
+    },
+];
 
-fn title(call: ToolCall<'_>) -> Option<String> {
-    if let Some(start) = call.started.filter(|start| !start.summary.is_empty()) {
-        return Some(start.summary.clone());
+const fn edit(id: &'static str, name: &'static str) -> ToolPresentation {
+    ToolPresentation {
+        icon: Icon::Diff,
+        title: |call| file_title(call, tt("Edit")),
+        group: |_| Some("files.edit".into()),
+        body: diff,
+        ..ToolPresentation::exact(id, name)
     }
-    Some(format!("Edit {}", FileTarget::from_input(call)?.path))
+}
+
+fn file_title(call: ToolCall<'_>, verb: &str) -> Option<String> {
+    Some(format!("{verb} {}", FileTarget::from_input(call)?.path))
+}
+
+fn notebook_path(input: &Value) -> Option<String> {
+    Some(FileTarget::new(input["notebook_path"].as_str()?, None)?.path)
+}
+
+fn notebook_edit(call: ToolCall<'_>) -> Option<String> {
+    let input = tool_input(call)?;
+    let mut label = format!("{} {} · ", tt("Edit"), notebook_path(&input)?);
+    let result = tool_result(call).unwrap_or_default();
+    let mode = result["editMode"]
+        .as_str()
+        .or_else(|| input["edit_mode"].as_str());
+    label.push_str(match mode {
+        Some("insert") => tt("insert cell"),
+        Some("delete") => tt("delete cell"),
+        _ => tt("replace cell"),
+    });
+    if let Some(cell) = [
+        &result["cellId"],
+        &result["cellIndex"],
+        &input["cell_id"],
+        &input["cell_index"],
+    ]
+    .into_iter()
+    .find_map(|value| match value {
+        Value::String(id) if !id.is_empty() => Some(id.clone()),
+        Value::Number(index) if index.is_u64() => Some(index.to_string()),
+        _ => None,
+    }) {
+        label.push(' ');
+        label.push_str(&cell);
+    }
+    Some(label)
 }
 
 fn diff(call: ToolCall<'_>) -> Option<String> {
-    let result = call.finished?;
-    if result.is_error || result.interrupted {
-        return None;
-    }
-    let result: Value = serde_json::from_str(result_json(call)?).ok()?;
+    let result = tool_result(call)?;
     let mut patch = String::new();
     for hunk in result["structuredPatch"].as_array()? {
         let old_lines = hunk["oldLines"].as_u64()?;
