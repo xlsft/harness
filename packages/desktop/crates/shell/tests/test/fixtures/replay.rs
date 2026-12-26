@@ -5,8 +5,8 @@ use gpui::{Entity, TestAppContext, VisualTestContext};
 use harness_session::{Apply, Catalog, Session};
 use harness_shell::{Command, Shell, Update};
 use harness_wire::harness::agent::v1::{
-    PermissionRequest, SessionEvent, SessionInfo, SessionStatus, SubscribeResponse,
-    session_event::Event,
+    AcpEffort, AcpMode, AcpModel, AcpSessionState, PermissionMode, PermissionRequest, SessionEvent,
+    SessionInfo, SessionStatus, SubscribeResponse, session_event::Event,
 };
 use harness_workspace::Registry;
 
@@ -101,6 +101,47 @@ impl Replay {
         self.apply(Some(info()), cx);
     }
 
+    pub fn finish_acp(&self, cx: &mut VisualTestContext) {
+        let agent = AcpSessionState {
+            agent_id: "demo".into(),
+            current_model_id: "basic".into(),
+            current_mode_id: "manual".into(),
+            current_effort_id: "quick".into(),
+            models: ["basic", "advanced"]
+                .map(|id| AcpModel {
+                    id: id.into(),
+                    name: format!("Model {id}"),
+                    ..Default::default()
+                })
+                .into(),
+            efforts: ["quick", "deep"]
+                .map(|id| AcpEffort {
+                    id: id.into(),
+                    name: format!("Think {id}"),
+                    ..Default::default()
+                })
+                .into(),
+            modes: ["manual", "review"]
+                .map(|id| AcpMode {
+                    id: id.into(),
+                    name: format!("Mode {id}"),
+                    ..Default::default()
+                })
+                .into(),
+            ..Default::default()
+        };
+        self.apply(
+            Some(SessionInfo {
+                engine: "acp:demo".into(),
+                model: agent.current_model_id.clone(),
+                effort: String::new(),
+                acp: Some(agent),
+                ..info()
+            }),
+            cx,
+        );
+    }
+
     fn apply(&self, session: Option<SessionInfo>, cx: &mut VisualTestContext) {
         let result = self.session.write().unwrap().apply(SubscribeResponse {
             log_id: "log".into(),
@@ -125,11 +166,19 @@ impl Replay {
         self.events.try_send(Update::Sent("chat".into())).unwrap();
         cx.run_until_parked();
     }
+
+    pub fn resolve(&self, cx: &mut VisualTestContext) {
+        self.events.try_send(Update::Resolved).unwrap();
+        cx.run_until_parked();
+    }
 }
 
 fn info() -> SessionInfo {
     SessionInfo {
         id: "chat".into(),
+        model: "local".into(),
+        effort: "low".into(),
+        permission_mode: PermissionMode::Default.into(),
         status: SessionStatus::Idle.into(),
         no_folder: true,
         ..Default::default()

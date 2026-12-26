@@ -1,0 +1,114 @@
+#[path = "test/fixtures/profile.rs"]
+mod profile;
+#[path = "test/fixtures/replay.rs"]
+pub mod replay;
+
+use gpui::{KeyUpEvent, Keystroke, TestAppContext, VisualTestContext, px, size};
+use harness_shell::Command;
+use harness_wire::harness::{agent::v1::PermissionMode, llm::v1::Effort};
+use replay::{Replay, click};
+
+fn open(cx: &mut TestAppContext) -> (Replay, &mut VisualTestContext) {
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    app.open(cx);
+    assert!(app.commands.is_empty());
+    (app, cx)
+}
+
+fn activate_last(cx: &mut VisualTestContext) {
+    // GPUI menus activate on key release. simulate_keystrokes only sends KeyDown.
+    cx.simulate_keystrokes("end enter");
+    cx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("enter").unwrap(),
+    });
+}
+
+fn choose(app: &Replay, cx: &mut VisualTestContext, control: &'static str) {
+    click(cx, control);
+    assert!(app.commands.is_empty());
+    let panel = cx.debug_bounds("menu-panel").unwrap();
+    assert!(panel.bottom() <= cx.debug_bounds(control).unwrap().top());
+    click(cx, "menu-item-1");
+}
+
+fn select(app: &Replay, cx: &mut VisualTestContext, control: &'static str) -> Command {
+    choose(app, cx, control);
+    let request = app
+        .commands
+        .try_recv()
+        .expect("expected a single selector mutation");
+    assert!(app.commands.is_empty());
+    request
+}
+
+#[gpui::test]
+fn selectors_dispatch_catalog_values_and_wait_for_acknowledgement(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    app.finish(cx);
+    assert!(
+        matches!(select(&app, cx, "composer-model"), Command::SetModel(request)
+        if request.session_id == "chat" && request.model == "other" && request.engine.is_empty())
+    );
+    click(cx, "composer-effort");
+    activate_last(cx);
+    assert!(app.commands.is_empty());
+    app.resolve(cx);
+    assert!(
+        matches!(select(&app, cx, "composer-effort"), Command::SetEffort(request)
+        if request.session_id == "chat" && request.effort() == Effort::High && request.level_id.is_empty())
+    );
+    app.resolve(cx);
+    assert!(
+        matches!(select(&app, cx, "composer-mode"), Command::SetPermissionMode(request)
+        if request.session_id == "chat" && request.mode() == PermissionMode::Plan)
+    );
+}
+
+#[gpui::test]
+fn acp_selectors_preserve_the_agents_option_ids(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    app.finish_acp(cx);
+    assert!(
+        matches!(select(&app, cx, "composer-model"), Command::SetModel(request)
+        if request.session_id == "chat" && request.model == "advanced" && request.engine == "acp:demo")
+    );
+    app.resolve(cx);
+    assert!(
+        matches!(select(&app, cx, "composer-effort"), Command::SetEffort(request)
+        if request.session_id == "chat" && request.effort() == Effort::Unspecified && request.level_id == "deep")
+    );
+    app.resolve(cx);
+    assert!(
+        matches!(select(&app, cx, "composer-mode"), Command::SetAcpMode(request)
+        if request.session_id == "chat" && request.mode_id == "review")
+    );
+}
+
+#[gpui::test]
+fn escape_dismisses_and_failed_changes_can_be_retried(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    app.finish(cx);
+    click(cx, "composer-mode");
+    assert!(cx.debug_bounds("menu-item-1").is_some());
+    assert!(cx.debug_bounds("menu-item-2").is_none());
+    // GPUI retains debug bounds after a redraw. Verify dismissal by hitting the former target.
+    let last = cx.debug_bounds("menu-item-1").unwrap().center();
+    cx.simulate_keystrokes("escape");
+    cx.simulate_click(last, Default::default());
+    assert!(app.commands.is_empty());
+    click(cx, "composer-mode");
+    click(cx, "menu-item-0");
+    assert!(app.commands.is_empty());
+    let Command::SetPermissionMode(first) = select(&app, cx, "composer-mode") else {
+        panic!("expected a permission mode change")
+    };
+    app.fail(cx);
+    click(cx, "composer-mode");
+    activate_last(cx);
+    assert!(
+        matches!(app.commands.try_recv(), Ok(Command::SetPermissionMode(retry))
+        if retry == first)
+    );
+    assert!(app.commands.is_empty());
+}
