@@ -122,6 +122,10 @@ impl Host {
 }
 
 pub(super) fn available(pane: Pane, info: &SessionInfo) -> bool {
+    // Changes can reconstruct edits from the local transcript even on a read-only relay.
+    if pane == Pane::Changes {
+        return true;
+    }
     // The relay offers task, subagent and checkpoint queries. Tools can still show slash commands.
     if info.remote
         && (!info.remote_controllable
@@ -452,6 +456,7 @@ mod tests {
         assert!(!available(Pane::Hooks, &info));
         assert!(!available(Pane::SideChats, &info));
         assert!(available(Pane::Tools, &info));
+        assert!(available(Pane::Changes, &info));
         assert!(available(Pane::Agents, &info));
         assert!(available(Pane::Checkpoints, &info));
         let offline = SessionInfo {
@@ -459,6 +464,7 @@ mod tests {
             ..info
         };
         assert!(!available(Pane::Agents, &offline));
+        assert!(available(Pane::Changes, &offline));
     }
 
     #[test]
