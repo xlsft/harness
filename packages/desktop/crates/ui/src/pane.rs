@@ -7,6 +7,9 @@ use gpui::{
 };
 use harness_locales::tt;
 
+mod suggestion;
+pub use suggestion::{Suggestion, suggestion};
+
 pub use crate::button::switch;
 pub use crate::list_row as item;
 
