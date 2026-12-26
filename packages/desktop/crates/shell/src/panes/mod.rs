@@ -1,5 +1,6 @@
 //! The pane registry owns stable routes. Views receive scoped operations and weak navigation.
 mod artifacts;
+mod attempts;
 mod browser;
 mod changes;
 mod checkpoints;
@@ -81,6 +82,10 @@ impl PaneContext {
         });
     }
 
+    fn changes(&self, window: &mut Window, cx: &mut App) -> AnyView {
+        changes::open(self.clone(), window, cx)
+    }
+
     fn open_session(&self, id: &str, cx: &mut App) {
         let _ = self.shell.update(cx, |shell, cx| {
             if !id.is_empty() && shell.can_navigate() {
@@ -153,7 +158,9 @@ impl PaneContext {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let _ = self.shell.update(cx, |shell, cx| shell.new_issue_draft(draft, window, cx));
+        let _ = self
+            .shell
+            .update(cx, |shell, cx| shell.new_issue_draft(draft, window, cx));
     }
 
     fn new_folder_draft(&self, folder: &str, text: &str, window: &mut Window, cx: &mut App) {
@@ -188,6 +195,7 @@ macro_rules! panes {
 
 panes! {
     Tasks("tasks","tasks",tt("workspace.pane.tasks"),true,tasks::open),
+    Attempts("attempts","diff",tt("attempts.title"),true,attempts::open),
     Agents("agents","agent",tt("agents.title"),true,tasks::open_agents),
     Files("files","folder",tt("pane.files.title"),true,files::open),
     Changes("diff","diff",tt("pane.changes.title"),true,changes::open),
