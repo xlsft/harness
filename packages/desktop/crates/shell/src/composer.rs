@@ -1,3 +1,8 @@
+mod modes;
+
+use crate::resource::Resource;
+use harness_wire::harness::agent::v1::RunShellCommandResponse;
+use modes::Mode;
 use std::collections::HashMap;
 
 use gpui::Context;
@@ -9,7 +14,9 @@ use super::{Command, Screen, Shell, attachments::Attachments};
 
 #[derive(Default)]
 pub(super) struct Drafts {
-    saved: HashMap<String, (String, Attachments)>,
+    pub(super) mode: Mode,
+    shell: Resource<RunShellCommandResponse>,
+    saved: HashMap<String, (String, Attachments, Mode)>,
     new_session: (String, Attachments),
     pub(super) attachments: Attachments,
     pub(super) options: CreateSessionRequest,
@@ -18,6 +25,7 @@ pub(super) struct Drafts {
 }
 
 struct Attempt {
+    mode: Mode,
     revision: Option<Uuid>,
     text: String,
     uuid: String,
@@ -31,7 +39,7 @@ enum Submission {
 
 impl Drafts {
     pub(super) fn sending(&self) -> bool {
-        self.pending.is_some()
+        self.pending.is_some() || self.shell.loading()
     }
 
     pub(super) fn switch(&mut self, from: Option<String>, text: &str, to: Option<&str>) -> String {
@@ -42,18 +50,24 @@ impl Drafts {
             self.pending = None;
         }
         self.attachments.cancel();
+        self.shell.clear();
+        let mode = std::mem::take(&mut self.mode);
         let files = std::mem::take(&mut self.attachments);
         if let Some(id) = from {
             if !text.is_empty() || !files.is_empty() {
-                self.saved.insert(id, (text.to_owned(), files));
+                self.saved.insert(id, (text.to_owned(), files, mode));
             }
         } else {
             self.new_session = (text.to_owned(), files);
         }
-        let (draft, files) = match to {
+        let (draft, files, mode) = match to {
             Some(id) => self.saved.remove(id).unwrap_or_default(),
-            None => std::mem::take(&mut self.new_session),
+            None => {
+                let (draft, files) = std::mem::take(&mut self.new_session);
+                (draft, files, Mode::Message)
+            }
         };
+        self.mode = mode;
         self.attachments = files;
         draft
     }
@@ -86,9 +100,12 @@ impl Drafts {
             .attempts
             .remove(id)
             .filter(|previous| {
-                previous.text == text && previous.revision == self.attachments.revision()
+                previous.mode == self.mode
+                    && previous.text == text
+                    && previous.revision == self.attachments.revision()
             })
             .unwrap_or_else(|| Attempt {
+                mode: self.mode,
                 revision: self.attachments.revision(),
                 text: text.clone(),
                 uuid: Uuid::new_v4().to_string(),
@@ -99,7 +116,7 @@ impl Drafts {
         Command::Send(SendUserMessageRequest {
             session_id: id.to_owned(),
             uuid,
-            content: self.attachments.content(text),
+            content: self.attachments.content(self.mode.message(text)),
             ..Default::default()
         })
     }
@@ -113,7 +130,8 @@ impl Drafts {
         let Some(submitted) = self.attempts.remove(id) else {
             return false;
         };
-        if let Some((text, files)) = self.saved.get_mut(id)
+        if let Some((text, files, mode)) = self.saved.get_mut(id)
+            && *mode == submitted.mode
             && files.revision() == submitted.revision
         {
             *files = Default::default();
@@ -125,7 +143,7 @@ impl Drafts {
             return false;
         }
         self.attachments = Default::default();
-        submitted.text == current
+        submitted.text == current && submitted.mode == self.mode
     }
 
     pub(super) fn failed(&mut self) {
@@ -166,7 +184,11 @@ impl Shell {
             return false;
         }
         match session {
-            Some(session) => self.selected.as_deref() == Some(session.id()) && session.writable(),
+            Some(session) => {
+                self.selected.as_deref() == Some(session.id())
+                    && session.writable()
+                    && self.drafts.mode.supported(session)
+            }
             None => self.selected.is_none() && self.active.is_none() && !self.folder.picking(),
         }
     }
@@ -189,6 +211,9 @@ impl Shell {
             }
             return;
         };
+        if self.drafts.mode.shell() {
+            return self.run_draft(id.to_owned(), text, cx);
+        }
         let command = self.drafts.begin(id, text);
         if !self.dispatch(command, cx) {
             self.drafts.failed();

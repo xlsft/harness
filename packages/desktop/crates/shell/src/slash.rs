@@ -27,7 +27,8 @@ impl Menu {
 impl Shell {
     fn slash_token<'a>(&self, cx: &'a App) -> Option<&'a str> {
         let input = self.editor.read(cx);
-        if input.composing()
+        if !self.drafts.mode.normal()
+            || input.composing()
             || !input.selection().is_empty()
             || input.cursor() != input.value().len()
         {

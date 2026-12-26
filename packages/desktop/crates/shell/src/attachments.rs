@@ -104,6 +104,7 @@ impl Source {
 impl Shell {
     pub(super) fn can_attach(&self) -> bool {
         matches!(self.screen, Screen::Sessions)
+            && self.drafts.mode.normal()
             && !self.busy()
             && !self.drafts.attachments.loading()
     }

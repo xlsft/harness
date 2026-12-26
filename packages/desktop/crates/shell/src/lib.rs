@@ -159,7 +159,7 @@ impl Shell {
                 this.paste_attachment(&event.0, cx)
             }),
             cx.subscribe(&server, |this, _, _: &Submit, cx| this.login(cx)),
-            cx.subscribe(&editor, |this, _, _: &Changed, cx| this.refresh_slash(cx)),
+            cx.subscribe(&editor, |this, _, _: &Changed, cx| this.edit_draft(cx)),
             cx.subscribe(&editor, |this, _, _: &harness_input::Moved, cx| {
                 this.refresh_slash(cx)
             }),
@@ -307,7 +307,7 @@ impl Shell {
         self.editor.update(cx, |input, cx| {
             input.set_placeholder(
                 if self.selected.is_some() {
-                    Placeholder::Localized(|| tt("composer.input.shellPlaceholder"))
+                    self.drafts.mode.placeholder()
                 } else {
                     Placeholder::Localized(|| tt("composer.input.placeholder"))
                 },
@@ -462,6 +462,7 @@ impl Shell {
                 ) {
                     self.editor
                         .update(cx, |input, cx| input.set_value("", window, cx));
+                    self.reset_mode(cx);
                     self.editor.read(cx).focus_handle(cx).focus(window);
                 }
             }

@@ -32,7 +32,10 @@ impl Shell {
                 view = view.child(self.queued_messages(active, theme, cx));
             }
         }
-        view.capture_action(cx.listener(Self::slash_action))
+        view.capture_action(cx.listener(Self::mode_action))
+            .capture_key_down(cx.listener(Self::mode_key))
+            .children(self.mode_options(theme, cx))
+            .capture_action(cx.listener(Self::slash_action))
             .capture_key_down(cx.listener(Self::slash_key))
             .children(self.slash_menu(theme, cx))
             .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
@@ -138,6 +141,8 @@ impl Shell {
             tt("composer.input.emptyHint")
         } else if !enabled {
             tt("common.status.busyRetry")
+        } else if self.drafts.mode.shell() {
+            tt("composer.shell.run")
         } else if running.is_some() {
             tt("composer.action.enqueue")
         } else {
@@ -152,7 +157,9 @@ impl Shell {
             .py(px(7.))
             .bg(theme.surface)
             .border_1()
-            .border_color(if focused {
+            .border_color(if let Some(color) = self.drafts.mode.color(theme) {
+                color
+            } else if focused {
                 theme.divider
             } else {
                 theme.line_strong
@@ -162,13 +169,16 @@ impl Shell {
             return self.dictation_view(field, theme, cx);
         }
         field = field
-            .child(
-                icon_button("add", "plus", tt("composer.attachments.add"), theme)
-                    .disabled(!self.can_attach())
-                    .on_click(cx.listener(|this, _, _, cx| this.attach_files(None, cx))),
-            )
+            .children(self.mode_badge(theme, cx))
+            .when(self.drafts.mode.normal(), |field| {
+                field.child(
+                    icon_button("add", "plus", tt("composer.attachments.add"), theme)
+                        .disabled(!self.can_attach())
+                        .on_click(cx.listener(|this, _, _, cx| this.attach_files(None, cx))),
+                )
+            })
             .child(div().flex_1().min_w_0().child(self.editor.clone()));
-        if running.is_none() && !editor.value().contains('\n') {
+        if self.drafts.mode.normal() && running.is_none() && !editor.value().contains('\n') {
             field = field.child(self.dictation_button(theme, cx));
         }
         if running.is_none() || !empty {
