@@ -7,6 +7,7 @@ mod icons;
 mod keycap;
 mod masks;
 mod menu;
+pub mod pane;
 mod preview;
 mod rows;
 mod theme;

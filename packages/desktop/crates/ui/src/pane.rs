@@ -1,0 +1,215 @@
+//! Layout and state displays shared by native workspace panes.
+
+use crate::{Theme, button, column, icon, list_action, row, spinner, tooltip};
+use gpui::{
+    App, ClickEvent, CursorStyle, Div, ElementId, SharedString, Stateful, Window, div, prelude::*,
+    px,
+};
+use harness_locales::tt;
+
+pub use crate::list_row as item;
+
+/// Create a full-height content area whose children can shrink independently.
+pub fn frame(theme: Theme) -> Div {
+    column()
+        .size_full()
+        .min_w_0()
+        .min_h_0()
+        .overflow_hidden()
+        .bg(theme.ground)
+        .text_color(theme.text)
+        .text_size(px(12.5))
+}
+
+fn bar(theme: Theme) -> Div {
+    row()
+        .flex_none()
+        .min_w_0()
+        .h(px(44.))
+        .border_b_1()
+        .border_color(theme.line)
+}
+
+/// Draw the pane title with trailing space for owner-provided window controls.
+pub fn header(title: impl Into<SharedString>, theme: Theme) -> Div {
+    let title = title.into();
+    bar(theme).gap(px(2.)).pl(px(12.)).pr(px(6.)).child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .truncate()
+            .text_size(px(14.))
+            .text_color(theme.strong)
+            .child(title),
+    )
+}
+
+/// Create a secondary toolbar beneath the window controls.
+pub fn toolbar(theme: Theme) -> Div {
+    bar(theme).px(px(8.)).gap(px(8.))
+}
+
+/// Create a vertical scroll region with a stable ID and room for stacked sections.
+pub fn body(id: impl Into<ElementId>, theme: Theme) -> Stateful<Div> {
+    column()
+        .id(id)
+        .flex_1()
+        .min_h_0()
+        .min_w_0()
+        .overflow_y_scroll()
+        .p(px(12.))
+        .gap(px(6.))
+        .text_color(theme.text)
+}
+
+/// Start a section with a compact heading and optional trailing count or controls.
+pub fn section(title: impl Into<SharedString>, theme: Theme) -> Div {
+    let title = title.into();
+    row()
+        .flex_none()
+        .min_w_0()
+        .px(px(2.))
+        .pt(px(2.))
+        .pb(px(4.))
+        .gap(px(6.))
+        .text_size(px(12.))
+        .text_color(theme.muted)
+        .child(div().min_w_0().truncate().child(title))
+}
+
+/// Pair a localized visible label with a control owned by the form.
+pub fn field(label: impl Into<SharedString>, control: impl IntoElement, theme: Theme) -> Div {
+    let label = label.into();
+    column()
+        .flex_none()
+        .min_w_0()
+        .gap(px(6.))
+        .child(div().text_color(theme.text).text_size(px(12.)).child(label))
+        .child(control)
+}
+
+/// Create a workspace tab whose activation remains with its pane.
+pub fn tab(
+    id: impl Into<ElementId>,
+    title: impl Into<SharedString>,
+    selected: bool,
+    theme: Theme,
+) -> Stateful<Div> {
+    let title = title.into();
+    list_action(row().id(id), theme)
+        .relative()
+        .flex_none()
+        .h_full()
+        .max_w(px(208.))
+        .px(px(12.))
+        .gap(px(8.))
+        .border_r_1()
+        .border_color(theme.line)
+        .text_color(if selected { theme.strong } else { theme.muted })
+        .tooltip(tooltip(title.clone()))
+        .child(div().min_w_0().truncate().child(title))
+        .when(selected, |tab| {
+            tab.bg(theme.surface).child(
+                div()
+                    .absolute()
+                    .bottom_0()
+                    .left_0()
+                    .w_full()
+                    .h(px(2.))
+                    .bg(theme.accent),
+            )
+        })
+}
+
+/// Draw a horizontal drag target. The layout owner handles sizing and persistence.
+pub fn resize_handle(id: impl Into<ElementId>, theme: Theme) -> Stateful<Div> {
+    row()
+        .id(id)
+        .flex_none()
+        .w(px(6.))
+        .h_full()
+        .justify_center()
+        .cursor(CursorStyle::ResizeLeftRight)
+        .hover(|style| style.bg(theme.hover))
+        .active(|style| style.bg(theme.accent))
+        .child(div().w(px(1.)).h_full().bg(theme.divider))
+}
+
+fn status(theme: Theme) -> Div {
+    column()
+        .flex_1()
+        .min_h_0()
+        .min_w_0()
+        .items_center()
+        .justify_center()
+        .text_center()
+        .text_size(px(12.))
+        .text_color(theme.muted)
+        .gap(px(8.))
+        .p(px(16.))
+}
+
+/// Indicate an initial load without replacing an existing pane toolbar.
+pub fn loading(theme: Theme) -> Div {
+    status(theme)
+        .child(spinner("pane-loading", 14., theme.muted))
+        .child(tt("Loading"))
+}
+
+/// Explain an empty pane. An empty glyph or description omits the corresponding slot.
+pub fn empty(
+    glyph: &str,
+    title: impl Into<SharedString>,
+    description: impl Into<SharedString>,
+    theme: Theme,
+) -> Div {
+    let title = title.into();
+    let description = description.into();
+    status(theme)
+        .when(!glyph.is_empty(), |view| {
+            view.child(icon(glyph, 26., theme.muted))
+        })
+        .child(
+            div()
+                .text_size(px(14.))
+                .text_color(theme.strong)
+                .child(title),
+        )
+        .when(!description.is_empty(), |view| {
+            view.child(div().max_w(px(384.)).child(description))
+        })
+}
+
+/// Show an already translated domain error without triggering a request.
+pub fn error(message: impl Into<SharedString>, theme: Theme) -> Div {
+    let message = message.into();
+    status(theme).child(div().text_color(theme.bad).child(message))
+}
+
+/// Show a translated error with a keyboard-accessible retry action.
+pub fn retry(
+    message: impl Into<SharedString>,
+    theme: Theme,
+    handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Div {
+    error(message, theme).child(button("pane-retry", tt("Retry"), theme).on_click(handler))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pane_chrome_stays_aligned_when_body_space_is_limited() {
+        for theme in [Theme::dark(), Theme::light()] {
+            for mut bar in [header("Title", theme), toolbar(theme)] {
+                assert_eq!(bar.style().size.height, Some(px(44.).into()));
+                assert_eq!(bar.style().flex_shrink, Some(0.));
+            }
+            assert_eq!(
+                body("body", theme).style().min_size.height,
+                Some(px(0.).into())
+            );
+        }
+    }
+}
