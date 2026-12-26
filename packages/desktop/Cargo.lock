@@ -2583,6 +2583,7 @@ dependencies = [
 name = "harness-read"
 version = "0.1.0"
 dependencies = [
+ "harness-locales",
  "harness-wire",
  "harness-workspace",
 ]

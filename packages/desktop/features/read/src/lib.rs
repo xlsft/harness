@@ -1,39 +1,37 @@
 //! File read cards and optional navigation to the requested line.
 
-use harness_workspace::{Action, FileTarget, Icon, Matcher, ToolCall, ToolPresentation};
+use harness_locales::format_tt;
+use harness_workspace::{
+    Action, FileTarget, Icon, ToolCall, ToolPresentation, row_only, summary, tool_label,
+    tool_result, with_summary,
+};
 
 /// Register Read independently of the file viewer or editor provider.
 pub const TOOLS: &[ToolPresentation] = &[ToolPresentation {
-    id: "files.read",
-    matches: Matcher::Exact("Read"),
     icon: Icon::File,
-    title,
-    warning: None,
+    title: read,
     group: |_| Some("files.read".into()),
-    body: |_| None,
+    body: row_only,
     actions: &[Action::open_file(open_file)],
+    ..ToolPresentation::exact("files.read", "Read")
 }];
 
-fn title(call: ToolCall<'_>) -> Option<String> {
-    let mut label = match call.started.filter(|start| !start.summary.is_empty()) {
-        Some(start) => start.summary.clone(),
-        None => format!("Read {}", FileTarget::from_input(call)?.path),
-    };
+fn read(call: ToolCall<'_>) -> Option<String> {
+    let label = summary(call).or_else(|| tool_label(call, &["file_path"]))?;
+    if let Some(result) = tool_result(call)
+        && let Some(count) = result["file"]["numLines"].as_u64().filter(|n| *n > 0)
+    {
+        return Some(format!("{label} · {}", format_tt("{0} lines", &[&count])));
+    }
     if let Some(result) = call.finished
         && !result.is_error
         && !result.interrupted
-        && !result.summary.is_empty()
         && result.summary != label
+        && let Some(meta) = result.summary.strip_prefix("Read ")
     {
-        label.push_str(" · ");
-        label.push_str(
-            result
-                .summary
-                .strip_prefix("Read ")
-                .unwrap_or(&result.summary),
-        );
+        return Some(format!("{label} · {meta}"));
     }
-    Some(label)
+    Some(with_summary(call, label))
 }
 
 fn open_file(call: ToolCall<'_>) -> Option<FileTarget> {

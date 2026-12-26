@@ -1,7 +1,7 @@
 use harness_read::TOOLS;
 use harness_wire::harness::{
     agent::v1::{ToolCallFinished, ToolCallStarted},
-    llm::v1::ToolUseBlock,
+    llm::v1::{ContentBlock, TextBlock, ToolUseBlock, content_block::Block},
 };
 use harness_workspace::{Command, Context, FileTarget, Icon, Registry, ToolCall};
 
@@ -120,4 +120,39 @@ fn oversized_read_input_neither_changes_the_title_nor_exposes_a_destination() {
     };
     assert_eq!(registry.present(call, EDITOR).title, "Read");
     assert_eq!(registry.file_target(call, EDITOR), None);
+}
+
+#[test]
+fn read_prefers_a_structured_line_count_only_on_success() {
+    let registry = Registry::new(&[TOOLS]).unwrap();
+    let started = ToolCallStarted {
+        name: "Read".into(),
+        summary: "Read a.rs".into(),
+        ..Default::default()
+    };
+    for (is_error, expected) in [(false, "Read a.rs · 12 lines"), (true, "Read a.rs")] {
+        let finished = ToolCallFinished {
+            structured_result_json: r#"{"file":{"numLines":12}}"#.into(),
+            content: vec![ContentBlock {
+                block: Some(Block::Text(TextBlock {
+                    text: if is_error {
+                        "read failed".into()
+                    } else {
+                        "line\n".repeat(12)
+                    },
+                    ..Default::default()
+                })),
+            }],
+            is_error,
+            ..Default::default()
+        };
+        let call = ToolCall {
+            started: Some(&started),
+            finished: Some(&finished),
+            ..Default::default()
+        };
+        let card = registry.present(call, EDITOR);
+        assert_eq!(card.title, expected);
+        assert_eq!(card.body.as_deref(), is_error.then_some("read failed"));
+    }
 }
