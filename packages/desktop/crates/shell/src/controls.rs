@@ -1,8 +1,13 @@
+mod catalog;
 mod cycle;
 
-use gpui::{Context, Div, SharedString, div, prelude::*, px};
+pub(crate) use catalog::{
+    effort_items, effort_label, fit_effort, model_items, parse_effort, picker,
+};
+
+use gpui::{Context, Div, SharedString, prelude::*};
 use harness_locales::tt;
-use harness_ui::{MenuAnchor, MenuItem, Theme, icon, menu, menu_item, row, tooltip};
+use harness_ui::{MenuItem, Theme, row};
 use harness_wire::harness::{
     agent::v1::{
         CreateSessionRequest, InitializeResponse, PermissionMode, SessionFeature, SessionInfo,
@@ -53,7 +58,11 @@ impl<'a> Target<'a> {
                     .find(|m| m.id == model_id)
                     .map(|m| m.default_effort())
             }
-            Self::Draft(request) => Some(request.effort()),
+            Self::Draft(request) => {
+                let id = self.model(profile);
+                let model = profile?.models.iter().find(|m| m.id == id)?;
+                fit_effort(request.effort(), model)
+            }
             Self::Active(info) => parse_effort(&info.effort),
         }
     }
@@ -68,21 +77,6 @@ impl<'a> Target<'a> {
         } else {
             mode
         }
-    }
-}
-
-fn parse_effort(name: &str) -> Option<Effort> {
-    Effort::from_str_name(&format!("EFFORT_{}", name.to_ascii_uppercase()))
-}
-
-fn effort_label(level: Effort) -> &'static str {
-    match level {
-        Effort::Unspecified => "",
-        Effort::Low => tt("Low"),
-        Effort::Medium => tt("Medium"),
-        Effort::High => tt("High"),
-        Effort::Xhigh => tt("Extra high"),
-        Effort::Max => tt("Max"),
     }
 }
 
@@ -152,19 +146,29 @@ fn choice(
     label: &str,
     description: &str,
     selected: bool,
-    apply: impl Fn(&mut Shell, &mut Context<Shell>) + 'static,
+    apply: impl Fn(&mut Shell, &mut Context<Shell>) + Clone + 'static,
 ) -> MenuItem {
+    catalog::option(
+        label,
+        description,
+        (),
+        selected,
+        cx,
+        on_choice(target, move |this, (), cx| apply(this, cx)),
+    )
+}
+
+fn on_choice<V, F: Fn(&mut Shell, V, &mut Context<Shell>) + Clone + 'static>(
+    target: Target<'_>,
+    apply: F,
+) -> impl Fn(&mut Shell, V, &mut Context<Shell>) + Clone + use<V, F> {
     let session_id = target.session().map(|info| info.id.clone());
-    let mut item = menu_item(label.to_owned()).selected(selected);
-    if !description.is_empty() {
-        item = item.description(description.to_owned());
-    }
-    item.on_click(cx.listener(move |this, _, _, cx| {
-        if !selected && !this.busy() && this.selected == session_id {
-            apply(this, cx);
+    move |this, value, cx| {
+        if !this.busy() && this.selected == session_id {
+            apply(this, value, cx);
             cx.notify();
         }
-    }))
+    }
 }
 
 fn fallback<'a>(value: &'a str, id: &'a str) -> &'a str {
@@ -176,30 +180,30 @@ fn model_choices(
     profile: Option<&InitializeResponse>,
     cx: &Context<Shell>,
 ) -> Vec<MenuItem> {
+    let engine = target.session().map(|info| info.engine.clone());
+    let select = on_choice(target, move |this, model: String, cx| {
+        if let Some(session_id) = &this.selected {
+            this.resolve(
+                Command::SetModel(SetModelRequest {
+                    session_id: session_id.clone(),
+                    model,
+                    engine: engine.clone().unwrap_or_default(),
+                }),
+                cx,
+            );
+        } else {
+            this.drafts.options.model = model;
+            this.drafts.options.effort = Effort::Unspecified as i32;
+        }
+    });
     let item = |id: &str, name: &str, detail: &str, current: &str| {
-        let engine = target.session().map(|info| info.engine.clone());
-        let model = id.to_owned();
-        choice(
-            target,
-            cx,
+        catalog::option(
             fallback(name, id),
             detail,
+            id.to_owned(),
             current == id,
-            move |this, cx| {
-                if let Some(session_id) = &this.selected {
-                    this.resolve(
-                        Command::SetModel(SetModelRequest {
-                            session_id: session_id.clone(),
-                            model: model.clone(),
-                            engine: engine.clone().unwrap_or_default(),
-                        }),
-                        cx,
-                    );
-                } else {
-                    this.drafts.options.model.clone_from(&model);
-                    this.drafts.options.effort = Effort::Unspecified as i32;
-                }
-            },
+            cx,
+            select.clone(),
         )
     };
     if let Some(agent) = target.session().and_then(|info| info.acp.as_ref()) {
@@ -222,19 +226,7 @@ fn model_choices(
             .map(|id| item(id, id, "", current))
             .collect();
     }
-    profile
-        .models
-        .iter()
-        .filter(|m| !remote || !m.local)
-        .map(|m| {
-            item(
-                &m.id,
-                &m.display_name,
-                fallback(&m.provider_name, &m.provider),
-                current,
-            )
-        })
-        .collect()
+    model_items(&profile.models, current, remote, cx, select)
 }
 
 fn effort_choices(
@@ -280,43 +272,28 @@ fn effort_choices(
     }
     let current = target.effort(profile);
     let model_id = target.model(profile);
-    profile
-        .and_then(|p| p.models.iter().find(|m| m.id == model_id))
-        .into_iter()
-        .flat_map(|model| {
-            model
-                .efforts()
-                .filter(|level| *level != Effort::Unspecified)
-                .map(move |level| {
-                    let detail = if level == model.default_effort() {
-                        tt("Recommended")
-                    } else {
-                        ""
-                    };
-                    choice(
-                        target,
-                        cx,
-                        effort_label(level),
-                        detail,
-                        Some(level) == current,
-                        move |this, cx| {
-                            if let Some(session_id) = this.selected.clone() {
-                                this.resolve(
-                                    Command::SetEffort(SetEffortRequest {
-                                        session_id,
-                                        effort: level as i32,
-                                        ..Default::default()
-                                    }),
-                                    cx,
-                                );
-                            } else {
-                                this.drafts.options.effort = level as i32;
-                            }
-                        },
-                    )
-                })
-        })
-        .collect()
+    let Some(model) = profile.and_then(|p| p.models.iter().find(|m| m.id == model_id)) else {
+        return Vec::new();
+    };
+    effort_items(
+        model,
+        current,
+        cx,
+        on_choice(target, |this, level: Effort, cx| {
+            if let Some(session_id) = this.selected.clone() {
+                this.resolve(
+                    Command::SetEffort(SetEffortRequest {
+                        session_id,
+                        effort: level as i32,
+                        ..Default::default()
+                    }),
+                    cx,
+                );
+            } else {
+                this.drafts.options.effort = level as i32;
+            }
+        }),
+    )
 }
 
 fn mode_choices(
@@ -396,71 +373,48 @@ impl Shell {
         let target = info.map_or(Target::Draft(&self.drafts.options), Target::Active);
         let acp = info.is_some_and(|info| info.acp.is_some());
         let (model, effort, mode) = labels(profile, target);
-        let picker = |id: &'static str,
-                      label: &str,
-                      title: &'static str,
-                      choices: Vec<MenuItem>,
-                      readonly: bool| {
-            let disabled = self.busy() || readonly || choices.is_empty();
-            let trigger = row()
-                .gap(px(5.))
-                .id(id)
-                .debug_selector(move || id.to_owned())
-                .px(px(8.))
-                .h(px(24.))
-                .line_height(px(24.))
-                .truncate()
-                .max_w(px(if id == "composer-model" { 210. } else { 110. }))
-                .text_color(if disabled { theme.dimmed } else { theme.strong })
-                .when(!disabled, |view| view.hover(|view| view.bg(theme.hover)))
-                .when(info.is_none() && id == "composer-mode", |view| {
-                    view.child(icon("shield", 13., theme.muted))
-                })
-                .tooltip(tooltip(title))
-                .child(div().truncate().child(fallback(label, title).to_owned()));
-            menu(
-                SharedString::from(format!("{id}-{}", info.map_or("", |s| &s.id))),
-                trigger,
-                theme,
-            )
-            .width(if id == "composer-effort" { 210. } else { 320. })
-            .anchor(MenuAnchor::TopRight)
-            .disabled(disabled)
-            .items(choices)
-        };
         let efforts = effort_choices(target, profile, cx);
         let modes = mode_choices(target, profile, cx);
-        row()
-            .min_w_0()
-            .child(picker(
-                "composer-model",
-                model,
-                tt("Model"),
-                model_choices(target, profile, cx),
-                false,
-            ))
-            .when(!efforts.is_empty(), |row| {
-                row.child(picker(
-                    "composer-effort",
-                    effort,
-                    tt("Effort"),
-                    efforts,
-                    false,
+        row().min_w_0().child(
+            row()
+                .id(SharedString::from(format!(
+                    "controls-{}",
+                    info.map_or("", |s| &s.id)
+                )))
+                .min_w_0()
+                .child(picker(
+                    "composer-model",
+                    model,
+                    tt("Model"),
+                    model_choices(target, profile, cx),
+                    self.busy(),
+                    theme,
                 ))
-            })
-            .when(!acp || !modes.is_empty(), |row| {
-                row.child(picker(
-                    "composer-mode",
-                    mode,
-                    if acp {
-                        tt("Agent mode")
-                    } else {
-                        tt("Permission mode")
-                    },
-                    modes,
-                    acp && info.is_some_and(|info| info.remote),
-                ))
-            })
+                .when(!efforts.is_empty(), |row| {
+                    row.child(picker(
+                        "composer-effort",
+                        effort,
+                        tt("Effort"),
+                        efforts,
+                        self.busy(),
+                        theme,
+                    ))
+                })
+                .when(!acp || !modes.is_empty(), |row| {
+                    row.child(picker(
+                        "composer-mode",
+                        mode,
+                        if acp {
+                            tt("Agent mode")
+                        } else {
+                            tt("Permission mode")
+                        },
+                        modes,
+                        self.busy() || acp && info.is_some_and(|info| info.remote),
+                        theme,
+                    ))
+                }),
+        )
     }
 }
 
