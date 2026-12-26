@@ -6,13 +6,12 @@ mod profile;
 pub mod replay;
 
 use changes::{PATH, bases, listing, next};
-use gpui::{TestAppContext, px, size};
+use gpui::{TestAppContext, VisualTestContext, px, size};
 use harness_actions::Query;
 use harness_wire::harness::agent::v1::DiffBaseKind;
 use replay::{Replay, click};
 
-#[gpui::test]
-fn large_changes_load_lazily_and_changing_the_base_cancels_old_reads(cx: &mut TestAppContext) {
+fn open_large_diff(cx: &mut TestAppContext) -> (Replay, &mut VisualTestContext) {
     let (app, cx) = Replay::start(cx);
     cx.simulate_resize(size(px(1440.), px(900.)));
     app.open(cx);
@@ -41,6 +40,12 @@ fn large_changes_load_lazily_and_changing_the_base_cancels_old_reads(cx: &mut Te
     cx.run_until_parked();
     assert!(app.commands.is_empty());
     click(cx, "change-row-0");
+    (app, cx)
+}
+
+#[gpui::test]
+fn large_changes_load_lazily_and_changing_the_base_cancels_old_reads(cx: &mut TestAppContext) {
+    let (app, cx) = open_large_diff(cx);
     let Query::GetSessionFileDiff(file) = next(&app) else {
         panic!("missing patch")
     };
@@ -63,5 +68,89 @@ fn large_changes_load_lazily_and_changing_the_base_cancels_old_reads(cx: &mut Te
     );
     assert!(changed.request.if_none_match.is_empty());
     assert!(file.reply.is_closed());
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
+fn line_comments_use_review_messages_and_reconcile_with_the_session(cx: &mut TestAppContext) {
+    use harness_wire::harness::{
+        agent::v1::{UserMessage, session_event::Event},
+        llm::v1::content_block::Block,
+    };
+    let (app, cx) = open_patch(cx);
+    click(cx, "patch-comment-0");
+    cx.simulate_input("Why?");
+    cx.simulate_keystrokes("enter");
+    assert!(app.commands.is_empty());
+    cx.simulate_input("Please explain.");
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-enter"
+    } else {
+        "ctrl-enter"
+    });
+    cx.run_until_parked();
+    let Query::SendUserMessage(send) = next(&app) else {
+        panic!("missing comment")
+    };
+    assert_eq!(send.request.session_id, "chat");
+    assert!(!send.request.uuid.is_empty());
+    let Some(Block::Text(message)) = &send.request.content[0].block else {
+        panic!("missing review text")
+    };
+    assert_eq!(
+        message.text,
+        format!(
+            "Review comment on your changes:\n\n{PATH}:1\n```diff\n+let x = 1;\n```\nWhy?\nPlease explain."
+        )
+    );
+    assert!(cx.debug_bounds("review-pending-0").is_some());
+    app.event(
+        1,
+        Event::UserMessage(UserMessage {
+            client_uuids: vec![send.request.uuid.clone()],
+            content: send.request.content,
+            ..Default::default()
+        }),
+        cx,
+    );
+    assert!(cx.debug_bounds("review-thread-0").is_some());
+    assert!(send.reply.is_closed());
+    click(cx, "review-reply-0");
+    cx.simulate_input("Thanks");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let Query::SendUserMessage(reply) = next(&app) else {
+        panic!("missing follow-up")
+    };
+    assert_ne!(reply.request.uuid, send.request.uuid);
+    let Some(Block::Text(message)) = &reply.request.content[0].block else {
+        panic!("missing reply text")
+    };
+    assert!(message.text.ends_with(
+        "
+Thanks"
+    ));
+    assert!(app.commands.is_empty());
+}
+
+fn open_patch(cx: &mut TestAppContext) -> (Replay, &mut VisualTestContext) {
+    let (app, cx) = open_large_diff(cx);
+    let Query::GetSessionFileDiff(file) = next(&app) else {
+        panic!("missing patch")
+    };
+    file.reply.try_send(Ok(changes::patch())).unwrap();
+    cx.run_until_parked();
+
+    (app, cx)
+}
+
+#[gpui::test]
+fn clicking_a_line_number_opens_the_file_browser_in_the_same_session(cx: &mut TestAppContext) {
+    let (app, cx) = open_patch(cx);
+    click(cx, "patch-open-0");
+    let Query::ListFileRoots(roots) = next(&app) else {
+        panic!("missing file browser")
+    };
+    assert_eq!(roots.request.session_id, "chat");
     assert!(app.commands.is_empty());
 }

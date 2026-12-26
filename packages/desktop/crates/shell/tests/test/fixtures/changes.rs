@@ -37,3 +37,16 @@ pub fn listing() -> GetSessionDiffResponse {
         ..Default::default()
     }
 }
+
+pub fn patch() -> harness_wire::harness::agent::v1::GetSessionFileDiffResponse {
+    use harness_wire::harness::agent::v1::{FileDiffHunk, GetSessionFileDiffResponse};
+    let mut file = listing().files.pop().unwrap();
+    file.hunks.push(FileDiffHunk {
+        old_start: 1,
+        new_start: 1,
+        new_lines: 1,
+        lines: vec!["+let x = 1;".into()],
+        ..Default::default()
+    });
+    GetSessionFileDiffResponse { file: Some(file) }
+}
