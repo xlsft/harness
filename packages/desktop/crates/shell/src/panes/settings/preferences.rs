@@ -100,6 +100,7 @@ impl Settings {
             .child(switch!(ide_review_all_edits, tt("Review every edit first")))
             .child(pane::section(tt("Pull requests"), theme))
             .child(switch!(contribution, tt("Commit attribution")))
+            .child(self.limits(prefs, theme, cx))
     }
 
     fn toggle(

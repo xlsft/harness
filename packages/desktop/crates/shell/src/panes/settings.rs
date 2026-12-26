@@ -1,6 +1,7 @@
 //! Native settings navigation. Remote preferences and device choices have different lifetimes.
 
 mod appearance;
+mod limits;
 mod preferences;
 
 use gpui::{
@@ -89,6 +90,7 @@ struct Settings {
     wide: bool,
     device: Resource<DeviceSettings>,
     preferences: Resource<UserPreferences>,
+    edit: Option<limits::Edit>,
 }
 
 pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
@@ -104,6 +106,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             wide: false,
             device: Resource::default(),
             preferences: Resource::default(),
+            edit: None,
         };
         settings.load(cx);
         settings
@@ -130,6 +133,7 @@ impl Settings {
         }
         match Pane::settings(key) {
             Pane::Settings => {
+                self.edit = None;
                 self.section = key.into();
                 self.load(cx);
                 cx.notify();
