@@ -65,6 +65,7 @@
   "auth.session.expired": "Войдите снова, чтобы продолжить",
   "auth.version.updateRequired": "Обновите Harness, чтобы продолжить",
   "browser.action.clearData": "Очистить данные браузера",
+  "browser.action.devTools": "Инструменты разработчика Chrome",
   "browser.address.copy": "Копировать адрес страницы",
   "browser.address.placeholder": "Введите URL",
   "browser.connection.reconnecting": "Повторное подключение к браузеру…",

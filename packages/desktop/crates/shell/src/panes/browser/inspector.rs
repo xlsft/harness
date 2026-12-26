@@ -1,0 +1,131 @@
+//! Chrome publishes the inspected page slot in the same units as the inspector viewport.
+use super::{Browser, surface::Surface};
+use gpui::{App, Bounds, Context, FocusHandle, Keystroke, Window, point, size};
+use serde_json::{Value, json};
+
+pub(super) struct Inspector {
+    pub tab: String,
+    pub slot: Bounds<f32>,
+    pub surface: Surface,
+    pub focus: FocusHandle,
+}
+
+fn slot(dock: &Value) -> Option<Bounds<f32>> {
+    let axis = |offset: &str, length: &str, extent: &str| {
+        let outer = dock[extent].as_u64()?;
+        let start = dock[offset].as_u64()?;
+        let span = dock[length].as_u64()?;
+        if span == 0 || start.checked_add(span)? > outer {
+            return None;
+        }
+        Some((start as f32 / outer as f32, span as f32 / outer as f32))
+    };
+    let (x, width) = axis("x", "width", "outerWidth")?;
+    let (y, height) = axis("y", "height", "outerHeight")?;
+    Some(Bounds {
+        origin: point(x, y),
+        size: size(width, height),
+    })
+}
+
+pub(super) fn shortcut(stroke: &Keystroke) -> bool {
+    let m = stroke.modifiers;
+    stroke.key == "f12"
+        || stroke.key == "i"
+            && (m.platform && m.alt && !m.control && !m.shift
+                || m.control && m.shift && !m.platform && !m.alt)
+}
+
+impl Browser {
+    pub(super) fn can_inspect(&self) -> bool {
+        self.state.as_ref().is_some_and(|state| !state.real_chrome)
+            && self.tab().is_some()
+            && self.confirmation.is_none()
+    }
+
+    pub(super) fn inspect(&mut self, cx: &mut Context<Self>) {
+        if self.can_inspect() {
+            self.send(json!({"type":"devTools"}), cx);
+        }
+    }
+
+    pub(super) fn clear_surfaces(&mut self, mut window: Option<&mut Window>, cx: &mut App) {
+        if let Some(mut inspector) = self.inspector.take() {
+            inspector.surface.clear(window.as_deref_mut(), cx);
+        }
+        self.surface.clear(window, cx);
+    }
+
+    pub(super) fn dock(&mut self, dock: &Value, window: &mut Window, cx: &mut Context<Self>) {
+        let next = dock["id"]
+            .as_str()
+            .filter(|id| !id.is_empty() && self.can_inspect())
+            .zip(slot(dock));
+        if let Some((id, bounds)) = next
+            && let Some(current) = &mut self.inspector
+            && current.tab == id
+        {
+            current.slot = bounds;
+            return;
+        }
+        if let Some(mut previous) = self.inspector.take() {
+            previous.surface.clear(Some(window), cx);
+        }
+        self.inspector = next.map(|(id, bounds)| Inspector {
+            tab: id.to_owned(),
+            slot: bounds,
+            surface: Surface::default(),
+            focus: cx.focus_handle().tab_stop(true),
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::Modifiers;
+
+    #[test]
+    fn splitter_slot_is_relative_and_invalid_measurements_are_rejected() {
+        let mut dock =
+            json!({"x":100,"y":0,"width":600,"height":300,"outerWidth":1000,"outerHeight":600});
+        assert_eq!(
+            slot(&dock).unwrap(),
+            Bounds {
+                origin: point(0.1, 0.),
+                size: size(0.6, 0.5)
+            }
+        );
+        dock["outerHeight"] = 0.into();
+        assert!(slot(&dock).is_none());
+        dock["outerHeight"] = 600.into();
+        dock["x"] = u64::MAX.into();
+        assert!(slot(&dock).is_none());
+    }
+
+    #[test]
+    fn inspection_shortcuts_cover_both_platforms_without_stealing_typing() {
+        let mut key = Keystroke {
+            key: "i".into(),
+            key_char: None,
+            modifiers: Modifiers::default(),
+        };
+        assert!(!shortcut(&key));
+        key.modifiers = Modifiers {
+            platform: true,
+            alt: true,
+            ..Default::default()
+        };
+        assert!(shortcut(&key));
+        key.modifiers = Modifiers {
+            control: true,
+            shift: true,
+            ..Default::default()
+        };
+        assert!(shortcut(&key));
+        key.modifiers.alt = true;
+        assert!(!shortcut(&key));
+        key.key = "f12".into();
+        assert!(shortcut(&key));
+    }
+}

@@ -122,22 +122,42 @@ fn key_event(stroke: &Keystroke, event: &str) -> Option<Value> {
     Some(message)
 }
 
-impl Browser {
+#[derive(Clone, Copy)]
+enum Layer {
+    Page,
+    Inspector,
+}
+
+impl Layer {
+    fn surface(self, browser: &Browser) -> Option<&Surface> {
+        match self {
+            Self::Page => Some(&browser.surface),
+            Self::Inspector => Some(&browser.inspector.as_ref()?.surface),
+        }
+    }
+
+    fn send(self, browser: &mut Browser, mut command: Value, cx: &mut Context<Browser>) -> bool {
+        if matches!(self, Self::Inspector) {
+            let Some(tools) = &browser.inspector else {
+                return false;
+            };
+            command["tab"] = tools.tab.clone().into();
+        }
+        browser.send(command, cx)
+    }
+
     fn click(
-        &mut self,
-        event: &str,
-        position: Point<Pixels>,
-        modifiers: Modifiers,
+        self,
+        browser: &mut Browser,
+        mut message: Value,
         button: MouseButton,
         count: usize,
-        cx: &mut Context<Self>,
+        cx: &mut Context<Browser>,
     ) {
-        if event == "up" && self.surface.pressed != Some(button) {
+        let down = message["event"] == "down";
+        if !down && self.surface(browser).and_then(|s| s.pressed) != Some(button) {
             return;
         }
-        let Some(mut message) = self.surface.pointer(position, modifiers, event) else {
-            return;
-        };
         message["button"] = match button {
             MouseButton::Left => "left",
             MouseButton::Middle => "middle",
@@ -146,40 +166,60 @@ impl Browser {
         }
         .into();
         message["clickCount"] = count.into();
-        if self.send(message, cx) {
-            self.surface.pressed = (event == "down").then_some(button);
+        if self.send(browser, message, cx) {
+            let surface = match self {
+                Self::Page => &mut browser.surface,
+                Self::Inspector => {
+                    let Some(tools) = &mut browser.inspector else {
+                        return;
+                    };
+                    &mut tools.surface
+                }
+            };
+            surface.pressed = down.then_some(button);
         }
     }
 
-    pub(super) fn stage(&self, theme: Theme, cx: &Context<Self>) -> Div {
-        if !self.surface.frame.ready() {
+    fn render(self, pane: &Browser, theme: Theme, cx: &Context<Browser>) -> Div {
+        let (surface, focus, id) = match self {
+            Self::Page => (&pane.surface, &pane.focus, "browser-page"),
+            Self::Inspector => {
+                let Some(tools) = &pane.inspector else {
+                    return div();
+                };
+                (&tools.surface, &tools.focus, "browser-inspector")
+            }
+        };
+        if !surface.frame.ready() {
             return pane::loading(theme);
         }
-        let mut stage = self
-            .surface
+        let mut stage = surface
             .frame
-            .stage("browser-page", &self.focus, theme)
-            .on_mouse_move(cx.listener(|this, event: &gpui::MouseMoveEvent, _, cx| {
-                if let Some(message) = this
-                    .surface
-                    .pointer(event.position, event.modifiers, "move")
-                {
-                    this.send(message, cx);
-                }
-            }))
-            .on_scroll_wheel(cx.listener(|this, event: &gpui::ScrollWheelEvent, _, cx| {
-                if let Some(mut message) =
-                    this.surface
-                        .pointer(event.position, event.modifiers, "wheel")
-                {
-                    let delta = event.delta.pixel_delta(px(16.));
-                    message["deltaX"] = (-f32::from(delta.x)).into();
-                    message["deltaY"] = (-f32::from(delta.y)).into();
-                    this.send(message, cx);
-                    cx.stop_propagation();
-                }
-            }))
-            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+            .stage(id, focus, theme)
+            .occlude()
+            .on_mouse_move(
+                cx.listener(move |this, event: &gpui::MouseMoveEvent, _, cx| {
+                    if let Some(message) = self.surface(this).and_then(|surface| {
+                        surface.pointer(event.position, event.modifiers, "move")
+                    }) {
+                        self.send(this, message, cx);
+                    }
+                }),
+            )
+            .on_scroll_wheel(
+                cx.listener(move |this, event: &gpui::ScrollWheelEvent, _, cx| {
+                    if let Some(mut message) = self.surface(this).and_then(|surface| {
+                        surface.pointer(event.position, event.modifiers, "wheel")
+                    }) {
+                        let delta = event.delta.pixel_delta(px(16.));
+                        message["deltaX"] = (-f32::from(delta.x)).into();
+                        message["deltaY"] = (-f32::from(delta.y)).into();
+                        self.send(this, message, cx);
+                        cx.stop_propagation();
+                    }
+                }),
+            )
+            .on_key_down(cx.listener(move |this, event: &gpui::KeyDownEvent, _, cx| {
                 let key = &event.keystroke;
                 if paste(key) {
                     if let Some(text) = cx
@@ -187,53 +227,74 @@ impl Browser {
                         .and_then(|item| item.text())
                         .filter(|text| !text.is_empty())
                     {
-                        this.send(json!({"type":"paste","text":text}), cx);
+                        self.send(this, json!({"type":"paste","text":text}), cx);
                     }
                 } else if let Some(message) = key_event(key, "down") {
-                    this.send(message, cx);
+                    self.send(this, message, cx);
                 } else {
                     return;
                 }
                 cx.stop_propagation();
             }))
-            .on_key_up(cx.listener(|this, event: &gpui::KeyUpEvent, _, cx| {
+            .on_key_up(cx.listener(move |this, event: &gpui::KeyUpEvent, _, cx| {
                 if let Some(message) = key_event(&event.keystroke, "up") {
-                    this.send(message, cx);
+                    self.send(this, message, cx);
                     cx.stop_propagation();
                 }
             }));
         for button in [MouseButton::Left, MouseButton::Middle, MouseButton::Right] {
             let up = || {
-                cx.listener(|this, event: &gpui::MouseUpEvent, _, cx| {
-                    this.click(
-                        "up",
-                        event.position,
-                        event.modifiers,
-                        event.button,
-                        event.click_count,
-                        cx,
-                    );
+                cx.listener(move |this, event: &gpui::MouseUpEvent, _, cx| {
+                    if let Some(message) = self
+                        .surface(this)
+                        .and_then(|surface| surface.pointer(event.position, event.modifiers, "up"))
+                    {
+                        self.click(this, message, event.button, event.click_count, cx);
+                    }
                 })
             };
+            let focus = focus.clone();
             stage = stage
                 .on_mouse_down(
                     button,
-                    cx.listener(|this, event: &gpui::MouseDownEvent, window, cx| {
-                        this.focus.focus(window);
-                        this.click(
-                            "down",
-                            event.position,
-                            event.modifiers,
-                            event.button,
-                            event.click_count,
-                            cx,
-                        );
+                    cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                        if let Some(message) = self.surface(this).and_then(|surface| {
+                            surface.pointer(event.position, event.modifiers, "down")
+                        }) {
+                            focus.focus(window);
+                            self.click(this, message, event.button, event.click_count, cx);
+                        }
                     }),
                 )
                 .on_mouse_up(button, up())
                 .on_mouse_up_out(button, up());
         }
-        div().flex_1().min_h_0().min_w_0().child(stage)
+        div().size_full().min_h_0().min_w_0().child(stage)
+    }
+}
+
+impl Browser {
+    pub(super) fn stage(&self, theme: Theme, cx: &Context<Self>) -> Div {
+        let parent = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .min_w_0()
+            .overflow_hidden();
+        let page = Layer::Page.render(self, theme, cx);
+        let Some(inspector) = &self.inspector else {
+            return parent.child(page);
+        };
+        let slot = inspector.slot;
+        parent
+            .child(Layer::Inspector.render(self, theme, cx))
+            .child(
+                page.absolute()
+                    .left(gpui::relative(slot.origin.x))
+                    .top(gpui::relative(slot.origin.y))
+                    .w(gpui::relative(slot.size.width))
+                    .h(gpui::relative(slot.size.height)),
+            )
     }
 }
 

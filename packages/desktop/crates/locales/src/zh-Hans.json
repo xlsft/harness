@@ -65,6 +65,7 @@
   "auth.session.expired": "请重新登录以继续",
   "auth.version.updateRequired": "请更新 Harness 以继续",
   "browser.action.clearData": "清除浏览数据",
+  "browser.action.devTools": "Chrome 开发者工具",
   "browser.address.copy": "复制页面地址",
   "browser.address.placeholder": "输入网址",
   "browser.connection.reconnecting": "正在重新连接浏览器…",

@@ -33,7 +33,7 @@ impl Browser {
         self.recording.clear();
         self.confirmation = None;
         self.notice = None;
-        self.surface.clear(Some(window), cx);
+        self.clear_surfaces(Some(window), cx);
         let installing = matches!(phase, Phase::Installing(_));
         self.phase = phase;
         let ctx = self.ctx.clone();
@@ -47,7 +47,7 @@ impl Browser {
                 pane.input = None;
                 pane.confirmation = None;
                 pane.state = None;
-                pane.surface.clear(Some(window), cx);
+                pane.clear_surfaces(Some(window), cx);
                 cx.notify();
             });
         }));
@@ -81,7 +81,7 @@ impl Browser {
             .is_none_or(|current| current.active_tab_id != state.active_tab_id);
         if switched {
             self.viewport.reset();
-            self.surface.clear(Some(window), cx);
+            self.clear_surfaces(Some(window), cx);
         }
         self.state = Some(state);
         if switched || !self.address.focus_handle(cx).is_focused(window) {
@@ -153,7 +153,7 @@ async fn watch(
                 pane.confirmation = None;
                 pane.state = None;
                 pane.phase = Phase::Reconnecting;
-                pane.surface.clear(Some(window), cx);
+                pane.clear_surfaces(Some(window), cx);
                 cx.notify();
                 pane.local() && !pane.stop.loading()
             })
@@ -201,7 +201,14 @@ async fn connect(
                     .await;
                 if let Some(picture) = picture {
                     let _ = pane.update_in(cx, |pane, window, cx| {
-                        if pane.tab().is_some_and(|tab| tab.tab_id == picture.tab) {
+                        if let Some(inspector) = pane
+                            .inspector
+                            .as_mut()
+                            .filter(|inspector| inspector.tab == picture.tab)
+                        {
+                            inspector.surface.replace(picture, window, cx);
+                            cx.notify();
+                        } else if pane.tab().is_some_and(|tab| tab.tab_id == picture.tab) {
                             pane.surface.replace(picture, window, cx);
                             cx.notify();
                         }
@@ -229,8 +236,14 @@ async fn connect(
                             })
                             .await?;
                         if let Some(state) = snapshot.state {
-                            let _ = pane
-                                .update_in(cx, |pane, window, cx| pane.accept(state, window, cx));
+                            let _ = pane.update_in(cx, |pane, window, cx| {
+                                let current = message["state"]["activeTabId"].as_str()
+                                    == Some(state.active_tab_id.as_str());
+                                pane.accept(state, window, cx);
+                                if current {
+                                    pane.dock(&message["dock"], window, cx);
+                                }
+                            });
                         }
                     }
                     _ => {}

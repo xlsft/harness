@@ -1,5 +1,6 @@
 //! Session browser. The selected session owns the process, this pane owns one viewer.
 
+mod inspector;
 mod live;
 mod navigation;
 mod preview;
@@ -39,7 +40,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
         })
         .detach();
         cx.on_release_in(window, |pane, window, cx| {
-            pane.surface.clear(Some(window), cx)
+            pane.clear_surfaces(Some(window), cx)
         })
         .detach();
         let mut browser = Browser {
@@ -51,6 +52,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             input: None,
             state: None,
             surface: Surface::default(),
+            inspector: None,
             viewport: viewport::Viewport::default(),
             phase: Phase::Opening,
             notice: None,
@@ -98,6 +100,7 @@ struct Browser {
     input: Option<async_channel::Sender<Frame>>,
     state: Option<BrowserState>,
     surface: Surface,
+    inspector: Option<inspector::Inspector>,
     viewport: viewport::Viewport,
     phase: Phase,
     notice: Option<&'static str>,
@@ -170,7 +173,7 @@ impl Browser {
                     .await
             },
             |this, cx| {
-                this.surface.clear(None, cx);
+                this.clear_surfaces(None, cx);
                 this.reader = None;
                 this.input = None;
                 this.state = None;
@@ -213,7 +216,23 @@ impl Browser {
 impl Render for Browser {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::from_appearance(window.appearance());
-        let frame = pane::frame(theme);
+        let frame = pane::frame(theme)
+            .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                if inspector::shortcut(&event.keystroke)
+                    && this.can_inspect()
+                    && !this.address.read(cx).composing()
+                {
+                    cx.stop_propagation();
+                    if !event.is_held {
+                        this.inspect(cx);
+                    }
+                }
+            }))
+            .capture_key_up(cx.listener(|this, event: &gpui::KeyUpEvent, _, cx| {
+                if inspector::shortcut(&event.keystroke) && this.can_inspect() {
+                    cx.stop_propagation();
+                }
+            }));
         if !self.local() {
             return frame.child(pane::empty(
                 "globe",
@@ -355,9 +374,10 @@ impl Render for Browser {
                 ),
             ),
             Phase::Watching
-                if self
-                    .tab()
-                    .is_none_or(|tab| matches!(tab.url.as_str(), "" | "about:blank")) =>
+                if self.inspector.is_none()
+                    && self
+                        .tab()
+                        .is_none_or(|tab| matches!(tab.url.as_str(), "" | "about:blank")) =>
             {
                 frame.child(self.viewport(
                     pane::empty(

@@ -180,6 +180,12 @@ impl Browser {
                 this.send(json!({"type":"takeover","on":on}), cx);
             })),
         )
+        .items((!state.real_chrome).then(|| {
+            menu_item(tt("browser.action.devTools"))
+                .selected(self.inspector.is_some())
+                .disabled(!self.can_inspect())
+                .on_click(cx.listener(|this, _, _, cx| this.inspect(cx)))
+        }))
         .item(
             menu_item(tt("browser.action.clearData"))
                 .danger()

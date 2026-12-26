@@ -65,6 +65,7 @@
   "auth.session.expired": "Sign in again to continue",
   "auth.version.updateRequired": "Update Harness to continue",
   "browser.action.clearData": "Clear browsing data",
+  "browser.action.devTools": "Chrome DevTools",
   "browser.address.copy": "Copy page address",
   "browser.address.placeholder": "Type a URL",
   "browser.connection.reconnecting": "Reconnecting to the browser…",
