@@ -7,9 +7,13 @@ publish.workspace = true
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 gpui.workspace = true
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 harness-locales = { path = "../locales" }
 harness-markdown = { path = "../markdown" }
 harness-session = { path = "../session" }
 harness-ui = { path = "../ui" }
 harness-wire = { path = "../wire" }
 harness-workspace = { path = "../workspace" }
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }

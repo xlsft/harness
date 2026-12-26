@@ -2758,6 +2758,7 @@ dependencies = [
  "harness-ui",
  "harness-wire",
  "harness-workspace",
+ "image",
 ]
 
 [[package]]

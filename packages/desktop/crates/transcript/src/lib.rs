@@ -2,6 +2,7 @@
 
 mod content;
 mod message;
+mod preview;
 mod time;
 mod timeline;
 mod tools;
@@ -204,7 +205,7 @@ impl Transcript {
         self.registry.group(session.tool(id)?)
     }
 
-    fn render_row(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
+    fn render_row(&self, index: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = Theme::dark();
         let Some(current) = self
             .session
@@ -222,7 +223,7 @@ impl Transcript {
                         Some(Event::AssistantMessage(_) | Event::UserMessage(_))
                     ) =>
                 {
-                    self.message(*i, frame, current.writable(), theme, cx)
+                    self.message(*i, frame, current.writable(), theme, window, cx)
                 }
                 Some(frame) => content::event(*i, frame.event.as_ref(), theme),
                 None => div(),
@@ -236,7 +237,7 @@ impl Transcript {
             Some(Row::Streaming(blocks)) => content::streaming(blocks, theme),
             Some(Row::Tool(id)) => current
                 .tool(id)
-                .map(|call| self.card(index, id, call, theme, cx))
+                .map(|call| self.card(index, id, call, theme, window, cx))
                 .unwrap_or_else(div),
             None => div(),
         };
@@ -278,7 +279,7 @@ impl Render for Transcript {
         view.child(
             list(
                 self.list.clone(),
-                cx.processor(|this, index, _, cx| this.render_row(index, cx)),
+                cx.processor(|this, index, window, cx| this.render_row(index, window, cx)),
             )
             .size_full(),
         )

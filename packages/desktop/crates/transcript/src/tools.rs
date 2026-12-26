@@ -54,7 +54,8 @@ impl Transcript {
         id: &str,
         call: ToolCall<'_>,
         theme: Theme,
-        cx: &Context<Self>,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
     ) -> Div {
         let card = self.registry.present(call, self.capabilities);
         let (label, color) = status(call, theme);
@@ -89,7 +90,9 @@ impl Transcript {
             id: id.to_owned(),
         };
         let open = self.expanded.contains(id);
-        if card.body.is_some() {
+        let mut images = crate::preview::images(call).peekable();
+        let has_images = images.peek().is_some();
+        if card.body.is_some() || has_images {
             let target = target.clone();
             let label = if open {
                 tt("Hide output")
@@ -148,6 +151,17 @@ impl Transcript {
                     .px(px(12.))
                     .py(px(8.))
                     .child(body),
+            );
+        }
+        if open && has_images {
+            let mut previews = crate::preview::Previews::default();
+            view = view.child(
+                column()
+                    .gap(px(6.))
+                    .p(px(8.))
+                    .border_t_1()
+                    .border_color(theme.line)
+                    .children(images.map(|image| previews.render(index, image, theme, window, cx))),
             );
         }
         view

@@ -58,7 +58,8 @@ impl Transcript {
         frame: &SessionEvent,
         writable: bool,
         theme: Theme,
-        cx: &Context<Self>,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
     ) -> Div {
         let (author, parts) = match frame.event.as_ref() {
             Some(Event::UserMessage(user)) => (Author::User, &user.content),
@@ -76,6 +77,7 @@ impl Transcript {
                 .py(px(9.)),
             Author::Assistant => view.w_full(),
         });
+        let mut previews = crate::preview::Previews::default();
         for (part_index, part) in parts.iter().enumerate() {
             body = match part.block.as_ref() {
                 Some(Block::Text(text)) if text.object.is_some() => body.child(tt("Attachment")),
@@ -90,7 +92,9 @@ impl Transcript {
                         .text_color(theme.muted)
                         .child(thinking.thinking.clone()),
                 ),
-                Some(Block::Image(_)) => body.child(tt("Image")),
+                Some(Block::Image(image)) => {
+                    body.child(previews.render(index, image, theme, window, cx))
+                }
                 Some(Block::Document(document)) if !document.title.is_empty() => {
                     body.child(document.title.clone())
                 }
