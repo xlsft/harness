@@ -1,5 +1,7 @@
+mod options;
 #[cfg(test)]
 mod tests;
+pub(super) use options::HOST_KEY;
 
 use super::*;
 use TrackerAuthMethod::*;
@@ -8,6 +10,7 @@ use harness_input::{Changed, TextInput};
 
 pub(super) struct Editor {
     provider: TrackerCapabilities,
+    scope: TrackerConnectionScope,
     draft: TrackerConnectionInput,
     name: Entity<TextInput>,
     address: Entity<TextInput>,
@@ -59,6 +62,7 @@ impl Editor {
     pub(super) fn new(
         provider: &TrackerCapabilities,
         saved: Option<&TrackerConnection>,
+        scope: TrackerConnectionScope,
         window: &mut Window,
         cx: &mut Context<Trackers>,
     ) -> Self {
@@ -88,9 +92,7 @@ impl Editor {
         );
         let login = field("", &draft.login);
         let client = field("", &draft.oauth_client_id);
-        let options: Vec<_> = provider
-            .option_fields
-            .iter()
+        let options: Vec<_> = options::visible(provider, scope)
             .map(|option| {
                 field(
                     &option.placeholder,
@@ -129,6 +131,7 @@ impl Editor {
         );
         Self {
             provider: provider.clone(),
+            scope,
             draft,
             name,
             address,
@@ -155,7 +158,7 @@ impl Editor {
             String::new()
         };
         set_secret(&mut input, self.secret.read(cx).value());
-        for (option, field) in self.provider.option_fields.iter().zip(&self.options) {
+        for (option, field) in options::visible(&self.provider, self.scope).zip(&self.options) {
             input
                 .options
                 .insert(option.key.clone(), field.read(cx).value().trim().into());
@@ -171,10 +174,7 @@ impl Editor {
                 self.secret.read(cx).value(),
             )
             .is_none()
-            && self
-                .provider
-                .option_fields
-                .iter()
+            && options::visible(&self.provider, self.scope)
                 .zip(&self.options)
                 .all(|(option, field)| {
                     !option.required || !field.read(cx).value().trim().is_empty()
@@ -193,7 +193,7 @@ impl Editor {
 
     pub(super) fn render(
         &self,
-        scope: TrackerConnectionScope,
+        hosts: Option<&harness_wire::harness::vcs::v1::ListConnectionsResponse>,
         theme: Theme,
         cx: &Context<Trackers>,
     ) -> Div {
@@ -265,45 +265,8 @@ impl Editor {
         if let Some(hint) = hint.filter(|h| !h.help.is_empty()) {
             content = content.child(div().text_color(theme.muted).child(hint.help.clone()));
         }
-        for (i, (option, field)) in self
-            .provider
-            .option_fields
-            .iter()
-            .zip(&self.options)
-            .enumerate()
-        {
-            if option.allowed_values.is_empty() {
-                content = content.child(pane::field(option.label.clone(), field.clone(), theme));
-            } else {
-                let mut choices = row().flex_wrap().gap(px(4.));
-                for (n, value) in option.allowed_values.iter().enumerate() {
-                    let value = value.clone();
-                    choices = choices.child(
-                        button(
-                            (gpui::SharedString::from(format!("tracker-option-{i}")), n),
-                            value.clone(),
-                            theme,
-                        )
-                        .selected(field.read(cx).value() == value)
-                        .on_click(cx.listener(
-                            move |this, _, window, cx| {
-                                if let Some(editor) = &this.editor {
-                                    editor.options[i].update(cx, |input, cx| {
-                                        input.set_value(value.clone(), window, cx)
-                                    });
-                                    this.edited(cx);
-                                }
-                            },
-                        )),
-                    );
-                }
-                content = content.child(pane::field(option.label.clone(), choices, theme));
-            }
-            if !option.help.is_empty() {
-                content = content.child(div().text_color(theme.muted).child(option.help.clone()));
-            }
-        }
-        if scope == TrackerConnectionScope::Admin {
+        content = self.options(content, hosts, theme, cx);
+        if self.scope == TrackerConnectionScope::Admin {
             let label = tt("trackers.network.private");
             content = content.child(pane::setting(
                 label,

@@ -44,6 +44,7 @@ struct Trackers {
     editor: Option<Editor>,
     removal: Option<(String, Confirmation)>,
     authorizing: bool,
+    hosts: Resource<harness_wire::harness::vcs::v1::ListConnectionsResponse>,
 }
 
 pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
@@ -56,6 +57,7 @@ pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
             editor: None,
             removal: None,
             authorizing: false,
+            hosts: Resource::default(),
         };
         view.load(cx);
         view
@@ -88,6 +90,7 @@ impl Trackers {
     }
 
     fn reset(&mut self, cx: &mut Context<Self>) {
+        self.hosts.clear();
         self.editor = None;
         self.removal = None;
         self.change.clear();
@@ -103,7 +106,18 @@ impl Trackers {
         cx: &mut Context<Self>,
     ) {
         self.reset(cx);
-        self.editor = Some(Editor::new(provider, saved, window, cx));
+        if self.scope == TrackerConnectionScope::Admin
+            && provider
+                .option_fields
+                .iter()
+                .any(|field| field.key == form::HOST_KEY)
+        {
+            let service = self.ctx.service.clone();
+            self.hosts.load(cx, |this| &mut this.hosts, async move {
+                service.list_vcs_connections(Default::default()).await
+            });
+        }
+        self.editor = Some(Editor::new(provider, saved, self.scope, window, cx));
     }
 
     fn entry(
@@ -292,7 +306,10 @@ impl Render for Trackers {
         }
         if let Some(editor) = &self.editor {
             return frame.child(body.when(!busy, |body| {
-                body.child(editor.render(self.scope, theme, cx))
+                body.when(self.hosts.loading(), |body| {
+                    body.child(pane::loading(theme))
+                })
+                .child(editor.render(self.hosts.data(), theme, cx))
             }));
         }
         let (providers, entries) = directory.entries();
