@@ -40,7 +40,7 @@ impl Providers {
         let id = self.selected.as_deref()?;
         data.providers
             .iter()
-            .find(|p| p.id == id && p.group == "llm")
+            .find(|p| p.id == id && p.group == self.group())
     }
 
     fn preset(&self, provider: &llm::Provider) -> Option<&llm::ProviderPreset> {
@@ -48,7 +48,7 @@ impl Providers {
             .data()?
             .presets
             .iter()
-            .find(|p| p.group == "llm" && p.id == provider.preset_id)
+            .find(|p| p.group == self.group() && p.id == provider.preset_id)
     }
 
     pub(super) fn save_secret(
@@ -174,7 +174,7 @@ impl Providers {
                 cx.listener(|this, _, _, cx| this.load_protocols(cx)),
             ));
         }
-        if preset.is_none_or(|p| p.cloud.is_empty()) {
+        if provider.group == "llm" && preset.is_none_or(|p| p.cloud.is_empty()) {
             body = body.child(
                 div()
                     .text_color(theme.muted)

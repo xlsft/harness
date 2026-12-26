@@ -101,6 +101,14 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
 }
 
 impl Providers {
+    fn group(&self) -> &'static str {
+        match self.ctx.section.as_deref() {
+            Some("search") => "search",
+            Some("image") => "image",
+            _ => "llm",
+        }
+    }
+
     fn load(&mut self, refresh: bool, cx: &mut Context<Self>) {
         if self.save.loading() {
             return;
@@ -372,7 +380,7 @@ impl Providers {
                 }
             }
             Catalog::Api(data) => {
-                for provider in data.providers.iter().filter(|p| p.group == "llm") {
+                for provider in data.providers.iter().filter(|p| p.group == self.group()) {
                     if self.selected.as_deref() == Some(&provider.id) {
                         return self.remote(body, provider, theme, cx);
                     }
@@ -406,7 +414,7 @@ impl Render for Providers {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::from_appearance(window.appearance());
         let mut view = pane::frame(theme);
-        if self.selected.is_none() && self.form.is_none() {
+        if self.group() == "llm" && self.selected.is_none() && self.form.is_none() {
             view = view.child(
                 pane::toolbar(theme)
                     .id("provider-tabs")

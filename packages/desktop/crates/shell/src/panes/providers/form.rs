@@ -71,23 +71,35 @@ pub(super) enum Form {
 }
 
 fn personal_provider(
-    data: &llm::ListPresetsResponse,
+    data: Option<&llm::ListPresetsResponse>,
+    group: &str,
     protocol: &str,
     name: &str,
     url: &str,
     key: &str,
 ) -> Option<llm::CreateProviderRequest> {
-    let protocol = data
-        .protocols
-        .iter()
-        .find(|p| p.group == "llm" && p.id == protocol && !p.id.is_empty())?;
+    let protocol = match group {
+        "search" => "searxng",
+        "image" | "llm" => {
+            &data?
+                .protocols
+                .iter()
+                .find(|p| p.group == group && p.id == protocol && !p.id.is_empty())?
+                .id
+        }
+        _ => return None,
+    };
     Some(llm::CreateProviderRequest {
         scope: llm::ProviderScope::Personal as i32,
-        group: protocol.group.clone(),
-        r#type: protocol.id.clone(),
+        group: group.into(),
+        r#type: protocol.into(),
         display_name: name.trim().into(),
         base_url: url.trim().into(),
-        api_key: key.into(),
+        api_key: if group == "search" {
+            String::new()
+        } else {
+            key.into()
+        },
         ..Default::default()
     })
 }
@@ -110,11 +122,12 @@ impl Providers {
             |this| &mut this.presets,
             async move { service.list_presets(llm::ListPresetsRequest {}).await },
             |this, _| {
+                let group = this.group();
                 if let Some(Form::Endpoint { protocol, .. }) = &mut this.form
                     && let Some(first) = this
                         .presets
                         .data()
-                        .and_then(|data| data.protocols.iter().find(|p| p.group == "llm"))
+                        .and_then(|data| data.protocols.iter().find(|p| p.group == group))
                 {
                     protocol.clone_from(&first.id);
                 }
@@ -127,7 +140,7 @@ impl Providers {
             return;
         }
         let local = self.tab == Tab::Local;
-        if !local {
+        if !local && self.group() != "search" {
             self.load_protocols(cx);
         }
         let url = cx.new(|cx| {
@@ -265,15 +278,14 @@ impl Providers {
                 ..
             }) if harness_links::browser_address(url.read(cx).value().trim()) => {
                 if self.tab == Tab::Api {
-                    let Some(request) = self.presets.data().and_then(|data| {
-                        personal_provider(
-                            data,
-                            protocol,
-                            name.read(cx).value(),
-                            url.read(cx).value(),
-                            key.read(cx).value(),
-                        )
-                    }) else {
+                    let Some(request) = personal_provider(
+                        self.presets.data(),
+                        self.group(),
+                        protocol,
+                        name.read(cx).value(),
+                        url.read(cx).value(),
+                        key.read(cx).value(),
+                    ) else {
                         return;
                     };
                     self.mutate(async move { service.create_provider(request).await }, cx);
@@ -429,7 +441,7 @@ impl Providers {
                     self.endpoint_label().unwrap_or_default(),
                     theme,
                 ));
-                if !local {
+                if !local && self.group() != "search" {
                     if let Some(error) = self.presets.error() {
                         return body.child(pane::retry(
                             error.to_owned(),
@@ -440,7 +452,7 @@ impl Providers {
                     let Some(data) = self.presets.data() else {
                         return body.child(pane::loading(theme));
                     };
-                    let protocols = data.protocols.iter().filter(|p| p.group == "llm");
+                    let protocols = data.protocols.iter().filter(|p| p.group == self.group());
                     let Some(current) = protocols.clone().find(|p| p.id == *protocol) else {
                         return body.child(pane::empty(
                             "server",
@@ -480,7 +492,9 @@ impl Providers {
                             url.clone(),
                             theme,
                         ))
-                        .child(pane::field(tt("providers.form.apiKey"), key.clone(), theme)),
+                        .when(self.group() != "search", |body| {
+                            body.child(pane::field(tt("providers.form.apiKey"), key.clone(), theme))
+                        }),
                     if local {
                         tt("common.action.add")
                     } else {
@@ -527,7 +541,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_offered_llm_protocols_can_create_personal_providers() {
+    fn custom_protocols_are_scoped_to_the_requested_group() {
         let data = llm::ListPresetsResponse {
             protocols: vec![
                 llm::ProviderProtocol {
@@ -545,7 +559,8 @@ mod tests {
         };
         let create = |protocol| {
             personal_provider(
-                &data,
+                Some(&data),
+                "llm",
                 protocol,
                 " My endpoint ",
                 " https://example.org/v1 ",
@@ -559,5 +574,18 @@ mod tests {
         assert_eq!(request.display_name, "My endpoint");
         assert_eq!(request.base_url, "https://example.org/v1");
         assert!(!request.allow_private_network);
+        assert!(personal_provider(Some(&data), "image", "custom", "", "", "").is_none());
+        let search = personal_provider(
+            None,
+            "search",
+            "custom",
+            "",
+            "https://example.org",
+            "unused",
+        )
+        .unwrap();
+        assert_eq!(search.r#type, "searxng");
+        assert!(search.api_key.is_empty());
+        assert_eq!(search.group, "search");
     }
 }
