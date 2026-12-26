@@ -5,6 +5,7 @@ use harness_ui::{Theme, icon_button, row, tooltip};
 use super::{
     Shell,
     navigation::{SIDEBAR_WIDTH, narrow, title},
+    sidebar::Location,
 };
 
 const TRAFFIC_LIGHT_INSET: f32 = 84.;
@@ -115,39 +116,35 @@ impl Shell {
             None if self.selected.is_some() => tt("Opening session…"),
             None => tt("New session"),
         };
+        let label = row()
+            .pl(px(if expanded { 16. } else { 6. }))
+            .min_w_0()
+            .gap(px(8.));
+        let label = if let Some(editor) =
+            current.and_then(|info| self.rename_row(info, Location::Header, theme, cx))
+        {
+            label.child(editor.w(px(260.)).min_w_0())
+        } else {
+            label
+                .child(
+                    div()
+                        .id("header-title")
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(14.))
+                        .line_height(px(20.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(theme.strong)
+                        .tooltip(tooltip(heading.to_owned()))
+                        .child(heading.to_owned()),
+                )
+                .when_some(current, |view, info| {
+                    view.child(self.session_actions(info, Location::Header, theme, cx))
+                })
+        };
         header
             .pr(px(16.))
-            .child(
-                row()
-                    .pl(px(if expanded { 16. } else { 6. }))
-                    .min_w_0()
-                    .gap(px(8.))
-                    .child(
-                        div()
-                            .id("header-title")
-                            .min_w_0()
-                            .truncate()
-                            .text_size(px(14.))
-                            .line_height(px(20.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(theme.strong)
-                            .tooltip(tooltip(heading.to_owned()))
-                            .child(heading.to_owned()),
-                    )
-                    .when(current.is_some(), |view| {
-                        view.child(
-                            icon_button(
-                                "session-menu",
-                                "down",
-                                unavailable(tt("Session menu")),
-                                theme,
-                            )
-                            .hit_size(16.)
-                            .size(14.)
-                            .disabled(true),
-                        )
-                    }),
-            )
+            .child(label)
             .child(drag_region())
             .when(current.is_some(), |view| {
                 view.child(session_tools(theme, compact))

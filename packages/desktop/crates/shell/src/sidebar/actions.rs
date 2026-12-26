@@ -9,37 +9,60 @@ use harness_wire::harness::agent::v1::{SessionInfo, UpdateSessionRequest};
 
 use crate::{Command, Shell};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Location {
+    Sidebar,
+    Header,
+}
+
 pub(super) struct Rename {
+    location: Location,
     id: String,
     field: Entity<TextInput>,
     _submit: Subscription,
 }
 
 impl Shell {
-    pub(super) fn session_actions(
+    pub(crate) fn session_actions(
         &self,
         info: &SessionInfo,
+        location: Location,
         theme: Theme,
         cx: &mut Context<Self>,
     ) -> Menu {
         let trigger = row()
             .id("trigger")
-            .debug_selector(|| format!("session-actions-{}", info.id))
-            .size(px(20.))
-            .opacity(0.)
-            .group_hover("session-row", |style| style.opacity(1.))
-            .bg(theme.hover)
             .justify_center()
             .rounded(px(5.))
-            .hover(|style| style.bg(theme.raised))
-            .tooltip(tooltip(tt("Session actions")))
-            .child(icon("more", 14., theme.strong));
+            .hover(|style| style.bg(theme.raised));
+        let (trigger, anchor) = match location {
+            Location::Sidebar => (
+                trigger
+                    .debug_selector(|| format!("session-actions-{}", info.id))
+                    .size(px(20.))
+                    .opacity(0.)
+                    .group_hover("session-row", |style| style.opacity(1.))
+                    .bg(theme.hover)
+                    .tooltip(tooltip(tt("Session actions")))
+                    .child(icon("more", 14., theme.strong)),
+                MenuAnchor::TopRight,
+            ),
+            Location::Header => (
+                trigger
+                    .debug_selector(|| "header-session-actions".into())
+                    .size(px(16.))
+                    .tooltip(tooltip(tt("Session menu")))
+                    .child(icon("down", 14., theme.muted)),
+                MenuAnchor::BottomLeft,
+            ),
+        };
         let id = SharedString::from(info.id.clone());
         let pin = id.clone();
         let rename = id.clone();
         let pinned = info.pinned;
         menu(SharedString::from(format!("actions-{id}")), trigger, theme)
-            .anchor(MenuAnchor::TopRight)
+            .anchor(anchor)
+            .disabled(self.busy() || info.archived)
             .width(320.)
             .item(
                 menu_item(if pinned { tt("Unpin") } else { tt("Pin") })
@@ -53,9 +76,9 @@ impl Shell {
                 menu_item(tt("Rename"))
                     .debug_id("session-rename-action")
                     .icon("edit")
-                    .on_click(
-                        cx.listener(move |this, _, window, cx| this.rename(&rename, window, cx)),
-                    ),
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.rename(&rename, location, window, cx)
+                    })),
             )
             .separator()
             .item(
@@ -93,7 +116,13 @@ impl Shell {
         );
     }
 
-    fn rename(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    fn rename(
+        &mut self,
+        id: &str,
+        location: Location,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(info) = self.sessions.get(id) else {
             return;
         };
@@ -105,6 +134,7 @@ impl Shell {
         field.read(cx).focus_handle(cx).focus(window);
         let submit = cx.subscribe(&field, |this, _, _: &Submit, cx| this.save_title(cx));
         self.sidebar.rename = Some(Rename {
+            location,
             id: id.to_owned(),
             field,
             _submit: submit,
@@ -154,14 +184,20 @@ impl Shell {
         self.resolve(Command::UpdateSession(request), cx);
     }
 
-    pub(super) fn rename_row(
+    pub(crate) fn rename_row(
         &self,
         info: &SessionInfo,
+        location: Location,
         theme: Theme,
         cx: &mut Context<Self>,
     ) -> Option<Stateful<Div>> {
-        let Rename { id, field, .. } = self.sidebar.rename.as_ref()?;
-        if *id != info.id {
+        let Rename {
+            id,
+            field,
+            location: current,
+            ..
+        } = self.sidebar.rename.as_ref()?;
+        if *id != info.id || location != *current {
             return None;
         }
         let cancel = icon_button("dismiss", "x", tt("Cancel"), theme)

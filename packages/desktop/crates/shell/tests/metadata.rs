@@ -96,3 +96,27 @@ fn archive_requires_confirmation_and_explicitly_unpins(cx: &mut TestAppContext) 
         }
     );
 }
+
+#[gpui::test]
+fn header_renames_the_active_session_with_the_sidebar_hidden(cx: &mut TestAppContext) {
+    let (app, cx) = sidebar(cx);
+    app.open(cx);
+    app.finish(cx);
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-b"
+    } else {
+        "ctrl-b"
+    });
+    click(cx, "header-session-actions");
+    click(cx, "session-rename-action");
+    assert!(cx.debug_bounds("session-rename").unwrap().center().y < px(44.));
+    cx.simulate_keystrokes("n a m e enter");
+    assert_eq!(
+        update(&app),
+        UpdateSessionRequest {
+            session_id: "chat".into(),
+            title: Some("name".into()),
+            ..Default::default()
+        }
+    );
+}

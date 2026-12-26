@@ -19,6 +19,7 @@ use harness_ui::{
 };
 
 use super::Shell;
+pub(super) use actions::Location;
 use groups::Grouping;
 
 #[derive(Default)]

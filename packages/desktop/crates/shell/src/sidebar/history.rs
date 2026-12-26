@@ -4,6 +4,7 @@ use harness_ui::{Theme, column, icon, icon_button, row, tooltip};
 use harness_wire::harness::agent::v1::{SessionInfo, SessionStatus};
 
 use super::{
+    Location,
     groups::{Grouping, Section, checkout, groups},
     interactive, item,
     tree::{Entry, tree},
@@ -218,7 +219,7 @@ impl Shell {
 
     fn session_row(&self, entry: Entry<'_>, theme: Theme, cx: &mut Context<Self>) -> Stateful<Div> {
         let info = entry.info;
-        if let Some(view) = self.rename_row(info, theme, cx) {
+        if let Some(view) = self.rename_row(info, Location::Sidebar, theme, cx) {
             return view;
         }
         let id = info.id.clone();
@@ -302,7 +303,7 @@ impl Shell {
                 .absolute()
                 .right(px(5.))
                 .top(px(4.))
-                .child(self.session_actions(info, theme, cx)),
+                .child(self.session_actions(info, Location::Sidebar, theme, cx)),
         );
         interactive(control, theme).on_click(cx.listener(move |this, _, _, cx| {
             if !selected || this.active.is_none() {
