@@ -69,6 +69,7 @@ pub struct TextInput {
     layout: Option<TextLayout>,
     scroll: ScrollHandle,
     reveal: bool,
+    preferred_x: Option<Pixels>,
 }
 
 impl EventEmitter<Submit> for TextInput {}
@@ -100,6 +101,7 @@ impl TextInput {
             layout: None,
             scroll: ScrollHandle::new(),
             reveal: false,
+            preferred_x: None,
         }
     }
 
@@ -205,6 +207,7 @@ impl TextInput {
     }
 
     fn reveal_caret(&mut self, cx: &mut Context<Self>) {
+        self.preferred_x = None;
         self.reveal = true;
         cx.notify();
     }

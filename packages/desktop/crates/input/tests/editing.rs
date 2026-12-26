@@ -211,3 +211,31 @@ fn search_delegates_navigation_to_menu_but_keeps_text_editing(cx: &mut TestAppCo
         assert_eq!(field.read(cx).cursor(), 1);
     });
 }
+
+#[gpui::test]
+fn vertical_navigation_keeps_the_original_column_across_short_lines(cx: &mut TestAppContext) {
+    let (input, cx) = editor(cx);
+    input.update_in(cx, |field, window, cx| {
+        field.set_value("abcdef\nx\nabcdef", window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("left left up");
+    assert_eq!(cx.update(|_, cx| input.read(cx).cursor()), 8);
+    cx.simulate_keystrokes("shift-up");
+    assert_eq!(cx.update(|_, cx| input.read(cx).selection()), 4..8);
+    cx.simulate_keystrokes("down down");
+    assert_eq!(cx.update(|_, cx| input.read(cx).cursor()), 13);
+    cx.simulate_keystrokes("up left up");
+    assert_eq!(cx.update(|_, cx| input.read(cx).cursor()), 0);
+}
+
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn mac_text_shortcuts_move_extend_and_delete_in_the_focused_field(cx: &mut TestAppContext) {
+    let (input, cx) = editor(cx);
+    cx.simulate_keystrokes("a b c ctrl-a ctrl-f shift-ctrl-f");
+    cx.dispatch_action(Edit::Copy);
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "b");
+    cx.simulate_keystrokes("ctrl-d ctrl-e ctrl-h");
+    assert_eq!(value(&input, cx), "a");
+}

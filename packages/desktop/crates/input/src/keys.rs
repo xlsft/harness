@@ -85,7 +85,18 @@ pub fn init(cx: &mut App) {
         movement("cmd-right", End);
         movement("cmd-up", StartOfText);
         movement("cmd-down", EndOfText);
-        cx.bind_keys([binding("cmd-backspace", Key::Delete(Home))]);
+        movement("ctrl-a", Home);
+        movement("ctrl-e", End);
+        movement("ctrl-b", Left);
+        movement("ctrl-f", Right);
+        movement("ctrl-p", Up);
+        movement("ctrl-n", Down);
+        cx.bind_keys([
+            binding("cmd-backspace", Key::Delete(Home)),
+            binding("cmd-delete", Key::Delete(End)),
+            binding("ctrl-h", Key::Delete(Left)),
+            binding("ctrl-d", Key::Delete(Right)),
+        ]);
     } else {
         movement("ctrl-home", StartOfText);
         movement("ctrl-end", EndOfText);
@@ -154,12 +165,18 @@ impl TextInput {
                 return cx.propagate();
             }
             Key::Move(direction, extend) => {
-                self.buffer
-                    .select(self.destination(direction, extend), extend);
-                return self.moved(cx);
+                let target = self.destination(direction, extend);
+                self.buffer.select(target, extend);
+                let preferred_x = self.preferred_x;
+                self.moved(cx);
+                if matches!(direction, Direction::Up | Direction::Down) {
+                    self.preferred_x = preferred_x;
+                }
+                return;
             }
             Key::Delete(direction) => {
-                if !self.buffer.delete_to(self.destination(direction, false)) {
+                let target = self.destination(direction, false);
+                if !self.buffer.delete_to(target) {
                     return;
                 }
             }
@@ -174,7 +191,7 @@ impl TextInput {
         self.changed(cx);
     }
 
-    fn destination(&self, direction: Direction, extend: bool) -> usize {
+    fn destination(&mut self, direction: Direction, extend: bool) -> usize {
         use Direction::*;
         let head = self.buffer.head;
         let selection = self.buffer.selection();
@@ -195,7 +212,14 @@ impl TextInput {
                     return head;
                 };
                 let delta = if direction == Up { -0.5 } else { 1.5 };
-                self.index(point(caret.x, caret.y + layout.line_height() * delta))
+                // Keep the requested horizontal position across short and empty lines.
+                let x = *self
+                    .preferred_x
+                    .get_or_insert(caret.x - layout.bounds().left());
+                self.index(point(
+                    layout.bounds().left() + x,
+                    caret.y + layout.line_height() * delta,
+                ))
             }
         }
     }
