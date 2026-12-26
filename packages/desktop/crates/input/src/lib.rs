@@ -20,6 +20,7 @@ pub use confirmation::Confirmation;
 pub use keys::{Direction, Edit, Key, init};
 
 const MASK: &str = "•";
+const MAX_VISIBLE_LINES: usize = 8;
 
 /// Emitted on Enter outside of IME composition. The owner decides when to clear the value.
 pub struct Submit;
@@ -313,7 +314,11 @@ impl Render for TextInput {
                     .relative()
                     .w_full()
                     .min_h(height)
-                    .max_h(if self.multiline { height * 6 } else { height })
+                    .max_h(if self.multiline {
+                        height * MAX_VISIBLE_LINES
+                    } else {
+                        height
+                    })
                     .overflow_scroll()
                     .track_scroll(&self.scroll)
                     .when(!self.multiline || self.value().is_empty(), |field| {
@@ -370,6 +375,41 @@ mod tests {
             assert!(spans[0].1.background_color.is_none());
             assert!(spans[2].1.background_color.is_none());
         });
+    }
+
+    #[gpui::test]
+    fn multiline_viewport_grows_through_trailing_newlines_and_caps_before_scrolling(
+        cx: &mut TestAppContext,
+    ) {
+        let (input, cx) = cx.add_window_view(|window, cx| TextInput::embedded("", window, cx));
+        for (text, height) in [
+            ("x", 20.),
+            ("x\n", 40.),
+            ("x\n\n", 60.),
+            ("1\n2\n3\n4\n5\n6\n7\n8\n9", 160.),
+            ("", 20.),
+        ] {
+            input.update_in(cx, |field, window, cx| field.set_value(text, window, cx));
+            cx.run_until_parked();
+            // GPUI request_animation_frame notifies the view next frame. The test host has no display link.
+            input.update_in(cx, |_, _, cx| cx.notify());
+            cx.run_until_parked();
+            cx.update(|_, cx| {
+                let field = input.read(cx);
+                assert_eq!(field.scroll.bounds().size.height, px(height), "{text:?}");
+                let caret = field
+                    .layout
+                    .as_ref()
+                    .unwrap()
+                    .position_for_index(field.cursor())
+                    .unwrap();
+                assert!(caret.y >= field.scroll.bounds().top());
+                assert!(
+                    caret.y + px(20.) <= field.scroll.bounds().bottom(),
+                    "{text:?}"
+                );
+            });
+        }
     }
 
     #[gpui::test]
