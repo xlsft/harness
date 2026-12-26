@@ -267,6 +267,10 @@ macro_rules! feature_queries {
                 revoke_auth REVOKE_AUTH RevokeAuth RevokeAuthRequest RevokeAuthResponse;
             }
             agent::local_tracker_service {
+                list_all_knowledge_sources LIST_ALL_KNOWLEDGE_SOURCES ListAllKnowledgeSources ListAllKnowledgeSourcesRequest ListAllKnowledgeSourcesResponse;
+                browse_knowledge BROWSE_KNOWLEDGE BrowseKnowledge BrowseKnowledgeRequest BrowseKnowledgeResponse;
+                search_all_knowledge SEARCH_ALL_KNOWLEDGE SearchAllKnowledge SearchAllKnowledgeRequest SearchAllKnowledgeResponse;
+                read_knowledge READ_KNOWLEDGE ReadKnowledge ReadKnowledgeRequest ReadKnowledgeResponse;
                 list_local_tracker_connections LIST_LOCAL_TRACKER_CONNECTIONS ListLocalTrackerConnections ListLocalTrackerConnectionsRequest ListLocalTrackerConnectionsResponse;
                 save_local_tracker_connection SAVE_LOCAL_TRACKER_CONNECTION SaveLocalTrackerConnection SaveLocalTrackerConnectionRequest SaveLocalTrackerConnectionResponse;
                 delete_local_tracker_connection DELETE_LOCAL_TRACKER_CONNECTION DeleteLocalTrackerConnection DeleteLocalTrackerConnectionRequest DeleteLocalTrackerConnectionResponse;
@@ -379,6 +383,11 @@ macro_rules! feature_queries {
             }
             vcs::vcs_service {
                 list_vcs_connections LIST_CONNECTIONS ListVcsConnections ListConnectionsRequest ListConnectionsResponse;
+            }
+            library::knowledge_service {
+                create_knowledge_document CREATE_KNOWLEDGE_DOCUMENT CreateKnowledgeDocument CreateKnowledgeDocumentRequest CreateKnowledgeDocumentResponse;
+                update_knowledge_document UPDATE_KNOWLEDGE_DOCUMENT UpdateKnowledgeDocument UpdateKnowledgeDocumentRequest UpdateKnowledgeDocumentResponse;
+                delete_knowledge_document DELETE_KNOWLEDGE_DOCUMENT DeleteKnowledgeDocument DeleteKnowledgeDocumentRequest DeleteKnowledgeDocumentResponse;
             }
             llm::provider_service {
                 get_search GET_SEARCH GetSearch GetSearchRequest GetSearchResponse;
