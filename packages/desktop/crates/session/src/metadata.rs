@@ -5,6 +5,13 @@ use harness_wire::harness::agent::v1::{
 use crate::Session;
 
 impl Session {
+    /// Start a read-only projection from a catalog entry until a subscription catches up.
+    pub fn from_info(info: SessionInfo) -> Self {
+        let mut session = Self::new(&info.id);
+        session.replace_info(info);
+        session
+    }
+
     /// Merge the agent's normalized values for fields explicitly changed by UpdateSession.
     /// Return false if the response does not belong to the current session or no snapshot exists.
     pub fn apply_update(&mut self, request: &UpdateSessionRequest, updated: &SessionInfo) -> bool {
@@ -113,6 +120,15 @@ mod tests {
             event: Some(event),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn catalog_metadata_does_not_claim_subscription_readiness() {
+        let session = Session::from_info(info());
+        assert_eq!(session.id(), "s");
+        assert_eq!(session.info(), Some(&info()));
+        assert!(!session.caught_up());
+        assert!(!session.writable());
     }
 
     #[test]
