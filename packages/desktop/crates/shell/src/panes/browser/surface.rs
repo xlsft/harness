@@ -2,12 +2,12 @@
 
 use super::Browser;
 use gpui::{
-    App, Bounds, Context, Div, Keystroke, Modifiers, MouseButton, ObjectFit, Pixels, Point,
-    RenderImage, Size, Window, canvas, div, img, prelude::*, px, size,
+    App, Context, Div, Keystroke, Modifiers, MouseButton, Pixels, Point, RenderImage, Size, Window,
+    div, prelude::*, px, size,
 };
 use harness_ui::{Theme, decode_frame, pane};
 use serde_json::{Value, json};
-use std::{cell::Cell, rc::Rc, sync::Arc};
+use std::sync::Arc;
 
 pub(super) struct Picture {
     pub tab: String,
@@ -39,38 +39,26 @@ impl Picture {
 
 #[derive(Default)]
 pub(super) struct Surface {
-    picture: Option<Picture>,
-    bounds: Rc<Cell<Bounds<Pixels>>>,
+    frame: harness_ui::Surface,
+    css: Size<f32>,
     pressed: Option<MouseButton>,
 }
 
 impl Surface {
     pub(super) fn clear(&mut self, window: Option<&mut Window>, cx: &mut App) {
-        if let Some(previous) = self.picture.take() {
-            cx.drop_image(previous.image, window);
-        }
+        self.frame.clear(window, cx);
         self.pressed = None;
     }
 
     pub(super) fn replace(&mut self, picture: Picture, window: &mut Window, cx: &mut App) {
-        if let Some(previous) = self.picture.replace(picture) {
-            cx.drop_image(previous.image, Some(window));
-        }
+        self.css = picture.css;
+        self.frame.replace(picture.image, Some(window), cx);
     }
 
     fn pointer(&self, position: Point<Pixels>, modifiers: Modifiers, event: &str) -> Option<Value> {
-        let picture = self.picture.as_ref()?;
-        let bounds = ObjectFit::Contain.get_bounds(self.bounds.get(), picture.image.size(0));
-        if bounds.size.width <= px(0.)
-            || bounds.size.height <= px(0.)
-            || (!bounds.contains(&position) && self.pressed.is_none())
-        {
-            return None;
-        }
-        let x =
-            ((position.x - bounds.origin.x) / bounds.size.width).clamp(0., 1.) * picture.css.width;
-        let y = ((position.y - bounds.origin.y) / bounds.size.height).clamp(0., 1.)
-            * picture.css.height;
+        let position = self.frame.fraction(position, self.pressed.is_some())?;
+        let x = position.x * self.css.width;
+        let y = position.y * self.css.height;
         Some(json!({"type":"mouse","event":event,"x":x,"y":y,"modifiers":mask(modifiers)}))
     }
 }
@@ -144,22 +132,13 @@ impl Browser {
     }
 
     pub(super) fn stage(&self, theme: Theme, cx: &Context<Self>) -> Div {
-        let Some(picture) = &self.surface.picture else {
+        if !self.surface.frame.ready() {
             return pane::loading(theme);
-        };
-        let bounds = self.surface.bounds.clone();
-        let mut stage = div()
-            .id("browser-page")
-            .size_full()
-            .relative()
-            .track_focus(&self.focus)
-            .focus(|style| style.border_1().border_color(theme.accent))
-            .child(img(picture.image.clone()).size_full())
-            .child(
-                canvas(move |area, _, _| bounds.set(area), |_, _, _, _| {})
-                    .absolute()
-                    .size_full(),
-            )
+        }
+        let mut stage = self
+            .surface
+            .frame
+            .stage("browser-page", &self.focus, theme)
             .on_mouse_move(cx.listener(|this, event: &gpui::MouseMoveEvent, _, cx| {
                 if let Some(message) = this
                     .surface

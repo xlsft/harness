@@ -11,6 +11,7 @@ mod menu;
 pub mod pane;
 mod preview;
 mod rows;
+mod surface;
 mod theme;
 mod tooltip;
 
@@ -25,6 +26,7 @@ pub use keycap::{keycap, primary_shortcut};
 pub use menu::{Menu, MenuAnchor, MenuItem, menu, menu_item};
 pub use preview::{PREVIEW_BYTES, Previews, decode_frame, decode_preview};
 pub use rows::{RowFocus, folder_action, group_action, list_action, list_row};
+pub use surface::Surface;
 pub use theme::Theme;
 pub use tooltip::tooltip;
 
