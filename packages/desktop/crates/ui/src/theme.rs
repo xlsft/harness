@@ -1,4 +1,10 @@
 use gpui::{Rgba, WindowAppearance, rgb};
+use std::cell::Cell;
+
+thread_local! {
+    // GPUI renders every window on the application thread.
+    static MODE: Cell<&'static str> = const { Cell::new("system") };
+}
 
 /// Surface, foreground and semantic tokens shared by native controls.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,8 +34,28 @@ pub struct Theme {
 }
 
 impl Theme {
-    /// Resolve system appearance without retaining a window handle.
+    /// Return the device preference currently applied to native windows.
+    pub fn mode() -> &'static str {
+        MODE.get()
+    }
+
+    /// Apply the acknowledged device setting and report whether windows need a refresh.
+    pub fn set_mode(value: &str) -> bool {
+        let mode = match value {
+            "dark" => "dark",
+            "light" => "light",
+            _ => "system",
+        };
+        MODE.replace(mode) != mode
+    }
+
+    /// Resolve a device override or follow live system appearance.
     pub fn from_appearance(appearance: WindowAppearance) -> Self {
+        match Self::mode() {
+            "light" => return Self::light(),
+            "dark" => return Self::dark(),
+            _ => {}
+        }
         match appearance {
             WindowAppearance::Dark | WindowAppearance::VibrantDark => Self::dark(),
             WindowAppearance::Light | WindowAppearance::VibrantLight => Self::light(),
@@ -138,6 +164,27 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn device_mode_can_override_and_release_the_system_appearance() {
+        assert!(Theme::set_mode("light"));
+        assert!(!Theme::set_mode("light"));
+        assert_eq!(
+            Theme::from_appearance(WindowAppearance::Dark),
+            Theme::light()
+        );
+        assert!(Theme::set_mode("dark"));
+        assert_eq!(
+            Theme::from_appearance(WindowAppearance::Light),
+            Theme::dark()
+        );
+        assert!(Theme::set_mode(""));
+        assert_eq!(Theme::mode(), "system");
+        assert_eq!(
+            Theme::from_appearance(WindowAppearance::Light),
+            Theme::light()
+        );
     }
 
     #[test]
