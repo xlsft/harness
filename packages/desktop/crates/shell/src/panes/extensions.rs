@@ -3,6 +3,7 @@
 mod auth;
 mod changes;
 mod connectors;
+mod form;
 
 use gpui::{AnyElement, AnyView, App, Context, Window, div, prelude::*};
 use harness_input::Confirmation;
@@ -31,6 +32,7 @@ enum Listing {
 
 struct Extensions {
     ctx: PaneContext,
+    form: Option<form::Form>,
     tab: Tab,
     folder: String,
     revision: Option<(String, u64)>,
@@ -46,6 +48,7 @@ pub(super) fn open(ctx: PaneContext, _: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
         let mut view = Extensions {
             ctx,
+            form: None,
             tab: Tab::Connectors,
             folder: String::new(),
             revision: None,
@@ -93,6 +96,7 @@ impl Extensions {
         if self.save.loading() {
             return;
         }
+        self.form = None;
         self.revision = self.ctx.mcp_revision();
         self.login.clear();
         self.save.clear();
@@ -140,6 +144,9 @@ impl Extensions {
     }
 
     fn listing(&self, theme: Theme, cx: &Context<Self>) -> AnyElement {
+        if let Some(form) = &self.form {
+            return self.editor(form, theme, cx).into_any_element();
+        }
         if self.listing.loading() {
             return pane::loading(theme).into_any_element();
         }
@@ -212,7 +219,7 @@ impl Render for Extensions {
         }
         let theme = Theme::from_appearance(window.appearance());
         let tabs = pane::select_menu("mcp-tabs", self.tab.label(), theme)
-            .disabled(self.save.loading())
+            .disabled(self.save.loading() || self.form.is_some())
             .items([Tab::Connectors, Tab::Commands, Tab::Resources].map(|tab| {
                 menu_item(tab.label())
                     .selected(self.tab == tab)
@@ -229,12 +236,29 @@ impl Render for Extensions {
                 pane::toolbar(theme)
                     .child(tabs)
                     .child(div().flex_1())
+                    .when(
+                        matches!(self.listing.data(), Some(Listing::Connectors(_)))
+                            && self.form.is_none(),
+                        |bar| {
+                            bar.child(
+                                icon_button("mcp-add", "plus", tt("Add an MCP server"), theme)
+                                    .disabled(self.save.loading())
+                                    .on_click(
+                                        cx.listener(|this, _, window, cx| this.add(window, cx)),
+                                    ),
+                            )
+                        },
+                    )
                     .when(self.save.loading(), |bar| {
                         bar.child(spinner("mcp-saving", 14., theme.accent))
                     })
                     .child(
                         icon_button("mcp-refresh", "refresh", tt("Refresh"), theme)
-                            .disabled(self.listing.loading() || self.save.loading())
+                            .disabled(
+                                self.listing.loading()
+                                    || self.save.loading()
+                                    || self.form.is_some(),
+                            )
                             .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
                     ),
             )
