@@ -82,6 +82,11 @@ pub enum Update {
     /// The requested host identity. Only the worker receives tunnel credentials.
     Host(Option<String>),
     Connecting,
+    /// Verified local account first. Managed devices omit all other identities.
+    Accounts {
+        recent: Vec<RecentAccount>,
+        managed: bool,
+    },
     Profile(Box<InitializeResponse>),
     Folders(Vec<RecentFolder>),
     Connected(Catalog),

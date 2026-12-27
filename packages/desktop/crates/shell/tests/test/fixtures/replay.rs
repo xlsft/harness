@@ -56,6 +56,22 @@ impl Replay {
         )
     }
 
+    pub fn accounts(&self, managed: bool, cx: &mut VisualTestContext) {
+        let recent = ["first", "other"]
+            .into_iter()
+            .map(|local| harness_actions::RecentAccount {
+                server: "https://team.test/base".into(),
+                email: format!("{local}@team.test"),
+                name: local.into(),
+                alias: None,
+            })
+            .collect();
+        self.events
+            .try_send(Update::Accounts { recent, managed })
+            .unwrap();
+        cx.run_until_parked();
+    }
+
     pub fn open(&self, cx: &mut VisualTestContext) {
         self.events
             .try_send(Update::Opening("chat".into()))

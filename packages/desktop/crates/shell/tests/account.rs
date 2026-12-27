@@ -271,3 +271,29 @@ fn appearance_menu_changes_mode_inside_settings(cx: &mut TestAppContext) {
     ));
     Theme::set_mode(previous);
 }
+
+#[gpui::test]
+fn another_identity_on_the_same_server_still_requests_device_login(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    app.accounts(false, cx);
+    click(cx, "server-trigger");
+    click(cx, "account-open-server");
+    assert_eq!(cx.opened_url().as_deref(), Some("https://team.test/base"));
+    click(cx, "server-trigger");
+    click(cx, "menu-item-4");
+    assert!(
+        matches!(app.commands.try_recv(), Ok(Command::SwitchAccount(target)) if target=="https://team.test/base")
+    );
+}
+
+#[gpui::test]
+fn managed_server_has_no_switch_action(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    app.accounts(true, cx);
+    click(cx, "server-trigger");
+    assert!(cx.debug_bounds("account-open-server").is_some());
+    assert!(cx.debug_bounds("menu-item-4").is_none());
+    assert!(app.commands.is_empty());
+}

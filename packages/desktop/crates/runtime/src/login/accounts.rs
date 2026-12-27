@@ -10,6 +10,30 @@ const ACCOUNT_LIMIT: usize = 6;
 pub(super) struct RecentAccounts(pub(super) Vec<RecentAccount>);
 
 impl RecentAccounts {
+    pub(super) fn load(
+        auth: &harness_auth::Auth,
+        status: &Status,
+        managed: bool,
+    ) -> Vec<RecentAccount> {
+        // Do not present stale identities as the signed-in account if whoami omitted a field.
+        let mut accounts = Self::default();
+        if !accounts.remember(status, None) {
+            return Vec::new();
+        }
+        if let Ok(file) = harness_platform::Preferences::recent_accounts(auth.isolated_home())
+            && let Ok(saved) = file.read::<Vec<RecentAccount>>()
+        {
+            accounts.0 = saved.unwrap_or_default();
+            if accounts.remember(status, None) {
+                let _ = file.write(&accounts.0);
+            }
+        }
+        if managed {
+            accounts.0.truncate(1);
+        }
+        accounts.0
+    }
+
     /// Update the device history after sign-in. Return whether the file needs rewriting.
     pub(super) fn remember(&mut self, status: &Status, alias: Option<&str>) -> bool {
         if !status.signed_in || status.incompatible.is_some() {

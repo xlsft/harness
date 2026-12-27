@@ -40,6 +40,7 @@ enum ContextMenu {
 
 #[derive(Default)]
 pub(super) struct Sidebar {
+    accounts: Option<account::Accounts>,
     grouping: Grouping,
     history: index::History,
     order: order::Order,
@@ -56,6 +57,7 @@ pub(super) struct Sidebar {
 
 impl Sidebar {
     pub(super) fn disconnect(&mut self) {
+        self.accounts = None;
         self.close_overlays();
         self.select_account(None);
         self.history = Default::default();

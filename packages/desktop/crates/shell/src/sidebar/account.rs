@@ -1,4 +1,5 @@
 use gpui::{Context, Div, FontWeight, Hsla, div, hsla, prelude::*, px, white};
+use harness_actions::RecentAccount;
 use harness_locales::tt;
 use harness_ui::{MenuAnchor, Theme, icon, icon_button, menu, menu_item, row, tooltip};
 
@@ -19,17 +20,55 @@ fn avatar_color(seed: &str) -> Hsla {
     hsla((hash % 12) as f32 / 12., 0.52, 0.42, 1.)
 }
 
+pub(super) struct Accounts {
+    recent: Vec<RecentAccount>,
+    managed: bool,
+}
+
+fn host(server: &str) -> &str {
+    let address = server
+        .split_once("://")
+        .map_or(server, |(_, address)| address);
+    address.split('/').next().unwrap_or(address)
+}
+
+fn labels(account: &RecentAccount) -> (&str, String) {
+    if let Some(alias) = account
+        .alias
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        return (alias, account.email.clone());
+    }
+    let server = host(&account.server);
+    if account.name.is_empty() {
+        (&account.email, server.to_owned())
+    } else {
+        (&account.name, format!("{} · {server}", account.email))
+    }
+}
+
 impl Shell {
+    pub(crate) fn set_accounts(&mut self, recent: Vec<RecentAccount>, managed: bool) {
+        self.sidebar.accounts = Some(Accounts { recent, managed });
+    }
+
     pub(super) fn account(&self, cx: &mut Context<Self>) -> Div {
         let theme = Theme::current();
 
-        let email = self
-            .profile
-            .as_deref()
-            .map_or("", |profile| &profile.user_email);
-        let name = email
-            .split('@')
-            .next()
+        let accounts = self.sidebar.accounts.as_ref();
+        let active = accounts.and_then(|accounts| accounts.recent.first());
+        let email = active
+            .map(|account| account.email.as_str())
+            .unwrap_or_else(|| {
+                self.profile
+                    .as_deref()
+                    .map_or("", |profile| profile.user_email.as_str())
+            });
+        let name = active
+            .map(|account| account.name.as_str())
+            .filter(|name| !name.is_empty())
+            .or_else(|| email.split('@').next())
             .filter(|s| !s.is_empty())
             .unwrap_or(tt("settings.account.title"));
         let initial = name
@@ -131,25 +170,69 @@ impl Shell {
             version.push_str(" · v");
             version.push_str(&profile.server_version);
         }
-        let server = menu(
+        let header = active.map_or(version, |account| host(&account.server).to_owned());
+        let mut server = menu(
             "server",
             row()
                 .id("server-icon")
+                .debug_selector(|| "server-trigger".into())
                 .size(px(28.))
                 .justify_center()
-                .tooltip(tooltip(tt("common.label.server")))
+                .tooltip(tooltip(header.clone()))
                 .child(icon("server", 15., theme.muted)),
         )
         .anchor(MenuAnchor::TopRight)
         .disabled(self.busy())
-        .item(menu_item(version))
-        .item(
-            menu_item(tt("common.action.refresh"))
-                .icon("refresh")
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.navigate(Command::Retry, cx);
-                })),
-        );
+        .width(280.)
+        .item(menu_item(header));
+        if let Some(account) = active.filter(|item| harness_links::browser_address(&item.server)) {
+            let url = account.server.clone();
+            server = server.item(
+                menu_item(tt("common.action.openInBrowser"))
+                    .debug_id("account-open-server")
+                    .icon("external")
+                    .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&url))),
+            );
+        } else {
+            server = server.item(
+                menu_item(tt("common.action.refresh"))
+                    .icon("refresh")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.navigate(Command::Retry, cx);
+                    })),
+            );
+        }
+        if let Some(accounts) =
+            accounts.filter(|accounts| !accounts.managed && !accounts.recent.is_empty())
+        {
+            server = server.separator();
+            for (index, account) in accounts.recent.iter().enumerate() {
+                let (title, subtitle) = labels(account);
+                let target = account.server.clone();
+                let email = account.email.clone();
+                server = server.item(
+                    menu_item(title.to_owned())
+                        .description(subtitle)
+                        .selected(index == 0)
+                        .disabled(index == 0)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if index != 0
+                                && this
+                                    .sidebar
+                                    .accounts
+                                    .as_ref()
+                                    .filter(|list| !list.managed)
+                                    .and_then(|list| list.recent.get(index))
+                                    .is_some_and(|entry| {
+                                        entry.server == target && entry.email == email
+                                    })
+                            {
+                                this.navigate(Command::SwitchAccount(target.clone()), cx);
+                            }
+                        })),
+                );
+            }
+        }
         row()
             .debug_selector(|| "sidebar-account".into())
             .h(px(46.))

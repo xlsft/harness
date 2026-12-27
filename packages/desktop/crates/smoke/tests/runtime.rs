@@ -151,6 +151,10 @@ impl Window {
 
     async fn connect(&self, project: Option<&Path>) -> Catalog {
         assert!(matches!(self.response().await, Update::Connecting));
+        assert!(matches!(
+            self.response().await,
+            Update::Accounts { managed: false, .. }
+        ));
         assert!(matches!(self.response().await, Update::Profile(info)
             if info.model_ids.iter().any(|model| model == "fake-model")));
         let Update::Folders(recent) = self.response().await else {

@@ -419,6 +419,7 @@ impl Shell {
                 self.error = None;
                 self.screen = Screen::Connecting;
             }
+            Update::Accounts { recent, managed } => self.set_accounts(recent, managed),
             Update::Profile(profile) => {
                 self.scope = scope::AccountScope::resolve(&profile, self.active_host.as_deref());
                 self.sidebar.select_account(self.scope);

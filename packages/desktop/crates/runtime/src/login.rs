@@ -2,7 +2,7 @@ mod accounts;
 
 use accounts::RecentAccounts;
 use async_channel::{Receiver, Sender};
-use harness_actions::{Command, RecentAccount, Update};
+use harness_actions::{Command, Update};
 use harness_auth::{Auth, Error, Upgrade, server_hint};
 use harness_locales::{format_tt, tt};
 use harness_platform::Preferences;
@@ -63,14 +63,17 @@ pub(super) async fn authenticate(
         return Ok(require_upgrade(upgrade, commands, updates).await);
     }
     if status.signed_in {
-        // A missing or unwritable local history must never block the active session.
-        if let Ok(file) = Preferences::recent_accounts(auth.isolated_home())
-            && let Ok(previous) = file.read::<Vec<RecentAccount>>()
+        let managed = !auth
+            .machine()
+            .await
+            .is_ok_and(|policy| policy.server_url.is_empty());
+        let recent = RecentAccounts::load(auth, &status, managed);
+        if updates
+            .send(Update::Accounts { recent, managed })
+            .await
+            .is_err()
         {
-            let mut accounts = RecentAccounts(previous.unwrap_or_default());
-            if accounts.remember(&status, None) {
-                let _ = file.write(&accounts.0);
-            }
+            return Ok(Outcome::Closed);
         }
         return Ok(Outcome::Ready);
     }
@@ -212,6 +215,7 @@ async fn verify(auth: &Auth, server: &str, updates: &Sender<Update>) -> Result<(
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use harness_actions::RecentAccount;
     use std::{fs, os::unix::fs::PermissionsExt, time::Duration};
     use tempfile::TempDir;
     use tokio::time::timeout;
@@ -234,12 +238,15 @@ mod tests {
         let (home, auth) = profile();
         let (_other_home, other) = profile();
         let (_commands, requests) = async_channel::bounded(1);
-        let (events, _updates) = async_channel::bounded(1);
+        let (events, updates) = async_channel::bounded(1);
         fs::write(home.path().join("signed_in"), "").unwrap();
         assert!(matches!(
             authenticate(&auth, &requests, &events, None).await,
             Ok(Outcome::Ready)
         ));
+        assert!(
+            matches!(updates.try_recv().unwrap(), Update::Accounts { managed:false, recent } if recent.len()==1 && recent[0].email=="user@example.org")
+        );
         auth.logout().await.unwrap();
         let accounts = Preferences::recent_accounts(auth.isolated_home())
             .unwrap()
