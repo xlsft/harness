@@ -1,4 +1,4 @@
-use gpui::{AnyElement, ClipboardItem, Context, Div, div, prelude::*, px};
+use gpui::{AnyElement, ClipboardItem, Context, Div, Entity, Window, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
 use harness_ui::{
     Diff, Theme, column, diff_stats, icon, icon_button, list_action, menu, menu_item, pane, row,
@@ -50,6 +50,25 @@ pub(super) fn patch(file: &FileDiff) -> Option<Diff> {
             hunk.header.as_str(),
         )
     }))
+}
+
+// GPUI retires keyed state when a row leaves the virtual list. A lazy file
+// response can change independently of its containing disk snapshot.
+pub(super) fn mounted_patch<V: 'static>(
+    file: &FileDiff,
+    index: usize,
+    listing_revision: u64,
+    file_revision: u64,
+    window: &mut Window,
+    cx: &mut Context<V>,
+) -> Entity<Option<Diff>> {
+    window.with_element_namespace(("changes", cx.entity_id()), |window| {
+        window.with_element_namespace(("listing", listing_revision), |window| {
+            window.with_element_namespace(("file", index), |window| {
+                window.use_keyed_state(("patch", file_revision), cx, |_, _| patch(file))
+            })
+        })
+    })
 }
 
 pub(super) fn message(file: &FileDiff) -> Option<&'static str> {
@@ -258,7 +277,12 @@ impl Changes {
             .child(actions)
     }
 
-    pub(super) fn file_row(&self, index: usize, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn file_row(
+        &self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let Some(data) = self.listing() else {
             return div().into_any_element();
         };
@@ -293,7 +317,19 @@ impl Changes {
                 .child(pane::section(message).px(px(12.)).py(px(8.)))
                 .into_any_element();
         }
-        let Some(diff) = patch(file) else {
+        let projected = if self.diff.data().is_some() {
+            let revision = self
+                .patches
+                .get(&file.path)
+                .map_or(0, |resource| resource.revision());
+            mounted_patch(file, index, self.diff.revision(), revision, window, cx)
+                .read(cx)
+                .clone()
+        } else {
+            // Transcript fallback has no disk revision and can change during a turn.
+            patch(file)
+        };
+        let Some(diff) = projected else {
             return view
                 .child(pane::error(tt("changes.error.loadFile")))
                 .into_any_element();

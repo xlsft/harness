@@ -48,6 +48,60 @@ fn binary_documents_renames_and_oversized_files_explain_missing_content() {
     assert_eq!(message(&file), Some("Renamed, no line changes"));
 }
 
+#[gpui::test]
+fn mounted_patch_reuses_the_projection_until_either_snapshot_changes(
+    cx: &mut gpui::TestAppContext,
+) {
+    use gpui::{Context, EntityId, IntoElement, Render, Window, div};
+
+    #[derive(Default)]
+    struct Row {
+        file: FileDiff,
+        listing: u64,
+        lazy: u64,
+        projection: Option<EntityId>,
+    }
+
+    impl Render for Row {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let cached =
+                super::file::mounted_patch(&self.file, 0, self.listing, self.lazy, window, cx);
+            assert_eq!(cached.read(cx).as_ref().unwrap().line_count(), 2_000);
+            self.projection = Some(cached.entity_id());
+            div()
+        }
+    }
+
+    let (row, cx) = cx.add_window_view(|_, _| Row {
+        file: FileDiff {
+            hunks: vec![FileDiffHunk {
+                new_start: 1,
+                new_lines: 2_000,
+                lines: vec!["+line".into(); 2_000],
+                ..Default::default()
+            }],
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let mut draw = |listing, lazy| {
+        row.update(cx, |row, cx| {
+            row.listing = listing;
+            row.lazy = lazy;
+            row.projection = None;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        row.read_with(cx, |row, _| row.projection.unwrap())
+    };
+    let first = draw(1, 0);
+    assert_eq!(draw(1, 0), first);
+    let loaded = draw(1, 1);
+    assert_ne!(loaded, first);
+    assert_eq!(draw(1, 1), loaded);
+    assert_ne!(draw(2, 1), loaded);
+}
+
 #[test]
 fn file_diff_preserves_wire_coordinates_and_complete_copy_text() {
     let file = FileDiff {

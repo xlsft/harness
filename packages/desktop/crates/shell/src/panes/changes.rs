@@ -312,7 +312,7 @@ impl Render for Changes {
         .child(
             list(
                 self.list.clone(),
-                cx.processor(move |this, index, _, cx| this.file_row(index, cx)),
+                cx.processor(move |this, index, window, cx| this.file_row(index, window, cx)),
             )
             .flex_1()
             .min_h_0()
