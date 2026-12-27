@@ -4,6 +4,11 @@ use harness_auth::{Auth, Error, RecentAccounts, Upgrade, server_hint};
 use harness_locales::{format_tt, tt};
 use harness_platform::Preferences;
 
+pub(super) enum Intent {
+    Switch(String),
+    Recover(&'static str),
+}
+
 pub(super) enum Outcome {
     Ready,
     Logout,
@@ -31,12 +36,26 @@ pub(super) async fn authenticate(
     auth: &Auth,
     commands: &Receiver<Command>,
     updates: &Sender<Update>,
-    mut switch: Option<String>,
+    intent: Option<Intent>,
 ) -> Result<Outcome, &'static str> {
     let status = auth
         .whoami()
         .await
         .map_err(|_| tt("auth.error.checkSession"))?;
+    let (mut switch, mut error) = match intent {
+        Some(Intent::Switch(_)) if status.signed_in => {
+            (None, Some(tt("auth.error.signOut").to_owned()))
+        }
+        Some(Intent::Switch(target)) => (Some(target), None),
+        Some(Intent::Recover(reason)) => (None, Some(reason.to_owned())),
+        None => (None, None),
+    };
+    if status.signed_in
+        && let Some(message) = error.take()
+        && updates.send(Update::Error(message)).await.is_err()
+    {
+        return Ok(Outcome::Closed);
+    }
     if let Some(upgrade) = status.incompatible {
         return Ok(require_upgrade(upgrade, commands, updates).await);
     }
@@ -63,7 +82,6 @@ pub(super) async fn authenticate(
             server_hint(&saved)
         })
         .unwrap_or_default();
-    let mut error = None;
     loop {
         let policy = auth
             .machine()
@@ -238,6 +256,47 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn failed_switch_rechecks_the_old_account_without_starting_the_destination() {
+        let (home, auth) = profile();
+        let selected = prepare_switch(&auth, "wait.test").await.unwrap();
+        let (commands, requests) = async_channel::bounded(1);
+        commands.close();
+        let (events, updates) = async_channel::bounded(4);
+        fs::write(home.path().join("signed_in"), "").unwrap();
+        for intent in [Intent::Recover("stop failed"), Intent::Switch(selected)] {
+            assert!(matches!(
+                authenticate(&auth, &requests, &events, Some(intent)).await,
+                Ok(Outcome::Ready)
+            ));
+            assert!(matches!(updates.recv().await.unwrap(), Update::Error(_)));
+            while let Ok(update) = updates.try_recv() {
+                assert!(!matches!(
+                    update,
+                    Update::Code { .. } | Update::SignedOut { .. }
+                ));
+            }
+        }
+        auth.logout().await.unwrap();
+        assert!(matches!(
+            authenticate(
+                &auth,
+                &requests,
+                &events,
+                Some(Intent::Recover("sign-out failed"))
+            )
+            .await,
+            Ok(Outcome::Closed)
+        ));
+        assert!(
+            matches!(updates.recv().await.unwrap(), Update::SignedOut { pending: false, server, .. } if server == "https://wait.test")
+        );
+        assert!(
+            matches!(updates.recv().await.unwrap(), Update::Error(message) if message == "sign-out failed")
+        );
+        assert!(!home.path().join("pid").exists());
+    }
+
+    #[tokio::test]
     async fn a_switch_starts_once_and_cancellation_returns_to_manual_login() {
         let (_home, auth) = profile();
         let destination = prepare_switch(&auth, "wait.test/").await.unwrap();
@@ -257,7 +316,12 @@ mod tests {
         };
         let (result, ()) = timeout(Duration::from_secs(10), async {
             tokio::join!(
-                authenticate(&auth, &requests, &events, Some(destination.clone())),
+                authenticate(
+                    &auth,
+                    &requests,
+                    &events,
+                    Some(Intent::Switch(destination.clone()))
+                ),
                 window
             )
         })
@@ -288,7 +352,7 @@ mod tests {
         commands.close();
         let (events, updates) = async_channel::bounded(1);
         assert!(matches!(
-            authenticate(&auth, &requests, &events, Some(target)).await,
+            authenticate(&auth, &requests, &events, Some(Intent::Switch(target))).await,
             Ok(Outcome::Closed)
         ));
         assert!(

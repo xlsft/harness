@@ -41,7 +41,7 @@ impl Desktop {
     async fn drive(&mut self, commands: &Receiver<Command>, updates: &Sender<Update>) {
         let mut route = host::Route::default();
         let mut failure = None;
-        let mut switch = None;
+        let mut intent = None;
         loop {
             let result = if let Some(message) = failure.take() {
                 if updates.send(Update::Offline(message)).await.is_err() {
@@ -52,7 +52,7 @@ impl Desktop {
                 if updates.send(Update::Connecting).await.is_err() {
                     return;
                 }
-                self.connect(commands, updates, &mut route, switch.take())
+                self.connect(commands, updates, &mut route, intent.take())
                     .await
             };
             match result {
@@ -69,8 +69,13 @@ impl Desktop {
                         Ok(()) => {
                             route = host::Route::default();
                             if let Command::SwitchAccount(target) = command {
-                                switch = Some(target);
+                                intent = Some(login::Intent::Switch(target));
                             }
+                        }
+                        Err(error) if matches!(command, Command::SwitchAccount(_)) => {
+                            // The supervisor may have stopped. Recheck the actual account
+                            // once and never automatically sign in to a rejected target.
+                            intent = Some(login::Intent::Recover(error));
                         }
                         Err(error) => failure = Some(error.into()),
                     }
@@ -96,9 +101,9 @@ impl Desktop {
         commands: &Receiver<Command>,
         updates: &Sender<Update>,
         route: &mut host::Route,
-        switch: Option<String>,
+        intent: Option<login::Intent>,
     ) -> Result<Option<Command>, &'static str> {
-        match login::authenticate(&self.auth, commands, updates, switch).await? {
+        match login::authenticate(&self.auth, commands, updates, intent).await? {
             login::Outcome::Ready => {}
             login::Outcome::Logout => return Ok(Some(Command::Logout)),
             login::Outcome::Recheck => {
