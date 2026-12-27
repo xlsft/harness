@@ -183,6 +183,22 @@ fn switching_tabs_retires_old_input_and_keeps_the_new_pages_only_frame(cx: &mut 
             pane.inspector.as_ref().unwrap().focus.focus(window);
         });
     });
+    let wheel = || json!({"type":"mouse","event":"wheel","x":10,"y":10,"deltaY":12});
+    pane.update(cx, |pane, cx| {
+        assert!(pane.send(json!({"type":"switchTab","tab":"b"}), cx));
+        assert_eq!(pane.surface.dimensions(), Some(size(320., 480.)));
+        assert!(!pane.send(wheel(), cx));
+        assert!(!pane.send(json!({"type":"mouse","event":"move","x":10,"y":10}), cx));
+        assert!(!pane.send(json!({"type":"paste","text":"old"}), cx));
+    });
+    let Frame::Text(command) = commands.try_recv().unwrap() else {
+        panic!("expected switch")
+    };
+    assert_eq!(
+        serde_json::from_str::<Value>(&command).unwrap(),
+        json!({"type":"switchTab","tab":"b"})
+    );
+    assert!(commands.is_empty());
     push(frame("a", 400));
     announce();
     push(frame("a", 500));
@@ -229,6 +245,11 @@ fn switching_tabs_retires_old_input_and_keeps_the_new_pages_only_frame(cx: &mut 
         assert!(browser.inspector.is_none());
         assert!(browser.focus.is_focused(window));
     });
+    pane.update(cx, |pane, cx| assert!(pane.send(wheel(), cx)));
+    let Frame::Text(command) = commands.try_recv().unwrap() else {
+        panic!("expected resumed wheel")
+    };
+    assert_eq!(serde_json::from_str::<Value>(&command).unwrap(), wheel());
     let change = |id: &str, url: &str| {
         push(Frame::Text(
             json!({"type":"state","state":{"sessionId":"s","activeTabId":id,"tabs":[{"tabId":id,"url":url}]}}).to_string()
@@ -338,6 +359,16 @@ fn switching_tabs_retires_old_input_and_keeps_the_new_pages_only_frame(cx: &mut 
         assert_eq!(pane.tab().unwrap().title, "2");
         assert_eq!(pane.surface.dimensions(), Some(size(710., 480.)));
     });
+    pane.update(cx, |pane, cx| {
+        assert!(pane.send(json!({"type":"switchTab","tab":"missing"}), cx));
+    });
+    push(Frame::Text(json!({"type":"error"}).to_string()));
+    cx.run_until_parked();
+    assert!(
+        out.is_closed(),
+        "ambiguous switch failure must retire the socket"
+    );
+    pane.update(cx, |pane, cx| assert!(!pane.send(wheel(), cx)));
     pane.update_in(cx, |browser, window, cx| {
         assert!(browser.focus.is_focused(window));
         browser.accept(state("b", "about:blank"), window, cx);
@@ -349,8 +380,32 @@ fn switching_tabs_retires_old_input_and_keeps_the_new_pages_only_frame(cx: &mut 
         let other = cx.focus_handle();
         other.focus(window);
         assert!(browser.begin_reconnect(window, cx));
+        assert!(browser.switching.is_none());
         browser.accept(state("other", "about:blank"), window, cx);
         assert!(other.is_focused(window));
+    });
+}
+
+#[gpui::test]
+fn selection_acknowledges_the_first_visible_tab_without_an_active_id(cx: &mut TestAppContext) {
+    let Viewer {
+        pane,
+        cx,
+        commands,
+        out: _out,
+        requests: _requests,
+    } = viewer(cx, 4);
+    cx.run_until_parked();
+    pane.update_in(cx, |browser, window, cx| {
+        let select = || json!({"type":"switchTab","tab":"b"});
+        assert!(browser.send(select(), cx));
+        assert!(browser.switching.is_some());
+        let mut snapshot = state("b", "https://example.org/b");
+        snapshot.active_tab_id.clear();
+        browser.accept(snapshot, window, cx);
+        assert!(browser.switching.is_none());
+        assert!(browser.send(select(), cx));
+        assert_eq!(commands.len(), 1);
     });
 }
 

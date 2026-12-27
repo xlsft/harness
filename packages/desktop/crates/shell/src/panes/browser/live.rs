@@ -19,6 +19,16 @@ use std::{
 #[path = "test/fixtures/refresh.rs"]
 mod tests;
 
+// The socket does not correlate state or errors with a particular command.
+// Serialize selections and keep the last click while confirmation is pending.
+pub(super) struct Switch {
+    target: String,
+    next: Option<String>,
+    _timeout: gpui::Task<()>,
+}
+
+const SWITCH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 impl Browser {
     pub(super) fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.run(Phase::Opening, window, cx);
@@ -46,6 +56,7 @@ impl Browser {
         }
         self.change_page(window, cx);
         self.input = None;
+        self.switching = None;
         self.confirmation = None;
         self.state = None;
         self.phase = Phase::Reconnecting;
@@ -63,6 +74,7 @@ impl Browser {
         if self.busy() || !self.local() {
             return;
         }
+        self.switching = None;
         self.reader = None;
         self.input = None;
         self.state = None;
@@ -84,6 +96,7 @@ impl Browser {
             let _ = pane.update_in(cx, |pane, window, cx| {
                 pane.phase = phase;
                 pane.input = None;
+                pane.switching = None;
                 pane.confirmation = None;
                 pane.state = None;
                 pane.clear_surfaces(Some(window), cx);
@@ -94,7 +107,27 @@ impl Browser {
     }
 
     pub(super) fn send(&mut self, command: Value, cx: &mut Context<Self>) -> bool {
-        if self.state.is_none() {
+        let Some(state) = &self.state else {
+            return false;
+        };
+        let selection = (command["type"] == "switchTab")
+            .then(|| command["tab"].as_str())
+            .flatten();
+        if let Some(id) = selection {
+            if let Some(pending) = &mut self.switching {
+                pending.next = (pending.target != id).then(|| id.to_owned());
+                return true;
+            }
+            if Self::selected_tab(state).is_some_and(|tab| tab.tab_id == id) {
+                return true;
+            }
+            if self.pointer_captured() || self.held_keys() > 0 {
+                return false;
+            }
+        } else if self.switching.is_some()
+            && matches!(command["type"].as_str(), Some("mouse" | "key" | "paste"))
+        {
+            // The page under the cursor can still be A after Chrome selected B.
             return false;
         }
         let Some(input) = self.input.as_ref() else {
@@ -119,6 +152,21 @@ impl Browser {
                 self.report_input_failure(cx);
             }
             return false;
+        }
+        if let Some(id) = selection {
+            self.switching = Some(Switch {
+                target: id.to_owned(),
+                next: None,
+                _timeout: cx.spawn(async move |pane, cx| {
+                    Timer::after(SWITCH_TIMEOUT).await;
+                    // A coalesced state can omit the requested tab. Dropping
+                    // the sender reconnects the viewer with a fresh snapshot.
+                    let _ = pane.update(cx, |pane, cx| {
+                        pane.input = None;
+                        pane.report_input_failure(cx);
+                    });
+                }),
+            });
         }
         true
     }
@@ -155,7 +203,14 @@ impl Browser {
         } else if current.map(|tab| &tab.url) != next.map(|tab| &tab.url) {
             self.surface.reset_cursor();
         }
+        let confirmed = self
+            .switching
+            .as_ref()
+            .is_some_and(|switch| next.is_some_and(|tab| switch.target == tab.tab_id));
         self.state = Some(state);
+        if confirmed && let Some(next) = self.switching.take().and_then(|switch| switch.next) {
+            self.send(serde_json::json!({"type":"switchTab","tab":next}), cx);
+        }
         if switched || !self.address.focus_handle(cx).is_focused(window) {
             let url = self.tab().map_or("", |tab| tab.url.as_str());
             let value = if url == "about:blank" { "" } else { url };
@@ -261,6 +316,7 @@ async fn connect(
     let socket = ctx.service.socket(Host::Browser, response.ticket).await?;
     if pane
         .update_in(cx, |pane, window, cx| {
+            pane.switching = None;
             pane.input = Some(socket.input);
             pane.phase = Phase::Watching;
             if let Some(state) = response.state {
@@ -355,7 +411,15 @@ async fn connect(
                         }
                     }
                     Some("error") => {
-                        let _ = pane.update(cx, Browser::report_input_failure);
+                        if pane
+                            .update(cx, |pane, cx| {
+                                pane.report_input_failure(cx);
+                                pane.switching.is_some()
+                            })
+                            .unwrap_or(false)
+                        {
+                            return Ok(false);
+                        }
                     }
                     Some("state") => {
                         match pane.update_in(cx, |pane, window, cx| {
