@@ -234,6 +234,75 @@ fn toolbar_reserves_the_address_without_accepting_input_before_startup(cx: &mut 
 }
 
 #[gpui::test]
+fn recording_keeps_page_input_live_and_only_shows_the_published_path(cx: &mut TestAppContext) {
+    use gpui::{point, px};
+    use harness_actions::{Command, Query};
+    use harness_wire::harness::agent::v1::RecordBrowserResponse;
+
+    let (pane, cx) = toolbar_fixture(cx);
+    let (commands, requests) = async_channel::bounded(4);
+    let (input, sent) = async_channel::bounded(4);
+    pane.update(cx, |browser, cx| {
+        browser.preview = None;
+        browser.ctx.service = Service::new(commands);
+        browser.input = Some(input);
+        browser.state = Some(BrowserState {
+            session_id: "s".into(),
+            running: true,
+            ..Default::default()
+        });
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let address = cx.debug_bounds("browser-address").unwrap();
+    let record = point(address.right() + px(4. + 15.), address.center().y);
+    let path = format!("{}.gif", "long-name".repeat(32));
+    for on in [true, false] {
+        cx.simulate_click(record, Default::default());
+        cx.run_until_parked();
+        let Command::Query(Query::RecordBrowser(call)) = requests.try_recv().unwrap() else {
+            panic!("expected a recording request");
+        };
+        assert_eq!(call.request.session_id, "s");
+        assert_eq!(call.request.on, on);
+        cx.simulate_click(record, Default::default());
+        cx.run_until_parked();
+        assert!(requests.is_empty());
+        pane.update(cx, |browser, cx| {
+            browser.record(cx);
+            assert!(browser.send(json!({"type":"reload"}), cx));
+        });
+        cx.run_until_parked();
+        assert!(requests.is_empty());
+        assert!(matches!(sent.try_recv(), Ok(Frame::Text(_))));
+        call.reply
+            .try_send(Ok(RecordBrowserResponse {
+                path: if on { String::new() } else { path.clone() },
+                ..Default::default()
+            }))
+            .unwrap();
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("browser-record-saved").is_none());
+        // The socket owns the displayed state, including the final path after encoding.
+        pane.update(cx, |browser, cx| {
+            let state = browser.state.as_mut().unwrap();
+            state.recording = on;
+            state.last_recording = path.clone();
+            cx.notify();
+        });
+        cx.run_until_parked();
+        if on {
+            assert!(cx.debug_bounds("browser-record-saved").is_none());
+        }
+    }
+    let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
+    let saved = cx.debug_bounds("browser-record-saved").unwrap();
+    assert_eq!(saved.top(), toolbar.bottom());
+    assert_eq!(saved.size.width, toolbar.size.width);
+    assert_eq!(saved.size.height, px(27.));
+}
+
+#[gpui::test]
 fn viewport_row_tracks_the_painted_page_and_sends_presets(cx: &mut TestAppContext) {
     use super::Preset;
     use gpui::{point, px};

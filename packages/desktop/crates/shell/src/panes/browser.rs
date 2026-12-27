@@ -134,19 +134,24 @@ impl Browser {
     }
 
     fn busy(&self) -> bool {
-        self.stop.loading() || self.clear.loading() || self.recording.loading()
+        self.stop.loading() || self.clear.loading()
+    }
+
+    // Capturing the first frame and encoding a GIF must leave page input responsive.
+    fn recording_target(&self) -> Option<bool> {
+        self.state
+            .as_ref()
+            .filter(|_| !self.busy() && !self.recording.loading())
+            .map(|state| !state.recording)
     }
 
     fn record(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = &self.state else {
+        let Some(on) = self.recording_target().filter(|_| self.local()) else {
             return;
         };
-        if self.busy() || !self.local() || !state.running {
-            return;
-        }
         let request = RecordBrowserRequest {
             session_id: self.ctx.session_id.clone(),
-            on: !state.recording,
+            on,
         };
         let service = self.ctx.service.clone();
         self.recording
@@ -171,6 +176,7 @@ impl Browser {
                     .await
             },
             |this, cx| {
+                this.recording.clear();
                 this.clear_surfaces(None, cx);
                 this.reader = None;
                 this.input = None;
@@ -257,9 +263,16 @@ impl Render for Browser {
                 |frame, state| {
                     frame.child(
                         div()
+                            .debug_selector(|| "browser-record-saved".into())
+                            .flex_none()
+                            .min_w_0()
+                            .border_b_1()
+                            .border_color(theme.line)
                             .px(px(12.))
                             .py(px(4.))
                             .truncate()
+                            .text_size(px(12.))
+                            .line_height(px(18.))
                             .text_color(theme.muted)
                             .child(format_tt("browser.record.saved", &[&state.last_recording])),
                     )

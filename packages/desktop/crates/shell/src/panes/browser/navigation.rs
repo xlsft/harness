@@ -376,7 +376,7 @@ impl Browser {
                             },
                         )
                         .hit_size(30.)
-                        .disabled(busy || state.is_none_or(|state| !state.running))
+                        .disabled(self.recording_target().is_none())
                         .selected(recording)
                         .on_click(cx.listener(|this, _, _, cx| this.record(cx))),
                     )
