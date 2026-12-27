@@ -288,6 +288,8 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
                 window,
                 cx,
             )
+            .medium()
+            .leading_icon("search")
         });
         let device = crate::preferences::Device::shared(cx);
         let mut settings = Settings {
@@ -374,6 +376,7 @@ impl Settings {
                 ));
             }
             return div()
+                .debug_selector(|| "settings-compact".into())
                 .flex_none()
                 .p(px(12.))
                 .border_b_1()
@@ -383,13 +386,14 @@ impl Settings {
         }
         let query = self.search.read(cx).value();
         let mut list = pane::body("settings-sections")
+            .debug_selector(|| "settings-navigation".into())
             .flex_none()
-            .w(px(200.))
+            .flex_basis(px(200.))
             .h_full()
             .gap(px(2.))
             .border_r_1()
             .border_color(theme.line)
-            .child(div().mb(px(8.)).child(self.search.clone()));
+            .child(div().flex_none().mb(px(8.)).child(self.search.clone()));
         let mut group = None;
         for item in sections().into_iter().filter(|item| item.matches(query)) {
             if group.is_some_and(|previous| item.group != previous) {
@@ -406,6 +410,7 @@ impl Settings {
             let current = item.key == self.section;
             list = list.child(
                 list_action(pane::item(item.key))
+                    .debug_selector(move || format!("settings-section-{}", item.key))
                     .when(current, |view| {
                         view.bg(theme.hover).text_color(theme.strong)
                     })
@@ -454,6 +459,7 @@ impl Settings {
                 .into_any_element();
         }
         let body = pane::body(SharedString::from(self.section.clone()))
+            .debug_selector(|| "settings-content".into())
             .px(px(gutter))
             .pt(px(20.))
             .pb(px(32.));

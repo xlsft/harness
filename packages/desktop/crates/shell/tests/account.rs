@@ -74,3 +74,44 @@ fn settings_shortcut_preserves_the_draft_and_does_not_create_a_split(cx: &mut Te
     assert!(matches!(app.commands.try_recv(), Ok(Command::Create(_))));
     assert!(app.commands.is_empty());
 }
+
+#[gpui::test]
+fn settings_columns_keep_the_legacy_geometry_and_route_inside_the_dialog(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.run_until_parked();
+    click(cx, "account-trigger");
+    click(cx, "account-settings");
+    let dialog = cx.debug_bounds("modal-dialog").unwrap();
+    let nav = cx.debug_bounds("settings-navigation").unwrap();
+    let content = cx.debug_bounds("settings-content").unwrap();
+    assert_eq!(nav.size.width, px(200.));
+    assert_eq!(nav.left(), dialog.left() + px(1.));
+    assert_eq!(content.left(), nav.right());
+    assert_eq!(content.right(), dialog.right() - px(1.));
+    let entry = cx.debug_bounds("settings-section-sessions").unwrap();
+    assert_eq!(entry.size, size(px(175.), px(28.)));
+    assert_eq!(entry.left(), nav.left() + px(12.));
+    assert_eq!(entry.right(), nav.right() - px(13.));
+    click(cx, "settings-section-sessions");
+    assert!(
+        std::iter::from_fn(|| app.commands.try_recv().ok()).any(|cmd| matches!(
+            cmd,
+            Command::Query(harness_actions::Query::GetUserPreferences(_))
+        ))
+    );
+    assert_eq!(cx.debug_bounds("modal-dialog"), Some(dialog));
+    assert!(cx.debug_bounds("pane-host").is_none());
+    cx.simulate_resize(size(px(768.), px(720.)));
+    cx.run_until_parked();
+    assert_eq!(
+        cx.debug_bounds("settings-content").unwrap().left(),
+        cx.debug_bounds("modal-dialog").unwrap().left() + px(201.)
+    );
+    cx.simulate_resize(size(px(767.), px(720.)));
+    cx.run_until_parked();
+    let compact = cx.debug_bounds("settings-compact").unwrap();
+    let content = cx.debug_bounds("settings-content").unwrap();
+    assert_eq!(compact.bottom(), content.top());
+    assert_eq!(compact.size.width, content.size.width);
+}
