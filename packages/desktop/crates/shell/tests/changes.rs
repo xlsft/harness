@@ -138,6 +138,15 @@ fn line_comments_use_review_messages_and_reconcile_with_the_session(cx: &mut Tes
     assert!(app.commands.is_empty());
 }
 
+fn close_changes(cx: &mut VisualTestContext) {
+    // Opening Changes at 1440 px moves its shortcut into the compact header menu.
+    // GPUI's test bounds can still contain the previous frame's toolbar button.
+    let split = cx.debug_bounds("session-content").unwrap().size.width;
+    click(cx, "session-tools-more");
+    click(cx, "session-tools-changes");
+    assert!(cx.debug_bounds("session-content").unwrap().size.width > split);
+}
+
 fn open_patch(cx: &mut TestAppContext) -> (Replay, &mut VisualTestContext) {
     let (app, cx) = open_large_diff(cx);
     load_patch(&app, cx);
@@ -161,7 +170,7 @@ fn closing_changes_preserves_an_unconfirmed_review_until_the_session_ends(cx: &m
     let Query::SendUserMessage(send) = next(&app) else {
         panic!("missing review")
     };
-    click(cx, "tool-Changes");
+    close_changes(cx);
     assert!(!send.reply.is_closed());
     send.reply.try_send(Err("offline".into())).unwrap();
     cx.run_until_parked();
@@ -177,7 +186,7 @@ fn closing_changes_preserves_an_unconfirmed_review_until_the_session_ends(cx: &m
     let Query::SendUserMessage(second) = next(&app) else {
         panic!("missing review")
     };
-    click(cx, "tool-Changes");
+    close_changes(cx);
     assert!(!second.reply.is_closed());
     app.reconnect(cx);
     assert!(second.reply.is_closed());

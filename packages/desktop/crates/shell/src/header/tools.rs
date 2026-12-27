@@ -55,6 +55,7 @@ impl Shell {
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.toggle_pane(pane, window, cx)
                         })),
+                    Pane::Changes => item.debug_id("session-tools-changes"),
                     Pane::Agents => item.icon("ai"),
                     _ => item,
                 }
