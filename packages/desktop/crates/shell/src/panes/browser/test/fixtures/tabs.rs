@@ -177,6 +177,79 @@ fn mounted_page(
 }
 
 #[gpui::test]
+fn mounted_page_maps_click_and_two_page_scrolls_after_address_navigation(cx: &mut TestAppContext) {
+    use gpui::{Focusable, ScrollDelta, ScrollWheelEvent, point, px};
+    let (_shell, pane, _requests, commands, cx) = mounted_page(cx, 16);
+    cx.update(|window, _| window.activate_window());
+    let url = "http://127.0.0.1:57360/";
+    let address = pane.read_with(cx, |browser, _| browser.address.clone());
+    address.update_in(cx, |input, window, cx| {
+        input.focus_handle(cx).focus(window);
+        input.set_value(url, window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    let read = || {
+        let Frame::Text(text) = commands.try_recv().unwrap() else {
+            panic!("expected page command")
+        };
+        serde_json::from_str::<Value>(&text).unwrap()
+    };
+    let navigation = std::iter::from_fn(|| (!commands.is_empty()).then(read))
+        .find(|command| command["type"] == "navigate")
+        .expect("submitted address");
+    assert_eq!(navigation["url"], url);
+    pane.update_in(cx, |browser, window, cx| {
+        browser.state.as_mut().unwrap().tabs[0].url = url.into();
+        browser.receive(frame_packet("last", 600, 812), window, cx);
+    });
+    cx.run_until_parked();
+    let bounds = cx.debug_bounds("browser-page").unwrap();
+    // The reference stage starts at (840,88) points on a 2x display.
+    // Project its two recorded physical positions onto the current split.
+    let project = |x: f32, y: f32| {
+        bounds.origin
+            + point(
+                bounds.size.width * ((x / 2. - 840.) / 600.),
+                bounds.size.height * ((y / 2. - 88.) / 812.),
+            )
+    };
+    let button = project(2261., 230.);
+    let scroll = project(2540., 884.);
+    cx.simulate_click(button, Default::default());
+    for _ in 0..2 {
+        cx.simulate_event(ScrollWheelEvent {
+            position: scroll,
+            delta: ScrollDelta::Pixels(point(px(0.), px(-812.))),
+            ..Default::default()
+        });
+    }
+    let events = drag_events(&commands);
+    assert_eq!(events.len(), 4, "{events:?}");
+    for (command, (event, x, y)) in events.iter().zip([
+        ("down", 290.5, 27.),
+        ("up", 290.5, 27.),
+        ("wheel", 430., 354.),
+        ("wheel", 430., 354.),
+    ]) {
+        assert_eq!(command["event"], event);
+        assert!(command.get("tab").is_none());
+        assert!(
+            (command["x"].as_f64().unwrap() - x).abs() < 0.25,
+            "{command}"
+        );
+        assert!(
+            (command["y"].as_f64().unwrap() - y).abs() < 0.25,
+            "{command}"
+        );
+        if event == "wheel" {
+            assert_eq!(command["deltaY"].as_f64(), Some(812.));
+        }
+    }
+    assert!(!pane.read_with(cx, |browser, _| browser.pointer_captured()));
+}
+
+#[gpui::test]
 fn hiding_a_drag_after_wheel_releases_both_inputs_without_replaying_motion(
     cx: &mut TestAppContext,
 ) {
