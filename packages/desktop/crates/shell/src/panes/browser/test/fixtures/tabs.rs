@@ -734,6 +734,60 @@ fn inspector_drag_reserves_the_last_slot_for_release(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn wheel_at_page_edges_stays_remote_but_host_scroll_works_outside(cx: &mut TestAppContext) {
+    use gpui::{
+        Context, Entity, IntoElement, Render, ScrollDelta, ScrollWheelEvent, Window, div, point,
+        prelude::*, px,
+    };
+    struct Host {
+        browser: Entity<Browser>,
+        scrolls: usize,
+    }
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .pt(px(24.))
+                .on_scroll_wheel(cx.listener(|host, _, _, _| host.scrolls += 1))
+                .child(self.browser.clone())
+        }
+    }
+
+    let (pane, cx, commands) = docked_browser(cx, 8);
+    let host = cx.update(|window, cx| {
+        window.replace_root(cx, |_, _| Host {
+            browser: pane,
+            scrolls: 0,
+        })
+    });
+    cx.run_until_parked();
+    let page = cx.debug_bounds("browser-page").unwrap();
+    let wheel = |position, dy| ScrollWheelEvent {
+        position,
+        delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
+        ..Default::default()
+    };
+    cx.simulate_event(wheel(point(page.center().x, page.top() + px(1.)), 1500.));
+    cx.simulate_event(wheel(
+        point(page.center().x, page.bottom() - px(1.)),
+        -1500.,
+    ));
+    assert_eq!(host.read_with(cx, |host, _| host.scrolls), 0);
+    let deltas = std::iter::from_fn(|| commands.try_recv().ok())
+        .filter_map(|command| match command {
+            Frame::Text(text) => Some(serde_json::from_str::<Value>(&text).unwrap()),
+            _ => None,
+        })
+        .filter(|message| message["event"] == "wheel")
+        .map(|message| message["deltaY"].as_f64().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(deltas, [-1500., 1500.]);
+    cx.simulate_event(wheel(point(px(8.), px(8.)), -24.));
+    assert_eq!(host.read_with(cx, |host, _| host.scrolls), 1);
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
 fn page_hover_does_not_turn_into_a_drag_after_inspector_press(cx: &mut TestAppContext) {
     use gpui::{MouseButton, ScrollWheelEvent, point, px};
     let (_pane, cx, commands) = docked_browser(cx, 16);
