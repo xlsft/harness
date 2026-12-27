@@ -118,7 +118,11 @@ impl Shell {
             .with_side_chat(|info| pane::available(panes::Pane::SideChats, info));
         let registry = transcript.registry().clone();
         let transcript = cx.new(|_| transcript);
-        let server = cx.new(|cx| TextInput::single_line("https://harness.example.com", window, cx));
+        let server = cx.new(|cx| {
+            TextInput::single_line("https://harness.example.com", window, cx)
+                .comfortable()
+                .filled()
+        });
         let editor = cx.new(|cx| {
             TextInput::embedded(
                 Placeholder::Localized(|| tt("composer.input.placeholder")),

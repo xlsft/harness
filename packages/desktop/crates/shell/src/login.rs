@@ -93,14 +93,10 @@ impl Shell {
                     .child(tt("common.label.server"))
                     .when(managed || pending, |field| {
                         field.child(
-                            row()
-                                .h(px(36.))
-                                .px(px(10.))
-                                .bg(theme.surface)
-                                .border_1()
-                                .border_color(theme.line_strong)
-                                .text_color(theme.text)
-                                .child(div().truncate().child(server.to_owned())),
+                            self.server
+                                .read(cx)
+                                .read_only_view(cx)
+                                .text_color(theme.text),
                         )
                     })
                     .when(!managed && !pending, |field| {

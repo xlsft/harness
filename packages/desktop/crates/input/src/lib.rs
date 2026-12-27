@@ -61,6 +61,7 @@ impl Placeholder {
 enum FieldSize {
     Compact,
     Regular,
+    Comfortable,
     Medium,
 }
 
@@ -170,6 +171,14 @@ impl TextInput {
     pub fn regular(mut self) -> Self {
         if !self.multiline {
             self.size = FieldSize::Regular;
+        }
+        self
+    }
+
+    /// Keep the regular label size in a 36px high-contrast single-line field.
+    pub fn comfortable(mut self) -> Self {
+        if !self.multiline {
+            self.size = FieldSize::Comfortable;
         }
         self
     }
@@ -386,8 +395,12 @@ impl TextInput {
 
     /// Render the same field without a focus target, input handler or edit actions.
     pub fn disabled_view(&self, cx: &App) -> gpui::Div {
+        self.read_only_view(cx).opacity(0.5)
+    }
+
+    /// Preserve field geometry and legibility while edits are unavailable.
+    pub fn read_only_view(&self, cx: &App) -> gpui::Div {
         self.frame(false, self.line_height(), cx)
-            .opacity(0.5)
             .child(div().min_w_0().truncate().child(self.styled_text()))
     }
 
@@ -426,7 +439,7 @@ impl TextInput {
                     })
                     .border_color(if focused {
                         theme.accent
-                    } else if self.multiline {
+                    } else if self.multiline || self.size == FieldSize::Comfortable {
                         theme.line_strong
                     } else {
                         theme.line
@@ -434,6 +447,9 @@ impl TextInput {
             })
             .when(self.size == FieldSize::Regular, |field| {
                 field.h(px(32.)).text_size(px(12.5)).py(px(7.))
+            })
+            .when(self.size == FieldSize::Comfortable, |field| {
+                field.h(px(36.)).text_size(px(12.5)).px(px(10.)).py(px(9.))
             })
             .when(self.size == FieldSize::Medium, |field| {
                 field.h(px(36.)).text_size(px(14.)).px(px(12.)).py(px(9.))
@@ -588,6 +604,26 @@ mod tests {
             assert_eq!(field.display_text(), "new好");
             field.edit(&Edit::Undo, window, cx);
             assert_eq!(field.display_text(), "new");
+        });
+    }
+
+    #[gpui::test]
+    fn comfortable_fields_keep_the_same_insets_while_read_only(cx: &mut TestAppContext) {
+        let (input, cx) = cx.add_window_view(|window, cx| {
+            TextInput::single_line("", window, cx)
+                .comfortable()
+                .filled()
+        });
+        cx.simulate_resize(size(px(420.), px(80.)));
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let field = input.read(cx);
+            let bounds = field.scroll.bounds();
+            assert_eq!(bounds.left(), px(11.));
+            assert_eq!(bounds.right(), px(409.));
+            assert_eq!(bounds.top(), px(10.));
+            let mut readonly = field.read_only_view(cx);
+            assert_eq!(readonly.style().size.height, Some(px(36.).into()));
         });
     }
 
