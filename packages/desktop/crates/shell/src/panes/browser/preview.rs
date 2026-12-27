@@ -1,7 +1,10 @@
 //! Dev servers publish no events, so the visible preview bar owns their refresh cycle.
 
 use super::{PaneContext, Resource};
-use gpui::{App, Context, Entity, Render, ScrollHandle, Task, Timer, Window, div, prelude::*, px};
+use gpui::{
+    App, Context, Entity, Render, ScrollHandle, SharedString, Task, Timer, Window, div, prelude::*,
+    px,
+};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Theme, button, column, mono, pane, row, tooltip};
 use harness_wire::harness::agent::v1::{
@@ -11,6 +14,8 @@ use harness_wire::harness::agent::v1::{
 };
 use std::{collections::HashMap, time::Duration};
 
+const PREVIEW_FONT_SIZE: f32 = 11.5;
+const PREVIEW_LINE_HEIGHT: f32 = PREVIEW_FONT_SIZE * 1.45;
 const PREVIEW_REFRESH: Duration = Duration::from_secs(3);
 const PREVIEW_FOLLOW_DISTANCE: f32 = 8.;
 
@@ -20,6 +25,7 @@ pub(super) struct Preview {
     stops: HashMap<String, Resource<StopPreviewServerResponse>>,
     logs: Resource<GetPreviewLogsResponse>,
     output: ScrollHandle,
+    log_rows: Vec<(usize, SharedString)>,
     filter: GetPreviewLogsRequest,
     _refresh: Task<()>,
 }
@@ -45,6 +51,7 @@ impl Preview {
                 stops: HashMap::new(),
                 logs: Resource::default(),
                 output: ScrollHandle::new(),
+                log_rows: Vec::new(),
                 _refresh: cx.spawn(async |pane, cx| {
                     loop {
                         Timer::after(PREVIEW_REFRESH).await;
@@ -98,6 +105,7 @@ impl Preview {
         }) {
             self.filter.server_id.clear();
             self.logs.clear();
+            self.log_rows.clear();
             return;
         }
         if !self.logs.loading() {
@@ -108,6 +116,22 @@ impl Preview {
                 |this| &mut this.logs,
                 async move { service.get_preview_logs(request).await },
                 |this, _| {
+                    // GPUI breaks long identifiers mid-word. Cache their minimum
+                    // column counts and shared text once per accepted response.
+                    this.log_rows = this
+                        .logs
+                        .data()
+                        .into_iter()
+                        .flat_map(|logs| &logs.lines)
+                        .map(|line| {
+                            let columns = line
+                                .split(|ch: char| !ch.is_ascii_alphanumeric() && ch != '_')
+                                .map(str::len)
+                                .max()
+                                .unwrap_or_default();
+                            (columns, SharedString::from(line.clone()))
+                        })
+                        .collect();
                     // Inspect the previous layout at delivery time. The reader may have
                     // scrolled up while the request was in flight.
                     let remaining = this.output.max_offset().height + this.output.offset().y;
@@ -124,6 +148,7 @@ impl Preview {
         self.filter.errors_only = errors_only;
         self.output = ScrollHandle::new();
         self.logs.clear();
+        self.log_rows.clear();
         self.read_logs(cx);
         cx.notify();
     }
@@ -258,11 +283,14 @@ impl Render for Preview {
                 bar.child(pane::error(error.to_owned()))
             });
         if !self.filter.server_id.is_empty() {
-            let lines = self
-                .logs
-                .data()
-                .map(|logs| logs.lines.join("\n"))
-                .unwrap_or_default();
+            let family = mono(cx);
+            let system = cx.text_system();
+            let advance = system
+                .ch_advance(
+                    system.resolve_font(&gpui::font(family)),
+                    px(PREVIEW_FONT_SIZE),
+                )
+                .unwrap_or(px(PREVIEW_FONT_SIZE * 0.6));
             bar = bar
                 .child(
                     pane::checkbox(
@@ -294,30 +322,36 @@ impl Render for Preview {
                     )
                 })
                 .child(
-                    div()
+                    column()
                         .id("preview-logs")
                         .debug_selector(|| "preview-log-output".into())
                         .min_w_0()
                         .flex_none()
                         .max_h(px(200.))
-                        .overflow_y_scroll()
+                        .overflow_scroll()
                         .track_scroll(&self.output)
                         .px(px(12.))
                         .pb(px(8.))
-                        .font_family(mono(cx))
-                        .text_size(px(11.5))
-                        .line_height(px(16.7))
+                        .font_family(family)
+                        .text_size(px(PREVIEW_FONT_SIZE))
+                        .line_height(px(PREVIEW_LINE_HEIGHT))
                         .text_color(theme.strong)
-                        .child(if !lines.is_empty() {
-                            lines.into_any_element()
-                        } else if self.logs.loading() && self.logs.data().is_none() {
-                            harness_ui::loading_row(
-                                "preview-logs-loading",
-                                tt("common.status.loading"),
-                            )
-                            .into_any_element()
-                        } else {
-                            tt("browser.preview.emptyLogs").into_any_element()
+                        .children(self.log_rows.iter().map(|(columns, text)| {
+                            div()
+                                .flex_none()
+                                .min_w((advance * *columns).ceil())
+                                .min_h(px(PREVIEW_LINE_HEIGHT))
+                                .child(text.clone())
+                        }))
+                        .when(self.log_rows.is_empty(), |view| {
+                            if self.logs.loading() && self.logs.data().is_none() {
+                                view.child(harness_ui::loading_row(
+                                    "preview-logs-loading",
+                                    tt("common.status.loading"),
+                                ))
+                            } else {
+                                view.child(tt("browser.preview.emptyLogs"))
+                            }
                         }),
                 );
         }

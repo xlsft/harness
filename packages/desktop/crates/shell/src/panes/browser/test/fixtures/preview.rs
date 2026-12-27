@@ -284,3 +284,46 @@ fn log_failures_stay_between_the_filter_and_the_last_successful_output(cx: &mut 
         assert!(pane.logs.data().unwrap().lines.is_empty());
     });
 }
+
+#[gpui::test]
+fn long_identifiers_scroll_sideways_and_ordinary_log_messages_wrap(cx: &mut TestAppContext) {
+    let (preview, requests, cx) = fixture(cx);
+    cx.simulate_resize(size(px(320.), px(480.)));
+    preview.update(cx, |pane, cx| pane.select("a".into(), false, cx));
+    cx.run_until_parked();
+    let reply = |lines| {
+        let Command::Query(Query::GetPreviewLogs(call)) = requests.try_recv().unwrap() else {
+            panic!("expected logs")
+        };
+        call.reply
+            .try_send(Ok(GetPreviewLogsResponse {
+                lines,
+                truncated: false,
+            }))
+            .unwrap();
+    };
+    reply(vec!["A".repeat(160)]);
+    cx.run_until_parked();
+    let output = preview.read_with(cx, |pane, _| pane.output.clone());
+    assert!(output.max_offset().width > px(0.));
+    assert_eq!(output.max_offset().height, px(0.));
+    let single = output.bounds().size.height;
+    output.set_offset(point(-output.max_offset().width, px(0.)));
+    preview.update(cx, |pane, cx| pane.read_logs(cx));
+    cx.run_until_parked();
+    reply(vec!["short words ".repeat(12)]);
+    cx.run_until_parked();
+    assert_eq!(output.max_offset().width, px(0.));
+    assert_eq!(output.offset().x, px(0.));
+    assert!(output.bounds().size.height > single);
+
+    preview.update(cx, |pane, cx| pane.read_logs(cx));
+    cx.run_until_parked();
+    reply(vec!["short words ".repeat(12); 40]);
+    cx.run_until_parked();
+    assert_eq!(output.bounds().size.height, px(200.));
+    assert!(output.max_offset().height > px(0.));
+    assert_eq!(output.offset().y, -output.max_offset().height);
+    preview.update(cx, |pane, cx| pane.select("b".into(), false, cx));
+    preview.read_with(cx, |pane, _| assert!(pane.log_rows.is_empty()));
+}
