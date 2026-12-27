@@ -112,9 +112,21 @@ pub fn loading_row(id: impl Into<ElementId>, label: impl Into<gpui::SharedString
         .child(div().min_w_0().truncate().child(label))
 }
 
+/// Keep the caller's square icon slot while centering the brand at its natural aspect ratio.
+pub(crate) fn loading_icon(id: impl Into<ElementId>, size: f32) -> Div {
+    crate::row()
+        .flex_none()
+        .size(px(size))
+        .justify_center()
+        .child(mark_at_width(id, size))
+}
+
 /// Animate the three paths on one timeline, looping only the highlight.
 pub fn loading_mark(id: impl Into<ElementId>, size: LoaderSize) -> Div {
-    let width = size.width();
+    mark_at_width(id, size.width())
+}
+
+fn mark_at_width(id: impl Into<ElementId>, width: f32) -> Div {
     div()
         .relative()
         .flex_none()
@@ -168,6 +180,15 @@ impl RenderOnce for Mark {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn progress_preserves_its_controls_icon_slot() {
+        for size in [12., 13., 14., 15., 18.] {
+            let mut view = loading_icon("progress", size);
+            assert_eq!(view.style().size.width, Some(px(size).into()));
+            assert_eq!(view.style().size.height, Some(px(size).into()));
+        }
+    }
 
     #[test]
     fn all_loader_slots_preserve_the_mark_aspect_ratio() {

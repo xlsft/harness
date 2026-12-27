@@ -1,7 +1,9 @@
 use super::Browser;
 use gpui::{Context, Div, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{LoaderSize, Theme, column, icon_button, loading_mark, menu_item, pane, row};
+use harness_ui::{
+    LoaderSize, Theme, column, icon_button, loading_mark, menu_item, pane, row, status_icon,
+};
 use harness_wire::harness::agent::v1::{BrowserTab, browser_viewport::Preset};
 use serde_json::json;
 use std::{collections::HashMap, fmt::Write, net::IpAddr};
@@ -186,7 +188,7 @@ impl Browser {
         let close = pane::TabCommand::Close(vec![id.clone()]);
         let target = id.clone();
         let leading = if tab.loading {
-            loading_mark(("browser-progress", index), LoaderSize::Inline).into_any_element()
+            status_icon(("browser-progress", index), "loading", 13., theme.accent)
         } else {
             row()
                 .size(px(14.))
