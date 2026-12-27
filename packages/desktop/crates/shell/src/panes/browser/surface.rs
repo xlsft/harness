@@ -500,10 +500,12 @@ impl Layer {
                 cx.listener(move |this, event: &gpui::KeyDownEvent, window, cx| {
                     let key = &event.keystroke;
                     if paste(key) {
-                        if let Some(text) = cx
-                            .read_from_clipboard()
-                            .and_then(|item| item.text())
-                            .filter(|text| !text.is_empty())
+                        // A held shortcut can repeat on a different surface after focus moves.
+                        if !event.is_held
+                            && let Some(text) = cx
+                                .read_from_clipboard()
+                                .and_then(|item| item.text())
+                                .filter(|text| !text.is_empty())
                         {
                             self.send(this, json!({"type":"paste","text":text}), cx);
                         }

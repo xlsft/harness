@@ -48,8 +48,16 @@ fn shortcut(stroke: &Keystroke, composing: bool) -> bool {
 }
 
 impl Browser {
-    pub(super) fn captures_inspector_shortcut(&self, stroke: &Keystroke, cx: &App) -> bool {
-        shortcut(stroke, self.address.read(cx).composing()) && self.can_inspect()
+    pub(super) fn captures_inspector_shortcut(
+        &self,
+        stroke: &Keystroke,
+        window: &Window,
+        cx: &App,
+    ) -> bool {
+        // The address may retain marked text after focus has moved to Chrome.
+        let address = self.address.read(cx);
+        let composing = address.composing() && address.focus_handle(cx).is_focused(window);
+        shortcut(stroke, composing) && self.can_inspect()
     }
 
     pub(super) fn can_inspect(&self) -> bool {

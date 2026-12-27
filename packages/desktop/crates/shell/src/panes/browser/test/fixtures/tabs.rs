@@ -1364,6 +1364,65 @@ fn drag_events(commands: &async_channel::Receiver<Frame>) -> Vec<Value> {
 }
 
 #[gpui::test]
+fn address_composition_only_suppresses_inspection_while_focused(cx: &mut TestAppContext) {
+    use gpui::{EntityInputHandler, Focusable};
+    let (pane, cx, commands) = docked_browser(cx, 16);
+    let address = pane.read_with(cx, |browser, _| browser.address.clone());
+    pane.update_in(cx, |browser, window, cx| {
+        browser.address.focus_handle(cx).focus(window)
+    });
+    cx.run_until_parked();
+    address.update_in(cx, |input, window, cx| {
+        input.replace_and_mark_text_in_range(None, "搜索", None, window, cx);
+    });
+    cx.simulate_keystrokes("f12");
+    assert!(commands.is_empty());
+    for tools in [false, true] {
+        pane.update_in(cx, |browser, window, _| {
+            if tools {
+                browser.inspector.as_ref().unwrap().focus.focus(window);
+            } else {
+                browser.focus.focus(window);
+            }
+        });
+        cx.run_until_parked();
+        assert_inspector_shortcut(cx, &commands);
+    }
+}
+
+#[gpui::test]
+fn address_paste_stays_local_and_a_full_queue_keeps_the_draft(cx: &mut TestAppContext) {
+    use gpui::{ClipboardItem, Focusable};
+    let (pane, cx, commands) = docked_browser(cx, 2);
+    pane.update_in(cx, |browser, window, cx| {
+        browser.address.focus_handle(cx).focus(window);
+        cx.write_to_clipboard(ClipboardItem::new_string("two\n世界".into()));
+    });
+    cx.run_until_parked();
+    cx.dispatch_action(harness_input::Edit::SelectAll);
+    cx.dispatch_action(harness_input::Edit::Paste);
+    assert!(commands.is_empty());
+    pane.update_in(cx, |browser, _, cx| {
+        assert_eq!(browser.address.read(cx).value(), "two 世界");
+        for _ in 0..2 {
+            browser
+                .input
+                .as_ref()
+                .unwrap()
+                .try_send(Frame::Text("{}".into()))
+                .unwrap();
+        }
+    });
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    pane.update_in(cx, |browser, window, cx| {
+        assert!(browser.address.focus_handle(cx).is_focused(window));
+        assert_eq!(browser.address.read(cx).value(), "two 世界");
+    });
+    assert_eq!(commands.len(), 2);
+}
+
+#[gpui::test]
 fn address_composition_waits_for_commit_and_navigation_restores_page_focus(
     cx: &mut TestAppContext,
 ) {
@@ -1643,8 +1702,8 @@ fn page_hover_does_not_turn_into_a_drag_after_inspector_press(cx: &mut TestAppCo
 
 #[gpui::test]
 fn paste_routes_unicode_text_once_to_the_focused_browser_surface(cx: &mut TestAppContext) {
-    use gpui::{ClipboardItem, KeyUpEvent, Keystroke, point, px};
-    let (_pane, cx, commands) = docked_browser(cx, 16);
+    use gpui::{ClipboardItem, KeyDownEvent, KeyUpEvent, Keystroke, point, px};
+    let (pane, cx, commands) = docked_browser(cx, 16);
     let page = cx.debug_bounds("browser-page").unwrap();
     let inspector = cx.debug_bounds("browser-inspector").unwrap();
     let shortcut = if cfg!(target_os = "macos") {
@@ -1664,9 +1723,22 @@ fn paste_routes_unicode_text_once_to_the_focused_browser_surface(cx: &mut TestAp
         cx.simulate_click(location, Default::default());
         assert_eq!(drag_events(&commands).len(), 2);
         cx.simulate_keystrokes(shortcut);
+        pane.update_in(cx, |browser, window, _| {
+            if tab.is_some() {
+                browser.focus.focus(window);
+            } else {
+                browser.inspector.as_ref().unwrap().focus.focus(window);
+            }
+        });
+        cx.run_until_parked();
+        cx.simulate_event(KeyDownEvent {
+            keystroke: Keystroke::parse(shortcut).unwrap(),
+            is_held: true,
+        });
         cx.simulate_event(KeyUpEvent {
             keystroke: Keystroke::parse(shortcut).unwrap(),
         });
+        assert_eq!(pane.read_with(cx, |browser, _| browser.held_keys()), 0);
         let Frame::Text(text) = commands.try_recv().unwrap() else {
             panic!("expected paste")
         };
@@ -1676,6 +1748,9 @@ fn paste_routes_unicode_text_once_to_the_focused_browser_surface(cx: &mut TestAp
         assert_eq!(command["tab"].as_str(), tab);
         assert!(commands.is_empty());
     }
+    cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(String::new())));
+    cx.simulate_keystrokes(shortcut);
+    assert!(commands.is_empty());
 }
 
 #[gpui::test]

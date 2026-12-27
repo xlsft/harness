@@ -286,16 +286,16 @@ impl Render for Browser {
         let theme = Theme::current();
 
         let frame = pane::frame()
-            .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-                if this.captures_inspector_shortcut(&event.keystroke, cx) {
+            .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                if this.captures_inspector_shortcut(&event.keystroke, window, cx) {
                     cx.stop_propagation();
                     if !event.is_held {
                         this.inspect(cx);
                     }
                 }
             }))
-            .capture_key_up(cx.listener(|this, event: &gpui::KeyUpEvent, _, cx| {
-                if this.captures_inspector_shortcut(&event.keystroke, cx) {
+            .capture_key_up(cx.listener(|this, event: &gpui::KeyUpEvent, window, cx| {
+                if this.captures_inspector_shortcut(&event.keystroke, window, cx) {
                     cx.stop_propagation();
                 }
             }));
