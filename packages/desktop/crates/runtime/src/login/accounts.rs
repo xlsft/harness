@@ -147,6 +147,28 @@ mod tests {
     }
 
     #[test]
+    fn aliases_follow_the_full_endpoint_after_a_switch() {
+        let mut accounts = RecentAccounts::default();
+        let email = "user@example.org";
+        for (server, alias) in [
+            ("https://team.test/Alpha", "Main"),
+            ("https://team.test/alpha", "Other"),
+            ("http://team.test/Alpha", "Local"),
+        ] {
+            assert!(accounts.remember(&status(server, email), Some(alias)));
+        }
+        let target = harness_auth::switch_server(" team.test/Alpha/// ").unwrap();
+        assert_eq!(target, "https://team.test/Alpha");
+        assert!(accounts.remember(&status(&target, email), None));
+        let aliases = accounts
+            .0
+            .iter()
+            .map(|entry| entry.alias.as_deref())
+            .collect::<Vec<_>>();
+        assert_eq!(aliases, [Some("Main"), Some("Local"), Some("Other")]);
+    }
+
+    #[test]
     fn history_only_serializes_public_identity_fields_for_verified_servers() {
         let mut accounts = RecentAccounts::default();
         for server in [

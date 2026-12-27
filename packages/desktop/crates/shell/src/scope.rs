@@ -106,6 +106,27 @@ mod tests {
     }
 
     #[test]
+    fn branding_changes_do_not_move_drafts_between_endpoints() {
+        let profile = InitializeResponse {
+            user_email: "user@example.test".into(),
+            ..Default::default()
+        };
+        let mut account = RecentAccount {
+            server: "https://team.test/Alpha".into(),
+            email: profile.user_email.clone(),
+            name: String::new(),
+            alias: Some("Team".into()),
+        };
+        let original = AccountScope::resolve(Some(&account), &profile, None).unwrap();
+        account.alias = Some("Renamed".into());
+        assert!(AccountScope::resolve(Some(&account), &profile, None) == Some(original));
+        for server in ["https://team.test/alpha", "http://team.test/Alpha"] {
+            account.server = server.into();
+            assert!(AccountScope::resolve(Some(&account), &profile, None).unwrap() != original);
+        }
+    }
+
+    #[test]
     fn partitions_are_stable_opaque_and_distinct() {
         let key = |url: &str, email: &str, host: Option<&str>, domain: &str, parts: &[&str]| {
             AccountScope::fixture(url, email, host)
