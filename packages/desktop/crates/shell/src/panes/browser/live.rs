@@ -83,6 +83,14 @@ impl Browser {
         if switched {
             self.viewport.reset();
             self.clear_surfaces(Some(window), cx);
+        } else if let Some(current) = self.tab()
+            && state
+                .tabs
+                .iter()
+                .find(|tab| tab.tab_id == current.tab_id)
+                .is_none_or(|tab| tab.url != current.url)
+        {
+            self.surface.reset_cursor();
         }
         self.state = Some(state);
         if switched || !self.address.focus_handle(cx).is_focused(window) {
@@ -214,6 +222,19 @@ async fn connect(
                 };
                 match message["type"].as_str() {
                     Some("closed") => return Ok(true),
+                    Some("cursor") => {
+                        let (Some(tab), Some(keyword)) =
+                            (message["tab"].as_str(), message["cursor"].as_str())
+                        else {
+                            continue;
+                        };
+                        if pane
+                            .update(cx, |pane, cx| pane.update_cursor(tab, keyword, cx))
+                            .is_err()
+                        {
+                            return Ok(true);
+                        }
+                    }
                     Some("error") => {
                         let _ = pane.update(cx, |pane, cx| {
                             pane.notice = Some(tt("browser.connection.updateFailed"));

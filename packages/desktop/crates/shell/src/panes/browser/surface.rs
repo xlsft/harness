@@ -2,8 +2,8 @@
 
 use super::Browser;
 use gpui::{
-    App, Context, Div, Keystroke, Modifiers, MouseButton, Pixels, Point, Size, Window, div,
-    prelude::*, px,
+    App, Context, CursorStyle, Div, Keystroke, Modifiers, MouseButton, Pixels, Point, Size, Window,
+    div, prelude::*, px,
 };
 use harness_ui::pane;
 use serde_json::{Value, json};
@@ -19,6 +19,7 @@ type Motion = Cell<Option<gpui::MouseMoveEvent>>;
 #[derive(Default)]
 pub(super) struct Surface {
     frame: harness_ui::Surface,
+    cursor: CursorStyle,
     css: Size<f32>,
     pressed: Option<MouseButton>,
     motion: Rc<Motion>,
@@ -27,6 +28,7 @@ pub(super) struct Surface {
 
 impl Surface {
     pub(super) fn clear(&mut self, window: Option<&mut Window>, cx: &mut App) {
+        self.reset_cursor();
         self.decoder = None;
         self.frame.clear(window, cx);
         self.pressed = None;
@@ -45,6 +47,42 @@ impl Surface {
         let mut message = self.pointer(event.position, event.modifiers, "move")?;
         message["button"] = if event.dragging() { "left" } else { "none" }.into();
         Some(message)
+    }
+
+    pub(super) fn reset_cursor(&mut self) {
+        self.cursor = CursorStyle::Arrow;
+    }
+
+    fn set_cursor(&mut self, keyword: &str) -> bool {
+        // Reject compound CSS values, including image URLs from a remote page.
+        if keyword.is_empty() || !keyword.bytes().all(|b| b.is_ascii_lowercase() || b == b'-') {
+            return false;
+        }
+        let next = match keyword {
+            "pointer" => CursorStyle::PointingHand,
+            "text" => CursorStyle::IBeam,
+            "vertical-text" => CursorStyle::IBeamCursorForVerticalLayout,
+            "crosshair" | "cell" => CursorStyle::Crosshair,
+            "grab" => CursorStyle::OpenHand,
+            "grabbing" => CursorStyle::ClosedHand,
+            "w-resize" => CursorStyle::ResizeLeft,
+            "e-resize" => CursorStyle::ResizeRight,
+            "n-resize" => CursorStyle::ResizeUp,
+            "s-resize" => CursorStyle::ResizeDown,
+            "ew-resize" => CursorStyle::ResizeLeftRight,
+            "ns-resize" => CursorStyle::ResizeUpDown,
+            "nw-resize" | "se-resize" | "nwse-resize" => CursorStyle::ResizeUpLeftDownRight,
+            "ne-resize" | "sw-resize" | "nesw-resize" => CursorStyle::ResizeUpRightDownLeft,
+            "col-resize" => CursorStyle::ResizeColumn,
+            "row-resize" => CursorStyle::ResizeRow,
+            "not-allowed" | "no-drop" => CursorStyle::OperationNotAllowed,
+            "alias" => CursorStyle::DragLink,
+            "copy" => CursorStyle::DragCopy,
+            "context-menu" => CursorStyle::ContextualMenu,
+            "none" => CursorStyle::None,
+            _ => CursorStyle::Arrow,
+        };
+        std::mem::replace(&mut self.cursor, next) != next
     }
 
     fn pointer(&self, position: Point<Pixels>, modifiers: Modifiers, event: &str) -> Option<Value> {
@@ -205,6 +243,7 @@ impl Layer {
         let mut stage = surface
             .frame
             .stage(id, focus)
+            .cursor(surface.cursor)
             .occlude()
             .on_mouse_move(
                 cx.listener(move |this, event: &gpui::MouseMoveEvent, window, cx| {
@@ -290,6 +329,15 @@ impl Layer {
 }
 
 impl Browser {
+    pub(super) fn update_cursor(&mut self, tab: &str, keyword: &str, cx: &mut Context<Self>) {
+        if !tab.is_empty()
+            && let Some(surface) = self.target_surface(tab)
+            && surface.set_cursor(keyword)
+        {
+            cx.notify();
+        }
+    }
+
     pub(super) fn stage(&self, cx: &Context<Self>) -> Div {
         let parent = div()
             .relative()
@@ -342,6 +390,32 @@ mod input_tests {
         cx.update(|cx| page.clear(None, cx));
         assert!(stale.upgrade().is_none());
         assert!(page.queue_move(&event).is_some());
+    }
+
+    #[test]
+    fn cursor_updates_ignore_repeats_and_reject_remote_resources() {
+        let mut surface = Surface::default();
+        assert!(surface.set_cursor("pointer"));
+        for keyword in ["pointer", "", "url(icon), text", "TEXT", "grab "] {
+            assert!(!surface.set_cursor(keyword));
+            assert_eq!(surface.cursor, CursorStyle::PointingHand);
+        }
+        assert!(surface.set_cursor("text"));
+        assert_eq!(surface.cursor, CursorStyle::IBeam);
+        assert!(surface.set_cursor("default"));
+        assert_eq!(surface.cursor, CursorStyle::Arrow);
+    }
+
+    #[gpui::test]
+    fn clearing_the_page_cursor_preserves_the_inspector(cx: &mut gpui::TestAppContext) {
+        let mut page = Surface::default();
+        let mut tools = Surface::default();
+        assert!(page.set_cursor("none"));
+        assert_eq!(page.cursor, CursorStyle::None);
+        assert!(tools.set_cursor("grab"));
+        cx.update(|cx| page.clear(None, cx));
+        assert_eq!(page.cursor, CursorStyle::Arrow);
+        assert_eq!(tools.cursor, CursorStyle::OpenHand);
     }
 
     #[test]

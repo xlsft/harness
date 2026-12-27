@@ -70,7 +70,7 @@ impl Surface {
 }
 
 impl Browser {
-    fn target_surface(&mut self, tab: &str) -> Option<&mut Surface> {
+    pub(in super::super) fn target_surface(&mut self, tab: &str) -> Option<&mut Surface> {
         let current = self.tab().is_some_and(|active| active.tab_id == tab);
         if let Some(tools) = self.inspector.as_mut().filter(|tools| tools.tab == tab) {
             return Some(&mut tools.surface);
