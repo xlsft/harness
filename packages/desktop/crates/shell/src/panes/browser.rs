@@ -228,6 +228,50 @@ impl Browser {
             },
         );
     }
+
+    fn status_bar(&self, cx: &Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
+        let error = match &self.phase {
+            Phase::Failed(error) => Some(error.as_str()),
+            _ => self
+                .stop
+                .error()
+                .or(self.clear.error())
+                .or(self.recording.error()),
+        };
+        if let Some(error) = error {
+            return Some(
+                pane::notice("browser-error", pane::Notice::Error, error.to_owned())
+                    .debug_selector(|| "browser-error".into())
+                    .child(
+                        button("browser-retry", tt("common.action.tryAgain"))
+                            .size(11.)
+                            .hit_size(21.6)
+                            .disabled(self.busy())
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                if this.stop.error().is_some()
+                                    && !matches!(this.phase, Phase::Failed(_))
+                                {
+                                    this.stop(cx);
+                                } else {
+                                    this.start(window, cx);
+                                }
+                            })),
+                    ),
+            );
+        }
+        if matches!(self.phase, Phase::Reconnecting) {
+            return Some(
+                pane::notice(
+                    "browser-reconnect",
+                    pane::Notice::Warning,
+                    tt("browser.connection.reconnecting"),
+                )
+                .debug_selector(|| "browser-reconnect".into()),
+            );
+        }
+        self.notice
+            .map(|text| pane::notice("browser-notice", pane::Notice::Info, text))
+    }
 }
 
 impl Render for Browser {
@@ -288,22 +332,7 @@ impl Render for Browser {
             .when(self.viewport_bar && self.confirmation.is_none(), |frame| {
                 frame.child(self.viewport_controls(cx))
             })
-            .when_some(
-                self.stop
-                    .error()
-                    .or(self.clear.error())
-                    .or(self.recording.error())
-                    .or(self.notice),
-                |frame, text| {
-                    frame.child(
-                        div()
-                            .px(px(12.))
-                            .py(px(6.))
-                            .text_color(theme.muted)
-                            .child(text.to_owned()),
-                    )
-                },
-            )
+            .children(self.status_bar(cx))
             .when(
                 self.state.as_ref().is_some_and(|state| state.real_chrome),
                 |frame| {
@@ -345,10 +374,8 @@ impl Render for Browser {
             );
         }
         match &self.phase {
-            Phase::Opening => frame.child(pane::opening()),
-            Phase::Reconnecting => {
-                frame.child(pane::loading_status(tt("browser.connection.reconnecting")))
-            }
+            Phase::Opening | Phase::Reconnecting => frame.child(pane::opening()),
+            Phase::Watching if self.state.is_none() => frame.child(pane::opening()),
             Phase::Unavailable(_) => frame.child(
                 pane::empty(
                     "globe",
@@ -379,10 +406,7 @@ impl Render for Browser {
                     |card, percent| card.child(harness_ui::download_progress(percent)),
                 ),
             ),
-            Phase::Failed(error) => frame.child(pane::retry(
-                error.clone(),
-                cx.listener(|this, _, window, cx| this.start(window, cx)),
-            )),
+            Phase::Failed(_) => frame,
             Phase::Stopped => frame.child(
                 pane::empty("globe", tt("browser.status.disconnected"), "").child(
                     button("open-browser", tt("common.action.openBrowser"))

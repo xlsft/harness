@@ -186,6 +186,49 @@ fn toolbar_fixture(
 }
 
 #[gpui::test]
+fn browser_notices_live_under_the_toolbar_and_retry_reopens_the_stage(cx: &mut TestAppContext) {
+    use super::super::Phase;
+    use gpui::{point, px, size};
+
+    let (pane, cx) = toolbar_fixture(cx);
+    cx.simulate_resize(size(px(320.), px(360.)));
+    pane.update(cx, |browser, cx| {
+        browser.preview = None;
+        browser.phase = Phase::Reconnecting;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
+    let warning = cx.debug_bounds("browser-reconnect").unwrap();
+    assert_eq!(warning.top(), toolbar.bottom());
+    assert_eq!(warning.size.width, toolbar.size.width);
+    assert!(cx.debug_bounds("pane-opening-mark").unwrap().top() > warning.bottom());
+    for message in ["Offline ".repeat(200), "Offline".to_owned()] {
+        pane.update(cx, |browser, cx| {
+            browser.phase = Phase::Failed(message);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let error = cx.debug_bounds("browser-error").unwrap();
+        assert_eq!(error.top(), toolbar.bottom());
+        assert_eq!(error.size.width, toolbar.size.width);
+        assert!(error.size.height <= px(180.));
+    }
+    let error = cx.debug_bounds("browser-error").unwrap();
+    assert!((error.size.height - px(35.)).abs() <= px(1.));
+    let (sender, _pending) = async_channel::bounded(1);
+    pane.update(cx, |browser, _| browser.ctx.service = Service::new(sender));
+    cx.simulate_click(
+        point(error.right() - px(24.), error.center().y),
+        Default::default(),
+    );
+    cx.run_until_parked();
+    pane.read_with(cx, |browser, _| {
+        assert!(matches!(browser.phase, Phase::Opening))
+    });
+}
+
+#[gpui::test]
 fn browser_stage_stays_aligned_across_the_compact_breakpoint_and_theme_changes(
     cx: &mut TestAppContext,
 ) {

@@ -522,6 +522,48 @@ fn empty_state(
     })
 }
 
+/// Semantic tone for a status bar between a pane toolbar and its content.
+pub enum Notice {
+    Error,
+    Warning,
+    Info,
+}
+
+/// Preserve space for the stage even when a translated error wraps to several lines.
+pub fn notice(
+    id: impl Into<ElementId>,
+    tone: Notice,
+    message: impl Into<SharedString>,
+) -> Stateful<Div> {
+    let theme = Theme::current();
+    let tint = match tone {
+        Notice::Error => theme.bad,
+        Notice::Warning => theme.warn,
+        Notice::Info => theme.muted,
+    };
+    let message = message.into();
+    row()
+        .id(id)
+        .flex_none()
+        .min_w_0()
+        .max_h(gpui::relative(0.5))
+        .overflow_y_scroll()
+        .border_b_1()
+        .border_color(theme.line)
+        .px(px(12.))
+        .py(px(6.))
+        .gap(px(8.))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_size(px(12.))
+                .line_height(px(16.))
+                .text_color(tint)
+                .child(message),
+        )
+}
+
 /// Show an already translated domain error without triggering a request.
 pub fn error(message: impl Into<SharedString>) -> Div {
     let theme = Theme::current();
