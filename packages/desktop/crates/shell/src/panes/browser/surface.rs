@@ -32,12 +32,21 @@ impl Render for Stage {
 
 type Motion = Cell<Option<gpui::MouseMoveEvent>>;
 
+// Keep the last remote coordinates, even after the local stage is unmounted.
+struct Capture {
+    button: MouseButton,
+    release: Value,
+    _host: Option<gpui::Subscription>,
+    _activation: gpui::Subscription,
+    _bounds: gpui::Subscription,
+}
+
 #[derive(Default)]
 pub(super) struct Surface {
     frame: harness_ui::Surface,
     cursor: CursorStyle,
     css: Size<f32>,
-    pressed: Option<MouseButton>,
+    capture: Option<Capture>,
     held: BTreeMap<String, Keystroke>,
     blur: Option<gpui::Subscription>,
     motion: Rc<Motion>,
@@ -58,7 +67,7 @@ impl Surface {
         self.reset_cursor();
         self.decoder = None;
         self.frame.clear(window, cx);
-        self.pressed = None;
+        self.capture = None;
         self.held.clear();
         self.blur = None;
         self.motion = Rc::default();
@@ -71,9 +80,18 @@ impl Surface {
             .then(|| Rc::downgrade(&self.motion))
     }
 
-    fn take_move(&self) -> Option<Value> {
+    fn pressed(&self) -> Option<MouseButton> {
+        self.capture.as_ref().map(|capture| capture.button)
+    }
+
+    fn take_move(&mut self) -> Option<Value> {
         let event = self.motion.take()?;
         let mut message = self.pointer(event.position, event.modifiers, "move")?;
+        if let Some(capture) = &mut self.capture {
+            for key in ["x", "y", "modifiers"] {
+                capture.release[key] = message[key].clone();
+            }
+        }
         message["button"] = if event.dragging() { "left" } else { "none" }.into();
         Some(message)
     }
@@ -115,7 +133,7 @@ impl Surface {
     }
 
     fn pointer(&self, position: Point<Pixels>, modifiers: Modifiers, event: &str) -> Option<Value> {
-        let position = self.frame.fraction(position, self.pressed.is_some())?;
+        let position = self.frame.fraction(position, self.capture.is_some())?;
         let x = position.x * self.css.width;
         let y = position.y * self.css.height;
         Some(json!({"type":"mouse","event":event,"x":x,"y":y,"modifiers":mask(modifiers)}))
@@ -263,31 +281,62 @@ impl Layer {
 
     fn finish_move(self, browser: &mut Browser, window: &Window, cx: &mut Context<Browser>) {
         // A background panel retains its entity and the last painted bounds.
-        let visible = window.is_window_active()
+        if Self::visible(browser, window, cx) {
+            self.flush_move(browser, cx);
+        } else {
+            self.cancel_capture(browser, cx);
+        }
+    }
+
+    fn visible(browser: &Browser, window: &Window, cx: &Context<Browser>) -> bool {
+        window.is_window_active()
             && browser.ctx.shell.upgrade().is_some_and(|shell| {
                 shell
                     .read(cx)
                     .pane_visible(crate::panes::Pane::Browser, cx.entity_id(), window)
-            });
-        if visible {
-            self.flush_move(browser, cx);
-            return;
-        }
-        let Some(surface) = self.surface(browser) else {
+            })
+    }
+
+    fn cancel_capture(self, browser: &mut Browser, cx: &mut Context<Browser>) {
+        let Some(surface) = self.surface_mut(browser) else {
             return;
         };
-        // Hidden layers no longer receive mouse-up. Consume the pending
-        // motion and use the reserved release slot only for a real capture.
-        if let Some(event) = surface.motion.take()
-            && let Some(button) = surface.pressed
-            && let Some(message) = surface.pointer(event.position, event.modifiers, "up")
-        {
-            self.click(browser, message, button, 1, cx);
+        // A move waiting for the next paint must not follow the release.
+        surface.motion.take();
+        if let Some(capture) = surface.capture.take() {
+            self.dispatch(browser, capture.release, cx);
+        }
+    }
+
+    fn watch_capture(
+        self,
+        browser: &Browser,
+        button: MouseButton,
+        mut release: Value,
+        window: &mut Window,
+        cx: &mut Context<Browser>,
+    ) -> Capture {
+        release["event"] = "up".into();
+        let check = move |pane: &mut Browser, window: &mut Window, cx: &mut Context<Browser>| {
+            if !Self::visible(pane, window, cx) {
+                self.cancel_capture(pane, cx);
+            }
+        };
+        Capture {
+            button,
+            release,
+            _host: browser.ctx.shell.upgrade().map(|host| {
+                cx.observe_in(&host, window, move |pane, _, window, cx| {
+                    check(pane, window, cx)
+                })
+            }),
+            _activation: cx.observe_window_activation(window, check),
+            _bounds: cx.observe_window_bounds(window, check),
         }
     }
 
     fn flush_move(self, browser: &mut Browser, cx: &mut Context<Browser>) {
-        if let Some(message) = self.surface(browser).and_then(Surface::take_move) {
+        if let Some(message) = self.surface_mut(browser).and_then(Surface::take_move) {
             self.dispatch(browser, message, cx);
         }
     }
@@ -319,6 +368,7 @@ impl Layer {
         mut message: Value,
         button: MouseButton,
         count: usize,
+        window: &mut Window,
         cx: &mut Context<Browser>,
     ) {
         let down = message["event"] == "down";
@@ -332,7 +382,7 @@ impl Layer {
             if let Some(tools) = &browser.inspector {
                 tools.surface.motion.take();
             }
-        } else if self.surface(browser).and_then(|s| s.pressed) != Some(button) {
+        } else if self.surface(browser).and_then(Surface::pressed) != Some(button) {
             return;
         }
         message["button"] = match button {
@@ -343,11 +393,14 @@ impl Layer {
         }
         .into();
         message["clickCount"] = count.into();
+        let release = down.then(|| message.clone());
         let sent = self.send(browser, message, cx);
-        if (sent || !down)
-            && let Some(surface) = self.surface_mut(browser)
-        {
-            surface.pressed = down.then_some(button);
+        if sent || !down {
+            let capture =
+                release.map(|message| self.watch_capture(browser, button, message, window, cx));
+            if let Some(surface) = self.surface_mut(browser) {
+                surface.capture = capture;
+            }
         }
     }
 
@@ -467,12 +520,12 @@ impl Layer {
             }));
         for button in [MouseButton::Left, MouseButton::Middle, MouseButton::Right] {
             let up = || {
-                cx.listener(move |this, event: &gpui::MouseUpEvent, _, cx| {
+                cx.listener(move |this, event: &gpui::MouseUpEvent, window, cx| {
                     if let Some(message) = self
                         .surface(this)
                         .and_then(|surface| surface.pointer(event.position, event.modifiers, "up"))
                     {
-                        self.click(this, message, event.button, event.click_count, cx);
+                        self.click(this, message, event.button, event.click_count, window, cx);
                     }
                 })
             };
@@ -485,7 +538,7 @@ impl Layer {
                             surface.pointer(event.position, event.modifiers, "down")
                         }) {
                             focus.focus(window);
-                            self.click(this, message, event.button, event.click_count, cx);
+                            self.click(this, message, event.button, event.click_count, window, cx);
                         }
                     }),
                 )
@@ -506,11 +559,11 @@ impl Browser {
     }
 
     pub(super) fn pointer_captured(&self) -> bool {
-        self.surface.pressed.is_some()
+        self.surface.capture.is_some()
             || self
                 .inspector
                 .as_ref()
-                .is_some_and(|tools| tools.surface.pressed.is_some())
+                .is_some_and(|tools| tools.surface.capture.is_some())
     }
 
     pub(super) fn update_cursor(&mut self, tab: &str, keyword: &str, cx: &mut Context<Self>) {
@@ -570,7 +623,7 @@ impl Browser {
                                     && let Some(button) = event.pressed_button
                                     && Layer::Inspector
                                         .surface(pane.read(cx))
-                                        .and_then(|surface| surface.pressed)
+                                        .and_then(Surface::pressed)
                                         == Some(button)
                                 {
                                     cx.stop_propagation();

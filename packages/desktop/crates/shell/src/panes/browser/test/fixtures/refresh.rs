@@ -409,6 +409,34 @@ fn selection_acknowledges_the_first_visible_tab_without_an_active_id(cx: &mut Te
     });
 }
 
+#[gpui::test]
+fn external_switch_drops_drag_observers_without_releasing_to_the_new_page(cx: &mut TestAppContext) {
+    use crate::panes::browser::navigation::tabs::docked_browser;
+    use gpui::MouseButton;
+    let (pane, cx, commands) = docked_browser(cx, 4);
+    let position = cx.debug_bounds("browser-page").unwrap().center();
+    cx.simulate_mouse_down(position, MouseButton::Left, Default::default());
+    cx.simulate_mouse_move(position, MouseButton::Left, Default::default());
+    pane.update_in(cx, |browser, window, cx| {
+        assert!(browser.pointer_captured());
+        let ctx = browser.ctx.clone();
+        let mut refresh = Refresh::default();
+        let switch = json!({"type":"state","state":{"sessionId":"s","activeTabId":"other"}});
+        assert!(!refresh.announce(&ctx, switch, browser, window, cx));
+        assert!(browser.begin_reconnect(window, cx));
+        assert!(!browser.pointer_captured());
+    });
+    cx.simulate_mouse_up(position, MouseButton::Left, Default::default());
+    let Frame::Text(text) = commands.try_recv().unwrap() else {
+        panic!("expected press")
+    };
+    assert_eq!(
+        serde_json::from_str::<Value>(&text).unwrap()["event"],
+        "down"
+    );
+    assert!(commands.is_empty());
+}
+
 #[test]
 fn queued_messages_can_delay_an_error_only_once() {
     let (ctx, _) = fixture();

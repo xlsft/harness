@@ -149,6 +149,66 @@ fn a_retained_browser_is_hidden_behind_inbox_and_visible_on_return(cx: &mut Test
 }
 
 #[gpui::test]
+fn hiding_a_stationary_press_releases_once_before_switching_tabs(cx: &mut TestAppContext) {
+    use crate::panes::Pane;
+    use gpui::MouseButton;
+    let (shell, pane, _requests, cx) = mounted_browser(cx);
+    cx.simulate_resize(gpui::size(gpui::px(1440.), gpui::px(900.)));
+    let (input, commands) = async_channel::bounded(2);
+    pane.update_in(cx, |browser, window, cx| {
+        browser.preview = None;
+        browser.phase = super::super::Phase::Watching;
+        let state = browser.state.as_mut().unwrap();
+        state.session_id = "s".into();
+        state.running = true;
+        state.tabs[0].url = "https://example.org".into();
+        browser.receive(frame_packet("last", 400, 500), window, cx);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    pane.update(cx, |browser, _| browser.input = Some(input));
+    let position = cx.debug_bounds("browser-page").unwrap().center();
+    cx.simulate_mouse_down(position, MouseButton::Left, Default::default());
+    let select = || json!({"type":"switchTab","tab":"other"});
+    pane.update(cx, |browser, cx| {
+        assert!(browser.pointer_captured());
+        assert!(!browser.send(select(), cx));
+    });
+    shell.update_in(cx, |shell, window, cx| {
+        shell.open_pane(Pane::Inbox, window, cx)
+    });
+    cx.run_until_parked();
+    assert!(!pane.read_with(cx, |browser, _| browser.pointer_captured()));
+    let events = drag_events(&commands);
+    assert_eq!(events.len(), 2, "{events:?}");
+    assert_eq!(events[0]["event"], "down");
+    assert_eq!(events[1]["event"], "up");
+    for key in ["button", "x", "y", "clickCount"] {
+        assert_eq!(events[0][key], events[1][key]);
+    }
+    shell.update_in(cx, |shell, window, cx| {
+        shell.open_pane(Pane::Browser, window, cx)
+    });
+    cx.run_until_parked();
+    while let Ok(command) = commands.try_recv() {
+        let Frame::Text(text) = command else {
+            panic!("expected viewport")
+        };
+        assert_eq!(
+            serde_json::from_str::<Value>(&text).unwrap()["type"],
+            "viewport"
+        );
+    }
+    pane.update(cx, |browser, cx| assert!(browser.send(select(), cx)));
+    cx.simulate_mouse_up(position, MouseButton::Left, Default::default());
+    let Frame::Text(text) = commands.try_recv().unwrap() else {
+        panic!("expected tab selection")
+    };
+    assert_eq!(serde_json::from_str::<Value>(&text).unwrap(), select());
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
 fn closing_the_last_tab_dismisses_the_browser_only_after_a_successful_stop(
     cx: &mut TestAppContext,
 ) {
