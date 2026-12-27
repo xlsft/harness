@@ -108,14 +108,15 @@ impl Browser {
         if preset != Preset::Custom && !self.send(json!({"type":"viewport","preset":name}), cx) {
             return;
         }
-        self.viewport.cancel();
-        self.viewport.fixed = (preset != Preset::Custom).then_some(preset);
-        // Picking Fit is an explicit action. Only splitter changes use the debounce.
+        // Keep the current preset until the outbound queue accepts the explicit Fit.
         if preset == Preset::Custom
             && let Some(target) = self.viewport.measured
+            && !self.send_fit(target, cx)
         {
-            self.send_fit(target, cx);
+            return;
         }
+        self.viewport.cancel();
+        self.viewport.fixed = (preset != Preset::Custom).then_some(preset);
         cx.notify();
     }
 
@@ -175,23 +176,32 @@ impl Browser {
         }));
     }
 
-    fn send_fit(&mut self, target: BrowserViewport, cx: &mut Context<Self>) {
-        if !self.send(
+    fn send_fit(&mut self, target: BrowserViewport, cx: &mut Context<Self>) -> bool {
+        let sent = self.send(
             json!({"type":"viewport","preset":"custom","width":target.width,
                    "height":target.height,"scale":target.device_scale_factor}),
             cx,
-        ) {
+        );
+        if !sent && self.viewport.fixed.is_none() {
             self.viewport.measured = None;
+            // A repeated queue failure need not change the notice. Invalidate the
+            // visible canvas so its next measurement retries through FIT_DELAY.
+            if self.local()
+                && !self.busy()
+                && self.switching.is_none()
+                && self.input.as_ref().is_some_and(|input| !input.is_closed())
+            {
+                cx.notify();
+            }
         }
+        sent
     }
 
     pub(super) fn check_frame(&mut self, tab: &str, css: Size<f32>, cx: &mut Context<Self>) {
         if self.inspector.is_some()
             || self.busy()
-            || self
-                .state
-                .as_ref()
-                .is_none_or(|state| state.real_chrome || state.active_tab_id != tab)
+            || self.state.as_ref().is_none_or(|state| state.real_chrome)
+            || self.tab().is_none_or(|active| active.tab_id != tab)
         {
             return;
         }

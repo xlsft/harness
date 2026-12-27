@@ -1113,6 +1113,8 @@ pub(in crate::panes::browser) fn docked_browser(
     let (pane, cx) = toolbar_fixture(cx);
     let (input, commands) = async_channel::bounded(capacity);
     cx.update(|window, cx| pane.update(cx, |browser, cx| {
+        // A failed preview poll must not change the fixture's measured stage.
+        browser.preview = None;
         browser.input = Some(input);
         browser.phase = super::super::Phase::Watching;
         browser.state = Some(BrowserState {
@@ -1331,6 +1333,114 @@ fn fit_debounces_splitters_but_applies_the_latest_device_size_immediately(cx: &m
         .advance_clock(Duration::from_millis(100));
     cx.run_until_parked();
     assert!(commands.is_empty());
+}
+
+#[gpui::test]
+fn fit_corrects_the_visible_fallback_tab_once_after_resize(cx: &mut TestAppContext) {
+    use gpui::{px, size};
+    use std::time::Duration;
+
+    let (pane, cx, commands) = docked_browser(cx, 8);
+    cx.update(|window, cx| {
+        pane.update(cx, |browser, cx| {
+            browser.dock(&Value::Null, window, cx);
+            browser.state.as_mut().unwrap().active_tab_id.clear();
+            cx.notify();
+        })
+    });
+    cx.simulate_resize(size(px(768.), px(500.)));
+    cx.run_until_parked();
+    let stale = size(400., 500.);
+    pane.update(cx, |browser, cx| browser.check_frame("page", stale, cx));
+    assert!(commands.is_empty());
+    cx.background_executor
+        .advance_clock(Duration::from_millis(90));
+    cx.run_until_parked();
+    let next = || {
+        let Frame::Text(command) = commands.try_recv().unwrap() else {
+            panic!("expected Fit")
+        };
+        serde_json::from_str::<Value>(&command).unwrap()
+    };
+    let fit = next();
+    assert_eq!(fit["width"], 768);
+    assert_eq!(fit["height"], 412);
+    pane.update(cx, |browser, cx| {
+        browser.check_frame("previous", stale, cx);
+        assert!(commands.is_empty());
+        browser.check_frame("page", stale, cx);
+        browser.check_frame("page", stale, cx);
+        assert_eq!(next(), fit);
+        assert!(commands.is_empty());
+        browser.check_frame("page", size(768., 412.), cx);
+        browser.check_frame("page", stale, cx);
+        assert_eq!(next(), fit);
+    });
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
+fn fit_retries_a_saturated_channel_without_a_new_frame_or_user_input(cx: &mut TestAppContext) {
+    use gpui::{px, size};
+    use std::time::Duration;
+
+    let (pane, cx, commands) = docked_browser(cx, 1);
+    pane.update(cx, |browser, cx| {
+        assert!(browser.send(json!({"type":"reload"}), cx));
+    });
+    cx.simulate_resize(size(px(768.), px(500.)));
+    cx.run_until_parked();
+    let settle = |cx: &mut gpui::VisualTestContext| {
+        cx.background_executor
+            .advance_clock(Duration::from_millis(90));
+        cx.run_until_parked();
+    };
+    // The first failure shows the notice. The second leaves it unchanged.
+    settle(cx);
+    settle(cx);
+    let Frame::Text(command) = commands.try_recv().unwrap() else {
+        panic!("expected reload")
+    };
+    assert_eq!(
+        serde_json::from_str::<Value>(&command).unwrap()["type"],
+        "reload"
+    );
+    settle(cx);
+    let Frame::Text(command) = commands.try_recv().expect("retry after the queue drained") else {
+        panic!("expected viewport")
+    };
+    let fit = serde_json::from_str::<Value>(&command).unwrap();
+    assert_eq!(fit["type"], "viewport");
+    assert_eq!(fit["preset"], "custom");
+    assert_eq!(fit["width"], 768);
+}
+
+#[gpui::test]
+fn rejected_fit_preserves_the_device_and_can_retry_without_resizing(cx: &mut TestAppContext) {
+    use super::Preset;
+    let (pane, cx, commands) = docked_browser(cx, 1);
+    pane.update(cx, |browser, cx| {
+        browser.pick_viewport(Preset::Mobile, cx);
+        assert!(commands.is_full());
+        browser.pick_viewport(Preset::Custom, cx);
+        assert_eq!(browser.viewport.preset(), Preset::Mobile);
+        let Frame::Text(mobile) = commands.try_recv().unwrap() else {
+            panic!("expected Phone")
+        };
+        assert_eq!(
+            serde_json::from_str::<Value>(&mobile).unwrap()["preset"],
+            "mobile"
+        );
+        browser.pick_viewport(Preset::Custom, cx);
+        assert_eq!(browser.viewport.preset(), Preset::Custom);
+        let Frame::Text(fit) = commands.try_recv().unwrap() else {
+            panic!("expected Fit")
+        };
+        let command = serde_json::from_str::<Value>(&fit).unwrap();
+        assert_eq!(command["preset"], "custom");
+        assert_eq!(command["width"], 720);
+        assert_eq!(command["height"], 392);
+    });
 }
 
 #[gpui::test]
