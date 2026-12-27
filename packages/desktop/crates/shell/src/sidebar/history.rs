@@ -8,6 +8,7 @@ use super::{
     groups::{Grouping, Section},
     index::Row,
     interactive, item,
+    order::{HistoryDrag, Kind},
     tree::Entry,
 };
 use crate::{Command, Shell, navigation::title};
@@ -70,7 +71,11 @@ impl Shell {
                 cell.child(self.group_header(section, folder, cx))
             }
             Row::Session {
-                id, depth, folded, ..
+                id,
+                depth,
+                folded,
+                family,
+                ..
             } => {
                 let Some(info) = self.sessions.get(id) else {
                     return cell.into_any_element();
@@ -81,6 +86,7 @@ impl Shell {
                         depth: *depth,
                         folded: *folded,
                     },
+                    family.clone(),
                     cx,
                 ))
             }
@@ -220,7 +226,12 @@ impl Shell {
         }
     }
 
-    fn session_row(&self, entry: Entry<'_>, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn session_row(
+        &self,
+        entry: Entry<'_>,
+        family: std::rc::Rc<str>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let theme = Theme::current();
 
         let info = entry.info;
@@ -251,27 +262,32 @@ impl Shell {
             .when_some(entry.folded, |view, folded| {
                 let key = id.clone();
                 view.child(
-                    div().ml(px(-3.)).child(
-                        icon_button(
-                            SharedString::from(format!("fold-{key}")),
-                            if folded { "right" } else { "down" },
-                            if folded {
-                                tt("session.history.expandChildren")
-                            } else {
-                                tt("session.history.collapseChildren")
-                            },
-                        )
-                        .size(11.)
-                        .hit_size(16.)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.stop_propagation();
-                            if !this.sidebar.folded.remove(&key) {
-                                this.sidebar.folded.insert(key.clone());
-                            }
-                            this.sidebar.history.invalidate();
-                            cx.notify();
-                        })),
-                    ),
+                    div()
+                        .ml(px(-3.))
+                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .child(
+                            icon_button(
+                                SharedString::from(format!("fold-{key}")),
+                                if folded { "right" } else { "down" },
+                                if folded {
+                                    tt("session.history.expandChildren")
+                                } else {
+                                    tt("session.history.collapseChildren")
+                                },
+                            )
+                            .size(11.)
+                            .hit_size(16.)
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    if !this.sidebar.folded.remove(&key) {
+                                        this.sidebar.folded.insert(key.clone());
+                                    }
+                                    this.sidebar.history.invalidate();
+                                    cx.notify();
+                                },
+                            )),
+                        ),
                 )
             })
             .child(
@@ -326,26 +342,38 @@ impl Shell {
                 }),
             )
             .child(
-                div().absolute().right(px(5.)).top(px(4.)).child(
-                    self.session_actions(info, Location::Sidebar, cx)
-                        .request_open(self.sidebar.context_menu.as_deref() == Some(&id)),
-                ),
+                div()
+                    .absolute()
+                    .right(px(5.))
+                    .top(px(4.))
+                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(
+                        self.session_actions(info, Location::Sidebar, cx)
+                            .request_open(self.sidebar.context_menu.as_deref() == Some(&id)),
+                    ),
             );
-        interactive(control).on_click(cx.listener(
-            move |this, event: &gpui::ClickEvent, window, cx| {
-                if event.click_count() == 2 {
-                    this.rename(&id, Location::Sidebar, window, cx);
-                    return;
-                }
-                if this.page.is_some() && this.selected.as_ref() == Some(&id) {
-                    this.return_to_session(cx);
-                } else if !selected || this.active.is_none() {
-                    this.navigate(Command::Open(id.clone()), cx);
-                }
-                this.show_sidebar = false;
-                cx.notify();
-            },
-        ))
+        let drag = HistoryDrag {
+            key: id.clone(),
+            kind: Kind::Session(family),
+            rows: self.sidebar.history_rows(&self.sessions),
+        };
+        interactive(control)
+            .on_drag(drag, |_, _, _, cx| cx.new(|_| gpui::Empty))
+            .on_click(
+                cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
+                    if event.click_count() == 2 {
+                        this.rename(&id, Location::Sidebar, window, cx);
+                        return;
+                    }
+                    if this.page.is_some() && this.selected.as_ref() == Some(&id) {
+                        this.return_to_session(cx);
+                    } else if !selected || this.active.is_none() {
+                        this.navigate(Command::Open(id.clone()), cx);
+                    }
+                    this.show_sidebar = false;
+                    cx.notify();
+                }),
+            )
     }
 }
 

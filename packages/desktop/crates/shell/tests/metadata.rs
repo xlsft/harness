@@ -466,3 +466,56 @@ fn dragging_a_history_group_moves_its_sessions_without_opening_or_collapsing_the
     assert!(beta.bottom() <= alpha.top());
     assert!(app.commands.is_empty());
 }
+
+#[gpui::test]
+fn recent_session_drag_is_limited_to_siblings_and_never_opens_a_chat(cx: &mut TestAppContext) {
+    let (app, cx) = sidebar(cx);
+    let sessions = || {
+        [("a", ""), ("b", "a"), ("c", "a"), ("d", ""), ("e", "d")]
+            .into_iter()
+            .enumerate()
+            .map(|(i, (id, parent))| SessionInfo {
+                id: id.into(),
+                parent_session_id: parent.into(),
+                cwd: "/project".into(),
+                created_at: (5 - i).to_string(),
+                ..Default::default()
+            })
+            .collect()
+    };
+    app.catalog(sessions(), cx);
+    let drag = |from, to, cx: &mut VisualTestContext| {
+        let start = cx.debug_bounds(from).unwrap().center();
+        let target = cx.debug_bounds(to).unwrap().origin + gpui::point(px(60.), px(6.));
+        let left = gpui::MouseButton::Left;
+        cx.simulate_mouse_move(start, None, Default::default());
+        cx.simulate_mouse_down(start, left, Default::default());
+        cx.simulate_mouse_move(
+            start - gpui::point(px(0.), px(10.)),
+            Some(left),
+            Default::default(),
+        );
+        cx.run_until_parked();
+        cx.simulate_mouse_move(target, Some(left), Default::default());
+        cx.run_until_parked();
+        cx.simulate_mouse_up(target, left, Default::default());
+        cx.run_until_parked();
+    };
+    drag("session-c", "session-e", cx);
+    assert!(
+        cx.debug_bounds("session-b").unwrap().top() < cx.debug_bounds("session-c").unwrap().top()
+    );
+    drag("session-c", "session-b", cx);
+    drag("session-d", "session-a", cx);
+    app.catalog(sessions(), cx);
+    let order = [
+        "session-d",
+        "session-e",
+        "session-a",
+        "session-c",
+        "session-b",
+    ]
+    .map(|id| cx.debug_bounds(id).unwrap().top());
+    assert!(order.windows(2).all(|pair| pair[0] < pair[1]));
+    assert!(app.commands.is_empty());
+}

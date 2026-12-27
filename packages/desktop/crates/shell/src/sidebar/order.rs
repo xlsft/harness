@@ -53,7 +53,7 @@ impl Order {
         }
     }
 
-    fn rank<T>(&self, scope: &str, rows: &mut [T], key: impl Fn(&T) -> &str) {
+    fn rank<T>(&self, scope: &str, rows: &mut [T], id: impl Fn(&T) -> String) {
         let Some(saved) = self.read(scope) else {
             return;
         };
@@ -62,12 +62,7 @@ impl Order {
             .enumerate()
             .map(|(i, key)| (key.as_str(), i))
             .collect();
-        rows.sort_by_cached_key(|row| {
-            ranks
-                .get(self.id(key(row)).as_str())
-                .copied()
-                .unwrap_or(usize::MAX)
-        });
+        rows.sort_by_cached_key(|row| ranks.get(id(row).as_str()).copied().unwrap_or(usize::MAX));
     }
 
     pub(super) fn sort(
@@ -92,29 +87,47 @@ impl Order {
             self.rank(
                 &self.scope(mode, partition(is_pin)),
                 groups,
-                |(section, _)| section.key(),
+                |(section, _)| self.id(section.key()),
             );
         }
+    }
+
+    pub(super) fn family(
+        &self,
+        mode: Grouping,
+        group: &str,
+        parent: &str,
+        items: &[&SessionInfo],
+        positions: &mut [usize],
+    ) -> Rc<str> {
+        let key = format!("siblings:{}:{group}{parent}", group.len());
+        if positions.len() > 1 && (!self.saved.is_empty() || !self.temporary.is_empty()) {
+            self.rank(&self.scope(mode, &key), positions, |index| {
+                self.id(&items[*index].id)
+            });
+        }
+        key.into()
     }
 
     pub(super) fn place(
         &mut self,
         mode: Grouping,
-        drag: &GroupDrag,
+        drag: &HistoryDrag,
         destination: &str,
         after: bool,
     ) -> bool {
-        let keys = drag.rows.iter().filter_map(|row| match row {
-            Row::Heading { key, pinned, .. }
-                if key != Section::Pinned.key() && *pinned == drag.pinned =>
-            {
-                Some(key.as_str())
-            }
-            _ => None,
-        });
+        let keys = drag
+            .rows
+            .iter()
+            .filter_map(|row| drag.sibling(row))
+            .collect();
+        let section = match &drag.kind {
+            Kind::Group(pinned) => partition(*pinned),
+            Kind::Session(family) => family.as_ref(),
+        };
         self.reorder(
-            self.scope(mode, partition(drag.pinned)),
-            keys.collect(),
+            self.scope(mode, section),
+            keys,
             &drag.key,
             destination,
             after,
@@ -144,7 +157,17 @@ impl Order {
         let mut ids: Vec<_> = siblings.into_iter().map(|key| self.id(key)).collect();
         let old: HashSet<_> = self.read(&scope).into_iter().flatten().collect();
         let retained = ids.iter().filter(|key| old.contains(*key)).count();
+        // The virtual list can hide ranked siblings behind Show more.
+        let visible: HashSet<_> = ids.iter().collect();
+        let hidden: Vec<_> = self
+            .read(&scope)
+            .into_iter()
+            .flatten()
+            .filter(|id| !visible.contains(*id))
+            .cloned()
+            .collect();
         ids.truncate(retained.max(index + 1));
+        ids.extend(hidden);
         if self.account.is_some() {
             self.saved.insert(scope, ids);
         } else {
@@ -155,10 +178,10 @@ impl Order {
 }
 
 impl Sidebar {
-    pub(super) fn group_drag(&self, key: &str, sessions: &Catalog) -> GroupDrag {
-        GroupDrag {
+    pub(super) fn group_drag(&self, key: &str, sessions: &Catalog) -> HistoryDrag {
+        HistoryDrag {
             key: key.to_owned(),
-            pinned: self.pins.contains(key),
+            kind: Kind::Group(self.pins.contains(key)),
             rows: self.history_rows(sessions),
         }
     }
@@ -178,9 +201,28 @@ impl Sidebar {
     }
 }
 
-pub(super) struct GroupDrag {
+pub(super) enum Kind {
+    Group(bool),
+    Session(Rc<str>),
+}
+
+impl HistoryDrag {
+    pub(super) fn sibling<'a>(&self, row: &'a Row) -> Option<&'a str> {
+        match (&self.kind, row) {
+            (Kind::Group(pin), Row::Heading { key, pinned, .. })
+                if key != Section::Pinned.key() && pinned == pin =>
+            {
+                Some(key)
+            }
+            (Kind::Session(from), Row::Session { id, family, .. }) if from == family => Some(id),
+            _ => None,
+        }
+    }
+}
+
+pub(super) struct HistoryDrag {
     pub(super) key: String,
-    pub(super) pinned: bool,
+    pub(super) kind: Kind,
     pub(super) rows: Rc<Vec<Row>>,
 }
 
@@ -227,7 +269,7 @@ mod tests {
             ));
             assert_eq!(order.saved.is_empty(), scope.is_none());
             let mut rows = ["/work/a", "/work/b"];
-            order.rank(&key, &mut rows, |id| *id);
+            order.rank(&key, &mut rows, |id| order.id(id));
             assert_eq!(rows, ["/work/b", "/work/a"]);
             sidebar.disconnect();
             assert!(sidebar.order.temporary.is_empty());

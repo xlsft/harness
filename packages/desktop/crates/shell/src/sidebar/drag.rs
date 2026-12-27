@@ -1,6 +1,9 @@
 //! A virtual history drop target covers every visible row of a group.
 
-use super::{groups::Section, index::Row, order::GroupDrag};
+use super::{
+    index::Row,
+    order::{HistoryDrag, Kind},
+};
 use crate::Shell;
 use gpui::{
     Bounds, Context, DragMoveEvent, ListState, Pixels, Point, canvas, div, list, prelude::*, px,
@@ -16,7 +19,7 @@ struct Target<'a> {
     marker: Bounds<Pixels>,
 }
 
-impl GroupDrag {
+impl HistoryDrag {
     fn target(&self, state: &ListState, position: Point<Pixels>) -> Option<Target<'_>> {
         let viewport = state.viewport_bounds();
         if !viewport.contains(&position) {
@@ -35,33 +38,56 @@ impl GroupDrag {
             }
             index += 1;
         }
-        let first = self
-            .rows
-            .get(..=index)?
-            .iter()
-            .rposition(|row| matches!(row, Row::Heading { .. }))?;
-        let Row::Heading { key, pinned, .. } = &self.rows[first] else {
-            return None;
+        let (key, top, bottom, gap) = match &self.kind {
+            Kind::Session(_) => {
+                let row = self.rows.get(index)?;
+                let key = self.sibling(row)?;
+                let bounds = state.bounds_for_item(index)?;
+                let extra = if matches!(row, Row::Session { first: true, .. }) {
+                    14.
+                } else {
+                    0.
+                };
+                (
+                    key,
+                    bounds.top() + px(HISTORY_PADDING + extra),
+                    bounds.bottom() + px(HISTORY_PADDING),
+                    0.,
+                )
+            }
+            Kind::Group(_) => {
+                let first = self
+                    .rows
+                    .get(..=index)?
+                    .iter()
+                    .rposition(|row| matches!(row, Row::Heading { .. }))?;
+                let key = self.sibling(&self.rows[first])?;
+                let last = self.rows[first + 1..]
+                    .iter()
+                    .position(|row| matches!(row, Row::Heading { .. }))
+                    .map_or(self.rows.len() - 1, |next| first + next);
+                let top = state
+                    .bounds_for_item(first)
+                    .map_or(viewport.top(), |b| b.top() + px(HISTORY_PADDING + 14.));
+                let bottom = state
+                    .bounds_for_item(last)
+                    .map_or(viewport.bottom(), |b| b.bottom() + px(HISTORY_PADDING));
+                (key, top, bottom, 4.)
+            }
         };
-        if *pinned != self.pinned || key == &self.key || key == Section::Pinned.key() {
+        if key == self.key || position.y < top {
             return None;
         }
-        let last = self.rows[first + 1..]
-            .iter()
-            .position(|row| matches!(row, Row::Heading { .. }))
-            .map_or(self.rows.len() - 1, |next| first + next);
-        let top = state
-            .bounds_for_item(first)
-            .map_or(viewport.top(), |b| b.top() + px(HISTORY_PADDING + 14.));
-        let bottom = state
-            .bounds_for_item(last)
-            .map_or(viewport.bottom(), |b| b.bottom() + px(HISTORY_PADDING));
         let after = position.y > (top + bottom) / 2.;
         let mut marker = viewport;
         marker.origin.x += px(5.);
         marker.size.width -= px(10.);
         marker.size.height = px(2.);
-        marker.origin.y = if after { bottom + px(2.) } else { top - px(4.) };
+        marker.origin.y = if after {
+            bottom + px(gap - 2.)
+        } else {
+            top - px(gap)
+        };
         Some(Target { key, after, marker })
     }
 }
@@ -87,7 +113,7 @@ impl Shell {
                 .py(px(HISTORY_PADDING)),
             )
             .on_drag_move(
-                cx.listener(|this, event: &DragMoveEvent<GroupDrag>, _, cx| {
+                cx.listener(|this, event: &DragMoveEvent<HistoryDrag>, _, cx| {
                     let drag = event.drag(cx);
                     if !Rc::ptr_eq(&drag.rows, &this.sidebar.history_rows(&this.sessions)) {
                         return;
@@ -104,7 +130,7 @@ impl Shell {
                     cx.notify();
                 }),
             )
-            .drag_over::<GroupDrag>(move |style, drag, window, _| {
+            .drag_over::<HistoryDrag>(move |style, drag, window, _| {
                 if Rc::ptr_eq(&drag.rows, &visible) {
                     marker.set(
                         drag.target(&state, window.mouse_position())
@@ -113,7 +139,7 @@ impl Shell {
                 }
                 style
             })
-            .on_drop(cx.listener(|this, drag: &GroupDrag, window, cx| {
+            .on_drop(cx.listener(|this, drag: &HistoryDrag, window, cx| {
                 let sidebar = &mut this.sidebar;
                 if Rc::ptr_eq(&drag.rows, &sidebar.history_rows(&this.sessions))
                     && let Some(target) =

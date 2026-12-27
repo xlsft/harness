@@ -27,6 +27,7 @@ pub(super) enum Row {
     },
     Session {
         id: String,
+        family: Rc<str>,
         depth: usize,
         folded: Option<bool>,
         first: bool,
@@ -122,18 +123,27 @@ impl Sidebar {
                 } else {
                     GROUP_LIMIT
                 };
-                let (visible, more) = tree(&items, &self.folded, limit);
-                rows.extend(
-                    visible
-                        .into_iter()
-                        .enumerate()
-                        .map(|(index, entry)| Row::Session {
-                            first: section == Section::Flat && index == 0,
-                            id: entry.info.id.clone(),
-                            depth: entry.depth,
-                            folded: entry.folded,
-                        }),
-                );
+                let mut families = std::collections::HashMap::new();
+                let (visible, more) = tree(&items, &self.folded, limit, |parent, positions| {
+                    let family = self
+                        .order
+                        .family(self.grouping, key, parent, &items, positions);
+                    families.insert(parent, family);
+                });
+                rows.extend(visible.into_iter().enumerate().map(|(index, entry)| {
+                    Row::Session {
+                        first: section == Section::Flat && index == 0,
+                        id: entry.info.id.clone(),
+                        family: families[if entry.depth == 0 {
+                            ""
+                        } else {
+                            entry.info.parent_session_id.as_str()
+                        }]
+                        .clone(),
+                        depth: entry.depth,
+                        folded: entry.folded,
+                    }
+                }));
                 if more {
                     rows.push(Row::More(key.to_owned()));
                 }

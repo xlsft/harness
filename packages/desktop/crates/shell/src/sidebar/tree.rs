@@ -15,6 +15,7 @@ pub(super) fn tree<'a>(
     items: &[&'a SessionInfo],
     folded: &HashSet<String>,
     limit: usize,
+    mut order: impl FnMut(&'a str, &mut [usize]),
 ) -> (Vec<Entry<'a>>, bool) {
     let ids: HashSet<_> = items.iter().map(|info| info.id.as_str()).collect();
     let mut children = HashMap::<_, Vec<usize>>::new();
@@ -26,6 +27,11 @@ pub(super) fn tree<'a>(
         } else {
             roots.push(index);
         }
+    }
+
+    order("", &mut roots);
+    for (&parent, children) in &mut children {
+        order(parent, children);
     }
 
     let mut rows = Vec::new();
@@ -95,7 +101,7 @@ mod tests {
             session("orphan", "pinned"),
         ];
         let refs = list.each_ref();
-        let (rows, more) = tree(&refs, &HashSet::new(), 1);
+        let (rows, more) = tree(&refs, &HashSet::new(), 1, |_, _| {});
         assert!(more);
         assert_eq!(
             rows.iter()
@@ -103,7 +109,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             [("root", 0), ("child", 1), ("leaf", 2), ("sibling", 1)]
         );
-        let (rows, more) = tree(&refs, &HashSet::from(["root".into()]), 2);
+        let (rows, more) = tree(&refs, &HashSet::from(["root".into()]), 2, |_, _| {});
         assert!(!more);
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].folded, Some(true));
@@ -115,7 +121,7 @@ mod tests {
     fn cycles_terminate_without_duplicate_rows_or_leaking_folded_children() {
         let list = [session("a", "b"), session("b", "a"), session("c", "c")];
         let refs = list.each_ref();
-        let (rows, more) = tree(&refs, &HashSet::new(), 3);
+        let (rows, more) = tree(&refs, &HashSet::new(), 3, |_, _| {});
         assert!(!more);
         assert_eq!(
             rows.iter()
@@ -124,7 +130,7 @@ mod tests {
             ["c", "a", "b"]
         );
         assert_eq!(rows[2].folded, None);
-        let (rows, more) = tree(&refs, &HashSet::from(["a".into()]), 2);
+        let (rows, more) = tree(&refs, &HashSet::from(["a".into()]), 2, |_, _| {});
         assert!(!more);
         assert_eq!(rows.len(), 2);
     }
