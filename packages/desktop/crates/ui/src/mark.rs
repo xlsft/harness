@@ -46,6 +46,14 @@ impl Layer {
         0.45 * (phase / 0.15).min((0.45 - phase) / 0.30).max(0.)
     }
 
+    fn glyph(&self, color: Rgba) -> Svg {
+        svg()
+            .absolute()
+            .size_full()
+            .path(self.path)
+            .text_color(color)
+    }
+
     fn draw(&self, elapsed: f32, scale: f32, accent: Rgba) -> Svg {
         let opacity = entrance((elapsed - self.entrance) / ENTRANCE_MS);
         let distance = scale * (1. - opacity);
@@ -53,18 +61,14 @@ impl Layer {
             a: self.highlight(elapsed),
             ..rgb(0xffffff)
         });
-        svg()
-            .absolute()
-            .size_full()
-            .path(self.path)
-            .text_color(Rgba {
-                a: color.a * opacity,
-                ..color
-            })
-            .with_transformation(Transformation::translate(point(
-                px(self.offset.0 * distance),
-                px(self.offset.1 * distance),
-            )))
+        self.glyph(Rgba {
+            a: color.a * opacity,
+            ..color
+        })
+        .with_transformation(Transformation::translate(point(
+            px(self.offset.0 * distance),
+            px(self.offset.1 * distance),
+        )))
     }
 }
 
@@ -111,13 +115,35 @@ pub fn loading_row(id: impl Into<ElementId>, label: impl Into<gpui::SharedString
 /// Animate the three paths on one timeline, looping only the highlight.
 pub fn loading_mark(id: impl Into<ElementId>, size: LoaderSize) -> Div {
     let width = size.width();
-    let accent = Theme::current().accent;
     div()
+        .relative()
         .flex_none()
         .overflow_hidden()
         .w(px(width))
         .h(px((width * 155. / 232.).round()))
-        .child(div().relative().size_full().with_animations(
+        .child(Mark {
+            id: id.into(),
+            width,
+        })
+}
+
+#[derive(IntoElement)]
+struct Mark {
+    id: ElementId,
+    width: f32,
+}
+
+impl RenderOnce for Mark {
+    fn render(self, _: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+        let Self { id, width } = self;
+        let accent = Theme::current().accent;
+        let frame = div().relative().size_full();
+        if !crate::motion::allowed(cx) {
+            return frame
+                .debug_selector(|| "static-loader".into())
+                .children(LAYERS.iter().map(|layer| layer.glyph(accent)));
+        }
+        frame.child(div().relative().size_full().with_animations(
             id,
             vec![
                 Animation::new(Duration::from_millis(LAST_RAIL_START_MS)),
@@ -136,6 +162,7 @@ pub fn loading_mark(id: impl Into<ElementId>, size: LoaderSize) -> Div {
                 )
             },
         ))
+    }
 }
 
 #[cfg(test)]
@@ -154,6 +181,25 @@ mod tests {
             assert_eq!(view.style().size.width, Some(px(width).into()));
             assert_eq!(view.style().size.height, Some(px(height).into()));
         }
+    }
+
+    #[gpui::test]
+    fn reduced_motion_skips_the_animation_and_keeps_the_pane_size(cx: &mut gpui::TestAppContext) {
+        struct Example;
+        impl Render for Example {
+            fn render(
+                &mut self,
+                _: &mut gpui::Window,
+                _: &mut gpui::Context<Self>,
+            ) -> impl IntoElement {
+                div().child(loading_mark("test", LoaderSize::Pane))
+            }
+        }
+        cx.update(|cx| crate::motion::install(|| true, cx));
+        let (_, cx) = cx.add_window_view(|_, _| Example);
+        cx.run_until_parked();
+        let bounds = cx.debug_bounds("static-loader").unwrap();
+        assert_eq!(bounds.size, gpui::size(px(28.), px(19.)));
     }
 
     #[test]
