@@ -1,6 +1,6 @@
 //! Fit Chrome to the measured page area after a splitter drag settles.
 use super::Browser;
-use gpui::{Context, Div, Pixels, Size, Task, Timer, canvas, prelude::*};
+use gpui::{Context, Div, Pixels, Size, Task, canvas, prelude::*};
 use harness_wire::harness::agent::v1::{BrowserViewport, browser_viewport::Preset};
 use serde_json::json;
 use std::time::Duration;
@@ -108,15 +108,19 @@ impl Browser {
         if preset != Preset::Custom && !self.send(json!({"type":"viewport","preset":name}), cx) {
             return;
         }
-        self.viewport.reset();
+        self.viewport.cancel();
         self.viewport.fixed = (preset != Preset::Custom).then_some(preset);
+        // Picking Fit is an explicit action. Only splitter changes use the debounce.
+        if preset == Preset::Custom
+            && let Some(target) = self.viewport.measured
+        {
+            self.send_fit(target, cx);
+        }
         cx.notify();
     }
 
     pub(super) fn viewport(&self, page: Div, cx: &Context<Self>) -> Div {
-        if self.viewport.fixed.is_some()
-            || self.state.as_ref().is_none_or(|state| state.real_chrome)
-        {
+        if self.state.as_ref().is_none_or(|state| state.real_chrome) {
             return page;
         }
         let pane = cx.weak_entity();
@@ -143,13 +147,25 @@ impl Browser {
     }
 
     fn schedule_fit(&mut self, target: BrowserViewport, cx: &mut Context<Self>) {
-        if self.viewport.fixed.is_some() || self.viewport.measured == Some(target) || self.busy() {
+        if self.viewport.measured == Some(target)
+            || self.state.as_ref().is_none_or(|state| state.real_chrome)
+            || self.busy()
+        {
             return;
         }
-        self.viewport.refitted = false;
-        self.viewport.measured = Some(target);
+        self.viewport.cancel();
+        let previous = self.viewport.measured.replace(target);
+        // Track the stage while emulating a device, but leave its CSS dimensions alone.
+        if self.viewport.fixed.is_some() {
+            return;
+        }
+        if previous.is_some_and(|last| last.device_scale_factor != target.device_scale_factor) {
+            self.send_fit(target, cx);
+            return;
+        }
+        let delay = cx.background_executor().timer(FIT_DELAY);
         self.viewport.resize = Some(cx.spawn(async move |pane, cx| {
-            Timer::after(FIT_DELAY).await;
+            delay.await;
             let _ = pane.update(cx, |pane, cx| {
                 pane.viewport.resize = None;
                 if pane.state.as_ref().is_some_and(|state| !state.real_chrome) {

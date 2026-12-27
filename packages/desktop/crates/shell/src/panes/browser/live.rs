@@ -110,6 +110,11 @@ impl Browser {
         if state.session_id != self.ctx.session_id {
             return;
         }
+        if state.real_chrome {
+            // An attached Chrome owns its window size and rejects any viewport on reopen.
+            self.viewport_bar = false;
+            self.viewport = Default::default();
+        }
         // An absent active ID falls back to the first tab in the strip and in the address bar.
         let current = self.tab();
         let next = Self::selected_tab(&state);

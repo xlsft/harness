@@ -609,6 +609,79 @@ fn wheel_targets_the_hovered_surface_without_moving_keyboard_focus(cx: &mut Test
     assert!(commands.is_empty());
 }
 
+#[gpui::test]
+fn fit_debounces_splitters_but_applies_the_latest_device_size_immediately(cx: &mut TestAppContext) {
+    use super::Preset;
+    use gpui::{px, size};
+    use std::time::Duration;
+
+    let (pane, cx, commands) = docked_browser(cx, 16);
+    cx.background_executor
+        .advance_clock(Duration::from_millis(89));
+    cx.run_until_parked();
+    assert!(commands.is_empty());
+    cx.simulate_resize(size(px(760.), px(500.)));
+    cx.run_until_parked();
+    cx.background_executor
+        .advance_clock(Duration::from_millis(89));
+    cx.run_until_parked();
+    assert!(commands.is_empty());
+    cx.background_executor
+        .advance_clock(Duration::from_millis(1));
+    cx.run_until_parked();
+    let next = || {
+        let Frame::Text(text) = commands.try_recv().expect("expected viewport update") else {
+            panic!("unexpected binary command")
+        };
+        serde_json::from_str::<Value>(&text).unwrap()
+    };
+    let resize = next();
+    assert_eq!(resize["type"], "viewport");
+    assert_eq!(resize["preset"], "custom");
+    assert_eq!(resize["width"], 760);
+    assert_eq!(resize["height"], 412);
+    assert!(commands.is_empty());
+
+    cx.simulate_resize(size(px(780.), px(500.)));
+    cx.run_until_parked();
+    pane.update(cx, |browser, cx| browser.pick_viewport(Preset::Mobile, cx));
+    assert_eq!(next()["preset"], "mobile");
+    cx.simulate_resize(size(px(800.), px(540.)));
+    cx.run_until_parked();
+    cx.background_executor
+        .advance_clock(Duration::from_millis(100));
+    cx.run_until_parked();
+    assert!(commands.is_empty());
+    pane.update(cx, |browser, cx| browser.pick_viewport(Preset::Custom, cx));
+    let fit = next();
+    assert_eq!(fit["preset"], "custom");
+    assert_eq!(fit["width"], 800);
+    assert_eq!(fit["height"], 452);
+    cx.background_executor
+        .advance_clock(Duration::from_millis(100));
+    cx.run_until_parked();
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
+fn attached_chrome_rejects_presets_and_stale_resize_commands(cx: &mut TestAppContext) {
+    use super::Preset;
+    use gpui::{px, size};
+    let (pane, cx, commands) = docked_browser(cx, 16);
+    pane.update(cx, |browser, cx| {
+        browser.state.as_mut().unwrap().real_chrome = true;
+        browser.pick_viewport(Preset::Mobile, cx);
+        browser.pick_viewport(Preset::Custom, cx);
+        cx.notify();
+    });
+    cx.simulate_resize(size(px(800.), px(540.)));
+    cx.run_until_parked();
+    cx.background_executor
+        .advance_clock(std::time::Duration::from_millis(100));
+    cx.run_until_parked();
+    assert!(commands.is_empty());
+}
+
 fn drag_events(commands: &async_channel::Receiver<Frame>) -> Vec<Value> {
     std::iter::from_fn(|| commands.try_recv().ok())
         .filter_map(|frame| match frame {
