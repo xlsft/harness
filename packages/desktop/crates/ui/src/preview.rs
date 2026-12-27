@@ -3,7 +3,10 @@
 use crate::{Theme, loading_row};
 use gpui::{AnyElement, App, Context, RenderImage, Task, Window, div, img, prelude::*, px};
 use harness_locales::tt;
-use image::{Frame, ImageFormat, ImageReader, Limits};
+use image::{
+    ColorType, DynamicImage, Frame, ImageDecoder, ImageFormat, ImageReader, Limits, RgbaImage,
+    codecs::jpeg::JpegDecoder,
+};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::{io::Cursor, sync::Arc};
 
@@ -165,26 +168,57 @@ fn decode(media_type: &str, data: &[u8], bounds: Option<(u32, u32)>) -> Option<A
         "image/webp" => ImageFormat::WebP,
         _ => return None,
     };
-    let mut reader = ImageReader::with_format(Cursor::new(data), format);
     let mut limits = Limits::default();
     limits.max_image_width = Some(PREVIEW_EDGE);
     limits.max_image_height = Some(PREVIEW_EDGE);
     limits.max_alloc = Some(PREVIEW_ALLOCATION);
-    reader.limits(limits);
-    let image = reader.decode().ok()?;
-    let image = if let Some((width, height)) = bounds
-        && (image.width() > width || image.height() > height)
-    {
-        image.thumbnail(width, height)
+    let pixels = if format == ImageFormat::Jpeg && bounds.is_none() {
+        jpeg_frame(data, limits)?
     } else {
-        image
+        let mut reader = ImageReader::with_format(Cursor::new(data), format);
+        reader.limits(limits);
+        let image = reader.decode().ok()?;
+        let image = if let Some((width, height)) = bounds
+            && (image.width() > width || image.height() > height)
+        {
+            image.thumbnail(width, height)
+        } else {
+            image
+        };
+        bgra(image)
     };
+    Some(Arc::new(RenderImage::new([Frame::new(pixels)])))
+}
+
+fn jpeg_frame(data: &[u8], mut limits: Limits) -> Option<RgbaImage> {
+    let mut decoder = JpegDecoder::new(Cursor::new(data)).ok()?;
+    // Match ImageReader::decode's allocation and dimension checks before decoding.
+    limits.reserve(decoder.total_bytes()).ok()?;
+    decoder.set_limits(limits).ok()?;
+    if decoder.color_type() != ColorType::Rgb8 {
+        return Some(bgra(DynamicImage::from_decoder(decoder).ok()?));
+    }
+    let (width, height) = decoder.dimensions();
+    let count = width as usize * height as usize;
+    let mut pixels = RgbaImage::new(width, height);
+    let bytes: &mut [u8] = &mut pixels;
+    decoder.read_image(&mut bytes[..count * 3]).ok()?;
+    // Expand backwards so the destination never overwrites an unread RGB triple.
+    for i in (0..count).rev() {
+        let (src, dst) = (3 * i, 4 * i);
+        let pixel = [bytes[src + 2], bytes[src + 1], bytes[src], 255];
+        bytes[dst..dst + 4].copy_from_slice(&pixel);
+    }
+    Some(pixels)
+}
+
+fn bgra(image: DynamicImage) -> RgbaImage {
     let mut pixels = image.into_rgba8();
     // GPUI uploads BGRA pixels to its atlas.
     for pixel in pixels.pixels_mut() {
         pixel.0.swap(0, 2);
     }
-    Some(Arc::new(RenderImage::new([Frame::new(pixels)])))
+    pixels
 }
 
 #[cfg(test)]
@@ -217,6 +251,38 @@ mod tests {
                 .0,
             1600
         );
+    }
+
+    #[test]
+    fn streamed_jpeg_matches_the_original_preview_path_byte_for_byte() {
+        for (width, height) in [(1, 1), (2, 1), (3, 1), (17, 13), (319, 181)] {
+            let colors = image::RgbImage::from_fn(width, height, |x, y| {
+                image::Rgb([(x * 29) as u8, (y * 13) as u8, (x + y * 31 + 127) as u8])
+            });
+            let colors = DynamicImage::ImageRgb8(colors);
+            for source in [colors.grayscale(), colors] {
+                let mut data = Cursor::new(Vec::new());
+                source.write_to(&mut data, ImageFormat::Jpeg).unwrap();
+                let data = data.into_inner();
+                let frame = decode_frame("image/jpeg", &data).unwrap();
+                let reference = decode_preview("image/jpeg", &data, width, height).unwrap();
+                assert_eq!(frame.size(0), reference.size(0));
+                assert_eq!(frame.as_bytes(0), reference.as_bytes(0));
+            }
+        }
+    }
+
+    #[test]
+    fn native_jpeg_checks_limits_and_rejects_invalid_payloads() {
+        let mut data = Cursor::new(Vec::new());
+        image::RgbImage::new(PREVIEW_EDGE + 1, 1)
+            .write_to(&mut data, ImageFormat::Jpeg)
+            .unwrap();
+        assert!(decode_frame("image/jpeg", data.get_ref()).is_none());
+        assert!(decode_frame("image/jpeg", b"invalid").is_none());
+        let mut limits = Limits::default();
+        limits.max_alloc = Some(1);
+        assert!(jpeg_frame(data.get_ref(), limits).is_none());
     }
 
     #[test]
