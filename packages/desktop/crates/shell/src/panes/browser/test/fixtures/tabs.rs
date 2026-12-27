@@ -783,3 +783,43 @@ fn repeated_key_reserves_one_release_until_focus_leaves(cx: &mut TestAppContext)
         assert_eq!(command["event"], kind);
     }
 }
+
+fn next_wheel(commands: &async_channel::Receiver<Frame>) -> Value {
+    let Frame::Text(text) = commands.try_recv().unwrap() else {
+        panic!("expected wheel command")
+    };
+    let command: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(command["type"], "mouse");
+    assert_eq!(command["event"], "wheel", "{command}");
+    command
+}
+
+#[gpui::test]
+fn wheel_bursts_do_not_force_a_hover_dispatch_per_delta(cx: &mut TestAppContext) {
+    use gpui::{ScrollDelta, ScrollWheelEvent, TouchPhase, point, px};
+    let (pane, cx, commands) = docked_browser(cx, 3);
+    let position = cx.debug_bounds("browser-page").unwrap().center();
+    // A frame has not yet been presented. Hover must not use up the input
+    // budget needed by the scroll, including the final fractional delta.
+    for (phase, dy) in [
+        (TouchPhase::Started, -3.5),
+        (TouchPhase::Moved, -1.25),
+        (TouchPhase::Ended, 0.125),
+    ] {
+        cx.simulate_mouse_move(position, None, Default::default());
+        cx.simulate_event(ScrollWheelEvent {
+            position,
+            delta: ScrollDelta::Pixels(point(px(0.25), px(dy))),
+            touch_phase: phase,
+            ..Default::default()
+        });
+    }
+    for dy in [3.5, 1.25, -0.125] {
+        let wheel = next_wheel(&commands);
+        assert!(wheel.get("tab").is_none());
+        assert_eq!(wheel["deltaX"], -0.25);
+        assert_eq!(wheel["deltaY"], dy);
+    }
+    assert!(commands.is_empty());
+    assert!(pane.read_with(cx, |browser, _| browser.notice.is_none()));
+}

@@ -396,7 +396,12 @@ impl Layer {
                         let delta = event.delta.pixel_delta(px(16.));
                         message["deltaX"] = (-f32::from(delta.x)).into();
                         message["deltaY"] = (-f32::from(delta.y)).into();
-                        self.send(this, message, cx);
+                        // Hover stays on the frame callback. Interleaving moves
+                        // forces the sidecar to drain its wheel pipeline.
+                        if this.pointer_captured() {
+                            self.flush_move(this, cx);
+                        }
+                        self.dispatch(this, message, cx);
                         cx.stop_propagation();
                     }
                 }),
