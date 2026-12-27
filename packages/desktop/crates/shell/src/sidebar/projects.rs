@@ -186,15 +186,22 @@ impl Shell {
         }
     }
 
-    pub(super) fn project_actions(&self, menu: Menu, path: &str, cx: &Context<Self>) -> Menu {
-        if path.is_empty() {
-            return menu;
-        }
-        let folder = path.to_owned();
+    pub(super) fn group_project_actions(
+        &self,
+        menu: Menu,
+        path: Option<&str>,
+        cx: &Context<Self>,
+    ) -> Menu {
+        let folder = path.map(str::to_owned);
         let menu = menu.on_open(cx.listener(move |this, _, _, cx| {
-            this.sidebar.projects.active = folder.clone();
-            this.refresh_projects(cx);
+            this.sidebar.context_menu = None;
+            if let Some(folder) = &folder {
+                this.sidebar.projects.active.clone_from(folder);
+                this.refresh_projects(cx);
+            }
+            cx.notify();
         }));
+        let Some(path) = path else { return menu };
         if self.sidebar.projects.active != path {
             return menu;
         }

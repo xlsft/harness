@@ -206,6 +206,22 @@ fn header_renames_the_active_session_with_the_sidebar_hidden(cx: &mut TestAppCon
 }
 
 #[gpui::test]
+fn right_click_group_uses_its_menu_without_collapsing_or_opening(cx: &mut TestAppContext) {
+    let (app, cx) = sidebar(cx);
+    let target = cx.debug_bounds("heading-\0chats").unwrap().center();
+    cx.simulate_mouse_down(target, gpui::MouseButton::Right, Default::default());
+    cx.simulate_mouse_up(target, gpui::MouseButton::Right, Default::default());
+    cx.run_until_parked();
+    click(cx, "group-pin");
+    assert!(
+        app.shell
+            .read_with(cx, |shell, _| shell.pinned_groups().contains("\0chats"))
+    );
+    assert!(cx.debug_bounds("session-chat").is_some());
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
 fn group_pin_does_not_change_the_session_or_open_it(cx: &mut TestAppContext) {
     let (app, cx) = sidebar(cx);
     for expected in [true, false] {

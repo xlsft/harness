@@ -4,7 +4,7 @@ use harness_ui::{LoaderSize, Theme, column, icon, icon_button, loading_mark, row
 use harness_wire::harness::agent::v1::{SessionInfo, SessionStatus};
 
 use super::{
-    Location,
+    ContextMenu, Location,
     groups::{Grouping, Section},
     index::Row,
     interactive, item,
@@ -218,12 +218,24 @@ impl Shell {
             let toggle = key.to_owned();
             let drag = self.sidebar.group_drag(key, &self.sessions);
             let selector = format!("heading-{key}");
+            let target = key.to_owned();
             heading
                 .group("history-group")
                 .child(
                     interactive(header)
                         .debug_selector(move || selector.clone())
                         .cursor(gpui::CursorStyle::OpenHand)
+                        .on_mouse_down(
+                            gpui::MouseButton::Right,
+                            cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                if !this.busy() {
+                                    this.sidebar.context_menu =
+                                        Some(ContextMenu::Group(target.clone()));
+                                    cx.notify();
+                                }
+                            }),
+                        )
                         .on_drag(drag, |_, _, _, cx| cx.new(|_| gpui::Empty))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if !this.sidebar.closed.remove(&toggle) {
@@ -348,7 +360,7 @@ impl Shell {
                 gpui::MouseButton::Right,
                 cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
-                    this.sidebar.context_menu = Some(target.clone());
+                    this.sidebar.context_menu = Some(ContextMenu::Session(target.clone()));
                     cx.notify();
                 }),
             )
@@ -360,7 +372,7 @@ impl Shell {
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
                         self.session_actions(info, Location::Sidebar, cx)
-                            .request_open(self.sidebar.context_menu.as_deref() == Some(&id)),
+                            .request_open(matches!(&self.sidebar.context_menu, Some(ContextMenu::Session(target)) if target == &id)),
                     ),
             );
         let drag = HistoryDrag {

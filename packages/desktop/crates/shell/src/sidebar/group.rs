@@ -82,6 +82,7 @@ impl Shell {
                 .child(trigger),
         )
         .anchor(MenuAnchor::BottomLeft)
+        .request_open(matches!(&self.sidebar.context_menu, Some(super::ContextMenu::Group(target)) if target == &key))
         .disabled(self.busy())
         .item(
             menu_item(tt("session.action.create"))
@@ -154,11 +155,8 @@ impl Shell {
             );
         }
         let actions = folder_actions(actions, path, self.active_host.is_none());
-        let actions = if matches!(section, Section::Project(_)) {
-            actions
-        } else {
-            self.project_actions(actions, path, cx)
-        };
+        let unregistered = !matches!(section, Section::Project(_)) && !path.is_empty();
+        let actions = self.group_project_actions(actions, unregistered.then_some(path), cx);
         [actions.into_any_element(), button]
     }
 }

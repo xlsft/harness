@@ -33,6 +33,11 @@ pub(super) fn basename(path: &str) -> &str {
         .unwrap_or(path)
 }
 
+enum ContextMenu {
+    Group(String),
+    Session(String),
+}
+
 #[derive(Default)]
 pub(super) struct Sidebar {
     grouping: Grouping,
@@ -45,7 +50,7 @@ pub(super) struct Sidebar {
     folded: HashSet<String>,
     expanded: HashSet<String>,
     archive_preview: Option<(String, usize)>,
-    context_menu: Option<String>,
+    context_menu: Option<ContextMenu>,
     rename: Option<actions::Rename>,
 }
 
