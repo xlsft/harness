@@ -1423,6 +1423,62 @@ fn address_paste_stays_local_and_a_full_queue_keeps_the_draft(cx: &mut TestAppCo
 }
 
 #[gpui::test]
+fn delayed_blank_snapshot_keeps_the_submitted_address_until_navigation_arrives(
+    cx: &mut TestAppContext,
+) {
+    use super::super::Phase;
+    let (pane, cx) = toolbar_fixture(cx);
+    let (input, commands) = async_channel::bounded(8);
+    let snapshot = |url: &str, loading: bool| BrowserState {
+        session_id: "s".into(),
+        running: true,
+        active_tab_id: "page".into(),
+        tabs: vec![BrowserTab {
+            tab_id: "page".into(),
+            url: url.into(),
+            loading,
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    pane.update_in(cx, |browser, window, cx| {
+        browser.phase = Phase::Watching;
+        browser.input = Some(input);
+        browser.accept(snapshot("about:blank", false), window, cx);
+    });
+    cx.run_until_parked();
+    let address = cx.debug_bounds("browser-address").unwrap();
+    cx.simulate_click(address.center(), Default::default());
+    cx.simulate_keystrokes("e x a m p l e enter");
+    cx.run_until_parked();
+    let url = "https://duckduckgo.com/?q=example";
+    let mut navigations = 0;
+    while let Ok(Frame::Text(text)) = commands.try_recv() {
+        let command: Value = serde_json::from_str(&text).unwrap();
+        if command["type"] != "viewport" {
+            assert_eq!(command, json!({"type":"navigate", "url":url}));
+            navigations += 1;
+        }
+    }
+    assert_eq!(navigations, 1);
+    for (reported, loading, expected) in [
+        ("about:blank", true, "example"),
+        ("", true, "example"),
+        (url, false, url),
+    ] {
+        pane.update_in(cx, |browser, window, cx| {
+            browser.accept(snapshot(reported, loading), window, cx)
+        });
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            let browser = pane.read(cx);
+            assert!(browser.focus.is_focused(window));
+            assert_eq!(browser.address.read(cx).value(), expected);
+        });
+    }
+}
+
+#[gpui::test]
 fn address_composition_waits_for_commit_and_navigation_restores_page_focus(
     cx: &mut TestAppContext,
 ) {

@@ -205,6 +205,7 @@ impl Browser {
         let next = Self::selected_tab(&state);
         let switched =
             self.state.is_none() || current.map(|tab| &tab.tab_id) != next.map(|tab| &tab.tab_id);
+        let was_blank = !switched && self.blank();
         if switched {
             self.viewport.reset();
             self.change_page(window, cx);
@@ -218,6 +219,12 @@ impl Browser {
         self.state = Some(state);
         if confirmed && let Some(next) = self.switching.take().and_then(|switch| switch.next) {
             self.send(serde_json::json!({"type":"switchTab","tab":next}), cx);
+        }
+        // Enter hands focus to the page before Chrome publishes the destination.
+        // A repeated blank snapshot must not reclaim focus or erase the submitted URL.
+        if was_blank && self.blank() && self.focus.is_focused(window) {
+            cx.notify();
+            return;
         }
         if switched || !self.address.focus_handle(cx).is_focused(window) {
             let url = self.tab().map_or("", |tab| tab.url.as_str());
