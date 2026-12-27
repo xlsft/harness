@@ -71,7 +71,7 @@ impl Preview {
             return;
         }
         let ctx = self.ctx.clone();
-        self.list.refresh_then(
+        self.list.refresh_finally(
             cx,
             |this| &mut this.list,
             async move {
@@ -278,10 +278,7 @@ impl Render for Preview {
                     .iter()
                     .filter(|s| visible(s))
                     .map(|server| self.server(server, cx)),
-            )
-            .when_some(self.list.error(), |bar, error| {
-                bar.child(pane::error(error.to_owned()))
-            });
+            );
         if !self.filter.server_id.is_empty() {
             let family = mono(cx);
             let system = cx.text_system();

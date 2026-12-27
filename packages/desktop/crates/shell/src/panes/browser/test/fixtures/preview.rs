@@ -327,3 +327,36 @@ fn long_identifiers_scroll_sideways_and_ordinary_log_messages_wrap(cx: &mut Test
     preview.update(cx, |pane, cx| pane.select("b".into(), false, cx));
     preview.read_with(cx, |pane, _| assert!(pane.log_rows.is_empty()));
 }
+
+#[gpui::test]
+fn list_failure_preserves_server_rows_and_refreshes_the_selected_logs(cx: &mut TestAppContext) {
+    let (preview, requests, cx) = fixture(cx);
+    preview.update(cx, |pane, cx| pane.select("a".into(), false, cx));
+    cx.run_until_parked();
+    let Command::Query(Query::GetPreviewLogs(first)) = requests.try_recv().unwrap() else {
+        panic!("expected initial logs")
+    };
+    first
+        .reply
+        .try_send(Ok(GetPreviewLogsResponse::default()))
+        .unwrap();
+    cx.run_until_parked();
+    let filter = cx.debug_bounds("preview-filter").unwrap();
+    preview.update(cx, |pane, cx| pane.refresh(cx));
+    cx.run_until_parked();
+    let Command::Query(Query::ListPreviewServers(list)) = requests.try_recv().unwrap() else {
+        panic!("expected server refresh")
+    };
+    list.reply.try_send(Err("offline".into())).unwrap();
+    cx.run_until_parked();
+    let Command::Query(Query::GetPreviewLogs(retry)) = requests.try_recv().unwrap() else {
+        panic!("expected independent log refresh")
+    };
+    assert_eq!(retry.request.server_id, "a");
+    assert_eq!(cx.debug_bounds("preview-filter"), Some(filter));
+    preview.read_with(cx, |pane, _| {
+        assert_eq!(pane.list.data().unwrap().servers.len(), 2);
+        assert_eq!(pane.list.error(), Some("offline"));
+        assert!(pane.logs.loading());
+    });
+}

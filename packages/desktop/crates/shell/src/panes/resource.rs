@@ -139,6 +139,17 @@ impl<T: 'static> Resource<T> {
         complete: impl FnOnce(&mut V, &mut Context<V>) + 'static,
     ) {
         self.clear();
+        self.refresh_finally(cx, select, request, complete);
+    }
+
+    /// Keep the last response on failure while reconciling dependent reads on either outcome.
+    pub(crate) fn refresh_finally<V: 'static>(
+        &mut self,
+        cx: &mut Context<V>,
+        select: impl FnOnce(&mut V) -> &mut Self + 'static,
+        request: impl Future<Output = Result<T, String>> + 'static,
+        complete: impl FnOnce(&mut V, &mut Context<V>) + 'static,
+    ) {
         self.start(
             cx,
             select,
