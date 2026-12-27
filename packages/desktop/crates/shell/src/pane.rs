@@ -22,12 +22,54 @@ use harness_wire::harness::agent::v1::{SessionFeature, SessionInfo};
 
 use super::{
     Screen, Shell,
-    navigation::MIN_CONTENT_WIDTH,
+    navigation::MIN_SESSION_WIDTH,
     panes::{Pane, PaneContext},
 };
 
 pub(super) const MIN_PANE_WIDTH: f32 = 320.;
 const HANDLE: f32 = 1.;
+const MIN_SHARE: f32 = 0.08;
+const ESTIMATED_SIDEBAR: f32 = 260.;
+
+#[derive(Clone, Copy)]
+struct Workspace {
+    window: Pixels,
+    available: Pixels,
+}
+
+impl Workspace {
+    fn new(shell: &Shell, window: &Window) -> Self {
+        let width = window.viewport_size().width;
+        Self {
+            window: width,
+            available: width - shell.visible_sidebar_width(window),
+        }
+    }
+
+    fn clamp(self, preferred: Pixels) -> Option<Pixels> {
+        let usable = self.available - px(HANDLE);
+        let minimum = usable * MIN_SHARE;
+        let maximum = usable - px(MIN_SESSION_WIDTH);
+        (minimum <= maximum).then(|| preferred.clamp(minimum, maximum))
+    }
+
+    fn initial(self, nominal: f32) -> Pixels {
+        // The dashboard seeds its percentage using a fixed sidebar estimate, even when resized.
+        let share =
+            (nominal / (f32::from(self.window) - ESTIMATED_SIDEBAR).max(1.)).clamp(0.12, 0.70);
+        (self.available - px(HANDLE)) * share
+    }
+}
+
+#[cfg(test)]
+impl From<Pixels> for Workspace {
+    fn from(available: Pixels) -> Self {
+        Self {
+            window: available + px(ESTIMATED_SIDEBAR),
+            available,
+        }
+    }
+}
 
 #[derive(Default)]
 struct Layout {
@@ -45,14 +87,21 @@ impl Layout {
         tabs
     }
 
-    fn show(&mut self, pane: Pane, available: Pixels, widths: &HashMap<Pane, Pixels>) {
+    fn show(
+        &mut self,
+        pane: Pane,
+        workspace: impl Into<Workspace>,
+        widths: &HashMap<Pane, Pixels>,
+    ) {
+        let workspace = workspace.into();
+        let area = self.width(workspace, widths).unwrap_or(workspace.available);
         self.active = Some(pane);
         if !self.tabs().contains(&pane) {
             if pane == Pane::Attempts {
                 self.expanded.insert(pane);
             }
             self.tree = Some(match self.tree.take() {
-                Some(tree) => tree.append(pane, self.width(available, widths).unwrap_or(available)),
+                Some(tree) => tree.append(pane, area),
                 None => Tree::Leaf(pane),
             });
         }
@@ -82,22 +131,18 @@ impl Layout {
             .map(|tree| tree.place(source, target, region));
     }
 
-    fn width(&self, available: Pixels, widths: &HashMap<Pane, Pixels>) -> Option<Pixels> {
-        let maximum = available - px(MIN_CONTENT_WIDTH + HANDLE);
-        if maximum < px(MIN_PANE_WIDTH) {
-            return None;
-        }
+    fn width(&self, workspace: Workspace, widths: &HashMap<Pane, Pixels>) -> Option<Pixels> {
         let active = self.active?;
-        let default = match active {
-            Pane::Files => px(640.),
-            _ => px(600.),
+        let nominal = match active {
+            Pane::Files | Pane::Artifacts => 640.,
+            Pane::Simulator => 480.,
+            _ => 600.,
         };
-        Some(
+        workspace.clamp(
             widths
                 .get(&active)
                 .copied()
-                .unwrap_or(default)
-                .clamp(px(MIN_PANE_WIDTH), maximum),
+                .unwrap_or_else(|| workspace.initial(nominal)),
         )
     }
 }
@@ -328,8 +373,8 @@ impl Shell {
         if self.page.as_ref().is_some_and(|page| !page.shows(pane)) {
             self.return_to_session(cx);
         }
-        let available = window.viewport_size().width - self.visible_sidebar_width(window);
-        self.panes.layout.show(pane, available, &self.panes.widths);
+        let workspace = Workspace::new(self, window);
+        self.panes.layout.show(pane, workspace, &self.panes.widths);
         self.panes.focus.focus(window);
         self.mount_pane(pane, section, window, cx);
         cx.notify();
@@ -414,10 +459,10 @@ impl Shell {
     }
 
     pub(super) fn session_width(&self, window: &Window) -> Pixels {
-        let available = window.viewport_size().width - self.visible_sidebar_width(window);
-        match self.panes.layout.width(available, &self.panes.widths) {
-            Some(pane) => available - pane - px(HANDLE),
-            None => available,
+        let workspace = Workspace::new(self, window);
+        match self.panes.layout.width(workspace, &self.panes.widths) {
+            Some(pane) => workspace.available - pane - px(HANDLE),
+            None => workspace.available,
         }
     }
 
@@ -432,8 +477,8 @@ impl Shell {
         {
             return content;
         };
-        let available = window.viewport_size().width - self.visible_sidebar_width(window);
-        let width = self.panes.layout.width(available, &self.panes.widths);
+        let workspace = Workspace::new(self, window);
+        let width = self.panes.layout.width(workspace, &self.panes.widths);
         let expanded = self.panes.layout.expanded.contains(&active);
         let body = match &self.panes.layout.tree {
             Some(tree) if self.page.is_none() && !expanded && width.is_some() => {
@@ -468,13 +513,9 @@ impl Shell {
                             let next = window.viewport_size().width
                                 - event.event.position.x
                                 - px(HANDLE / 2.);
-                            this.panes.widths.insert(
-                                active,
-                                next.clamp(
-                                    px(MIN_PANE_WIDTH),
-                                    available - px(MIN_CONTENT_WIDTH + HANDLE),
-                                ),
-                            );
+                            if let Some(width) = Workspace::new(this, window).clamp(next) {
+                                this.panes.widths.insert(active, width);
+                            }
                             cx.notify();
                         },
                     )),
@@ -602,8 +643,24 @@ mod tests {
         let mut layout = Layout::default();
         layout.show(Pane::Files, px(1300.), &HashMap::new());
         let widths = HashMap::from([(Pane::Files, px(720.))]);
-        assert_eq!(layout.width(px(900.), &widths), Some(px(449.)));
-        assert_eq!(layout.width(px(640.), &widths), None);
-        assert_eq!(layout.width(px(1300.), &widths), Some(px(720.)));
+        assert_eq!(layout.width(px(900.).into(), &widths), Some(px(579.)));
+        assert_eq!(layout.width(px(640.).into(), &widths), Some(px(319.)));
+        assert_eq!(layout.width(px(1300.).into(), &widths), Some(px(720.)));
+    }
+
+    #[test]
+    fn saved_outer_split_is_independent_of_browser_css_minimum() {
+        let workspace = Workspace {
+            window: px(1440.),
+            available: px(1144.),
+        };
+        let mut layout = Layout::default();
+        layout.show(Pane::Browser, workspace, &HashMap::new());
+        let initial = layout.width(workspace, &HashMap::new()).unwrap();
+        assert!((f32::from(initial) - 1143. * 600. / 1180.).abs() < 0.01);
+        let saved = HashMap::from([(Pane::Browser, px(256.))]);
+        assert_eq!(layout.width(workspace, &saved), Some(px(256.)));
+        assert_eq!(workspace.clamp(px(12.)), Some(px(1143.) * 0.08));
+        assert_eq!(Workspace::from(px(340.)).clamp(px(256.)), None);
     }
 }

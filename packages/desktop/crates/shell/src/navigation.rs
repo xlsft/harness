@@ -12,10 +12,9 @@ use super::{Command, Screen, Shell, panes::Pane};
 pub(super) const SIDEBAR_WIDTH: f32 = 240.;
 pub(super) const MIN_SIDEBAR_WIDTH: f32 = 220.;
 pub(super) const MAX_SIDEBAR_WIDTH: f32 = 440.;
-const MIN_SESSION_WIDTH: f32 = 320.;
+pub(super) const MIN_SESSION_WIDTH: f32 = 320.;
 struct SidebarResize;
 
-pub(super) const MIN_CONTENT_WIDTH: f32 = 450.;
 const CONTENT_WIDTH: f32 = 790.;
 const CONTENT_GUTTER: f32 = 20.;
 const HEADER_HEIGHT: f32 = 44.;

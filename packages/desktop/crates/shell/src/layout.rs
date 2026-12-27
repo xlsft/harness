@@ -37,7 +37,13 @@ impl Layout {
             .iter()
             .filter_map(|(id, width)| {
                 let pane = Pane::from_id(id)?;
-                Some((pane, (*width).max(px(MIN_PANE_WIDTH))))
+                // Outer splits can be narrower than a column's preferred stacking width.
+                let width = if *width <= px(1.) {
+                    px(MIN_PANE_WIDTH)
+                } else {
+                    *width
+                };
+                Some((pane, width))
             })
             .collect()
     }
@@ -75,7 +81,7 @@ mod tests {
     #[test]
     fn unsupported_panes_do_not_discard_sibling_preferences() {
         let layout: Layout = serde_json::from_str(
-            r#"{"sidebar_collapsed":true,"panes":{"files":725,"missing":520,"terminal":1}}"#,
+            r#"{"sidebar_collapsed":true,"panes":{"browser":256,"files":725,"missing":520,"terminal":1}}"#,
         )
         .unwrap();
         assert!(layout.sidebar_collapsed);
@@ -83,6 +89,7 @@ mod tests {
         assert_eq!(
             layout.widths(),
             HashMap::from([
+                (Pane::Browser, px(256.)),
                 (Pane::Files, px(725.)),
                 (Pane::Terminal, px(MIN_PANE_WIDTH))
             ])
