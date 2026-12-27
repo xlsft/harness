@@ -1706,6 +1706,50 @@ fn address_composition_waits_for_commit_and_navigation_restores_page_focus(
             assert_eq!(address.read(cx).value(), url);
         }
     });
+    cx.run_until_parked();
+    assert_inspector_shortcut(cx, &commands);
+}
+
+#[gpui::test]
+fn address_composition_belongs_to_one_tab_even_when_the_urls_match(cx: &mut TestAppContext) {
+    use gpui::{EntityInputHandler, Focusable};
+    let (pane, cx, commands) = docked_browser(cx, 16);
+    let address = pane.read_with(cx, |browser, _| browser.address.clone());
+    let mut snapshot = pane.read_with(cx, |browser, _| browser.state.clone().unwrap());
+    let url = snapshot.tabs[0].url.clone();
+    address.update_in(cx, |input, window, cx| input.focus_handle(cx).focus(window));
+    cx.run_until_parked();
+
+    for switched in [false, true] {
+        cx.dispatch_action(harness_input::Edit::SelectAll);
+        address.update_in(cx, |input, window, cx| {
+            input.replace_and_mark_text_in_range(None, &url, Some(0..5), window, cx);
+        });
+        if switched {
+            snapshot.active_tab_id = "other".into();
+            snapshot.tabs[0].tab_id = "other".into();
+        }
+        for title in ["First", "Updated"] {
+            snapshot.tabs[0].title = title.into();
+            pane.update_in(cx, |browser, window, cx| {
+                browser.accept(snapshot.clone(), window, cx);
+                let input = address.read(cx);
+                assert!(input.focus_handle(cx).is_focused(window));
+                assert_eq!(input.value(), url);
+                assert_eq!(input.composing(), !switched);
+            });
+            cx.run_until_parked();
+        }
+        if !switched {
+            cx.simulate_keystrokes("f12");
+            assert!(commands.is_empty());
+            address.update_in(cx, |input, window, cx| {
+                assert_eq!(input.selection(), 0..5);
+                input.replace_text_in_range(None, "", window, cx);
+            });
+        }
+        assert_inspector_shortcut(cx, &commands);
+    }
 }
 
 #[gpui::test]

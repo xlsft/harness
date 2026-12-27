@@ -229,7 +229,8 @@ impl Browser {
         if switched || !self.address.focus_handle(cx).is_focused(window) {
             let url = self.tab().map_or("", |tab| tab.url.as_str());
             let value = if url == "about:blank" { "" } else { url };
-            if self.address.read(cx).value() != value {
+            // A new tab must not inherit the previous tab's marked text or undo history.
+            if switched || self.address.read(cx).value() != value {
                 self.address
                     .update(cx, |input, cx| input.set_value(value, window, cx));
             }
