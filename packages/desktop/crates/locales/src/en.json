@@ -185,6 +185,7 @@
   "browser.settings.title": "Browser settings",
   "browser.status.disconnected": "Browser disconnected",
   "browser.tab.close": "Close tab",
+  "browser.tab.consoleErrors": "{0} console errors",
   "browser.tab.create": "New browser tab",
   "browser.tab.untitled": "New tab",
   "browser.viewport.fit": "Fit",

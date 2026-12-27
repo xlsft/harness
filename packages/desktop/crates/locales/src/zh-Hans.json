@@ -185,6 +185,7 @@
   "browser.settings.title": "浏览器设置",
   "browser.status.disconnected": "浏览器已断开连接",
   "browser.tab.close": "关闭标签页",
+  "browser.tab.consoleErrors": "控制台错误：{0}",
   "browser.tab.create": "新建浏览器标签页",
   "browser.tab.untitled": "新标签页",
   "browser.viewport.fit": "适应窗口",

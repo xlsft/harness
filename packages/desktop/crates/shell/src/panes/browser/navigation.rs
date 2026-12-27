@@ -154,7 +154,14 @@ impl Browser {
         .when(tab.console_errors > 0, |item| {
             item.child(
                 div()
+                    .id("console-errors")
+                    .flex_none()
+                    .text_size(px(11.))
                     .text_color(theme.bad)
+                    .tooltip(harness_ui::tooltip(harness_locales::format_tt(
+                        "browser.tab.consoleErrors",
+                        &[&tab.console_errors],
+                    )))
                     .child(tab.console_errors.to_string()),
             )
         });

@@ -185,6 +185,7 @@
   "browser.settings.title": "Настройки браузера",
   "browser.status.disconnected": "Браузер отключён",
   "browser.tab.close": "Закрыть вкладку",
+  "browser.tab.consoleErrors": "Ошибок в консоли: {0}",
   "browser.tab.create": "Новая вкладка браузера",
   "browser.tab.untitled": "Новая вкладка",
   "browser.viewport.fit": "По размеру панели",
