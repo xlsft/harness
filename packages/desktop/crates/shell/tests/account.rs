@@ -4,7 +4,8 @@ mod profile;
 pub mod replay;
 
 use gpui::{TestAppContext, px, size};
-use harness_shell::Command;
+use harness_shell::{Command, Shell};
+use harness_ui::Theme;
 use replay::{Replay, click};
 
 #[gpui::test]
@@ -114,4 +115,60 @@ fn settings_columns_keep_the_legacy_geometry_and_route_inside_the_dialog(cx: &mu
     let content = cx.debug_bounds("settings-content").unwrap();
     assert_eq!(compact.bottom(), content.top());
     assert_eq!(compact.size.width, content.size.width);
+}
+
+#[gpui::test]
+fn settings_reveals_saved_palettes_in_independent_horizontal_rows(cx: &mut TestAppContext) {
+    let light = Theme::palette("light");
+    let dark = Theme::palette("dark");
+    cx.update(|cx| {
+        Shell::install_palettes(
+            "xlsft-light",
+            "colorblind-blue-yellow-dark",
+            |_, _| Ok(()),
+            cx,
+        )
+    });
+    let (_app, cx) = Replay::start(cx);
+    let mode = Theme::mode();
+    for width in [1440., 600.] {
+        cx.simulate_resize(size(px(width), px(900.)));
+        cx.run_until_parked();
+        cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+            "cmd-,"
+        } else {
+            "ctrl-,"
+        });
+        cx.run_until_parked();
+        let strip = cx.debug_bounds("palette-strip-light").unwrap();
+        let first = cx.debug_bounds("palette-xlsft-light").unwrap();
+        let second = cx.debug_bounds("palette-macos-light").unwrap();
+        let last = cx
+            .debug_bounds("palette-colorblind-blue-yellow-light")
+            .unwrap();
+        assert_eq!(first.size, size(px(180.), px(126.)));
+        assert_eq!(first.left(), strip.left());
+        assert_eq!(second.left(), first.right() + px(10.));
+        assert_eq!(last.top(), first.top());
+        assert!(last.right() > strip.right());
+        let dark_strip = cx.debug_bounds("palette-strip-dark").unwrap();
+        let selected = cx
+            .debug_bounds("palette-colorblind-blue-yellow-dark")
+            .unwrap();
+        assert!(selected.left() >= dark_strip.left());
+        assert!(selected.right() <= dark_strip.right());
+        assert!(dark_strip.top() > strip.bottom());
+        if width == 1440. {
+            click(cx, "palette-macos-light");
+        }
+        assert_eq!(Theme::palette("light"), "macos-light");
+        assert_eq!(Theme::palette("dark"), "colorblind-blue-yellow-dark");
+        assert_eq!(Theme::mode(), mode);
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+    }
+    cx.update(|_, cx| {
+        Theme::set_palette("light", light, cx);
+        Theme::set_palette("dark", dark, cx);
+    });
 }

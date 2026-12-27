@@ -1,8 +1,8 @@
 use super::preview;
 use crate::Shell;
 use gpui::{
-    App, AppContext, Context, Div, Entity, Global, Render, Stateful, Task, Window, div, prelude::*,
-    px,
+    App, AppContext, Context, Div, Entity, Global, Render, ScrollHandle, Stateful, Task, Window,
+    div, prelude::*, px,
 };
 use harness_locales::tt;
 use harness_ui::{PALETTES, Palette, Theme, column, icon, list_action, pane, row, tooltip};
@@ -93,10 +93,10 @@ impl Picker {
         list_action(column().id(palette.id))
             .debug_selector(|| format!("palette-{}", palette.id))
             .w(px(180.))
-            .max_w_full()
-            .min_w_0()
+            .flex_none()
             .overflow_hidden()
-            .rounded(px(6.))
+            .rounded(theme.control_radius)
+            .bg(theme.ground)
             .border_1()
             .border_color(if selected { theme.accent } else { theme.line })
             .child(preview::sample(palette))
@@ -120,7 +120,7 @@ impl Picker {
 }
 
 impl Render for Picker {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::current();
         let groups = [
             (
@@ -145,6 +145,21 @@ impl Render for Picker {
                 ))
             })
             .children(groups.map(|(mode, label, hint)| {
+                let palettes = PALETTES.iter().filter(|palette| palette.mode == mode);
+                let scroll =
+                    window.use_keyed_state(mode, cx, |window, cx: &mut Context<ScrollHandle>| {
+                        let selected = Theme::palette(mode);
+                        if let Some(index) =
+                            palettes.clone().position(|palette| palette.id == selected)
+                        {
+                            // GPUI resolves the scroll axis and viewport during the first prepaint.
+                            cx.defer_in(window, move |handle, _, cx| {
+                                handle.scroll_to_item(index);
+                                cx.notify();
+                            });
+                        }
+                        ScrollHandle::new()
+                    });
                 column()
                     .min_w_0()
                     .gap(px(8.))
@@ -164,12 +179,16 @@ impl Render for Picker {
                     )
                     .child(div().text_size(px(12.)).text_color(theme.muted).child(hint))
                     .child(
-                        row().flex_wrap().gap(px(10.)).children(
-                            PALETTES
-                                .iter()
-                                .filter(|palette| palette.mode == mode)
-                                .map(|palette| Self::card(palette, cx)),
-                        ),
+                        row()
+                            .id(mode)
+                            .debug_selector(move || format!("palette-strip-{mode}"))
+                            .min_w_0()
+                            .flex_none()
+                            .overflow_x_scroll()
+                            .track_scroll(scroll.read(cx))
+                            .gap(px(10.))
+                            .pb(px(8.))
+                            .children(palettes.map(|palette| Self::card(palette, cx))),
                     )
             }))
     }
