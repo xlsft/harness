@@ -293,16 +293,9 @@ fn viewport_row_tracks_the_painted_page_and_sends_presets(cx: &mut TestAppContex
     });
 }
 
-fn frame_packet(tab: &str, width: u32, height: u32) -> Vec<u8> {
-    let header = json!({"tab":tab, "width":width, "height":height, "mime":"image/png"}).to_string();
-    let mut packet = (header.len() as u32).to_be_bytes().to_vec();
-    packet.extend(header.as_bytes());
-    let mut png = std::io::Cursor::new(Vec::new());
-    image::RgbaImage::new(1, 1)
-        .write_to(&mut png, image::ImageFormat::Png)
-        .unwrap();
-    packet.extend(png.into_inner());
-    packet
+fn frame_packet(tab: &str, width: u32, height: u32) -> super::super::surface::stream::Packet {
+    use super::super::surface::{fixtures::encoded, stream::Packet};
+    Packet::parse(encoded(tab, width, height)).unwrap()
 }
 
 fn docked_browser(

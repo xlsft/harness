@@ -1,14 +1,23 @@
 //! A socket ticket is consumed once. A reconnect always acquires a fresh one.
 
-use super::{Browser, PaneContext, Phase};
+use super::{Browser, PaneContext, Phase, surface::stream::Packet};
 use gpui::{AsyncWindowContext, Context, Focusable, Timer, WeakEntity, Window};
 use harness_actions::socket::{Frame, Host, retry_delay};
 use harness_locales::tt;
 use harness_wire::harness::agent::v1::{
     BrowserState, BrowserViewport, GetBrowserAvailabilityRequest, InstallBrowserRequest,
-    ListBrowserTabsRequest, OpenBrowserRequest,
+    ListBrowserTabsRequest, ListBrowserTabsResponse, OpenBrowserRequest,
 };
 use serde_json::Value;
+use std::{
+    future::poll_fn,
+    pin::{Pin, pin},
+    task::Poll,
+};
+
+#[cfg(test)]
+#[path = "test/fixtures/refresh.rs"]
+mod tests;
 
 impl Browser {
     pub(super) fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -56,6 +65,9 @@ impl Browser {
     }
 
     pub(super) fn send(&mut self, command: Value, cx: &mut Context<Self>) -> bool {
+        if self.state.is_none() {
+            return false;
+        }
         let Some(input) = self.input.as_ref() else {
             return false;
         };
@@ -217,17 +229,65 @@ async fn connect(
     {
         return Ok(true);
     }
-    while let Ok(frame) = socket.output.recv().await {
-        match frame {
-            Frame::Binary(bytes) => {
+    let mut refresh = Refresh::default();
+    while let Some(event) = refresh.next(ctx, &socket.output).await {
+        match event {
+            Incoming::Snapshot(result) => {
+                // A title change queues a follow-up but need not delay the first
+                // frame. Navigation invalidates the read even across A → B → A.
+                if std::mem::take(&mut refresh.superseded)
+                    || (refresh.read.is_some() && result.is_err())
+                {
+                    continue;
+                }
+                let Some(state) = result?.state.filter(|state| {
+                    state.session_id == ctx.session_id
+                        && state.active_tab_id == refresh.page.id
+                        && (state.active_tab_id.is_empty()
+                            || state
+                                .tabs
+                                .iter()
+                                .any(|tab| tab.tab_id == state.active_tab_id))
+                }) else {
+                    // A read can race the tab change. Reuse the pending refresh or
+                    // retry once, keeping the first matching frame until approval.
+                    if refresh.read.is_some() {
+                        continue;
+                    }
+                    if refresh.retried {
+                        return Ok(false);
+                    }
+                    refresh.retried = true;
+                    refresh.invalidate(ctx);
+                    continue;
+                };
                 if pane
-                    .update_in(cx, |pane, window, cx| pane.receive(bytes, window, cx))
+                    .update_in(cx, |pane, window, cx| {
+                        refresh.apply(state, pane, window, cx);
+                    })
                     .is_err()
                 {
                     return Ok(true);
                 }
             }
-            Frame::Text(text) => {
+            Incoming::Socket(Frame::Binary(bytes)) => {
+                let Some(packet) = Packet::parse(bytes) else {
+                    continue;
+                };
+                if pane
+                    .update_in(cx, |pane, window, cx| {
+                        if pane.target_surface(&packet.tab).is_some() {
+                            pane.receive(packet, window, cx);
+                        } else if let Some(target) = refresh.waiting(&packet.tab) {
+                            target.frame = Some(packet);
+                        }
+                    })
+                    .is_err()
+                {
+                    return Ok(true);
+                }
+            }
+            Incoming::Socket(Frame::Text(text)) => {
                 let Ok(message) = serde_json::from_str::<Value>(&text) else {
                     continue;
                 };
@@ -240,7 +300,12 @@ async fn connect(
                             continue;
                         };
                         if pane
-                            .update(cx, |pane, cx| pane.update_cursor(tab, keyword, cx))
+                            .update(cx, |pane, cx| {
+                                if let Some(target) = refresh.waiting(tab) {
+                                    target.cursor = Some(keyword.to_owned());
+                                }
+                                pane.update_cursor(tab, keyword, cx);
+                            })
                             .is_err()
                         {
                             return Ok(true);
@@ -253,22 +318,12 @@ async fn connect(
                         });
                     }
                     Some("state") => {
-                        // Keep the generated protobuf as the sole tab model. The socket invalidates it.
-                        let snapshot = ctx
-                            .service
-                            .list_browser_tabs(ListBrowserTabsRequest {
-                                session_id: ctx.session_id.clone(),
-                            })
-                            .await?;
-                        if let Some(state) = snapshot.state {
-                            let _ = pane.update_in(cx, |pane, window, cx| {
-                                let current = message["state"]["activeTabId"].as_str()
-                                    == Some(state.active_tab_id.as_str());
-                                pane.accept(state, window, cx);
-                                if current {
-                                    pane.dock(&message["dock"], window, cx);
-                                }
-                            });
+                        match pane.update_in(cx, |pane, window, cx| {
+                            refresh.announce(ctx, message, pane, window, cx)
+                        }) {
+                            Err(_) => return Ok(true),
+                            Ok(false) => return Ok(false),
+                            Ok(true) => {}
                         }
                     }
                     _ => {}
@@ -277,4 +332,203 @@ async fn connect(
         }
     }
     Ok(false)
+}
+
+// A newly selected static page can send its only frame before the typed RPC reply.
+#[derive(Default)]
+struct Waiting {
+    id: String,
+    frame: Option<Packet>,
+    cursor: Option<String>,
+}
+
+impl Waiting {
+    fn select(&mut self, id: &str) {
+        if self.id != id {
+            *self = Self {
+                id: id.to_owned(),
+                ..Default::default()
+            };
+        }
+    }
+
+    fn flush(&mut self, pane: &mut Browser, window: &mut Window, cx: &mut Context<Browser>) {
+        if let Some(packet) = self.frame.take() {
+            pane.receive(packet, window, cx);
+        }
+        if let Some(cursor) = self.cursor.take() {
+            pane.update_cursor(&self.id, &cursor, cx);
+        }
+    }
+}
+
+type Snapshot<'a> = Pin<Box<dyn Future<Output = Result<ListBrowserTabsResponse, String>> + 'a>>;
+
+enum Incoming {
+    Socket(Frame),
+    Snapshot(Result<ListBrowserTabsResponse, String>),
+}
+
+// The connection owns the future. Dropping it cancels the reply on close or reconnect.
+#[derive(Default)]
+struct Refresh<'a> {
+    read: Option<Snapshot<'a>>,
+    again: bool,
+    superseded: bool,
+    retried: bool,
+    announced: Value,
+    queued_at_error: Option<usize>,
+    page: Waiting,
+    tools: Waiting,
+    dock: Value,
+}
+
+impl<'a> Refresh<'a> {
+    fn announce(
+        &mut self,
+        ctx: &'a PaneContext,
+        mut message: Value,
+        pane: &mut Browser,
+        window: &mut Window,
+        cx: &mut Context<Browser>,
+    ) -> bool {
+        let state = &message["state"];
+        if state["sessionId"]
+            .as_str()
+            .is_some_and(|id| id != ctx.session_id)
+        {
+            return true;
+        }
+        let navigated = Self::address(&self.announced) != Self::address(state);
+        if navigated {
+            self.page.cursor = None;
+        }
+        if self.read.is_some() {
+            self.superseded |= navigated
+                || ["activeTabId", "running", "realChrome", "takenOver"]
+                    .iter()
+                    .any(|key| self.announced[*key] != state[*key]);
+        }
+        self.page
+            .select(state["activeTabId"].as_str().unwrap_or_default());
+        self.tools
+            .select(message["dock"]["id"].as_str().unwrap_or_default());
+        self.dock = message["dock"].take();
+        // Page commands target the server's active tab implicitly. From this
+        // point onward, coordinates from the old surface are unsafe.
+        if pane
+            .state
+            .as_ref()
+            .is_some_and(|state| state.active_tab_id != self.page.id)
+        {
+            // Reconnect to release the viewer's held buttons. A synthetic
+            // release would go to the new tab.
+            if pane.pointer_captured() {
+                return false;
+            }
+            pane.clear_surfaces(Some(window), cx);
+            pane.state = None;
+            pane.phase = Phase::Opening;
+            cx.notify();
+        } else if pane
+            .inspector
+            .as_ref()
+            .is_some_and(|tools| tools.tab != self.tools.id)
+        {
+            if pane.pointer_captured() {
+                return false;
+            }
+            pane.dock(&Value::Null, window, cx);
+            cx.notify();
+        }
+        if self.read.is_none() || self.announced != message["state"] {
+            self.announced = message["state"].take();
+            self.retried = false;
+            self.invalidate(ctx);
+        }
+        true
+    }
+
+    fn address(state: &Value) -> Option<&str> {
+        state["tabs"]
+            .as_array()?
+            .iter()
+            .find(|tab| tab["tabId"] == state["activeTabId"])?["url"]
+            .as_str()
+    }
+
+    fn invalidate(&mut self, ctx: &'a PaneContext) {
+        self.again = self.read.is_some();
+        if !self.again {
+            self.read = Some(Box::pin(ctx.service.list_browser_tabs(
+                ListBrowserTabsRequest {
+                    session_id: ctx.session_id.clone(),
+                },
+            )));
+        }
+    }
+
+    fn waiting(&mut self, tab: &str) -> Option<&mut Waiting> {
+        if self.read.is_none() || tab.is_empty() {
+            return None;
+        }
+        [&mut self.page, &mut self.tools]
+            .into_iter()
+            .find(|t| t.id == tab)
+    }
+
+    fn apply(
+        &mut self,
+        state: BrowserState,
+        pane: &mut Browser,
+        window: &mut Window,
+        cx: &mut Context<Browser>,
+    ) {
+        pane.phase = Phase::Watching;
+        pane.accept(state, window, cx);
+        pane.dock(&self.dock, window, cx);
+        self.page.flush(pane, window, cx);
+        self.tools.flush(pane, window, cx);
+        if self.read.is_none() {
+            self.announced = Value::Null;
+        }
+    }
+
+    async fn next(
+        &mut self,
+        ctx: &'a PaneContext,
+        frames: &async_channel::Receiver<Frame>,
+    ) -> Option<Incoming> {
+        let mut input = pin!(frames.recv());
+        poll_fn(|cx| {
+            if !frames.is_closed()
+                && let Some(read) = self.read.as_mut()
+                && let Poll::Ready(result) = read.as_mut().poll(cx)
+            {
+                // An explicit close already queued by the socket takes precedence
+                // over an RPC failure racing browser shutdown.
+                if result.is_err() && !self.again {
+                    let remaining = self.queued_at_error.get_or_insert_with(|| frames.len());
+                    if *remaining > 0
+                        && let Ok(frame) = frames.try_recv()
+                    {
+                        *remaining -= 1;
+                        self.read = Some(Box::pin(std::future::ready(result)));
+                        return Poll::Ready(Some(Incoming::Socket(frame)));
+                    }
+                }
+                self.queued_at_error = None;
+                self.read = None;
+                if self.again {
+                    self.invalidate(ctx);
+                }
+                return Poll::Ready(Some(Incoming::Snapshot(result)));
+            }
+            input
+                .as_mut()
+                .poll(cx)
+                .map(|frame| frame.ok().map(Incoming::Socket))
+        })
+        .await
+    }
 }

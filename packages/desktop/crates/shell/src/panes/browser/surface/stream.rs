@@ -10,8 +10,8 @@ use std::sync::Arc;
 #[cfg(test)]
 mod tests;
 
-struct Packet {
-    tab: String,
+pub(in super::super) struct Packet {
+    pub(in super::super) tab: String,
     css: Size<f32>,
     mime: String,
     bytes: Vec<u8>,
@@ -26,7 +26,7 @@ fn split(bytes: &[u8]) -> Option<(Value, &[u8])> {
 }
 
 impl Packet {
-    fn parse(bytes: Vec<u8>) -> Option<Self> {
+    pub(in super::super) fn parse(bytes: Vec<u8>) -> Option<Self> {
         let (header, data) = split(&bytes)?;
         let dimension = |key: &str| {
             let value = header[key].as_f64()? as f32;
@@ -80,13 +80,10 @@ impl Browser {
 
     pub(in super::super) fn receive(
         &mut self,
-        bytes: Vec<u8>,
+        packet: Packet,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(packet) = Packet::parse(bytes) else {
-            return;
-        };
         self.check_frame(&packet.tab, packet.css, cx);
         let Some(surface) = self.target_surface(&packet.tab) else {
             return;

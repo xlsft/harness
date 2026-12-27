@@ -12,7 +12,11 @@ use std::{
     rc::{Rc, Weak},
 };
 
-mod stream;
+pub(super) mod stream;
+
+#[cfg(test)]
+#[path = "test/fixtures/packet.rs"]
+pub(super) mod fixtures;
 
 type Motion = Cell<Option<gpui::MouseMoveEvent>>;
 
@@ -29,6 +33,11 @@ pub(super) struct Surface {
 impl Surface {
     pub(super) fn dimensions(&self) -> Option<Size<f32>> {
         self.frame.ready().then_some(self.css)
+    }
+
+    #[cfg(test)]
+    pub(super) fn cursor_style(&self) -> CursorStyle {
+        self.cursor
     }
 
     pub(super) fn clear(&mut self, window: Option<&mut Window>, cx: &mut App) {
