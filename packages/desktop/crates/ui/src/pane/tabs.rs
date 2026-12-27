@@ -92,7 +92,34 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
             .get_or_init(|| cx.focus_handle().tab_index(0).tab_stop(true));
         let index = *index;
         let order = ordered.to_vec();
+        let scroll = self.scroll.clone();
+        let previous_width = scroll.bounds().size.width;
         tab.track_focus(focus)
+            .child(
+                gpui::canvas(
+                    move |_, window, cx| {
+                        // GPUI resolves scroll_to_item before recording the new strip bounds.
+                        // Recheck on resize only, leaving manual scrolling alone between resizes.
+                        let strip = scroll.bounds();
+                        if strip.size.width == previous_width {
+                            return;
+                        }
+                        if let Some(item) = scroll.bounds_for_item(index) {
+                            let offset = scroll.offset().x;
+                            if item.left() + offset < strip.left()
+                                || item.right() + offset > strip.right()
+                            {
+                                scroll.scroll_to_item(index);
+                                let owner = window.current_view();
+                                cx.defer(move |cx| cx.notify(owner));
+                            }
+                        }
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .inset_0(),
+            )
             .on_key_down(move |event, window, cx| {
                 let count = order.len();
                 if count == 0 || event.keystroke.modifiers.number_of_modifiers() != 0 {
@@ -212,6 +239,51 @@ mod tests {
         assert_eq!(tabs.label(&4, "A"), "• A");
         assert_eq!(tabs.order(1..4), [2, 1, 3]);
         assert_eq!(tabs.order(1..=4), [2, 1, 3, 4]);
+    }
+
+    #[gpui::test]
+    fn narrowing_the_strip_reveals_selection_without_overriding_manual_scroll(
+        cx: &mut TestAppContext,
+    ) {
+        struct Strip(TabMenu<usize>);
+        impl Render for Strip {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let order = self.0.order(0..3);
+                let scroll = self.0.reveal(&order, Some(&2));
+                let tabs = order.iter().map(|&index| {
+                    let tab = super::super::tab(("tab", index), "Example", index == 2).w(px(120.));
+                    self.0.activate(tab, index, &order, cx, |_, _, _| {})
+                });
+                crate::row()
+                    .size_full()
+                    .child(super::super::workspace_strip(
+                        "tabs",
+                        &scroll,
+                        tabs,
+                        "Add",
+                        false,
+                        |_, _, _| {},
+                    ))
+            }
+        }
+        let (view, cx) = cx.add_window_view(|_, _| Strip(TabMenu::default()));
+        cx.simulate_resize(gpui::size(px(600.), px(44.)));
+        cx.run_until_parked();
+        let scroll = view.read_with(cx, |this, _| this.0.scroll.clone());
+        assert_eq!(scroll.offset().x, px(0.));
+        cx.simulate_resize(gpui::size(px(240.), px(44.)));
+        cx.run_until_parked();
+        let selected = scroll.bounds_for_item(2).unwrap();
+        assert!(selected.right() > scroll.bounds().right());
+        assert_eq!(
+            selected.right() + scroll.offset().x,
+            scroll.bounds().right()
+        );
+
+        scroll.set_offset(Default::default());
+        view.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+        assert_eq!(scroll.offset().x, px(0.));
     }
 
     #[gpui::test]
