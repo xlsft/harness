@@ -19,6 +19,24 @@ fn normal_profile_ignores_shell_credentials() {
 }
 
 #[test]
+fn login_hint_preserves_the_base_path_but_rejects_credentials_and_parameters() {
+    assert_eq!(
+        server_hint(" https://server.test:8080/harness/// ").as_deref(),
+        Some("https://server.test:8080/harness")
+    );
+    for candidate in [
+        "https://user:password@server.test",
+        "https://user@server.test",
+        "https://server.test/?token=value",
+        "https://server.test/#device",
+        "file:///path",
+        "",
+    ] {
+        assert!(server_hint(candidate).is_none());
+    }
+}
+
+#[test]
 fn theme_is_only_sent_to_the_selected_device_page() {
     let base = web_url("https://server.test").unwrap();
     for uri in [

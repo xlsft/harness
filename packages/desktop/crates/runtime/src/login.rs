@@ -1,7 +1,8 @@
 use async_channel::{Receiver, Sender};
 use harness_actions::{Command, Update};
-use harness_auth::{Auth, Error, Upgrade};
+use harness_auth::{Auth, Error, Upgrade, server_hint};
 use harness_locales::{format_tt, tt};
+use harness_platform::Preferences;
 
 pub(super) enum Outcome {
     Ready,
@@ -25,7 +26,15 @@ pub(super) async fn authenticate(
     if status.signed_in {
         return Ok(Outcome::Ready);
     }
-    let mut server = status.server.unwrap_or_default();
+    // Unavailable or malformed preferences must not block manual sign-in.
+    let preferences = Preferences::login_server(auth.isolated_home()).ok();
+    let mut server = preferences
+        .as_ref()
+        .and_then(|file| file.read::<String>().ok().flatten())
+        .as_deref()
+        .and_then(server_hint)
+        .or_else(|| status.server.as_deref().and_then(server_hint))
+        .unwrap_or_default();
     let mut error = None;
     loop {
         let policy = auth
@@ -64,6 +73,12 @@ pub(super) async fn authenticate(
             }
         }
 
+        // The form remembers the submitted destination even if verification fails or is cancelled.
+        if let Some(file) = &preferences
+            && let Some(address) = server_hint(&server)
+        {
+            let _ = file.write(&address);
+        }
         let login = verify(auth, &server, updates);
         tokio::pin!(login);
         loop {
@@ -159,6 +174,52 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn failed_submission_restores_the_selected_server_without_restarting_login() {
+        let (home, auth) = profile();
+        let (commands, requests) = async_channel::bounded(1);
+        let (events, updates) = async_channel::bounded(1);
+        let window = async {
+            assert!(matches!(
+                updates.recv().await.unwrap(),
+                Update::SignedOut { .. }
+            ));
+            commands
+                .send(Command::Login("https://request.test".into()))
+                .await
+                .unwrap();
+            assert!(matches!(
+                updates.recv().await.unwrap(),
+                Update::SignedOut { .. }
+            ));
+            assert!(matches!(updates.recv().await.unwrap(), Update::Error(_)));
+            commands.close();
+        };
+        let (result, ()) = timeout(Duration::from_secs(10), async {
+            tokio::join!(authenticate(&auth, &requests, &events), window)
+        })
+        .await
+        .unwrap();
+        assert!(matches!(result, Ok(Outcome::Closed)));
+
+        let reopened = Auth::new(home.path().join("client"), "1.1.0").with_home(home.path());
+        assert!(matches!(
+            authenticate(&reopened, &requests, &events).await,
+            Ok(Outcome::Closed)
+        ));
+        assert!(
+            matches!(updates.recv().await.unwrap(), Update::SignedOut { server, managed: false } if server == "https://request.test")
+        );
+        fs::write(home.path().join("managed"), "").unwrap();
+        assert!(matches!(
+            authenticate(&reopened, &requests, &events).await,
+            Ok(Outcome::Closed)
+        ));
+        assert!(
+            matches!(updates.recv().await.unwrap(), Update::SignedOut { server, managed: true } if server == "https://managed.test")
+        );
+    }
+
+    #[tokio::test]
     async fn cancelled_login_restores_the_form_and_keeps_the_entered_server() {
         let (_home, auth) = profile();
         let (commands, requests) = async_channel::bounded(2);
@@ -191,6 +252,14 @@ mod tests {
         .unwrap();
         assert!(matches!(result, Ok(Outcome::Closed)));
         assert!(!auth.whoami().await.unwrap().signed_in);
+        assert_eq!(
+            Preferences::login_server(auth.isolated_home())
+                .unwrap()
+                .read::<String>()
+                .unwrap()
+                .as_deref(),
+            Some("https://wait.test")
+        );
     }
 
     #[tokio::test]
@@ -222,6 +291,14 @@ mod tests {
         .await
         .unwrap();
         assert!(matches!(result, Ok(Outcome::Recheck)));
+        assert_eq!(
+            Preferences::login_server(auth.isolated_home())
+                .unwrap()
+                .read::<String>()
+                .unwrap()
+                .as_deref(),
+            Some("https://managed.test")
+        );
         assert!(matches!(
             authenticate(&auth, &requests, &events).await,
             Ok(Outcome::Ready)

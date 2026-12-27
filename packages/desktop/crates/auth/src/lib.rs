@@ -105,6 +105,11 @@ impl Auth {
         self
     }
 
+    /// Return the explicit profile override for preferences scoped to this sidecar.
+    pub fn isolated_home(&self) -> Option<&std::path::Path> {
+        self.home.as_deref()
+    }
+
     fn command(&self, action: &str) -> Command {
         let mut cmd = Command::new(&self.sidecar);
         cmd.arg(action)
@@ -234,6 +239,15 @@ fn web_url(value: &str) -> Result<Url, Error> {
         return Err(Error::InvalidUrl);
     }
     Ok(url)
+}
+
+/// Validate a reusable server address without retaining credentials or device-link parameters.
+pub fn server_hint(value: &str) -> Option<String> {
+    let url = web_url(value.trim()).ok()?;
+    if url.query().is_some() || url.fragment().is_some() {
+        return None;
+    }
+    Some(value.trim().trim_end_matches('/').to_owned())
 }
 
 fn verification_url(uri: &str, base: &Url, theme: Option<&str>) -> Result<Url, Error> {

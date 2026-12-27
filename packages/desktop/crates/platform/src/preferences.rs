@@ -14,6 +14,15 @@ impl Preferences {
         Self::resolve("layout.json")
     }
 
+    /// Last submitted sign-in endpoint, isolated alongside the sidecar profile.
+    pub fn login_server(home: Option<&std::path::Path>) -> io::Result<Self> {
+        const FILE: &str = "login-server.json";
+        match home {
+            Some(home) => Ok(Self(home.join("desktop").join(FILE))),
+            None => Self::resolve(FILE),
+        }
+    }
+
     /// Local language selection, available before connecting.
     pub fn language() -> io::Result<Self> {
         Self::resolve("language.json")
