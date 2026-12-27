@@ -235,3 +235,52 @@ fn clicking_the_log_filter_replaces_the_read_and_closing_rejects_late_results(
         assert!(!pane.logs.loading());
     });
 }
+
+#[gpui::test]
+fn log_failures_stay_between_the_filter_and_the_last_successful_output(cx: &mut TestAppContext) {
+    let (preview, requests, cx) = fixture(cx);
+    cx.simulate_resize(size(px(320.), px(480.)));
+    preview.update(cx, |pane, cx| pane.select("a".into(), false, cx));
+    cx.run_until_parked();
+    let reply = |result| {
+        let Command::Query(Query::GetPreviewLogs(call)) = requests.try_recv().unwrap() else {
+            panic!("expected logs")
+        };
+        call.reply.try_send(result).unwrap();
+    };
+    reply(Ok(GetPreviewLogsResponse {
+        lines: vec!["previous".into()],
+        truncated: false,
+    }));
+    cx.run_until_parked();
+    let filter = cx.debug_bounds("preview-filter").unwrap();
+    let clean = cx.debug_bounds("preview-log-output").unwrap();
+    assert_eq!(clean.top(), filter.bottom());
+
+    preview.update(cx, |pane, cx| pane.read_logs(cx));
+    cx.run_until_parked();
+    reply(Err("offline".into()));
+    cx.run_until_parked();
+    let failure = cx.debug_bounds("preview-log-failure").unwrap();
+    assert_eq!(failure.top(), filter.bottom());
+    assert_eq!(failure.size.height, px(20.));
+    let output = cx.debug_bounds("preview-log-output").unwrap();
+    assert_eq!(output.top(), failure.bottom());
+    assert_eq!(output.size, clean.size);
+    preview.read_with(cx, |pane, _| {
+        assert_eq!(pane.logs.data().unwrap().lines, ["previous"])
+    });
+
+    preview.update(cx, |pane, cx| pane.read_logs(cx));
+    cx.run_until_parked();
+    reply(Ok(GetPreviewLogsResponse::default()));
+    cx.run_until_parked();
+    assert_eq!(
+        cx.debug_bounds("preview-log-output").unwrap().top(),
+        filter.bottom()
+    );
+    preview.read_with(cx, |pane, _| {
+        assert_eq!(pane.logs.error(), None);
+        assert!(pane.logs.data().unwrap().lines.is_empty());
+    });
+}

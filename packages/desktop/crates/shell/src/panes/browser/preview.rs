@@ -239,7 +239,6 @@ impl Render for Preview {
             .list
             .data()
             .map_or(&[][..], |response| &response.servers[..]);
-        let error = self.logs.error().or(self.list.error());
         let mut bar = column()
             .flex_none()
             .min_w_0()
@@ -255,7 +254,9 @@ impl Render for Preview {
                     .filter(|s| visible(s))
                     .map(|server| self.server(server, cx)),
             )
-            .when_some(error, |bar, error| bar.child(pane::error(error.to_owned())));
+            .when_some(self.list.error(), |bar, error| {
+                bar.child(pane::error(error.to_owned()))
+            });
         if !self.filter.server_id.is_empty() {
             let lines = self
                 .logs
@@ -279,9 +280,25 @@ impl Render for Preview {
                         this.select(this.filter.server_id.clone(), !this.filter.errors_only, cx)
                     })),
                 )
+                .when_some(self.logs.error(), |bar, error| {
+                    bar.child(
+                        div()
+                            .debug_selector(|| "preview-log-failure".into())
+                            .min_w_0()
+                            .flex_none()
+                            .px(px(12.))
+                            .pb(px(4.))
+                            .text_color(theme.bad)
+                            .line_height(px(16.))
+                            .child(error.to_owned()),
+                    )
+                })
                 .child(
                     div()
                         .id("preview-logs")
+                        .debug_selector(|| "preview-log-output".into())
+                        .min_w_0()
+                        .flex_none()
                         .max_h(px(200.))
                         .overflow_y_scroll()
                         .track_scroll(&self.output)
@@ -293,7 +310,7 @@ impl Render for Preview {
                         .text_color(theme.strong)
                         .child(if !lines.is_empty() {
                             lines.into_any_element()
-                        } else if self.logs.loading() {
+                        } else if self.logs.loading() && self.logs.data().is_none() {
                             harness_ui::loading_row(
                                 "preview-logs-loading",
                                 tt("common.status.loading"),
