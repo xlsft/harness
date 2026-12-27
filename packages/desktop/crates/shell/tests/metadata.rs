@@ -237,6 +237,45 @@ fn group_pin_does_not_change_the_session_or_open_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn device_group_pins_survive_identity_changes_while_disclosures_do_not(cx: &mut TestAppContext) {
+    let (app, cx) = sidebar(cx);
+    click(cx, "group-actions-\0chats");
+    click(cx, "group-pin");
+    click(cx, "heading-\0chats");
+    // GPUI can retain debug bounds across frames. Give each profile a fresh row.
+    let row = |id: &str| SessionInfo {
+        id: id.into(),
+        no_folder: true,
+        ..Default::default()
+    };
+    app.reconnect(cx);
+    app.catalog(vec![row("hidden")], cx);
+    assert!(cx.debug_bounds("session-hidden").is_none());
+
+    for (server, id, selector) in [
+        ("https://team.test", "other", "session-other"),
+        ("https://second.test", "second", "session-second"),
+    ] {
+        app.reconnect_as(server, "other@example.com", cx);
+        app.catalog(vec![row(id)], cx);
+        assert!(cx.debug_bounds(selector).is_some());
+        assert!(
+            app.shell
+                .read_with(cx, |shell, _| shell.pinned_groups().contains("\0chats"))
+        );
+        click(cx, "heading-\0chats");
+    }
+    app.switch_host(Some("remote"), cx);
+    app.catalog(vec![row("remote")], cx);
+    assert!(cx.debug_bounds("session-remote").is_some());
+    app.signed_out("https://team.test", false, cx);
+    assert!(
+        app.shell
+            .read_with(cx, |shell, _| shell.pinned_groups().contains("\0chats"))
+    );
+}
+
+#[gpui::test]
 fn inherited_links_can_be_overridden_but_only_direct_links_can_be_removed(cx: &mut TestAppContext) {
     let (app, cx) = sidebar(cx);
     let cwd = "/work/example";

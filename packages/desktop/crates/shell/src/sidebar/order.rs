@@ -196,6 +196,8 @@ impl Sidebar {
         let accounts = self.accounts.take();
         *self = Self {
             accounts,
+            // Group pins and the grouping mode are device preferences.
+            pins: std::mem::take(&mut self.pins),
             grouping: self.grouping,
             ..Self::default()
         };
@@ -354,9 +356,16 @@ mod tests {
         sidebar.grouping = Grouping::Directory;
         sidebar.select_account(account("two"));
         assert_eq!(labels(&sidebar, true), ["a", "e", "b", "c", "d"]);
+        sidebar.closed.insert("b".into());
+        sidebar.folded.insert("c".into());
+        sidebar.expanded.insert("d".into());
+        sidebar.disconnect();
         sidebar.reset_account();
         sidebar.select_account(account("one"));
-        sidebar.pins.insert("a".into());
+        assert!(sidebar.closed.is_empty());
+        assert!(sidebar.folded.is_empty());
+        assert!(sidebar.expanded.is_empty());
+        assert!(sidebar.pins.contains("a"));
         assert_eq!(labels(&sidebar, true), ["a", "d", "e", "b", "c"]);
     }
 }
