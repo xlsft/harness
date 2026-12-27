@@ -107,6 +107,39 @@ mod tests {
     use gpui::px;
 
     #[gpui::test]
+    fn switching_host_with_reused_session_ids_clears_live_tabs_but_preserves_stored_splits(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        cx.update(|cx| {
+            let server = "https://one.test";
+            let email = "alice@example.test";
+            let local = AccountScope::fixture(server, email, None);
+            let remote = AccountScope::fixture(server, email, Some("remote"));
+            let mut host = Host::new(cx);
+            host.layout.show(Pane::Files, px(950.), &host.widths);
+            host.switch(Some("chat"), Some("other"), local);
+            host.layout.show(Pane::Tasks, px(950.), &host.widths);
+            host.switch(Some("other"), None, local);
+            host.clear();
+            host.switch(None, Some("chat"), remote);
+            assert!(host.active().is_none());
+            host.layout.show(Pane::Browser, px(950.), &host.widths);
+            host.switch(Some("chat"), Some("other"), remote);
+            assert!(host.active().is_none());
+            host.switch(Some("other"), None, remote);
+            host.clear();
+            host.switch(None, Some("chat"), local);
+            assert_eq!(host.active(), Some(Pane::Files));
+            host.switch(Some("chat"), Some("other"), local);
+            assert_eq!(host.active(), Some(Pane::Tasks));
+            assert_eq!(
+                host.recall("chat", remote).unwrap().active,
+                Some(Pane::Browser)
+            );
+        });
+    }
+
+    #[gpui::test]
     fn restart_preserves_active_and_background_layouts_only_for_their_owner(
         cx: &mut gpui::TestAppContext,
     ) {

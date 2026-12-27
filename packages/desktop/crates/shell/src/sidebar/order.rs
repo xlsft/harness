@@ -259,6 +259,22 @@ mod tests {
     }
 
     #[test]
+    fn a_drag_started_before_reconnect_cannot_resolve_against_the_new_history() {
+        let mut sidebar = Sidebar::default();
+        let sessions = Catalog::new(vec![SessionInfo {
+            id: "same".into(),
+            cwd: "/work".into(),
+            ..Default::default()
+        }]);
+        sidebar.select_account(account("https://one.test"));
+        let drag = sidebar.group_drag("/work", &sessions);
+        assert!(Rc::ptr_eq(&drag.rows, &sidebar.history_rows(&sessions)));
+        sidebar.disconnect();
+        sidebar.select_account(account("https://two.test"));
+        assert!(!Rc::ptr_eq(&drag.rows, &sidebar.history_rows(&sessions)));
+    }
+
+    #[test]
     fn anonymous_placements_are_session_only_and_saved_keys_are_opaque() {
         let mut sidebar = Sidebar::default();
         for scope in [None, account("https://example.test")] {
