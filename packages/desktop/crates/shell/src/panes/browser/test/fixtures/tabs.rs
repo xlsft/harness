@@ -186,6 +186,64 @@ fn toolbar_fixture(
 }
 
 #[gpui::test]
+fn browser_stage_stays_aligned_across_the_compact_breakpoint_and_theme_changes(
+    cx: &mut TestAppContext,
+) {
+    use super::super::Phase;
+    use gpui::{px, size};
+    use harness_ui::Theme;
+
+    let (pane, cx) = toolbar_fixture(cx);
+    let mode = Theme::mode();
+    pane.update(cx, |browser, cx| {
+        browser.preview = None;
+        cx.notify();
+    });
+    for (width, theme) in [(319., "dark"), (320., "light"), (720., "dark")] {
+        cx.update(|_, cx| Theme::apply(theme, cx));
+        cx.simulate_resize(size(px(width), px(481.)));
+        cx.run_until_parked();
+        let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
+        let mark = cx.debug_bounds("pane-opening-mark").unwrap();
+        assert_eq!(toolbar.top(), px(44.));
+        assert_eq!(mark.size, size(px(28.), px(19.)));
+        assert!((mark.center().x - toolbar.center().x).abs() <= px(0.5));
+        assert!((mark.center().y * 2. - toolbar.bottom() - px(481.)).abs() <= px(1.));
+    }
+    pane.update(cx, |browser, cx| {
+        browser.phase = Phase::Watching;
+        browser.state = Some(BrowserState {
+            session_id: "s".into(),
+            running: true,
+            last_recording: format!("/{}.gif", "long-path".repeat(80)),
+            ..Default::default()
+        });
+        cx.notify();
+    });
+    for (width, theme, top) in [
+        (319., "light", 80.),
+        (320., "dark", 44.),
+        (720., "light", 44.),
+    ] {
+        cx.update(|_, cx| Theme::apply(theme, cx));
+        cx.simulate_resize(size(px(width), px(481.)));
+        cx.run_until_parked();
+        let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
+        let address = cx.debug_bounds("browser-address").unwrap();
+        let saved = cx.debug_bounds("browser-record-saved").unwrap();
+        let detail = cx.debug_bounds("empty-description").unwrap();
+        assert_eq!(toolbar.top(), px(top));
+        assert_eq!(address.size, size(px(width - 186.), px(32.)));
+        assert_eq!(saved.top(), toolbar.bottom());
+        assert_eq!(saved.size, size(px(width), px(27.)));
+        assert!(detail.top() > saved.bottom());
+        assert!(detail.size.width <= px((width - 32.).min(384.)));
+        assert!((detail.center().x - toolbar.center().x).abs() <= px(0.5));
+    }
+    cx.update(|_, cx| Theme::apply(mode, cx));
+}
+
+#[gpui::test]
 fn toolbar_reserves_the_address_without_accepting_input_before_startup(cx: &mut TestAppContext) {
     use gpui::{Focusable, px};
 
