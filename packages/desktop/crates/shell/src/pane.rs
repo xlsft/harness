@@ -6,7 +6,9 @@ pub(super) mod redraw;
 mod shortcuts;
 mod show;
 mod split;
+mod storage;
 mod tree;
+pub(super) use storage::Sessions;
 use tree::{Region, Tree};
 
 use std::collections::{HashMap, HashSet};
@@ -158,6 +160,7 @@ pub(super) struct Host {
     layout: Layout,
     requests: show::Requests,
     saved: HashMap<String, Layout>,
+    pub(super) sessions: Sessions,
     views: HashMap<Pane, AnyView>,
     pub(super) review_outbox: Option<gpui::Entity<super::panes::ReviewOutbox>>,
     pub(crate) widths: HashMap<Pane, Pixels>,
@@ -170,6 +173,7 @@ impl Host {
             layout: Layout::default(),
             requests: show::Requests::default(),
             saved: HashMap::new(),
+            sessions: Sessions::default(),
             views: HashMap::new(),
             review_outbox: None,
             widths: HashMap::new(),
@@ -178,15 +182,23 @@ impl Host {
     }
 
     // Keep only layout metadata for background sessions. Dropping the views ends their tasks.
-    pub(super) fn switch(&mut self, from: Option<&str>, to: Option<&str>) {
+    pub(super) fn switch(
+        &mut self,
+        from: Option<&str>,
+        to: Option<&str>,
+        scope: Option<crate::scope::AccountScope>,
+    ) {
         self.requests.switch();
         self.views.clear();
         self.review_outbox = None;
         if let Some(from) = from {
+            self.layout.save(&mut self.sessions, scope, from);
             self.saved
                 .insert(from.to_owned(), std::mem::take(&mut self.layout));
         }
-        self.layout = to.and_then(|id| self.saved.remove(id)).unwrap_or_default();
+        self.layout = to
+            .and_then(|id| self.saved.remove(id).or_else(|| self.recall(id, scope)))
+            .unwrap_or_default();
     }
 
     pub(super) fn active(&self) -> Option<Pane> {
@@ -214,7 +226,7 @@ impl Host {
     pub(super) fn clear(&mut self) {
         self.requests = show::Requests::default();
         self.saved.clear();
-        self.switch(None, None);
+        self.switch(None, None, None);
     }
 }
 

@@ -1,4 +1,4 @@
-//! Persist preferred widths independently of viewport constraints and open session tabs.
+//! Persist window geometry and session pane arrangements without storing session content.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     Shell,
     navigation::{MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, SIDEBAR_WIDTH},
-    pane::MIN_PANE_WIDTH,
+    pane::{MIN_PANE_WIDTH, Sessions},
     panes::Pane,
 };
 
@@ -19,6 +19,7 @@ pub struct Layout {
     sidebar_collapsed: bool,
     sidebar_width: Pixels,
     panes: BTreeMap<String, Pixels>,
+    sessions: Sessions,
 }
 
 impl Default for Layout {
@@ -27,6 +28,7 @@ impl Default for Layout {
             sidebar_collapsed: false,
             sidebar_width: px(SIDEBAR_WIDTH),
             panes: BTreeMap::new(),
+            sessions: Sessions::default(),
         }
     }
 }
@@ -54,6 +56,7 @@ impl Shell {
     pub fn layout(&self) -> Layout {
         Layout {
             sidebar_collapsed: self.sidebar_collapsed,
+            sessions: self.panes.snapshot(self.selected.as_deref(), self.scope),
             sidebar_width: self.sidebar_width,
             panes: self
                 .panes
@@ -71,6 +74,7 @@ impl Shell {
             .sidebar_width
             .clamp(px(MIN_SIDEBAR_WIDTH), px(MAX_SIDEBAR_WIDTH));
         self.panes.widths = layout.widths();
+        self.panes.sessions.clone_from(&layout.sessions);
     }
 }
 

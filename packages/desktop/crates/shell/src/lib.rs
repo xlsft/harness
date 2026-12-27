@@ -322,7 +322,8 @@ impl Shell {
         }
         self.goal = Default::default();
         self.page = None;
-        self.panes.switch(self.selected.as_deref(), id.as_deref());
+        self.panes
+            .switch(self.selected.as_deref(), id.as_deref(), self.scope);
         let draft = self.drafts.switch(
             self.selected.take(),
             self.editor.read(cx).value(),
