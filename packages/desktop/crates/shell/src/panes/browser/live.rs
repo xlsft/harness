@@ -24,6 +24,35 @@ impl Browser {
         self.run(Phase::Opening, window, cx);
     }
 
+    // Keep the page handle alive during a recoverable gap. Generic teardown
+    // also runs on close and must never take focus from another pane.
+    fn change_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.confirmation.is_none()
+            && self
+                .inspector
+                .as_ref()
+                .is_some_and(|tools| tools.focus.is_focused(window))
+            && !self.stop.loading()
+            && self.local()
+        {
+            self.focus.focus(window);
+        }
+        self.clear_surfaces(Some(window), cx);
+    }
+
+    pub(super) fn begin_reconnect(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !self.local() || self.stop.loading() {
+            return false;
+        }
+        self.change_page(window, cx);
+        self.input = None;
+        self.confirmation = None;
+        self.state = None;
+        self.phase = Phase::Reconnecting;
+        cx.notify();
+        true
+    }
+
     pub(super) fn install(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.phase.download_version().is_some() {
             self.run(Phase::Installing(Default::default()), window, cx);
@@ -122,7 +151,7 @@ impl Browser {
             self.state.is_none() || current.map(|tab| &tab.tab_id) != next.map(|tab| &tab.tab_id);
         if switched {
             self.viewport.reset();
-            self.clear_surfaces(Some(window), cx);
+            self.change_page(window, cx);
         } else if current.map(|tab| &tab.url) != next.map(|tab| &tab.url) {
             self.surface.reset_cursor();
         }
@@ -134,6 +163,17 @@ impl Browser {
                 self.address
                     .update(cx, |input, cx| input.set_value(value, window, cx));
             }
+        }
+        // The same tab may become blank after the old dock handed focus to the page.
+        if self.inspector.is_none()
+            && self.confirmation.is_none()
+            && self.focus.is_focused(window)
+            && self.blank()
+            && self.tab().is_some()
+            && !self.stop.loading()
+            && self.local()
+        {
+            self.address.focus_handle(cx).focus(window);
         }
         cx.notify();
     }
@@ -193,15 +233,7 @@ async fn watch(
             return Err(tt("browser.status.disconnected").into());
         };
         let retry = pane
-            .update_in(cx, |pane, window, cx| {
-                pane.input = None;
-                pane.confirmation = None;
-                pane.state = None;
-                pane.phase = Phase::Reconnecting;
-                pane.clear_surfaces(Some(window), cx);
-                cx.notify();
-                pane.local() && !pane.stop.loading()
-            })
+            .update_in(cx, |pane, window, cx| pane.begin_reconnect(window, cx))
             .unwrap_or(false);
         if !retry {
             return Ok(Phase::Stopped);
@@ -434,7 +466,7 @@ impl<'a> Refresh<'a> {
             if pane.pointer_captured() {
                 return false;
             }
-            pane.clear_surfaces(Some(window), cx);
+            pane.change_page(window, cx);
             pane.state = None;
             pane.phase = Phase::Opening;
             cx.notify();

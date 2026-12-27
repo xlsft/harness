@@ -770,6 +770,45 @@ fn closing_focused_inspector_routes_shortcuts_back_to_page(cx: &mut TestAppConte
         })
     });
     cx.run_until_parked();
+    assert_inspector_shortcut(cx, &commands);
+}
+
+#[gpui::test]
+fn reconnecting_after_inspector_focus_keeps_shortcuts_on_the_new_page(cx: &mut TestAppContext) {
+    use super::super::Phase;
+
+    let (pane, cx, commands) = docked_browser(cx, 16);
+    let (state, input) = cx.update(|window, cx| {
+        pane.update(cx, |browser, cx| {
+            browser.inspector.as_ref().unwrap().focus.focus(window);
+            let state = browser.state.clone().unwrap();
+            let input = browser.input.clone().unwrap();
+            assert!(browser.begin_reconnect(window, cx));
+            assert!(browser.inspector.is_none());
+            assert!(browser.focus.is_focused(window));
+            (state, input)
+        })
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("f12");
+    cx.run_until_parked();
+    assert!(commands.is_empty());
+    cx.update(|window, cx| {
+        pane.update(cx, |browser, cx| {
+            browser.phase = Phase::Watching;
+            browser.input = Some(input);
+            browser.accept(state, window, cx);
+            browser.receive(frame_packet("page", 720, 392), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_inspector_shortcut(cx, &commands);
+}
+
+fn assert_inspector_shortcut(
+    cx: &mut gpui::VisualTestContext,
+    commands: &async_channel::Receiver<Frame>,
+) {
     cx.simulate_keystrokes("f12");
     cx.run_until_parked();
     let events: Vec<_> = std::iter::from_fn(|| commands.try_recv().ok())

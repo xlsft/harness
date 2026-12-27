@@ -170,6 +170,19 @@ fn switching_tabs_retires_old_input_and_keeps_the_new_pages_only_frame(cx: &mut 
     pane.read_with(cx, |pane, _| {
         assert_eq!(pane.surface.dimensions(), Some(size(320., 480.)))
     });
+    cx.update(|window, cx| {
+        pane.update(cx, |pane, cx| {
+            pane.dock(
+                &json!({
+                    "id":"tools", "x":0, "y":0, "width":320, "height":480,
+                    "outerWidth":640, "outerHeight":480
+                }),
+                window,
+                cx,
+            );
+            pane.inspector.as_ref().unwrap().focus.focus(window);
+        });
+    });
     push(frame("a", 400));
     announce();
     push(frame("a", 500));
@@ -210,6 +223,11 @@ fn switching_tabs_retires_old_input_and_keeps_the_new_pages_only_frame(cx: &mut 
     cx.run_until_parked();
     pane.read_with(cx, |pane, _| {
         assert_eq!(pane.surface.dimensions(), Some(size(640., 480.)))
+    });
+    cx.update(|window, cx| {
+        let browser = pane.read(cx);
+        assert!(browser.inspector.is_none());
+        assert!(browser.focus.is_focused(window));
     });
     let change = |id: &str, url: &str| {
         push(Frame::Text(
@@ -319,6 +337,20 @@ fn switching_tabs_retires_old_input_and_keeps_the_new_pages_only_frame(cx: &mut 
     pane.read_with(cx, |pane, _| {
         assert_eq!(pane.tab().unwrap().title, "2");
         assert_eq!(pane.surface.dimensions(), Some(size(710., 480.)));
+    });
+    pane.update_in(cx, |browser, window, cx| {
+        assert!(browser.focus.is_focused(window));
+        browser.accept(state("b", "about:blank"), window, cx);
+        assert!(browser.address.focus_handle(cx).is_focused(window));
+        assert!(browser.address.read(cx).value().is_empty());
+        browser.focus.focus(window);
+        browser.accept(state("blank", "about:blank"), window, cx);
+        assert!(browser.address.focus_handle(cx).is_focused(window));
+        let other = cx.focus_handle();
+        other.focus(window);
+        assert!(browser.begin_reconnect(window, cx));
+        browser.accept(state("other", "about:blank"), window, cx);
+        assert!(other.is_focused(window));
     });
 }
 
