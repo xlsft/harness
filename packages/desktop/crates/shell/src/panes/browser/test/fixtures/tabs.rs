@@ -1871,6 +1871,118 @@ fn fit_corrects_the_visible_fallback_tab_once_after_resize(cx: &mut TestAppConte
 }
 
 #[gpui::test]
+fn a_blocked_fit_keeps_release_slots_and_retires_old_sizes_across_reconnect_and_switch(
+    cx: &mut TestAppContext,
+) {
+    use super::super::Phase;
+    use super::Preset;
+    use crate::panes::Pane;
+    use gpui::{KeyUpEvent, Keystroke, MouseButton, px};
+    use std::time::Duration;
+
+    let (shell, pane, _requests, commands, cx) = mounted_page(cx, 4);
+    cx.update(|window, _| window.activate_window());
+    let resize = |width, cx: &mut gpui::VisualTestContext| {
+        shell.update(cx, |shell, cx| {
+            shell.panes.widths.insert(Pane::Browser, px(width));
+            cx.notify();
+        });
+        cx.run_until_parked();
+    };
+    let advance = |ms, cx: &mut gpui::VisualTestContext| {
+        cx.background_executor
+            .advance_clock(Duration::from_millis(ms));
+        cx.run_until_parked();
+    };
+    let read = |queue: &async_channel::Receiver<Frame>| {
+        let Frame::Text(text) = queue.try_recv().expect("expected viewer command") else {
+            panic!("expected text")
+        };
+        serde_json::from_str::<Value>(&text).unwrap()
+    };
+    resize(600., cx);
+    pane.update(cx, |browser, cx| browser.pick_viewport(Preset::Mobile, cx));
+    assert_eq!(
+        read(&commands),
+        json!({"type":"viewport","preset":"mobile"})
+    );
+    cx.run_until_parked();
+    let at = cx.debug_bounds("browser-page").unwrap().center();
+    cx.simulate_mouse_down(at, MouseButton::Left, Default::default());
+    cx.simulate_keystrokes("a");
+    resize(560., cx);
+    pane.update(cx, |browser, cx| {
+        browser.pick_viewport(Preset::Custom, cx);
+        assert_eq!(browser.viewport.preset(), Preset::Mobile);
+        assert!(browser.pointer_captured());
+        assert_eq!(browser.held_keys(), 1);
+    });
+    advance(90, cx);
+    cx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("a").unwrap(),
+    });
+    cx.simulate_mouse_up(at, MouseButton::Left, Default::default());
+    for (kind, event) in [
+        ("mouse", "down"),
+        ("key", "down"),
+        ("key", "up"),
+        ("mouse", "up"),
+    ] {
+        let command = read(&commands);
+        assert_eq!(command["type"], kind);
+        assert_eq!(command["event"], event);
+    }
+    resize(580., cx);
+    pane.update(cx, |browser, cx| browser.pick_viewport(Preset::Custom, cx));
+    let fit =
+        |width| json!({"type":"viewport","preset":"custom","width":width,"height":812,"scale":2.0});
+    assert_eq!(read(&commands), fit(580));
+    // Stagger the three deadlines so either obsolete timer would fire before
+    // the final tab's Fit even if the old sender survived the reconnect.
+    resize(640., cx);
+    advance(30, cx);
+    let mut state = pane.read_with(cx, |browser, _| browser.state.clone().unwrap());
+    pane.update_in(cx, |browser, window, cx| {
+        assert_eq!(browser.viewport.opening().unwrap().width, 640);
+        assert!(browser.begin_reconnect(window, cx));
+    });
+    resize(520., cx);
+    state.tabs.push(BrowserTab {
+        tab_id: "next".into(),
+        url: "https://example.org/next".into(),
+        ..Default::default()
+    });
+    let (input, fresh) = async_channel::bounded(4);
+    pane.update_in(cx, |browser, window, cx| {
+        browser.phase = Phase::Watching;
+        browser.input = Some(input);
+        browser.accept(state.clone(), window, cx);
+        browser.receive(frame_packet("last", 520, 812), window, cx);
+    });
+    cx.run_until_parked();
+    advance(30, cx);
+    let switch = json!({"type":"switchTab","tab":"next"});
+    pane.update(cx, |browser, cx| {
+        assert_eq!(browser.viewport.opening().unwrap().width, 520);
+        assert!(browser.send(switch.clone(), cx));
+    });
+    assert_eq!(read(&fresh), switch);
+    state.active_tab_id = "next".into();
+    pane.update_in(cx, |browser, window, cx| {
+        browser.accept(state, window, cx);
+        browser.receive(frame_packet("next", 480, 812), window, cx);
+    });
+    resize(480., cx);
+    advance(89, cx);
+    assert!(commands.is_closed() && commands.is_empty());
+    assert!(fresh.is_empty());
+    advance(1, cx);
+    assert_eq!(read(&fresh), fit(480));
+    advance(90, cx);
+    assert!(fresh.is_empty());
+}
+
+#[gpui::test]
 fn fit_retries_a_saturated_channel_without_a_new_frame_or_user_input(cx: &mut TestAppContext) {
     use gpui::{px, size};
     use std::time::Duration;
