@@ -27,6 +27,12 @@ pub(super) struct Switch {
     _timeout: gpui::Task<()>,
 }
 
+impl Switch {
+    pub(super) fn desired(&self) -> &str {
+        self.next.as_deref().unwrap_or(&self.target)
+    }
+}
+
 const SWITCH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 impl Browser {

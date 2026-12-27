@@ -78,13 +78,20 @@ impl Files {
                         this.tabs.pin(target.clone(), true);
                         cx.notify();
                     }
-                    if this.selected.as_ref() != Some(&target) && this.tabs.paths.contains(&target)
-                    {
-                        this.read(target.clone(), cx);
-                    }
                 }));
+            let trigger = self.tabs.menu.activate(
+                trigger,
+                path.clone(),
+                &ordered,
+                cx,
+                cx.listener(|this, path, _, cx| {
+                    if this.selected.as_ref() != Some(path) && this.tabs.paths.contains(path) {
+                        this.read(path.clone(), cx);
+                    }
+                }),
+            );
             let target = path.clone();
-            let trigger = pane::closable_tab(
+            let trigger = self.tabs.menu.closable(
                 trigger,
                 selected,
                 false,

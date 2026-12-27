@@ -75,7 +75,7 @@ impl SideChats {
                     }),
                 )
                 .when(chat.info.is_some(), |tab| {
-                    pane::closable_tab(
+                    self.menu.closable(
                         tab,
                         self.selected == index,
                         disabled,

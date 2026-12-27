@@ -126,7 +126,7 @@ impl Terminal {
                     }
                 }),
             );
-            let trigger = pane::closable_tab(
+            let trigger = self.menu.closable(
                 trigger,
                 index == self.selected,
                 self.busy(),

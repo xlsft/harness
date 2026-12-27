@@ -1,5 +1,5 @@
 use std::{
-    cell::OnceCell,
+    cell::{Cell, OnceCell},
     collections::{HashMap, HashSet},
     hash::Hash,
     rc::Rc,
@@ -17,6 +17,8 @@ pub struct TabMenu<Id> {
     focus: OnceCell<FocusHandle>,
     visible: Option<(Id, usize)>,
     duplicate: bool,
+    order: Vec<Id>,
+    revision: Rc<Cell<u64>>,
 }
 
 impl<Id> Default for TabMenu<Id> {
@@ -27,6 +29,8 @@ impl<Id> Default for TabMenu<Id> {
             visible: None,
             focus: OnceCell::new(),
             duplicate: false,
+            order: Vec::new(),
+            revision: Rc::default(),
         }
     }
 }
@@ -57,6 +61,10 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
             self.pins = pinned.iter().cloned().collect();
         }
         pinned.extend(others);
+        if self.order != pinned {
+            self.order.clone_from(&pinned);
+            self.invalidate();
+        }
         pinned
     }
 
@@ -84,6 +92,19 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
         id: Id,
         ordered: &[Id],
         cx: &App,
+        select: impl Fn(&Id, &mut Window, &mut App) + 'static,
+    ) -> Stateful<Div> {
+        self.activate_with_cursor(tab, id, ordered, cx, |_, _| None, select)
+    }
+
+    /// Resolve keyboard traversal against a pending selection before its remote acknowledgement.
+    pub fn activate_with_cursor(
+        &self,
+        tab: Stateful<Div>,
+        id: Id,
+        ordered: &[Id],
+        cx: &App,
+        cursor: impl Fn(&[Id], &App) -> Option<usize> + 'static,
         select: impl Fn(&Id, &mut Window, &mut App) + 'static,
     ) -> Stateful<Div> {
         let selected = self.visible.as_ref().filter(|(current, _)| current == &id);
@@ -136,6 +157,7 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
                 if count == 0 || event.keystroke.modifiers.number_of_modifiers() != 0 {
                     return;
                 }
+                let index = cursor(&order, cx).filter(|i| *i < count).unwrap_or(index);
                 let next = match event.keystroke.key.as_str() {
                     "left" => (index + count - 1) % count,
                     "right" => (index + 1) % count,
@@ -148,6 +170,23 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
             })
     }
 
+    /// Keep keyboard navigation on the surviving strip without activating a background tab.
+    pub fn closable(
+        &self,
+        tab: Stateful<Div>,
+        selected: bool,
+        disabled: bool,
+        close: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Stateful<Div> {
+        let focus = self.focus.get().cloned().filter(|_| self.order.len() > 1);
+        super::closable_tab(tab, selected, disabled, move |event, window, cx| {
+            if let Some(focus) = &focus {
+                focus.focus(window);
+            }
+            close(event, window, cx)
+        })
+    }
+
     /// Whether this tab is protected from group closing.
     pub fn pinned(&self, id: &Id) -> bool {
         self.pins.contains(id)
@@ -155,11 +194,18 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
 
     /// Apply a pin command after checking that the tab still exists.
     pub fn set_pinned(&mut self, id: Id, pinned: bool) {
-        if pinned {
-            self.pins.insert(id);
+        let changed = if pinned {
+            self.pins.insert(id)
         } else {
-            self.pins.remove(&id);
+            self.pins.remove(&id)
+        };
+        if changed {
+            self.invalidate();
         }
+    }
+
+    fn invalidate(&self) {
+        self.revision.set(self.revision.get().wrapping_add(1));
     }
 
     /// Mark pinned tabs in the visible label.
@@ -222,9 +268,16 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenus<'_, Id> {
         };
         let pinned = self.owner.pinned(&target);
         let focus = self.owner.focus.get().cloned();
+        let restore = focus.clone();
+        let revision = self.owner.revision.clone();
+        let snapshot = revision.get();
+        let length = self.after.len();
         let on_command = Rc::new(
             move |command: &TabCommand<Id>, window: &mut Window, cx: &mut App| {
-                if matches!(command, TabCommand::Close(_))
+                if revision.get() != snapshot {
+                    return;
+                }
+                if !matches!(command,TabCommand::Close(ids) if ids.len()>=length)
                     && let Some(focus) = &focus
                 {
                     focus.focus(window);
@@ -238,15 +291,18 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenus<'_, Id> {
                 on_command(&command, window, cx)
             }
         };
-        let mut panel = menu(id, trigger).context().item(
-            menu_item(if pinned {
-                tt("common.tabs.unpin")
-            } else {
-                tt("common.tabs.pin")
-            })
-            .icon("pin")
-            .on_click(dispatch(TabCommand::Pin(target.clone(), !pinned))),
-        );
+        let mut panel = menu(id, trigger)
+            .context()
+            .context_scope(snapshot, restore)
+            .item(
+                menu_item(if pinned {
+                    tt("common.tabs.unpin")
+                } else {
+                    tt("common.tabs.pin")
+                })
+                .icon("pin")
+                .on_click(dispatch(TabCommand::Pin(target.clone(), !pinned))),
+            );
         if self.owner.duplicate {
             panel = panel.item(
                 menu_item(tt("common.tabs.duplicate"))
@@ -279,7 +335,7 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenus<'_, Id> {
                 menu_item(label)
                     .icon("close")
                     .danger()
-                    .confirm(format_tt("common.tabs.closeCount", &[&count]))
+                    .confirm_child(format_tt("common.tabs.closeCount", &[&count]))
                     .on_click(move |_, window, cx| {
                         let targets = if let Some(index) = skip {
                             let mut targets = Vec::with_capacity(count);
@@ -465,13 +521,14 @@ mod tests {
         tabs: TabMenu<u32>,
         commands: Vec<TabCommand<u32>>,
         selected: bool,
+        replaced: bool,
     }
 
     impl Render for Example {
         fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let tabs = &mut self.tabs;
             tabs.set_pinned(2, true);
-            let order = tabs.order(1..=4);
+            let order = tabs.order([1, 2, 3, if self.replaced { 5 } else { 4 }]);
             tabs.reveal(&order, Some(&3));
             let trigger = div().id("tab").debug_selector(|| "tab".into()).child("Tab");
             let trigger = tabs.activate(
@@ -491,6 +548,93 @@ mod tests {
                 }),
             ))
         }
+    }
+
+    #[gpui::test]
+    fn escape_and_pin_restore_the_selected_tab_after_submenu_navigation(cx: &mut TestAppContext) {
+        let (view, cx) = cx.add_window_view(|_, _| Example::default());
+        cx.simulate_resize(gpui::size(px(640.), px(440.)));
+        cx.run_until_parked();
+        let point = cx.debug_bounds("tab").unwrap().center();
+        cx.simulate_mouse_move(point, None, Default::default());
+        cx.simulate_click(point, Default::default());
+        cx.run_until_parked();
+        cx.simulate_keystrokes("shift-f10 down down right");
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("menu-confirmation").is_some());
+        cx.simulate_keystrokes("left right escape escape");
+        cx.run_until_parked();
+        view.update_in(cx, |this, window, _| {
+            assert!(this.commands.is_empty());
+            assert!(this.tabs.focus.get().unwrap().is_focused(window));
+        });
+        cx.simulate_keystrokes("shift-f10 enter");
+        cx.run_until_parked();
+        view.update_in(cx, |this, window, _| {
+            assert_eq!(this.commands, [TabCommand::Pin(3, true)]);
+            assert!(this.tabs.focus.get().unwrap().is_focused(window));
+        });
+    }
+
+    #[gpui::test]
+    fn replacing_a_close_target_with_the_same_count_cancels_consent(cx: &mut TestAppContext) {
+        let (view, cx) = cx.add_window_view(|_, _| Example::default());
+        cx.simulate_resize(gpui::size(px(640.), px(440.)));
+        cx.run_until_parked();
+        let point = cx.debug_bounds("tab").unwrap().center();
+        cx.simulate_mouse_move(point, None, Default::default());
+        cx.simulate_mouse_down(point, MouseButton::Right, Default::default());
+        cx.simulate_mouse_up(point, MouseButton::Right, Default::default());
+        cx.run_until_parked();
+        cx.simulate_keystrokes("down down enter");
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("menu-confirmation").is_some());
+        view.update(cx, |this, cx| {
+            this.replaced = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        view.read_with(cx, |this, _| assert!(this.commands.is_empty()));
+    }
+
+    #[gpui::test]
+    fn repeat_navigation_uses_the_last_requested_tab_before_acknowledgement(
+        cx: &mut TestAppContext,
+    ) {
+        #[derive(Default)]
+        struct Slow {
+            tabs: TabMenu<u32>,
+            sent: Vec<u32>,
+        }
+        impl Render for Slow {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let order = self.tabs.order(1..=3);
+                self.tabs.reveal(&order, Some(&1));
+                let view = cx.weak_entity();
+                self.tabs.activate_with_cursor(
+                    div().id("active").size_full().child("Active"),
+                    1,
+                    &order,
+                    cx,
+                    move |order, cx| {
+                        let view = view.upgrade()?;
+                        let target = view.read(cx).sent.last()?;
+                        order.iter().position(|id| id == target)
+                    },
+                    cx.listener(|this, id, _, _| this.sent.push(*id)),
+                )
+            }
+        }
+        let (view, cx) = cx.add_window_view(|_, _| Slow::default());
+        cx.run_until_parked();
+        view.update_in(cx, |this, window, _| {
+            this.tabs.focus.get().unwrap().focus(window)
+        });
+        cx.simulate_keystrokes("right right");
+        cx.run_until_parked();
+        view.read_with(cx, |this, _| assert_eq!(this.sent, [2, 3]));
     }
 
     #[gpui::test]

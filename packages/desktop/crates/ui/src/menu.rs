@@ -55,6 +55,7 @@ pub struct MenuItem {
     glyph: Option<&'static str>,
     selector: Option<&'static str>,
     confirmation: Option<SharedString>,
+    nested: bool,
     selected: bool,
     danger: bool,
     label_color: Option<gpui::Rgba>,
@@ -81,6 +82,7 @@ pub fn menu_item(label: impl Into<SharedString>) -> MenuItem {
         glyph: None,
         selector: None,
         confirmation: None,
+        nested: false,
         selected: false,
         danger: false,
         label_color: None,
@@ -180,6 +182,12 @@ impl MenuItem {
         self
     }
 
+    /// Present the confirmation as a single explicit submenu command.
+    pub(crate) fn confirm_child(mut self, label: impl Into<SharedString>) -> Self {
+        self.nested = true;
+        self.confirm(label)
+    }
+
     /// Skip unavailable commands during pointer and keyboard navigation.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
@@ -213,6 +221,8 @@ pub struct Menu {
     on_open: Option<Handler>,
     request_open: bool,
     context: bool,
+    scope: u64,
+    restore: Option<FocusHandle>,
     anchor: MenuAnchor,
     items: Items,
     disabled: bool,
@@ -231,6 +241,8 @@ pub fn menu(id: impl Into<ElementId>, trigger: impl IntoElement) -> Menu {
         on_open: None,
         request_open: false,
         context: false,
+        scope: 0,
+        restore: None,
         anchor: MenuAnchor::BottomRight,
         items: Vec::new(),
         disabled: false,
@@ -244,6 +256,13 @@ impl Menu {
     pub fn context(mut self) -> Self {
         self.context = true;
         self.anchor = MenuAnchor::BottomLeft;
+        self
+    }
+
+    /// Dismiss the old command list when its target collection changes.
+    pub(crate) fn context_scope(mut self, scope: u64, restore: Option<FocusHandle>) -> Self {
+        self.scope = scope;
+        self.restore = restore;
         self
     }
 
@@ -331,6 +350,8 @@ struct State {
     focus: FocusHandle,
     bounds: Rc<Cell<Bounds<Pixels>>>,
     context_point: Option<gpui::Point<Pixels>>,
+    scope: u64,
+    anchors: Rc<std::cell::RefCell<Vec<Bounds<Pixels>>>>,
     scroll: ScrollHandle,
     open: bool,
     active: Option<usize>,
@@ -343,6 +364,12 @@ impl State {
         self.confirming
             .as_ref()
             .is_some_and(|(i, label)| *i == index && *label == item.label)
+    }
+
+    fn submenu(&self, items: &Items) -> Option<usize> {
+        let (index, _) = self.confirming.as_ref()?;
+        let item = items.get(*index)?.as_ref()?;
+        (item.nested && self.confirmed(*index, item)).then_some(*index)
     }
 
     fn close(&mut self, cx: &mut gpui::Context<Self>) {
@@ -420,6 +447,7 @@ fn render_entry(
     trailing: Option<AnyElement>,
     state: &Entity<State>,
     current: &State,
+    child: bool,
     field: bool,
 ) -> AnyElement {
     let theme = Theme::current();
@@ -435,7 +463,7 @@ fn render_entry(
     let label = item
         .confirmation
         .as_ref()
-        .filter(|_| current.confirmed(i, item))
+        .filter(|_| (!item.nested || child) && current.confirmed(i, item))
         .unwrap_or(&item.label);
     let tint = if item.disabled {
         theme.muted
@@ -447,6 +475,9 @@ fn render_entry(
     let mut entry = list_row(("menu-item", i))
         .group("menu-item")
         .debug_selector(|| {
+            if child {
+                return "menu-confirmation".into();
+            }
             item.selector
                 .map_or_else(|| format!("menu-item-{i}"), str::to_owned)
         })
@@ -510,12 +541,46 @@ fn render_entry(
         .when(item.selected && !field, |row| {
             row.child(icon("check", 14., theme.accent))
         });
+    if item.nested && !child {
+        let anchors = current.anchors.clone();
+        let hover_state = state.clone();
+        let hover_items = items.clone();
+        entry = entry
+            .relative()
+            .child(icon("right", 12., tint))
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, _, _, _| {
+                        let mut rows = anchors.borrow_mut();
+                        if rows.len() <= i {
+                            rows.resize(i + 1, Bounds::default());
+                        }
+                        rows[i] = bounds;
+                    },
+                )
+                .absolute()
+                .inset_0(),
+            )
+            .on_hover(move |hovered, window, cx| {
+                if *hovered
+                    && let Some(item) = &hover_items[i]
+                    && !hover_state.read(cx).confirmed(i, item)
+                {
+                    activate(&hover_state, item, i, &ClickEvent::default(), window, cx);
+                }
+            });
+    }
     if item.enabled() {
         let state = state.clone();
         let items = items.clone();
         entry = crate::folder_action(entry, crate::RowFocus::Group).on_click(
             move |event, window, cx| {
                 if let Some(item) = &items[i] {
+                    if item.nested && state.read(cx).confirmed(i, item) != child {
+                        cx.stop_propagation();
+                        return;
+                    }
                     activate(&state, item, i, event, window, cx);
                 }
             },
@@ -539,6 +604,22 @@ fn render_entry(
     entry.into_any_element()
 }
 
+fn panel_surface(id: &'static str, width: Pixels, field: bool) -> gpui::Stateful<gpui::Div> {
+    let theme = Theme::current();
+    column()
+        .id(id)
+        .debug_selector(|| id.into())
+        .occlude()
+        .bg(theme.hover)
+        .border_1()
+        .border_color(theme.line_strong)
+        .rounded(theme.box_radius)
+        .shadow_lg()
+        .when(!field, |panel| panel.p_1())
+        .w(width)
+        .on_click(|_, _, cx| cx.stop_propagation())
+}
+
 impl RenderOnce for Menu {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = Theme::current();
@@ -552,13 +633,17 @@ impl RenderOnce for Menu {
         let (footer, footer_focus) = self.footer.map(|field| field(cx)).unzip();
         let (search, search_focus) = self.search.map(|search| search(cx)).unzip();
         let state = window.use_keyed_state(self.id.clone(), cx, |window, cx| {
-            let focus = cx.focus_handle().tab_stop(true);
+            let focus = cx
+                .focus_handle()
+                .tab_stop(!self.context || self.restore.is_none());
             cx.on_focus_out(&focus, window, |menu: &mut State, _, _, cx| menu.close(cx))
                 .detach();
             State {
                 focus,
                 bounds: Rc::default(),
                 context_point: None,
+                scope: 0,
+                anchors: Rc::default(),
                 scroll: ScrollHandle::new(),
                 open: false,
                 active: None,
@@ -604,11 +689,52 @@ impl RenderOnce for Menu {
                 .absolute()
                 .inset_0(),
             );
+        if state.read(cx).open && (self.disabled || state.read(cx).scope != self.scope) {
+            if state.read(cx).focus.is_focused(window)
+                && let Some(focus) = &self.restore
+            {
+                focus.focus(window);
+            }
+            state.update(cx, State::close);
+        }
         if self.disabled || (items.is_empty() && search.is_none() && footer.is_none()) {
             return trigger;
         }
         let current = state.read(cx);
         let slider = self.range.is_some();
+        // Submenu rows share the root's keyboard owner. No second tab stop or
+        // independent capture listener may commit the underlying command.
+        let viewport = window.viewport_size();
+        let width = px(self.width).min(viewport.width - px(16.));
+        let mut child_bounds = None;
+        let submenu = current.submenu(&items).and_then(|i| {
+            let rect = *current.anchors.borrow().get(i)?;
+            let right = rect.right() + px(8.);
+            let left = rect.left() - px(8.);
+            let available = (viewport.width - right).max(left);
+            let width = width.min(available.max(px(104.)));
+            let (x, corner) = if right + width <= viewport.width || left < width {
+                (right, Corner::TopLeft)
+            } else {
+                (left, Corner::TopRight)
+            };
+            let bounds = Rc::new(Cell::new(Bounds::default()));
+            child_bounds = Some(bounds.clone());
+            let child = panel_surface("menu-child", width, false)
+                .relative()
+                .child(render_entry(&items, i, None, &state, current, true, false))
+                .child(
+                    canvas(|_, _, _| (), move |rect, _, _, _| bounds.set(rect))
+                        .absolute()
+                        .inset_0(),
+                );
+            Some(crate::layer::layer(
+                anchored()
+                    .position(point(x, rect.top() - px(5.)))
+                    .anchor(corner)
+                    .child(child),
+            ))
+        });
         let nested = current.open && crate::layer::nested(cx);
         let detached_search = nested && search_focus.is_some();
         let panel = current.open.then(|| {
@@ -693,17 +819,7 @@ impl RenderOnce for Menu {
             } else {
                 px(self.width)
             };
-            let popup = column()
-                .id("menu-panel")
-                .debug_selector(|| "menu-panel".into())
-                .occlude()
-                .bg(theme.hover)
-                .border_1()
-                .border_color(theme.line_strong)
-                .rounded(theme.box_radius)
-                .shadow_lg()
-                .when(!field, |panel| panel.p_1())
-                .w(width.min(window.viewport_size().width - px(16.)))
+            let popup = panel_surface("menu-panel", width.min(viewport.width - px(16.)), field)
                 .max_h(height.min(max_height))
                 .when_some(search, |panel, input| {
                     panel.child(
@@ -713,11 +829,14 @@ impl RenderOnce for Menu {
                             .child(input),
                     )
                 })
-                .on_click(|_, _, cx| cx.stop_propagation())
                 .on_mouse_down_out({
                     let state = state.clone();
                     move |event, _, cx| {
-                        if !state.read(cx).bounds.get().contains(&event.position) {
+                        if !state.read(cx).bounds.get().contains(&event.position)
+                            && !child_bounds
+                                .as_ref()
+                                .is_some_and(|bounds| bounds.get().contains(&event.position))
+                        {
                             state.update(cx, State::close);
                         }
                     }
@@ -732,7 +851,7 @@ impl RenderOnce for Menu {
                         .overflow_y_scroll()
                         .track_scroll(&current.scroll)
                         .children(trailing.into_iter().enumerate().map(|(i, control)| {
-                            render_entry(&items, i, control, &state, current, field)
+                            render_entry(&items, i, control, &state, current, false, field)
                         }))
                         .into_any_element()
                 })
@@ -761,7 +880,10 @@ impl RenderOnce for Menu {
                         .as_ref()
                         .unwrap_or(&state.read(cx).focus)
                         .focus(window);
-                    state.update(cx, |menu, cx| menu.highlight(index, cx));
+                    state.update(cx, |menu, cx| {
+                        menu.scope = self.scope;
+                        menu.highlight(index, cx);
+                    });
                     if let Some(handler) = &handler {
                         handler(event, window, cx);
                     }
@@ -809,6 +931,17 @@ impl RenderOnce for Menu {
             move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
                 let key = event.keystroke.key.as_str();
                 let current = state.read(cx);
+                if self.context
+                    && !current.open
+                    && self.restore.is_some()
+                    && (key == "contextmenu" || (key == "f10" && event.keystroke.modifiers.shift))
+                {
+                    if !event.is_held {
+                        open(&ClickEvent::default(), first, window, cx);
+                    }
+                    cx.stop_propagation();
+                    return;
+                }
                 // A context trigger may contain a focused editor or terminal with its own navigation.
                 if self.context && !current.open && !current.focus.is_focused(window) {
                     return;
@@ -816,8 +949,35 @@ impl RenderOnce for Menu {
                 let editing = search_focus
                     .as_ref()
                     .is_some_and(|focus| focus.is_focused(window));
-                if current.open && (key == "escape" || (detached_search && key == "tab")) {
-                    current.focus.focus(window);
+                if current.open && key == "enter" && event.is_held {
+                    cx.stop_propagation();
+                    return;
+                }
+                if let Some(index) = current.submenu(&items) {
+                    match key {
+                        "escape" | "left" => {
+                            state.update(cx, |menu, cx| menu.highlight(Some(index), cx))
+                        }
+                        "enter" => {
+                            if let Some(item) = &items[index] {
+                                activate(&state, item, index, &ClickEvent::default(), window, cx);
+                            }
+                        }
+                        "right" | "home" | "end" | "up" | "down" => {}
+                        _ => return,
+                    }
+                } else if key == "right"
+                    && current.open
+                    && let Some(index) = current.active
+                    && let Some(Some(item)) = items.get(index)
+                    && item.nested
+                {
+                    activate(&state, item, index, &ClickEvent::default(), window, cx);
+                } else if current.open && (key == "escape" || (detached_search && key == "tab")) {
+                    self.restore
+                        .as_ref()
+                        .unwrap_or(&current.focus)
+                        .focus(window);
                     state.update(cx, State::close);
                 } else if footer_focus
                     .as_ref()
@@ -909,7 +1069,7 @@ impl RenderOnce for Menu {
                     open(event, first, window, cx);
                 }
             });
-        trigger.children(panel)
+        trigger.children(panel).children(submenu)
     }
 }
 

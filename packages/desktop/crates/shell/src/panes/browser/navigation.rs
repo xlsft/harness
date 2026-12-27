@@ -241,16 +241,22 @@ impl Browser {
                     .child(tab.console_errors.to_string()),
             )
         });
-        let tab = self.tabs.activate(
+        let browser = cx.weak_entity();
+        let tab = self.tabs.activate_with_cursor(
             tab,
             id,
             ordered,
             cx,
+            move |order, cx| {
+                let view = browser.upgrade()?;
+                let desired = view.read(cx).switching.as_ref()?.desired();
+                order.iter().position(|id| id == desired)
+            },
             cx.listener(|this, id, _, cx| {
                 this.send(json!({"type":"switchTab","tab":id}), cx);
             }),
         );
-        let tab = pane::closable_tab(
+        let tab = self.tabs.closable(
             tab,
             selected,
             self.busy(),
