@@ -11,6 +11,7 @@ mod mark;
 mod masks;
 mod menu;
 mod modal;
+pub mod motion;
 pub mod pane;
 mod preview;
 mod progress;

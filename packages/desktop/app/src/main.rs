@@ -49,6 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     application.on_reopen(layout::reopen);
     let links = links::listen(&application);
     application.run(move |cx: &mut App| {
+        harness_ui::motion::install(harness_platform::reduce_motion, cx);
         palettes.install(cx);
         harness_input::init(cx);
         playback::install(cx);

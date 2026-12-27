@@ -21,6 +21,23 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+/// Read the accessibility preference at the start of a native transition.
+pub fn reduce_motion() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" {
+            fn harness_reduce_motion() -> bool;
+        }
+        // SAFETY: The AppKit getter takes no pointers and keeps no callbacks.
+        unsafe { harness_reduce_motion() }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        // Leave optional motion disabled until the host supplies a preference.
+        true
+    }
+}
+
 const START_TIMEOUT: Duration = Duration::from_secs(15);
 const START_OUTPUT_LIMIT: u64 = 64 * 1024;
 const STOP_TIMEOUT: Duration = Duration::from_secs(2);

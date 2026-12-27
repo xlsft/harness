@@ -68,22 +68,8 @@ impl Layer {
     }
 }
 
-// Invert the time coordinate of CSS cubic-bezier(.2, .8, .2, 1).
 fn entrance(time: f32) -> f32 {
-    if time <= 0. || time >= 1. {
-        return time.clamp(0., 1.);
-    }
-    let (mut low, mut high) = (0., 1.);
-    for _ in 0..24 {
-        let t = (low + high) * 0.5;
-        if 0.6 * t * (1. - t) + t * t * t < time {
-            low = t;
-        } else {
-            high = t;
-        }
-    }
-    let t = (low + high) * 0.5;
-    2.4 * t * (1. - t) * (1. - t) + 3. * t * t * (1. - t) + t * t * t
+    crate::motion::bezier(time, (0.2, 0.8), (0.2, 1.))
 }
 
 /// Harness mark sizes for the available layout slots.
