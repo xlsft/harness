@@ -79,16 +79,24 @@ impl Surface {
                 };
                 let size = image.size(0);
                 let projection = fit();
-                stage.child(img(image).object_fit(fit()).size_full()).child(
-                    canvas(
-                        move |area, _, _| bounds.set(projection.get_bounds(area, size)),
-                        |_, _, _, _| {},
+                let image_id = image.id;
+                stage
+                    .child(
+                        img(image)
+                            .debug_selector(move || format!("surface-image-{}", image_id.0))
+                            .object_fit(fit())
+                            .size_full(),
                     )
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .size_full(),
-                )
+                    .child(
+                        canvas(
+                            move |area, _, _| bounds.set(projection.get_bounds(area, size)),
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full(),
+                    )
             })
     }
 }

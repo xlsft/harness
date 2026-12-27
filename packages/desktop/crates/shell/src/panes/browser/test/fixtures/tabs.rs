@@ -1224,6 +1224,61 @@ pub(in crate::panes::browser) fn docked_browser(
 }
 
 #[gpui::test]
+fn same_size_jpegs_reach_the_painted_image_with_two_tabs(cx: &mut TestAppContext) {
+    use super::super::surface::{
+        fixtures::envelope,
+        stream::{Packet, Probe},
+    };
+    use gpui::{px, size};
+    use image::{Rgb, RgbImage, codecs::jpeg::JpegEncoder};
+    use std::{cell::Cell, rc::Rc};
+
+    let (pane, cx, _commands) = docked_browser(cx, 16);
+    cx.simulate_resize(size(px(600.), px(480.)));
+    let committed = Rc::new(Cell::new(None));
+    pane.update_in(cx, |browser, window, cx| {
+        browser.dock(&Value::Null, window, cx);
+        browser.state.as_mut().unwrap().tabs.push(BrowserTab {
+            tab_id: "other".into(),
+            url: "https://example.org/other".into(),
+            ..Default::default()
+        });
+        let received = committed.clone();
+        browser.surface.probe = Some(Probe {
+            offered: 0,
+            displaced: 0,
+            commit: Box::new(move |image| {
+                received.set(Some((image.id.0, image.as_bytes(0).unwrap()[0])))
+            }),
+        });
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let page = cx.debug_bounds("browser-page").unwrap();
+    let mut previous = None;
+    for tone in [16u8, 128, 240] {
+        let mut jpeg = Vec::new();
+        JpegEncoder::new_with_quality(&mut jpeg, 95)
+            .encode_image(&RgbImage::from_pixel(600, 392, Rgb([tone; 3])))
+            .unwrap();
+        let packet = Packet::parse(envelope("page", 600, 392, "image/jpeg", &jpeg)).unwrap();
+        // No resize, explicit redraw or user event may mask a missed stage invalidation.
+        pane.update_in(cx, |browser, window, cx| {
+            browser.receive(packet, window, cx)
+        });
+        cx.run_until_parked();
+        let (id, pixel) = committed.take().expect("frame decoded");
+        assert!(pixel.abs_diff(tone) <= 1);
+        assert_ne!(previous, Some(id));
+        previous = Some(id);
+        // GPUI's test API requires static selectors. Each of the three fresh IDs
+        // is registered by the image element's paint pass, not by surface replacement.
+        let selector = format!("surface-image-{id}").leak();
+        assert_eq!(cx.debug_bounds(selector), Some(page));
+    }
+}
+
+#[gpui::test]
 fn steady_page_and_inspector_frames_only_invalidate_the_stage(cx: &mut TestAppContext) {
     use std::{cell::Cell, rc::Rc};
     let (pane, cx, _commands) = docked_browser(cx, 16);
