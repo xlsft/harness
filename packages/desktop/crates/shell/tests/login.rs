@@ -36,6 +36,10 @@ fn starts_once_and_ignores_late_codes_after_cancel(cx: &mut TestAppContext) {
     let uri = "https://example.test/device";
     app.verify(uri, cx);
     assert_eq!(cx.opened_url().as_deref(), Some(uri));
+    let panel = cx.debug_bounds("verification").unwrap();
+    let wait = cx.debug_bounds("verification-wait").unwrap();
+    assert_eq!(wait.left() - panel.left(), px(17.));
+    assert_eq!(panel.right() - wait.right(), px(17.));
     click(cx, "verification-open");
     assert_eq!(cx.opened_url().as_deref(), Some(uri));
     click(cx, "verification-cancel");

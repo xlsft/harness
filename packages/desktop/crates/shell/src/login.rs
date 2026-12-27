@@ -2,8 +2,8 @@ use gpui::{Context, Div, Focusable, FontWeight, Window, div, prelude::*, px};
 use harness_links::browser_address;
 use harness_locales::tt;
 use harness_ui::{
-    Button, LoaderSize, Theme, button, column, icon, list_action, loading_mark, loading_row, panel,
-    row, wordmark,
+    Button, LoaderSize, Theme, button, column, compact_loading_row, icon, list_action,
+    loading_mark, panel, row, wordmark,
 };
 
 use super::{Command, Screen, Shell};
@@ -135,6 +135,8 @@ impl Shell {
 
         panel()
             .debug_selector(|| "verification".into())
+            .rounded(theme.box_radius)
+            .border_color(theme.line_strong)
             .p_4()
             .gap_3()
             .text_color(theme.muted)
@@ -152,7 +154,10 @@ impl Shell {
                             .join("\u{2009}"),
                     ),
             )
-            .child(loading_row("verification-wait", tt("auth.device.wait")))
+            .child(
+                compact_loading_row("verification-wait", tt("auth.device.wait"))
+                    .debug_selector(|| "verification-wait".into()),
+            )
             .child(
                 row()
                     .gap_2()

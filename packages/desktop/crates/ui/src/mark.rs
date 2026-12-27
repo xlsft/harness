@@ -102,13 +102,23 @@ impl LoaderSize {
 
 /// Pair the inline mark with a localized description of the pending work.
 pub fn loading_row(id: impl Into<ElementId>, label: impl Into<gpui::SharedString>) -> Div {
-    let label = label.into();
+    label_row(loading_mark(id, LoaderSize::Inline), label.into())
+}
+
+/// Use the small status icon next to compact form copy.
+pub fn compact_loading_row(id: impl Into<ElementId>, label: impl Into<gpui::SharedString>) -> Div {
+    label_row(loading_icon(id, 13.), label.into())
+        .gap_2()
+        .text_size(px(12.))
+}
+
+fn label_row(indicator: Div, label: gpui::SharedString) -> Div {
     crate::row()
         .min_w_0()
         .gap(px(9.))
         .text_size(px(12.5))
         .text_color(Theme::current().muted)
-        .child(loading_mark(id, LoaderSize::Inline))
+        .child(indicator)
         .child(div().min_w_0().truncate().child(label))
 }
 
