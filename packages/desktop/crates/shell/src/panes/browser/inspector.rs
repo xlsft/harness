@@ -75,6 +75,7 @@ impl Browser {
     }
 
     pub(super) fn clear_surfaces(&mut self, mut window: Option<&mut Window>, cx: &mut App) {
+        self.backlog.cancel();
         self.viewport.cancel();
         if let Some(mut inspector) = self.inspector.take() {
             inspector.surface.clear(window.as_deref_mut(), cx);
@@ -96,6 +97,7 @@ impl Browser {
             return;
         }
         if let Some(mut previous) = self.inspector.take() {
+            self.backlog.remove_inspector(&previous.tab);
             if previous.focus.is_focused(window) && self.confirmation.is_none() {
                 if self.blank() || self.surface.dimensions().is_none() {
                     self.address.focus_handle(cx).focus(window);

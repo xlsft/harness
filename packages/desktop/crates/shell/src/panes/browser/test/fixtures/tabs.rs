@@ -2392,6 +2392,119 @@ fn repeated_key_reserves_one_release_until_focus_leaves(cx: &mut TestAppContext)
     }
 }
 
+fn scroll_delta(dy: f64) -> Value {
+    json!({"type":"mouse","event":"wheel","x":8,"y":9,"modifiers":0,"deltaX":0.25,"deltaY":dy})
+}
+
+fn advance_input(cx: &mut gpui::VisualTestContext) {
+    cx.background_executor
+        .advance_clock(std::time::Duration::from_millis(8));
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn full_channel_preserves_wheel_totals_targets_and_the_last_fraction(cx: &mut TestAppContext) {
+    let (pane, cx, commands) = docked_browser(cx, 2);
+    pane.update(cx, |browser, cx| {
+        for _ in 0..70 {
+            assert!(browser.send(scroll_delta(1.25), cx));
+        }
+        let mut command = scroll_delta(-0.125);
+        command["modifiers"] = 8.into();
+        assert!(browser.send(command.clone(), cx));
+        command["x"] = 10.into();
+        assert!(browser.send(command.clone(), cx));
+        command["tab"] = "tools".into();
+        assert!(browser.send(command, cx));
+    });
+    for _ in 0..2 {
+        assert_eq!(next_wheel(&commands)["deltaY"], 1.25);
+    }
+    advance_input(cx);
+    let combined = next_wheel(&commands);
+    assert_eq!(combined["deltaY"], 85.);
+    assert_eq!(combined["deltaX"], 17.);
+    let shift = next_wheel(&commands);
+    assert_eq!(shift["modifiers"], 8);
+    assert_eq!(shift["x"], 8);
+    advance_input(cx);
+    let moved = next_wheel(&commands);
+    assert_eq!(moved["x"], 10);
+    assert!(moved.get("tab").is_none());
+    let tools = next_wheel(&commands);
+    assert_eq!(tools["tab"], "tools");
+    assert_eq!(tools["deltaY"], -0.125);
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
+fn wheel_backlog_preserves_click_order_and_release_reservation(cx: &mut TestAppContext) {
+    let (pane, cx, commands) = docked_browser(cx, 2);
+    pane.update(cx, |browser, cx| {
+        for _ in 0..3 {
+            assert!(browser.send(scroll_delta(1.), cx));
+        }
+        for event in ["down", "up"] {
+            assert!(browser.send(
+                json!({"type":"mouse","event":event,"button":"left","x":8,"y":9}),
+                cx
+            ));
+        }
+        assert!(browser.send(scroll_delta(-1.), cx));
+    });
+    for _ in 0..2 {
+        next_wheel(&commands);
+    }
+    advance_input(cx);
+    assert_eq!(next_wheel(&commands)["deltaY"], 1.);
+    assert!(commands.is_empty(), "the press needs a release slot");
+    advance_input(cx);
+    let events = drag_events(&commands);
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0]["event"], "down");
+    assert_eq!(events[1]["event"], "up");
+    advance_input(cx);
+    assert_eq!(next_wheel(&commands)["deltaY"], -1.);
+}
+
+#[gpui::test]
+fn page_change_cancels_deferred_wheels_before_new_input(cx: &mut TestAppContext) {
+    let (pane, cx, commands) = docked_browser(cx, 2);
+    pane.update_in(cx, |browser, window, cx| {
+        for _ in 0..3 {
+            assert!(browser.send(scroll_delta(1.), cx));
+        }
+        let mut state = browser.state.clone().unwrap();
+        state.active_tab_id = "next".into();
+        state.tabs[0].tab_id = "next".into();
+        browser.accept(state, window, cx);
+    });
+    for _ in 0..2 {
+        next_wheel(&commands);
+    }
+    advance_input(cx);
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
+fn a_successful_send_clears_only_local_channel_failures(cx: &mut TestAppContext) {
+    let (pane, cx, commands) = docked_browser(cx, 2);
+    pane.update(cx, |browser, cx| {
+        for _ in 0..2 {
+            assert!(browser.send(scroll_delta(1.), cx));
+        }
+        assert!(!browser.send(json!({"type":"reload"}), cx));
+        assert!(browser.notice.is_some());
+        next_wheel(&commands);
+        assert!(browser.send(scroll_delta(1.), cx));
+        assert!(browser.notice.is_none());
+        browser.report_input_failure(cx);
+        next_wheel(&commands);
+        assert!(browser.send(scroll_delta(1.), cx));
+        assert!(browser.notice.is_some());
+    });
+}
+
 fn next_wheel(commands: &async_channel::Receiver<Frame>) -> Value {
     let Frame::Text(text) = commands.try_recv().unwrap() else {
         panic!("expected wheel command")

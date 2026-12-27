@@ -6,6 +6,7 @@ mod navigation;
 mod preview;
 mod surface;
 mod viewport;
+mod wheel;
 
 use gpui::{AnyView, App, Context, Entity, FocusHandle, Render, Task, Window, div, prelude::*, px};
 use harness_actions::socket::Frame;
@@ -53,6 +54,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             preview: None,
             reader: None,
             input: None,
+            backlog: wheel::Backlog::default(),
             switching: None,
             state: None,
             tabs: pane::TabMenu::default().with_duplicate(),
@@ -109,6 +111,7 @@ struct Browser {
     preview: Option<Entity<Preview>>,
     reader: Option<Task<()>>,
     input: Option<async_channel::Sender<Frame>>,
+    backlog: wheel::Backlog,
     state: Option<BrowserState>,
     switching: Option<live::Switch>,
     tabs: pane::TabMenu<String>,

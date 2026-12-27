@@ -55,6 +55,10 @@ pub(super) struct Surface {
 }
 
 impl Surface {
+    pub(super) fn has_held_input(&self) -> bool {
+        self.capture.is_some() || !self.held.is_empty()
+    }
+
     pub(super) fn dimensions(&self) -> Option<Size<f32>> {
         self.frame.ready().then_some(self.css)
     }
@@ -305,6 +309,7 @@ impl Layer {
         // A move waiting for the next paint must not follow the release.
         surface.motion.take();
         if let Some(capture) = surface.capture.take() {
+            browser.backlog.cancel_wheels();
             self.dispatch(browser, capture.release, cx);
         }
     }
@@ -488,8 +493,10 @@ impl Layer {
                         message["deltaY"] = (-f32::from(delta.y)).into();
                         // Hover stays on the frame callback. Interleaving moves
                         // forces the sidecar to drain its wheel pipeline.
-                        if this.pointer_captured() {
-                            self.flush_move(this, cx);
+                        if this.surface.capture.is_some() {
+                            Self::Page.flush_move(this, cx);
+                        } else if this.pointer_captured() {
+                            Self::Inspector.flush_move(this, cx);
                         }
                         self.dispatch(this, message, cx);
                         cx.stop_propagation();

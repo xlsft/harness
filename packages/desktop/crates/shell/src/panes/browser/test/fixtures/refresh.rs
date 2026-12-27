@@ -580,6 +580,82 @@ fn queued_return_to_original_page_waits_for_both_acknowledgements(cx: &mut TestA
 }
 
 #[gpui::test]
+fn external_switch_retires_a_viewer_with_a_release_queued_behind_scroll(cx: &mut TestAppContext) {
+    use crate::panes::browser::navigation::tabs::docked_browser;
+    use gpui::MouseButton;
+    let (pane, cx, commands) = docked_browser(cx, 2);
+    let at = cx.debug_bounds("browser-page").unwrap().center();
+    cx.simulate_mouse_down(at, MouseButton::Left, Default::default());
+    pane.update(cx, |browser, cx| {
+        assert!(browser.pointer_captured());
+        assert!(browser.send(
+            json!({"type":"mouse","event":"wheel","x":8,"y":9,"deltaX":0,"deltaY":1}),
+            cx
+        ));
+    });
+    cx.simulate_mouse_up(at, MouseButton::Left, Default::default());
+    pane.update_in(cx, |browser, window, cx| {
+        assert!(!browser.pointer_captured());
+        assert!(browser.backlog.pending_release(None));
+        let ctx = browser.ctx.clone();
+        let undocked = json!({"type":"state","state":{"sessionId":"s","activeTabId":"page"}});
+        assert!(Refresh::default().announce(&ctx, undocked, browser, window, cx));
+        assert!(browser.inspector.is_none());
+        assert!(browser.backlog.pending_release(None));
+        let switched = json!({"type":"state","state":{"sessionId":"s","activeTabId":"other"}});
+        assert!(!Refresh::default().announce(&ctx, switched, browser, window, cx));
+        assert!(browser.begin_reconnect(window, cx));
+        assert!(!browser.backlog.pending_release(None));
+    });
+    let Frame::Text(sent) = commands.try_recv().unwrap() else {
+        panic!("expected mouse press")
+    };
+    assert_eq!(
+        serde_json::from_str::<Value>(&sent).unwrap()["event"],
+        "down"
+    );
+    assert!(commands.is_closed());
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
+fn retiring_the_inspector_reconnects_for_its_own_held_and_deferred_releases(
+    cx: &mut TestAppContext,
+) {
+    use crate::panes::browser::navigation::tabs::docked_browser;
+    use gpui::{MouseButton, point, px};
+    let (pane, cx, commands) = docked_browser(cx, 2);
+    let tools = cx.debug_bounds("browser-inspector").unwrap();
+    let at = point(tools.center().x + px(4.), tools.center().y);
+    let change = || json!({"type":"state","state":{"sessionId":"s","activeTabId":"page"},"dock":{"id":"new-tools"}});
+    cx.simulate_mouse_down(at, MouseButton::Left, Default::default());
+    pane.update_in(cx, |browser, window, cx| {
+        let ctx = browser.ctx.clone();
+        assert!(!Refresh::default().announce(&ctx, change(), browser, window, cx));
+        assert!(browser.send(
+            json!({"type":"mouse","event":"wheel","tab":"tools","x":8,"y":9,"deltaX":0,"deltaY":1}),
+            cx
+        ));
+    });
+    cx.simulate_mouse_up(at, MouseButton::Left, Default::default());
+    pane.update_in(cx, |browser, window, cx| {
+        assert!(!browser.pointer_captured());
+        assert!(browser.backlog.pending_release(Some("tools")));
+        let ctx = browser.ctx.clone();
+        assert!(!Refresh::default().announce(&ctx, change(), browser, window, cx));
+        assert!(browser.begin_reconnect(window, cx));
+    });
+    assert!(commands.is_closed());
+    let Frame::Text(sent) = commands.try_recv().unwrap() else {
+        panic!("expected mouse press")
+    };
+    let message: Value = serde_json::from_str(&sent).unwrap();
+    assert_eq!(message["event"], "down");
+    assert_eq!(message["tab"], "tools");
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
 fn ambiguous_page_announcement_retires_held_keys_without_a_release_on_the_next_page(
     cx: &mut TestAppContext,
 ) {
@@ -598,6 +674,10 @@ fn ambiguous_page_announcement_retires_held_keys_without_a_release_on_the_next_p
         assert!(!browser.send(json!({"type":"switchTab","tab":"other"}), cx));
         let ctx = browser.ctx.clone();
         let mut refresh = Refresh::default();
+        let undocked = json!({"type":"state","state":{"sessionId":"s","activeTabId":"page"}});
+        assert!(refresh.announce(&ctx, undocked, browser, window, cx));
+        assert!(browser.inspector.is_none());
+        assert_eq!(browser.held_keys(), 1);
         let ambiguous = json!({"type":"state","state":{"sessionId":"s"}});
         assert!(!refresh.announce(&ctx, ambiguous, browser, window, cx));
         assert!(browser.begin_reconnect(window, cx));

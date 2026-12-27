@@ -57,6 +57,7 @@ impl Browser {
     }
 
     fn detach(&mut self) {
+        self.backlog.cancel();
         self.input = None;
         self.switching = None;
         self.confirmation = None;
@@ -112,9 +113,9 @@ impl Browser {
     }
 
     pub(super) fn send(&mut self, command: Value, cx: &mut Context<Self>) -> bool {
-        let Some(input) = self.input.as_ref() else {
+        if self.input.is_none() {
             return false;
-        };
+        }
         let selection = (command["type"] == "switchTab")
             .then(|| command["tab"].as_str())
             .flatten();
@@ -149,14 +150,7 @@ impl Browser {
         let button = (self.pointer_captured() && !(pointer && release))
             || (pointer && command["event"] == "down");
         let reserved = self.held_keys() + usize::from(button);
-        if input
-            .capacity()
-            .is_some_and(|limit| input.len() + reserved >= limit)
-            || input.try_send(Frame::Text(command.to_string())).is_err()
-        {
-            if command["event"] != "move" {
-                self.report_input_failure(cx);
-            }
+        if !self.deliver(&command, reserved, cx) {
             return false;
         }
         if let Some(id) = selection {
@@ -169,6 +163,7 @@ impl Browser {
                     // A coalesced state can omit the requested tab. Dropping
                     // the sender reconnects the viewer with a fresh snapshot.
                     let _ = pane.update(cx, |pane, cx| {
+                        pane.backlog.cancel();
                         pane.input = None;
                         pane.switching = None;
                         pane.report_input_failure(cx);
@@ -177,13 +172,6 @@ impl Browser {
             });
         }
         true
-    }
-
-    fn report_input_failure(&mut self, cx: &mut Context<Self>) {
-        let message = tt("browser.connection.updateFailed");
-        if self.notice.replace(message) != Some(message) {
-            cx.notify();
-        }
     }
 
     pub(super) fn accept(
@@ -338,7 +326,9 @@ async fn connect(
     if pane
         .update_in(cx, |pane, window, cx| {
             pane.switching = None;
+            pane.backlog.cancel();
             pane.input = Some(socket.input);
+            pane.recovered_input(cx);
             pane.phase = Phase::Watching;
             if let Some(state) = response.state {
                 pane.accept(state, window, cx);
@@ -542,19 +532,19 @@ impl<'a> Refresh<'a> {
         {
             // Reconnect to retire the viewer’s held keys and buttons. A synthetic
             // release would go to the new tab.
-            if pane.pointer_captured() || pane.held_keys() > 0 {
+            if pane.pointer_captured() || pane.held_keys() > 0 || pane.backlog.pending_release(None)
+            {
                 return false;
             }
             pane.change_page(window, cx);
             pane.state = None;
             pane.phase = Phase::Opening;
             cx.notify();
-        } else if pane
-            .inspector
-            .as_ref()
-            .is_some_and(|tools| tools.tab != self.tools.id)
+        } else if let Some(tools) = &pane.inspector
+            && tools.tab != self.tools.id
         {
-            if pane.pointer_captured() || pane.held_keys() > 0 {
+            // Retiring the dock leaves the page and its pending releases live.
+            if tools.surface.has_held_input() || pane.backlog.pending_release(Some(&tools.tab)) {
                 return false;
             }
             pane.dock(&Value::Null, window, cx);
