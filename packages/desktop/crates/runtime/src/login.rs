@@ -97,7 +97,7 @@ pub(super) async fn authenticate(
         let requested = switch.take();
         let pending = requested.is_some() && !managed;
         if managed {
-            server = policy.server_url;
+            server = server_hint(&policy.server_url).ok_or_else(|| tt("auth.server.invalid"))?;
         } else if let Some(target) = requested {
             server = target;
         }
@@ -231,6 +231,20 @@ mod tests {
         fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).unwrap();
         let auth = Auth::new(script, "1.1.0").with_home(home.path());
         (home, auth)
+    }
+
+    #[tokio::test]
+    async fn invalid_managed_server_is_never_exposed_to_the_form() {
+        let (home, auth) = profile();
+        fs::write(home.path().join("invalid_managed"), "").unwrap();
+        let (commands, requests) = async_channel::bounded(1);
+        commands.close();
+        let (events, updates) = async_channel::bounded(1);
+        assert!(matches!(
+            authenticate(&auth, &requests, &events, None).await,
+            Err(message) if message == tt("auth.server.invalid")
+        ));
+        assert!(updates.is_empty());
     }
 
     #[tokio::test]

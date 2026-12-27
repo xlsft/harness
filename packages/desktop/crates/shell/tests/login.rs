@@ -110,6 +110,15 @@ fn validation_and_failed_attempts_leave_the_server_editable(cx: &mut TestAppCont
     cx.simulate_keystrokes("enter");
     assert!(app.commands.is_empty());
     assert!(cx.debug_bounds("login-error").is_some());
+    for link in [
+        "https://team.test/?code=fixture",
+        "https://team.test/#fixture",
+    ] {
+        cx.dispatch_action(Edit::SelectAll);
+        cx.simulate_input(link);
+        cx.simulate_keystrokes("enter");
+        assert!(app.commands.is_empty());
+    }
     cx.dispatch_action(Edit::SelectAll);
     cx.simulate_input("  https://example.test/// ");
     cx.simulate_keystrokes("enter");

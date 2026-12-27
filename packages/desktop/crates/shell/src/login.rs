@@ -57,7 +57,7 @@ impl Shell {
         if server.is_empty() {
             return;
         }
-        if !browser_address(server) {
+        if !browser_address(server) || server.contains(['?', '#']) {
             self.error = Some(tt("auth.server.invalid").into());
             cx.notify();
             return;

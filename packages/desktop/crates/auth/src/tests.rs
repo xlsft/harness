@@ -35,6 +35,7 @@ fn login_hint_preserves_the_base_path_but_rejects_credentials_and_parameters() {
         "https://@server.test",
         "https:///server.test",
         "https:server.test",
+        "https:server.test/https://another.test",
         "https://server.test/two words",
         "file:///path",
         "",
@@ -110,6 +111,28 @@ mod cli {
         fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).unwrap();
         let auth = Auth::new(script, "1.1.0").with_home(home.path());
         (home, auth)
+    }
+
+    #[tokio::test]
+    async fn sign_in_rejects_device_link_parameters_before_starting_login() {
+        let (home, auth) = profile();
+        for address in [
+            "https://team.test/device?code=fixture",
+            "https://team.test/#fixture",
+        ] {
+            let result = auth
+                .login(address, None, |_, _| panic!("unexpected verification"))
+                .await;
+            assert!(matches!(result, Err(Error::InvalidUrl)));
+        }
+        fs::write(home.path().join("invalid_managed"), "").unwrap();
+        assert!(matches!(
+            auth.login("https://team.test", None, |_, _| panic!(
+                "unexpected verification"
+            ))
+            .await,
+            Err(Error::InvalidUrl)
+        ));
     }
 
     #[tokio::test]

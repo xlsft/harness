@@ -9,7 +9,9 @@ cd "$HARNESS_HOME"
 
 case "$*" in
   "config machine --json")
-    if [ -f managed ]; then
+    if [ -f invalid_managed ]; then
+      echo '{"serverUrl":"https://managed.test/?code=fixture"}'
+    elif [ -f managed ]; then
       echo '{"serverUrl":"https://managed.test","disableUpdates":true}'
     else
       echo '{}'

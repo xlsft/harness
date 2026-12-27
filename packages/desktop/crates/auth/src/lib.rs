@@ -164,11 +164,12 @@ impl Auth {
         let _guard = self.credentials.try_lock().map_err(|_| Error::Busy)?;
         let machine = self.machine().await?;
         let server = if machine.server_url.is_empty() {
-            server.trim().trim_end_matches('/')
+            server
         } else {
             &machine.server_url
         };
-        let base = web_url(server)?;
+        // The endpoint is visible in the process arguments. Device links belong only in the callback.
+        let (server, base) = server_url(server).ok_or(Error::InvalidUrl)?;
         let mut child = self.command("login").args(["--json", server]).spawn()?;
         let stdout = child.stdout.take().ok_or(Error::Protocol)?;
         let mut lines = BufReader::new(stdout).lines();
@@ -243,21 +244,28 @@ fn web_url(value: &str) -> Result<Url, Error> {
 
 /// Validate a reusable server address without retaining credentials or device-link parameters.
 pub fn server_hint(value: &str) -> Option<String> {
+    server_url(value).map(|(address, _)| address.to_owned())
+}
+
+fn server_url(value: &str) -> Option<(&str, Url)> {
     // The URL parser may silently discard tabs or reinterpret backslashes as separators.
     if value.chars().any(|ch| ch.is_control() || ch == '\\') {
         return None;
     }
     let address = value.trim().trim_end_matches('/');
-    let (_, location) = address.split_once("://")?;
+    let (scheme, location) = address.split_once("://")?;
     let authority = location.split('/').next()?;
     if authority.is_empty() || authority.contains('@') || address.contains(char::is_whitespace) {
         return None;
     }
     let url = web_url(address).ok()?;
-    if url.query().is_some() || url.fragment().is_some() {
+    if !scheme.eq_ignore_ascii_case(url.scheme())
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
         return None;
     }
-    Some(address.to_owned())
+    Some((address, url))
 }
 
 /// A deliberate account switch also accepts a bare host or host and port.
