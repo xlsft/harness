@@ -13,8 +13,14 @@ pub(super) fn destination(input: &str) -> String {
         .rsplit_once(':')
         .filter(|(_, port)| !port.is_empty() && port.bytes().all(|c| c.is_ascii_digit()))
         .map_or(authority, |(host, _)| host);
+    // Only a hostname followed by a decimal port overrides a scheme.
+    let host_port = host != authority
+        && !host.is_empty()
+        && host
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'.'));
     if value.is_empty()
-        || (authority == host
+        || (!host_port
             && value.split_once(':').is_some_and(|(scheme, _)| {
                 scheme.starts_with(|c: char| c.is_ascii_alphabetic())
                     && scheme
@@ -30,7 +36,7 @@ pub(super) fn destination(input: &str) -> String {
     {
         return format!("http://{value}");
     }
-    if value.contains(char::is_whitespace) || (host == authority && !value.contains('.')) {
+    if value.contains(char::is_whitespace) || (!host_port && !value.contains('.')) {
         let mut url = String::from("https://duckduckgo.com/?q=");
         for byte in value.bytes() {
             if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
@@ -405,6 +411,16 @@ mod tests {
             ("[::1]:9000", "http://[::1]:9000"),
             ("example.org", "https://example.org"),
             ("foo:8080", "https://foo:8080"),
+            ("dev-1:4000?q=тест", "https://dev-1:4000?q=тест"),
+            ("about:blank", "about:blank"),
+            ("file:///tmp/test.html", "file:///tmp/test.html"),
+            ("custom+app:123", "custom+app:123"),
+            ("urn:example:123", "urn:example:123"),
+            (
+                "время:15",
+                "https://duckduckgo.com/?q=%D0%B2%D1%80%D0%B5%D0%BC%D1%8F%3A15",
+            ),
+            ("user_name:42", "https://duckduckgo.com/?q=user_name%3A42"),
             ("https://example.org/x", "https://example.org/x"),
             (
                 "café & tea",
