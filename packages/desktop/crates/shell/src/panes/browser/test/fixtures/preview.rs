@@ -188,3 +188,50 @@ fn logs_follow_changes_only_within_eight_pixels_of_the_end(cx: &mut TestAppConte
         assert_eq!(pane.output.offset().y, -pane.output.max_offset().height);
     });
 }
+
+#[gpui::test]
+fn clicking_the_log_filter_replaces_the_read_and_closing_rejects_late_results(
+    cx: &mut TestAppContext,
+) {
+    let (preview, requests, cx) = fixture(cx);
+    let read = |id: &str, errors_only: bool| {
+        let Command::Query(Query::GetPreviewLogs(call)) = requests.try_recv().unwrap() else {
+            panic!("expected logs")
+        };
+        assert_eq!(call.request.server_id, id);
+        assert_eq!(call.request.errors_only, errors_only);
+        call.reply
+    };
+    preview.update(cx, |pane, cx| pane.select("a".into(), false, cx));
+    cx.run_until_parked();
+    let original = read("a", false);
+    let filter = cx.debug_bounds("preview-filter").unwrap();
+    assert_eq!(
+        filter.top(),
+        cx.debug_bounds("preview-server-b").unwrap().bottom()
+    );
+    assert_eq!(filter.size.height, px(27.));
+    let label = point(filter.left() + px(48.), filter.center().y);
+    cx.simulate_mouse_move(label, None, Default::default());
+    cx.simulate_click(label, Default::default());
+    cx.run_until_parked();
+    let filtered = read("a", true);
+    assert!(original.is_closed());
+    preview.update(cx, |pane, cx| {
+        pane.select("b".into(), pane.filter.errors_only, cx)
+    });
+    cx.run_until_parked();
+    let other = read("b", true);
+    assert!(filtered.is_closed());
+    preview.update(cx, |pane, cx| {
+        pane.select(String::new(), pane.filter.errors_only, cx)
+    });
+    cx.run_until_parked();
+    assert!(other.is_closed());
+    assert!(requests.is_empty());
+    preview.read_with(cx, |pane, _| {
+        assert!(pane.logs.data().is_none());
+        assert!(pane.logs.error().is_none());
+        assert!(!pane.logs.loading());
+    });
+}

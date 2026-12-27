@@ -156,6 +156,27 @@ pub fn section(title: impl Into<SharedString>) -> Div {
         .child(div().min_w_0().truncate().child(title))
 }
 
+/// Treat the checkbox and its label as one focusable, keyboard-activated target.
+pub fn checkbox(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    checked: bool,
+) -> Stateful<Div> {
+    let theme = Theme::current();
+    let label = label.into();
+    let (glyph, color) = if checked {
+        ("checkbox-checked", theme.accent)
+    } else {
+        ("checkbox", theme.muted)
+    };
+    list_action(row().id(id))
+        .flex_none()
+        .min_w_0()
+        .gap(px(6.))
+        .child(icon(glyph, 16., color))
+        .child(label)
+}
+
 /// Display a short title with an optional second line of supporting text.
 pub fn caption(title: impl Into<SharedString>, detail: impl Into<SharedString>) -> Div {
     let theme = Theme::current();

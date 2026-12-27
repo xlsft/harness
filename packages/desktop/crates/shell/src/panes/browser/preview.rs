@@ -264,17 +264,20 @@ impl Render for Preview {
                 .unwrap_or_default();
             bar = bar
                 .child(
-                    row().px(px(12.)).child(
-                        button("errors", tt("browser.preview.errorsOnly"))
-                            .selected(self.filter.errors_only)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.select(
-                                    this.filter.server_id.clone(),
-                                    !this.filter.errors_only,
-                                    cx,
-                                )
-                            })),
-                    ),
+                    pane::checkbox(
+                        "errors",
+                        tt("browser.preview.errorsOnly"),
+                        self.filter.errors_only,
+                    )
+                    .debug_selector(|| "preview-filter".into())
+                    .border_t_1()
+                    .border_color(theme.line)
+                    .px(px(12.))
+                    .py(px(4.))
+                    .line_height(px(18.))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.select(this.filter.server_id.clone(), !this.filter.errors_only, cx)
+                    })),
                 )
                 .child(
                     div()
