@@ -8,6 +8,8 @@ use std::time::Duration;
 const FIT_DELAY: Duration = Duration::from_millis(90);
 const MIN_WIDTH: u32 = 320;
 const MIN_HEIGHT: u32 = 240;
+// PresetViewportScale rejects larger CSS dimensions, including on reopen.
+const MAX_EXTENT: u32 = 4000;
 const MAX_SCALE: f32 = 3.;
 
 #[derive(Default)]
@@ -42,8 +44,8 @@ pub(super) fn drawn(
 fn fit(size: Size<Pixels>, scale: f32) -> BrowserViewport {
     BrowserViewport {
         preset: Preset::Custom as i32,
-        width: (f32::from(size.width).round() as u32).max(MIN_WIDTH),
-        height: (f32::from(size.height).round() as u32).max(MIN_HEIGHT),
+        width: (f32::from(size.width).round() as u32).clamp(MIN_WIDTH, MAX_EXTENT),
+        height: (f32::from(size.height).round() as u32).clamp(MIN_HEIGHT, MAX_EXTENT),
         device_scale_factor: scale.clamp(1., MAX_SCALE).into(),
         ..Default::default()
     }
@@ -267,6 +269,20 @@ mod tests {
         assert_eq!(small.origin, gpui::point(px(320.), px(30.)));
         assert_eq!(small.size, size(px(200.), px(200.)));
         assert_eq!(drawn(small, portrait, true).size, size(px(100.), px(200.)));
+    }
+
+    #[test]
+    fn oversized_fit_and_reopen_stay_within_the_browser_css_limit() {
+        let large = fit(size(px(5120.), px(2160.)), 2.);
+        assert_eq!((large.width, large.height), (4000, 2160));
+        assert_eq!(large.device_scale_factor, 2.);
+        let portrait = fit(size(px(2160.), px(4320.)), 2.);
+        assert_eq!((portrait.width, portrait.height), (2160, 4000));
+        let viewport = Viewport {
+            measured: Some(large),
+            ..Default::default()
+        };
+        assert_eq!(viewport.opening(), Some(large));
     }
 
     #[test]
