@@ -12,6 +12,8 @@ harness-intents = { path = "../intents" }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2 = "0.10"
+unicode-linebreak = "0.1"
+unicode-width = "0.2"
 vt100 = "0.18.1"
 harness-input = { path = "../input" }
 harness-markdown = { path = "../markdown" }

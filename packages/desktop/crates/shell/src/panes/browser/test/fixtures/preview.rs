@@ -12,7 +12,7 @@ fn fixture(
     struct Host(Entity<Preview>);
     impl Render for Host {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            self.0.clone()
+            pane::frame().child(self.0.clone())
         }
     }
 
@@ -304,9 +304,10 @@ fn long_identifiers_scroll_sideways_and_ordinary_log_messages_wrap(cx: &mut Test
             }))
             .unwrap();
     };
-    reply(vec!["A".repeat(160)]);
+    reply(vec!["Я".repeat(160)]);
     cx.run_until_parked();
     let output = preview.read_with(cx, |pane, _| pane.output.clone());
+    assert_eq!(output.bounds().size.width, px(320.));
     assert!(output.max_offset().width > px(0.));
     assert_eq!(output.max_offset().height, px(0.));
     let single = output.bounds().size.height;
@@ -361,4 +362,14 @@ fn list_failure_preserves_server_rows_and_refreshes_the_selected_logs(cx: &mut T
         assert_eq!(pane.list.error(), Some("offline"));
         assert!(pane.logs.loading());
     });
+}
+
+#[test]
+fn preview_minimum_width_follows_unicode_breaks_and_display_columns() {
+    assert_eq!(minimum_columns(""), 0);
+    assert_eq!(minimum_columns("abc_123 xyz"), 7);
+    assert_eq!(minimum_columns("ответ сервера"), 7);
+    assert_eq!(minimum_columns("e\u{301}"), 1);
+    assert_eq!(minimum_columns("漢字"), 2);
+    assert_eq!(minimum_columns("x\u{a0}y"), 3);
 }

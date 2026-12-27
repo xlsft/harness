@@ -14,6 +14,20 @@ use harness_wire::harness::agent::v1::{
 };
 use std::{collections::HashMap, time::Duration};
 
+// CSS pre-wrap preserves unbreakable segments. GPUI may split one mid-word,
+// so reserve its display width independently of the UTF-8 byte count.
+fn minimum_columns(line: &str) -> usize {
+    let mut start = 0;
+    unicode_linebreak::linebreaks(line)
+        .map(|(end, _)| {
+            let segment = &line[start..end];
+            start = end;
+            unicode_width::UnicodeWidthStr::width(segment.trim_end_matches([' ', '\t', '\r', '\n']))
+        })
+        .max()
+        .unwrap_or_default()
+}
+
 const PREVIEW_FONT_SIZE: f32 = 11.5;
 const PREVIEW_LINE_HEIGHT: f32 = PREVIEW_FONT_SIZE * 1.45;
 const PREVIEW_REFRESH: Duration = Duration::from_secs(3);
@@ -116,21 +130,12 @@ impl Preview {
                 |this| &mut this.logs,
                 async move { service.get_preview_logs(request).await },
                 |this, _| {
-                    // GPUI breaks long identifiers mid-word. Cache their minimum
-                    // column counts and shared text once per accepted response.
                     this.log_rows = this
                         .logs
                         .data()
                         .into_iter()
                         .flat_map(|logs| &logs.lines)
-                        .map(|line| {
-                            let columns = line
-                                .split(|ch: char| !ch.is_ascii_alphanumeric() && ch != '_')
-                                .map(str::len)
-                                .max()
-                                .unwrap_or_default();
-                            (columns, SharedString::from(line.clone()))
-                        })
+                        .map(|line| (minimum_columns(line), SharedString::from(line.clone())))
                         .collect();
                     // Inspect the previous layout at delivery time. The reader may have
                     // scrolled up while the request was in flight.
