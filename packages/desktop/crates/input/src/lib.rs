@@ -591,12 +591,11 @@ mod tests {
 
     #[gpui::test]
     fn composition_preserves_selection_contrast_and_marked_underline(cx: &mut TestAppContext) {
-        let theme = Theme::current();
-
         let (input, cx) = cx.add_window_view(|window, cx| TextInput::new("", window, cx));
         input.update_in(cx, |field, window, cx| {
             field.replace_and_mark_text_in_range(None, "你🌍好", Some(1..3), window, cx);
             Theme::set_mode("dark");
+            let theme = Theme::current();
             let spans = field.highlights().collect::<Vec<_>>();
             assert_eq!(spans.len(), 3);
             assert!(spans.iter().all(|(_, style)| style.underline.is_some()));
