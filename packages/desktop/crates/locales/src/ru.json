@@ -50,6 +50,7 @@
   "account.role.auditor": "Аудитор",
   "account.role.billing": "Ответственный за оплату",
   "account.role.member": "Участник",
+  "account.server.another": "Введите адрес другого сервера и нажмите Enter",
   "account.signOut": "Выйти",
   "account.signOutConfirm": "Выйти? Нажмите ещё раз",
   "agents.title": "Агенты",

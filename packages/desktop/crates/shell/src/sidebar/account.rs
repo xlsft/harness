@@ -1,5 +1,7 @@
 use gpui::{Context, Div, FontWeight, Hsla, div, hsla, prelude::*, px, white};
+use gpui::{Entity, Subscription, Window};
 use harness_actions::RecentAccount;
+use harness_input::{Placeholder, Submit, TextInput};
 use harness_locales::tt;
 use harness_ui::{MenuAnchor, Theme, icon, icon_button, menu, menu_item, row, tooltip};
 
@@ -22,7 +24,12 @@ fn avatar_color(seed: &str) -> Hsla {
 
 pub(super) struct Accounts {
     recent: Vec<RecentAccount>,
-    managed: bool,
+    form: Option<ServerForm>,
+}
+
+struct ServerForm {
+    input: Entity<TextInput>,
+    _submit: Subscription,
 }
 
 fn host(server: &str) -> &str {
@@ -49,8 +56,41 @@ fn labels(account: &RecentAccount) -> (&str, String) {
 }
 
 impl Shell {
-    pub(crate) fn set_accounts(&mut self, recent: Vec<RecentAccount>, managed: bool) {
-        self.sidebar.accounts = Some(Accounts { recent, managed });
+    pub(crate) fn set_accounts(
+        &mut self,
+        recent: Vec<RecentAccount>,
+        managed: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let form = (!managed).then(|| {
+            let input = cx.new(|cx| {
+                TextInput::single_line(
+                    Placeholder::Localized(|| tt("account.server.another")),
+                    window,
+                    cx,
+                )
+                .filled()
+            });
+            let submit = cx.subscribe(&input, |this, field, _: &Submit, cx| {
+                let address = field.read(cx).value().trim();
+                if !address.is_empty()
+                    && this
+                        .sidebar
+                        .accounts
+                        .as_ref()
+                        .and_then(|list| list.form.as_ref())
+                        .is_some_and(|form| form.input == field)
+                {
+                    this.navigate(Command::SwitchAccount(address.to_owned()), cx);
+                }
+            });
+            ServerForm {
+                input,
+                _submit: submit,
+            }
+        });
+        self.sidebar.accounts = Some(Accounts { recent, form });
     }
 
     pub(super) fn account(&self, cx: &mut Context<Self>) -> Div {
@@ -202,10 +242,16 @@ impl Shell {
                     })),
             );
         }
-        if let Some(accounts) =
-            accounts.filter(|accounts| !accounts.managed && !accounts.recent.is_empty())
+        if let Some(accounts) = accounts
+            && let Some(form) = &accounts.form
         {
-            server = server.separator();
+            let input = form.input.clone();
+            server = server.footer(input.clone()).on_open(move |_, window, cx| {
+                input.update(cx, |field, cx| field.set_value("", window, cx));
+            });
+            if !accounts.recent.is_empty() {
+                server = server.separator();
+            }
             for (index, account) in accounts.recent.iter().enumerate() {
                 let (title, subtitle) = labels(account);
                 let target = account.server.clone();
@@ -221,7 +267,7 @@ impl Shell {
                                     .sidebar
                                     .accounts
                                     .as_ref()
-                                    .filter(|list| !list.managed)
+                                    .filter(|list| list.form.is_some())
                                     .and_then(|list| list.recent.get(index))
                                     .is_some_and(|entry| {
                                         entry.server == target && entry.email == email

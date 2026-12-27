@@ -50,6 +50,7 @@
   "account.role.auditor": "审计员",
   "account.role.billing": "账单管理员",
   "account.role.member": "成员",
+  "account.server.another": "输入其他服务器的地址，然后按 Enter",
   "account.signOut": "退出登录",
   "account.signOutConfirm": "要退出登录吗？再次点击确认",
   "agents.title": "智能体",

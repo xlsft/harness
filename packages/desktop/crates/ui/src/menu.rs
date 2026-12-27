@@ -10,7 +10,15 @@ use gpui::{
 
 use crate::{Theme, column, group_action, icon, list_row, row, tooltip};
 
-type Search = Box<dyn FnOnce(&App) -> (AnyElement, FocusHandle)>;
+type Field = Box<dyn FnOnce(&App) -> (AnyElement, FocusHandle)>;
+
+fn field<V: Render + Focusable>(input: Entity<V>) -> Field {
+    Box::new(move |cx| {
+        let focus = input.focus_handle(cx);
+        (input.into_any_element(), focus)
+    })
+}
+
 type Handler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// Preferred opening direction and horizontal alignment relative to the trigger.
@@ -190,7 +198,8 @@ type Items = Vec<Option<MenuItem>>;
 pub struct Menu {
     id: ElementId,
     trigger: AnyElement,
-    search: Option<Search>,
+    search: Option<Field>,
+    footer: Option<Field>,
     range: Option<SharedString>,
     on_open: Option<Handler>,
     request_open: bool,
@@ -208,6 +217,7 @@ pub fn menu(id: impl Into<ElementId>, trigger: impl IntoElement) -> Menu {
         id: id.into(),
         trigger: trigger.into_any_element(),
         search: None,
+        footer: None,
         range: None,
         on_open: None,
         request_open: false,
@@ -262,10 +272,13 @@ impl Menu {
 
     /// Pin an owner-managed filter above the scrollable command list.
     pub fn search<V: Render + Focusable>(mut self, input: Entity<V>) -> Self {
-        self.search = Some(Box::new(move |cx| {
-            let focus = input.focus_handle(cx);
-            (input.into_any_element(), focus)
-        }));
+        self.search = Some(field(input));
+        self
+    }
+
+    /// Pin an independently submitted field below the choices. Escape dismisses the menu.
+    pub fn footer<V: Render + Focusable>(mut self, input: Entity<V>) -> Self {
+        self.footer = Some(field(input));
         self
     }
 
@@ -524,6 +537,7 @@ impl RenderOnce for Menu {
             .map(|entry| entry.as_mut().and_then(|item| item.trailing.take()))
             .collect::<Vec<_>>();
         let items = Rc::new(entries);
+        let (footer, footer_focus) = self.footer.map(|field| field(cx)).unzip();
         let (search, search_focus) = self.search.map(|search| search(cx)).unzip();
         let state = window.use_keyed_state(self.id.clone(), cx, |window, cx| {
             let focus = cx.focus_handle().tab_stop(true);
@@ -578,7 +592,7 @@ impl RenderOnce for Menu {
                 .absolute()
                 .inset_0(),
             );
-        if self.disabled || (items.is_empty() && search.is_none()) {
+        if self.disabled || (items.is_empty() && search.is_none() && footer.is_none()) {
             return trigger;
         }
         let current = state.read(cx);
@@ -605,9 +619,10 @@ impl RenderOnce for Menu {
                     (true, true) => 32.,
                     (true, false) => 38.,
                 };
+                let footer_height = if footer.is_some() { 38. } else { 0. };
                 items
                     .iter()
-                    .fold(px(10. + filter_height), |h, item| {
+                    .fold(px(10. + filter_height + footer_height), |h, item| {
                         h + match item {
                             None => px(9.),
                             Some(item) => {
@@ -708,6 +723,16 @@ impl RenderOnce for Menu {
                             render_entry(&items, i, control, &state, current, field)
                         }))
                         .into_any_element()
+                })
+                .when_some(footer, |panel, input| {
+                    panel.child(
+                        div()
+                            .debug_selector(|| "menu-footer".into())
+                            .flex_none()
+                            .h(px(38.))
+                            .p_1()
+                            .child(input),
+                    )
                 });
             (position, corner, popup)
         });
@@ -782,6 +807,11 @@ impl RenderOnce for Menu {
                 if current.open && (key == "escape" || (detached_search && key == "tab")) {
                     current.focus.focus(window);
                     state.update(cx, State::close);
+                } else if footer_focus
+                    .as_ref()
+                    .is_some_and(|focus| focus.is_focused(window))
+                {
+                    return;
                 } else if slider && current.open {
                     if !range::key(&items, key, window, cx) {
                         return;

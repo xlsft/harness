@@ -295,5 +295,28 @@ fn managed_server_has_no_switch_action(cx: &mut TestAppContext) {
     click(cx, "server-trigger");
     assert!(cx.debug_bounds("account-open-server").is_some());
     assert!(cx.debug_bounds("menu-item-4").is_none());
+    assert!(cx.debug_bounds("menu-footer").is_none());
     assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
+fn custom_server_clears_on_reopen_and_submits_without_opening_the_active_server(
+    cx: &mut TestAppContext,
+) {
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    app.accounts(false, cx);
+    click(cx, "server-trigger");
+    click(cx, "menu-footer");
+    cx.simulate_keystrokes("o l d escape");
+    cx.run_until_parked();
+    click(cx, "server-trigger");
+    click(cx, "menu-footer");
+    cx.simulate_keystrokes("t e a m enter");
+    cx.run_until_parked();
+    assert!(
+        matches!(app.commands.try_recv(), Ok(Command::SwitchAccount(target)) if target=="team")
+    );
+    assert!(app.commands.is_empty());
+    assert!(cx.opened_url().is_none());
 }

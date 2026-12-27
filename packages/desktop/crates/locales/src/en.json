@@ -50,6 +50,7 @@
   "account.role.auditor": "Auditor",
   "account.role.billing": "Billing",
   "account.role.member": "Member",
+  "account.server.another": "Another server, then Enter",
   "account.signOut": "Sign out",
   "account.signOutConfirm": "Sign out? Click again",
   "agents.title": "Agents",
