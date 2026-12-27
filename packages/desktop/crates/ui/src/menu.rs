@@ -199,6 +199,7 @@ pub struct Menu {
     items: Items,
     disabled: bool,
     width: f32,
+    field: Option<gpui::Length>,
 }
 
 /// Attach a dropdown to a passive trigger. The menu owns click handling and focus.
@@ -215,6 +216,7 @@ pub fn menu(id: impl Into<ElementId>, trigger: impl IntoElement) -> Menu {
         items: Vec::new(),
         disabled: false,
         width: 224.,
+        field: None,
     }
 }
 
@@ -235,6 +237,13 @@ impl Menu {
     /// Set panel width in logical pixels, constrained by the window.
     pub fn width(mut self, width: f32) -> Self {
         self.width = width;
+        self
+    }
+
+    /// Style a form selector and align its list with the measured field width.
+    pub fn field(mut self, width: impl Into<gpui::Length>) -> Self {
+        self.field = Some(width.into());
+        self.anchor = MenuAnchor::BottomLeft;
         self
     }
 
@@ -389,6 +398,7 @@ fn render_entry(
     trailing: Option<AnyElement>,
     state: &Entity<State>,
     current: &State,
+    field: bool,
 ) -> AnyElement {
     let theme = Theme::current();
 
@@ -422,6 +432,22 @@ fn render_entry(
             row.bg(theme.raised)
         })
         .text_color(tint)
+        .when(field, |row| {
+            row.h(px(32.))
+                .gap(px(8.))
+                .pl(px(8.))
+                .pr(px(10.))
+                .when(theme.control_radius == px(0.), |row| {
+                    row.border_l_2().border_color(if item.selected {
+                        theme.accent
+                    } else {
+                        gpui::Rgba::default()
+                    })
+                })
+                .when(item.selected, |row| {
+                    row.bg(theme.raised).text_color(theme.strong)
+                })
+        })
         .tooltip(tooltip(item.description.as_ref().unwrap_or(label).clone()))
         .when_some(item.glyph, |row, glyph| {
             row.child(crate::status_icon("menu-state", glyph, 14., tint))
@@ -456,7 +482,7 @@ fn render_entry(
                     .child(text),
             })
         })
-        .when(item.selected, |row| {
+        .when(item.selected && !field, |row| {
             row.child(icon("check", 14., theme.accent))
         });
     if item.enabled() {
@@ -515,17 +541,42 @@ impl RenderOnce for Menu {
             }
         });
         let bounds = state.read(cx).bounds.clone();
+        let field = self.field.is_some();
         let mut trigger = row()
             .debug_selector(|| format!("menu-trigger-{}", self.id))
             .id(self.id)
             .min_w_0()
             .relative()
             .when(self.context, |trigger| trigger.h_full().flex_none())
+            .when_some(self.field, |trigger, width| {
+                trigger
+                    .w(width)
+                    .max_w_full()
+                    .flex_none()
+                    .h(px(32.))
+                    .px(px(10.))
+                    .text_size(px(12.5))
+                    .text_color(theme.strong)
+                    .bg(theme.ground)
+                    .border_1()
+                    .border_color(if state.read(cx).open {
+                        theme.accent
+                    } else {
+                        theme.line_strong
+                    })
+                    .rounded(theme.control_radius)
+            })
             .child(self.trigger)
             .child(
-                canvas(|_, _, _| (), move |rect, _, _, _| bounds.set(rect))
-                    .absolute()
-                    .inset_0(),
+                canvas(
+                    |_, _, _| (),
+                    move |rect, _, _, _| {
+                        // The absolute canvas measures inside the selector's one-pixel border.
+                        bounds.set(if field { rect.dilate(px(1.)) } else { rect });
+                    },
+                )
+                .absolute()
+                .inset_0(),
             );
         if self.disabled || (items.is_empty() && search.is_none()) {
             return trigger;
@@ -549,18 +600,33 @@ impl RenderOnce for Menu {
             let height = if slider {
                 px(range::HEIGHT)
             } else {
+                let filter_height = match (search.is_some(), field) {
+                    (false, _) => 0.,
+                    (true, true) => 32.,
+                    (true, false) => 38.,
+                };
                 items
                     .iter()
-                    .fold(px(if search.is_some() { 48. } else { 10. }), |h, item| {
+                    .fold(px(10. + filter_height), |h, item| {
                         h + match item {
                             None => px(9.),
                             Some(item) => {
-                                let label = if item.description.is_some() { 44. } else { 28. };
+                                let label = if item.description.is_some() {
+                                    44.
+                                } else if field {
+                                    32.
+                                } else {
+                                    28.
+                                };
                                 px(label + if item.section.is_some() { 24. } else { 0. })
                             }
                         }
                     })
-                    .min(px(380.))
+                    .min(px(if field {
+                        280. + 2. + filter_height
+                    } else {
+                        380.
+                    }))
             };
             let above = if above {
                 top >= height || top >= bottom
@@ -595,44 +661,54 @@ impl RenderOnce for Menu {
             } else {
                 (position, corner, top.max(bottom) - px(8.))
             };
-            let popup =
-                column()
-                    .id("menu-panel")
-                    .debug_selector(|| "menu-panel".into())
-                    .occlude()
-                    .bg(theme.hover)
-                    .border_1()
-                    .border_color(theme.line_strong)
-                    .rounded(theme.box_radius)
-                    .shadow_lg()
-                    .p_1()
-                    .w(px(self.width).min(window.viewport_size().width - px(16.)))
-                    .max_h(height.min(max_height))
-                    .when_some(search, |panel, input| {
-                        panel.child(div().flex_none().h(px(38.)).p_1().child(input))
-                    })
-                    .on_click(|_, _, cx| cx.stop_propagation())
-                    .on_mouse_down_out({
-                        let state = state.clone();
-                        move |event, _, cx| {
-                            if !state.read(cx).bounds.get().contains(&event.position) {
-                                state.update(cx, State::close);
-                            }
+            let width = if field {
+                rect.size.width.max(px(220.))
+            } else {
+                px(self.width)
+            };
+            let popup = column()
+                .id("menu-panel")
+                .debug_selector(|| "menu-panel".into())
+                .occlude()
+                .bg(theme.hover)
+                .border_1()
+                .border_color(theme.line_strong)
+                .rounded(theme.box_radius)
+                .shadow_lg()
+                .when(!field, |panel| panel.p_1())
+                .w(width.min(window.viewport_size().width - px(16.)))
+                .max_h(height.min(max_height))
+                .when_some(search, |panel, input| {
+                    panel.child(
+                        div()
+                            .flex_none()
+                            .when_else(field, |view| view.h(px(32.)), |view| view.h(px(38.)).p_1())
+                            .child(input),
+                    )
+                })
+                .on_click(|_, _, cx| cx.stop_propagation())
+                .on_mouse_down_out({
+                    let state = state.clone();
+                    move |event, _, cx| {
+                        if !state.read(cx).bounds.get().contains(&event.position) {
+                            state.update(cx, State::close);
                         }
-                    })
-                    .child(if let Some(title) = self.range {
-                        range::panel(title, &items, &state, current)
-                    } else {
-                        column()
-                            .id("menu-entries")
-                            .min_h_0()
-                            .overflow_y_scroll()
-                            .track_scroll(&current.scroll)
-                            .children(trailing.into_iter().enumerate().map(|(i, control)| {
-                                render_entry(&items, i, control, &state, current)
-                            }))
-                            .into_any_element()
-                    });
+                    }
+                })
+                .child(if let Some(title) = self.range {
+                    range::panel(title, &items, &state, current)
+                } else {
+                    column()
+                        .id("menu-entries")
+                        .when(field, |list| list.p_1())
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .track_scroll(&current.scroll)
+                        .children(trailing.into_iter().enumerate().map(|(i, control)| {
+                            render_entry(&items, i, control, &state, current, field)
+                        }))
+                        .into_any_element()
+                });
             (position, corner, popup)
         });
         let open = {
@@ -682,6 +758,10 @@ impl RenderOnce for Menu {
                 state.update(cx, |menu, _| menu.context_point = Some(event.position));
                 open(&ClickEvent::default(), first, window, cx);
             });
+        } else if field {
+            trigger = trigger
+                .cursor_pointer()
+                .hover(|style| style.border_color(theme.line));
         } else {
             trigger = group_action(trigger);
         }
@@ -759,7 +839,13 @@ impl RenderOnce for Menu {
                 trigger.track_focus(&focus).capture_key_down(keys)
             })
             .rounded(theme.control_radius)
-            .focus(|style| style.bg(theme.raised))
+            .focus(|style| {
+                if field {
+                    style.border_color(theme.accent)
+                } else {
+                    style.bg(theme.raised)
+                }
+            })
             .on_click(move |event, window, cx| {
                 if self.context && !matches!(event, ClickEvent::Keyboard(_)) {
                     state.update(cx, State::close);

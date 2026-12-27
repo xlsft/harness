@@ -264,3 +264,34 @@ fn nested_search_restores_the_trigger_and_keeps_escape_inside_the_dialog(
     cx.run_until_parked();
     assert!(closed.get());
 }
+
+#[gpui::test]
+fn form_selector_measures_the_trigger_and_limits_its_option_list(cx: &mut gpui::TestAppContext) {
+    struct Form;
+    impl Render for Form {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            column().w(px(340.)).child(
+                crate::pane::select_menu("choice", "Option")
+                    .field(gpui::relative(1.))
+                    .items((0..12).map(|i| {
+                        menu_item(format!("Option {i}"))
+                            .selected(i == 0)
+                            .on_click(|_, _, _| {})
+                    })),
+            )
+        }
+    }
+    let (_, cx) = cx.add_window_view(|_, _| Form);
+    cx.simulate_resize(gpui::size(px(600.), px(600.)));
+    cx.run_until_parked();
+    let trigger = cx.debug_bounds("menu-trigger-choice").unwrap();
+    assert_eq!(trigger.size, gpui::size(px(340.), px(32.)));
+    cx.simulate_mouse_move(trigger.center(), None, Default::default());
+    cx.simulate_click(trigger.center(), Default::default());
+    cx.run_until_parked();
+    let panel = cx.debug_bounds("menu-panel").unwrap();
+    assert_eq!(panel.left(), trigger.left());
+    assert_eq!(panel.top(), trigger.bottom() + px(4.));
+    assert_eq!(panel.size, gpui::size(px(340.), px(282.)));
+    assert_eq!(cx.debug_bounds("menu-item-0").unwrap().size.height, px(32.));
+}

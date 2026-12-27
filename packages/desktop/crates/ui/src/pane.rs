@@ -240,8 +240,9 @@ pub fn select_menu(id: impl Into<ElementId>, label: impl Into<SharedString>) -> 
         id,
         row()
             .min_w_0()
+            .flex_grow()
             .gap(px(8.))
-            .child(div().min_w_0().truncate().child(label))
+            .child(div().flex_grow().min_w_0().truncate().child(label))
             .child(icon("down", 12., theme.muted)),
     )
 }
