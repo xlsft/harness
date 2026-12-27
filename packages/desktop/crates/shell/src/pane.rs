@@ -71,6 +71,13 @@ impl From<Pixels> for Workspace {
     }
 }
 
+struct VisiblePanes<'a> {
+    active: Pane,
+    width: Option<Pixels>,
+    expanded: bool,
+    split: Option<&'a Tree>,
+}
+
 #[derive(Default)]
 struct Layout {
     tree: Option<Tree>,
@@ -466,25 +473,59 @@ impl Shell {
         }
     }
 
-    pub(super) fn pane_workspace(&self, content: Div, window: &Window, cx: &Context<Self>) -> Div {
-        let theme = Theme::current();
-
-        let Some(active) = self.panes.active() else {
-            return content;
-        };
+    fn visible_panes(&self, window: &Window) -> Option<VisiblePanes<'_>> {
+        let active = self.panes.active()?;
         if !self.panes.views.contains_key(&active)
             || self.page.as_ref().is_some_and(|page| !page.shows(active))
         {
-            return content;
-        };
+            return None;
+        }
         let workspace = Workspace::new(self, window);
         let width = self.panes.layout.width(workspace, &self.panes.widths);
         let expanded = self.panes.layout.expanded.contains(&active);
-        let body = match &self.panes.layout.tree {
-            Some(tree) if self.page.is_none() && !expanded && width.is_some() => {
-                self.pane_tree(tree, 1, cx)
-            }
-            _ => self.pane_leaf(active, cx),
+        let split = self
+            .panes
+            .layout
+            .tree
+            .as_ref()
+            .filter(|_| self.page.is_none() && !expanded && width.is_some());
+        Some(VisiblePanes {
+            active,
+            width,
+            expanded,
+            split,
+        })
+    }
+
+    pub(super) fn pane_visible(&self, pane: Pane, source: gpui::EntityId, window: &Window) -> bool {
+        matches!(self.screen, Screen::Sessions)
+            && !(self.sidebar_visible(window) && super::navigation::narrow(window))
+            && self.settings.is_none()
+            && self.search.is_none()
+            && self
+                .panes
+                .views
+                .get(&pane)
+                .is_some_and(|view| view.entity_id() == source)
+            && self
+                .visible_panes(window)
+                .is_some_and(|visible| visible.active == pane || visible.split.is_some())
+    }
+
+    pub(super) fn pane_workspace(&self, content: Div, window: &Window, cx: &Context<Self>) -> Div {
+        let theme = Theme::current();
+        let Some(VisiblePanes {
+            active,
+            width,
+            expanded,
+            split,
+        }) = self.visible_panes(window)
+        else {
+            return content;
+        };
+        let body = match split {
+            Some(tree) => self.pane_tree(tree, 1, cx),
+            None => self.pane_leaf(active, cx),
         };
         let panel = column()
             .debug_selector(|| "pane-host".into())

@@ -254,11 +254,36 @@ impl Layer {
             return;
         };
         let pane = cx.weak_entity();
-        window.on_next_frame(move |_, cx| {
+        window.on_next_frame(move |window, cx| {
             if motion.upgrade().is_some() {
-                let _ = pane.update(cx, |pane, cx| self.flush_move(pane, cx));
+                let _ = pane.update(cx, |pane, cx| self.finish_move(pane, window, cx));
             }
         });
+    }
+
+    fn finish_move(self, browser: &mut Browser, window: &Window, cx: &mut Context<Browser>) {
+        // A background panel retains its entity and the last painted bounds.
+        let visible = window.is_window_active()
+            && browser.ctx.shell.upgrade().is_some_and(|shell| {
+                shell
+                    .read(cx)
+                    .pane_visible(crate::panes::Pane::Browser, cx.entity_id(), window)
+            });
+        if visible {
+            self.flush_move(browser, cx);
+            return;
+        }
+        let Some(surface) = self.surface(browser) else {
+            return;
+        };
+        // Hidden layers no longer receive mouse-up. Consume the pending
+        // motion and use the reserved release slot only for a real capture.
+        if let Some(event) = surface.motion.take()
+            && let Some(button) = surface.pressed
+            && let Some(message) = surface.pointer(event.position, event.modifiers, "up")
+        {
+            self.click(browser, message, button, 1, cx);
+        }
     }
 
     fn flush_move(self, browser: &mut Browser, cx: &mut Context<Browser>) {
@@ -594,6 +619,48 @@ mod input_tests {
         cx.update(|cx| page.clear(None, cx));
         assert!(stale.upgrade().is_none());
         assert!(page.queue_move(&event).is_some());
+    }
+
+    #[gpui::test]
+    fn detached_motion_discards_hover_and_releases_a_captured_drag_once(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        use super::super::navigation::tabs::docked_browser;
+        // The isolated fixture retains a painted view with no mounted host.
+        let (pane, cx, commands) = docked_browser(cx, 2);
+        let page = cx.debug_bounds("browser-page").unwrap().center();
+        let inspector = cx.debug_bounds("browser-inspector").unwrap();
+        let tools = gpui::point(inspector.right() - px(10.), inspector.center().y);
+        cx.simulate_mouse_move(page, None, Default::default());
+        cx.update(|window, cx| {
+            pane.update(cx, |browser, cx| {
+                let queued = browser.surface.motion.take().expect("queued page hover");
+                browser.surface.motion.set(Some(queued));
+                Layer::Page.finish_move(browser, window, cx);
+                assert!(browser.surface.motion.take().is_none());
+            })
+        });
+        assert!(commands.is_empty());
+        cx.simulate_mouse_down(tools, MouseButton::Left, Default::default());
+        cx.simulate_mouse_move(page, Some(MouseButton::Left), Default::default());
+        cx.update(|window, cx| {
+            pane.update(cx, |browser, cx| {
+                assert!(browser.pointer_captured());
+                Layer::Inspector.finish_move(browser, window, cx);
+                assert!(!browser.pointer_captured());
+                Layer::Inspector.finish_move(browser, window, cx);
+            })
+        });
+        cx.simulate_mouse_up(page, MouseButton::Left, Default::default());
+        for edge in ["down", "up"] {
+            let super::super::Frame::Text(text) = commands.try_recv().unwrap() else {
+                panic!("expected mouse event")
+            };
+            let command: Value = serde_json::from_str(&text).unwrap();
+            assert_eq!(command["event"], edge);
+            assert_eq!(command["tab"], "tools");
+        }
+        assert!(commands.is_empty());
     }
 
     #[test]

@@ -71,12 +71,15 @@ fn tab_commands_follow_live_ids_and_preserve_pinned_pages(cx: &mut TestAppContex
     assert!(commands.is_empty());
 }
 
-#[gpui::test]
-fn closing_the_last_tab_dismisses_the_browser_only_after_a_successful_stop(
+fn mounted_browser(
     cx: &mut TestAppContext,
+) -> (
+    gpui::Entity<crate::Shell>,
+    gpui::Entity<Browser>,
+    async_channel::Receiver<harness_actions::Command>,
+    &mut gpui::VisualTestContext,
 ) {
     use crate::{Shell, Update, panes::Pane};
-    use harness_actions::{Command, Query};
     use harness_workspace::Registry;
 
     cx.update(harness_input::init);
@@ -121,6 +124,37 @@ fn closing_the_last_tab_dismisses_the_browser_only_after_a_successful_stop(
     });
     cx.run_until_parked();
     let browser = browser.try_recv().unwrap();
+    // Closing the update channel immediately replaces the session with the offline screen.
+    shell.update(cx, |_, cx| {
+        cx.on_release(move |_, _| drop(_events)).detach()
+    });
+    (shell, browser, requests, cx)
+}
+
+#[gpui::test]
+fn a_retained_browser_is_hidden_behind_inbox_and_visible_on_return(cx: &mut TestAppContext) {
+    use crate::panes::Pane;
+    let (shell, browser, _requests, cx) = mounted_browser(cx);
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            let source = browser.entity_id();
+            assert!(shell.pane_visible(Pane::Browser, source, window));
+            shell.open_pane(Pane::Inbox, window, cx);
+            assert!(shell.panes.is_open(Pane::Browser));
+            assert!(!shell.pane_visible(Pane::Browser, source, window));
+            shell.open_pane(Pane::Browser, window, cx);
+            assert!(shell.pane_visible(Pane::Browser, source, window));
+        })
+    });
+}
+
+#[gpui::test]
+fn closing_the_last_tab_dismisses_the_browser_only_after_a_successful_stop(
+    cx: &mut TestAppContext,
+) {
+    use crate::panes::Pane;
+    use harness_actions::{Command, Query};
+    let (shell, browser, requests, cx) = mounted_browser(cx);
     for result in [Err("stop failed".to_owned()), Ok(Default::default())] {
         browser.update(cx, |pane, cx| {
             pane.tab_command(&TabCommand::Close(vec!["last".into()]), cx)
@@ -774,7 +808,7 @@ fn frame_packet(tab: &str, width: u32, height: u32) -> super::super::surface::st
     Packet::parse(encoded(tab, width, height)).unwrap()
 }
 
-fn docked_browser(
+pub(in crate::panes::browser) fn docked_browser(
     cx: &mut TestAppContext,
     capacity: usize,
 ) -> (

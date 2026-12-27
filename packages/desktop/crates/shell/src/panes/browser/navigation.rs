@@ -517,4 +517,4 @@ mod tests {
 
 #[cfg(test)]
 #[path = "test/fixtures/tabs.rs"]
-mod tabs;
+pub(super) mod tabs;
