@@ -4,6 +4,17 @@ use gpui::{
 };
 
 const ICON_GROUP: &str = "icon-button";
+const PRIMARY_HOVER: f32 = 1.10;
+const PRIMARY_ACTIVE: f32 = 0.95;
+
+fn brightness(color: Rgba, factor: f32) -> Rgba {
+    Rgba {
+        r: (color.r * factor).min(1.),
+        g: (color.g * factor).min(1.),
+        b: (color.b * factor).min(1.),
+        ..color
+    }
+}
 
 type Handler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
@@ -19,7 +30,7 @@ enum Variant {
     Outline,
     Ghost,
     Primary,
-    Inverted,
+    PrimaryIcon,
 }
 
 /// A labeled or icon-only action with shared pointer, focus and keyboard behavior.
@@ -128,7 +139,7 @@ impl Button {
         self.variant = match self.content {
             Content::Label => Variant::Primary,
             Content::Switch(_) => Variant::Ghost,
-            Content::Icon(_) => Variant::Inverted,
+            Content::Icon(_) => Variant::PrimaryIcon,
         };
         self
     }
@@ -164,10 +175,9 @@ impl Button {
             };
         }
         let (fill, tint) = match (self.variant, enabled) {
-            (Variant::Inverted, false) => (theme.disabled, theme.ground),
+            (Variant::PrimaryIcon, false) => (theme.raised, theme.disabled),
             (_, false) => (clear, theme.disabled),
-            (Variant::Inverted, true) => (theme.strong, theme.ground),
-            (Variant::Primary, true) => (theme.accent, theme.on_accent),
+            (Variant::PrimaryIcon | Variant::Primary, true) => (theme.accent, theme.on_accent),
             (_, true) if self.selected => (theme.raised, theme.strong),
             (Variant::Ghost, true) => (clear, theme.muted),
             (Variant::Outline, true) => (clear, theme.strong),
@@ -235,11 +245,22 @@ impl RenderOnce for Button {
                     self.size,
                     tint,
                     |glyph| {
+                        if handler.is_none() {
+                            return glyph.into_any_element();
+                        }
+                        if matches!(self.variant, Variant::PrimaryIcon) {
+                            return glyph
+                                .id("glyph")
+                                .group_hover(ICON_GROUP, |s| {
+                                    s.text_color(brightness(tint, PRIMARY_HOVER))
+                                })
+                                .group_active(ICON_GROUP, |s| {
+                                    s.text_color(brightness(tint, PRIMARY_ACTIVE))
+                                })
+                                .into_any_element();
+                        }
                         glyph
-                            .when(
-                                handler.is_some() && !matches!(self.variant, Variant::Inverted),
-                                |s| s.group_hover(ICON_GROUP, |style| style.text_color(hover_tint)),
-                            )
+                            .group_hover(ICON_GROUP, |s| s.text_color(hover_tint))
                             .into_any_element()
                     },
                 )),
@@ -272,9 +293,9 @@ impl RenderOnce for Button {
                 .border_color(theme.accent)
                 .hover(|s| s.bg(theme.accent_hover))
                 .active(|s| s.bg(theme.strong).text_color(theme.ground)),
-            Variant::Inverted => control
-                .hover(|s| s.bg(theme.text))
-                .active(|s| s.bg(theme.muted)),
+            Variant::PrimaryIcon => control
+                .hover(|s| s.bg(brightness(fill, PRIMARY_HOVER)))
+                .active(|s| s.bg(brightness(fill, PRIMARY_ACTIVE))),
             Variant::Outline | Variant::Ghost => control
                 .hover(|s| s.bg(hover_fill))
                 .active(|s| s.bg(theme.raised)),
@@ -364,7 +385,26 @@ mod tests {
         let icon = icon.selected(true);
         assert_eq!(icon.colors(true), (theme.raised, theme.strong));
         let icon = icon.primary();
-        assert_eq!(icon.colors(true), (theme.strong, theme.ground));
-        assert_eq!(icon.colors(false), (theme.disabled, theme.ground));
+        assert_eq!(icon.colors(true), (theme.accent, theme.on_accent));
+        assert_eq!(icon.colors(false), (theme.raised, theme.disabled));
+    }
+
+    #[test]
+    fn primary_brightness_clamps_each_channel_without_changing_alpha() {
+        let color = Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 0.25,
+        };
+        assert_eq!(brightness(color, PRIMARY_HOVER), Rgba { g: 0.55, ..color });
+        assert_eq!(
+            brightness(color, PRIMARY_ACTIVE),
+            Rgba {
+                r: 0.95,
+                g: 0.475,
+                ..color
+            }
+        );
     }
 }
