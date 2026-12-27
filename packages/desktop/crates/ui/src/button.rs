@@ -1,7 +1,9 @@
-use crate::{Theme, row, status_icon, tooltip};
+use crate::{Theme, icons::status_icon_with, row, tooltip};
 use gpui::{
     App, ClickEvent, ElementId, Rgba, SharedString, Window, prelude::*, px, transparent_black,
 };
+
+const ICON_GROUP: &str = "icon-button";
 
 type Handler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
@@ -149,7 +151,7 @@ impl Button {
                 (theme.line, theme.muted)
             };
         }
-        match (self.variant, enabled) {
+        let (fill, tint) = match (self.variant, enabled) {
             (Variant::Inverted, false) => (theme.disabled, theme.ground),
             (_, false) => (clear, theme.disabled),
             (Variant::Inverted, true) => (theme.strong, theme.ground),
@@ -157,7 +159,21 @@ impl Button {
             (_, true) if self.selected => (theme.raised, theme.strong),
             (Variant::Ghost, true) => (clear, theme.muted),
             (Variant::Outline, true) => (clear, theme.strong),
+        };
+        if self.disabled && matches!(self.content, Content::Icon(_)) {
+            return (fill, theme.disabled);
         }
+        (fill, self.color.unwrap_or(tint))
+    }
+
+    fn hover_colors(&self) -> (Rgba, Rgba) {
+        let theme = Theme::current();
+        let fill = if self.selected && matches!(self.content, Content::Icon(_)) {
+            theme.raised
+        } else {
+            theme.hover
+        };
+        (fill, self.color.unwrap_or(theme.strong))
     }
 }
 
@@ -167,7 +183,7 @@ impl RenderOnce for Button {
 
         let handler = self.take_handler();
         let (fill, tint) = self.colors(handler.is_some());
-        let tint = self.color.unwrap_or(tint);
+        let (hover_fill, hover_tint) = self.hover_colors();
         let control = row()
             .id(self.id)
             .flex_none()
@@ -196,7 +212,21 @@ impl RenderOnce for Button {
                 .border_color(transparent_black())
                 .w(px(self.hit_size))
                 .tooltip(tooltip(self.label))
-                .child(status_icon("button-state", name, self.size, tint)),
+                .when(handler.is_some(), |s| s.group(ICON_GROUP))
+                .child(status_icon_with(
+                    "button-state",
+                    name,
+                    self.size,
+                    tint,
+                    |glyph| {
+                        glyph
+                            .when(
+                                handler.is_some() && !matches!(self.variant, Variant::Inverted),
+                                |s| s.group_hover(ICON_GROUP, |style| style.text_color(hover_tint)),
+                            )
+                            .into_any_element()
+                    },
+                )),
         };
         let Some(handler) = handler else {
             return control;
@@ -230,7 +260,7 @@ impl RenderOnce for Button {
                 .hover(|s| s.bg(theme.text))
                 .active(|s| s.bg(theme.muted)),
             Variant::Outline | Variant::Ghost => control
-                .hover(|s| s.bg(theme.hover))
+                .hover(|s| s.bg(hover_fill))
                 .active(|s| s.bg(theme.raised)),
         }
     }
@@ -251,6 +281,23 @@ mod tests {
         assert_eq!(button.colors(true).0, Theme::dark().accent);
         assert_eq!(button.colors(false).1, Theme::dark().disabled);
         Theme::set_mode(previous);
+    }
+
+    #[test]
+    fn toolbar_selection_persists_on_hover_and_disabled_overrides_custom_color() {
+        let theme = Theme::current();
+        let control = icon_button("browser", "phone", "Viewport");
+        assert_eq!((control.hit_size, control.size), (28., 15.));
+        assert_eq!(control.colors(true).1, theme.muted);
+        assert_eq!(control.hover_colors(), (theme.hover, theme.strong));
+        let control = control.hit_size(30.).selected(true);
+        assert_eq!((control.hit_size, control.size), (30., 15.));
+        assert_eq!(control.hover_colors(), (theme.raised, theme.strong));
+        let control = control.color(theme.accent).disabled(true);
+        assert_eq!(
+            control.colors(false),
+            (transparent_black().into(), theme.disabled)
+        );
     }
 
     #[test]

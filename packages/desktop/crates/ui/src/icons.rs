@@ -54,6 +54,16 @@ pub fn status_icon(
     size: f32,
     color: Rgba,
 ) -> gpui::AnyElement {
+    status_icon_with(id, name, size, color, |glyph| glyph.into_any_element())
+}
+
+pub(crate) fn status_icon_with(
+    id: impl Into<ElementId>,
+    name: &str,
+    size: f32,
+    color: Rgba,
+    decorate: impl FnOnce(Svg) -> gpui::AnyElement,
+) -> gpui::AnyElement {
     if name == "loading" {
         let slot = if size <= 12. {
             crate::LoaderSize::Compact
@@ -62,7 +72,7 @@ pub fn status_icon(
         };
         crate::loading_mark(id, slot).into_any_element()
     } else {
-        icon(name, size, color).into_any_element()
+        decorate(icon(name, size, color))
     }
 }
 
