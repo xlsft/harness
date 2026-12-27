@@ -41,6 +41,37 @@ fn select_a_recent_session_from_the_keyboard(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn selecting_the_current_session_leaves_the_page_and_preserves_history(cx: &mut TestAppContext) {
+    use harness_actions::Query;
+
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    app.open(cx);
+    app.finish(cx);
+    replay::click(cx, "shortcut-Scheduled");
+    let Ok(Command::Query(Query::ListSchedules(first))) = app.commands.try_recv() else {
+        panic!("expected scheduled page");
+    };
+    assert!(!first.reply.is_closed());
+    toggle(cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(first.reply.is_closed());
+    assert!(app.commands.is_empty());
+
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-["
+    } else {
+        "ctrl-["
+    });
+    cx.run_until_parked();
+    assert!(matches!(
+        app.commands.try_recv(),
+        Ok(Command::Query(Query::ListSchedules(_)))
+    ));
+}
+
+#[gpui::test]
 fn search_toggles_and_escape_restores_the_composer(cx: &mut TestAppContext) {
     let (app, cx) = Replay::start(cx);
     cx.simulate_keystrokes("h");

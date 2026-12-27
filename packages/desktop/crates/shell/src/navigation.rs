@@ -156,6 +156,11 @@ impl Shell {
         }
     }
 
+    pub(super) fn resume_current_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.return_to_session(cx);
+        self.editor.read(cx).focus_handle(cx).focus(window);
+    }
+
     fn visit(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.history.pending = Some(index);
         match self.history.entries[index].clone() {
@@ -164,8 +169,7 @@ impl Shell {
                 self.history.cancel();
             }
             Destination::Session(id) if self.page.is_some() && self.selected == id => {
-                self.return_to_session(cx);
-                self.editor.read(cx).focus_handle(cx).focus(window);
+                self.resume_current_session(window, cx);
             }
             Destination::Session(Some(id)) => {
                 self.navigate(Command::Open(id), cx);

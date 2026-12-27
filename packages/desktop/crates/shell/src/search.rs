@@ -293,6 +293,8 @@ impl Search {
                 Some(Target::Session(id) | Target::Transcript(id)) => {
                     if shell.selected.as_deref() != Some(&id) {
                         shell.navigate(Command::Open(id), cx);
+                    } else if shell.page.is_some() {
+                        shell.resume_current_session(window, cx);
                     }
                 }
                 Some(Target::New) => {
