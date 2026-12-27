@@ -16,6 +16,8 @@ pub(in super::super) struct Packet {
     mime: String,
     bytes: Vec<u8>,
     offset: usize,
+    #[cfg(test)]
+    decoded: Option<Sender<Sender<()>>>,
 }
 
 fn split(bytes: &[u8]) -> Option<(Value, &[u8])> {
@@ -37,6 +39,8 @@ impl Packet {
             css: size(dimension("width")?, dimension("height")?),
             mime: header["mime"].as_str().unwrap_or("image/jpeg").to_owned(),
             offset: bytes.len() - data.len(),
+            #[cfg(test)]
+            decoded: None,
             bytes,
         })
     }
@@ -103,11 +107,19 @@ impl Browser {
         surface.offer(packet, |frames| {
             cx.spawn_in(window, async move |pane, cx| {
                 while let Ok(packet) = frames.recv().await {
+                    #[cfg(test)]
+                    let decoded = packet.decoded.clone();
                     let Some((tab, css, image)) =
                         cx.background_spawn(async move { packet.decode() }).await
                     else {
                         continue;
                     };
+                    #[cfg(test)]
+                    if let Some(decoded) = decoded {
+                        let (release, wait) = async_channel::bounded(1);
+                        decoded.try_send(release).unwrap();
+                        wait.recv().await.unwrap();
+                    }
                     // Clearing a surface also invalidates work from a previous connection to the same tab.
                     if frames.is_closed() {
                         break;

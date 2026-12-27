@@ -74,3 +74,58 @@ fn binary_envelope_keeps_the_original_payload_and_rejects_short_headers() {
     }
     assert!(Packet::parse(frame).unwrap().decode().is_none());
 }
+
+#[gpui::test]
+fn returning_to_same_tab_and_size_rejects_a_late_decoded_frame(cx: &mut gpui::TestAppContext) {
+    use super::super::fixtures::encoded;
+    use crate::panes::browser::navigation::tabs::docked_browser;
+    use gpui::CursorStyle;
+    use std::{cell::RefCell, rc::Rc};
+
+    let (pane, cx, _commands) = docked_browser(cx, 16);
+    let frame = |tab| Packet::parse(encoded(tab, 400, 500)).unwrap();
+    let (decoded, ready) = async_channel::bounded(1);
+    let mut old = frame("page");
+    old.decoded = Some(decoded);
+    let commits = Rc::new(RefCell::new(Vec::new()));
+    pane.update_in(cx, |browser, window, cx| {
+        let images = commits.clone();
+        browser.surface.probe = Some(Probe {
+            offered: 0,
+            displaced: 0,
+            commit: Box::new(move |image| images.borrow_mut().push(image.id.0)),
+        });
+        browser.update_cursor("page", "none", cx);
+        browser.receive(old, window, cx);
+    });
+    cx.run_until_parked();
+    let release = ready.try_recv().expect("old frame must be decoded");
+    let _old_worker = pane.update(cx, |browser, _| {
+        // Keep the worker alive to exercise invalidation independently of task cancellation.
+        let decoder = browser.surface.decoder.as_mut().unwrap();
+        std::mem::replace(&mut decoder._worker, Task::ready(()))
+    });
+    for (id, cursor) in [("other", "pointer"), ("page", "text")] {
+        pane.update_in(cx, |browser, window, cx| {
+            let mut state = browser.state.clone().unwrap();
+            state.active_tab_id = id.into();
+            state.tabs[0].tab_id = id.into();
+            browser.accept(state, window, cx);
+            assert_eq!(browser.surface.cursor_style(), CursorStyle::Arrow);
+            browser.update_cursor(id, cursor, cx);
+            browser.receive(frame(id), window, cx);
+        });
+        cx.run_until_parked();
+    }
+    let current = commits.borrow().clone();
+    assert_eq!(current.len(), 2);
+    assert_ne!(current[0], current[1]);
+    release.try_send(()).unwrap();
+    cx.run_until_parked();
+    assert!(release.is_closed());
+    assert_eq!(*commits.borrow(), current);
+    pane.read_with(cx, |browser, _| {
+        assert_eq!(browser.surface.dimensions(), Some(size(400., 500.)));
+        assert_eq!(browser.surface.cursor_style(), CursorStyle::IBeam);
+    });
+}
