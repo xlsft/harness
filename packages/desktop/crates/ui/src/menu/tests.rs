@@ -185,9 +185,12 @@ fn closed_context_menu_preserves_navigation_inside_its_trigger(cx: &mut gpui::Te
                 .track_focus(&self.0)
                 .size_full()
                 .on_key_down(move |_, _, _| keys.set(keys.get() + 1));
-            menu("context", trigger)
-                .context()
-                .item(menu_item("Command").on_click(|_, _, _| {}))
+            // Match the terminal viewport. A tab context trigger instead sizes to its label.
+            div().size_full().child(
+                menu("context", trigger)
+                    .context()
+                    .item(menu_item("Command").on_click(|_, _, _| {})),
+            )
         }
     }
     let keys = Rc::new(Cell::new(0));
