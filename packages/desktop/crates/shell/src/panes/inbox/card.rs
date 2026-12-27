@@ -84,7 +84,7 @@ impl Inbox {
         let replies = Write::replies(item);
         column()
             .id(SharedString::from(item.session_id.clone()))
-            .rounded(px(10.))
+            .rounded(theme.box_radius)
             .mb(px(8.))
             .gap(px(8.))
             .px(px(16.))
@@ -100,7 +100,7 @@ impl Inbox {
                             .skip(item.agents.len().saturating_sub(4))
                             .map(|agent| {
                                 div()
-                                    .rounded(px(4.))
+                                    .rounded(theme.control_radius)
                                     .px(px(6.))
                                     .bg(theme.ground)
                                     .text_color(theme.muted)
@@ -229,7 +229,7 @@ impl Inbox {
                 div()
                     .mt(px(8.))
                     .bg(theme.ground)
-                    .rounded(px(6.))
+                    .rounded(theme.control_radius)
                     .p(px(12.))
                     .child(item.error.clone()),
             )
