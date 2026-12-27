@@ -87,6 +87,7 @@ impl Browser {
         let Some(packet) = Packet::parse(bytes) else {
             return;
         };
+        self.check_frame(&packet.tab, packet.css, cx);
         let Some(surface) = self.target_surface(&packet.tab) else {
             return;
         };

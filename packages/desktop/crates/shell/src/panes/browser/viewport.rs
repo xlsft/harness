@@ -15,6 +15,7 @@ pub(super) struct Viewport {
     measured: Option<BrowserViewport>,
     resize: Option<Task<()>>,
     fixed: Option<Preset>,
+    refitted: bool,
 }
 
 fn fit(size: Size<Pixels>, scale: f32) -> BrowserViewport {
@@ -28,9 +29,42 @@ fn fit(size: Size<Pixels>, scale: f32) -> BrowserViewport {
 }
 
 impl Viewport {
-    pub(super) fn reset(&mut self) {
-        self.measured = None;
+    pub(super) fn cancel(&mut self) {
         self.resize = None;
+        self.refitted = false;
+    }
+
+    pub(super) fn reset(&mut self) {
+        self.cancel();
+        self.measured = None;
+    }
+
+    pub(super) fn opening(&self) -> Option<BrowserViewport> {
+        match self.fixed {
+            Some(preset) => Some(BrowserViewport {
+                preset: preset as i32,
+                ..Default::default()
+            }),
+            None => self.measured,
+        }
+    }
+
+    // A newly attached tab can retain its launch dimensions. Allow a single
+    // correction until a matching frame arrives or the requested size changes.
+    fn correction(&mut self, css: Size<f32>) -> Option<BrowserViewport> {
+        if self.fixed.is_some() || self.resize.is_some() {
+            return None;
+        }
+        let target = self.measured?;
+        if css.width == target.width as f32 && css.height == target.height as f32 {
+            self.refitted = false;
+            return None;
+        }
+        if self.refitted {
+            return None;
+        }
+        self.refitted = true;
+        Some(target)
     }
 
     pub(super) fn preset(&self) -> Preset {
@@ -69,6 +103,9 @@ impl Browser {
         page.relative().child(
             canvas(
                 move |bounds, window, cx| {
+                    if bounds.size.width <= gpui::px(0.) || bounds.size.height <= gpui::px(0.) {
+                        return;
+                    }
                     let target = fit(bounds.size, window.scale_factor());
                     if last == Some(target) {
                         return;
@@ -88,21 +125,42 @@ impl Browser {
         if self.viewport.fixed.is_some() || self.viewport.measured == Some(target) || self.busy() {
             return;
         }
+        self.viewport.refitted = false;
         self.viewport.measured = Some(target);
         self.viewport.resize = Some(cx.spawn(async move |pane, cx| {
             Timer::after(FIT_DELAY).await;
             let _ = pane.update(cx, |pane, cx| {
-                if pane.state.as_ref().is_some_and(|state| !state.real_chrome)
-                    && !pane.send(
-                        json!({"type":"viewport","preset":"custom","width":target.width,
-                        "height":target.height,"scale":target.device_scale_factor}),
-                        cx,
-                    )
-                {
-                    pane.viewport.measured = None;
+                pane.viewport.resize = None;
+                if pane.state.as_ref().is_some_and(|state| !state.real_chrome) {
+                    pane.send_fit(target, cx);
                 }
             });
         }));
+    }
+
+    fn send_fit(&mut self, target: BrowserViewport, cx: &mut Context<Self>) {
+        if !self.send(
+            json!({"type":"viewport","preset":"custom","width":target.width,
+                   "height":target.height,"scale":target.device_scale_factor}),
+            cx,
+        ) {
+            self.viewport.measured = None;
+        }
+    }
+
+    pub(super) fn check_frame(&mut self, tab: &str, css: Size<f32>, cx: &mut Context<Self>) {
+        if self.inspector.is_some()
+            || self.busy()
+            || self
+                .state
+                .as_ref()
+                .is_none_or(|state| state.real_chrome || state.active_tab_id != tab)
+        {
+            return;
+        }
+        if let Some(target) = self.viewport.correction(css) {
+            self.send_fit(target, cx);
+        }
     }
 }
 
@@ -110,6 +168,42 @@ impl Browser {
 mod tests {
     use super::*;
     use gpui::{px, size};
+
+    #[test]
+    fn opening_preserves_presets_and_only_uses_known_custom_sizes() {
+        let mut viewport = Viewport::default();
+        assert_eq!(viewport.opening(), None);
+        let target = fit(size(px(900.), px(600.)), 2.);
+        viewport.measured = Some(target);
+        viewport.cancel();
+        assert_eq!(viewport.opening(), Some(target));
+        viewport.fixed = Some(Preset::Mobile);
+        let mobile = viewport.opening().unwrap();
+        assert_eq!(mobile.preset(), Preset::Mobile);
+        assert_eq!((mobile.width, mobile.height), (0, 0));
+        assert_eq!(viewport.correction(size(100., 200.)), None);
+    }
+
+    #[test]
+    fn mismatch_retries_once_after_resize_then_waits_for_convergence_or_tab_change() {
+        let target = fit(size(px(900.), px(600.)), 2.);
+        let mut viewport = Viewport {
+            measured: Some(target),
+            resize: Some(Task::ready(())),
+            ..Default::default()
+        };
+        let stale = size(800., 600.);
+        assert_eq!(viewport.correction(stale), None);
+        viewport.resize = None;
+        assert_eq!(viewport.correction(stale), Some(target));
+        assert_eq!(viewport.correction(stale), None);
+        assert_eq!(viewport.correction(size(900., 600.)), None);
+        assert_eq!(viewport.correction(stale), Some(target));
+        viewport.reset();
+        assert_eq!(viewport.correction(stale), None);
+        viewport.measured = Some(target);
+        assert_eq!(viewport.correction(stale), Some(target));
+    }
 
     #[test]
     fn fit_rounds_logical_dimensions_and_bounds_scale_like_tauri() {

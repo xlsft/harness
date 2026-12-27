@@ -50,6 +50,7 @@ impl Browser {
     }
 
     pub(super) fn clear_surfaces(&mut self, mut window: Option<&mut Window>, cx: &mut App) {
+        self.viewport.cancel();
         if let Some(mut inspector) = self.inspector.take() {
             inspector.surface.clear(window.as_deref_mut(), cx);
         }

@@ -5,8 +5,8 @@ use gpui::{AsyncWindowContext, Context, Focusable, Timer, WeakEntity, Window};
 use harness_actions::socket::{Frame, Host, retry_delay};
 use harness_locales::tt;
 use harness_wire::harness::agent::v1::{
-    BrowserState, GetBrowserAvailabilityRequest, InstallBrowserRequest, ListBrowserTabsRequest,
-    OpenBrowserRequest,
+    BrowserState, BrowserViewport, GetBrowserAvailabilityRequest, InstallBrowserRequest,
+    ListBrowserTabsRequest, OpenBrowserRequest,
 };
 use serde_json::Value;
 
@@ -34,11 +34,12 @@ impl Browser {
         self.confirmation = None;
         self.notice = None;
         self.clear_surfaces(Some(window), cx);
+        let viewport = self.viewport.opening();
         let installing = matches!(phase, Phase::Installing(_));
         self.phase = phase;
         let ctx = self.ctx.clone();
         self.reader = Some(cx.spawn_in(window, async move |pane, cx| {
-            let phase = match watch(&ctx, &pane, cx, installing).await {
+            let phase = match watch(&ctx, &pane, cx, installing, viewport).await {
                 Ok(phase) => phase,
                 Err(error) => Phase::Failed(error),
             };
@@ -101,6 +102,7 @@ async fn watch(
     pane: &WeakEntity<Browser>,
     cx: &mut AsyncWindowContext,
     installing: bool,
+    mut viewport: Option<BrowserViewport>,
 ) -> Result<Phase, String> {
     if installing {
         let mut stream = ctx
@@ -138,7 +140,8 @@ async fn watch(
     }
     let mut attempt = 0;
     loop {
-        match connect(ctx, pane, cx).await {
+        // Retries renew only the ticket, without replaying launch options.
+        match connect(ctx, pane, cx, viewport.take()).await {
             Ok(true) => return Ok(Phase::Stopped),
             Ok(false) => attempt = 0,
             Err(error) if attempt == 0 || retry_delay(attempt).is_none() => return Err(error),
@@ -171,11 +174,13 @@ async fn connect(
     ctx: &PaneContext,
     pane: &WeakEntity<Browser>,
     cx: &mut AsyncWindowContext,
+    viewport: Option<BrowserViewport>,
 ) -> Result<bool, String> {
     let response = ctx
         .service
         .open_browser(OpenBrowserRequest {
             session_id: ctx.session_id.clone(),
+            viewport,
             ..Default::default()
         })
         .await?;
