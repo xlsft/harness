@@ -687,6 +687,32 @@ fn closing_focused_inspector_on_blank_page_focuses_address(cx: &mut TestAppConte
 }
 
 #[gpui::test]
+fn rejected_wheel_bursts_report_failure_once_without_repeated_redraws(cx: &mut TestAppContext) {
+    use gpui::{ScrollDelta, ScrollWheelEvent, point, px};
+    use std::{cell::Cell, rc::Rc};
+    let (pane, cx, commands) = docked_browser(cx, 2);
+    let position = cx.debug_bounds("browser-page").unwrap().center();
+    commands.close();
+    let redraws = Rc::new(Cell::new(0));
+    let _watch = cx.update(|_, cx| {
+        let redraws = redraws.clone();
+        cx.observe(&pane, move |_, _| redraws.set(redraws.get() + 1))
+    });
+    for _ in 0..8 {
+        cx.simulate_event(ScrollWheelEvent {
+            position,
+            delta: ScrollDelta::Pixels(point(px(0.), px(-1.))),
+            ..Default::default()
+        });
+    }
+    assert_eq!(
+        pane.read_with(cx, |browser, _| browser.notice),
+        Some(harness_locales::tt("browser.connection.updateFailed"))
+    );
+    assert_eq!(redraws.get(), 1);
+}
+
+#[gpui::test]
 fn inspector_drag_reserves_the_last_slot_for_release(cx: &mut TestAppContext) {
     use gpui::{MouseButton, point, px};
     let (pane, cx, commands) = docked_browser(cx, 2);

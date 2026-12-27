@@ -87,12 +87,18 @@ impl Browser {
             || input.try_send(Frame::Text(command.to_string())).is_err()
         {
             if command["event"] != "move" {
-                self.notice = Some(tt("browser.connection.updateFailed"));
-                cx.notify();
+                self.report_input_failure(cx);
             }
             return false;
         }
         true
+    }
+
+    fn report_input_failure(&mut self, cx: &mut Context<Self>) {
+        let message = tt("browser.connection.updateFailed");
+        if self.notice.replace(message) != Some(message) {
+            cx.notify();
+        }
     }
 
     pub(super) fn accept(
@@ -312,10 +318,7 @@ async fn connect(
                         }
                     }
                     Some("error") => {
-                        let _ = pane.update(cx, |pane, cx| {
-                            pane.notice = Some(tt("browser.connection.updateFailed"));
-                            cx.notify();
-                        });
+                        let _ = pane.update(cx, Browser::report_input_failure);
                     }
                     Some("state") => {
                         match pane.update_in(cx, |pane, window, cx| {
