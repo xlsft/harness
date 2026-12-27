@@ -12,7 +12,7 @@ mod suggestion;
 mod tabs;
 pub use header::{WorkspaceHeader, workspace_header};
 pub use suggestion::{Suggestion, suggestion};
-pub use tabs::{TabCommand, TabMenu};
+pub use tabs::{TabCommand, TabMenu, TabMenus};
 
 pub use crate::button::switch;
 pub use crate::list_row as item;

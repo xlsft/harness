@@ -1,4 +1,9 @@
-use std::{cell::OnceCell, collections::HashSet, hash::Hash, rc::Rc};
+use std::{
+    cell::OnceCell,
+    collections::{HashMap, HashSet},
+    hash::Hash,
+    rc::Rc,
+};
 
 use gpui::{App, Div, ElementId, FocusHandle, IntoElement, Stateful, Window, prelude::*};
 use harness_locales::{format_tt, tt};
@@ -48,7 +53,9 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
     pub fn order(&mut self, ids: impl IntoIterator<Item = Id>) -> Vec<Id> {
         let (mut pinned, others): (Vec<_>, Vec<_>) =
             ids.into_iter().partition(|id| self.pinned(id));
-        self.pins.retain(|id| pinned.contains(id));
+        if !self.pins.is_empty() {
+            self.pins = pinned.iter().cloned().collect();
+        }
         pinned.extend(others);
         pinned
     }
@@ -173,17 +180,61 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
         ordered: &[Id],
         on_command: impl Fn(&TabCommand<Id>, &mut Window, &mut App) + 'static,
     ) -> Menu {
-        let pinned = self.pinned(&target);
-        let on_command = Rc::new(on_command);
-        let dispatch = |command| {
-            let on_command = on_command.clone();
-            let focus = self.focus.get().cloned();
-            move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
-                if matches!(&command, TabCommand::Close(_))
+        self.menus(ordered).menu(id, trigger, target, on_command)
+    }
+
+    /// Index the strip once. All context menus share the unpinned IDs in display order.
+    pub fn menus<'a>(&'a self, ordered: &'a [Id]) -> TabMenus<'a, Id> {
+        let mut closable = Vec::with_capacity(ordered.len());
+        let mut after = HashMap::with_capacity(ordered.len());
+        for id in ordered {
+            if !self.pinned(id) {
+                closable.push(id.clone());
+            }
+            after.insert(id, closable.len());
+        }
+        TabMenus {
+            owner: self,
+            closable: Rc::new(closable),
+            after,
+        }
+    }
+}
+
+/// Context menu data borrowed for one render of a tab strip.
+pub struct TabMenus<'a, Id> {
+    owner: &'a TabMenu<Id>,
+    closable: Rc<Vec<Id>>,
+    after: HashMap<&'a Id, usize>,
+}
+
+impl<Id: Clone + Eq + Hash + 'static> TabMenus<'_, Id> {
+    /// Compose one menu. Materialize the close list only on confirmed activation.
+    pub fn menu(
+        &self,
+        id: impl Into<ElementId>,
+        trigger: impl IntoElement,
+        target: Id,
+        on_command: impl Fn(&TabCommand<Id>, &mut Window, &mut App) + 'static,
+    ) -> Menu {
+        let Some(&after) = self.after.get(&target) else {
+            return menu(id, trigger).context().disabled(true);
+        };
+        let pinned = self.owner.pinned(&target);
+        let focus = self.owner.focus.get().cloned();
+        let on_command = Rc::new(
+            move |command: &TabCommand<Id>, window: &mut Window, cx: &mut App| {
+                if matches!(command, TabCommand::Close(_))
                     && let Some(focus) = &focus
                 {
                     focus.focus(window);
                 }
+                on_command(command, window, cx)
+            },
+        );
+        let dispatch = |command| {
+            let on_command = on_command.clone();
+            move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
                 on_command(&command, window, cx)
             }
         };
@@ -196,7 +247,7 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
             .icon("pin")
             .on_click(dispatch(TabCommand::Pin(target.clone(), !pinned))),
         );
-        if self.duplicate {
+        if self.owner.duplicate {
             panel = panel.item(
                 menu_item(tt("common.tabs.duplicate"))
                     .icon("copy")
@@ -209,27 +260,39 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
                 .danger()
                 .on_click(dispatch(TabCommand::Close(vec![target.clone()]))),
         );
-        let Some(index) = ordered.iter().position(|id| *id == target) else {
-            return panel.disabled(true);
-        };
-        for (label, candidates) in [
-            (tt("common.tabs.closeOthers"), ordered),
-            (tt("common.tabs.closeRight"), &ordered[index + 1..]),
+        for (label, start, skip) in [
+            (
+                tt("common.tabs.closeOthers"),
+                0,
+                (!pinned).then(|| after - 1),
+            ),
+            (tt("common.tabs.closeRight"), after, None),
         ] {
-            let targets: Vec<_> = candidates
-                .iter()
-                .filter(|id| **id != target && !self.pinned(id))
-                .cloned()
-                .collect();
-            if !targets.is_empty() {
-                panel = panel.item(
-                    menu_item(label)
-                        .icon("close")
-                        .danger()
-                        .confirm(format_tt("common.tabs.closeCount", &[&targets.len()]))
-                        .on_click(dispatch(TabCommand::Close(targets))),
-                );
+            let count = self.closable.len() - start - usize::from(skip.is_some());
+            if count == 0 {
+                continue;
             }
+            let closable = self.closable.clone();
+
+            let on_command = on_command.clone();
+            panel = panel.item(
+                menu_item(label)
+                    .icon("close")
+                    .danger()
+                    .confirm(format_tt("common.tabs.closeCount", &[&count]))
+                    .on_click(move |_, window, cx| {
+                        let targets = if let Some(index) = skip {
+                            let mut targets = Vec::with_capacity(count);
+                            targets.extend_from_slice(&closable[..index]);
+                            targets.extend_from_slice(&closable[index + 1..]);
+                            targets
+                        } else {
+                            closable[start..].to_vec()
+                        };
+
+                        on_command(&TabCommand::Close(targets), window, cx)
+                    }),
+            );
         }
         panel
     }
@@ -239,6 +302,55 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
 mod tests {
     use super::*;
     use gpui::{Context, MouseButton, Render, TestAppContext, div, px};
+
+    #[test]
+    fn closed_tab_menus_clone_only_a_linear_number_of_ids() {
+        use std::cell::Cell;
+
+        #[derive(Eq, PartialEq)]
+        struct Id(usize, Rc<Cell<usize>>);
+        impl Hash for Id {
+            fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+                self.0.hash(state);
+            }
+        }
+        impl Clone for Id {
+            fn clone(&self) -> Self {
+                self.1.set(self.1.get() + 1);
+                Self(self.0, self.1.clone())
+            }
+        }
+        let clones = Rc::new(Cell::new(0));
+        let mut tabs = TabMenu::default().with_duplicate();
+        let order = tabs.order((0..128).map(|i| Id(i, clones.clone())));
+        let menus = tabs.menus(&order);
+        for (index, id) in order.iter().enumerate() {
+            let _menu = menus.menu(("tab", index), div(), id.clone(), |_, _, _| {});
+        }
+        assert!(
+            clones.get() <= order.len() * 6,
+            "unexpected ID clones: {}",
+            clones.get()
+        );
+    }
+
+    #[test]
+    fn close_right_indexes_exclude_pins_and_follow_display_order() {
+        let mut tabs = TabMenu::default();
+        tabs.set_pinned(2, true);
+        tabs.set_pinned(4, true);
+        let ordered = tabs.order(1..=5);
+        let menus = tabs.menus(&ordered);
+        for (tab, expected) in [
+            (2, &[1, 3, 5][..]),
+            (4, &[1, 3, 5]),
+            (1, &[3, 5]),
+            (3, &[5]),
+            (5, &[]),
+        ] {
+            assert_eq!(&menus.closable[menus.after[&tab]..], expected);
+        }
+    }
 
     #[test]
     fn ordered_groups_keep_native_order_and_forget_removed_pins() {

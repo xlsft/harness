@@ -4,7 +4,7 @@ use harness_locales::tt;
 use harness_ui::{LoaderSize, Theme, column, icon_button, loading_mark, menu_item, pane, row};
 use harness_wire::harness::agent::v1::{BrowserTab, browser_viewport::Preset};
 use serde_json::json;
-use std::{fmt::Write, net::IpAddr};
+use std::{collections::HashMap, fmt::Write, net::IpAddr};
 
 pub(super) fn destination(input: &str) -> String {
     let value = input.trim();
@@ -124,12 +124,13 @@ impl Browser {
         tab: &BrowserTab,
         index: usize,
         ordered: &[String],
+        menus: &pane::TabMenus<'_, String>,
+        selected: bool,
         cx: &Context<Self>,
     ) -> harness_ui::Menu {
         let theme = Theme::current();
 
         let id = tab.tab_id.clone();
-        let selected = self.tab().is_some_and(|current| current.tab_id == id);
         let close = pane::TabCommand::Close(vec![id.clone()]);
         let target = id.clone();
         let leading = if tab.loading {
@@ -181,12 +182,11 @@ impl Browser {
             self.busy(),
             cx.listener(move |this, _, _, cx| this.tab_command(&close, cx)),
         );
-        self.tabs
+        menus
             .menu(
                 gpui::SharedString::from(format!("browser-menu-{target}")),
                 tab,
                 target,
-                ordered,
                 cx.listener(|this, command, _, cx| this.tab_command(command, cx)),
             )
             .disabled(self.busy())
@@ -251,7 +251,7 @@ impl Browser {
         let state = self.state.as_ref();
         let recording = state.is_some_and(|state| state.recording);
         let real_chrome = state.is_some_and(|state| state.real_chrome);
-        let tab = self.tab();
+        let tab = state.and_then(Self::selected_tab);
         let busy = self.busy();
         let url = tab.map_or_else(String::new, |tab| tab.url.clone());
         let no_address = url.is_empty();
@@ -342,11 +342,12 @@ impl Browser {
             let ordered = self
                 .tabs
                 .order(state.tabs.iter().map(|tab| tab.tab_id.clone()));
-            let selected = self.tab().map(|tab| tab.tab_id.clone());
-            let scroll = self.tabs.reveal(&ordered, selected.as_ref());
-            let tabs = ordered.iter().enumerate().filter_map(|(index, id)| {
-                let tab = state.tabs.iter().find(|tab| &tab.tab_id == id)?;
-                Some(self.tab_item(tab, index, &ordered, cx))
+            let selected = tab.map(|tab| &tab.tab_id);
+            let scroll = self.tabs.reveal(&ordered, selected);
+            let menus = self.tabs.menus(&ordered);
+            let by_id: HashMap<_, _> = state.tabs.iter().map(|tab| (&tab.tab_id, tab)).collect();
+            let tabs = ordered.iter().enumerate().map(|(index, id)| {
+                self.tab_item(by_id[id], index, &ordered, &menus, selected == Some(id), cx)
             });
             header = header.strip(pane::workspace_strip(
                 "browser-tabs",
