@@ -24,7 +24,12 @@ pub(super) fn folder<'a>(
     }
     let local = items
         .iter()
-        .find(|info| !info.remote && !info.cwd.is_empty());
+        .find(|info| !info.remote && !info.cwd.is_empty())
+        .or_else(|| {
+            items
+                .iter()
+                .find(|info| info.device_name == "this computer" && !info.cwd.is_empty())
+        });
     let Some(info) = local else { return "" };
     let path = if grouping == Grouping::Project {
         checkout(info)
@@ -61,7 +66,7 @@ impl Shell {
         section: Section<'_>,
         path: &str,
         cx: &mut Context<Self>,
-    ) -> [AnyElement; 2] {
+    ) -> impl Iterator<Item = AnyElement> + use<> {
         let theme = Theme::current();
 
         let key = section.key().to_owned();
@@ -111,22 +116,29 @@ impl Shell {
         .size(13.)
         .disabled(self.busy());
         let button = match section {
-            Section::Project(entry) if entry.folders.len() > 1 => menu(
-                SharedString::from(format!("group-folders-{key}")),
-                button.color(theme.muted),
-            )
-            .anchor(MenuAnchor::BottomLeft)
-            .disabled(self.busy())
-            .items(entry.folders.iter().map(|link| {
-                let folder = link.folder.clone();
-                menu_item(folder.clone()).icon("folder").on_click(
-                    cx.listener(move |this, _, window, cx| this.start_in(&folder, window, cx)),
+            Section::Project(entry) if entry.folders.len() > 1 => Some(
+                menu(
+                    SharedString::from(format!("group-folders-{key}")),
+                    button.color(theme.muted),
                 )
-            }))
-            .into_any_element(),
-            _ => button
-                .on_click(cx.listener(move |this, _, window, cx| this.start_in(&plus, window, cx)))
+                .anchor(MenuAnchor::BottomLeft)
+                .disabled(self.busy())
+                .items(entry.folders.iter().map(|link| {
+                    let folder = link.folder.clone();
+                    menu_item(folder.clone()).icon("folder").on_click(
+                        cx.listener(move |this, _, window, cx| this.start_in(&folder, window, cx)),
+                    )
+                }))
                 .into_any_element(),
+            ),
+            _ if path.is_empty() && section != Section::Chats => None,
+            _ => Some(
+                button
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.start_in(&plus, window, cx)),
+                    )
+                    .into_any_element(),
+            ),
         };
         let pin = pin_action(self.sidebar.pins.contains(&key))
             .debug_id("group-pin")
@@ -157,7 +169,7 @@ impl Shell {
         let actions = folder_actions(actions, path, self.active_host.is_none());
         let unregistered = !matches!(section, Section::Project(_)) && !path.is_empty();
         let actions = self.group_project_actions(actions, unregistered.then_some(path), cx);
-        [actions.into_any_element(), button]
+        std::iter::once(actions.into_any_element()).chain(button)
     }
 }
 
@@ -185,5 +197,17 @@ mod tests {
         assert_eq!(folder(Section::Chats, &[&session], Grouping::Project), "");
         session.remote = true;
         assert_eq!(folder(group, &[&session], Grouping::Project), "");
+        session.device_name = "this computer".into();
+        assert_eq!(folder(group, &[&session], Grouping::Project), "/repo");
+        let local = SessionInfo {
+            cwd: "/another/repo".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            folder(group, &[&session, &local], Grouping::Project),
+            "/another/repo"
+        );
+        session.cwd = "relative".into();
+        assert_eq!(folder(group, &[&session], Grouping::Directory), "");
     }
 }
