@@ -696,6 +696,96 @@ fn ambiguous_page_announcement_retires_held_keys_without_a_release_on_the_next_p
 }
 
 #[gpui::test]
+fn queued_switch_deadline_starts_after_wheel_drain_and_followup_waits_for_capacity(
+    cx: &mut TestAppContext,
+) {
+    let Viewer {
+        pane,
+        cx,
+        commands,
+        out: _out,
+        requests: _requests,
+    } = viewer(cx, 4);
+    cx.run_until_parked();
+    let select = |id: &str| json!({"type":"switchTab","tab":id});
+    let wheel = json!({"type":"mouse","event":"wheel","deltaX":0,"deltaY":1});
+    let receive = || {
+        let Frame::Text(text) = commands.try_recv().unwrap() else {
+            panic!("expected viewer input")
+        };
+        serde_json::from_str::<Value>(&text).unwrap()
+    };
+    pane.update(cx, |pane, cx| {
+        for _ in 0..5 {
+            assert!(pane.send(wheel.clone(), cx));
+        }
+        assert!(pane.send(select("b"), cx));
+        assert!(pane.send(select("c"), cx));
+        assert!(!pane.send(json!({"type":"devTools"}), cx));
+    });
+    cx.run_until_parked();
+    cx.background_executor.advance_clock(SWITCH_TIMEOUT);
+    cx.run_until_parked();
+    assert!(!commands.is_closed());
+    for _ in 0..2 {
+        assert_eq!(receive(), wheel);
+    }
+    cx.background_executor
+        .advance_clock(std::time::Duration::from_millis(16));
+    cx.run_until_parked();
+    assert!(commands.is_full());
+    pane.update_in(cx, |pane, window, cx| {
+        pane.accept(state("b", "about:blank"), window, cx);
+    });
+    for _ in 0..3 {
+        assert_eq!(receive(), wheel);
+    }
+    assert_eq!(receive(), select("b"));
+    cx.background_executor
+        .advance_clock(std::time::Duration::from_millis(16));
+    cx.run_until_parked();
+    assert_eq!(receive(), select("c"));
+    pane.update_in(cx, |pane, window, cx| {
+        pane.accept(state("c", "about:blank"), window, cx);
+        assert!(pane.switching.is_none());
+    });
+}
+
+#[gpui::test]
+fn unsent_selection_survives_an_unrelated_page_change(cx: &mut TestAppContext) {
+    let Viewer {
+        pane,
+        cx,
+        commands,
+        out: _out,
+        requests: _requests,
+    } = viewer(cx, 4);
+    cx.run_until_parked();
+    let select = json!({"type":"switchTab","tab":"b"});
+    pane.update_in(cx, |pane, window, cx| {
+        for _ in 0..5 {
+            assert!(pane.send(
+                json!({"type":"mouse","event":"wheel","deltaX":0,"deltaY":1}),
+                cx
+            ));
+        }
+        assert!(pane.send(select.clone(), cx));
+        pane.accept(state("external", "about:blank"), window, cx);
+    });
+    for _ in 0..4 {
+        commands.try_recv().unwrap();
+    }
+    cx.background_executor
+        .advance_clock(std::time::Duration::from_millis(16));
+    cx.run_until_parked();
+    let Frame::Text(text) = commands.try_recv().unwrap() else {
+        panic!("expected deferred selection")
+    };
+    assert_eq!(serde_json::from_str::<Value>(&text).unwrap(), select);
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
 fn switch_timeout_drops_the_sender_and_discards_the_waiting_click(cx: &mut TestAppContext) {
     use std::time::Duration;
     let Viewer {

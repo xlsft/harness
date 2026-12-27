@@ -43,6 +43,10 @@ fn merge(last: &mut Value, next: &Value) -> bool {
 }
 
 impl Backlog {
+    pub(super) fn is_empty(&self) -> bool {
+        self.pending.is_empty()
+    }
+
     pub(super) fn cancel(&mut self) {
         self.retry = None;
         self.pending.clear();
@@ -61,10 +65,7 @@ impl Backlog {
             if merge(last, command) {
                 return true;
             }
-            if !matches!(
-                command["type"].as_str(),
-                Some("mouse" | "key" | "switchTab")
-            ) {
+            if !matches!(command["type"].as_str(), Some("mouse" | "key")) {
                 return false;
             }
         } else if !wheel(command) {
@@ -142,7 +143,7 @@ impl Browser {
 
     // A final wheel event has no subsequent input to wake it. Keep just one retry
     // while blocked, and release it with the surface instead of retaining a sender.
-    fn schedule_input(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn schedule_input(&mut self, cx: &mut Context<Self>) {
         if self.backlog.retry.is_some() {
             return;
         }
@@ -157,7 +158,7 @@ impl Browser {
     }
 
     fn drain_input(&mut self, cx: &mut Context<Self>) {
-        if self.backlog.pending.is_empty() || !self.local() || self.state.is_none() {
+        if !self.local() || self.state.is_none() {
             self.backlog.cancel();
             return;
         }
@@ -168,6 +169,7 @@ impl Browser {
         while let Some((command, reserved)) = self.backlog.pending.front() {
             if input.is_closed() {
                 self.backlog.cancel();
+                self.switching = None;
                 self.channel_failure(cx);
                 return;
             }
@@ -180,11 +182,13 @@ impl Browser {
             }
             if input.try_send(Frame::Text(command.to_string())).is_err() {
                 self.backlog.cancel();
+                self.switching = None;
                 self.channel_failure(cx);
                 return;
             }
             self.backlog.pending.pop_front();
         }
         self.recovered_input(cx);
+        self.flush_switch(cx);
     }
 }

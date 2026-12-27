@@ -24,10 +24,18 @@ mod tests;
 pub(super) struct Switch {
     target: String,
     next: Option<String>,
-    _timeout: gpui::Task<()>,
+    timeout: Option<gpui::Task<()>>,
 }
 
 impl Switch {
+    fn queued(target: String) -> Self {
+        Self {
+            target,
+            next: None,
+            timeout: None,
+        }
+    }
+
     pub(super) fn desired(&self) -> &str {
         self.next.as_deref().unwrap_or(&self.target)
     }
@@ -139,8 +147,13 @@ impl Browser {
             if self.pointer_captured() || self.held_keys() > 0 {
                 return false;
             }
+            self.switching = Some(Switch::queued(id.to_owned()));
+            return self.flush_switch(cx);
         } else if self.switching.is_some()
-            && matches!(command["type"].as_str(), Some("mouse" | "key" | "paste"))
+            && matches!(
+                command["type"].as_str(),
+                Some("mouse" | "key" | "paste" | "devTools")
+            )
         {
             // The page under the cursor can still be A after Chrome selected B.
             return false;
@@ -150,26 +163,52 @@ impl Browser {
         let button = (self.pointer_captured() && !(pointer && release))
             || (pointer && command["event"] == "down");
         let reserved = self.held_keys() + usize::from(button);
-        if !self.deliver(&command, reserved, cx) {
+        self.deliver(&command, reserved, cx)
+    }
+
+    // A selection belongs to the strip, not the outgoing page. Keep it across
+    // page teardown and start the ACK deadline only once it enters the socket.
+    pub(super) fn flush_switch(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(pending) = self
+            .switching
+            .as_ref()
+            .filter(|pending| pending.timeout.is_none())
+        else {
+            return true;
+        };
+        if !self.local() || self.input.as_ref().is_none_or(|input| input.is_closed()) {
+            self.switching = None;
+            self.report_input_failure(cx);
             return false;
         }
-        if let Some(id) = selection {
-            let timeout = cx.background_executor().timer(SWITCH_TIMEOUT);
-            self.switching = Some(Switch {
-                target: id.to_owned(),
-                next: None,
-                _timeout: cx.spawn(async move |pane, cx| {
-                    timeout.await;
-                    // A coalesced state can omit the requested tab. Dropping
-                    // the sender reconnects the viewer with a fresh snapshot.
-                    let _ = pane.update(cx, |pane, cx| {
-                        pane.backlog.cancel();
-                        pane.input = None;
-                        pane.switching = None;
-                        pane.report_input_failure(cx);
-                    });
-                }),
-            });
+        if self.state.is_none() {
+            return true;
+        }
+        if self.busy()
+            || self.input.as_ref().is_some_and(|input| input.is_full())
+            || !self.backlog.is_empty()
+        {
+            self.schedule_input(cx);
+            return true;
+        }
+        let command = serde_json::json!({"type":"switchTab","tab":pending.target});
+        if !self.deliver(&command, 0, cx) {
+            self.switching = None;
+            return false;
+        }
+        let timeout = cx.background_executor().timer(SWITCH_TIMEOUT);
+        if let Some(pending) = &mut self.switching {
+            pending.timeout = Some(cx.spawn(async move |pane, cx| {
+                timeout.await;
+                // A coalesced state can omit the requested tab. Dropping
+                // the sender reconnects the viewer with a fresh snapshot.
+                let _ = pane.update(cx, |pane, cx| {
+                    pane.backlog.cancel();
+                    pane.input = None;
+                    pane.switching = None;
+                    pane.report_input_failure(cx);
+                });
+            }));
         }
         true
     }
@@ -205,9 +244,14 @@ impl Browser {
             .as_ref()
             .is_some_and(|switch| next.is_some_and(|tab| switch.target == tab.tab_id));
         self.state = Some(state);
-        if confirmed && let Some(next) = self.switching.take().and_then(|switch| switch.next) {
-            self.send(serde_json::json!({"type":"switchTab","tab":next}), cx);
+        if confirmed {
+            self.switching = self
+                .switching
+                .take()
+                .and_then(|switch| switch.next)
+                .map(Switch::queued);
         }
+        self.flush_switch(cx);
         // Enter hands focus to the page before Chrome publishes the destination.
         // A repeated blank snapshot must not reclaim focus or erase the submitted URL.
         if was_blank && self.blank() && self.focus.is_focused(window) {
