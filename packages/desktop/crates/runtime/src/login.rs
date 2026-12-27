@@ -11,10 +11,27 @@ pub(super) enum Outcome {
     Closed,
 }
 
+pub(super) async fn prepare_switch(auth: &Auth, target: &str) -> Result<String, &'static str> {
+    let address = harness_auth::switch_server(target).ok_or_else(|| tt("auth.server.invalid"))?;
+    let policy = auth
+        .machine()
+        .await
+        .map_err(|_| tt("auth.error.serverSettings"))?;
+    if !policy.server_url.is_empty() {
+        return Err(tt("settings.preferences.managed"));
+    }
+    // Remember the destination before logout. The one-shot request lives only in the worker.
+    if let Ok(file) = Preferences::login_server(auth.isolated_home()) {
+        let _ = file.write(&address);
+    }
+    Ok(address)
+}
+
 pub(super) async fn authenticate(
     auth: &Auth,
     commands: &Receiver<Command>,
     updates: &Sender<Update>,
+    mut switch: Option<String>,
 ) -> Result<Outcome, &'static str> {
     let status = auth
         .whoami()
@@ -53,13 +70,18 @@ pub(super) async fn authenticate(
             .await
             .map_err(|_| tt("auth.error.serverSettings"))?;
         let managed = !policy.server_url.is_empty();
+        let requested = switch.take();
+        let pending = requested.is_some() && !managed;
         if managed {
             server = policy.server_url;
+        } else if let Some(target) = requested {
+            server = target;
         }
         if updates
             .send(Update::SignedOut {
                 server: server.clone(),
                 managed,
+                pending,
             })
             .await
             .is_err()
@@ -71,16 +93,18 @@ pub(super) async fn authenticate(
         {
             return Ok(Outcome::Closed);
         }
-        loop {
-            match commands.recv().await {
-                Ok(Command::Login(input)) => {
-                    if !managed {
-                        server = input;
+        if !pending {
+            loop {
+                match commands.recv().await {
+                    Ok(Command::Login(input)) => {
+                        if !managed {
+                            server = input;
+                        }
+                        break;
                     }
-                    break;
+                    Ok(_) => continue,
+                    Err(_) => return Ok(Outcome::Closed),
                 }
-                Ok(_) => continue,
-                Err(_) => return Ok(Outcome::Closed),
             }
         }
 
@@ -192,7 +216,7 @@ mod tests {
         let (events, _updates) = async_channel::bounded(1);
         fs::write(home.path().join("signed_in"), "").unwrap();
         assert!(matches!(
-            authenticate(&auth, &requests, &events).await,
+            authenticate(&auth, &requests, &events, None).await,
             Ok(Outcome::Ready)
         ));
         auth.logout().await.unwrap();
@@ -214,6 +238,65 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_switch_starts_once_and_cancellation_returns_to_manual_login() {
+        let (_home, auth) = profile();
+        let destination = prepare_switch(&auth, "wait.test/").await.unwrap();
+        assert_eq!(destination, "https://wait.test");
+        let (commands, requests) = async_channel::bounded(1);
+        let (events, updates) = async_channel::bounded(1);
+        let window = async {
+            assert!(
+                matches!(updates.recv().await.unwrap(), Update::SignedOut { pending: true, managed: false, server } if server == destination)
+            );
+            assert!(matches!(updates.recv().await.unwrap(), Update::Code { .. }));
+            commands.send(Command::CancelLogin).await.unwrap();
+            assert!(
+                matches!(updates.recv().await.unwrap(), Update::SignedOut { pending: false, managed: false, server } if server == destination)
+            );
+            commands.close();
+        };
+        let (result, ()) = timeout(Duration::from_secs(10), async {
+            tokio::join!(
+                authenticate(&auth, &requests, &events, Some(destination.clone())),
+                window
+            )
+        })
+        .await
+        .unwrap();
+        assert!(matches!(result, Ok(Outcome::Closed)));
+    }
+
+    #[tokio::test]
+    async fn invalid_and_managed_switches_cannot_replace_the_last_destination() {
+        let (home, auth) = profile();
+        let target = prepare_switch(&auth, "first.test").await.unwrap();
+        assert!(
+            prepare_switch(&auth, "https://user@other.test")
+                .await
+                .is_err()
+        );
+        fs::write(home.path().join("managed"), "").unwrap();
+        assert!(prepare_switch(&auth, "other.test").await.is_err());
+        assert_eq!(
+            Preferences::login_server(auth.isolated_home())
+                .unwrap()
+                .read::<String>()
+                .unwrap(),
+            Some(target.clone())
+        );
+        let (commands, requests) = async_channel::bounded(1);
+        commands.close();
+        let (events, updates) = async_channel::bounded(1);
+        assert!(matches!(
+            authenticate(&auth, &requests, &events, Some(target)).await,
+            Ok(Outcome::Closed)
+        ));
+        assert!(
+            matches!(updates.recv().await.unwrap(), Update::SignedOut { server, managed: true, pending: false } if server == "https://managed.test")
+        );
+    }
+
+    #[tokio::test]
     async fn sidecar_server_precedes_a_saved_address_and_untrusted_storage_is_ignored() {
         let (home, auth) = profile();
         let preferences = Preferences::login_server(auth.isolated_home()).unwrap();
@@ -224,7 +307,7 @@ mod tests {
         commands.close();
         let (events, updates) = async_channel::bounded(1);
         assert!(matches!(
-            authenticate(&auth, &requests, &events).await,
+            authenticate(&auth, &requests, &events, None).await,
             Ok(Outcome::Closed)
         ));
         assert!(
@@ -235,7 +318,7 @@ mod tests {
             .write("https://unsafe.test/?key=secret")
             .unwrap();
         assert!(matches!(
-            authenticate(&auth, &requests, &events).await,
+            authenticate(&auth, &requests, &events, None).await,
             Ok(Outcome::Closed)
         ));
         assert!(
@@ -265,7 +348,7 @@ mod tests {
             commands.close();
         };
         let (result, ()) = timeout(Duration::from_secs(10), async {
-            tokio::join!(authenticate(&auth, &requests, &events), window)
+            tokio::join!(authenticate(&auth, &requests, &events, None), window)
         })
         .await
         .unwrap();
@@ -273,19 +356,19 @@ mod tests {
 
         let reopened = Auth::new(home.path().join("client"), "1.1.0").with_home(home.path());
         assert!(matches!(
-            authenticate(&reopened, &requests, &events).await,
+            authenticate(&reopened, &requests, &events, None).await,
             Ok(Outcome::Closed)
         ));
         assert!(
-            matches!(updates.recv().await.unwrap(), Update::SignedOut { server, managed: false } if server == "https://request.test")
+            matches!(updates.recv().await.unwrap(), Update::SignedOut { server, managed: false, pending: false } if server == "https://request.test")
         );
         fs::write(home.path().join("managed"), "").unwrap();
         assert!(matches!(
-            authenticate(&reopened, &requests, &events).await,
+            authenticate(&reopened, &requests, &events, None).await,
             Ok(Outcome::Closed)
         ));
         assert!(
-            matches!(updates.recv().await.unwrap(), Update::SignedOut { server, managed: true } if server == "https://managed.test")
+            matches!(updates.recv().await.unwrap(), Update::SignedOut { server, managed: true, pending: false } if server == "https://managed.test")
         );
     }
 
@@ -297,7 +380,7 @@ mod tests {
         let window = async {
             assert!(matches!(
                 updates.recv().await.unwrap(),
-                Update::SignedOut { server, managed: false } if server.is_empty()
+                Update::SignedOut { server, managed: false, pending: false } if server.is_empty()
             ));
             commands
                 .send(Command::Login("https://wait.test".into()))
@@ -311,12 +394,12 @@ mod tests {
             commands.send(Command::CancelLogin).await.unwrap();
             assert!(matches!(
                 updates.recv().await.unwrap(),
-                Update::SignedOut { server, managed: false } if server == "https://wait.test"
+                Update::SignedOut { server, managed: false, pending: false } if server == "https://wait.test"
             ));
             commands.close();
         };
         let (result, ()) = timeout(Duration::from_secs(10), async {
-            tokio::join!(authenticate(&auth, &requests, &events), window)
+            tokio::join!(authenticate(&auth, &requests, &events, None), window)
         })
         .await
         .unwrap();
@@ -348,7 +431,7 @@ mod tests {
             }
             assert!(matches!(
                 updates.recv().await.unwrap(),
-                Update::SignedOut { server, managed: true } if server == "https://managed.test"
+                Update::SignedOut { server, managed: true, pending: false } if server == "https://managed.test"
             ));
             assert!(matches!(
                 updates.recv().await.unwrap(),
@@ -356,7 +439,7 @@ mod tests {
             ));
         };
         let (result, ()) = timeout(Duration::from_secs(10), async {
-            tokio::join!(authenticate(&auth, &requests, &events), window)
+            tokio::join!(authenticate(&auth, &requests, &events, None), window)
         })
         .await
         .unwrap();
@@ -370,7 +453,7 @@ mod tests {
             Some("https://managed.test")
         );
         assert!(matches!(
-            authenticate(&auth, &requests, &events).await,
+            authenticate(&auth, &requests, &events, None).await,
             Ok(Outcome::Ready)
         ));
     }
@@ -399,7 +482,7 @@ mod tests {
                 commands.send(Command::Logout).await.unwrap();
             };
             let (result, ()) = timeout(Duration::from_secs(10), async {
-                tokio::join!(authenticate(&auth, &requests, &events), window)
+                tokio::join!(authenticate(&auth, &requests, &events, None), window)
             })
             .await
             .unwrap();

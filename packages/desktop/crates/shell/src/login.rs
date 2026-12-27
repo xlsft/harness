@@ -19,6 +19,7 @@ impl Shell {
         &mut self,
         server: String,
         managed: bool,
+        pending: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -29,11 +30,8 @@ impl Shell {
         };
         self.server
             .update(cx, |input, cx| input.set_value(address, window, cx));
-        self.screen = Screen::Login {
-            managed,
-            pending: false,
-        };
-        if !managed {
+        self.screen = Screen::Login { managed, pending };
+        if !managed && !pending {
             self.server.read(cx).focus_handle(cx).focus(window);
         }
     }

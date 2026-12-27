@@ -394,10 +394,14 @@ impl Shell {
                 self.active_host = host;
                 self.screen = Screen::Connecting;
             }
-            Update::SignedOut { server, managed } => {
+            Update::SignedOut {
+                server,
+                managed,
+                pending,
+            } => {
                 self.active_host = None;
                 self.host_label = None;
-                self.show_login(server, managed, window, cx);
+                self.show_login(server, managed, pending, window, cx);
             }
             Update::Code { uri, code } => self.verify_login(uri, code, cx),
             Update::Upgrade(reason) => self.screen = Screen::Upgrade(reason),

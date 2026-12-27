@@ -23,6 +23,8 @@ pub enum Command {
     Socket(Box<Call<(socket::Host, String), socket::Socket>>),
     Login(String),
     CancelLogin,
+    /// Sign out and request a single device login against a different destination.
+    SwitchAccount(String),
     Logout,
     Retry,
     /// Select a tunnel owned by the local client. None returns to this computer.
@@ -59,6 +61,7 @@ pub enum Update {
     SignedOut {
         server: String,
         managed: bool,
+        pending: bool,
     },
     /// The device code and verification page of a pending browser login.
     Code {

@@ -25,6 +25,18 @@ fn assert_transition(cx: &mut VisualTestContext, previous: &'static str, current
 }
 
 #[gpui::test]
+fn switched_account_accepts_the_automatic_code_without_a_second_login(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    app.login_form("https://other.test", false, true, cx);
+    click(cx, "login-submit");
+    assert!(app.commands.is_empty());
+    let uri = "https://other.test/device";
+    app.verify(uri, cx);
+    assert_eq!(cx.opened_url().as_deref(), Some(uri));
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
 fn starts_once_and_ignores_late_codes_after_cancel(cx: &mut TestAppContext) {
     let (app, cx) = Replay::start(cx);
     app.signed_out("", false, cx);

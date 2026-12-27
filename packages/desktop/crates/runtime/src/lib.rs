@@ -41,6 +41,7 @@ impl Desktop {
     async fn drive(&mut self, commands: &Receiver<Command>, updates: &Sender<Update>) {
         let mut route = host::Route::default();
         let mut failure = None;
+        let mut switch = None;
         loop {
             let result = if let Some(message) = failure.take() {
                 if updates.send(Update::Offline(message)).await.is_err() {
@@ -51,7 +52,8 @@ impl Desktop {
                 if updates.send(Update::Connecting).await.is_err() {
                     return;
                 }
-                self.connect(commands, updates, &mut route).await
+                self.connect(commands, updates, &mut route, switch.take())
+                    .await
             };
             match result {
                 Ok(None) => return,
@@ -62,10 +64,17 @@ impl Desktop {
                         return;
                     }
                 }
-                Ok(Some(Command::Logout)) => match self.logout().await {
-                    Ok(()) => route = host::Route::default(),
-                    Err(error) => failure = Some(error.into()),
-                },
+                Ok(Some(command @ (Command::Logout | Command::SwitchAccount(_)))) => {
+                    match self.logout().await {
+                        Ok(()) => {
+                            route = host::Route::default();
+                            if let Command::SwitchAccount(target) = command {
+                                switch = Some(target);
+                            }
+                        }
+                        Err(error) => failure = Some(error.into()),
+                    }
+                }
                 Ok(Some(_)) => unreachable!("only connection commands leave the session loop"),
                 Err(message) => failure = Some(message.into()),
             }
@@ -87,8 +96,9 @@ impl Desktop {
         commands: &Receiver<Command>,
         updates: &Sender<Update>,
         route: &mut host::Route,
+        switch: Option<String>,
     ) -> Result<Option<Command>, &'static str> {
-        match login::authenticate(&self.auth, commands, updates).await? {
+        match login::authenticate(&self.auth, commands, updates, switch).await? {
             login::Outcome::Ready => {}
             login::Outcome::Logout => return Ok(Some(Command::Logout)),
             login::Outcome::Recheck => {
@@ -104,13 +114,16 @@ impl Desktop {
         let local = Client::new(endpoint.url(), endpoint.token()).map_err(describe)?;
         let connection = Connection::new(local, self.registry.clone());
         let Some(active) = route.resolve(&connection.local).await? else {
-            return connection.serve(commands, updates).await.map_err(describe);
+            return connection
+                .serve(&self.auth, commands, updates)
+                .await
+                .map_err(describe);
         };
         let local = connection.local.clone();
         let remote = Client::new(&active.url, &active.token).map_err(describe)?;
         tokio::select! {
             message = host::monitor(&local, &active) => Err(message),
-            result = connection.with_host(remote).serve(commands, updates) => result.map_err(describe),
+            result = connection.with_host(remote).serve(&self.auth, commands, updates) => result.map_err(describe),
         }
     }
 }

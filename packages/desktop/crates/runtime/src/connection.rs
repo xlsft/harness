@@ -47,6 +47,7 @@ impl Connection {
 
     pub(super) async fn serve(
         mut self,
+        auth: &harness_auth::Auth,
         commands: &Receiver<Command>,
         updates: &Sender<Update>,
     ) -> Result<Option<Command>, Error> {
@@ -112,6 +113,26 @@ impl Connection {
                     Err(_) => return Ok(None),
                 }
             };
+            // Validate a live switch before tearing down subscriptions or changing credentials.
+            // Earlier queued commands were discarded during initialization.
+            let command = match command {
+                Command::SwitchAccount(target) => {
+                    match crate::login::prepare_switch(auth, &target).await {
+                        Ok(address) => Command::SwitchAccount(address),
+                        Err(message) => {
+                            if self
+                                .emit(updates, Update::Error(message.into()))
+                                .await
+                                .is_err()
+                            {
+                                return Ok(None);
+                            }
+                            continue;
+                        }
+                    }
+                }
+                other => other,
+            };
             let response = match command {
                 Command::Socket(call) => {
                     if call.submitted >= connected {
@@ -133,7 +154,10 @@ impl Connection {
                     self.active = None;
                     continue;
                 }
-                Command::Logout | Command::Retry | Command::SwitchHost(_) => {
+                Command::Logout
+                | Command::SwitchAccount(_)
+                | Command::Retry
+                | Command::SwitchHost(_) => {
                     self.readers.shutdown().await;
                     queries.shutdown().await;
                     sockets.shutdown().await;
@@ -333,6 +357,15 @@ fn pending_control(commands: &Receiver<Command>) -> Option<Command> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_switch_from_an_old_connection_cannot_sign_out_a_new_account() {
+        let (sender, commands) = async_channel::bounded(1);
+        sender
+            .try_send(Command::SwitchAccount("https://other.test".into()))
+            .unwrap();
+        assert!(pending_control(&commands).is_none());
+    }
 
     #[test]
     fn startup_drops_queued_actions_but_keeps_host_selection() {

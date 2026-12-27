@@ -197,10 +197,21 @@ impl Replay {
     }
 
     pub fn signed_out(&self, server: &str, managed: bool, cx: &mut VisualTestContext) {
+        self.login_form(server, managed, false, cx);
+    }
+
+    pub fn login_form(
+        &self,
+        server: &str,
+        managed: bool,
+        pending: bool,
+        cx: &mut VisualTestContext,
+    ) {
         self.events
             .try_send(Update::SignedOut {
                 server: server.into(),
                 managed,
+                pending,
             })
             .unwrap();
         cx.run_until_parked();

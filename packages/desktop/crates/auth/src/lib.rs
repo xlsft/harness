@@ -264,6 +264,17 @@ pub fn server_hint(value: &str) -> Option<String> {
     Some(address.to_owned())
 }
 
+/// A deliberate account switch also accepts a bare host or host and port.
+pub fn switch_server(input: &str) -> Option<String> {
+    if input.contains("://") {
+        return server_hint(input);
+    }
+    if input.contains(char::is_control) {
+        return None;
+    }
+    server_hint(&format!("https://{}", input.trim()))
+}
+
 fn verification_url(uri: &str, base: &Url, theme: Option<&str>) -> Result<Url, Error> {
     let mut url = web_url(uri)?;
     // Identity providers may issue their own links. Only the selected Harness device page gets theme data.

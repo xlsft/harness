@@ -44,6 +44,28 @@ fn login_hint_preserves_the_base_path_but_rejects_credentials_and_parameters() {
 }
 
 #[test]
+fn switch_accepts_an_explicit_http_endpoint_or_defaults_a_bare_host_to_https() {
+    assert_eq!(
+        switch_server(" example.test:8443/base/// ").as_deref(),
+        Some("https://example.test:8443/base")
+    );
+    assert_eq!(
+        switch_server("http://localhost:3737").as_deref(),
+        Some("http://localhost:3737")
+    );
+    for invalid in [
+        "",
+        "ftp://host.test",
+        "//host.test",
+        "user@example.test",
+        "host.test?code=value",
+        "host.test\\a",
+    ] {
+        assert!(switch_server(invalid).is_none());
+    }
+}
+
+#[test]
 fn theme_is_only_sent_to_the_selected_device_page() {
     let base = web_url("https://server.test").unwrap();
     for uri in [
