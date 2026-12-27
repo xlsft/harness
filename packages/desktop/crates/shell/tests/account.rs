@@ -77,6 +77,51 @@ fn settings_shortcut_preserves_the_draft_and_does_not_create_a_split(cx: &mut Te
 }
 
 #[gpui::test]
+fn compact_settings_filters_by_keyword_and_clears_the_query_on_reopen(cx: &mut TestAppContext) {
+    use harness_actions::Query;
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(600.), px(720.)));
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-,"
+    } else {
+        "ctrl-,"
+    });
+    cx.run_until_parked();
+    assert!(matches!(
+        app.commands.try_recv(),
+        Ok(Command::Query(Query::GetDeviceSettings(_)))
+    ));
+    let compact = cx.debug_bounds("settings-compact").unwrap();
+    let trigger = cx.debug_bounds("menu-trigger-settings-sections").unwrap();
+    assert_eq!(trigger.size, size(compact.size.width - px(24.), px(32.)));
+    click(cx, "menu-trigger-settings-sections");
+    let panel = cx.debug_bounds("menu-panel").unwrap();
+    assert_eq!(panel.size.width, trigger.size.width);
+    cx.simulate_input("zzzz");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter escape");
+    cx.run_until_parked();
+    assert!(app.commands.is_empty());
+    // GPUI dispatches keyboard clicks to the restored trigger on release.
+    cx.simulate_keystrokes("enter");
+    cx.simulate_event(gpui::KeyUpEvent {
+        keystroke: gpui::Keystroke::parse("enter").unwrap(),
+    });
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds("menu-panel").unwrap().size, panel.size);
+    cx.simulate_input("statistics");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("menu-panel").unwrap().size.height < panel.size.height);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(matches!(
+        app.commands.try_recv(),
+        Ok(Command::Query(Query::GetMyAccess(_)))
+    ));
+    assert!(cx.debug_bounds("pane-host").is_none());
+}
+
+#[gpui::test]
 fn settings_columns_keep_the_legacy_geometry_and_route_inside_the_dialog(cx: &mut TestAppContext) {
     let (app, cx) = Replay::start(cx);
     cx.simulate_resize(size(px(1440.), px(900.)));

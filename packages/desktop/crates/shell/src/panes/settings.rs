@@ -19,12 +19,12 @@ use gpui::{
     AnyElement, AnyView, App, Context, Entity, SharedString, Subscription, Window, div, prelude::*,
     px,
 };
-use harness_input::{Changed, Placeholder, TextInput};
+use harness_input::{Placeholder, TextInput};
 use harness_locales::tt;
 use harness_ui::{Button, Theme, button, column, icon, list_action, menu_item, pane};
 use harness_wire::harness::agent::v1::{GetSandboxStatusResponse, UserPreferences};
 
-use super::{PaneContext, resource::Resource};
+use super::{PaneContext, resource::Resource, search::Search};
 
 const SETTINGS_WIDE: f32 = 768.;
 const SETTINGS_SMALL: f32 = 640.;
@@ -268,8 +268,8 @@ fn initial_section(requested: Option<&str>) -> &'static str {
 struct Settings {
     ctx: PaneContext,
     section: String,
-    search: Entity<TextInput>,
-    _changed: Subscription,
+    search: Search,
+    filter: Search,
     _device_changed: Subscription,
     child: Option<AnyView>,
     device: Entity<crate::preferences::Device>,
@@ -291,14 +291,24 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             .medium()
             .leading_icon("search")
         });
+        let filter = cx.new(|cx| {
+            TextInput::single_line(
+                Placeholder::Localized(|| tt("common.action.filter")),
+                window,
+                cx,
+            )
+            .regular()
+            .leading_icon("search")
+            .menu_search()
+        });
         let device = crate::preferences::Device::shared(cx);
         let mut settings = Settings {
             section: initial_section(ctx.section.as_deref()).into(),
             ctx,
-            _changed: cx.subscribe(&search, |_, _, _: &Changed, cx| cx.notify()),
+            search: Search::from_field(search, cx),
+            filter: Search::from_field(filter, cx),
             _device_changed: cx.observe(&device, |_, _, cx| cx.notify()),
             child: None,
-            search,
             device,
             preferences: Resource::default(),
             notes: None,
@@ -361,19 +371,31 @@ impl Settings {
                 .iter()
                 .find(|item| item.key == self.section)
                 .map_or(tt("pane.settings.title"), |item| item.label);
-            let mut menu = pane::select_menu("settings-sections", label);
-            let mut group = None;
-            for item in choices {
-                if group.is_some_and(|previous| item.group != previous) {
-                    menu = menu.separator();
-                }
-                group = Some(item.group);
-                let entry = menu_item(item.label)
-                    .icon(item.glyph)
-                    .selected(self.section == item.key);
-                menu = menu.item(entry.on_click(
-                    cx.listener(move |this, _, window, cx| this.select(item.key, window, cx)),
-                ));
+            let query = self.filter.query(cx);
+            let mut menu = pane::select_menu("settings-sections", label)
+                .field(gpui::relative(1.))
+                .search(self.filter.field.clone())
+                .on_open(cx.listener(|this, _, window, cx| {
+                    this.filter
+                        .field
+                        .update(cx, |input, cx| input.set_value("", window, cx));
+                    cx.notify();
+                }));
+            let mut matches = choices
+                .into_iter()
+                .filter(|item| item.matches(&query))
+                .peekable();
+            if matches.peek().is_none() {
+                menu = menu.item(menu_item(tt("common.filter.empty")).disabled(true));
+            }
+            for item in matches {
+                menu = menu.item(
+                    menu_item(item.label)
+                        .selected(self.section == item.key)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.select(item.key, window, cx)
+                        })),
+                );
             }
             return div()
                 .debug_selector(|| "settings-compact".into())
@@ -384,7 +406,7 @@ impl Settings {
                 .child(menu)
                 .into_any_element();
         }
-        let query = self.search.read(cx).value();
+        let query = self.search.query(cx);
         let mut list = pane::body("settings-sections")
             .debug_selector(|| "settings-navigation".into())
             .flex_none()
@@ -393,9 +415,14 @@ impl Settings {
             .gap(px(2.))
             .border_r_1()
             .border_color(theme.line)
-            .child(div().flex_none().mb(px(8.)).child(self.search.clone()));
+            .child(
+                div()
+                    .flex_none()
+                    .mb(px(8.))
+                    .child(self.search.field.clone()),
+            );
         let mut group = None;
-        for item in sections().into_iter().filter(|item| item.matches(query)) {
+        for item in sections().into_iter().filter(|item| item.matches(&query)) {
             if group.is_some_and(|previous| item.group != previous) {
                 list = list.child(
                     div()
@@ -412,7 +439,11 @@ impl Settings {
                 list_action(pane::item(item.key))
                     .debug_selector(move || format!("settings-section-{}", item.key))
                     .when(current, |view| {
-                        view.bg(theme.hover).text_color(theme.strong)
+                        view.bg(theme.hover)
+                            .text_color(theme.strong)
+                            .when(theme.control_radius == px(0.), |row| {
+                                row.border_l_2().border_color(theme.accent)
+                            })
                     })
                     .child(icon(
                         item.glyph,

@@ -218,6 +218,7 @@
   "common.action.download": "Download",
   "common.action.edit": "Edit",
   "common.action.enable": "Turn on",
+  "common.action.filter": "Filter",
   "common.action.forward": "Forward",
   "common.action.loadMore": "Load more",
   "common.action.menu": "Actions",

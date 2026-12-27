@@ -1,11 +1,11 @@
-//! Text filtering shared by the installed extensions and session tools lists.
+//! Field ownership and change notifications for locally filtered views.
 use gpui::{App, Context, Div, Entity, Subscription, Window, prelude::*, px};
 use harness_input::{Changed, Placeholder, TextInput};
 use harness_locales::tt;
 use harness_ui::pane;
 
 pub(super) struct Search {
-    field: Entity<TextInput>,
+    pub(super) field: Entity<TextInput>,
     _watch: Subscription,
 }
 
@@ -18,6 +18,10 @@ impl Search {
                 cx,
             )
         });
+        Self::from_field(field, cx)
+    }
+
+    pub(super) fn from_field<T: 'static>(field: Entity<TextInput>, cx: &mut Context<T>) -> Self {
         let watch = cx.subscribe(&field, |_, _, _: &Changed, cx| cx.notify());
         Self {
             field,
