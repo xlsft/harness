@@ -148,13 +148,19 @@ fn a_retained_browser_is_hidden_behind_inbox_and_visible_on_return(cx: &mut Test
     });
 }
 
-#[gpui::test]
-fn hiding_a_stationary_press_releases_once_before_switching_tabs(cx: &mut TestAppContext) {
-    use crate::panes::Pane;
-    use gpui::MouseButton;
-    let (shell, pane, _requests, cx) = mounted_browser(cx);
+fn mounted_page(
+    cx: &mut TestAppContext,
+    capacity: usize,
+) -> (
+    gpui::Entity<crate::Shell>,
+    gpui::Entity<Browser>,
+    async_channel::Receiver<harness_actions::Command>,
+    async_channel::Receiver<Frame>,
+    &mut gpui::VisualTestContext,
+) {
+    let (shell, pane, requests, cx) = mounted_browser(cx);
     cx.simulate_resize(gpui::size(gpui::px(1440.), gpui::px(900.)));
-    let (input, commands) = async_channel::bounded(2);
+    let (input, commands) = async_channel::bounded(capacity);
     pane.update_in(cx, |browser, window, cx| {
         browser.preview = None;
         browser.phase = super::super::Phase::Watching;
@@ -167,6 +173,85 @@ fn hiding_a_stationary_press_releases_once_before_switching_tabs(cx: &mut TestAp
     });
     cx.run_until_parked();
     pane.update(cx, |browser, _| browser.input = Some(input));
+    (shell, pane, requests, commands, cx)
+}
+
+#[gpui::test]
+fn hiding_a_drag_after_wheel_releases_both_inputs_without_replaying_motion(
+    cx: &mut TestAppContext,
+) {
+    use crate::panes::Pane;
+    use gpui::{KeyUpEvent, Keystroke, MouseButton, ScrollDelta, ScrollWheelEvent, point, px};
+    let (shell, pane, _requests, commands, cx) = mounted_page(cx, 5);
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    let at = cx.debug_bounds("browser-page").unwrap().center();
+    cx.simulate_mouse_down(at, MouseButton::Left, Default::default());
+    cx.run_until_parked();
+    cx.simulate_keystrokes("a");
+    let wheel = || ScrollWheelEvent {
+        position: at,
+        delta: ScrollDelta::Pixels(point(px(0.), px(-1.5))),
+        ..Default::default()
+    };
+    cx.simulate_event(wheel());
+    cx.update(|window, cx| assert!(pane.read(cx).focus.is_focused(window)));
+    assert_eq!(commands.len(), 3);
+    // The only remaining slots belong to the key and mouse releases.
+    cx.simulate_mouse_move(
+        at + point(px(3.), px(2.)),
+        MouseButton::Left,
+        Default::default(),
+    );
+    shell.update_in(cx, |shell, window, cx| {
+        shell.open_pane(Pane::Inbox, window, cx)
+    });
+    cx.run_until_parked();
+    pane.read_with(cx, |browser, _| {
+        assert!(!browser.pointer_captured());
+        assert_eq!(browser.held_keys(), 0);
+    });
+    let read = || {
+        let Frame::Text(text) = commands.try_recv().unwrap() else {
+            panic!("expected browser command")
+        };
+        serde_json::from_str::<Value>(&text).unwrap()
+    };
+    for kind in ["mouse", "key"] {
+        let command = read();
+        assert_eq!(command["type"], kind);
+        assert_eq!(command["event"], "down");
+    }
+    assert_eq!(next_wheel(&commands)["deltaY"], 1.5);
+    let releases = [read(), read()];
+    for kind in ["mouse", "key"] {
+        assert!(
+            releases
+                .iter()
+                .any(|cmd| cmd["type"] == kind && cmd["event"] == "up"),
+            "{releases:?}"
+        );
+    }
+    cx.simulate_event(wheel());
+    shell.update_in(cx, |shell, window, cx| {
+        shell.open_pane(Pane::Browser, window, cx)
+    });
+    cx.run_until_parked();
+    cx.simulate_mouse_up(at, MouseButton::Left, Default::default());
+    cx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("a").unwrap(),
+    });
+    while !commands.is_empty() {
+        let command = read();
+        assert_eq!(command["type"], "viewport", "unexpected replay {command}");
+    }
+}
+
+#[gpui::test]
+fn hiding_a_stationary_press_releases_once_before_switching_tabs(cx: &mut TestAppContext) {
+    use crate::panes::Pane;
+    use gpui::MouseButton;
+    let (shell, pane, _requests, commands, cx) = mounted_page(cx, 2);
     let position = cx.debug_bounds("browser-page").unwrap().center();
     cx.simulate_mouse_down(position, MouseButton::Left, Default::default());
     let select = || json!({"type":"switchTab","tab":"other"});
