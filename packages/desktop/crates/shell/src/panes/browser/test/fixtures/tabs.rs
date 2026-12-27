@@ -177,6 +177,54 @@ fn mounted_page(
 }
 
 #[gpui::test]
+fn settings_block_stale_page_and_address_focus_until_dismissal(cx: &mut TestAppContext) {
+    use gpui::{ClipboardItem, Focusable};
+    let (shell, pane, _requests, commands, cx) = mounted_page(cx, 16);
+    shell.update_in(cx, |shell, window, cx| {
+        shell.open_settings(None, window, cx)
+    });
+    cx.run_until_parked();
+    let paste = if cfg!(target_os = "macos") {
+        "cmd-v"
+    } else {
+        "ctrl-v"
+    };
+    cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("private".into())));
+    // Model a late focus restoration by an underlying popup, after modal mount.
+    pane.update_in(cx, |browser, window, _| browser.focus.focus(window));
+    cx.run_until_parked();
+    cx.simulate_keystrokes(paste);
+    cx.simulate_keystrokes("enter tab f12");
+    assert!(commands.is_empty());
+    let address = pane.read_with(cx, |browser, _| browser.address.clone());
+    address.update_in(cx, |input, window, cx| {
+        input.set_value("example.org", window, cx);
+        input.focus_handle(cx).focus(window);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes(paste);
+    cx.simulate_keystrokes("enter");
+    address.read_with(cx, |input, _| assert_eq!(input.value(), "example.org"));
+    assert!(commands.is_empty());
+    shell.update(cx, |shell, cx| {
+        assert!(shell.settings.take().is_some());
+        cx.notify();
+    });
+    cx.run_until_parked();
+    pane.update_in(cx, |browser, window, _| browser.focus.focus(window));
+    cx.run_until_parked();
+    cx.simulate_keystrokes(paste);
+    let Frame::Text(text) = commands.try_recv().unwrap() else {
+        panic!("expected paste after dismissal")
+    };
+    assert_eq!(
+        serde_json::from_str::<Value>(&text).unwrap(),
+        json!({"type":"paste","text":"private"})
+    );
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
 fn mounted_page_maps_click_and_two_page_scrolls_after_address_navigation(cx: &mut TestAppContext) {
     use gpui::{Focusable, ScrollDelta, ScrollWheelEvent, point, px};
     let (_shell, pane, _requests, commands, cx) = mounted_page(cx, 16);

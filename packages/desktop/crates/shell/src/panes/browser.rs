@@ -126,6 +126,21 @@ struct Browser {
 }
 
 impl Browser {
+    fn host_visibility(&self, window: &Window, cx: &Context<Self>) -> Option<bool> {
+        let shell = self.ctx.shell.upgrade()?;
+        Some(
+            shell
+                .read(cx)
+                .pane_visible(super::Pane::Browser, cx.entity_id(), window),
+        )
+    }
+
+    fn guard_input<T>(&mut self, _: &T, window: &mut Window, cx: &mut Context<Self>) {
+        if self.host_visibility(window, cx) == Some(false) {
+            cx.stop_propagation();
+        }
+    }
+
     fn local(&self) -> bool {
         self.ctx
             .local_info(|info| info.acp.is_none())
@@ -287,8 +302,16 @@ impl Render for Browser {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::current();
 
+        // A popup can restore stale focus under a host modal. GPUI dispatches
+        // bound edit and submit actions before the raw keyboard event.
         let frame = pane::frame()
+            .capture_action(cx.listener(Self::guard_input::<harness_input::Edit>))
+            .capture_action(cx.listener(Self::guard_input::<harness_input::Key>))
             .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                if this.host_visibility(window, cx) == Some(false) {
+                    cx.stop_propagation();
+                    return;
+                }
                 if this.captures_inspector_shortcut(&event.keystroke, window, cx) {
                     cx.stop_propagation();
                     if !event.is_held {

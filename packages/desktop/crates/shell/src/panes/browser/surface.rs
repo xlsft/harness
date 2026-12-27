@@ -295,12 +295,7 @@ impl Layer {
     }
 
     fn visible(browser: &Browser, window: &Window, cx: &Context<Browser>) -> bool {
-        window.is_window_active()
-            && browser.ctx.shell.upgrade().is_some_and(|shell| {
-                shell
-                    .read(cx)
-                    .pane_visible(crate::panes::Pane::Browser, cx.entity_id(), window)
-            })
+        window.is_window_active() && browser.host_visibility(window, cx) == Some(true)
     }
 
     fn cancel_capture(self, browser: &mut Browser, cx: &mut Context<Browser>) {
