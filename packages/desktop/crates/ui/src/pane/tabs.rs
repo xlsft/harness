@@ -82,14 +82,18 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
         let selected = self.visible.as_ref().filter(|(current, _)| current == &id);
         let select = Rc::new(select);
         let click = select.clone();
-        let tab = tab.on_click(move |_, window, cx| click(&id, window, cx));
-        let Some((_, index)) = selected else {
-            return tab;
-        };
         // A single focus handle follows the selected tab even after the pane reorders its children.
         let focus = self
             .focus
             .get_or_init(|| cx.focus_handle().tab_index(0).tab_stop(true));
+        let click_focus = focus.clone();
+        let tab = tab.on_click(move |_, window, cx| {
+            click_focus.focus(window);
+            click(&id, window, cx);
+        });
+        let Some((_, index)) = selected else {
+            return tab;
+        };
         let index = *index;
         let order = ordered.to_vec();
         let scroll = self.scroll.clone();
@@ -296,9 +300,10 @@ mod tests {
             fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
                 let order = self.tabs.order(1..=3);
                 self.tabs.reveal(&order, Some(&self.active));
-                crate::row().children(order.iter().map(|&id| {
+                crate::row().size_full().children(order.iter().map(|&id| {
                     let tab =
-                        super::super::tab(("tab", id as usize), id.to_string(), id == self.active);
+                        super::super::tab(("tab", id as usize), id.to_string(), id == self.active)
+                            .debug_selector(move || format!("tab-{id}"));
                     self.tabs.activate(
                         tab,
                         id,
@@ -315,12 +320,15 @@ mod tests {
         let (view, cx) = cx.add_window_view(|_, _| {
             let mut tabs = TabMenu::default();
             tabs.set_pinned(2, true);
-            Strip { tabs, active: 2 }
+            Strip { tabs, active: 1 }
         });
+        cx.simulate_resize(gpui::size(px(600.), px(44.)));
         cx.run_until_parked();
-        view.update_in(cx, |this, window, _| {
-            this.tabs.focus.get().unwrap().focus(window)
-        });
+        let point = cx.debug_bounds("tab-2").unwrap().center();
+        cx.simulate_mouse_move(point, None, Default::default());
+        cx.simulate_click(point, Default::default());
+        cx.run_until_parked();
+        view.read_with(cx, |this, _| assert_eq!(this.active, 2));
         for (key, expected) in [
             ("left", 3),
             ("right", 2),
