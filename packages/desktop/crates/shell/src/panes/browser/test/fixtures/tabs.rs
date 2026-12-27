@@ -665,6 +665,43 @@ fn page_hover_does_not_turn_into_a_drag_after_inspector_press(cx: &mut TestAppCo
 }
 
 #[gpui::test]
+fn paste_routes_unicode_text_once_to_the_focused_browser_surface(cx: &mut TestAppContext) {
+    use gpui::{ClipboardItem, KeyUpEvent, Keystroke, point, px};
+    let (_pane, cx, commands) = docked_browser(cx, 16);
+    let page = cx.debug_bounds("browser-page").unwrap();
+    let inspector = cx.debug_bounds("browser-inspector").unwrap();
+    let shortcut = if cfg!(target_os = "macos") {
+        "cmd-v"
+    } else {
+        "ctrl-v"
+    };
+    let content = "поиск 世界\n🦀";
+    cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(content.into())));
+    for (location, tab) in [
+        (
+            point(inspector.center().x + px(4.), inspector.center().y),
+            Some("tools"),
+        ),
+        (page.center(), None),
+    ] {
+        cx.simulate_click(location, Default::default());
+        assert_eq!(drag_events(&commands).len(), 2);
+        cx.simulate_keystrokes(shortcut);
+        cx.simulate_event(KeyUpEvent {
+            keystroke: Keystroke::parse(shortcut).unwrap(),
+        });
+        let Frame::Text(text) = commands.try_recv().unwrap() else {
+            panic!("expected paste")
+        };
+        let command: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(command["type"], "paste");
+        assert_eq!(command["text"], content);
+        assert_eq!(command["tab"].as_str(), tab);
+        assert!(commands.is_empty());
+    }
+}
+
+#[gpui::test]
 fn pending_hover_cannot_displace_key_release(cx: &mut TestAppContext) {
     use gpui::{KeyUpEvent, Keystroke};
     let (_pane, cx, commands) = docked_browser(cx, 2);
