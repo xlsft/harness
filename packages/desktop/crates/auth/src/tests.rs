@@ -29,6 +29,13 @@ fn login_hint_preserves_the_base_path_but_rejects_credentials_and_parameters() {
         "https://user@server.test",
         "https://server.test/?token=value",
         "https://server.test/#device",
+        "https://server.\ntest",
+        "\thttps://server.test",
+        "https://server.test\\path",
+        "https://@server.test",
+        "https:///server.test",
+        "https:server.test",
+        "https://server.test/two words",
         "file:///path",
         "",
     ] {

@@ -37,12 +37,14 @@ pub(super) async fn authenticate(
     }
     // Unavailable or malformed preferences must not block manual sign-in.
     let preferences = Preferences::login_server(auth.isolated_home()).ok();
-    let mut server = preferences
-        .as_ref()
-        .and_then(|file| file.read::<String>().ok().flatten())
+    let mut server = status
+        .server
         .as_deref()
         .and_then(server_hint)
-        .or_else(|| status.server.as_deref().and_then(server_hint))
+        .or_else(|| {
+            let saved = preferences.as_ref()?.read::<String>().ok()??;
+            server_hint(&saved)
+        })
         .unwrap_or_default();
     let mut error = None;
     loop {
@@ -208,6 +210,36 @@ mod tests {
                 .read::<RecentAccounts>()
                 .unwrap()
                 .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn sidecar_server_precedes_a_saved_address_and_untrusted_storage_is_ignored() {
+        let (home, auth) = profile();
+        let preferences = Preferences::login_server(auth.isolated_home()).unwrap();
+        preferences.write("https://saved.test").unwrap();
+        let status = home.path().join("signed_out_server");
+        fs::write(&status, "").unwrap();
+        let (commands, requests) = async_channel::bounded(1);
+        commands.close();
+        let (events, updates) = async_channel::bounded(1);
+        assert!(matches!(
+            authenticate(&auth, &requests, &events).await,
+            Ok(Outcome::Closed)
+        ));
+        assert!(
+            matches!(updates.recv().await.unwrap(), Update::SignedOut { server, .. } if server == "https://selected.test/path")
+        );
+        fs::remove_file(status).unwrap();
+        preferences
+            .write("https://unsafe.test/?key=secret")
+            .unwrap();
+        assert!(matches!(
+            authenticate(&auth, &requests, &events).await,
+            Ok(Outcome::Closed)
+        ));
+        assert!(
+            matches!(updates.recv().await.unwrap(), Update::SignedOut { server, .. } if server.is_empty())
         );
     }
 

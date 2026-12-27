@@ -247,11 +247,21 @@ fn web_url(value: &str) -> Result<Url, Error> {
 
 /// Validate a reusable server address without retaining credentials or device-link parameters.
 pub fn server_hint(value: &str) -> Option<String> {
-    let url = web_url(value.trim()).ok()?;
+    // The URL parser may silently discard tabs or reinterpret backslashes as separators.
+    if value.chars().any(|ch| ch.is_control() || ch == '\\') {
+        return None;
+    }
+    let address = value.trim().trim_end_matches('/');
+    let (_, location) = address.split_once("://")?;
+    let authority = location.split('/').next()?;
+    if authority.is_empty() || authority.contains('@') || address.contains(char::is_whitespace) {
+        return None;
+    }
+    let url = web_url(address).ok()?;
     if url.query().is_some() || url.fragment().is_some() {
         return None;
     }
-    Some(value.trim().trim_end_matches('/').to_owned())
+    Some(address.to_owned())
 }
 
 fn verification_url(uri: &str, base: &Url, theme: Option<&str>) -> Result<Url, Error> {

@@ -17,6 +17,8 @@ case "$*" in
   "whoami --json")
     if [ -f upgrade ]; then
       echo '{"signed_in":false,"event":"error","server":"https://upgrade.test","incompatible":{"current":"1.1.0","minimum":"1.2.0","serverVersion":"1.2.0","saved":true}}'
+    elif [ -f signed_out_server ]; then
+      echo '{"signed_in":false,"server":"https://selected.test/path/"}'
     elif [ -f signed_in ]; then
       echo '{"signed_in":true,"server":"https://managed.test","email":"user@example.org"}'
     else
