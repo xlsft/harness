@@ -303,6 +303,54 @@ fn recording_keeps_page_input_live_and_only_shows_the_published_path(cx: &mut Te
 }
 
 #[gpui::test]
+fn editing_follows_the_visible_tab_even_when_the_snapshot_omits_the_active_id(
+    cx: &mut TestAppContext,
+) {
+    use gpui::EntityInputHandler;
+    use harness_input::Edit;
+    let (pane, cx) = toolbar_fixture(cx);
+    let address = pane.read_with(cx, |browser, _| browser.address.clone());
+    let snapshot = |id: &str, url: &str, active: &str| BrowserState {
+        session_id: "s".into(),
+        active_tab_id: active.into(),
+        running: true,
+        tabs: vec![BrowserTab {
+            tab_id: id.into(),
+            url: url.into(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    pane.update_in(cx, |browser, window, cx| {
+        browser.accept(snapshot("a", "https://example.org", "a"), window, cx);
+    });
+    cx.run_until_parked();
+    let field = cx.debug_bounds("browser-address").unwrap();
+    cx.simulate_click(field.center(), Default::default());
+    cx.dispatch_action(Edit::SelectAll);
+    address.update_in(cx, |input, window, cx| {
+        input.replace_text_in_range(None, "поиск", window, cx);
+    });
+    cx.run_until_parked();
+    cx.dispatch_action(Edit::SelectAll);
+    pane.update_in(cx, |browser, window, cx| {
+        browser.accept(
+            snapshot("a", "https://example.org/redirect", ""),
+            window,
+            cx,
+        );
+    });
+    address.read_with(cx, |input, _| {
+        assert_eq!(input.value(), "поиск");
+        assert_eq!(input.selection(), 0.."поиск".len());
+    });
+    pane.update_in(cx, |browser, window, cx| {
+        browser.accept(snapshot("b", "about:blank", ""), window, cx);
+    });
+    address.read_with(cx, |input, _| assert!(input.value().is_empty()));
+}
+
+#[gpui::test]
 fn viewport_row_tracks_the_painted_page_and_sends_presets(cx: &mut TestAppContext) {
     use super::Preset;
     use gpui::{point, px};

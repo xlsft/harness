@@ -125,7 +125,10 @@ impl Browser {
     }
 
     fn tab(&self) -> Option<&BrowserTab> {
-        let state = self.state.as_ref()?;
+        Self::selected_tab(self.state.as_ref()?)
+    }
+
+    fn selected_tab(state: &BrowserState) -> Option<&BrowserTab> {
         state
             .tabs
             .iter()

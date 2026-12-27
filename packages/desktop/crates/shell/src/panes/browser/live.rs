@@ -95,24 +95,24 @@ impl Browser {
         true
     }
 
-    fn accept(&mut self, state: BrowserState, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn accept(
+        &mut self,
+        state: BrowserState,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if state.session_id != self.ctx.session_id {
             return;
         }
-        let switched = self
-            .state
-            .as_ref()
-            .is_none_or(|current| current.active_tab_id != state.active_tab_id);
+        // An absent active ID falls back to the first tab in the strip and in the address bar.
+        let current = self.tab();
+        let next = Self::selected_tab(&state);
+        let switched =
+            self.state.is_none() || current.map(|tab| &tab.tab_id) != next.map(|tab| &tab.tab_id);
         if switched {
             self.viewport.reset();
             self.clear_surfaces(Some(window), cx);
-        } else if let Some(current) = self.tab()
-            && state
-                .tabs
-                .iter()
-                .find(|tab| tab.tab_id == current.tab_id)
-                .is_none_or(|tab| tab.url != current.url)
-        {
+        } else if current.map(|tab| &tab.url) != next.map(|tab| &tab.url) {
             self.surface.reset_cursor();
         }
         self.state = Some(state);
