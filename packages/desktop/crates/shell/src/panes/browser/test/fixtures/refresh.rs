@@ -94,11 +94,6 @@ struct Viewer<'a> {
 }
 
 fn viewer(cx: &mut TestAppContext, capacity: usize) -> Viewer<'_> {
-    use harness_actions::socket::Socket;
-    use harness_session::Session;
-    use harness_wire::harness::agent::v1::{OpenBrowserResponse, SessionInfo, SubscribeResponse};
-    use std::sync::{Arc, RwLock};
-
     cx.update(harness_input::init);
     let cx = cx.add_empty_window();
     let (ctx, requests) = fixture();
@@ -107,6 +102,20 @@ fn viewer(cx: &mut TestAppContext, capacity: usize) -> Viewer<'_> {
         .downcast::<Browser>()
         .ok()
         .unwrap();
+    attach_viewer(pane, cx, (ctx, requests), capacity)
+}
+
+fn attach_viewer(
+    pane: gpui::Entity<Browser>,
+    cx: &mut gpui::VisualTestContext,
+    (ctx, requests): (PaneContext, async_channel::Receiver<Command>),
+    capacity: usize,
+) -> Viewer<'_> {
+    use harness_actions::socket::Socket;
+    use harness_session::Session;
+    use harness_wire::harness::agent::v1::{OpenBrowserResponse, SessionInfo, SubscribeResponse};
+    use std::sync::{Arc, RwLock};
+
     cx.update(|window, cx| {
         pane.update(cx, |pane, cx| {
             let mut session = Session::new("s");
@@ -117,6 +126,7 @@ fn viewer(cx: &mut TestAppContext, capacity: usize) -> Viewer<'_> {
                 }),
                 ..Default::default()
             });
+            pane.ctx = ctx.clone();
             pane.ctx.session = Some(Arc::new(RwLock::new(session)));
             pane.reader = Some(cx.spawn_in(window, async move |pane, cx| {
                 connect(&ctx, &pane, cx, &mut None).await.unwrap();

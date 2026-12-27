@@ -95,6 +95,124 @@ fn stream(viewer: &mut Viewer<'_>, frames: Vec<Frame>) -> Feed {
     }
 }
 
+#[gpui::test(seed = 14)]
+fn mixed_pressure_drains_shift_wheel_and_release_before_the_delayed_tab(cx: &mut TestAppContext) {
+    use super::{attach_viewer, fixture, frame};
+    use crate::panes::browser::navigation::tabs::toolbar_with;
+    use gpui::{KeyUpEvent, Keystroke, Modifiers, ScrollDelta, ScrollWheelEvent, point, px};
+    use serde_json::Value;
+
+    let (pane, cx) = toolbar_with(cx, |browser| browser.preview = None);
+    let mut live = attach_viewer(pane, cx, fixture(), CAPACITY);
+    live.cx.update(|window, _| window.activate_window());
+    assert!(live.out.try_send(frame("a", 720)).is_ok());
+    live.cx.run_until_parked();
+    live.pane
+        .update_in(live.cx, |browser, window, _| browser.focus.focus(window));
+    live.cx.run_until_parked();
+    let center = |cx: &mut gpui::VisualTestContext| {
+        cx.debug_bounds("browser-page")
+            .expect("painted browser frame")
+            .center()
+    };
+    let at = center(live.cx);
+    let wheel = |position, shift| ScrollWheelEvent {
+        position,
+        delta: ScrollDelta::Pixels(point(px(0.), px(-0.75))),
+        modifiers: Modifiers {
+            shift,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let read = |commands: &async_channel::Receiver<Frame>| {
+        let Frame::Text(text) = commands.try_recv().expect("expected viewer command") else {
+            panic!("unexpected binary input")
+        };
+        serde_json::from_str::<Value>(&text).unwrap()
+    };
+    let select = json!({"type":"switchTab","tab":"b"});
+    live.cx.simulate_keystrokes("shift-a");
+    for _ in 0..COUNT {
+        live.cx.simulate_event(wheel(at, true));
+    }
+    // Keep the command reader stalled while the foreground frame producer
+    // repeatedly fills its independent socket-output queue.
+    stream(&mut live, (0..COUNT).map(|_| frame("a", 720)).collect());
+    assert_eq!(live.commands.capacity(), Some(CAPACITY));
+    assert_eq!(live.commands.len(), CAPACITY - 1);
+    live.pane.update(live.cx, |browser, cx| {
+        assert_eq!(browser.held_keys(), 1);
+        assert!(!browser.send(select.clone(), cx));
+    });
+    live.cx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("shift-a").unwrap(),
+    });
+    live.pane.update(live.cx, |browser, cx| {
+        assert_eq!(browser.held_keys(), 0);
+        assert!(browser.backlog.pending_release(None));
+        assert!(browser.send(select.clone(), cx));
+    });
+    let down = read(&live.commands);
+    assert_eq!(down["event"], "down");
+    assert_eq!(down["code"], "KeyA");
+    assert_eq!(down["modifiers"], 8);
+    let first = read(&live.commands);
+    live.cx
+        .background_executor
+        .advance_clock(Duration::from_millis(8));
+    live.cx.run_until_parked();
+    assert!(live.commands.is_full());
+    let mut distance = 0.;
+    for command in [first, read(&live.commands), read(&live.commands)] {
+        assert_eq!(command["event"], "wheel");
+        assert_eq!(command["modifiers"], 8);
+        distance += command["deltaY"].as_f64().unwrap();
+    }
+    assert_eq!(distance, COUNT as f64 * 0.75);
+    let up = read(&live.commands);
+    assert_eq!(up["event"], "up");
+    assert_eq!(up["code"], down["code"]);
+    assert_eq!(read(&live.commands), select);
+    assert!(live.commands.is_empty());
+
+    let mut transition = vec![
+        Frame::Text(
+            json!({"type":"state","state":{"sessionId":"s","activeTabId":"b"}}).to_string(),
+        ),
+        frame("b", 640),
+    ];
+    transition.extend((0..COUNT).map(|_| frame("a", 720)));
+    stream(&mut live, transition);
+    live.pane.read_with(live.cx, |browser, _| {
+        assert!(browser.state.is_none());
+        assert!(browser.surface.dimensions().is_none());
+        assert!(browser.backlog.is_empty());
+    });
+    live.cx.simulate_event(wheel(at, false));
+    assert!(live.commands.is_empty());
+    let Command::Query(Query::ListBrowserTabs(call)) = live.requests.try_recv().unwrap() else {
+        panic!("expected tab approval")
+    };
+    call.reply
+        .try_send(Ok(ListBrowserTabsResponse {
+            state: Some(state("b", "https://example.org/b")),
+        }))
+        .unwrap();
+    live.cx.run_until_parked();
+    live.pane.read_with(live.cx, |browser, _| {
+        assert!(browser.switching.is_none());
+        assert_eq!(browser.surface.dimensions(), Some(size(640., 480.)));
+    });
+    let current = center(live.cx);
+    live.cx.simulate_event(wheel(current, false));
+    let resumed = read(&live.commands);
+    assert_eq!(resumed["event"], "wheel");
+    assert_eq!(resumed["modifiers"], 0);
+    assert!((resumed["x"].as_f64().unwrap() - 320.).abs() < 0.5);
+    assert!(live.commands.is_empty());
+}
+
 type Commits = Rc<RefCell<Vec<(usize, Instant)>>>;
 
 fn instrument(cx: &mut TestAppContext) -> (Viewer<'_>, Commits) {

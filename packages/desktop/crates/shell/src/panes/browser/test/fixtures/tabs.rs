@@ -612,7 +612,7 @@ fn toolbar_fixture(
 
 // Mount the requested phase before the first paint. GPUI retains old selectors
 // in its frame buffers, so a previously painted mark cannot prove absence.
-fn toolbar_with(
+pub(in crate::panes::browser) fn toolbar_with(
     cx: &mut TestAppContext,
     prepare: impl FnOnce(&mut Browser) + 'static,
 ) -> (gpui::Entity<Browser>, &mut gpui::VisualTestContext) {
