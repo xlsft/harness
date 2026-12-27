@@ -227,19 +227,12 @@ impl Browser {
             Some(leading),
         )
         .when(tab.console_errors > 0, |item| {
-            item.child(
+            item.child(pane::tab_status(
                 div()
-                    // A visible GPUI tooltip retains the count captured when it opened.
-                    .id(("console-errors", tab.console_errors as usize))
-                    .flex_none()
-                    .text_size(px(11.))
                     .text_color(theme.bad)
-                    .tooltip(harness_ui::tooltip(harness_locales::format_tt(
-                        "browser.tab.consoleErrors",
-                        &[&tab.console_errors],
-                    )))
                     .child(tab.console_errors.to_string()),
-            )
+                harness_locales::format_tt("browser.tab.consoleErrors", &[&tab.console_errors]),
+            ))
         });
         let browser = cx.weak_entity();
         let tab = self.tabs.activate_with_cursor(

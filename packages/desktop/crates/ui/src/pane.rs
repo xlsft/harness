@@ -291,6 +291,7 @@ fn tab_label(
     leading: Option<gpui::AnyElement>,
     title: impl Into<TabLabel>,
     selected: bool,
+    workspace: bool,
 ) -> Stateful<Div> {
     let theme = Theme::current();
 
@@ -303,13 +304,21 @@ fn tab_label(
         .hover(|style| style.text_color(theme.strong))
         .focus(|style| style.text_color(theme.strong))
         .min_w_0()
-        .px(px(12.))
+        .pr(px(12.))
         .gap(px(8.))
         .text_size(px(12.))
         .text_color(if selected { theme.strong } else { theme.muted })
-        .when(!hint.is_empty(), |tab| tab.tooltip(tooltip(hint)))
-        .children(leading)
-        .child(div().min_w_0().truncate().child(text))
+        .child(crate::tooltip::live_hint(
+            "tab-label",
+            row()
+                .min_w_0()
+                .when(workspace, |label| label.h_full())
+                .pl(px(12.))
+                .gap(px(8.))
+                .children(leading)
+                .child(div().min_w_0().truncate().child(text)),
+            hint,
+        ))
 }
 
 /// Arrange filter choices in a wrapping group instead of scrolling the pane.
@@ -325,13 +334,22 @@ pub fn filter_tab(
 ) -> Stateful<Div> {
     let theme = Theme::current();
 
-    tab_label(id, None, title, selected)
+    tab_label(id, None, title, selected, false)
         .py(px(4.))
         .border_1()
         .border_color(gpui::transparent_black())
         .when(selected, |tab| {
             tab.border_color(theme.line).bg(theme.raised)
         })
+}
+
+/// Keep a changing status hint separate from the tab label and close target.
+pub fn tab_status(content: Div, hint: impl Into<SharedString>) -> impl IntoElement {
+    crate::tooltip::live_hint(
+        "tab-status",
+        content.flex_none().text_size(px(11.)),
+        hint.into(),
+    )
 }
 
 /// Add the shared workspace close button and Delete key to a tab without activating it.
@@ -345,7 +363,7 @@ pub fn closable_tab(
     let activate = close.clone();
     let mut button = crate::icon_button("tab-close", "close", tt("common.tabs.close"))
         .size(11.)
-        .hit_size(13.)
+        .inline_icon()
         .disabled(disabled)
         .on_click(move |event, window, cx| {
             cx.stop_propagation();
@@ -355,7 +373,7 @@ pub fn closable_tab(
         button = button.reveal_on_hover("workspace-tab");
     }
     tab.group("workspace-tab")
-        .pr(px(6.))
+        .pr(px(8.))
         .child(button)
         .on_key_down(move |event, window, cx| {
             if event.keystroke.key == "delete"
@@ -387,7 +405,7 @@ pub fn workspace_tab(
 ) -> Stateful<Div> {
     let theme = Theme::current();
 
-    tab_label(id, leading, title, selected)
+    tab_label(id, leading, title, selected, true)
         .relative()
         .flex_none()
         .h_full()
@@ -664,6 +682,121 @@ mod tests {
             assert_eq!(header.size.height, px(height));
             assert_eq!(tab.top() >= control.bottom(), width < 320.);
         }
+    }
+
+    #[gpui::test]
+    fn tab_hints_follow_content_changes_without_stealing_the_close_target(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        use crate::tooltip::PaintedHints;
+        use std::time::Duration;
+        struct Example {
+            url: &'static str,
+            errors: &'static str,
+            closes: usize,
+        }
+        impl Render for Example {
+            fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+                let tab = workspace_tab(
+                    "tab",
+                    TabLabel {
+                        text: "Example".into(),
+                        hint: self.url.into(),
+                    },
+                    true,
+                    None,
+                )
+                .debug_selector(|| "tab".into())
+                .child(tab_status(
+                    div().debug_selector(|| "count".into()).child(self.errors),
+                    self.errors,
+                ));
+                row()
+                    .h(px(44.))
+                    .child(PaintedHints::marker(None))
+                    .child(closable_tab(
+                        tab,
+                        true,
+                        false,
+                        cx.listener(|this, _, _, _| this.closes += 1),
+                    ))
+            }
+        }
+
+        let hints = PaintedHints::install(cx);
+        let (view, cx) = cx.add_window_view(|_, _| Example {
+            url: "before",
+            errors: "1",
+            closes: 0,
+        });
+        cx.simulate_resize(gpui::size(px(480.), px(200.)));
+        cx.run_until_parked();
+        let tab = cx.debug_bounds("tab").unwrap();
+        let count = cx.debug_bounds("count").unwrap();
+        assert_eq!(tab.right() - count.right(), px(28.));
+        let title = gpui::point(tab.left() + px(16.), count.center().y);
+        cx.simulate_mouse_move(title, None, Default::default());
+        cx.run_until_parked();
+        cx.background_executor
+            .advance_clock(Duration::from_millis(250));
+        view.update(cx, |view, cx| {
+            view.url = "pending";
+            cx.notify()
+        });
+        cx.run_until_parked();
+        cx.background_executor
+            .advance_clock(Duration::from_millis(300));
+        cx.run_until_parked();
+        hints.assert_visible(&["pending"]);
+        view.update(cx, |view, cx| {
+            view.url = "current";
+            cx.notify()
+        });
+        cx.run_until_parked();
+        hints.assert_visible(&["current"]);
+        view.update(cx, |view, cx| {
+            view.url = "";
+            cx.notify()
+        });
+        cx.run_until_parked();
+        hints.assert_visible(&[]);
+        view.update(cx, |view, cx| {
+            view.url = "current";
+            cx.notify()
+        });
+        cx.run_until_parked();
+        cx.simulate_mouse_move(count.center(), None, Default::default());
+        cx.run_until_parked();
+        cx.background_executor
+            .advance_clock(Duration::from_millis(550));
+        cx.run_until_parked();
+        hints.assert_visible(&["1"]);
+        view.update(cx, |view, cx| {
+            view.errors = "9";
+            cx.notify()
+        });
+        cx.run_until_parked();
+        hints.assert_visible(&["9"]);
+        let close = gpui::point(tab.right() - px(19.), tab.top() + px(3.));
+        cx.simulate_mouse_move(close, None, Default::default());
+        cx.run_until_parked();
+        cx.background_executor
+            .advance_clock(Duration::from_millis(550));
+        cx.run_until_parked();
+        hints.assert_visible(&[]);
+        cx.simulate_click(close, Default::default());
+        view.update(cx, |view, cx| {
+            assert_eq!(view.closes, 1);
+            view.url = "";
+            cx.notify()
+        });
+        cx.run_until_parked();
+        cx.simulate_mouse_move(title, None, Default::default());
+        cx.run_until_parked();
+        cx.background_executor
+            .advance_clock(Duration::from_millis(550));
+        cx.run_until_parked();
+        hints.assert_visible(&[]);
     }
 
     #[gpui::test]

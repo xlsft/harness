@@ -47,6 +47,7 @@ pub struct Button {
     selected: bool,
     disabled: bool,
     handler: Option<Handler>,
+    inline: bool,
 }
 
 /// Create an outlined action with a stable ID and localized label.
@@ -63,6 +64,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Butto
         selected: false,
         disabled: false,
         handler: None,
+        inline: false,
     }
 }
 
@@ -158,6 +160,12 @@ impl Button {
         self
     }
 
+    /// Use the glyph width and parent height without a separate tooltip or button chrome.
+    pub(crate) fn inline_icon(mut self) -> Self {
+        self.inline = matches!(self.content, Content::Icon(_));
+        self
+    }
+
     /// Handle pointer clicks or keyboard activation when enabled.
     pub fn on_click(
         mut self,
@@ -245,8 +253,11 @@ impl RenderOnce for Button {
                 } else {
                     transparent_black().into()
                 })
-                .w(px(self.hit_size))
-                .tooltip(tooltip(self.label))
+                .when_else(
+                    self.inline,
+                    |button| button.border_0().w(px(self.size)).h_full(),
+                    |button| button.w(px(self.hit_size)).tooltip(tooltip(self.label)),
+                )
                 .when(handler.is_some(), |s| s.group(ICON_GROUP))
                 .child(status_icon_with(
                     "button-state",
@@ -294,7 +305,7 @@ impl RenderOnce for Button {
             theme.accent
         };
         let control = control.focus(|s| s.opacity(1.).border_color(focus));
-        if switch {
+        if switch || self.inline {
             return control;
         }
         match self.variant {
