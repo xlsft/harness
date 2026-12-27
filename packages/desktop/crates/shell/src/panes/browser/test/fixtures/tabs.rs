@@ -3010,6 +3010,45 @@ fn full_channel_preserves_wheel_totals_targets_and_the_last_fraction(cx: &mut Te
 }
 
 #[gpui::test]
+fn recovered_writer_delivers_click_and_paste_before_wheel_retry(cx: &mut TestAppContext) {
+    let (pane, cx, commands) = docked_browser(cx, 3);
+    let (page, _) = dock_bounds(cx);
+    for click in [true, false] {
+        pane.update(cx, |browser, cx| {
+            for _ in 0..4 {
+                assert!(browser.send(scroll_delta(1.), cx));
+            }
+        });
+        for _ in 0..3 {
+            next_wheel(&commands);
+        }
+        assert!(commands.is_empty());
+        if click {
+            cx.simulate_click(page.center(), Default::default());
+            cx.update(|window, cx| assert!(pane.read(cx).focus.is_focused(window)));
+            next_wheel(&commands);
+            let events = drag_events(&commands);
+            assert_eq!(events.len(), 2);
+            assert_eq!(events[0]["event"], "down");
+            assert_eq!(events[1]["event"], "up");
+        } else {
+            let paste = json!({"type":"paste","text":"世界"});
+            pane.update(cx, |browser, cx| {
+                assert!(browser.send(paste.clone(), cx));
+                assert!(browser.notice.is_none());
+            });
+            next_wheel(&commands);
+            let Frame::Text(text) = commands.try_recv().unwrap() else {
+                panic!("expected paste");
+            };
+            assert_eq!(serde_json::from_str::<Value>(&text).unwrap(), paste);
+        }
+    }
+    advance_input(cx);
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
 fn wheel_backlog_preserves_click_order_and_release_reservation(cx: &mut TestAppContext) {
     let (pane, cx, commands) = docked_browser(cx, 2);
     pane.update(cx, |browser, cx| {

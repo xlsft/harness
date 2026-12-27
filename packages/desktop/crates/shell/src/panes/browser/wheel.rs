@@ -132,6 +132,19 @@ impl Browser {
         reserved: usize,
         cx: &mut Context<Self>,
     ) -> bool {
+        // A writer can recover between trackpad events, before the retry fires.
+        // Keep the queue intact unless the new press and its release also fit.
+        if !self.backlog.is_empty()
+            && self.switching.is_none()
+            && self.backlog.closing.is_empty()
+            && self.input.as_ref().is_some_and(|input| {
+                input.len() + self.backlog.pending.len() + reserved
+                    < input.capacity().unwrap_or(usize::MAX)
+            })
+        {
+            self.backlog.retry = None;
+            self.drain_input(cx);
+        }
         let Some(input) = &self.input else {
             return false;
         };
