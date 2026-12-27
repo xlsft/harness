@@ -1,0 +1,462 @@
+//! Interactive session terminals. Detaching the view leaves the sidecar process alive.
+mod commands;
+mod cursor;
+mod focus;
+mod input;
+mod link;
+mod mouse;
+mod screen;
+mod selection;
+mod stream;
+mod tabs;
+mod viewport;
+
+use super::{PaneContext, resource::Resource};
+use gpui::{
+    AnyView, App, ClipboardItem, Context, FocusHandle, KeyDownEvent, PromptButton, PromptLevel,
+    Window, div, prelude::*, px,
+};
+use harness_locales::{format_tt, tt};
+use harness_ui::{Theme, button, pane, row};
+use harness_wire::harness::agent::v1::{
+    CreateTerminalRequest, CreateTerminalResponse, KillTerminalRequest, ListTerminalsRequest,
+    ListTerminalsResponse,
+};
+use stream::Tab;
+
+struct Terminal {
+    ctx: PaneContext,
+    remote: Option<String>,
+    tabs: Vec<Tab>,
+    menu: pane::TabMenu<String>,
+    selected: usize,
+    wanted: Option<String>,
+    missing: bool,
+    cursor: cursor::Cursor,
+    focus: FocusHandle,
+    listing: Resource<ListTerminalsResponse>,
+    creating: Resource<CreateTerminalResponse>,
+    closing: Resource<()>,
+    confirming: bool,
+    focused: bool,
+    _focus: [gpui::Subscription; 3],
+    _requests: gpui::Subscription,
+}
+
+pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyView {
+    let remote = ctx.session.as_ref().and_then(|session| {
+        let state = session.read().ok()?;
+        let info = state.info()?;
+        info.remote.then(|| info.device_name.clone())
+    });
+    cx.new(|cx| {
+        let focus = cx.focus_handle();
+        let subscriptions = [
+            cx.on_focus(&focus, window, Terminal::focus_changed),
+            cx.on_blur(&focus, window, Terminal::focus_changed),
+            cx.observe_window_activation(window, Terminal::focus_changed),
+        ];
+        let mut pane = Terminal {
+            ctx,
+            remote,
+            tabs: Vec::new(),
+            menu: pane::TabMenu::default().with_duplicate(),
+            selected: 0,
+            wanted: None,
+            missing: false,
+            cursor: Default::default(),
+            focus,
+            focused: false,
+            _focus: subscriptions,
+            listing: Resource::default(),
+            creating: Resource::default(),
+            closing: Resource::default(),
+            confirming: false,
+            // Wait for in-flight creates, confirmations and kills before listing.
+            _requests: cx.observe_self(|pane: &mut Terminal, cx| {
+                for (index, tab) in pane.tabs.iter_mut().enumerate() {
+                    tab.report_focus(pane.focused && index == pane.selected);
+                }
+                if pane.wanted.is_some() && !pane.busy() && pane.listing.error().is_none() {
+                    pane.load(cx);
+                }
+            }),
+        };
+        if pane.remote.is_none() && !pane.ctx.session_id.is_empty() {
+            pane.focus.focus(window);
+            pane.focused = window.is_window_active();
+            pane.load(cx);
+        }
+        pane
+    })
+    .into()
+}
+
+pub(crate) fn reveal_terminal(view: &AnyView, id: String, window: &mut Window, cx: &mut App) {
+    let Ok(terminal) = view.clone().downcast::<Terminal>() else {
+        return;
+    };
+    terminal.update(cx, |pane, cx| {
+        if pane.remote.is_some() || id.is_empty() {
+            return;
+        }
+        pane.focus.focus(window);
+        pane.missing = false;
+        if let Some(index) = pane.tabs.iter().position(|t| t.info.terminal_id == id) {
+            pane.selected = index;
+            pane.wanted = None;
+            pane.listing.clear();
+        } else {
+            pane.wanted = Some(id);
+            if !pane.listing.loading() {
+                pane.listing.clear();
+            }
+        }
+        cx.notify();
+    });
+}
+
+impl Terminal {
+    fn focus_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focused = self.focus.is_focused(window) && window.is_window_active();
+        cx.notify();
+    }
+
+    fn find(&mut self, id: &str) -> Option<&mut Tab> {
+        self.tabs.iter_mut().find(|tab| tab.info.terminal_id == id)
+    }
+
+    fn busy(&self) -> bool {
+        self.listing.loading()
+            || self.creating.loading()
+            || self.closing.loading()
+            || self.confirming
+    }
+
+    fn load(&mut self, cx: &mut Context<Self>) {
+        let service = self.ctx.service.clone();
+        let request = ListTerminalsRequest {
+            session_id: self.ctx.session_id.clone(),
+        };
+        self.listing.load_then(
+            cx,
+            |pane| &mut pane.listing,
+            async move { service.list_terminals(request).await },
+            |pane, cx| {
+                let Some(list) = pane.listing.take() else {
+                    return;
+                };
+                for info in list.terminals {
+                    if info.session_id != pane.ctx.session_id
+                        || info.terminal_id.is_empty()
+                        || pane.find(&info.terminal_id).is_some()
+                    {
+                        continue;
+                    }
+                    let mut tab = Tab::new(info);
+                    tab.attach(pane.ctx.service.clone(), None, cx);
+                    pane.tabs.push(tab);
+                }
+                let target = pane.ctx.section.take().unwrap_or_default();
+                if let Some(id) = pane.wanted.take() {
+                    if let Some(index) = pane.tabs.iter().position(|t| t.info.terminal_id == id) {
+                        pane.selected = index;
+                    } else {
+                        pane.missing = true;
+                    }
+                    return;
+                }
+                pane.selected = pane
+                    .tabs
+                    .iter()
+                    .position(|t| t.info.terminal_id == target)
+                    .unwrap_or_else(|| pane.tabs.len().saturating_sub(1));
+                if std::path::Path::new(&target).is_absolute() {
+                    pane.create(target, None, cx);
+                } else if pane.tabs.is_empty() && target.is_empty() {
+                    pane.create(String::new(), None, cx);
+                }
+            },
+        );
+    }
+
+    fn create(&mut self, cwd: String, replace: Option<String>, cx: &mut Context<Self>) {
+        if self.busy() || self.remote.is_some() || self.ctx.session_id.is_empty() {
+            return;
+        }
+        let service = self.ctx.service.clone();
+        let request = CreateTerminalRequest {
+            session_id: self.ctx.session_id.clone(),
+            cwd,
+            ..Default::default()
+        };
+        let selected = self
+            .tabs
+            .get(self.selected)
+            .map(|tab| tab.info.terminal_id.clone());
+        self.creating.load_then(
+            cx,
+            |pane| &mut pane.creating,
+            async move {
+                let session_id = request.session_id.clone();
+                let response = service.create_terminal(request).await?;
+                if !response.terminal.as_ref().is_some_and(|info| {
+                    !info.terminal_id.is_empty() && info.session_id == session_id
+                }) {
+                    return Err(tt("terminal.error.tabEnded").into());
+                }
+                Ok(response)
+            },
+            move |pane, cx| {
+                let Some(CreateTerminalResponse {
+                    terminal: Some(info),
+                    ticket,
+                }) = pane.creating.take()
+                else {
+                    return;
+                };
+                pane.missing = false;
+                let mut tab = Tab::new(info);
+                tab.attach(pane.ctx.service.clone(), Some(ticket), cx);
+                if pane
+                    .tabs
+                    .get(pane.selected)
+                    .map(|tab| &tab.info.terminal_id)
+                    == selected.as_ref()
+                {
+                    pane.selected = pane.tabs.len();
+                }
+                pane.tabs.push(tab);
+                if let Some(id) = replace {
+                    pane.kill(id, cx);
+                }
+            },
+        );
+    }
+
+    fn close(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.busy() {
+            return;
+        }
+        let Some(tab) = self.tabs.get(index) else {
+            return;
+        };
+        let id = tab.info.terminal_id.clone();
+        if !tab.info.running {
+            self.kill(id, cx);
+            return;
+        }
+        self.confirming = true;
+        cx.notify();
+        let prompt = window.prompt(
+            PromptLevel::Warning,
+            tt("session.terminal.killConfirm"),
+            Some(&tab.info.title),
+            &[
+                PromptButton::cancel(tt("common.action.cancel")),
+                PromptButton::new(tt("session.terminal.kill")),
+            ],
+            cx,
+        );
+        cx.spawn(async move |owner, cx| {
+            let result = prompt.await;
+            let _ = owner.update(cx, |pane, cx| {
+                pane.confirming = false;
+                if matches!(result, Ok(1)) {
+                    pane.kill(id, cx);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn kill(&mut self, id: String, cx: &mut Context<Self>) {
+        self.kill_next(std::iter::once(id), cx);
+    }
+
+    fn kill_next(
+        &mut self,
+        mut ids: impl Iterator<Item = String> + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        if self.busy() {
+            return;
+        }
+        let Some(id) = ids.find(|id| self.find(id).is_some()) else {
+            return;
+        };
+        let service = self.ctx.service.clone();
+        let request = KillTerminalRequest {
+            terminal_id: id.clone(),
+        };
+        self.closing.load_then(
+            cx,
+            |pane| &mut pane.closing,
+            async move { service.kill_terminal(request).await.map(|_| ()) },
+            move |pane, cx| {
+                if let Some(index) = pane.tabs.iter().position(|t| t.info.terminal_id == id) {
+                    pane.tabs.remove(index);
+                    if index <= pane.selected {
+                        pane.selected = pane.selected.saturating_sub(1);
+                    }
+                }
+                if pane.tabs.is_empty() && pane.wanted.is_none() {
+                    pane.ctx
+                        .close_pane(super::Pane::Terminal, cx.entity_id(), cx);
+                } else {
+                    pane.kill_next(ids, cx);
+                }
+            },
+        );
+    }
+
+    fn paste(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.get_mut(self.selected) else {
+            return;
+        };
+        let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
+            return;
+        };
+        self.focus.focus(window);
+        if let Some(data) = input::paste(&text, tab.parser.screen().bracketed_paste()) {
+            tab.write(data);
+        } else {
+            tab.notice = Some(tt("session.terminal.pasteRestriction").into());
+        }
+        cx.notify();
+    }
+
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let key = &event.keystroke;
+        let clipboard = key.modifiers.platform || (key.modifiers.control && key.modifiers.shift);
+        if key.modifiers.shift
+            && !key.modifiers.platform
+            && matches!(key.key.as_str(), "pageup" | "pagedown")
+        {
+            if let Some(tab) = self.tabs.get_mut(self.selected) {
+                let screen = tab.parser.screen_mut();
+                let page = isize::try_from(screen.size().0.get().saturating_sub(1)).unwrap_or(1);
+                let delta = if key.key == "pageup" { page } else { -page };
+                screen.set_scrollback(screen.scrollback().saturating_add_signed(delta));
+                tab.clear_selection();
+                cx.notify();
+            }
+        } else if (clipboard && key.key == "c") || (key.modifiers.control && key.key == "insert") {
+            if let Some(text) = self
+                .tabs
+                .get(self.selected)
+                .and_then(|tab| tab.selection.text(tab.parser.screen()))
+            {
+                cx.write_to_clipboard(ClipboardItem::new_string(text));
+            }
+        } else if (key.key == "v" && clipboard) || (key.modifiers.shift && key.key == "insert") {
+            self.paste(window, cx);
+        } else if let Some(tab) = self.tabs.get_mut(self.selected)
+            && let Some(data) = input::encode(key, tab.parser.screen().application_cursor())
+        {
+            tab.write(data);
+            cx.notify();
+        } else {
+            return;
+        }
+        cx.stop_propagation();
+    }
+}
+
+impl Render for Terminal {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        let mut frame = pane::frame().child(self.toolbar(cx));
+        if let Some(device) = &self.remote {
+            let name = if device.is_empty() {
+                tt("session.terminal.remoteFallback")
+            } else {
+                device
+            };
+            return frame.child(pane::empty(
+                "term",
+                format_tt("terminal.availability.remote", &[&name]),
+                "",
+            ));
+        }
+        if self.listing.loading() {
+            return frame.child(pane::loading());
+        }
+        if let Some(error) = self.listing.error() {
+            return frame.child(pane::retry(
+                error.to_owned(),
+                cx.listener(|pane, _, _, cx| pane.load(cx)),
+            ));
+        }
+        if self.missing {
+            frame = frame.child(pane::error(tt("terminal.error.tabEnded").to_owned()));
+        }
+        if let Some(error) = self.creating.error().or_else(|| self.closing.error()) {
+            frame = frame.child(pane::error(error.to_owned()));
+        }
+        let Some(tab) = self.tabs.get(self.selected) else {
+            return frame.child(if self.creating.loading() {
+                pane::loading()
+            } else {
+                pane::empty(
+                    "term",
+                    tt("terminal.tabs.empty"),
+                    tt("terminal.tabs.emptyHint"),
+                )
+            });
+        };
+        frame = frame.child(self.screen_menu(tab, window, cx));
+        if let Some(notice) = &tab.notice {
+            frame = frame.child(
+                row()
+                    .p_2()
+                    .text_color(theme.warn)
+                    .child(notice.clone())
+                    .when(tab.failed, |bar| {
+                        bar.child(
+                            button("terminal-retry", tt("common.action.retry")).on_click(
+                                cx.listener(|pane, _, _, cx| {
+                                    if let Some(tab) = pane.tabs.get_mut(pane.selected) {
+                                        tab.attach(pane.ctx.service.clone(), None, cx);
+                                        cx.notify();
+                                    }
+                                }),
+                            ),
+                        )
+                    }),
+            );
+        }
+        if let Some(code) = tab.info.exit_code {
+            let id = tab.info.terminal_id.clone();
+            let cwd = tab.info.cwd.clone();
+            frame = frame.child(
+                row()
+                    .gap(px(9.))
+                    .border_t_1()
+                    .border_color(theme.line)
+                    .px(px(12.))
+                    .py(px(8.))
+                    .text_size(px(12.))
+                    .text_color(theme.muted)
+                    .child(tt("terminal.process.exitCode"))
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_color(if code == 0 { theme.strong } else { theme.bad })
+                            .child(code.to_string()),
+                    )
+                    .child(
+                        button("terminal-restart", tt("terminal.action.restart"))
+                            .disabled(self.busy())
+                            .on_click(cx.listener(move |pane, _, window, cx| {
+                                pane.focus.focus(window);
+                                pane.create(cwd.clone(), Some(id.clone()), cx);
+                            })),
+                    ),
+            );
+        }
+        frame
+    }
+}
