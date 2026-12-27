@@ -222,8 +222,11 @@ impl Shell {
             heading
                 .group("history-group")
                 .child(
-                    interactive(header)
+                    header
+                        .tab_index(0)
+                        .focus(|style| style.bg(theme.raised).text_color(theme.strong))
                         .debug_selector(move || selector.clone())
+                        .hover(|style| style.text_color(theme.strong))
                         .cursor(gpui::CursorStyle::OpenHand)
                         .on_mouse_down(
                             gpui::MouseButton::Right,
@@ -367,7 +370,7 @@ impl Shell {
             .child(
                 div()
                     .absolute()
-                    .right(px(5.))
+                    .right(px(9.))
                     .top(px(4.))
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(

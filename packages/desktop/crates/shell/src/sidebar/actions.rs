@@ -80,7 +80,7 @@ impl Shell {
                     .group_hover("session-row", |style| style.opacity(1.))
                     .bg(theme.hover)
                     .tooltip(tooltip(tt("session.history.actions")))
-                    .child(icon("more", 14., theme.strong)),
+                    .child(icon("more", 13., theme.strong)),
                 MenuAnchor::TopRight,
             ),
             Location::Header => (
