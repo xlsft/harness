@@ -6,6 +6,7 @@ mod diff;
 mod fonts;
 mod icons;
 mod keycap;
+mod layer;
 mod mark;
 mod masks;
 mod menu;

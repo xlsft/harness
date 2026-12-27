@@ -3,7 +3,7 @@
 use crate::{Theme, column, icon_button, pane, row};
 use gpui::{
     AnyElement, App, ElementId, FocusHandle, KeyDownEvent, MouseButton, Rgba, SharedString, Window,
-    anchored, deferred, div, point, prelude::*, px,
+    anchored, div, point, prelude::*, px,
 };
 use harness_locales::tt;
 use std::rc::Rc;
@@ -303,7 +303,7 @@ impl RenderOnce for Modal {
                 )
             })
             .child(dialog);
-        deferred(anchored().position(point(px(0.), px(0.))).child(overlay))
+        crate::layer::layer(anchored().position(point(px(0.), px(0.))).child(overlay))
     }
 }
 

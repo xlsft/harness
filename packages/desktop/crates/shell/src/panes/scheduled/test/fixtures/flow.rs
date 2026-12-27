@@ -64,6 +64,32 @@ fn removing_a_task_invalidates_its_inflight_history(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn schedule_trigger_and_frequency_menus_close_before_the_dialog(cx: &mut TestAppContext) {
+    use gpui::{px, size};
+
+    let (pane, requests, cx) = fixture(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.update(|window, cx| pane.update(cx, |this, cx| this.edit(None, false, window, cx)));
+    cx.run_until_parked();
+    let mut prior = None;
+    for selector in ["menu-trigger-trigger", "menu-trigger-frequency"] {
+        let trigger = cx.debug_bounds(selector).unwrap();
+        cx.simulate_click(trigger.center(), Default::default());
+        cx.run_until_parked();
+        // GPUI retains debug bounds after dismissal. Each trigger must move the popup.
+        let panel = cx.debug_bounds("menu-panel").unwrap();
+        assert_ne!(prior.replace(panel), Some(panel), "{selector}");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        pane.read_with(cx, |this, _| assert!(this.editor.is_some()));
+    }
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    pane.read_with(cx, |this, _| assert!(this.editor.is_none()));
+    assert!(requests.is_empty());
+}
+
+#[gpui::test]
 fn schedule_dialog_preserves_the_list_and_rejects_dismissal_during_save(cx: &mut TestAppContext) {
     use gpui::{point, px, size};
 

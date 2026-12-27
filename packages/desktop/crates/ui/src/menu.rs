@@ -4,8 +4,8 @@ use std::{cell::Cell, rc::Rc};
 
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, Corner, ElementId, Entity, FocusHandle, Focusable,
-    KeyDownEvent, Pixels, RenderOnce, ScrollHandle, SharedString, Window, anchored, canvas,
-    deferred, div, point, prelude::*, px,
+    KeyDownEvent, Pixels, RenderOnce, ScrollHandle, SharedString, Window, anchored, canvas, div,
+    point, prelude::*, px,
 };
 
 use crate::{Theme, column, group_action, icon, list_row, row, tooltip};
@@ -512,6 +512,7 @@ impl RenderOnce for Menu {
         });
         let bounds = state.read(cx).bounds.clone();
         let mut trigger = row()
+            .debug_selector(|| format!("menu-trigger-{}", self.id))
             .id(self.id)
             .min_w_0()
             .relative()
@@ -626,7 +627,7 @@ impl RenderOnce for Menu {
                             }))
                             .into_any_element()
                     });
-            deferred(anchored().position(position).anchor(corner).child(popup)).with_priority(1)
+            crate::layer::layer(anchored().position(position).anchor(corner).child(popup))
         });
         let open = {
             let state = state.clone();
