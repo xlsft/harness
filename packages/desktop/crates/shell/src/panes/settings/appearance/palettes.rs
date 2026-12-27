@@ -1,13 +1,14 @@
 use super::preview;
-use crate::Shell;
+use crate::{Shell, preferences::ModeChanged};
 use gpui::{
     App, AppContext, Context, Div, Entity, Global, Render, ScrollHandle, Stateful, Task, Window,
     div, prelude::*, px,
 };
 use harness_locales::tt;
 use harness_ui::{PALETTES, Palette, Theme, column, icon, list_action, pane, row, tooltip};
+use std::sync::Arc;
 
-type Writer = fn(&str, &str) -> std::io::Result<()>;
+type Writer = Arc<dyn Fn(&str, &str, &str) -> std::io::Result<()> + Send + Sync>;
 
 struct Installed(Entity<Picker>);
 impl Global for Installed {}
@@ -20,10 +21,35 @@ pub(super) struct Picker {
 
 impl Shell {
     /// Restore local light and dark palettes before mounting the first window.
-    pub fn install_palettes(light: &str, dark: &str, save: Writer, cx: &mut App) {
+    pub fn install_palettes(
+        light: &str,
+        dark: &str,
+        save: fn(&str, &str) -> std::io::Result<()>,
+        cx: &mut App,
+    ) {
+        Self::install_appearance(
+            Theme::mode(),
+            light,
+            dark,
+            move |_, light, dark| save(light, dark),
+            cx,
+        );
+    }
+
+    /// Restore the last device mode and persist changes together with the local palette IDs.
+    pub fn install_appearance(
+        mode: &str,
+        light: &str,
+        dark: &str,
+        save: impl Fn(&str, &str, &str) -> std::io::Result<()> + Send + Sync + 'static,
+        cx: &mut App,
+    ) {
+        Theme::set_mode(mode);
         Theme::set_palette("light", light, cx);
         Theme::set_palette("dark", dark, cx);
         let picker = cx.new(|cx: &mut Context<Picker>| {
+            cx.observe_global::<ModeChanged>(|picker, cx| picker.persist(cx))
+                .detach();
             cx.on_app_quit(|picker, _| {
                 let pending = picker.pending.take();
                 async move {
@@ -34,7 +60,7 @@ impl Shell {
             })
             .detach();
             Picker {
-                save,
+                save: Arc::new(save),
                 pending: None,
                 failed: false,
             }
@@ -65,17 +91,19 @@ impl Picker {
             return;
         }
         self.failed = false;
-        let save = self.save;
+        let save = self.save.clone();
         self.pending = Some(cx.spawn(async move |picker, cx| {
-            // Serialize writes and pick up the most recent pair if it changed during I/O.
+            // Serialize writes and pick up the most recent selection if it changed during I/O.
             loop {
-                let snapshot = choices();
+                let mode = Theme::mode();
+                let (light, dark) = choices();
+                let save = save.clone();
                 let failed = cx
                     .background_executor()
-                    .spawn(async move { save(snapshot.0, snapshot.1) })
+                    .spawn(async move { save(mode, light, dark) })
                     .await
                     .is_err();
-                if choices() == snapshot {
+                if Theme::mode() == mode && choices() == (light, dark) {
                     let _ = picker.update(cx, |picker, cx| {
                         picker.pending = None;
                         picker.failed = failed;

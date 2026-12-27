@@ -15,6 +15,9 @@ use super::{Shell, resource::Resource};
 pub struct LanguageChanged;
 impl Global for LanguageChanged {}
 
+pub(crate) struct ModeChanged;
+impl Global for ModeChanged {}
+
 pub(crate) struct LocaleWriter(pub fn(&str) -> std::io::Result<()>);
 impl Global for LocaleWriter {}
 
@@ -27,6 +30,8 @@ pub(crate) struct Device {
     pub(crate) settings: Resource<DeviceSettings>,
     saving: bool,
     invalidated: bool,
+    queued_mode: Option<UpdateDeviceSettingsRequest>,
+    rollback: Option<String>,
 }
 
 impl Device {
@@ -42,7 +47,12 @@ impl Device {
     fn disconnect(cx: &mut App) {
         if cx.has_global::<ActiveDevice>() {
             let device = cx.remove_global::<ActiveDevice>().0;
-            device.update(cx, |device, _| device.settings.clear());
+            device.update(cx, |device, cx| {
+                if let Some(mode) = device.rollback.take() {
+                    Self::apply_mode(&mode, cx);
+                }
+                *device = Self::default();
+            });
         }
     }
 
@@ -52,6 +62,15 @@ impl Device {
         patch: Option<UpdateDeviceSettingsRequest>,
         cx: &mut Context<Self>,
     ) {
+        if let Some(mode) = patch.as_ref().and_then(|request| request.theme.as_deref()) {
+            self.rollback.get_or_insert_with(|| Theme::mode().into());
+            Self::apply_mode(mode, cx);
+            if self.settings.loading() {
+                // The last mode selected during a read or write supersedes intermediate clicks.
+                self.queued_mode = patch;
+                return;
+            }
+        }
         if self.settings.loading()
             || (patch.is_none()
                 && self.settings.data().is_some()
@@ -71,17 +90,27 @@ impl Device {
         self.request(service, None, cx);
     }
 
+    fn apply_mode(mode: &str, cx: &mut App) {
+        if mode != Theme::mode() && matches!(mode, "system" | "light" | "dark") {
+            Theme::apply(mode, cx);
+            cx.set_global(ModeChanged);
+        }
+    }
+
     fn request(
         &mut self,
         service: &Service,
         patch: Option<UpdateDeviceSettingsRequest>,
         cx: &mut Context<Self>,
     ) {
+        let initial = patch.is_none() && self.settings.revision() == 0;
         self.saving = patch.is_some();
-        self.invalidated = false;
+        if !self.saving {
+            self.invalidated = false;
+        }
         let client = service.clone();
         let follow_up = service.clone();
-        self.settings.refresh_then(
+        self.settings.load_finally(
             cx,
             |this| &mut this.settings,
             async move {
@@ -97,10 +126,32 @@ impl Device {
                 value.ok_or_else(|| tt("settings.appearance.loadError").to_owned())
             },
             move |this, cx| {
-                if let Some(settings) = this.settings.data()
-                    && !settings.theme.is_empty()
-                {
-                    Theme::apply(&settings.theme, cx);
+                if let Some(patch) = this.queued_mode.take() {
+                    if let Some(settings) = this.settings.data()
+                        && !settings.theme.is_empty()
+                    {
+                        this.rollback = Some(settings.theme.clone());
+                    }
+                    this.request(&follow_up, Some(patch), cx);
+                    return;
+                }
+                let rollback = this.rollback.take();
+                if let Some(settings) = this.settings.data() {
+                    // Only the first successful snapshot can seed an unconfigured device.
+                    if initial && settings.theme.is_empty() {
+                        this.request(
+                            &follow_up,
+                            Some(UpdateDeviceSettingsRequest {
+                                theme: Some(Theme::mode().into()),
+                                ..Default::default()
+                            }),
+                            cx,
+                        );
+                        return;
+                    }
+                    Self::apply_mode(&settings.theme, cx);
+                } else if let Some(mode) = rollback {
+                    Self::apply_mode(&mode, cx);
                 }
                 if this.invalidated {
                     this.refresh(&follow_up, cx);

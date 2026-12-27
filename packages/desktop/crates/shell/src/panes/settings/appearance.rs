@@ -34,20 +34,20 @@ impl Settings {
         let theme = Theme::current();
 
         let settings = &self.device.read(cx).settings;
-        if let Some(error) = settings.error() {
-            return pane::retry(
+        let body = column().min_w_0().flex_none().gap(px(8.));
+        let failure = settings.error().map(|error| {
+            pane::retry(
                 error.to_owned(),
                 cx.listener(|this, _, _, cx| this.load_device(None, cx)),
-            );
-        }
-        if settings.loading() {
-            return pane::loading();
-        }
-        let Some(device) = settings.data() else {
-            return pane::loading();
-        };
-        let body = column().min_w_0().flex_none().gap(px(8.));
+            )
+        });
         if self.section == "sessions" {
+            if let Some(failure) = failure {
+                return failure;
+            }
+            let Some(device) = settings.data() else {
+                return pane::loading();
+            };
             let enabled = device.notifications;
             return body
                 .child(pane::section(tt("settings.sessions.defaults")))
@@ -99,5 +99,6 @@ impl Settings {
                     .text_color(theme.muted)
                     .child(tt("settings.appearance.theme.hint")),
             )
+            .children(failure)
     }
 }

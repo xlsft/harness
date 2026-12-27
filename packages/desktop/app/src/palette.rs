@@ -1,4 +1,4 @@
-//! Keep the two local palette choices independent of the device's appearance mode.
+//! Restore the last mode and both local palette choices before connecting to a device.
 
 use gpui::App;
 use harness_platform::Preferences;
@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default)]
 pub(super) struct Palettes {
+    mode: String,
     light: String,
     dark: String,
 }
@@ -26,11 +27,13 @@ impl Palettes {
 
     /// Apply both choices before any window can render and save each edit atomically.
     pub(super) fn install(self, cx: &mut App) {
-        Shell::install_palettes(
+        Shell::install_appearance(
+            &self.mode,
             &self.light,
             &self.dark,
-            |light, dark| {
+            |mode, light, dark| {
                 Preferences::palette()?.write(&Self {
+                    mode: mode.to_owned(),
                     light: light.to_owned(),
                     dark: dark.to_owned(),
                 })
@@ -50,6 +53,7 @@ mod tests {
         for (key, expected) in [("light", ("sample", "")), ("dark", ("", "sample"))] {
             let settings = MapDeserializer::<_, Error>::new([(key, "sample")].into_iter());
             let saved = Palettes::deserialize(settings).unwrap();
+            assert!(saved.mode.is_empty());
             assert_eq!((saved.light.as_str(), saved.dark.as_str()), expected);
         }
     }
