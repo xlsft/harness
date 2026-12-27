@@ -174,6 +174,7 @@ impl RenderOnce for Button {
             .justify_center()
             .h(px(self.hit_size))
             .bg(fill)
+            .rounded(theme.control_radius)
             .border_1();
         let control = match self.content {
             Content::Label => control
@@ -194,7 +195,6 @@ impl RenderOnce for Button {
             Content::Icon(name) => control
                 .border_color(transparent_black())
                 .w(px(self.hit_size))
-                .rounded(px(6.))
                 .tooltip(tooltip(self.label))
                 .child(status_icon("button-state", name, self.size, tint)),
         };

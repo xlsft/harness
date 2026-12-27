@@ -596,7 +596,7 @@ impl RenderOnce for Menu {
                     .bg(theme.hover)
                     .border_1()
                     .border_color(theme.line_strong)
-                    .rounded(px(10.))
+                    .rounded(theme.box_radius)
                     .shadow_lg()
                     .p_1()
                     .w(px(self.width).min(window.viewport_size().width - px(16.)))
@@ -680,7 +680,7 @@ impl RenderOnce for Menu {
         }
         trigger = trigger
             .track_focus(&focus)
-            .rounded(px(5.))
+            .rounded(theme.control_radius)
             .focus(|style| style.bg(theme.raised))
             .capture_key_down({
                 let open = open.clone();

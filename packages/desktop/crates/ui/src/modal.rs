@@ -213,7 +213,7 @@ impl RenderOnce for Modal {
             .max_h(max_height.max(px(0.)))
             .when_some(height, |dialog, height| dialog.h(height))
             .overflow_hidden()
-            .rounded(px(12.))
+            .rounded(theme.panel_radius)
             .border_1()
             .border_color(theme.line_strong)
             .bg(theme.ground)

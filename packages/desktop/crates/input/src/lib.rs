@@ -414,6 +414,7 @@ impl Render for TextInput {
                         |field| {
                             field
                                 .border_1()
+                                .rounded(theme.control_radius)
                                 .px_2()
                                 .py(px(if self.multiline { 6. } else { 5. }))
                         },

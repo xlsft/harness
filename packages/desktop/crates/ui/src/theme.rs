@@ -89,6 +89,9 @@ impl ThemeStore {
 /// Surface, foreground and semantic tokens shared by native controls.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Theme {
+    pub control_radius: gpui::Pixels,
+    pub box_radius: gpui::Pixels,
+    pub panel_radius: gpui::Pixels,
     pub ground: Rgba,
     pub surface: Rgba,
     pub hover: Rgba,
@@ -283,6 +286,24 @@ mod tests {
         assert!(ThemeStore::select("dark", "xlsft-dark"));
         assert_eq!(Theme::current().accent, gpui::rgb(0x2b7fff));
         assert_eq!(Theme::revision(), before.wrapping_add(2));
+    }
+
+    #[test]
+    fn native_corners_follow_live_palette_changes_and_reset_to_square() {
+        Theme::set_mode("dark");
+        for (id, expected) in [
+            ("macos-dark", [6., 10., 12.]),
+            ("cloudy-morning-dark", [8., 12., 16.]),
+            ("xlsft-dark", [0., 0., 0.]),
+        ] {
+            ThemeStore::select("dark", id);
+            let theme = Theme::current();
+            assert_eq!(
+                [theme.control_radius, theme.box_radius, theme.panel_radius],
+                expected.map(gpui::px)
+            );
+        }
+        STORE.set(ThemeStore::default());
     }
 
     #[test]

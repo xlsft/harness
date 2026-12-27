@@ -118,7 +118,17 @@ impl Palette {
     /// Resolve the exact native control colors for a settings preview.
     pub fn tokens(&self) -> Theme {
         let c = &self.colors;
+        let radius = |role| {
+            let value = self
+                .radius(role)
+                .strip_suffix("px")
+                .expect("built-in pixel radius");
+            gpui::px(value.parse().expect("numeric built-in radius"))
+        };
         Theme {
+            control_radius: radius("control"),
+            box_radius: radius("box"),
+            panel_radius: radius("panel"),
             ground: c["ground"],
             surface: c["surface"],
             hover: c["hover"],

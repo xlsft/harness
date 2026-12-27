@@ -20,7 +20,7 @@ pub fn list_row(id: impl Into<ElementId>) -> Stateful<Div> {
         .flex_none()
         .px(px(9.))
         .gap(px(9.))
-        .rounded(px(6.))
+        .rounded(theme.control_radius)
         .overflow_hidden()
         .whitespace_nowrap()
         .text_size(px(12.5))
