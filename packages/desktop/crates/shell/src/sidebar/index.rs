@@ -21,6 +21,7 @@ pub(super) enum Row {
     Empty,
     Heading {
         key: String,
+        pinned: bool,
         project: Option<usize>,
         folder: String,
     },
@@ -87,7 +88,7 @@ impl Sidebar {
             if self.grouping == Grouping::Project {
                 rows.push(Row::CreateProject);
             }
-            let groups = groups(
+            let mut groups = groups(
                 sessions,
                 self.grouping,
                 "",
@@ -97,11 +98,13 @@ impl Sidebar {
             if groups.is_empty() {
                 rows.push(Row::Empty);
             }
+            self.order.sort(self.grouping, &self.pins, &mut groups);
             for (section, items) in groups {
                 let key = section.key();
                 if section != Section::Flat {
                     rows.push(Row::Heading {
                         key: key.to_owned(),
+                        pinned: self.pins.contains(key),
                         project: match section {
                             Section::Project(entry) => Some(entry.index),
                             _ => None,

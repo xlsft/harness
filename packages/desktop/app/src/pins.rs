@@ -25,6 +25,13 @@ pub(super) fn install(window: WindowHandle<Shell>, cx: &mut App) {
                 Shell::set_pinned_groups,
                 |shell| shell.pinned_groups().clone(),
             );
+            bind(
+                shell,
+                cx,
+                Preferences::sidebar_order(),
+                Shell::set_sidebar_order,
+                Shell::sidebar_order,
+            );
         })
         .expect("main window is open");
 }

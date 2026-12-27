@@ -378,7 +378,7 @@ impl Shell {
         }
         if matches!(update, Update::Host(_) | Update::SignedOut { .. }) {
             self.sessions = Catalog::default();
-            self.sidebar = Default::default();
+            self.sidebar.reset_account();
             self.folder.reset();
             self.editor
                 .update(cx, |input, cx| input.set_value("", window, cx));
@@ -407,6 +407,7 @@ impl Shell {
             }
             Update::Profile(profile) => {
                 self.scope = scope::AccountScope::resolve(&profile, self.active_host.as_deref());
+                self.sidebar.select_account(self.scope);
                 self.profile = Some(Arc::from(profile));
             }
             Update::Folders(folders) => self.folder.recent = folders,

@@ -1,6 +1,4 @@
-use gpui::{
-    AnyElement, Context, Div, FontWeight, SharedString, Stateful, div, list, prelude::*, px,
-};
+use gpui::{AnyElement, Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
 use harness_ui::{LoaderSize, Theme, column, icon, icon_button, loading_mark, row, tooltip};
 use harness_wire::harness::agent::v1::{SessionInfo, SessionStatus};
@@ -15,18 +13,7 @@ use super::{
 use crate::{Command, Shell, navigation::title};
 
 impl Shell {
-    pub(super) fn history(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let rows = self.sidebar.history_rows(&self.sessions);
-        list(
-            self.sidebar.history.list.clone(),
-            cx.processor(move |this, index, _, cx| this.history_row(&rows[index], cx)),
-        )
-        .flex_1()
-        .min_h_0()
-        .py(px(11.))
-    }
-
-    fn history_row(&self, entry: &Row, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn history_row(&self, entry: &Row, cx: &mut Context<Self>) -> AnyElement {
         let theme = Theme::current();
         let gap = !matches!(
             entry,
@@ -60,6 +47,7 @@ impl Shell {
                 key,
                 project,
                 folder,
+                ..
             } => {
                 let section = if let Some(index) = project {
                     let Some(registration) = self
@@ -211,16 +199,22 @@ impl Shell {
             heading.child(header)
         } else {
             let toggle = key.to_owned();
+            let drag = self.sidebar.group_drag(key, &self.sessions);
+            let selector = format!("heading-{key}");
             heading
                 .group("history-group")
                 .child(
-                    interactive(header).on_click(cx.listener(move |this, _, _, cx| {
-                        if !this.sidebar.closed.remove(&toggle) {
-                            this.sidebar.closed.insert(toggle.clone());
-                        }
-                        this.sidebar.history.invalidate();
-                        cx.notify();
-                    })),
+                    interactive(header)
+                        .debug_selector(move || selector.clone())
+                        .cursor(gpui::CursorStyle::OpenHand)
+                        .on_drag(drag, |_, _, _, cx| cx.new(|_| gpui::Empty))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if !this.sidebar.closed.remove(&toggle) {
+                                this.sidebar.closed.insert(toggle.clone());
+                            }
+                            this.sidebar.history.invalidate();
+                            cx.notify();
+                        })),
                 )
                 .children(self.group_actions(section, path, cx))
         }

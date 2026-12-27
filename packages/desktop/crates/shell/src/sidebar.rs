@@ -2,12 +2,14 @@
 
 mod account;
 mod actions;
+mod drag;
 mod export;
 mod fork;
 mod group;
 mod groups;
 mod history;
 mod index;
+mod order;
 mod projects;
 mod tree;
 
@@ -35,6 +37,7 @@ pub(super) fn basename(path: &str) -> &str {
 pub(super) struct Sidebar {
     grouping: Grouping,
     history: index::History,
+    order: order::Order,
     export: export::Export,
     pins: HashSet<String>,
     pub(super) projects: projects::Projects,
@@ -49,6 +52,7 @@ pub(super) struct Sidebar {
 impl Sidebar {
     pub(super) fn disconnect(&mut self) {
         self.close_overlays();
+        self.select_account(None);
         self.history = Default::default();
         self.projects = Default::default();
         self.export = Default::default();

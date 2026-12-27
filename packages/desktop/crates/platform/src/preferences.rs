@@ -39,6 +39,11 @@ impl Preferences {
         Self::resolve("groups.json")
     }
 
+    /// Manual order of pinned and regular sidebar groups, scoped by account and view.
+    pub fn sidebar_order() -> io::Result<Self> {
+        Self::resolve("sidebar-order.json")
+    }
+
     fn resolve(file: &str) -> io::Result<Self> {
         let home = env::var_os("HARNESS_HOME")
             .filter(|value| !value.is_empty())

@@ -428,3 +428,41 @@ fn retry_project_creation_does_not_recreate_the_project_or_board(cx: &mut TestAp
     load_projects(&app, &[], cx);
     assert!(app.commands.is_empty());
 }
+
+#[gpui::test]
+fn dragging_a_history_group_moves_its_sessions_without_opening_or_collapsing_them(
+    cx: &mut TestAppContext,
+) {
+    let (app, cx) = sidebar(cx);
+    let sessions = || {
+        ["alpha", "beta"]
+            .map(|name| SessionInfo {
+                id: name.into(),
+                cwd: format!("/work/{name}"),
+                ..Default::default()
+            })
+            .to_vec()
+    };
+    app.catalog(sessions(), cx);
+    let start = cx.debug_bounds("heading-/work/beta").unwrap().center();
+    let target = cx.debug_bounds("heading-/work/alpha").unwrap().center();
+    assert!(start.y > target.y);
+    let left = gpui::MouseButton::Left;
+    cx.simulate_mouse_move(start, None, Default::default());
+    cx.simulate_mouse_down(start, left, Default::default());
+    cx.simulate_mouse_move(
+        start - gpui::point(px(0.), px(10.)),
+        Some(left),
+        Default::default(),
+    );
+    cx.run_until_parked();
+    cx.simulate_mouse_move(target, Some(left), Default::default());
+    cx.run_until_parked();
+    cx.simulate_mouse_up(target, left, Default::default());
+    cx.run_until_parked();
+    app.catalog(sessions(), cx);
+    let beta = cx.debug_bounds("session-beta").unwrap();
+    let alpha = cx.debug_bounds("heading-/work/alpha").unwrap();
+    assert!(beta.bottom() <= alpha.top());
+    assert!(app.commands.is_empty());
+}

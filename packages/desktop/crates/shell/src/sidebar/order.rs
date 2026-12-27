@@ -1,0 +1,296 @@
+//! Keep the manually moved prefix ahead of the default chronology.
+//! Device storage holds only opaque keys and never an unscoped order.
+
+use super::{
+    Sidebar,
+    groups::{Grouping, Section},
+    index::Row,
+};
+use crate::{Shell, scope::AccountScope};
+use harness_session::Catalog;
+use harness_wire::harness::agent::v1::SessionInfo;
+use std::{
+    collections::{BTreeMap, HashMap, HashSet},
+    rc::Rc,
+};
+
+#[derive(Default)]
+pub(super) struct Order {
+    account: Option<AccountScope>,
+    saved: BTreeMap<String, Vec<String>>,
+    temporary: BTreeMap<String, Vec<String>>,
+}
+
+fn partition(pinned: bool) -> &'static str {
+    if pinned { "pinned" } else { "regular" }
+}
+
+impl Order {
+    fn scope(&self, mode: Grouping, section: &str) -> String {
+        let name = match mode {
+            Grouping::Directory => "directory",
+            Grouping::Project => "project",
+            Grouping::Flat => "none",
+        };
+        match self.account {
+            Some(account) => account.key("sidebar-order", &[name, section]),
+            None => format!("{name}:{section}"),
+        }
+    }
+
+    fn id(&self, key: &str) -> String {
+        match self.account {
+            Some(account) => account.key("sidebar-item", &[key]),
+            None => key.to_owned(),
+        }
+    }
+
+    fn read(&self, scope: &str) -> Option<&Vec<String>> {
+        if self.account.is_some() {
+            self.saved.get(scope)
+        } else {
+            self.temporary.get(scope)
+        }
+    }
+
+    fn rank<T>(&self, scope: &str, rows: &mut [T], key: impl Fn(&T) -> &str) {
+        let Some(saved) = self.read(scope) else {
+            return;
+        };
+        let ranks: HashMap<_, _> = saved
+            .iter()
+            .enumerate()
+            .map(|(i, key)| (key.as_str(), i))
+            .collect();
+        rows.sort_by_cached_key(|row| {
+            ranks
+                .get(self.id(key(row)).as_str())
+                .copied()
+                .unwrap_or(usize::MAX)
+        });
+    }
+
+    pub(super) fn sort(
+        &self,
+        mode: Grouping,
+        pins: &HashSet<String>,
+        groups: &mut [(Section<'_>, Vec<&SessionInfo>)],
+    ) {
+        if (self.saved.is_empty() && self.temporary.is_empty()) || mode == Grouping::Flat {
+            return;
+        }
+        // The pinned sessions heading is fixed. Group pins are their own independent list.
+        let start = usize::from(
+            groups
+                .first()
+                .is_some_and(|(section, _)| *section == Section::Pinned),
+        );
+        let groups = &mut groups[start..];
+        let split = groups.partition_point(|(section, _)| pins.contains(section.key()));
+        let (pinned, regular) = groups.split_at_mut(split);
+        for (is_pin, groups) in [(true, pinned), (false, regular)] {
+            self.rank(
+                &self.scope(mode, partition(is_pin)),
+                groups,
+                |(section, _)| section.key(),
+            );
+        }
+    }
+
+    pub(super) fn place(
+        &mut self,
+        mode: Grouping,
+        drag: &GroupDrag,
+        destination: &str,
+        after: bool,
+    ) -> bool {
+        let keys = drag.rows.iter().filter_map(|row| match row {
+            Row::Heading { key, pinned, .. }
+                if key != Section::Pinned.key() && *pinned == drag.pinned =>
+            {
+                Some(key.as_str())
+            }
+            _ => None,
+        });
+        self.reorder(
+            self.scope(mode, partition(drag.pinned)),
+            keys.collect(),
+            &drag.key,
+            destination,
+            after,
+        )
+    }
+
+    fn reorder(
+        &mut self,
+        scope: String,
+        mut siblings: Vec<&str>,
+        source: &str,
+        destination: &str,
+        after: bool,
+    ) -> bool {
+        let Some(origin) = siblings.iter().position(|&key| key == source) else {
+            return false;
+        };
+        let key = siblings.remove(origin);
+        let Some(target) = siblings.iter().position(|&key| key == destination) else {
+            return false;
+        };
+        let index = target + usize::from(after);
+        if index == origin {
+            return false;
+        }
+        siblings.insert(index, key);
+        let mut ids: Vec<_> = siblings.into_iter().map(|key| self.id(key)).collect();
+        let old: HashSet<_> = self.read(&scope).into_iter().flatten().collect();
+        let retained = ids.iter().filter(|key| old.contains(*key)).count();
+        ids.truncate(retained.max(index + 1));
+        if self.account.is_some() {
+            self.saved.insert(scope, ids);
+        } else {
+            self.temporary.insert(scope, ids);
+        }
+        true
+    }
+}
+
+impl Sidebar {
+    pub(super) fn group_drag(&self, key: &str, sessions: &Catalog) -> GroupDrag {
+        GroupDrag {
+            key: key.to_owned(),
+            pinned: self.pins.contains(key),
+            rows: self.history_rows(sessions),
+        }
+    }
+
+    pub(crate) fn select_account(&mut self, account: Option<AccountScope>) {
+        if self.order.account != account || account.is_none() {
+            self.order.account = account;
+            self.order.temporary.clear();
+            self.history.invalidate();
+        }
+    }
+
+    pub(crate) fn reset_account(&mut self) {
+        let saved = std::mem::take(&mut self.order.saved);
+        *self = Self::default();
+        self.order.saved = saved;
+    }
+}
+
+pub(super) struct GroupDrag {
+    pub(super) key: String,
+    pub(super) pinned: bool,
+    pub(super) rows: Rc<Vec<Row>>,
+}
+
+impl Shell {
+    /// Snapshot profile-local manual placements when the window closes.
+    pub fn sidebar_order(&self) -> BTreeMap<String, Vec<String>> {
+        self.sidebar.order.saved.clone()
+    }
+
+    /// Restore all account partitions before the initial catalog is displayed.
+    pub fn set_sidebar_order(&mut self, saved: BTreeMap<String, Vec<String>>) {
+        self.sidebar.order.saved = saved;
+        self.sidebar.history.invalidate();
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn account(server: &str) -> Option<AccountScope> {
+        AccountScope::resolve(
+            &harness_wire::harness::agent::v1::InitializeResponse {
+                web_url: server.into(),
+                user_email: "test@example.test".into(),
+                ..Default::default()
+            },
+            None,
+        )
+    }
+
+    #[test]
+    fn anonymous_placements_are_session_only_and_saved_keys_are_opaque() {
+        let mut sidebar = Sidebar::default();
+        for scope in [None, account("https://example.test")] {
+            sidebar.select_account(scope);
+            let order = &mut sidebar.order;
+            let key = order.scope(Grouping::Directory, "regular");
+            assert!(order.reorder(
+                key.clone(),
+                vec!["/work/a", "/work/b"],
+                "/work/b",
+                "/work/a",
+                false
+            ));
+            assert_eq!(order.saved.is_empty(), scope.is_none());
+            let mut rows = ["/work/a", "/work/b"];
+            order.rank(&key, &mut rows, |id| *id);
+            assert_eq!(rows, ["/work/b", "/work/a"]);
+            sidebar.disconnect();
+            assert!(sidebar.order.temporary.is_empty());
+        }
+        assert!(sidebar.order.saved.keys().all(|k| k.len() == 64));
+        assert!(
+            sidebar
+                .order
+                .saved
+                .values()
+                .flatten()
+                .all(|k| k.len() == 64)
+        );
+    }
+
+    #[test]
+    fn manual_prefix_survives_refresh_without_crossing_pins_accounts_or_modes() {
+        let catalog = |extra: bool| {
+            Catalog::new(
+                ["a", "b", "c", "d"]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, key)| SessionInfo {
+                        id: key.into(),
+                        cwd: key.into(),
+                        created_at: (4 - index).to_string(),
+                        ..Default::default()
+                    })
+                    .chain(extra.then(|| SessionInfo {
+                        id: "e".into(),
+                        cwd: "e".into(),
+                        created_at: "5".into(),
+                        ..Default::default()
+                    }))
+                    .collect(),
+            )
+        };
+        let labels = |sidebar: &Sidebar, extra| {
+            sidebar
+                .history_rows(&catalog(extra))
+                .iter()
+                .filter_map(|row| match row {
+                    Row::Heading { key, .. } => Some(key.clone()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut sidebar = Sidebar::default();
+        sidebar.select_account(account("one"));
+        sidebar.pins.insert("a".into());
+        let drag = sidebar.group_drag("d", &catalog(false));
+        assert!(!sidebar.order.place(sidebar.grouping, &drag, "a", true));
+        assert!(!sidebar.order.place(sidebar.grouping, &drag, "c", true));
+        assert!(sidebar.order.place(sidebar.grouping, &drag, "b", false));
+        assert_eq!(labels(&sidebar, true), ["a", "d", "e", "b", "c"]);
+        sidebar.grouping = Grouping::Project;
+        assert_eq!(labels(&sidebar, true), ["a", "e", "b", "c", "d"]);
+        sidebar.grouping = Grouping::Directory;
+        sidebar.select_account(account("two"));
+        assert_eq!(labels(&sidebar, true), ["a", "e", "b", "c", "d"]);
+        sidebar.reset_account();
+        sidebar.select_account(account("one"));
+        sidebar.pins.insert("a".into());
+        assert_eq!(labels(&sidebar, true), ["a", "d", "e", "b", "c"]);
+    }
+}
