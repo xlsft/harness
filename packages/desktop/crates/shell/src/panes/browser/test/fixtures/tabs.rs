@@ -506,6 +506,46 @@ fn drag_events(commands: &async_channel::Receiver<Frame>) -> Vec<Value> {
 }
 
 #[gpui::test]
+fn address_composition_waits_for_commit_and_navigation_restores_page_focus(
+    cx: &mut TestAppContext,
+) {
+    use gpui::EntityInputHandler;
+    let (pane, cx, commands) = docked_browser(cx, 16);
+    let address = pane.read_with(cx, |browser, _| browser.address.clone());
+    let field = cx.debug_bounds("browser-address").unwrap();
+    cx.simulate_click(field.center(), Default::default());
+    cx.run_until_parked();
+    cx.dispatch_action(harness_input::Edit::SelectAll);
+    address.update_in(cx, |input, window, cx| {
+        input.replace_and_mark_text_in_range(None, "поиск", None, window, cx);
+    });
+    cx.simulate_keystrokes("enter");
+    assert!(commands.is_empty());
+    address.update_in(cx, |input, window, cx| input.unmark_text(window, cx));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let Frame::Text(text) = commands.try_recv().unwrap() else {
+        panic!("expected navigation")
+    };
+    let url = "https://duckduckgo.com/?q=%D0%BF%D0%BE%D0%B8%D1%81%D0%BA";
+    assert_eq!(
+        serde_json::from_str::<Value>(&text).unwrap(),
+        json!({"type": "navigate", "url": url})
+    );
+    assert!(commands.is_empty());
+    pane.update_in(cx, |browser, window, cx| {
+        for loading in [true, false] {
+            let mut snapshot = browser.state.clone().unwrap();
+            snapshot.tabs[0].url = url.into();
+            snapshot.tabs[0].loading = loading;
+            browser.accept(snapshot, window, cx);
+            assert!(browser.focus.is_focused(window));
+            assert_eq!(address.read(cx).value(), url);
+        }
+    });
+}
+
+#[gpui::test]
 fn dragging_inspector_splitter_over_page_preserves_target_and_coordinates(cx: &mut TestAppContext) {
     use gpui::{MouseButton, point, px};
     let (_pane, cx, commands) = docked_browser(cx, 16);
