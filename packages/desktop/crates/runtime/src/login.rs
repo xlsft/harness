@@ -35,16 +35,19 @@ pub(super) async fn prepare_switch(auth: &Auth, target: &str) -> Result<String, 
     Ok(address)
 }
 
+async fn session_status(auth: &Auth) -> Result<harness_auth::Status, &'static str> {
+    auth.whoami()
+        .await
+        .map_err(|_| tt("auth.error.checkSession"))
+}
+
 pub(super) async fn authenticate(
     auth: &Auth,
     commands: &Receiver<Command>,
     updates: &Sender<Update>,
     intent: Option<Intent>,
 ) -> Result<Outcome, &'static str> {
-    let status = auth
-        .whoami()
-        .await
-        .map_err(|_| tt("auth.error.checkSession"))?;
+    let status = session_status(auth).await?;
     let (mut switch, mut error) = match intent {
         Some(Intent::Switch(_)) if status.signed_in => {
             (None, Some(tt("auth.error.signOut").to_owned()))
@@ -138,13 +141,21 @@ pub(super) async fn authenticate(
         {
             let _ = file.write(&address);
         }
-        let login = verify(auth, &server, updates);
-        tokio::pin!(login);
+        let mut login = Box::pin(verify(auth, &server, updates));
         loop {
             tokio::select! {
                 biased;
                 command = commands.recv() => match command {
-                    Ok(Command::CancelLogin) => break,
+                    Ok(Command::CancelLogin) => {
+                        // Release the credential lock before checking whether the sidecar
+                        // committed the session just before its final event was cancelled.
+                        drop(login);
+                        let current = session_status(auth).await?;
+                        if current.signed_in || current.incompatible.is_some() {
+                            return Ok(Outcome::Recheck);
+                        }
+                        break;
+                    },
                     Ok(_) => continue,
                     Err(_) => return Ok(Outcome::Closed),
                 },
@@ -344,6 +355,44 @@ mod tests {
         .await
         .unwrap();
         assert!(matches!(result, Ok(Outcome::Closed)));
+    }
+
+    #[tokio::test]
+    async fn cancelling_a_switch_after_the_sidecar_commits_rechecks_before_manual_retry() {
+        let (home, auth) = profile();
+        fs::write(home.path().join("hold_after_commit"), "").unwrap();
+        let target = prepare_switch(&auth, "managed.test").await.unwrap();
+        let (commands, requests) = async_channel::bounded(1);
+        let (events, updates) = async_channel::bounded(1);
+        let window = async {
+            assert!(matches!(
+                updates.recv().await.unwrap(),
+                Update::SignedOut { pending: true, .. }
+            ));
+            assert!(matches!(updates.recv().await.unwrap(), Update::Code { .. }));
+            // Cancel after persistence but before the final signed_in event.
+            while !home.path().join("signed_in").exists() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            commands.send(Command::CancelLogin).await.unwrap();
+            commands.close();
+        };
+        let (outcome, ()) = timeout(Duration::from_secs(10), async {
+            tokio::join!(
+                authenticate(&auth, &requests, &events, Some(Intent::Switch(target))),
+                window
+            )
+        })
+        .await
+        .unwrap();
+        assert!(
+            !matches!(
+                updates.try_recv(),
+                Ok(Update::SignedOut { pending: false, .. })
+            ),
+            "manual retry must not be offered over a committed session"
+        );
+        assert!(matches!(outcome, Ok(Outcome::Recheck | Outcome::Ready)));
     }
 
     #[tokio::test]

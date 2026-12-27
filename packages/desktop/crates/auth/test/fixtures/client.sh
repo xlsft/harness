@@ -29,6 +29,7 @@ case "$*" in
   "login --json https://managed.test")
     echo '{"event":"code","verification_uri":"https://managed.test/device?code=ABC","user_code":"ABC"}'
     touch signed_in
+    if [ -f hold_after_commit ]; then exec sleep 60; fi
     echo '{"event":"signed_in","server":"https://managed.test","email":"user@example.org","device_id":"id"}' ;;
   "login --json https://wait.test")
     echo "$$" > pid
