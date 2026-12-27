@@ -406,6 +406,46 @@ fn docked_browser(
     (pane, cx, commands)
 }
 
+#[gpui::test]
+fn clear_confirmation_blocks_inspector_shortcuts_without_discarding_dock_updates(
+    cx: &mut TestAppContext,
+) {
+    let (pane, cx, commands) = docked_browser(cx, 16);
+    cx.update(|window, cx| {
+        pane.update(cx, |browser, cx| {
+            let original = browser.inspector.as_ref().unwrap().focus.clone();
+            browser.confirmation = Some(harness_input::Confirmation::new(
+                "Browser".into(),
+                window,
+                cx,
+            ));
+            assert!(!browser.can_inspect());
+            browser.inspect(cx);
+            // Chrome can publish new dock geometry while the confirmation owns focus.
+            let changed = json!({
+                "id": "tools", "x": 0, "y": 0, "width": 600, "height": 500,
+                "outerWidth": 800, "outerHeight": 500
+            });
+            browser.dock(&changed, window, cx);
+            browser.confirmation = None;
+            let inspector = browser.inspector.as_ref().expect("existing dock");
+            assert_eq!(inspector.focus, original);
+            assert_eq!(inspector.slot.size.width, 0.75);
+            assert_eq!(inspector.surface.dimensions(), Some(gpui::size(800., 500.)));
+            assert!(browser.can_inspect());
+            browser.dock(&Value::Null, window, cx);
+            assert!(browser.inspector.is_none());
+        });
+    });
+    assert!(
+        !std::iter::from_fn(|| commands.try_recv().ok()).any(|frame| match frame {
+            Frame::Text(text) =>
+                serde_json::from_str::<Value>(&text).unwrap()["type"] == "devTools",
+            _ => false,
+        })
+    );
+}
+
 fn drag_events(commands: &async_channel::Receiver<Frame>) -> Vec<Value> {
     std::iter::from_fn(|| commands.try_recv().ok())
         .filter_map(|frame| match frame {

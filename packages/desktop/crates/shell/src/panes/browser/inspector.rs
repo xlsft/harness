@@ -46,9 +46,11 @@ pub(super) fn shortcut(stroke: &Keystroke) -> bool {
 
 impl Browser {
     pub(super) fn can_inspect(&self) -> bool {
-        self.state.as_ref().is_some_and(|state| !state.real_chrome)
-            && self.tab().is_some()
-            && self.confirmation.is_none()
+        self.supports_inspection() && self.confirmation.is_none()
+    }
+
+    fn supports_inspection(&self) -> bool {
+        self.state.as_ref().is_some_and(|state| !state.real_chrome) && self.tab().is_some()
     }
 
     pub(super) fn inspect(&mut self, cx: &mut Context<Self>) {
@@ -68,7 +70,7 @@ impl Browser {
     pub(super) fn dock(&mut self, dock: &Value, window: &mut Window, cx: &mut Context<Self>) {
         let next = dock["id"]
             .as_str()
-            .filter(|id| !id.is_empty() && self.can_inspect())
+            .filter(|id| !id.is_empty() && self.supports_inspection())
             .zip(slot(dock));
         if let Some((id, (bounds, outer))) = next
             && let Some(current) = &mut self.inspector
