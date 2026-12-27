@@ -156,6 +156,7 @@ impl Scheduled {
         let mut body = pane::body("schedule-list")
             .child(
                 div()
+                    .debug_selector(|| "schedule-notice".into())
                     .text_color(theme.muted)
                     .child(tt("scheduled.notice.serverPermissions")),
             )
@@ -181,12 +182,12 @@ impl Scheduled {
         if !self.templates {
             if data.schedules.is_empty() {
                 body = body.child(
-                    pane::empty(
+                    pane::inline_empty(
                         "clock",
                         tt("scheduled.empty.title"),
                         tt("scheduled.empty.hint"),
                     )
-                    .flex_none()
+                    .debug_selector(|| "schedule-empty".into())
                     .child(
                         button("schedule-manual", tt("scheduled.action.manualSetup"))
                             .disabled(!can_create)
@@ -213,6 +214,7 @@ impl Scheduled {
         if self.templates || data.schedules.is_empty() {
             let template = row()
                 .id("schedule-template")
+                .debug_selector(|| "schedule-template".into())
                 .p(px(8.))
                 .gap(px(12.))
                 .rounded(px(6.))

@@ -194,6 +194,41 @@ fn queued_run_refreshes_the_open_history_without_dispatching_twice(cx: &mut Test
 }
 
 #[gpui::test]
+fn empty_schedule_keeps_manual_setup_between_notice_and_template(cx: &mut TestAppContext) {
+    use gpui::{px, size};
+
+    let (pane, requests, cx) = fixture(cx);
+    pane.update(cx, |this, cx| this.refresh(cx));
+    cx.run_until_parked();
+    let Command::Query(Query::ListSchedules(list)) = requests.try_recv().unwrap() else {
+        panic!("expected list refresh")
+    };
+    list.reply
+        .try_send(Ok(ListSchedulesResponse {
+            enabled: true,
+            synced: true,
+            ..Default::default()
+        }))
+        .unwrap();
+    for width in [320., 1440.] {
+        cx.simulate_resize(size(px(width), px(900.)));
+        cx.run_until_parked();
+        let notice = cx.debug_bounds("schedule-notice").unwrap();
+        let empty = cx.debug_bounds("schedule-empty").unwrap();
+        let template = cx.debug_bounds("schedule-template").unwrap();
+        assert!(empty.top() >= notice.bottom());
+        assert!(template.top() >= empty.bottom());
+        let clock = cx.debug_bounds("inline-empty-icon").unwrap();
+        let hint = cx.debug_bounds("empty-description").unwrap();
+        assert_eq!(clock.top() - empty.top(), px(40.));
+        assert_eq!(clock.size, size(px(56.), px(56.)));
+        assert!(hint.top() > clock.bottom());
+        assert!(empty.bottom() - hint.bottom() >= px(12. + 30. + 40.));
+    }
+    assert!(requests.is_empty());
+}
+
+#[gpui::test]
 fn task_actions_fit_below_the_toolbar_at_sidebar_and_page_widths(cx: &mut TestAppContext) {
     use gpui::{px, size};
     let (_pane, requests, cx) = fixture(cx);

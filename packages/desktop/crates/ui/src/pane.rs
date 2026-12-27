@@ -432,23 +432,72 @@ pub fn empty(
     title: impl Into<SharedString>,
     description: impl Into<SharedString>,
 ) -> Div {
-    let theme = Theme::current();
+    empty_state(EmptyLayout::Panel, glyph, title.into(), description.into())
+}
 
-    let title = title.into();
-    let description = description.into();
-    status()
-        .when(!glyph.is_empty(), |view| {
-            view.child(icon(glyph, 26., theme.muted))
-        })
-        .child(
+/// Let the empty state and its actions take their natural height between page sections.
+pub fn inline_empty(
+    glyph: &str,
+    title: impl Into<SharedString>,
+    description: impl Into<SharedString>,
+) -> Div {
+    empty_state(EmptyLayout::Inline, glyph, title.into(), description.into())
+}
+
+enum EmptyLayout {
+    Panel,
+    Inline,
+}
+
+fn empty_state(
+    layout: EmptyLayout,
+    glyph: &str,
+    title: SharedString,
+    description: SharedString,
+) -> Div {
+    let theme = Theme::current();
+    let (view, heading, detail) = match layout {
+        EmptyLayout::Panel => (status(), theme.strong, theme.muted),
+        EmptyLayout::Inline => (
+            column()
+                .flex_none()
+                .min_w_0()
+                .items_center()
+                .text_center()
+                .text_size(px(12.))
+                .gap(px(12.))
+                .py(px(40.)),
+            theme.muted,
+            theme.dimmed,
+        ),
+    };
+    view.when(!glyph.is_empty(), |view| {
+        let glyph = icon(glyph, 26., theme.muted);
+        match layout {
+            EmptyLayout::Panel => view.child(glyph),
+            EmptyLayout::Inline => view.child(
+                row()
+                    .debug_selector(|| "inline-empty-icon".into())
+                    .flex_none()
+                    .size(px(56.))
+                    .rounded_full()
+                    .border_1()
+                    .border_color(theme.line)
+                    .justify_center()
+                    .child(glyph),
+            ),
+        }
+    })
+    .child(div().text_size(px(14.)).text_color(heading).child(title))
+    .when(!description.is_empty(), |view| {
+        view.child(
             div()
-                .text_size(px(14.))
-                .text_color(theme.strong)
-                .child(title),
+                .debug_selector(|| "empty-description".into())
+                .text_color(detail)
+                .max_w(px(384.))
+                .child(description),
         )
-        .when(!description.is_empty(), |view| {
-            view.child(div().max_w(px(384.)).child(description))
-        })
+    })
 }
 
 /// Show an already translated domain error without triggering a request.
