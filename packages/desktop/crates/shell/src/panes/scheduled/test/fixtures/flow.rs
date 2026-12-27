@@ -64,6 +64,58 @@ fn removing_a_task_invalidates_its_inflight_history(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn schedule_dialog_preserves_the_list_and_rejects_dismissal_during_save(cx: &mut TestAppContext) {
+    use gpui::{point, px, size};
+
+    let (pane, requests, cx) = fixture(cx);
+    for id in [None, Some("old")] {
+        cx.update(|window, cx| pane.update(cx, |this, cx| this.edit(id, false, window, cx)));
+        cx.simulate_resize(size(px(if id.is_some() { 1000. } else { 1440. }), px(900.)));
+        cx.run_until_parked();
+        let dialog = cx.debug_bounds("modal-dialog").unwrap();
+        let toolbar = cx.debug_bounds("schedule-toolbar").unwrap();
+        assert_eq!(dialog.size.width, px(560.));
+        assert_eq!(dialog.center().x, toolbar.center().x);
+        assert_eq!(dialog.center().y, px(450.));
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        pane.read_with(cx, |this, _| assert!(this.editor.is_none()));
+        assert!(requests.is_empty());
+    }
+
+    cx.update(|window, cx| pane.update(cx, |this, cx| this.edit(None, true, window, cx)));
+    cx.run_until_parked();
+    pane.update(cx, |this, cx| this.save(cx));
+    cx.run_until_parked();
+    let Command::Query(Query::CreateSchedule(call)) = requests.try_recv().unwrap() else {
+        panic!("expected template creation")
+    };
+    let backdrop = point(px(8.), px(8.));
+    cx.simulate_click(backdrop, Default::default());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    pane.read_with(cx, |this, _| assert!(this.busy() && this.editor.is_some()));
+    call.reply.try_send(Err("offline".into())).unwrap();
+    cx.run_until_parked();
+    let error = cx.debug_bounds("schedule-save-error").unwrap();
+    let dialog = cx.debug_bounds("modal-dialog").unwrap();
+    assert!(error.top() >= dialog.top() && error.bottom() <= dialog.bottom());
+    pane.read_with(cx, |this, cx| {
+        assert_eq!(
+            this.editor.as_ref().unwrap().build(cx),
+            call.request.schedule
+        );
+    });
+    cx.simulate_click(backdrop, Default::default());
+    cx.run_until_parked();
+    pane.read_with(cx, |this, _| {
+        assert!(this.change.error().is_none());
+        assert!(this.editor.is_none());
+    });
+    assert!(requests.is_empty());
+}
+
+#[gpui::test]
 fn template_is_a_detached_draft_until_an_explicit_save(cx: &mut TestAppContext) {
     let (pane, requests, cx) = fixture(cx);
     cx.update(|window, cx| pane.update(cx, |this, cx| this.edit(None, true, window, cx)));

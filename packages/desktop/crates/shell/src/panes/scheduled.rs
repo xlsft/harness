@@ -275,21 +275,23 @@ impl Scheduled {
         });
     }
 
-    fn cancel(&self, cx: &Context<Self>) -> impl IntoElement {
+    fn dismiss(&mut self, cx: &mut Context<Self>) {
+        if self.busy() {
+            return;
+        }
+        self.confirmation = None;
+        self.editor = None;
+        self.change.clear();
+        if self.dirty {
+            self.refresh(cx);
+        }
+        cx.notify();
+    }
+
+    fn cancel(&self, cx: &Context<Self>) -> harness_ui::Button {
         button("cancel-schedule", tt("common.action.cancel"))
             .disabled(self.busy())
-            .on_click(cx.listener(|this, _, _, cx| {
-                if this.busy() {
-                    return;
-                }
-                this.confirmation = None;
-                this.editor = None;
-                this.change.clear();
-                if this.dirty {
-                    this.refresh(cx);
-                }
-                cx.notify();
-            }))
+            .on_click(cx.listener(|this, _, _, cx| this.dismiss(cx)))
     }
 
     fn confirm(&self, confirm: &Pending, cx: &Context<Self>) -> Div {
@@ -337,7 +339,9 @@ impl Render for Scheduled {
         if self.busy() && self.tasks.data().is_some() && self.editor.is_none() {
             frame = frame.child(loading_mark("schedule-busy", LoaderSize::Inline));
         }
-        if let Some(error) = self.change.error() {
+        if self.editor.is_none()
+            && let Some(error) = self.change.error()
+        {
             frame = frame.child(div().text_color(theme.bad).child(error.to_owned()));
         }
         if let Some(Some(message)) = self.change.data() {
@@ -345,9 +349,6 @@ impl Render for Scheduled {
         }
         if let Some(confirm) = &self.confirmation {
             return frame.child(pane::body("confirm-change").child(self.confirm(confirm, cx)));
-        }
-        if let Some(editor) = &self.editor {
-            return frame.child(self.form(editor, cx));
         }
         if let Some(error) = self.tasks.error() {
             frame = frame.child(pane::retry(
@@ -359,5 +360,8 @@ impl Render for Scheduled {
             return frame.when(self.tasks.loading(), |frame| frame.child(pane::loading()));
         };
         self.list(frame, data, cx)
+            .when_some(self.editor.as_ref(), |frame, editor| {
+                frame.child(self.form(editor, cx))
+            })
     }
 }

@@ -3,10 +3,10 @@ use super::{
     timing::{self, Frequency},
 };
 use chrono::{DateTime, Local};
-use gpui::{App, Context, Div, Entity, Subscription, Window, div, prelude::*, px};
+use gpui::{App, Context, Entity, Focusable, Subscription, Window, div, prelude::*, px};
 use harness_input::{Changed, Placeholder, TextInput};
 use harness_locales::tt;
-use harness_ui::{Theme, button, menu_item, pane};
+use harness_ui::{Menu, Modal, Theme, button, column, menu_item, modal, pane, row};
 use harness_wire::harness::agent::v1::{Schedule, ScheduleTrigger, ScheduleTriggerKind};
 
 pub(super) struct Editor {
@@ -156,7 +156,7 @@ impl Scheduled {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.busy() {
+        if self.busy() || self.editor.is_some() || self.confirmation.is_some() {
             return;
         }
         let Some(data) = self.tasks.data() else {
@@ -204,7 +204,7 @@ impl Scheduled {
         cx.notify();
     }
 
-    pub(super) fn form(&self, editor: &Editor, cx: &Context<Self>) -> Div {
+    pub(super) fn form(&self, editor: &Editor, cx: &Context<Self>) -> Modal {
         let theme = Theme::current();
 
         let new = editor.base.id.is_empty();
@@ -213,16 +213,22 @@ impl Scheduled {
         } else {
             tt("scheduled.editor.editTitle")
         };
-        let frame = pane::frame().child(pane::toolbar().child(title));
-        if self.busy() {
-            return frame.child(pane::loading());
-        }
-        let mut body = pane::body("schedule-editor")
+        let pending = self.busy();
+        let input = |field: &Entity<TextInput>| {
+            if pending {
+                field.read(cx).disabled_view(cx).into_any_element()
+            } else {
+                field.clone().into_any_element()
+            }
+        };
+        let mut body = column()
+            .flex_none()
+            .text_size(px(12.5))
             .gap(px(16.))
-            .child(pane::field(tt("common.field.name"), editor.name.clone()))
+            .child(pane::field(tt("common.field.name"), input(&editor.name)))
             .child(pane::field(
                 tt("scheduled.editor.instructions"),
-                editor.prompt.clone(),
+                input(&editor.prompt),
             ))
             .child(pane::field(
                 tt("scheduled.editor.trigger"),
@@ -238,7 +244,8 @@ impl Scheduled {
                     trigger_label,
                     |editor, kind| editor.kind = kind,
                     cx,
-                ),
+                )
+                .disabled(pending),
             ));
         match editor.kind {
             ScheduleTriggerKind::Cron => {
@@ -257,7 +264,8 @@ impl Scheduled {
                         Frequency::label,
                         |editor, frequency| editor.frequency = frequency,
                         cx,
-                    ),
+                    )
+                    .disabled(pending),
                 ));
                 if editor.frequency == Frequency::Weekly {
                     body = body.child(pane::field(
@@ -269,7 +277,8 @@ impl Scheduled {
                             timing::day_name,
                             |editor, day| editor.day = day,
                             cx,
-                        ),
+                        )
+                        .disabled(pending),
                     ));
                 }
                 let (label, field) = match editor.frequency {
@@ -277,18 +286,18 @@ impl Scheduled {
                     Frequency::Custom => (tt("scheduled.editor.cronHint"), &editor.cron),
                     _ => (tt("scheduled.editor.time"), &editor.time),
                 };
-                body = body.child(pane::field(label, field.clone()));
+                body = body.child(pane::field(label, input(field)));
             }
             ScheduleTriggerKind::Once => {
                 body = body.child(pane::field(
                     tt("scheduled.editor.onceAt"),
-                    editor.at.clone(),
+                    input(&editor.at),
                 ))
             }
             ScheduleTriggerKind::Interval => {
                 body = body.child(pane::field(
                     tt("scheduled.editor.intervalMinutes"),
-                    editor.minutes.clone(),
+                    input(&editor.minutes),
                 ))
             }
             ScheduleTriggerKind::Webhook => body = body.child(tt("scheduled.editor.webhookHint")),
@@ -312,6 +321,7 @@ impl Scheduled {
         body = body.child(
             button("advanced", tt("scheduled.editor.advanced"))
                 .selected(editor.advanced)
+                .disabled(pending)
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(editor) = &mut this.editor {
                         editor.advanced = !editor.advanced;
@@ -323,31 +333,61 @@ impl Scheduled {
             let label = tt("scheduled.editor.catchUp");
             body = body.child(pane::setting(
                 label,
-                pane::switch("catch-up", label, editor.base.catch_up).on_click(cx.listener(
-                    |this, _, _, cx| {
+                pane::switch("catch-up", label, editor.base.catch_up)
+                    .disabled(pending)
+                    .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(editor) = &mut this.editor {
                             editor.base.catch_up = !editor.base.catch_up;
                             cx.notify();
                         }
-                    },
-                )),
+                    })),
             ));
         }
-        frame.child(body).child(
-            pane::toolbar().justify_end().child(self.cancel(cx)).child(
-                button(
-                    "save-schedule",
-                    if new {
-                        tt("common.action.create")
-                    } else {
-                        tt("common.action.save")
-                    },
-                )
-                .primary()
-                .disabled(editor.prompt.read(cx).value().trim().is_empty() || invalid_trigger)
-                .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
-            ),
-        )
+        modal("schedule-editor", title)
+            .width(560.)
+            .initial_focus(editor.name.read(cx).focus_handle(cx))
+            .when(!pending, |dialog| {
+                dialog.on_dismiss(cx.listener(|this, _, _, cx| this.dismiss(cx)))
+            })
+            .child(body)
+            .footer(
+                column()
+                    .w_full()
+                    .gap(px(12.))
+                    .when_some(self.change.error(), |footer, error| {
+                        footer.child(
+                            div()
+                                .debug_selector(|| "schedule-save-error".into())
+                                .text_color(theme.bad)
+                                .child(error.to_owned()),
+                        )
+                    })
+                    .child(
+                        row()
+                            .justify_end()
+                            .gap(px(8.))
+                            .child(self.cancel(cx).hit_size(36.).size(14.))
+                            .child(
+                                button(
+                                    "save-schedule",
+                                    if new {
+                                        tt("common.action.create")
+                                    } else {
+                                        tt("common.action.save")
+                                    },
+                                )
+                                .primary()
+                                .hit_size(36.)
+                                .size(14.)
+                                .disabled(
+                                    pending
+                                        || editor.prompt.read(cx).value().trim().is_empty()
+                                        || invalid_trigger,
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
+                            ),
+                    ),
+            )
     }
 }
 
@@ -358,7 +398,7 @@ fn choice<T: Copy + Eq + 'static>(
     label: fn(T) -> &'static str,
     apply: fn(&mut Editor, T),
     cx: &Context<Scheduled>,
-) -> impl IntoElement {
+) -> Menu {
     pane::select_menu(id, label(selected)).items(options.into_iter().map(|option| {
         menu_item(label(option))
             .selected(selected == option)
