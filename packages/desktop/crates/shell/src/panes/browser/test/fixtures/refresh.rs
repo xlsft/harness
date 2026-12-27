@@ -7,6 +7,8 @@ use std::task::Waker;
 
 #[path = "pressure.rs"]
 mod pressure;
+#[path = "reconnect.rs"]
+mod reconnect;
 
 fn fixture() -> (PaneContext, async_channel::Receiver<Command>) {
     let (tx, requests) = async_channel::bounded(4);
@@ -117,7 +119,7 @@ fn viewer(cx: &mut TestAppContext, capacity: usize) -> Viewer<'_> {
             });
             pane.ctx.session = Some(Arc::new(RwLock::new(session)));
             pane.reader = Some(cx.spawn_in(window, async move |pane, cx| {
-                connect(&ctx, &pane, cx, None).await.unwrap();
+                connect(&ctx, &pane, cx, &mut None).await.unwrap();
             }));
         })
     });

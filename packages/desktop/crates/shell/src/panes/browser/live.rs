@@ -1,7 +1,7 @@
 //! A socket ticket is consumed once. A reconnect always acquires a fresh one.
 
 use super::{Browser, PaneContext, Phase, surface::stream::Packet};
-use gpui::{AsyncWindowContext, Context, Focusable, Timer, WeakEntity, Window};
+use gpui::{AsyncWindowContext, Context, Focusable, WeakEntity, Window};
 use harness_actions::socket::{Frame, Host, retry_delay};
 use harness_locales::tt;
 use harness_wire::harness::agent::v1::{
@@ -354,11 +354,10 @@ async fn watch(
     }
     let mut attempt = 0;
     loop {
-        // Retries renew only the ticket, without replaying launch options.
-        match connect(ctx, pane, cx, viewport.take()).await {
+        match connect(ctx, pane, cx, &mut viewport).await {
             Ok(true) => return Ok(Phase::Stopped),
             Ok(false) => attempt = 0,
-            Err(error) if attempt == 0 || retry_delay(attempt).is_none() => return Err(error),
+            Err(error) if retry_delay(attempt).is_none() => return Err(error),
             Err(_) => {}
         }
         let Some(delay) = retry_delay(attempt) else {
@@ -370,7 +369,13 @@ async fn watch(
         if !retry {
             return Ok(Phase::Stopped);
         }
-        Timer::after(delay).await;
+        cx.background_executor().timer(delay).await;
+        if !pane
+            .update(cx, |pane, _| pane.local() && !pane.stop.loading())
+            .unwrap_or(false)
+        {
+            return Ok(Phase::Stopped);
+        }
         attempt += 1;
     }
 }
@@ -380,16 +385,19 @@ async fn connect(
     ctx: &PaneContext,
     pane: &WeakEntity<Browser>,
     cx: &mut AsyncWindowContext,
-    viewport: Option<BrowserViewport>,
+    viewport: &mut Option<BrowserViewport>,
 ) -> Result<bool, String> {
     let response = ctx
         .service
         .open_browser(OpenBrowserRequest {
             session_id: ctx.session_id.clone(),
-            viewport,
+            viewport: *viewport,
             ..Default::default()
         })
         .await?;
+    // An unsuccessful open did not establish launch settings. Once the RPC
+    // succeeds every subsequent dial renews just the single-use ticket.
+    *viewport = None;
     let socket = ctx.service.socket(Host::Browser, response.ticket).await?;
     if pane
         .update_in(cx, |pane, window, cx| {
@@ -418,16 +426,18 @@ async fn connect(
                 {
                     continue;
                 }
-                let Some(state) = result?.state.filter(|state| {
-                    state.session_id == ctx.session_id && refresh.matches_page(state)
-                }) else {
+                let Some(state) = result
+                    .ok()
+                    .and_then(|reply| reply.state)
+                    .filter(|state| refresh.matches_snapshot(ctx, state))
+                else {
                     // A read can race the tab change. Reuse the pending refresh or
                     // retry once, keeping the first matching frame until approval.
                     if refresh.read.is_some() {
                         continue;
                     }
                     if refresh.retried {
-                        return Ok(false);
+                        return Err(tt("browser.status.disconnected").into());
                     }
                     refresh.retried = true;
                     refresh.invalidate(ctx);
@@ -570,9 +580,12 @@ impl<'a> Refresh<'a> {
         cx: &mut Context<Browser>,
     ) -> bool {
         let state = &message["state"];
-        if state["sessionId"]
-            .as_str()
-            .is_some_and(|id| id != ctx.session_id)
+        if !state.is_object()
+            || state
+                .get("sessionId")
+                .is_some_and(|id| id.as_str() != Some(ctx.session_id.as_str()))
+            || state.get("activeTabId").is_some_and(|id| !id.is_string())
+            || state.get("tabs").is_some_and(|tabs| !tabs.is_array())
         {
             return true;
         }
@@ -634,6 +647,10 @@ impl<'a> Refresh<'a> {
             .filter(|id| !id.is_empty())
             .or_else(|| state["tabs"][0]["tabId"].as_str())
             .unwrap_or_default()
+    }
+
+    fn matches_snapshot(&self, ctx: &PaneContext, state: &BrowserState) -> bool {
+        state.session_id == ctx.session_id && self.matches_page(state)
     }
 
     fn matches_page(&self, state: &BrowserState) -> bool {
@@ -705,7 +722,15 @@ impl<'a> Refresh<'a> {
             {
                 // An explicit close already queued by the socket takes precedence
                 // over an RPC failure racing browser shutdown.
-                if result.is_err() && !self.again {
+                let failed = result.is_err()
+                    || (self.retried
+                        && !result.as_ref().is_ok_and(|reply| {
+                            reply
+                                .state
+                                .as_ref()
+                                .is_some_and(|state| self.matches_snapshot(ctx, state))
+                        }));
+                if failed && !self.again {
                     let remaining = self.queued_at_error.get_or_insert_with(|| frames.len());
                     if *remaining > 0
                         && let Ok(frame) = frames.try_recv()
