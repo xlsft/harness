@@ -62,7 +62,9 @@ async fn sign_in_send_reconnect_and_sign_out() {
     let window = Window { commands, updates };
     timeout(Duration::from_secs(45), async {
         let handle = tokio::spawn(worker.run(receiver, sender));
-        window.sign_in(common::gateway("HARNESS_SMOKE_IDE")).await;
+        let server = common::gateway("HARNESS_SMOKE_IDE");
+        window.sign_in(server.clone()).await;
+        window.switch_account(server).await;
         let service = harness_actions::Service::new(window.commands.clone());
         let id = window.send_prompt(&project).await;
         window.check_features(&service, &id, &project).await;
@@ -115,6 +117,21 @@ impl Window {
                 response => return response,
             }
         }
+    }
+
+    async fn switch_account(&self, gateway: String) {
+        self.submit(Command::SwitchAccount("https://user@invalid.test".into()))
+            .await;
+        assert!(matches!(self.response().await, Update::Error(_)));
+
+        // A second identity may use the same endpoint but always requires a fresh device login.
+        self.submit(Command::SwitchAccount(gateway.clone())).await;
+        assert!(matches!(self.response().await, Update::Connecting));
+        assert!(matches!(self.response().await, Update::SignedOut {
+            server, managed: false, pending: true
+        } if server == gateway));
+        assert!(matches!(self.response().await, Update::Code { code, .. } if code == "TEST-CODE"));
+        assert!(self.connect(None).await.is_empty());
     }
 
     async fn sign_in(&self, gateway: String) {
