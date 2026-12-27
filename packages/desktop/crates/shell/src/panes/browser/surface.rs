@@ -76,10 +76,10 @@ impl Surface {
     }
 
     fn queue_move(&self, event: &gpui::MouseMoveEvent) -> Option<Weak<Motion>> {
-        self.motion
-            .replace(Some(event.clone()))
-            .is_none()
-            .then(|| Rc::downgrade(&self.motion))
+        self.motion.set(Some(event.clone()));
+        // The scheduled frame owns the only weak handle. A synchronous drag
+        // flush takes the event, but the callback still owns this frame.
+        (Rc::weak_count(&self.motion) == 0).then(|| Rc::downgrade(&self.motion))
     }
 
     fn pressed(&self) -> Option<MouseButton> {
@@ -693,10 +693,42 @@ mod input_tests {
             inspector.upgrade().unwrap().take().unwrap().position.x,
             px(0.)
         );
+        drop(pending);
         let stale = page.queue_move(&event).unwrap();
         cx.update(|cx| page.clear(None, cx));
         assert!(stale.upgrade().is_none());
         assert!(page.queue_move(&event).is_some());
+    }
+
+    #[test]
+    fn synchronous_drag_flushes_keep_one_frame_callback_and_the_latest_hover() {
+        let surface = Surface::default();
+        let mut event = gpui::MouseMoveEvent {
+            pressed_button: Some(MouseButton::Left),
+            ..Default::default()
+        };
+        let mut callbacks = Vec::new();
+        // Wheels during a drag must flush the move before sending the delta.
+        // None of these synchronous sends consumes the next-frame callback.
+        for x in 0..120 {
+            event.position.x = px(x as f32);
+            callbacks.extend(surface.queue_move(&event));
+            let sent = surface.motion.take().expect("move before wheel");
+            assert_eq!(sent.position, event.position);
+            assert!(sent.dragging());
+        }
+        event.pressed_button = None;
+        event.position.x = px(120.);
+        callbacks.extend(surface.queue_move(&event));
+        assert_eq!(callbacks.len(), 1);
+        let queued = callbacks.pop().unwrap().upgrade().unwrap();
+        let last = queued.take().expect("hover after release");
+        assert_eq!(last.position, event.position);
+        assert!(!last.dragging());
+        assert!(
+            surface.queue_move(&event).is_some(),
+            "next frame must rearm"
+        );
     }
 
     #[gpui::test]
