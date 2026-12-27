@@ -124,10 +124,14 @@ fn stops_are_direct_independent_and_keep_failures_on_the_requested_server(cx: &m
         assert!(!pane.stops.contains_key("a"));
         assert_eq!(pane.stops["b"].error(), Some("offline"));
         pane.stop("a".into(), cx);
-        pane.stop("b".into(), cx);
-        assert_eq!(pane.stops["b"].error(), None);
     });
     cx.run_until_parked();
+    let remaining = cx.debug_bounds("preview-server-b").unwrap();
+    let retry = point(remaining.right() - px(25.), remaining.center().y);
+    cx.simulate_mouse_move(retry, None, Default::default());
+    cx.simulate_click(retry, Default::default());
+    cx.run_until_parked();
+    preview.read_with(cx, |pane, _| assert_eq!(pane.stops["b"].error(), None));
     let Command::Query(Query::StopPreviewServer(retry)) = requests.try_recv().unwrap() else {
         panic!("expected retry")
     };
@@ -372,4 +376,105 @@ fn preview_minimum_width_follows_unicode_breaks_and_display_columns() {
     assert_eq!(minimum_columns("e\u{301}"), 1);
     assert_eq!(minimum_columns("漢字"), 2);
     assert_eq!(minimum_columns("x\u{a0}y"), 3);
+}
+
+#[gpui::test]
+fn a_confirmed_stop_retires_the_open_logs_even_if_the_next_poll_fails(cx: &mut TestAppContext) {
+    let (preview, requests, cx) = fixture(cx);
+    preview.update(cx, |pane, cx| {
+        pane.select("a".into(), true, cx);
+    });
+    cx.run_until_parked();
+    let Command::Query(Query::GetPreviewLogs(logs)) = requests.try_recv().unwrap() else {
+        panic!("expected logs")
+    };
+    preview.update(cx, |pane, cx| pane.refresh(cx));
+    cx.run_until_parked();
+    let Command::Query(Query::ListPreviewServers(old)) = requests.try_recv().unwrap() else {
+        panic!("expected an in-flight poll")
+    };
+    let row = cx.debug_bounds("preview-server-a").unwrap();
+    let stop = point(row.right() - px(25.), row.center().y);
+    cx.simulate_mouse_move(stop, None, Default::default());
+    cx.simulate_click(stop, Default::default());
+    cx.run_until_parked();
+    let Command::Query(Query::StopPreviewServer(call)) = requests.try_recv().unwrap() else {
+        panic!("expected stop")
+    };
+    assert_eq!(call.request.server_id, "a");
+    call.reply
+        .try_send(Ok(StopPreviewServerResponse {
+            server: Some(PreviewServer {
+                server_id: "a".into(),
+                status: Status::Stopped as i32,
+                ..Default::default()
+            }),
+        }))
+        .unwrap();
+    cx.run_until_parked();
+    assert!(old.reply.is_closed());
+    assert!(logs.reply.is_closed());
+    assert_eq!(cx.debug_bounds("preview-server-b"), Some(row));
+    let Command::Query(Query::ListPreviewServers(new)) = requests.try_recv().unwrap() else {
+        panic!("expected a fresh poll")
+    };
+    new.reply.try_send(Err("offline".into())).unwrap();
+    cx.run_until_parked();
+    preview.update(cx, |pane, cx| {
+        assert!(pane.filter.server_id.is_empty());
+        assert!(pane.filter.errors_only);
+        assert!(!pane.logs.loading());
+        assert!(pane.logs.data().is_none());
+        assert!(pane.log_rows.is_empty());
+        pane.stop("a".into(), cx);
+    });
+    cx.run_until_parked();
+    assert!(requests.is_empty());
+    assert_eq!(cx.debug_bounds("preview-server-b"), Some(row));
+    preview.update(cx, |pane, cx| pane.refresh(cx));
+    cx.run_until_parked();
+    respond(&requests, &["b"]);
+    cx.run_until_parked();
+    preview.read_with(cx, |pane, _| assert!(pane.stops.is_empty()));
+}
+
+#[gpui::test]
+fn exited_server_opens_and_closes_logs_from_the_remaining_action(cx: &mut TestAppContext) {
+    let (preview, requests, cx) = fixture(cx);
+    preview.update(cx, |pane, cx| pane.refresh(cx));
+    cx.run_until_parked();
+    let Command::Query(Query::ListPreviewServers(list)) = requests.try_recv().unwrap() else {
+        panic!("expected list")
+    };
+    list.reply
+        .try_send(Ok(ListPreviewServersResponse {
+            servers: vec![PreviewServer {
+                server_id: "done".into(),
+                name: "done".into(),
+                status: Status::Exited as i32,
+                exit_code: 1,
+                ..Default::default()
+            }],
+        }))
+        .unwrap();
+    cx.run_until_parked();
+    let toggle = |cx: &mut VisualTestContext| {
+        let row = cx.debug_bounds("preview-server-done").unwrap();
+        let button = point(row.right() - px(25.), row.center().y);
+        cx.simulate_mouse_move(button, None, Default::default());
+        cx.simulate_click(button, Default::default());
+        cx.run_until_parked();
+    };
+    toggle(cx);
+    let Command::Query(Query::GetPreviewLogs(logs)) = requests.try_recv().unwrap() else {
+        panic!("expected logs for the exited process")
+    };
+    assert_eq!(logs.request.server_id, "done");
+    toggle(cx);
+    assert!(logs.reply.is_closed());
+    preview.read_with(cx, |pane, _| {
+        assert!(pane.filter.server_id.is_empty());
+        assert!(!pane.logs.loading());
+    });
+    assert!(requests.is_empty());
 }

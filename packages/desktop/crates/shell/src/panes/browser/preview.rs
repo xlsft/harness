@@ -108,6 +108,19 @@ impl Preview {
         );
     }
 
+    // A confirmed stop supersedes the last successful list even if the next poll fails.
+    fn stopped(&self, id: &str) -> bool {
+        self.stops
+            .get(id)
+            .and_then(Resource::data)
+            .and_then(|reply| reply.server.as_ref())
+            .is_some_and(|server| server.server_id == id && server.status() == Status::Stopped)
+    }
+
+    fn shown(&self, server: &PreviewServer) -> bool {
+        visible(server) && !self.stopped(&server.server_id)
+    }
+
     fn read_logs(&mut self, cx: &mut Context<Self>) {
         if self.filter.server_id.is_empty() {
             return;
@@ -115,7 +128,7 @@ impl Preview {
         if !self.list.data().is_some_and(|res| {
             res.servers
                 .iter()
-                .any(|server| visible(server) && server.server_id == self.filter.server_id)
+                .any(|server| server.server_id == self.filter.server_id && self.shown(server))
         }) {
             self.filter.server_id.clear();
             self.logs.clear();
@@ -159,7 +172,8 @@ impl Preview {
     }
 
     fn stop(&mut self, server_id: String, cx: &mut Context<Self>) {
-        if self.stops.get(&server_id).is_some_and(Resource::loading)
+        if self.stopped(&server_id)
+            || self.stops.get(&server_id).is_some_and(Resource::loading)
             || !self.list.data().is_some_and(|list| {
                 list.servers
                     .iter()
@@ -182,7 +196,11 @@ impl Preview {
                 move |this| this.stops.entry(slot).or_default(),
                 async move { service.stop_preview_server(request).await },
                 move |this, cx| {
-                    if this.stops[&server_id].error().is_none() {
+                    if this.stopped(&server_id) {
+                        if this.filter.server_id == server_id {
+                            this.select(String::new(), this.filter.errors_only, cx);
+                        }
+                    } else if this.stops[&server_id].error().is_none() {
                         this.stops.remove(&server_id);
                     }
                     // A poll started before this stop may still report an obsolete process.
@@ -272,7 +290,7 @@ impl Render for Preview {
         let mut bar = column()
             .flex_none()
             .min_w_0()
-            .when(servers.iter().any(visible), |view| {
+            .when(servers.iter().any(|s| self.shown(s)), |view| {
                 view.border_b_1().border_color(theme.line)
             })
             .bg(theme.surface)
@@ -281,7 +299,7 @@ impl Render for Preview {
             .children(
                 servers
                     .iter()
-                    .filter(|s| visible(s))
+                    .filter(|s| self.shown(s))
                     .map(|server| self.server(server, cx)),
             );
         if !self.filter.server_id.is_empty() {
