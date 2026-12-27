@@ -290,7 +290,15 @@ impl Shell {
                         .debug_selector(|| "session-loading".into()),
                 )
         } else if active.is_some() {
-            body.child(self.transcript.clone())
+            // Browser frames invalidate the shell even when the transcript is unchanged.
+            body.child(
+                gpui::AnyView::from(self.transcript.clone()).cached(
+                    gpui::StyleRefinement::default()
+                        .flex_1()
+                        .min_h_0()
+                        .min_w_0(),
+                ),
+            )
         } else {
             body.child(
                 column()
@@ -376,6 +384,8 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        #[cfg(test)]
+        super::pane::redraw::record_shell_render();
         let theme = Theme::current();
 
         column()

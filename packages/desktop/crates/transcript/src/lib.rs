@@ -351,7 +351,7 @@ impl Render for Transcript {
                 gpui::MouseButton::Left,
                 cx.listener(|this, _, _, _| this.selection.end()),
             )
-            .flex_1()
+            .size_full()
             .min_h_0()
             .min_w_0()
             .font_family(SANS)

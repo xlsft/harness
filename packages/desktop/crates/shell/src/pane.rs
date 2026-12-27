@@ -1,5 +1,8 @@
 //! The window owns the split, not the views that run inside it.
 
+#[cfg(test)]
+#[path = "pane/test/fixtures/redraw.rs"]
+pub(super) mod redraw;
 mod shortcuts;
 mod show;
 mod split;
