@@ -321,6 +321,87 @@ fn hiding_a_drag_after_wheel_releases_both_inputs_without_replaying_motion(
 }
 
 #[gpui::test]
+fn mounted_fit_reprojects_a_held_pointer_until_the_second_navigation_paints(
+    cx: &mut TestAppContext,
+) {
+    use crate::panes::Pane;
+    use gpui::{MouseButton, ScrollDelta, ScrollWheelEvent, point, px, size};
+    use std::time::Duration;
+    let (shell, pane, _requests, commands, cx) = mounted_page(cx, 16);
+    cx.update(|window, _| window.activate_window());
+    let next = |event: &str| {
+        std::iter::from_fn(|| commands.try_recv().ok())
+            .filter_map(|frame| match frame {
+                Frame::Text(s) => Some(serde_json::from_str::<Value>(&s).unwrap()),
+                _ => None,
+            })
+            .find(|frame| frame["type"] == event || frame["event"] == event)
+            .expect("expected browser command")
+    };
+    let navigate = |width, url: &str, cx: &mut gpui::VisualTestContext| {
+        pane.update_in(cx, |browser, window, cx| {
+            let mut state = browser.state.clone().unwrap();
+            state.tabs[0].url = url.into();
+            browser.accept(state, window, cx);
+            browser.receive(frame_packet("last", width, 812), window, cx);
+        });
+        cx.run_until_parked();
+    };
+    let resize = |width, cx: &mut gpui::VisualTestContext| {
+        shell.update(cx, |shell, cx| {
+            shell.panes.widths.insert(Pane::Browser, px(width));
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let page = cx.debug_bounds("browser-page").unwrap();
+        assert_eq!(page.origin, point(px(1440. - width), px(88.)));
+        assert_eq!(page.size, size(px(width), px(812.)));
+        cx.background_executor
+            .advance_clock(Duration::from_millis(90));
+        cx.run_until_parked();
+    };
+    resize(600., cx);
+    assert_eq!(
+        next("viewport"),
+        json!({"type":"viewport","preset":"custom","width":600,"height":812,"scale":2.0})
+    );
+    navigate(600, "https://example.org/one", cx);
+    let position = point(px(1140.), px(291.));
+    cx.simulate_mouse_down(position, MouseButton::Left, Default::default());
+    let down = drag_events(&commands);
+    assert_eq!(down.len(), 1);
+    assert_eq!(down[0]["x"], 300.);
+    assert_eq!(down[0]["y"], 203.);
+    resize(480., cx);
+    assert_eq!(
+        next("viewport"),
+        json!({"type":"viewport","preset":"custom","width":480,"height":812,"scale":2.0})
+    );
+    assert!(pane.read_with(cx, |browser, _| browser.pointer_captured()));
+    cx.simulate_mouse_up(position, MouseButton::Left, Default::default());
+    let up = next("up");
+    // The old CSS frame is still stretched over the new 480pt stage.
+    assert_eq!(up["x"], 225.);
+    assert_eq!(up["y"], 203.);
+    navigate(480, "https://example.org/two", cx);
+    cx.simulate_click(position, Default::default());
+    cx.simulate_event(ScrollWheelEvent {
+        position,
+        delta: ScrollDelta::Pixels(point(px(0.), px(-812.))),
+        ..Default::default()
+    });
+    let events = drag_events(&commands);
+    assert_eq!(events.len(), 3, "{events:?}");
+    for (message, expected) in events.iter().zip(["down", "up", "wheel"]) {
+        assert_eq!(message["event"], expected);
+        assert_eq!(message["x"], 180.);
+        assert_eq!(message["y"], 203.);
+    }
+    assert_eq!(events[2]["deltaY"], 812.);
+    assert!(!pane.read_with(cx, |browser, _| browser.pointer_captured()));
+}
+
+#[gpui::test]
 fn hiding_a_stationary_press_releases_once_before_switching_tabs(cx: &mut TestAppContext) {
     use crate::panes::Pane;
     use gpui::MouseButton;
