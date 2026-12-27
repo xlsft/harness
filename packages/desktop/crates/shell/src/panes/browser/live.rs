@@ -24,6 +24,7 @@ mod tests;
 pub(super) struct Switch {
     target: String,
     next: Option<String>,
+    closing: bool,
     timeout: Option<gpui::Task<()>>,
 }
 
@@ -32,6 +33,7 @@ impl Switch {
         Self {
             target,
             next: None,
+            closing: false,
             timeout: None,
         }
     }
@@ -166,6 +168,24 @@ impl Browser {
         self.deliver(&command, reserved, cx)
     }
 
+    // Chrome can coalesce the selection and close into a single snapshot.
+    // Keep the input barrier for a sent selection until that snapshot arrives.
+    pub(super) fn tab_closing(&mut self, id: &str) {
+        let Some(pending) = &mut self.switching else {
+            return;
+        };
+        if pending.next.as_deref() == Some(id) {
+            pending.next = None;
+        }
+        if pending.target == id {
+            if pending.timeout.is_none() {
+                self.switching = pending.next.take().map(Switch::queued);
+            } else {
+                pending.closing = true;
+            }
+        }
+    }
+
     // A selection belongs to the strip, not the outgoing page. Keep it across
     // page teardown and start the ACK deadline only once it enters the socket.
     pub(super) fn flush_switch(&mut self, cx: &mut Context<Self>) -> bool {
@@ -239,16 +259,20 @@ impl Browser {
         } else if current.map(|tab| &tab.url) != next.map(|tab| &tab.url) {
             self.surface.reset_cursor();
         }
-        let confirmed = self
-            .switching
-            .as_ref()
-            .is_some_and(|switch| next.is_some_and(|tab| switch.target == tab.tab_id));
+        let confirmed = self.switching.as_ref().is_some_and(|switch| {
+            if switch.closing {
+                !state.tabs.iter().any(|tab| tab.tab_id == switch.target)
+            } else {
+                next.is_some_and(|tab| switch.target == tab.tab_id)
+            }
+        });
         self.state = Some(state);
         if confirmed {
             self.switching = self
                 .switching
                 .take()
                 .and_then(|switch| switch.next)
+                .filter(|id| self.tab().is_none_or(|tab| tab.tab_id != *id))
                 .map(Switch::queued);
         }
         self.flush_switch(cx);

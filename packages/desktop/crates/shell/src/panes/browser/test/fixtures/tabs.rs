@@ -2042,6 +2042,63 @@ fn address_composition_waits_for_commit_and_navigation_restores_page_focus(
 }
 
 #[gpui::test]
+fn delete_follows_the_keyboard_cursor_before_selection_is_acknowledged(cx: &mut TestAppContext) {
+    let (pane, cx, commands) = docked_browser(cx, 16);
+    let mut snapshot = pane.read_with(cx, |browser, _| browser.state.clone().unwrap());
+    snapshot.tabs.extend(["b", "c"].map(|id| BrowserTab {
+        tab_id: id.into(),
+        title: id.into(),
+        ..Default::default()
+    }));
+    pane.update_in(cx, |browser, window, cx| {
+        browser.accept(snapshot.clone(), window, cx)
+    });
+    cx.run_until_parked();
+    let current = cx
+        .debug_bounds("menu-trigger-browser-menu-page")
+        .expect("active tab");
+    assert!(cx.debug_bounds("menu-trigger-browser-menu-b").is_some());
+    assert!(cx.debug_bounds("menu-trigger-browser-menu-c").is_some());
+    cx.simulate_click(current.center(), Default::default());
+    cx.run_until_parked();
+    let received = || {
+        let Frame::Text(text) = commands.try_recv().unwrap() else {
+            panic!("expected a tab command")
+        };
+        serde_json::from_str::<Value>(&text).unwrap()
+    };
+    cx.simulate_keystrokes("right right delete");
+    cx.run_until_parked();
+    assert_eq!(received(), json!({"type":"switchTab","tab":"b"}));
+    assert_eq!(received(), json!({"type":"closeTab","tab":"c"}));
+    snapshot.tabs.retain(|tab| tab.tab_id != "c");
+    snapshot.active_tab_id = "b".into();
+    pane.update_in(cx, |browser, window, cx| {
+        browser.accept(snapshot, window, cx);
+        assert!(browser.switching.is_none());
+    });
+    cx.run_until_parked();
+    assert!(commands.is_empty());
+    assert!(cx.debug_bounds("menu-trigger-browser-menu-b").is_some());
+    assert!(cx.debug_bounds("menu-trigger-browser-menu-page").is_some());
+    cx.simulate_keystrokes("left delete");
+    cx.run_until_parked();
+    assert_eq!(received(), json!({"type":"switchTab","tab":"page"}));
+    assert_eq!(received(), json!({"type":"closeTab","tab":"page"}));
+    pane.update_in(cx, |browser, window, cx| {
+        let mut state = browser.state.clone().unwrap();
+        state.active_tab_id = "page".into();
+        browser.accept(state.clone(), window, cx);
+        assert!(!browser.send(json!({"type":"paste","text":"blocked"}), cx));
+        state.active_tab_id = "b".into();
+        state.tabs.retain(|tab| tab.tab_id == "b");
+        browser.accept(state, window, cx);
+        assert!(browser.switching.is_none());
+        assert_eq!(browser.tab().unwrap().tab_id, "b");
+    });
+}
+
+#[gpui::test]
 fn closing_a_background_tab_preserves_the_active_address_composition(cx: &mut TestAppContext) {
     use gpui::{EntityInputHandler, Focusable, MouseButton, point, px};
     let (pane, cx, commands) = docked_browser(cx, 16);

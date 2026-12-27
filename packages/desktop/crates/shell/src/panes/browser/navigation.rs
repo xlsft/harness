@@ -188,6 +188,7 @@ impl Browser {
                     if !self.send(json!({"type":"closeTab","tab":id}), cx) {
                         break;
                     }
+                    self.tab_closing(id);
                 }
             }
         }
@@ -253,7 +254,18 @@ impl Browser {
             tab,
             selected,
             self.busy(),
-            cx.listener(move |this, _, _, cx| this.tab_command(&close, cx)),
+            cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+                // Arrow keys move the keyboard cursor before the server publishes selection.
+                if selected
+                    && matches!(event, gpui::ClickEvent::Keyboard(_))
+                    && let Some(pending) = &this.switching
+                {
+                    let command = pane::TabCommand::Close(vec![pending.desired().to_owned()]);
+                    this.tab_command(&command, cx);
+                } else {
+                    this.tab_command(&close, cx);
+                }
+            }),
         );
         menus
             .menu(
