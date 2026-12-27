@@ -241,16 +241,19 @@ impl Browser {
         );
     }
 
-    fn status_bar(&self, cx: &Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
-        let error = match &self.phase {
+    fn status_error(&self) -> Option<&str> {
+        match &self.phase {
             Phase::Failed(error) => Some(error.as_str()),
             _ => self
                 .stop
                 .error()
                 .or(self.clear.error())
                 .or(self.recording.error()),
-        };
-        if let Some(error) = error {
+        }
+    }
+
+    fn status_bar(&self, cx: &Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
+        if let Some(error) = self.status_error() {
             return Some(
                 pane::notice("browser-error", pane::Notice::Error, error.to_owned())
                     .debug_selector(|| "browser-error".into())
@@ -386,8 +389,11 @@ impl Render for Browser {
             );
         }
         match &self.phase {
-            Phase::Opening | Phase::Reconnecting => frame.child(pane::opening()),
-            Phase::Watching if self.state.is_none() => frame.child(pane::opening()),
+            Phase::Opening | Phase::Reconnecting | Phase::Watching if self.state.is_none() => frame
+                .when(self.status_error().is_none(), |frame| {
+                    frame.child(pane::opening())
+                }),
+            Phase::Opening | Phase::Reconnecting => frame,
             Phase::Unavailable(_) | Phase::Installing(_) => {
                 let card = pane::empty(
                     "globe",

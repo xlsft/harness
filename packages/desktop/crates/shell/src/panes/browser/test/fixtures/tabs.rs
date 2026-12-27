@@ -607,6 +607,15 @@ fn closing_the_last_tab_dismisses_the_browser_only_after_a_successful_stop(
 fn toolbar_fixture(
     cx: &mut TestAppContext,
 ) -> (gpui::Entity<Browser>, &mut gpui::VisualTestContext) {
+    toolbar_with(cx, |_| {})
+}
+
+// Mount the requested phase before the first paint. GPUI retains old selectors
+// in its frame buffers, so a previously painted mark cannot prove absence.
+fn toolbar_with(
+    cx: &mut TestAppContext,
+    prepare: impl FnOnce(&mut Browser) + 'static,
+) -> (gpui::Entity<Browser>, &mut gpui::VisualTestContext) {
     use gpui::{Context, Entity, IntoElement, Render, Window, px, size};
 
     struct Host(Entity<Browser>);
@@ -626,12 +635,12 @@ fn toolbar_fixture(
         section: None,
     };
     let (host, cx) = cx.add_window_view(|window, cx| {
-        Host(
-            open(context, window, cx)
-                .downcast::<Browser>()
-                .ok()
-                .unwrap(),
-        )
+        let pane = open(context, window, cx)
+            .downcast::<Browser>()
+            .ok()
+            .unwrap();
+        pane.update(cx, |browser, _| prepare(browser));
+        Host(pane)
     });
     cx.simulate_resize(size(px(720.), px(480.)));
     cx.run_until_parked();
@@ -645,9 +654,7 @@ fn browser_first_frame_wait_preserves_the_stage_without_a_second_loader(cx: &mut
     use super::super::Phase;
     use gpui::{px, size};
 
-    let (pane, cx) = toolbar_fixture(cx);
-    let opening = cx.debug_bounds("pane-opening-mark").unwrap();
-    pane.update(cx, |browser, cx| {
+    let (pane, cx) = toolbar_with(cx, |browser| {
         browser.preview = None;
         browser.phase = Phase::Watching;
         browser.state = Some(BrowserState {
@@ -660,7 +667,6 @@ fn browser_first_frame_wait_preserves_the_stage_without_a_second_loader(cx: &mut
             }],
             ..Default::default()
         });
-        cx.notify();
     });
     cx.simulate_resize(size(px(880.), px(540.)));
     cx.run_until_parked();
@@ -669,10 +675,16 @@ fn browser_first_frame_wait_preserves_the_stage_without_a_second_loader(cx: &mut
     assert_eq!(stage.top(), toolbar.bottom());
     assert_eq!(stage.bottom(), px(540.));
     assert_eq!(stage.size.width, px(880.));
-    // GPUI retains old selector bounds. A remounted opening mark would recenter.
-    assert_eq!(cx.debug_bounds("pane-opening-mark"), Some(opening));
+    assert!(cx.debug_bounds("pane-opening-mark").is_none());
     assert!(cx.debug_bounds("browser-page").is_none());
     assert!(cx.debug_bounds("browser-inspector").is_none());
+
+    pane.update_in(cx, |browser, window, cx| {
+        browser.receive(frame_packet("a", 880, 452), window, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds("browser-page"), Some(stage));
+    assert!(cx.debug_bounds("pane-opening-mark").is_none());
 }
 
 #[gpui::test]
@@ -681,20 +693,19 @@ fn installation_keeps_the_missing_browser_card_through_unknown_and_known_totals(
 ) {
     use super::super::{BrowserAvailability, InstallBrowserResponse, Phase};
     use gpui::{px, size};
-    let (pane, cx) = toolbar_fixture(cx);
-    pane.update(cx, |browser, cx| {
+    let (pane, cx) = toolbar_with(cx, |browser| {
         browser.preview = None;
         browser.phase = Phase::Unavailable(Some(BrowserAvailability {
             downloadable: true,
             download_version: "145".into(),
             ..Default::default()
         }));
-        cx.notify();
     });
     cx.simulate_resize(size(px(880.), px(540.)));
     cx.run_until_parked();
     let card = cx.debug_bounds("browser-install-card").unwrap();
     assert!(cx.debug_bounds("browser-install-progress").is_none());
+    assert!(cx.debug_bounds("pane-opening-mark").is_none());
     for (downloaded_bytes, total_bytes) in [(0, 0), (1, 4), (4, 4)] {
         pane.update(cx, |browser, cx| {
             browser.phase = Phase::Installing(InstallBrowserResponse {
@@ -710,11 +721,54 @@ fn installation_keeps_the_missing_browser_card_through_unknown_and_known_totals(
         assert_eq!(progress.center().x, card.center().x);
         assert_eq!(progress.size.width, px(220.));
         assert!(progress.top() > card.center().y && progress.bottom() < card.bottom());
-        assert!(
-            cx.debug_bounds("pane-opening-mark")
-                .is_none_or(|mark| mark.center().x != card.center().x)
-        );
+        assert!(cx.debug_bounds("pane-opening-mark").is_none());
     }
+    pane.update(cx, |browser, cx| {
+        browser.phase = Phase::Opening;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let mark = cx.debug_bounds("pane-opening-mark").unwrap();
+    assert_eq!(mark.size, size(px(28.), px(19.)));
+    assert!((mark.center().y - card.center().y).abs() <= px(0.5));
+    assert_eq!(mark.center().x, card.center().x);
+}
+
+#[gpui::test]
+fn failed_stop_suppresses_the_opening_mark_during_reconnect(cx: &mut TestAppContext) {
+    use super::super::Phase;
+    use harness_actions::{Command, Query};
+    let (pane, cx) = toolbar_with(cx, |browser| {
+        browser.preview = None;
+        browser.phase = Phase::Watching;
+        browser.state = Some(BrowserState {
+            session_id: "s".into(),
+            running: true,
+            ..Default::default()
+        });
+    });
+    let (sender, requests) = async_channel::bounded(1);
+    pane.update(cx, |browser, cx| {
+        browser.ctx.service = Service::new(sender);
+        browser.stop(cx);
+    });
+    cx.run_until_parked();
+    let Command::Query(Query::CloseBrowser(call)) = requests.try_recv().unwrap() else {
+        panic!("expected a stop request")
+    };
+    call.reply.try_send(Err("stop failed".into())).unwrap();
+    cx.run_until_parked();
+    pane.update_in(cx, |browser, window, cx| {
+        assert!(browser.begin_reconnect(window, cx));
+    });
+    cx.run_until_parked();
+    let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
+    assert_eq!(
+        cx.debug_bounds("browser-error").unwrap().top(),
+        toolbar.bottom()
+    );
+    assert!(cx.debug_bounds("browser-reconnect").is_none());
+    assert!(cx.debug_bounds("pane-opening-mark").is_none());
 }
 
 #[gpui::test]
