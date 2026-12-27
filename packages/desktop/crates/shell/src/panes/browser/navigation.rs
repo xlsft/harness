@@ -154,7 +154,8 @@ impl Browser {
         .when(tab.console_errors > 0, |item| {
             item.child(
                 div()
-                    .id("console-errors")
+                    // A visible GPUI tooltip retains the count captured when it opened.
+                    .id(("console-errors", tab.console_errors as usize))
                     .flex_none()
                     .text_size(px(11.))
                     .text_color(theme.bad)
