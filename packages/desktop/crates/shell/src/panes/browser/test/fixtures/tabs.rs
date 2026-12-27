@@ -494,6 +494,70 @@ fn clear_confirmation_blocks_inspector_shortcuts_without_discarding_dock_updates
     );
 }
 
+#[gpui::test]
+fn wheel_targets_the_hovered_surface_without_moving_keyboard_focus(cx: &mut TestAppContext) {
+    use gpui::{Focusable, Modifiers, ScrollDelta, ScrollWheelEvent, point};
+    let (pane, cx, commands) = docked_browser(cx, 8);
+    let address = cx.debug_bounds("browser-address").unwrap();
+    cx.simulate_click(address.center(), Default::default());
+    let page = cx.debug_bounds("browser-page").unwrap();
+    let inspector = cx.debug_bounds("browser-inspector").unwrap();
+    let tools = point(
+        inspector.center().x + inspector.size.width * 0.25,
+        inspector.center().y,
+    );
+
+    cx.simulate_event(ScrollWheelEvent {
+        position: tools,
+        delta: ScrollDelta::Lines(point(-1.5, 0.)),
+        modifiers: Modifiers {
+            shift: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let horizontal = next_wheel(&commands);
+    assert_eq!(horizontal["tab"], "tools");
+    assert_eq!(horizontal["deltaX"], 24.);
+    assert_eq!(horizontal["deltaY"], 0.);
+    assert_eq!(horizontal["modifiers"], 8);
+    assert!((horizontal["x"].as_f64().unwrap() - 600.).abs() < 1.);
+    assert!((horizontal["y"].as_f64().unwrap() - 250.).abs() < 1.);
+
+    cx.simulate_event(ScrollWheelEvent {
+        position: page.center(),
+        delta: ScrollDelta::Lines(point(0., 2.)),
+        modifiers: Modifiers {
+            control: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let vertical = next_wheel(&commands);
+    assert!(vertical.get("tab").is_none());
+    assert_eq!(vertical["deltaX"], 0.);
+    assert_eq!(vertical["deltaY"], -32.);
+    assert_eq!(vertical["modifiers"], 2);
+    assert!((vertical["x"].as_f64().unwrap() - 200.).abs() < 1.);
+    assert!((vertical["y"].as_f64().unwrap() - 250.).abs() < 1.);
+    cx.update(|window, cx| {
+        assert!(
+            pane.read(cx)
+                .address
+                .read(cx)
+                .focus_handle(cx)
+                .is_focused(window)
+        );
+    });
+    // A wheel over the toolbar must not leak into the last remote target.
+    cx.simulate_event(ScrollWheelEvent {
+        position: address.center(),
+        delta: ScrollDelta::Lines(point(0., 1.)),
+        ..Default::default()
+    });
+    assert!(commands.is_empty());
+}
+
 fn drag_events(commands: &async_channel::Receiver<Frame>) -> Vec<Value> {
     std::iter::from_fn(|| commands.try_recv().ok())
         .filter_map(|frame| match frame {
