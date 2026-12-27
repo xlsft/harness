@@ -175,6 +175,8 @@ impl Browser {
                 this.tabs = pane::TabMenu::default().with_duplicate();
                 this.confirmation = None;
                 this.phase = Phase::Stopped;
+                this.ctx
+                    .close_pane(super::Pane::Browser, cx.entity_id(), cx);
             },
         );
     }

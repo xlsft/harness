@@ -8,6 +8,18 @@ use harness_wire::harness::agent::v1::{SessionInfo, SubscribeResponse};
 use serde_json::{Value, json};
 use std::sync::{Arc, RwLock};
 
+fn local_session() -> Session {
+    let mut session = Session::new("s");
+    session.apply(SubscribeResponse {
+        session: Some(SessionInfo {
+            id: "s".into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    session
+}
+
 #[gpui::test]
 fn tab_commands_follow_live_ids_and_preserve_pinned_pages(cx: &mut TestAppContext) {
     cx.update(harness_input::init);
@@ -24,14 +36,7 @@ fn tab_commands_follow_live_ids_and_preserve_pinned_pages(cx: &mut TestAppContex
         .downcast::<Browser>()
         .ok()
         .unwrap();
-    let mut session = Session::new("s");
-    session.apply(SubscribeResponse {
-        session: Some(SessionInfo {
-            id: "s".into(),
-            ..Default::default()
-        }),
-        ..Default::default()
-    });
+    let session = local_session();
     let (sender, commands) = async_channel::bounded(4);
     pane.update(cx, |browser, cx| {
         browser.ctx.session = Some(Arc::new(RwLock::new(session)));
@@ -64,4 +69,82 @@ fn tab_commands_follow_live_ids_and_preserve_pinned_pages(cx: &mut TestAppContex
         assert_eq!(serde_json::from_str::<Value>(&command).unwrap(), expected);
     }
     assert!(commands.is_empty());
+}
+
+#[gpui::test]
+fn closing_the_last_tab_dismisses_the_browser_only_after_a_successful_stop(
+    cx: &mut TestAppContext,
+) {
+    use crate::{Shell, Update, panes::Pane};
+    use harness_actions::{Command, Query};
+    use harness_workspace::Registry;
+
+    cx.update(harness_input::init);
+    let (commands, requests) = async_channel::bounded(32);
+    let (_events, updates) = async_channel::bounded(1);
+    let (shell, cx) = cx.add_window_view(|window, cx| {
+        Shell::new(
+            commands,
+            updates,
+            Arc::new(Registry::default()),
+            window,
+            cx,
+            |_, _| unreachable!(),
+        )
+    });
+    // Keep the real host and its entity identity while substituting a one-tab stream.
+    let (mounted, browser) = async_channel::bounded(1);
+    let _observer = cx.update(|_, cx| {
+        cx.observe_new::<Browser>(move |pane, _, cx| {
+            pane.reader = None;
+            pane.state = Some(BrowserState {
+                active_tab_id: "last".into(),
+                tabs: vec![BrowserTab {
+                    tab_id: "last".into(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            });
+            mounted.try_send(cx.entity()).unwrap();
+        })
+    });
+    let session = local_session();
+    assert!(session.caught_up());
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.apply(Update::Connected(Default::default()), window, cx);
+            shell.apply(Update::Opening("s".into()), window, cx);
+            shell.apply(Update::Session(Arc::new(RwLock::new(session))), window, cx);
+            shell.open_pane(Pane::Browser, window, cx);
+            assert!(shell.panes.is_open(Pane::Browser));
+        });
+    });
+    cx.run_until_parked();
+    let browser = browser.try_recv().unwrap();
+    for result in [Err("stop failed".to_owned()), Ok(Default::default())] {
+        browser.update(cx, |pane, cx| {
+            pane.tab_command(&TabCommand::Close(vec!["last".into()]), cx)
+        });
+        cx.run_until_parked();
+        let call = std::iter::from_fn(|| requests.try_recv().ok())
+            .find_map(|command| match command {
+                Command::Query(Query::CloseBrowser(call)) => Some(call),
+                _ => None,
+            })
+            .expect("the last tab must stop the session browser");
+        assert_eq!(call.request.session_id, "s");
+        shell.read_with(cx, |shell, _| assert!(shell.panes.is_open(Pane::Browser)));
+        let failed = result.is_err();
+        call.reply.try_send(result).unwrap();
+        cx.run_until_parked();
+        shell.read_with(cx, |shell, _| {
+            assert_eq!(shell.panes.is_open(Pane::Browser), failed)
+        });
+        if failed {
+            browser.read_with(cx, |pane, _| {
+                assert_eq!(pane.stop.error(), Some("stop failed"));
+                assert_eq!(pane.tab().unwrap().tab_id, "last");
+            });
+        }
+    }
 }
