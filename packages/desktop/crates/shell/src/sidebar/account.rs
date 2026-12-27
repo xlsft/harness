@@ -22,6 +22,25 @@ fn avatar_color(seed: &str) -> Hsla {
     hsla((hash % 12) as f32 / 12., 0.52, 0.42, 1.)
 }
 
+fn avatar(name: &str, email: &str) -> Div {
+    let initial = name
+        .chars()
+        .next()
+        .unwrap_or('?')
+        .to_uppercase()
+        .to_string();
+    row()
+        .size(px(22.))
+        .flex_none()
+        .justify_center()
+        .rounded(px(4.))
+        .bg(avatar_color(email))
+        .text_size(px(10.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(white())
+        .child(initial)
+}
+
 pub(super) struct Accounts {
     recent: Vec<RecentAccount>,
     form: Option<ServerForm>,
@@ -39,12 +58,19 @@ fn host(server: &str) -> &str {
     address.split('/').next().unwrap_or(address)
 }
 
-fn labels(account: &RecentAccount) -> (&str, String) {
-    if let Some(alias) = account
+fn alias(account: &RecentAccount) -> Option<&str> {
+    account
         .alias
         .as_deref()
         .filter(|value| !value.trim().is_empty())
-    {
+}
+
+fn server_name(account: &RecentAccount) -> &str {
+    alias(account).unwrap_or_else(|| host(&account.server))
+}
+
+fn labels(account: &RecentAccount) -> (&str, String) {
+    if let Some(alias) = alias(account) {
         return (alias, account.email.clone());
     }
     let server = host(&account.server);
@@ -111,29 +137,12 @@ impl Shell {
             .or_else(|| email.split('@').next())
             .filter(|s| !s.is_empty())
             .unwrap_or(tt("settings.account.title"));
-        let initial = name
-            .chars()
-            .next()
-            .unwrap_or('?')
-            .to_uppercase()
-            .to_string();
         let trigger = row()
             .debug_selector(|| "account-trigger".into())
             .h(px(28.))
             .min_w_0()
             .gap(px(8.))
-            .child(
-                row()
-                    .size(px(22.))
-                    .flex_none()
-                    .justify_center()
-                    .rounded(px(4.))
-                    .bg(avatar_color(email))
-                    .text_size(px(10.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(white())
-                    .child(initial),
-            )
+            .child(avatar(name, email))
             .child(
                 div()
                     .truncate()
@@ -210,7 +219,7 @@ impl Shell {
             version.push_str(" · v");
             version.push_str(&profile.server_version);
         }
-        let header = active.map_or(version, |account| host(&account.server).to_owned());
+        let header = active.map_or(version, |account| server_name(account).to_owned());
         let mut server = menu(
             "server",
             row()
@@ -230,7 +239,7 @@ impl Shell {
             server = server.item(
                 menu_item(tt("common.action.openInBrowser"))
                     .debug_id("account-open-server")
-                    .icon("external")
+                    .icon("arrow-up-right")
                     .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&url))),
             );
         } else {
@@ -256,8 +265,10 @@ impl Shell {
                 let (title, subtitle) = labels(account);
                 let target = account.server.clone();
                 let email = account.email.clone();
+                let seed = email.clone();
                 server = server.item(
                     menu_item(title.to_owned())
+                        .leading(move |title| avatar(title, &seed))
                         .description(subtitle)
                         .selected(index == 0)
                         .disabled(index == 0)
@@ -297,5 +308,33 @@ impl Shell {
                         cx.listener(|this, _, window, cx| this.open_settings(None, window, cx)),
                     ),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn branding_falls_back_to_authority_and_keeps_the_account_distinguishable() {
+        let mut account = RecentAccount {
+            server: "https://team.test:1234/dashboard".into(),
+            alias: Some("Studio".into()),
+            name: "Example".into(),
+            email: "user@team.test".into(),
+        };
+        assert_eq!(server_name(&account), "Studio");
+        assert_eq!(labels(&account), ("Studio", "user@team.test".to_owned()));
+        account.alias = Some(String::new());
+        assert_eq!(server_name(&account), "team.test:1234");
+        assert_eq!(
+            labels(&account),
+            ("Example", "user@team.test · team.test:1234".to_owned())
+        );
+        account.name.clear();
+        assert_eq!(
+            labels(&account),
+            ("user@team.test", "team.test:1234".to_owned())
+        );
     }
 }

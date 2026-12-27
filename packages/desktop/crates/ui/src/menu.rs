@@ -10,6 +10,7 @@ use gpui::{
 
 use crate::{Theme, column, group_action, icon, list_row, row, tooltip};
 
+type Leading = Box<dyn Fn(&str) -> AnyElement>;
 type Field = Box<dyn FnOnce(&App) -> (AnyElement, FocusHandle)>;
 
 fn field<V: Render + Focusable>(input: Entity<V>) -> Field {
@@ -48,6 +49,7 @@ pub struct MenuItem {
     description: Option<SharedString>,
     value: Option<Value>,
     current: bool,
+    leading: Option<Leading>,
     trailing: Option<AnyElement>,
     section: Option<SharedString>,
     glyph: Option<&'static str>,
@@ -73,6 +75,7 @@ pub fn menu_item(label: impl Into<SharedString>) -> MenuItem {
         description: None,
         value: None,
         current: false,
+        leading: None,
         trailing: None,
         section: None,
         glyph: None,
@@ -88,6 +91,12 @@ pub fn menu_item(label: impl Into<SharedString>) -> MenuItem {
 }
 
 impl MenuItem {
+    /// Render an owner-provided leading element from the label only while the menu is open.
+    pub fn leading<E: IntoElement>(mut self, render: impl Fn(&str) -> E + 'static) -> Self {
+        self.leading = Some(Box::new(move |label| render(label).into_any_element()));
+        self
+    }
+
     /// Add the name of a Harness icon to the leading slot.
     pub fn icon(mut self, name: &'static str) -> Self {
         self.glyph = Some(name);
@@ -462,6 +471,9 @@ fn render_entry(
                 })
         })
         .tooltip(tooltip(item.description.as_ref().unwrap_or(label).clone()))
+        .when_some(item.leading.as_ref(), |row, render| {
+            row.child(render(label.as_ref()))
+        })
         .when_some(item.glyph, |row, glyph| {
             row.child(crate::status_icon("menu-state", glyph, 14., tint))
         })
