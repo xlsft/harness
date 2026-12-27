@@ -927,6 +927,86 @@ fn recording_retry_reopens_the_browser_and_socket_loss_cancels_a_pending_save(
 }
 
 #[gpui::test]
+fn docked_fit_uses_the_remaining_css_stage_with_retina_scale(cx: &mut TestAppContext) {
+    use gpui::{px, size};
+    use std::time::Duration;
+
+    let (pane, cx, commands) = docked_browser(cx, 16);
+    assert_eq!(cx.update(|window, _| window.scale_factor()), 2.);
+    pane.update(cx, |browser, cx| {
+        browser.viewport_bar = true;
+        browser.state.as_mut().unwrap().last_recording = "recording.gif".into();
+        cx.notify();
+    });
+    // Header, toolbar, saved recording and viewport controls consume 145pt.
+    // Only the stacked strip below 320pt adds another 36pt.
+    for (width, height, stage_top, fit_width, fit_height) in [
+        (319., 481., 181., 320, 300),
+        (320., 481., 145., 320, 336),
+        (320., 360., 145., 320, 240),
+        (720., 480., 145., 720, 335),
+        (768., 511., 145., 768, 366),
+        (1440., 900., 145., 1440, 755),
+    ] {
+        cx.simulate_resize(size(px(width), px(height)));
+        cx.run_until_parked();
+        let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
+        let saved = cx.debug_bounds("browser-record-saved").unwrap();
+        let bar = cx.debug_bounds("browser-viewport-bar").unwrap();
+        assert_eq!(toolbar.top(), px(if width < 320. { 80. } else { 44. }));
+        assert_eq!(saved.top(), toolbar.bottom());
+        assert_eq!(bar.top(), saved.bottom());
+        assert_eq!(bar.bottom(), px(stage_top));
+        let inspector = cx.debug_bounds("browser-inspector").unwrap();
+        let page = cx.debug_bounds("browser-page").unwrap();
+        assert_eq!(inspector.top(), bar.bottom());
+        assert_eq!(page.top(), inspector.top());
+        assert_eq!(page.bottom(), inspector.bottom());
+        assert!((page.right() - inspector.center().x).abs() <= px(0.5));
+        assert!(inspector.bottom() <= px(height));
+        cx.background_executor
+            .advance_clock(Duration::from_millis(90));
+        cx.run_until_parked();
+        let Frame::Text(frame) = commands.try_recv().expect("Fit request") else {
+            panic!("expected a viewport command")
+        };
+        assert_eq!(
+            serde_json::from_str::<Value>(&frame).unwrap(),
+            json!({"type":"viewport","preset":"custom","width":fit_width,"height":fit_height,"scale":2.0})
+        );
+        assert!(commands.is_empty());
+    }
+
+    // Attaching Chrome removes the dock. The same split must letterbox the existing
+    // 400×500 CSS page instead of asking Chrome to emulate a different viewport.
+    cx.update(|window, cx| {
+        pane.update(cx, |browser, cx| {
+            browser.state.as_mut().unwrap().real_chrome = true;
+            browser.dock(&Value::Null, window, cx);
+            cx.notify();
+        });
+    });
+    for (width, expected_width, expected_height) in [
+        (319., 319., 398.75),
+        (320., 320., 400.),
+        (1440., 400., 500.),
+    ] {
+        cx.simulate_resize(size(px(width), px(900.)));
+        cx.run_until_parked();
+        let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
+        let page = cx.debug_bounds("browser-page").unwrap();
+        assert_eq!(toolbar.top(), px(if width < 320. { 80. } else { 44. }));
+        assert!((page.center().x - toolbar.center().x).abs() <= px(0.5));
+        assert!((page.size.width - px(expected_width)).abs() <= px(0.5));
+        assert!((page.size.height - px(expected_height)).abs() <= px(0.5));
+        cx.background_executor
+            .advance_clock(Duration::from_millis(100));
+        cx.run_until_parked();
+        assert!(commands.is_empty());
+    }
+}
+
+#[gpui::test]
 fn compact_browser_chrome_ends_at_the_tauri_viewport_boundary(cx: &mut TestAppContext) {
     use gpui::{point, px, size};
 
