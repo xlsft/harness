@@ -106,17 +106,26 @@ impl Browser {
     }
 
     pub(super) fn send(&mut self, command: Value, cx: &mut Context<Self>) -> bool {
-        let Some(state) = &self.state else {
+        let Some(input) = self.input.as_ref() else {
             return false;
         };
         let selection = (command["type"] == "switchTab")
             .then(|| command["tab"].as_str())
             .flatten();
+        let pointer = command["type"] == "mouse";
+        let release = (pointer || command["type"] == "key") && command["event"] == "up";
+        if !self.local() || (self.busy() && !release) {
+            return false;
+        }
+        // The old snapshot retires on announcement, before the typed reply arrives.
+        if let (Some(id), Some(pending)) = (selection, &mut self.switching) {
+            pending.next = (pending.target != id).then(|| id.to_owned());
+            return true;
+        }
+        let Some(state) = &self.state else {
+            return false;
+        };
         if let Some(id) = selection {
-            if let Some(pending) = &mut self.switching {
-                pending.next = (pending.target != id).then(|| id.to_owned());
-                return true;
-            }
             if Self::selected_tab(state).is_some_and(|tab| tab.tab_id == id) {
                 return true;
             }
@@ -127,14 +136,6 @@ impl Browser {
             && matches!(command["type"].as_str(), Some("mouse" | "key" | "paste"))
         {
             // The page under the cursor can still be A after Chrome selected B.
-            return false;
-        }
-        let Some(input) = self.input.as_ref() else {
-            return false;
-        };
-        let pointer = command["type"] == "mouse";
-        let release = (pointer || command["type"] == "key") && command["event"] == "up";
-        if !self.local() || (self.busy() && !release) {
             return false;
         }
         // This viewer is the only producer. Keep space for each accepted
@@ -153,15 +154,17 @@ impl Browser {
             return false;
         }
         if let Some(id) = selection {
+            let timeout = cx.background_executor().timer(SWITCH_TIMEOUT);
             self.switching = Some(Switch {
                 target: id.to_owned(),
                 next: None,
                 _timeout: cx.spawn(async move |pane, cx| {
-                    Timer::after(SWITCH_TIMEOUT).await;
+                    timeout.await;
                     // A coalesced state can omit the requested tab. Dropping
                     // the sender reconnects the viewer with a fresh snapshot.
                     let _ = pane.update(cx, |pane, cx| {
                         pane.input = None;
+                        pane.switching = None;
                         pane.report_input_failure(cx);
                     });
                 }),
@@ -339,13 +342,7 @@ async fn connect(
                     continue;
                 }
                 let Some(state) = result?.state.filter(|state| {
-                    state.session_id == ctx.session_id
-                        && state.active_tab_id == refresh.page.id
-                        && (state.active_tab_id.is_empty()
-                            || state
-                                .tabs
-                                .iter()
-                                .any(|tab| tab.tab_id == state.active_tab_id))
+                    state.session_id == ctx.session_id && refresh.matches_page(state)
                 }) else {
                     // A read can race the tab change. Reuse the pending refresh or
                     // retry once, keeping the first matching frame until approval.
@@ -508,12 +505,12 @@ impl<'a> Refresh<'a> {
         }
         if self.read.is_some() {
             self.superseded |= navigated
-                || ["activeTabId", "running", "realChrome", "takenOver"]
+                || Self::page_id(&self.announced) != Self::page_id(state)
+                || ["running", "realChrome", "takenOver"]
                     .iter()
                     .any(|key| self.announced[*key] != state[*key]);
         }
-        self.page
-            .select(state["activeTabId"].as_str().unwrap_or_default());
+        self.page.select(Self::page_id(state));
         self.tools
             .select(message["dock"]["id"].as_str().unwrap_or_default());
         self.dock = message["dock"].take();
@@ -522,11 +519,11 @@ impl<'a> Refresh<'a> {
         if pane
             .state
             .as_ref()
-            .is_some_and(|state| state.active_tab_id != self.page.id)
+            .is_some_and(|state| self.page.id.is_empty() || !self.matches_page(state))
         {
-            // Reconnect to release the viewer's held buttons. A synthetic
+            // Reconnect to retire the viewer’s held keys and buttons. A synthetic
             // release would go to the new tab.
-            if pane.pointer_captured() {
+            if pane.pointer_captured() || pane.held_keys() > 0 {
                 return false;
             }
             pane.change_page(window, cx);
@@ -538,7 +535,7 @@ impl<'a> Refresh<'a> {
             .as_ref()
             .is_some_and(|tools| tools.tab != self.tools.id)
         {
-            if pane.pointer_captured() {
+            if pane.pointer_captured() || pane.held_keys() > 0 {
                 return false;
             }
             pane.dock(&Value::Null, window, cx);
@@ -552,11 +549,32 @@ impl<'a> Refresh<'a> {
         true
     }
 
+    // Both state sources can omit an active ID. Only an absent ID permits
+    // fallback: an explicit ID missing from the list is a racing snapshot.
+    fn page_id(state: &Value) -> &str {
+        state["activeTabId"]
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .or_else(|| state["tabs"][0]["tabId"].as_str())
+            .unwrap_or_default()
+    }
+
+    fn matches_page(&self, state: &BrowserState) -> bool {
+        let selected = Browser::selected_tab(state).map_or("", |tab| tab.tab_id.as_str());
+        if self.page.id.is_empty() && state.active_tab_id.is_empty() {
+            // Legacy notifications may omit both the ID and the entire tabs list.
+            return true;
+        }
+        self.page.id == selected
+            && (state.active_tab_id.is_empty() || state.active_tab_id == selected)
+    }
+
     fn address(state: &Value) -> Option<&str> {
+        let id = Self::page_id(state);
         state["tabs"]
             .as_array()?
             .iter()
-            .find(|tab| tab["tabId"] == state["activeTabId"])?["url"]
+            .find(|tab| tab["tabId"] == id)?["url"]
             .as_str()
     }
 

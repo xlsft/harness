@@ -390,6 +390,67 @@ fn switching_tabs_retires_old_input_and_keeps_the_new_pages_only_frame(cx: &mut 
 }
 
 #[gpui::test]
+fn socket_refresh_preserves_the_address_only_for_the_same_visible_tab(cx: &mut TestAppContext) {
+    use gpui::EntityInputHandler;
+
+    let Viewer {
+        pane,
+        cx,
+        requests,
+        out,
+        commands: _commands,
+    } = viewer(cx, 4);
+    cx.run_until_parked();
+    let address = pane.read_with(cx, |browser, _| browser.address.clone());
+    address.update_in(cx, |input, window, cx| {
+        input.focus_handle(cx).focus(window);
+        input.set_value("", window, cx);
+        input.replace_and_mark_text_in_range(None, "draft", Some(1..4), window, cx);
+    });
+
+    for (id, url) in [
+        ("a", "https://example.org/redirect"),
+        ("b", "https://example.org/b"),
+    ] {
+        let message =
+            json!({"type":"state","state":{"sessionId":"s","tabs":[{"tabId":id,"url":url}]}});
+        assert!(out.try_send(Frame::Text(message.to_string())).is_ok());
+        cx.run_until_parked();
+        let Command::Query(Query::ListBrowserTabs(refresh)) = requests.try_recv().unwrap() else {
+            panic!("expected a typed tab snapshot");
+        };
+        pane.update(cx, |browser, cx| {
+            assert_eq!(browser.state.is_some(), id == "a");
+            if id == "b" {
+                assert!(!browser.send(json!({"type":"paste","text":"stale"}), cx));
+            }
+        });
+        let mut snapshot = state(id, url);
+        snapshot.active_tab_id.clear();
+        refresh
+            .reply
+            .try_send(Ok(ListBrowserTabsResponse {
+                state: Some(snapshot),
+            }))
+            .unwrap();
+        cx.run_until_parked();
+        pane.read_with(cx, |browser, _| {
+            assert_eq!(browser.tab().unwrap().tab_id, id)
+        });
+        address.read_with(cx, |input, _| {
+            if id == "a" {
+                assert_eq!(input.value(), "draft");
+                assert_eq!(input.selection(), 1..4);
+                assert!(input.composing());
+            } else {
+                assert_eq!(input.value(), url);
+                assert!(!input.composing());
+            }
+        });
+    }
+}
+
+#[gpui::test]
 fn selection_acknowledges_the_first_visible_tab_without_an_active_id(cx: &mut TestAppContext) {
     let Viewer {
         pane,
@@ -438,6 +499,155 @@ fn external_switch_drops_drag_observers_without_releasing_to_the_new_page(cx: &m
         "down"
     );
     assert!(commands.is_empty());
+}
+
+#[gpui::test]
+fn queued_return_to_original_page_waits_for_both_acknowledgements(cx: &mut TestAppContext) {
+    let Viewer {
+        pane,
+        cx,
+        commands,
+        out,
+        requests,
+    } = viewer(cx, 4);
+    cx.run_until_parked();
+    let select = |tab: &str| json!({"type":"switchTab","tab":tab});
+    let sent = |id: &str| {
+        let Frame::Text(value) = commands.try_recv().unwrap() else {
+            panic!("expected switch")
+        };
+        assert_eq!(serde_json::from_str::<Value>(&value).unwrap(), select(id));
+        assert!(commands.is_empty());
+    };
+    let reply = |snapshot: BrowserState| {
+        let Command::Query(Query::ListBrowserTabs(read)) = requests.try_recv().unwrap() else {
+            panic!("expected refresh")
+        };
+        read.reply
+            .try_send(Ok(ListBrowserTabsResponse {
+                state: Some(snapshot),
+            }))
+            .unwrap();
+    };
+    pane.update(cx, |pane, cx| {
+        assert!(pane.send(select("b"), cx));
+        assert!(pane.send(select("c"), cx));
+    });
+    sent("b");
+    out.try_send(Frame::Text(
+        json!({"type":"state","state":{"sessionId":"s","tabs":[{"tabId":"b"}]}}).to_string(),
+    ))
+    .unwrap();
+    out.try_send(frame("b", 640)).unwrap();
+    cx.run_until_parked();
+    pane.update(cx, |pane, cx| {
+        assert!(pane.state.is_none());
+        assert!(pane.send(select("a"), cx));
+        assert!(!pane.send(json!({"type":"paste","text":"blocked"}), cx));
+    });
+    assert!(commands.is_empty());
+    reply(state("b", "https://example.org/b"));
+    cx.run_until_parked();
+    sent("a");
+    pane.read_with(cx, |pane, _| {
+        assert_eq!(pane.surface.dimensions(), Some(gpui::size(640., 480.)))
+    });
+    out.try_send(Frame::Text(
+        json!({"type":"state","state":{"sessionId":"s","activeTabId":"a"}}).to_string(),
+    ))
+    .unwrap();
+    cx.run_until_parked();
+    pane.update(cx, |pane, cx| {
+        assert!(!pane.send(json!({"type":"key","event":"down","key":"z"}), cx));
+    });
+    let mut stale = state("a", "about:blank");
+    stale.active_tab_id = "other".into();
+    reply(stale);
+    cx.run_until_parked();
+    pane.read_with(cx, |pane, _| assert!(pane.switching.is_some()));
+    let mut fallback = state("a", "about:blank");
+    fallback.active_tab_id.clear();
+    reply(fallback);
+    cx.run_until_parked();
+    cx.background_executor.advance_clock(SWITCH_TIMEOUT);
+    cx.run_until_parked();
+    pane.read_with(cx, |pane, _| {
+        assert!(pane.switching.is_none());
+        assert_eq!(pane.tab().unwrap().tab_id, "a");
+        assert!(pane.input.is_some());
+    });
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
+fn ambiguous_page_announcement_retires_held_keys_without_a_release_on_the_next_page(
+    cx: &mut TestAppContext,
+) {
+    use crate::panes::browser::navigation::tabs::docked_browser;
+    use gpui::{KeyUpEvent, Keystroke};
+    let (pane, cx, commands) = docked_browser(cx, 8);
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    let page = cx.debug_bounds("browser-page").unwrap();
+    cx.simulate_click(page.center(), Default::default());
+    cx.run_until_parked();
+    while commands.try_recv().is_ok() {}
+    cx.simulate_keystrokes("shift-a");
+    pane.update_in(cx, |browser, window, cx| {
+        assert_eq!(browser.held_keys(), 1);
+        assert!(!browser.send(json!({"type":"switchTab","tab":"other"}), cx));
+        let ctx = browser.ctx.clone();
+        let mut refresh = Refresh::default();
+        let ambiguous = json!({"type":"state","state":{"sessionId":"s"}});
+        assert!(!refresh.announce(&ctx, ambiguous, browser, window, cx));
+        assert!(browser.begin_reconnect(window, cx));
+        assert_eq!(browser.held_keys(), 0);
+    });
+    cx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("shift-a").unwrap(),
+    });
+    let Frame::Text(sent) = commands.try_recv().unwrap() else {
+        panic!("expected key press")
+    };
+    let message: Value = serde_json::from_str(&sent).unwrap();
+    assert_eq!(message["type"], "key");
+    assert_eq!(message["event"], "down");
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
+fn switch_timeout_drops_the_sender_and_discards_the_waiting_click(cx: &mut TestAppContext) {
+    use std::time::Duration;
+    let Viewer {
+        pane,
+        cx,
+        commands,
+        out: _out,
+        requests: _requests,
+    } = viewer(cx, 4);
+    cx.run_until_parked();
+    pane.update(cx, |pane, cx| {
+        for tab in ["b", "c"] {
+            assert!(pane.send(json!({"type":"switchTab","tab":tab}), cx));
+        }
+    });
+    cx.run_until_parked();
+    assert_eq!(commands.len(), 1);
+    cx.background_executor
+        .advance_clock(SWITCH_TIMEOUT - Duration::from_millis(1));
+    cx.run_until_parked();
+    assert!(!commands.is_closed());
+    cx.background_executor
+        .advance_clock(Duration::from_millis(1));
+    cx.run_until_parked();
+    assert!(commands.is_closed());
+    pane.update_in(cx, |pane, window, cx| {
+        assert!(pane.switching.is_none());
+        assert_eq!(pane.notice, Some(tt("browser.connection.updateFailed")));
+        pane.accept(state("b", "about:blank"), window, cx);
+        assert!(!pane.send(json!({"type":"switchTab","tab":"c"}), cx));
+    });
+    assert_eq!(commands.len(), 1);
 }
 
 #[test]
