@@ -132,6 +132,45 @@ fn mounted_browser(
 }
 
 #[gpui::test]
+fn preview_follows_browser_visibility_through_settings_inbox_and_disconnect(
+    cx: &mut TestAppContext,
+) {
+    use crate::{Update, panes::Pane};
+    let (shell, browser, _requests, cx) = mounted_browser(cx);
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    let preview = browser.read_with(cx, |browser, _| browser.preview.clone().unwrap());
+    let polling = |cx: &mut gpui::VisualTestContext| preview.read_with(cx, |bar, _| bar.polling());
+    assert!(polling(cx));
+    shell.update_in(cx, |shell, window, cx| {
+        shell.open_settings(None, window, cx)
+    });
+    cx.run_until_parked();
+    assert!(!polling(cx));
+    shell.update(cx, |shell, cx| {
+        shell.settings = None;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(polling(cx));
+    shell.update_in(cx, |shell, window, cx| {
+        shell.open_pane(Pane::Inbox, window, cx)
+    });
+    cx.run_until_parked();
+    assert!(!polling(cx));
+    shell.update_in(cx, |shell, window, cx| {
+        shell.open_pane(Pane::Browser, window, cx)
+    });
+    cx.run_until_parked();
+    assert!(polling(cx));
+    shell.update_in(cx, |shell, window, cx| {
+        shell.apply(Update::Offline("offline".into()), window, cx)
+    });
+    cx.run_until_parked();
+    assert!(!polling(cx));
+}
+
+#[gpui::test]
 fn a_retained_browser_is_hidden_behind_inbox_and_visible_on_return(cx: &mut TestAppContext) {
     use crate::panes::Pane;
     let (shell, browser, _requests, cx) = mounted_browser(cx);

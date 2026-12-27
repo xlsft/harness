@@ -541,12 +541,21 @@ impl Browser {
             return Vec::new();
         };
         let check = |pane: &mut Browser, window: &mut Window, cx: &mut Context<Browser>| {
-            if (pane.pointer_captured() || pane.held_keys() > 0 || !pane.backlog.is_empty())
-                && !Layer::visible(pane, window, cx)
+            let visible = Layer::visible(pane, window, cx);
+            if !visible
+                && (pane.pointer_captured() || pane.held_keys() > 0 || !pane.backlog.is_empty())
             {
                 pane.hide_input(cx);
             }
+            if let Some(preview) = &pane.preview {
+                let active = visible && pane.local();
+                if active != preview.read(cx).polling() {
+                    preview.update(cx, |preview, cx| preview.set_visible(active, cx));
+                }
+            }
         };
+        // The host registers the browser's entity after constructing its children.
+        cx.defer_in(window, check);
         vec![
             cx.observe_in(&host, window, move |pane, _, window, cx| {
                 check(pane, window, cx)

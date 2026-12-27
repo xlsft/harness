@@ -28,6 +28,8 @@ fn fixture(
     cx.simulate_resize(size(px(720.), px(480.)));
     cx.run_until_parked();
     let preview = host.read_with(cx, |host, _| host.0.clone());
+    preview.update(cx, |pane, cx| pane.set_visible(true, cx));
+    cx.run_until_parked();
     respond(&requests, &["a", "b"]);
     cx.run_until_parked();
     (preview, requests, cx)
@@ -477,4 +479,59 @@ fn exited_server_opens_and_closes_logs_from_the_remaining_action(cx: &mut TestAp
         assert!(!pane.logs.loading());
     });
     assert!(requests.is_empty());
+}
+
+#[gpui::test]
+fn hiding_cancels_slow_reads_and_resumes_one_poll_before_reading_logs(cx: &mut TestAppContext) {
+    let (preview, requests, cx) = fixture(cx);
+    preview.update(cx, |pane, cx| pane.select("a".into(), true, cx));
+    cx.run_until_parked();
+    let Command::Query(Query::GetPreviewLogs(logs)) = requests.try_recv().unwrap() else {
+        panic!("expected logs")
+    };
+    cx.background_executor.advance_clock(PREVIEW_REFRESH);
+    cx.run_until_parked();
+    let Command::Query(Query::ListPreviewServers(list)) = requests.try_recv().unwrap() else {
+        panic!("expected poll")
+    };
+    preview.update(cx, |pane, cx| pane.set_visible(false, cx));
+    cx.run_until_parked();
+    assert!(list.reply.is_closed());
+    assert!(logs.reply.is_closed());
+    cx.background_executor.advance_clock(PREVIEW_REFRESH * 3);
+    cx.run_until_parked();
+    assert!(requests.is_empty());
+
+    preview.update(cx, |pane, cx| {
+        pane.set_visible(true, cx);
+        pane.set_visible(true, cx);
+    });
+    cx.run_until_parked();
+    respond(&requests, &["a", "b"]);
+    cx.run_until_parked();
+    let Command::Query(Query::GetPreviewLogs(next)) = requests.try_recv().unwrap() else {
+        panic!("expected resumed logs")
+    };
+    assert_eq!(next.request.server_id, "a");
+    assert!(next.request.errors_only);
+    assert!(requests.is_empty());
+}
+
+#[gpui::test]
+fn stopping_while_visible_does_not_restart_a_hidden_poll_on_completion(cx: &mut TestAppContext) {
+    let (preview, requests, cx) = fixture(cx);
+    preview.update(cx, |pane, cx| pane.stop("a".into(), cx));
+    cx.run_until_parked();
+    let Command::Query(Query::StopPreviewServer(stop)) = requests.try_recv().unwrap() else {
+        panic!("expected stop")
+    };
+    preview.update(cx, |pane, cx| pane.set_visible(false, cx));
+    cx.run_until_parked();
+    stop.reply.try_send(Err("offline".into())).unwrap();
+    cx.run_until_parked();
+    assert!(requests.is_empty());
+    preview.read_with(cx, |pane, _| {
+        assert!(!pane.polling());
+        assert_eq!(pane.stops["a"].error(), Some("offline"));
+    });
 }

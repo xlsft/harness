@@ -2,8 +2,7 @@
 
 use super::{PaneContext, Resource};
 use gpui::{
-    App, Context, Entity, Render, ScrollHandle, SharedString, Task, Timer, Window, div, prelude::*,
-    px,
+    App, Context, Entity, Render, ScrollHandle, SharedString, Task, Window, div, prelude::*, px,
 };
 use harness_locales::{format_tt, tt};
 use harness_ui::{Theme, button, column, mono, pane, row, tooltip};
@@ -41,7 +40,7 @@ pub(super) struct Preview {
     output: ScrollHandle,
     log_rows: Vec<(usize, SharedString)>,
     filter: GetPreviewLogsRequest,
-    _refresh: Task<()>,
+    poll: Option<Task<()>>,
 }
 
 fn visible(server: &PreviewServer) -> bool {
@@ -54,34 +53,49 @@ fn stoppable(server: &PreviewServer) -> bool {
 
 impl Preview {
     pub(super) fn new(ctx: PaneContext, cx: &mut App) -> Entity<Self> {
-        cx.new(|cx: &mut Context<Self>| {
-            let mut pane = Self {
-                filter: GetPreviewLogsRequest {
-                    session_id: ctx.session_id.clone(),
-                    ..Default::default()
-                },
-                ctx,
-                list: Resource::default(),
-                stops: HashMap::new(),
-                logs: Resource::default(),
-                output: ScrollHandle::new(),
-                log_rows: Vec::new(),
-                _refresh: cx.spawn(async |pane, cx| {
-                    loop {
-                        Timer::after(PREVIEW_REFRESH).await;
-                        if pane.update(cx, |pane, cx| pane.refresh(cx)).is_err() {
-                            break;
-                        }
-                    }
-                }),
-            };
-            pane.refresh(cx);
-            pane
+        cx.new(|_| Self {
+            filter: GetPreviewLogsRequest {
+                session_id: ctx.session_id.clone(),
+                ..Default::default()
+            },
+            ctx,
+            list: Resource::default(),
+            stops: HashMap::new(),
+            logs: Resource::default(),
+            output: ScrollHandle::new(),
+            log_rows: Vec::new(),
+            poll: None,
         })
     }
 
+    pub(super) fn polling(&self) -> bool {
+        self.poll.is_some()
+    }
+
+    pub(super) fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
+        if !visible {
+            self.poll = None;
+            // Preserve the reader's filter, scroll position and explicit stop operations.
+            self.list.cancel();
+            self.logs.cancel();
+            return;
+        }
+        if self.polling() {
+            return;
+        }
+        self.poll = Some(cx.spawn(async |pane, cx| {
+            loop {
+                cx.background_executor().timer(PREVIEW_REFRESH).await;
+                if pane.update(cx, |pane, cx| pane.refresh(cx)).is_err() {
+                    break;
+                }
+            }
+        }));
+        self.refresh(cx);
+    }
+
     fn refresh(&mut self, cx: &mut Context<Self>) {
-        if self.list.loading() {
+        if !self.polling() || self.list.loading() {
             return;
         }
         let ctx = self.ctx.clone();
@@ -122,7 +136,7 @@ impl Preview {
     }
 
     fn read_logs(&mut self, cx: &mut Context<Self>) {
-        if self.filter.server_id.is_empty() {
+        if !self.polling() || self.filter.server_id.is_empty() {
             return;
         }
         if !self.list.data().is_some_and(|res| {
@@ -172,7 +186,8 @@ impl Preview {
     }
 
     fn stop(&mut self, server_id: String, cx: &mut Context<Self>) {
-        if self.stopped(&server_id)
+        if !self.polling()
+            || self.stopped(&server_id)
             || self.stops.get(&server_id).is_some_and(Resource::loading)
             || !self.list.data().is_some_and(|list| {
                 list.servers
