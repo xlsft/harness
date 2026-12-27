@@ -72,18 +72,18 @@ impl Browser {
             return false;
         };
         let pointer = command["type"] == "mouse";
-        let release = pointer && command["event"] == "up";
+        let release = (pointer || command["type"] == "key") && command["event"] == "up";
         if !self.local() || (self.busy() && !release) {
             return false;
         }
-        // This viewer is the only producer. Reserve one slot from press to
-        // release so even a full burst of drag moves cannot strand a button.
-        let reserve =
-            !release && (self.pointer_captured() || (pointer && command["event"] == "down"));
-        if (reserve
-            && input
-                .capacity()
-                .is_some_and(|limit| input.len() + 1 >= limit))
+        // This viewer is the only producer. Keep space for each accepted
+        // physical press, even when a drag and keyboard input overlap.
+        let button = (self.pointer_captured() && !(pointer && release))
+            || (pointer && command["event"] == "down");
+        let reserved = self.held_keys() + usize::from(button);
+        if input
+            .capacity()
+            .is_some_and(|limit| input.len() + reserved >= limit)
             || input.try_send(Frame::Text(command.to_string())).is_err()
         {
             if command["event"] != "move" {

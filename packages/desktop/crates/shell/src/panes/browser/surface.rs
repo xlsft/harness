@@ -9,6 +9,7 @@ use harness_ui::pane;
 use serde_json::{Value, json};
 use std::{
     cell::Cell,
+    collections::BTreeMap,
     rc::{Rc, Weak},
 };
 
@@ -26,6 +27,8 @@ pub(super) struct Surface {
     cursor: CursorStyle,
     css: Size<f32>,
     pressed: Option<MouseButton>,
+    held: BTreeMap<String, Keystroke>,
+    blur: Option<gpui::Subscription>,
     motion: Rc<Motion>,
     decoder: Option<stream::Decoder>,
 }
@@ -45,6 +48,8 @@ impl Surface {
         self.decoder = None;
         self.frame.clear(window, cx);
         self.pressed = None;
+        self.held.clear();
+        self.blur = None;
         self.motion = Rc::default();
     }
 
@@ -217,6 +222,13 @@ impl Layer {
         }
     }
 
+    fn surface_mut(self, browser: &mut Browser) -> Option<&mut Surface> {
+        match self {
+            Self::Page => Some(&mut browser.surface),
+            Self::Inspector => Some(&mut browser.inspector.as_mut()?.surface),
+        }
+    }
+
     fn schedule_move(
         self,
         this: &Browser,
@@ -296,17 +308,58 @@ impl Layer {
         .into();
         message["clickCount"] = count.into();
         let sent = self.send(browser, message, cx);
-        if sent || !down {
-            let surface = match self {
-                Self::Page => &mut browser.surface,
-                Self::Inspector => {
-                    let Some(tools) = &mut browser.inspector else {
-                        return;
-                    };
-                    &mut tools.surface
-                }
-            };
+        if (sent || !down)
+            && let Some(surface) = self.surface_mut(browser)
+        {
             surface.pressed = down.then_some(button);
+        }
+    }
+
+    fn press_key(
+        self,
+        browser: &mut Browser,
+        stroke: &Keystroke,
+        focus: &gpui::FocusHandle,
+        window: &mut Window,
+        cx: &mut Context<Browser>,
+    ) -> bool {
+        let Some(command) = key_event(stroke, "down") else {
+            return false;
+        };
+        let Some(surface) = self.surface_mut(browser) else {
+            return false;
+        };
+        surface.blur.get_or_insert_with(|| {
+            cx.on_blur(focus, window, move |browser, _, cx| {
+                if let Some(surface) = self.surface_mut(browser) {
+                    for stroke in std::mem::take(&mut surface.held).into_values() {
+                        if let Some(up) = key_event(&stroke, "up") {
+                            self.dispatch(browser, up, cx);
+                        }
+                    }
+                }
+            })
+        });
+        let code = command["code"].as_str().unwrap_or_default().to_owned();
+        // Repeats share one reservation with the original press.
+        let first = surface.held.insert(code.clone(), stroke.clone()).is_none();
+        if !self.send(browser, command, cx)
+            && first
+            && let Some(surface) = self.surface_mut(browser)
+        {
+            surface.held.remove(&code);
+        }
+        true
+    }
+
+    fn release_key(self, browser: &mut Browser, command: Value, cx: &mut Context<Browser>) {
+        // Flush while the release slot is still reserved.
+        self.flush_move(browser, cx);
+        if let Some(surface) = self.surface_mut(browser)
+            && let Some(code) = command["code"].as_str()
+            && surface.held.remove(code).is_some()
+        {
+            self.dispatch(browser, command, cx);
         }
     }
 
@@ -323,6 +376,7 @@ impl Layer {
         if !surface.frame.ready() {
             return pane::loading();
         }
+        let key_focus = focus.clone();
         let mut stage = surface
             .frame
             .fill_stage(id, focus)
@@ -347,26 +401,26 @@ impl Layer {
                     }
                 }),
             )
-            .on_key_down(cx.listener(move |this, event: &gpui::KeyDownEvent, _, cx| {
-                let key = &event.keystroke;
-                if paste(key) {
-                    if let Some(text) = cx
-                        .read_from_clipboard()
-                        .and_then(|item| item.text())
-                        .filter(|text| !text.is_empty())
-                    {
-                        self.send(this, json!({"type":"paste","text":text}), cx);
+            .on_key_down(
+                cx.listener(move |this, event: &gpui::KeyDownEvent, window, cx| {
+                    let key = &event.keystroke;
+                    if paste(key) {
+                        if let Some(text) = cx
+                            .read_from_clipboard()
+                            .and_then(|item| item.text())
+                            .filter(|text| !text.is_empty())
+                        {
+                            self.send(this, json!({"type":"paste","text":text}), cx);
+                        }
+                    } else if !self.press_key(this, key, &key_focus, window, cx) {
+                        return;
                     }
-                } else if let Some(message) = key_event(key, "down") {
-                    self.send(this, message, cx);
-                } else {
-                    return;
-                }
-                cx.stop_propagation();
-            }))
+                    cx.stop_propagation();
+                }),
+            )
             .on_key_up(cx.listener(move |this, event: &gpui::KeyUpEvent, _, cx| {
                 if let Some(message) = key_event(&event.keystroke, "up") {
-                    self.send(this, message, cx);
+                    self.release_key(this, message, cx);
                     cx.stop_propagation();
                 }
             }));
@@ -402,6 +456,14 @@ impl Layer {
 }
 
 impl Browser {
+    pub(super) fn held_keys(&self) -> usize {
+        self.surface.held.len()
+            + self
+                .inspector
+                .as_ref()
+                .map_or(0, |tools| tools.surface.held.len())
+    }
+
     pub(super) fn pointer_captured(&self) -> bool {
         self.surface.pressed.is_some()
             || self

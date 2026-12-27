@@ -324,6 +324,16 @@ fn docked_browser(
         cx.notify();
     }));
     cx.run_until_parked();
+    // Fit may already have requested an initial resize before input begins.
+    while let Ok(command) = commands.try_recv() {
+        let Frame::Text(text) = command else {
+            panic!("expected viewport")
+        };
+        assert_eq!(
+            serde_json::from_str::<Value>(&text).unwrap()["type"],
+            "viewport"
+        );
+    }
     (pane, cx, commands)
 }
 
@@ -403,4 +413,87 @@ fn page_hover_does_not_turn_into_a_drag_after_inspector_press(cx: &mut TestAppCo
     assert_eq!(events.len(), 3, "{events:?}");
     assert_eq!(events[1]["event"], "wheel");
     assert_eq!(events[2]["event"], "up");
+}
+
+#[gpui::test]
+fn pending_hover_cannot_displace_key_release(cx: &mut TestAppContext) {
+    use gpui::{KeyUpEvent, Keystroke};
+    let (_pane, cx, commands) = docked_browser(cx, 2);
+    let page = cx.debug_bounds("browser-page").unwrap();
+    cx.simulate_click(page.center(), Default::default());
+    assert_eq!(drag_events(&commands).len(), 2);
+    cx.simulate_keystrokes("a");
+    cx.simulate_mouse_move(page.center(), None, Default::default());
+    cx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("a").unwrap(),
+    });
+    for kind in ["down", "up"] {
+        let Frame::Text(text) = commands.try_recv().unwrap() else {
+            panic!("expected key command")
+        };
+        let command: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(command["type"], "key", "{command}");
+        assert_eq!(command["event"], kind);
+        assert_eq!(command["code"], "KeyA");
+    }
+}
+
+#[gpui::test]
+fn inspector_drag_keeps_both_key_and_pointer_release_slots(cx: &mut TestAppContext) {
+    use gpui::{KeyUpEvent, Keystroke, MouseButton, point, px};
+    let (_pane, cx, commands) = docked_browser(cx, 4);
+    let inspector = cx.debug_bounds("browser-inspector").unwrap();
+    let page = cx.debug_bounds("browser-page").unwrap();
+    let start = point(inspector.center().x + px(4.), inspector.center().y);
+    cx.simulate_mouse_down(start, MouseButton::Left, Default::default());
+    cx.simulate_keystrokes("a");
+    cx.simulate_mouse_move(page.center(), MouseButton::Left, Default::default());
+    cx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("a").unwrap(),
+    });
+    cx.simulate_mouse_up(page.center(), MouseButton::Left, Default::default());
+    for (kind, event) in [
+        ("mouse", "down"),
+        ("key", "down"),
+        ("key", "up"),
+        ("mouse", "up"),
+    ] {
+        let Frame::Text(text) = commands.try_recv().unwrap() else {
+            panic!("expected input command")
+        };
+        let command: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(command["tab"], "tools");
+        assert_eq!(command["type"], kind, "{command}");
+        assert_eq!(command["event"], event);
+    }
+}
+
+#[gpui::test]
+fn repeated_key_reserves_one_release_until_focus_leaves(cx: &mut TestAppContext) {
+    let (pane, cx, commands) = docked_browser(cx, 3);
+    // GPUI emits blur only when the previous frame had an active window.
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    let page = cx.debug_bounds("browser-page").unwrap();
+    cx.simulate_click(page.center(), Default::default());
+    assert_eq!(drag_events(&commands).len(), 2);
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        assert!(window.is_window_active());
+        assert!(pane.read(cx).focus.is_focused(window));
+    });
+    cx.simulate_keystrokes("a a");
+    assert_eq!(pane.read_with(cx, |browser, _| browser.held_keys()), 1);
+    let address = cx.debug_bounds("browser-address").unwrap();
+    cx.simulate_click(address.center(), Default::default());
+    cx.run_until_parked();
+    assert_eq!(pane.read_with(cx, |browser, _| browser.held_keys()), 0);
+    for kind in ["down", "down", "up"] {
+        let Frame::Text(text) = commands.try_recv().unwrap() else {
+            panic!("expected key command")
+        };
+        let command: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(command["type"], "key");
+        assert_eq!(command["event"], kind);
+    }
 }
