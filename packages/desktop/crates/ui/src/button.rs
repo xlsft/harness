@@ -372,6 +372,43 @@ mod tests {
         );
     }
 
+    #[gpui::test]
+    fn only_enabled_toolbar_icons_are_tab_stops(cx: &mut gpui::TestAppContext) {
+        struct Toolbar;
+        impl gpui::Render for Toolbar {
+            fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+                row()
+                    .child(
+                        icon_button("back", "arrow-left", "Back")
+                            .disabled(true)
+                            .on_click(|_, _, _| panic!("disabled action")),
+                    )
+                    .child(
+                        row().debug_selector(|| "viewport-target".into()).child(
+                            icon_button("viewport", "phone", "Viewport")
+                                .selected(true)
+                                .hit_size(30.)
+                                .on_click(|_, _, _| {}),
+                        ),
+                    )
+            }
+        }
+
+        let (_toolbar, cx) = cx.add_window_view(|_, _| Toolbar);
+        cx.simulate_resize(gpui::size(px(200.), px(80.)));
+        cx.run_until_parked();
+        assert_eq!(
+            cx.debug_bounds("viewport-target").unwrap().size,
+            gpui::size(px(30.), px(30.))
+        );
+        cx.update(|window, cx| {
+            window.focus_next();
+            let focused = window.focused(cx).expect("enabled toolbar button");
+            window.focus_next();
+            assert!(focused.is_focused(window));
+        });
+    }
+
     #[test]
     fn disabled_controls_never_register_handlers() {
         Theme::set_mode("dark");
