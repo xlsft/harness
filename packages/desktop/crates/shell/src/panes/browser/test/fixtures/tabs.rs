@@ -148,3 +148,77 @@ fn closing_the_last_tab_dismisses_the_browser_only_after_a_successful_stop(
         }
     }
 }
+
+#[gpui::test]
+fn toolbar_reserves_the_address_without_accepting_input_before_startup(cx: &mut TestAppContext) {
+    use gpui::{Context, Entity, Focusable, IntoElement, Render, Window, px, size};
+
+    struct Host(Entity<Browser>);
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.0.clone()
+        }
+    }
+
+    cx.update(harness_input::init);
+    let (requests, _pending) = async_channel::bounded(8);
+    let context = PaneContext {
+        shell: WeakEntity::new_invalid(),
+        service: Service::new(requests),
+        session_id: "s".into(),
+        session: Some(Arc::new(RwLock::new(local_session()))),
+        section: None,
+    };
+    let (host, cx) = cx.add_window_view(|window, cx| {
+        Host(
+            open(context, window, cx)
+                .downcast::<Browser>()
+                .ok()
+                .unwrap(),
+        )
+    });
+    cx.simulate_resize(size(px(720.), px(480.)));
+    cx.run_until_parked();
+    let pane = host.read_with(cx, |host, _| host.0.clone());
+    let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
+    let address = cx.debug_bounds("browser-address").unwrap();
+    assert_eq!(toolbar.size.height, px(44.));
+    assert_eq!(address.size.height, px(32.));
+    assert_eq!(address.left() - toolbar.left(), px(8. + 3. * 34.));
+    assert_eq!(toolbar.right() - address.right(), px(8. + 2. * 34.));
+    assert!(cx.debug_bounds("workspace-new").is_none());
+    cx.simulate_click(address.center(), Default::default());
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        assert!(
+            !pane
+                .read(cx)
+                .address
+                .read(cx)
+                .focus_handle(cx)
+                .is_focused(window)
+        );
+        pane.update(cx, |browser, cx| {
+            browser.state = Some(BrowserState {
+                session_id: "s".into(),
+                running: true,
+                ..Default::default()
+            });
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("workspace-new").is_some());
+    assert_eq!(cx.debug_bounds("browser-address"), Some(address));
+    cx.simulate_click(address.center(), Default::default());
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        assert!(
+            pane.read(cx)
+                .address
+                .read(cx)
+                .focus_handle(cx)
+                .is_focused(window)
+        );
+    });
+}

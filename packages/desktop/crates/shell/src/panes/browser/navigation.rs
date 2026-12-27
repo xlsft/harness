@@ -170,14 +170,9 @@ impl Browser {
     pub(super) fn navigation(&mut self, cx: &Context<Self>) -> Div {
         let theme = Theme::current();
 
-        let Some(state) = self.state.as_ref() else {
-            return column();
-        };
-        let ordered = self
-            .tabs
-            .order(state.tabs.iter().map(|tab| tab.tab_id.clone()));
-        let selected = self.tab().map(|tab| tab.tab_id.clone());
-        let scroll = self.tabs.reveal(&ordered, selected.as_ref());
+        let state = self.state.as_ref();
+        let recording = state.is_some_and(|state| state.recording);
+        let real_chrome = state.is_some_and(|state| state.real_chrome);
         let tab = self.tab();
         let busy = self.busy();
         let url = tab.map_or_else(String::new, |tab| tab.url.clone());
@@ -206,6 +201,7 @@ impl Browser {
                 )
             },
         ];
+        let viewport_disabled = busy || state.is_none() || real_chrome;
         let viewport = menu(
             "viewport",
             row()
@@ -213,9 +209,17 @@ impl Browser {
                 .size(px(30.))
                 .justify_center()
                 .tooltip(tooltip(tt("browser.viewport.title")))
-                .child(icon("phone", 15., theme.muted)),
+                .child(icon(
+                    "phone",
+                    15.,
+                    if viewport_disabled {
+                        theme.disabled
+                    } else {
+                        theme.muted
+                    },
+                )),
         )
-        .disabled(busy || state.real_chrome)
+        .disabled(viewport_disabled)
         .items(
             [
                 (Preset::Custom, tt("browser.viewport.fit")),
@@ -229,7 +233,7 @@ impl Browser {
             }),
         );
         let settings = pane::workspace_menu("browser-settings", tt("browser.settings.title"))
-            .disabled(busy)
+            .disabled(busy || state.is_none())
             .item(
                 menu_item(tt("browser.address.copy"))
                     .disabled(no_address)
@@ -238,7 +242,7 @@ impl Browser {
                     }),
             )
             .item(
-                menu_item(if state.taken_over {
+                menu_item(if state.is_some_and(|state| state.taken_over) {
                     tt("browser.control.release")
                 } else {
                     tt("browser.control.acquire")
@@ -248,7 +252,7 @@ impl Browser {
                     this.send(json!({"type":"takeover","on":on}), cx);
                 })),
             )
-            .items((!state.real_chrome).then(|| {
+            .items((!real_chrome).then(|| {
                 menu_item(tt("browser.action.devTools"))
                     .selected(self.inspector.is_some())
                     .disabled(!self.can_inspect())
@@ -257,7 +261,7 @@ impl Browser {
             .item(
                 menu_item(tt("browser.action.clearData"))
                     .danger()
-                    .disabled(state.real_chrome)
+                    .disabled(state.is_none() || real_chrome)
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.confirmation = Some(super::Confirmation::new(
                             tt("pane.browser.title").into(),
@@ -274,12 +278,18 @@ impl Browser {
                     .confirm(tt("browser.session.confirmStop"))
                     .on_click(cx.listener(|this, _, _, cx| this.stop(cx))),
             );
-        let tabs = ordered.iter().enumerate().filter_map(|(index, id)| {
-            let tab = state.tabs.iter().find(|tab| &tab.tab_id == id)?;
-            Some(self.tab_item(tab, index, &ordered, cx))
-        });
-        let header = pane::workspace_header(None)
-            .strip(pane::workspace_strip(
+        let mut header = pane::workspace_header(None);
+        if let Some(state) = state {
+            let ordered = self
+                .tabs
+                .order(state.tabs.iter().map(|tab| tab.tab_id.clone()));
+            let selected = self.tab().map(|tab| tab.tab_id.clone());
+            let scroll = self.tabs.reveal(&ordered, selected.as_ref());
+            let tabs = ordered.iter().enumerate().filter_map(|(index, id)| {
+                let tab = state.tabs.iter().find(|tab| &tab.tab_id == id)?;
+                Some(self.tab_item(tab, index, &ordered, cx))
+            });
+            header = header.strip(pane::workspace_strip(
                 "browser-tabs",
                 &scroll,
                 tabs,
@@ -288,7 +298,9 @@ impl Browser {
                 cx.listener(|this, _, _, cx| {
                     this.send(json!({"type":"newTab"}), cx);
                 }),
-            ))
+            ));
+        }
+        let header = header
             .when(busy, |view| {
                 view.child(loading_mark("browser-save", LoaderSize::Inline))
             })
@@ -302,6 +314,7 @@ impl Browser {
             )
             .child(
                 pane::toolbar()
+                    .debug_selector(|| "browser-toolbar".into())
                     .gap(px(4.))
                     .children(controls.map(|(glyph, label, command, enabled)| {
                         icon_button(command, glyph, label)
@@ -311,20 +324,30 @@ impl Browser {
                                 this.send(json!({"type":command}), cx);
                             }))
                     }))
-                    .child(div().flex_1().min_w_0().child(self.address.clone()))
+                    .child(
+                        div()
+                            .debug_selector(|| "browser-address".into())
+                            .flex_1()
+                            .min_w_0()
+                            .when_else(
+                                state.is_some(),
+                                |field| field.child(self.address.clone()),
+                                |field| field.child(self.address.read(cx).disabled_view(cx)),
+                            ),
+                    )
                     .child(
                         icon_button(
                             "record-browser",
                             "play",
-                            if state.recording {
+                            if recording {
                                 tt("browser.record.stop")
                             } else {
                                 tt("browser.record.start")
                             },
                         )
                         .hit_size(30.)
-                        .disabled(busy || !state.running)
-                        .selected(state.recording)
+                        .disabled(busy || state.is_none_or(|state| !state.running))
+                        .selected(recording)
                         .on_click(cx.listener(|this, _, _, cx| this.record(cx))),
                     )
                     .child(viewport),

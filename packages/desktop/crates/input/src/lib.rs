@@ -74,6 +74,7 @@ pub struct TextInput {
     leading_icon: Option<&'static str>,
     size: FieldSize,
     menu_search: bool,
+    filled: bool,
     submit_on_modifier: bool,
     masked: bool,
     embedded: bool,
@@ -111,6 +112,7 @@ impl TextInput {
             leading_icon: None,
             size: FieldSize::Compact,
             menu_search: false,
+            filled: false,
             submit_on_modifier: false,
             masked: false,
             embedded: false,
@@ -150,6 +152,12 @@ impl TextInput {
             multiline: false,
             ..Self::new(placeholder, window, cx)
         }
+    }
+
+    /// Paint the field with the active surface token on contrasting backgrounds.
+    pub fn filled(mut self) -> Self {
+        self.filled = true;
+        self
     }
 
     /// Keep a decorative icon inside the field, outside its scrolling text viewport.
@@ -375,29 +383,23 @@ impl TextInput {
             window.request_animation_frame();
         }
     }
-}
 
-impl Render for TextInput {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    /// Render the same field without a focus target, input handler or edit actions.
+    pub fn disabled_view(&self, cx: &App) -> gpui::Div {
+        self.frame(false, self.line_height(), cx)
+            .opacity(0.5)
+            .child(div().min_w_0().truncate().child(self.styled_text()))
+    }
+
+    fn line_height(&self) -> Pixels {
+        px(if self.embedded { 20. } else { 16. })
+    }
+
+    fn frame(&self, focused: bool, height: Pixels, cx: &App) -> gpui::Div {
         let theme = Theme::current();
-
-        let text = self.styled_text();
-        let layout = text.layout().clone();
-        self.layout = Some(layout.clone());
-        let entity = cx.entity();
-        let focused = self.focus.is_focused(window);
-        let reveal = std::mem::take(&mut self.reveal);
-        let height = px(if self.embedded { 20. } else { 16. });
         div()
             .w_full()
             .min_w_0()
-            .track_focus(&self.focus)
-            .key_context(if self.submit_on_modifier {
-                keys::MODIFIED_SUBMIT
-            } else {
-                keys::CONTEXT
-            })
-            .cursor_text()
             .text_size(px(if self.embedded { 13. } else { 12. }))
             .line_height(height)
             .text_color(if self.value().is_empty() {
@@ -419,7 +421,9 @@ impl Render for TextInput {
                                 .py(px(if self.multiline { 6. } else { 5. }))
                         },
                     )
-                    .when(self.multiline, |field| field.bg(theme.surface))
+                    .when(self.multiline || self.filled, |field| {
+                        field.bg(theme.surface)
+                    })
                     .border_color(if focused {
                         theme.accent
                     } else if self.multiline {
@@ -446,6 +450,28 @@ impl Render for TextInput {
                     theme.muted,
                 ))
             })
+    }
+}
+
+impl Render for TextInput {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::current();
+
+        let text = self.styled_text();
+        let layout = text.layout().clone();
+        self.layout = Some(layout.clone());
+        let entity = cx.entity();
+        let focused = self.focus.is_focused(window);
+        let reveal = std::mem::take(&mut self.reveal);
+        let height = self.line_height();
+        self.frame(focused, height, cx)
+            .track_focus(&self.focus)
+            .key_context(if self.submit_on_modifier {
+                keys::MODIFIED_SUBMIT
+            } else {
+                keys::CONTEXT
+            })
+            .cursor_text()
             .on_action(cx.listener(Self::edit))
             .on_action(cx.listener(Self::key))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))

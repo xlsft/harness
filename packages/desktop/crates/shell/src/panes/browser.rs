@@ -32,6 +32,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
                 cx,
             )
             .regular()
+            .filled()
             .leading_icon("globe")
         });
         cx.subscribe_in(&address, window, |pane, field, _: &Submit, window, cx| {
@@ -232,24 +233,20 @@ impl Render for Browser {
                     cx.stop_propagation();
                 }
             }));
-        let frame = frame.when(
-            !self.local() || self.state.is_none() || self.confirmation.is_some(),
-            |frame| {
-                frame.child(self.ctx.workspace_header(
-                    super::Pane::Browser,
-                    pane::workspace_header(None),
-                    cx,
-                ))
-            },
-        );
+        let frame = frame.when(!self.local() || self.confirmation.is_some(), |frame| {
+            frame.child(self.ctx.workspace_header(
+                super::Pane::Browser,
+                pane::workspace_header(None),
+                cx,
+            ))
+        });
         if !self.local() {
             return frame.child(pane::empty("globe", tt("browser.session.unavailable"), ""));
         }
         let frame = frame
-            .when(
-                self.state.is_some() && self.confirmation.is_none(),
-                |frame| frame.child(self.navigation(cx)),
-            )
+            .when(self.confirmation.is_none(), |frame| {
+                frame.child(self.navigation(cx))
+            })
             .children(self.preview.clone())
             .when_some(
                 self.state
