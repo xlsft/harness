@@ -264,6 +264,9 @@ fn switching_tabs_retires_old_input_and_keeps_the_new_pages_only_frame(cx: &mut 
     cursor("b", "pointer");
     change("b", "https://example.org/new");
     cx.run_until_parked();
+    pane.read_with(cx, |pane, _| {
+        assert_eq!(pane.surface.cursor_style(), CursorStyle::Arrow);
+    });
     let Command::Query(Query::ListBrowserTabs(prior)) = requests.try_recv().unwrap() else {
         panic!("expected previous navigation")
     };
@@ -302,6 +305,10 @@ fn switching_tabs_retires_old_input_and_keeps_the_new_pages_only_frame(cx: &mut 
     });
 
     change("b", "https://example.org/last");
+    cx.run_until_parked();
+    pane.read_with(cx, |pane, _| {
+        assert_eq!(pane.surface.cursor_style(), CursorStyle::IBeam);
+    });
     change("a", "https://example.org/a");
     change("b", "https://example.org/restored");
     push(frame("b", 710));

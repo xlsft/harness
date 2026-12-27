@@ -589,9 +589,19 @@ impl<'a> Refresh<'a> {
         {
             return true;
         }
-        let navigated = Self::address(&self.announced) != Self::address(state);
+        let previous = Self::address(&self.announced);
+        let address = Self::address(state);
+        let navigated = previous != address;
         if navigated {
             self.page.cursor = None;
+            // The displayed cursor belongs to the old URL until the snapshot arrives.
+            let id = Self::page_id(state);
+            if let Some(url) = address
+                && let Some(tab) = pane.tab().filter(|tab| tab.tab_id == id)
+                && previous.unwrap_or(&tab.url) != url
+            {
+                pane.update_cursor(id, "default", cx);
+            }
         }
         if self.read.is_some() {
             self.superseded |= navigated
