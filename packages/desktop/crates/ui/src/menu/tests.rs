@@ -214,3 +214,53 @@ fn closed_context_menu_preserves_navigation_inside_its_trigger(cx: &mut gpui::Te
     assert_eq!(popup.origin, origin + point(px(0.), px(4.)));
     assert!(popup.size.height >= px(28.));
 }
+
+#[gpui::test]
+fn nested_search_restores_the_trigger_and_keeps_escape_inside_the_dialog(
+    cx: &mut gpui::TestAppContext,
+) {
+    struct Dialog(Entity<Example>, Rc<Cell<bool>>);
+    impl Render for Dialog {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            let closed = self.1.clone();
+            crate::modal("dialog-search", "Settings")
+                .child(self.0.clone())
+                .on_dismiss(move |_, _, _| closed.set(true))
+        }
+    }
+    let events = Rc::new(Cell::new(0));
+    let closed = Rc::new(Cell::new(false));
+    let (_, cx) = cx.add_window_view(|_, cx| {
+        let menu = cx.new(|cx| Example {
+            requested: false,
+            input: cx.new(|cx| Filter(cx.focus_handle())),
+            events: events.clone(),
+        });
+        Dialog(menu, closed.clone())
+    });
+    cx.simulate_resize(gpui::size(px(640.), px(640.)));
+    cx.run_until_parked();
+    let trigger = cx.debug_bounds("trigger").unwrap().center();
+    cx.simulate_mouse_move(trigger, None, Default::default());
+    cx.simulate_click(trigger, Default::default());
+    cx.run_until_parked();
+    assert_eq!(events.get(), 1);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!closed.get());
+    events.set(0);
+    // The restored trigger activates on release. simulate_keystrokes only sends KeyDown.
+    cx.simulate_keystrokes("enter");
+    cx.simulate_event(gpui::KeyUpEvent {
+        keystroke: gpui::Keystroke::parse("enter").unwrap(),
+    });
+    cx.run_until_parked();
+    assert_eq!(events.get(), 1);
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    assert_eq!(events.get(), 4);
+    assert!(!closed.get());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(closed.get());
+}

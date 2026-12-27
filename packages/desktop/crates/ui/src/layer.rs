@@ -10,6 +10,11 @@ use gpui::{
 struct Pending(Option<std::collections::VecDeque<AnyElement>>);
 impl Global for Pending {}
 
+pub(crate) fn nested(cx: &App) -> bool {
+    cx.try_global::<Pending>()
+        .is_some_and(|pending| pending.0.is_some())
+}
+
 pub(crate) struct Layer(Option<AnyElement>);
 
 pub(crate) fn layer(child: impl IntoElement) -> Layer {

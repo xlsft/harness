@@ -375,6 +375,10 @@ fn activate(
         });
         return;
     }
+    let focus = &state.read(cx).focus;
+    if focus.contains_focused(window, cx) {
+        focus.focus(window);
+    }
     state.update(cx, State::close);
     handler(event, window, cx);
 }
@@ -528,6 +532,8 @@ impl RenderOnce for Menu {
         }
         let current = state.read(cx);
         let slider = self.range.is_some();
+        let nested = current.open && crate::layer::nested(cx);
+        let detached_search = nested && search_focus.is_some();
         let panel = current.open.then(|| {
             let rect = current.context_point.map_or_else(
                 || current.bounds.get(),
@@ -627,7 +633,7 @@ impl RenderOnce for Menu {
                             }))
                             .into_any_element()
                     });
-            crate::layer::layer(anchored().position(position).anchor(corner).child(popup))
+            (position, corner, popup)
         });
         let open = {
             let state = state.clone();
@@ -679,67 +685,81 @@ impl RenderOnce for Menu {
         } else {
             trigger = group_action(trigger);
         }
+        let keys = {
+            let open = open.clone();
+            let state = state.clone();
+            let items = items.clone();
+            move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
+                let key = event.keystroke.key.as_str();
+                let current = state.read(cx);
+                // A context trigger may contain a focused editor or terminal with its own navigation.
+                if self.context && !current.open && !current.focus.is_focused(window) {
+                    return;
+                }
+                let editing = search_focus
+                    .as_ref()
+                    .is_some_and(|focus| focus.is_focused(window));
+                if current.open && (key == "escape" || (detached_search && key == "tab")) {
+                    current.focus.focus(window);
+                    state.update(cx, State::close);
+                } else if slider && current.open {
+                    if !range::key(&items, key, window, cx) {
+                        return;
+                    }
+                } else if (editing || (self.context && current.open)) && key == "enter" {
+                    let active = current
+                        .active
+                        .filter(|i| {
+                            items
+                                .get(*i)
+                                .is_some_and(|item| item.as_ref().is_some_and(MenuItem::enabled))
+                        })
+                        .or_else(|| navigate(&items, None, "home"));
+                    if let Some(index) = active
+                        && let Some(item) = &items[index]
+                    {
+                        current.focus.focus(window);
+                        activate(&state, item, index, &ClickEvent::default(), window, cx);
+                    }
+                } else if editing
+                    && (key.chars().count() == 1 || matches!(key, "backspace" | "delete" | "space"))
+                {
+                    // An old keyboard index refers to the previous filter.
+                    state.update(cx, |menu, cx| menu.highlight(None, cx));
+                    return;
+                } else if editing && matches!(key, "home" | "end") {
+                    return;
+                } else if let Some(index) = navigate(&items, current.active, key) {
+                    if current.open {
+                        state.update(cx, |menu, cx| menu.highlight(Some(index), cx));
+                    } else {
+                        open(&ClickEvent::default(), Some(index), window, cx);
+                    }
+                } else {
+                    return;
+                }
+                cx.stop_propagation();
+            }
+        };
+        // Nested overlays are siblings in GPUI's dispatch tree. Move the key scope
+        // with the focused editor until the menu returns focus to its trigger.
+        let panel = panel.map(|(position, corner, popup)| {
+            let popup = popup.when(detached_search, |popup| {
+                popup.track_focus(&focus).capture_key_down(keys.clone())
+            });
+            let popup = anchored().position(position).anchor(corner).child(popup);
+            if nested {
+                crate::layer::layer(popup).into_any_element()
+            } else {
+                gpui::deferred(popup).with_priority(1).into_any_element()
+            }
+        });
         trigger = trigger
-            .track_focus(&focus)
+            .when(!detached_search, |trigger| {
+                trigger.track_focus(&focus).capture_key_down(keys)
+            })
             .rounded(theme.control_radius)
             .focus(|style| style.bg(theme.raised))
-            .capture_key_down({
-                let open = open.clone();
-                let state = state.clone();
-                let items = items.clone();
-                move |event: &KeyDownEvent, window, cx| {
-                    let key = event.keystroke.key.as_str();
-                    let current = state.read(cx);
-                    // A context trigger may contain a focused editor or terminal with its own navigation.
-                    if self.context && !current.open && !current.focus.is_focused(window) {
-                        return;
-                    }
-                    let editing = search_focus
-                        .as_ref()
-                        .is_some_and(|focus| focus.is_focused(window));
-                    if key == "escape" && current.open {
-                        current.focus.focus(window);
-                        state.update(cx, State::close);
-                    } else if slider && current.open {
-                        if !range::key(&items, key, window, cx) {
-                            return;
-                        }
-                    } else if (editing || (self.context && current.open)) && key == "enter" {
-                        let active = current
-                            .active
-                            .filter(|i| {
-                                items.get(*i).is_some_and(|item| {
-                                    item.as_ref().is_some_and(MenuItem::enabled)
-                                })
-                            })
-                            .or_else(|| navigate(&items, None, "home"));
-                        if let Some(index) = active
-                            && let Some(item) = &items[index]
-                        {
-                            current.focus.focus(window);
-                            activate(&state, item, index, &ClickEvent::default(), window, cx);
-                        }
-                    } else if editing
-                        && (key.chars().count() == 1
-                            || matches!(key, "backspace" | "delete" | "space"))
-                    {
-                        // An old keyboard index refers to the previous filter.
-                        state.update(cx, |menu, cx| menu.highlight(None, cx));
-                        return;
-                    } else if editing && matches!(key, "home" | "end") {
-                        return;
-                    } else if let Some(index) = navigate(&items, current.active, key) {
-                        if current.open {
-                            state.update(cx, |menu, cx| menu.highlight(Some(index), cx));
-                        } else {
-                            open(&ClickEvent::default(), Some(index), window, cx);
-                        }
-                    } else {
-                        return;
-                    }
-                    cx.stop_propagation();
-                }
-            })
             .on_click(move |event, window, cx| {
                 if self.context && !matches!(event, ClickEvent::Keyboard(_)) {
                     state.update(cx, State::close);
