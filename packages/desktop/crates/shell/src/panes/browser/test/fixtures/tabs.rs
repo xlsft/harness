@@ -1631,6 +1631,26 @@ fn steady_page_and_inspector_frames_only_invalidate_the_stage(cx: &mut TestAppCo
     }
     assert_eq!(paints.get(), 2);
     assert_eq!(redraws.get(), 0);
+    for (id, keyword) in [
+        ("page", "context-menu"),
+        ("tools", "col-resize"),
+        ("page", "text"),
+        ("page", "text"),
+        ("stale", "pointer"),
+        ("", "pointer"),
+    ] {
+        pane.update(cx, |browser, cx| browser.update_cursor(id, keyword, cx));
+        cx.run_until_parked();
+    }
+    assert_eq!(paints.get(), 5);
+    assert_eq!(redraws.get(), 0);
+    pane.read_with(cx, |browser, _| {
+        assert_eq!(browser.surface.cursor_style(), gpui::CursorStyle::IBeam);
+        assert_eq!(
+            browser.inspector.as_ref().unwrap().surface.cursor_style(),
+            gpui::CursorStyle::ResizeColumn
+        );
+    });
     pane.update_in(cx, |browser, window, cx| {
         browser.receive(frame_packet("page", 480, 500), window, cx);
     });

@@ -593,7 +593,7 @@ impl Browser {
             && let Some(surface) = self.target_surface(tab)
             && surface.set_cursor(keyword)
         {
-            cx.notify();
+            gpui::App::notify(cx, self.stage.entity_id());
         }
     }
 
