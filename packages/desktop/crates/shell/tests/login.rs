@@ -73,11 +73,33 @@ fn starts_once_and_ignores_late_codes_after_cancel(cx: &mut TestAppContext) {
     assert!(matches!(app.commands.try_recv(), Ok(Command::CancelLogin)));
     app.verify("https://example.test/late", cx);
     assert_eq!(cx.opened_url().as_deref(), Some(uri));
-    assert_transition(cx, "verification", "application-loading");
+    assert_transition(cx, "verification", "login-submit");
+    click(cx, "login-submit");
+    assert!(app.commands.is_empty());
     app.signed_out("https://managed.test", true, cx);
     click(cx, "login-submit");
     assert!(
         matches!(app.commands.try_recv(), Ok(Command::Login(url)) if url == "https://managed.test")
+    );
+}
+
+#[gpui::test]
+fn edits_during_the_code_request_survive_failure_and_retry(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    app.signed_out("https://first.test", false, cx);
+    cx.simulate_keystrokes("enter");
+    assert!(
+        matches!(app.commands.try_recv(), Ok(Command::Login(url)) if url == "https://first.test")
+    );
+    cx.dispatch_action(Edit::SelectAll);
+    cx.simulate_input("https://second.test");
+    cx.simulate_keystrokes("enter");
+    assert!(app.commands.is_empty());
+    app.signed_out("https://first.test", false, cx);
+    app.fail(cx);
+    cx.simulate_keystrokes("enter");
+    assert!(
+        matches!(app.commands.try_recv(), Ok(Command::Login(url)) if url == "https://second.test")
     );
 }
 

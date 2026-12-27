@@ -50,8 +50,18 @@ pub use speech::AutoRead;
 
 enum Screen {
     Connecting,
-    Login { managed: bool, pending: bool },
-    Verification { uri: String, code: String },
+    Login {
+        managed: bool,
+        pending: bool,
+    },
+    Verification {
+        uri: String,
+        code: String,
+        managed: bool,
+    },
+    Cancelling {
+        managed: bool,
+    },
     Offline(String),
     Upgrade(String),
     Sessions,

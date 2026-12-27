@@ -28,8 +28,21 @@ impl Shell {
         } else {
             server
         };
-        self.server
-            .update(cx, |input, cx| input.set_value(address, window, cx));
+        // Keep edits made while requesting a device code if that request failed.
+        if managed
+            || pending
+            || !matches!(
+                self.screen,
+                Screen::Login {
+                    pending: true,
+                    managed: false
+                } | Screen::Verification { managed: false, .. }
+                    | Screen::Cancelling { managed: false }
+            )
+        {
+            self.server
+                .update(cx, |input, cx| input.set_value(address, window, cx));
+        }
         self.screen = Screen::Login { managed, pending };
         if !managed && !pending {
             self.server.read(cx).focus_handle(cx).focus(window);
@@ -58,23 +71,28 @@ impl Shell {
 
     pub(super) fn verify_login(&mut self, uri: String, code: String, cx: &mut Context<Self>) {
         // A device code can already be in the window queue when cancellation is dispatched.
-        if !matches!(self.screen, Screen::Login { pending: true, .. }) {
+        let Screen::Login {
+            pending: true,
+            managed,
+        } = self.screen
+        else {
             return;
-        }
+        };
         cx.open_url(&uri);
-        self.screen = Screen::Verification { uri, code };
+        self.screen = Screen::Verification { uri, code, managed };
     }
 
     fn cancel_login(&self, cx: &mut Context<Self>) -> Button {
         button("cancel", tt("common.action.cancel"))
             .hit_size(32.)
             .on_click(cx.listener(|this, _, _, cx| {
-                if matches!(
-                    this.screen,
-                    Screen::Login { pending: true, .. } | Screen::Verification { .. }
-                ) && this.dispatch(Command::CancelLogin, cx)
-                {
-                    this.screen = Screen::Connecting;
+                let Screen::Verification { managed, .. } = this.screen else {
+                    return;
+                };
+                if this.dispatch(Command::CancelLogin, cx) {
+                    // Show the form now. Wait for the worker to drop the previous attempt
+                    // before accepting another submission or verification code.
+                    this.screen = Screen::Cancelling { managed };
                 }
             }))
     }
@@ -83,6 +101,7 @@ impl Shell {
         let theme = Theme::current();
 
         let server = self.server.read(cx).value();
+        let cancelling = matches!(self.screen, Screen::Cancelling { .. });
         column()
             .gap_3()
             .child(
@@ -90,7 +109,7 @@ impl Shell {
                     .gap(px(6.))
                     .child(tt("common.label.server"))
                     .child(column().debug_selector(|| "login-server".into()).when_else(
-                        managed || pending,
+                        managed || cancelling,
                         |field| {
                             field.child(
                                 self.server
@@ -122,11 +141,10 @@ impl Shell {
                     .size(12.5)
                     .hit_size(36.)
                     .primary()
-                    .disabled(pending || normalized(server).is_empty())
+                    .disabled(pending || cancelling || normalized(server).is_empty())
                     .on_click(cx.listener(|this, _, _, cx| this.login(cx))),
                 ),
             )
-            .when(pending, |form| form.child(self.cancel_login(cx)))
     }
 
     fn verification(&self, uri: String, code: &str, cx: &mut Context<Self>) -> Div {
@@ -280,7 +298,8 @@ impl Shell {
             Screen::Login { managed, pending } => {
                 card.child(self.server_form(*managed, *pending, cx))
             }
-            Screen::Verification { uri, code } => {
+            Screen::Cancelling { managed } => card.child(self.server_form(*managed, false, cx)),
+            Screen::Verification { uri, code, .. } => {
                 card.child(self.verification(uri.clone(), code, cx))
             }
             Screen::Offline(error) => card
