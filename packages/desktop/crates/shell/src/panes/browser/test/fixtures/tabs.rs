@@ -2140,12 +2140,71 @@ fn address_composition_belongs_to_one_tab_even_when_the_urls_match(cx: &mut Test
     }
 }
 
+fn dock_bounds(
+    cx: &mut gpui::VisualTestContext,
+) -> (gpui::Bounds<gpui::Pixels>, gpui::Bounds<gpui::Pixels>) {
+    cx.run_until_parked();
+    let page = cx
+        .debug_bounds("browser-page")
+        .expect("painted page after frame decode");
+    let inspector = cx
+        .debug_bounds("browser-inspector")
+        .expect("painted dock after frame decode");
+    assert!(
+        page.right() < inspector.right(),
+        "the dock must expose a separate target"
+    );
+    (page, inspector)
+}
+
+#[gpui::test]
+fn page_drag_crossing_the_inspector_keeps_its_button_and_releases_once(cx: &mut TestAppContext) {
+    use gpui::{MouseButton, MouseDownEvent, MouseUpEvent, point, px};
+    let (pane, cx, commands) = docked_browser(cx, 16);
+    for (button, name, click_count) in [
+        (MouseButton::Left, "left", 2),
+        (MouseButton::Right, "right", 1),
+    ] {
+        let (page, tools) = dock_bounds(cx);
+        let start = page.center();
+        let end = point(tools.right() - px(4.), start.y);
+        cx.simulate_event(MouseDownEvent {
+            button,
+            position: start,
+            click_count,
+            modifiers: Default::default(),
+            first_mouse: false,
+        });
+        cx.simulate_mouse_move(end, button, Default::default());
+        cx.simulate_event(MouseUpEvent {
+            button,
+            position: end,
+            click_count,
+            modifiers: Default::default(),
+        });
+        cx.simulate_mouse_up(end, button, Default::default());
+        assert!(!pane.read_with(cx, |browser, _| browser.pointer_captured()));
+        let events = drag_events(&commands);
+        assert_eq!(events.len(), 3, "{events:?}");
+        for (command, edge) in events.iter().zip(["down", "move", "up"]) {
+            assert_eq!(command["event"], edge);
+            assert_eq!(command["button"], name);
+            assert!(command.get("tab").is_none(), "{command}");
+            if edge != "move" {
+                assert_eq!(command["clickCount"], click_count);
+            }
+            if edge != "down" {
+                assert_eq!(command["x"].as_f64(), Some(400.));
+            }
+        }
+    }
+}
+
 #[gpui::test]
 fn dragging_inspector_splitter_over_page_preserves_target_and_coordinates(cx: &mut TestAppContext) {
     use gpui::{MouseButton, point, px};
     let (_pane, cx, commands) = docked_browser(cx, 16);
-    let inspector = cx.debug_bounds("browser-inspector").unwrap();
-    let page = cx.debug_bounds("browser-page").unwrap();
+    let (page, inspector) = dock_bounds(cx);
     let start = point(inspector.center().x + px(4.), inspector.center().y);
     let end = page.center();
     assert!(!page.contains(&start));

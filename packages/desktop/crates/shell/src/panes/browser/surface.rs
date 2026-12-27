@@ -93,8 +93,10 @@ impl Surface {
             for key in ["x", "y", "modifiers"] {
                 capture.release[key] = message[key].clone();
             }
+            message["button"] = capture.release["button"].clone();
+        } else {
+            message["button"] = "none".into();
         }
-        message["button"] = if event.dragging() { "left" } else { "none" }.into();
         Some(message)
     }
 
@@ -467,10 +469,8 @@ impl Layer {
                         message["deltaY"] = (-f32::from(delta.y)).into();
                         // Hover stays on the frame callback. Interleaving moves
                         // forces the sidecar to drain its wheel pipeline.
-                        if this.surface.capture.is_some() {
-                            Self::Page.flush_move(this, cx);
-                        } else if this.pointer_captured() {
-                            Self::Inspector.flush_move(this, cx);
+                        if let Some((layer, _)) = this.captured_pointer() {
+                            layer.flush_move(this, cx);
                         }
                         self.dispatch(this, message, cx);
                         cx.stop_propagation();
@@ -578,12 +578,14 @@ impl Browser {
                 .map_or(0, |tools| tools.surface.held.len())
     }
 
+    fn captured_pointer(&self) -> Option<(Layer, MouseButton)> {
+        [Layer::Page, Layer::Inspector]
+            .into_iter()
+            .find_map(|layer| Some((layer, layer.surface(self)?.pressed()?)))
+    }
+
     pub(super) fn pointer_captured(&self) -> bool {
-        self.surface.capture.is_some()
-            || self
-                .inspector
-                .as_ref()
-                .is_some_and(|tools| tools.surface.capture.is_some())
+        self.captured_pointer().is_some()
     }
 
     pub(super) fn update_cursor(&mut self, tab: &str, keyword: &str, cx: &mut Context<Self>) {
@@ -630,7 +632,7 @@ impl Browser {
         } else {
             (self.surface.css, page)
         };
-        let capture = self.inspector.as_ref().map(|_| cx.entity());
+        let pane = cx.weak_entity();
         parent.child(
             gpui::canvas(
                 move |bounds, window, cx| {
@@ -640,25 +642,23 @@ impl Browser {
                     layers
                 },
                 move |_, mut layers, window, cx| {
-                    if let Some(pane) = capture {
-                        // Chrome owns the splitter until release, even over the occluding page.
-                        window.on_mouse_event(
-                            move |event: &gpui::MouseMoveEvent, phase, window, cx| {
-                                if phase.capture()
-                                    && let Some(button) = event.pressed_button
-                                    && Layer::Inspector
-                                        .surface(pane.read(cx))
-                                        .and_then(Surface::pressed)
-                                        == Some(button)
-                                {
-                                    cx.stop_propagation();
-                                    pane.update(cx, |browser, cx| {
-                                        Layer::Inspector.schedule_move(browser, event, window, cx);
-                                    });
-                                }
-                            },
-                        );
-                    }
+                    // A drag belongs to the layer that accepted the press, even
+                    // over another layer or outside the painted browser stage.
+                    window.on_mouse_event(
+                        move |event: &gpui::MouseMoveEvent, phase, window, cx| {
+                            if phase.capture()
+                                && let Some(button) = event.pressed_button
+                                && let Some(pane) = pane.upgrade()
+                                && let Some((layer, pressed)) = pane.read(cx).captured_pointer()
+                                && pressed == button
+                            {
+                                cx.stop_propagation();
+                                pane.update(cx, |browser, cx| {
+                                    layer.schedule_move(browser, event, window, cx)
+                                });
+                            }
+                        },
+                    );
                     layers.paint(window, cx);
                 },
             )
