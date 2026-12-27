@@ -1,7 +1,7 @@
 //! A socket ticket is consumed once. A reconnect always acquires a fresh one.
 
-use super::{Browser, PaneContext, Phase, surface::Picture};
-use gpui::{AsyncWindowContext, Context, Focusable, Timer, WeakEntity, Window, prelude::*};
+use super::{Browser, PaneContext, Phase};
+use gpui::{AsyncWindowContext, Context, Focusable, Timer, WeakEntity, Window};
 use harness_actions::socket::{Frame, Host, retry_delay};
 use harness_locales::tt;
 use harness_wire::harness::agent::v1::{
@@ -196,23 +196,11 @@ async fn connect(
     while let Ok(frame) = socket.output.recv().await {
         match frame {
             Frame::Binary(bytes) => {
-                let picture = cx
-                    .background_spawn(async move { Picture::decode(&bytes) })
-                    .await;
-                if let Some(picture) = picture {
-                    let _ = pane.update_in(cx, |pane, window, cx| {
-                        if let Some(inspector) = pane
-                            .inspector
-                            .as_mut()
-                            .filter(|inspector| inspector.tab == picture.tab)
-                        {
-                            inspector.surface.replace(picture, window, cx);
-                            cx.notify();
-                        } else if pane.tab().is_some_and(|tab| tab.tab_id == picture.tab) {
-                            pane.surface.replace(picture, window, cx);
-                            cx.notify();
-                        }
-                    });
+                if pane
+                    .update_in(cx, |pane, window, cx| pane.receive(bytes, window, cx))
+                    .is_err()
+                {
+                    return Ok(true);
                 }
             }
             Frame::Text(text) => {

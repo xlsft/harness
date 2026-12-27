@@ -2,57 +2,27 @@
 
 use super::Browser;
 use gpui::{
-    App, Context, Div, Keystroke, Modifiers, MouseButton, Pixels, Point, RenderImage, Size, Window,
-    div, prelude::*, px, size,
+    App, Context, Div, Keystroke, Modifiers, MouseButton, Pixels, Point, Size, Window, div,
+    prelude::*, px,
 };
-use harness_ui::{decode_frame, pane};
+use harness_ui::pane;
 use serde_json::{Value, json};
-use std::sync::Arc;
 
-pub(super) struct Picture {
-    pub tab: String,
-    css: Size<f32>,
-    image: Arc<RenderImage>,
-}
-
-fn split(bytes: &[u8]) -> Option<(Value, &[u8])> {
-    let (size, payload) = bytes.split_at_checked(4)?;
-    let length = u32::from_be_bytes(size.try_into().ok()?) as usize;
-    let (header, data) = payload.split_at_checked(length)?;
-    Some((serde_json::from_slice(header).ok()?, data))
-}
-
-impl Picture {
-    pub(super) fn decode(bytes: &[u8]) -> Option<Self> {
-        let (header, data) = split(bytes)?;
-        let dimension = |key: &str| {
-            let value = header[key].as_f64()? as f32;
-            (value > 0. && value.is_finite()).then_some(value)
-        };
-        Some(Self {
-            tab: header["tab"].as_str()?.to_owned(),
-            css: size(dimension("width")?, dimension("height")?),
-            image: decode_frame(header["mime"].as_str().unwrap_or("image/jpeg"), data)?,
-        })
-    }
-}
+mod stream;
 
 #[derive(Default)]
 pub(super) struct Surface {
     frame: harness_ui::Surface,
     css: Size<f32>,
     pressed: Option<MouseButton>,
+    decoder: Option<stream::Decoder>,
 }
 
 impl Surface {
     pub(super) fn clear(&mut self, window: Option<&mut Window>, cx: &mut App) {
+        self.decoder = None;
         self.frame.clear(window, cx);
         self.pressed = None;
-    }
-
-    pub(super) fn replace(&mut self, picture: Picture, window: &mut Window, cx: &mut App) {
-        self.css = picture.css;
-        self.frame.replace(picture.image, Some(window), cx);
     }
 
     fn pointer(&self, position: Point<Pixels>, modifiers: Modifiers, event: &str) -> Option<Value> {
@@ -297,28 +267,8 @@ impl Browser {
 }
 
 #[cfg(test)]
-mod tests {
+mod input_tests {
     use super::*;
-
-    #[test]
-    fn binary_envelope_keeps_the_original_payload_and_rejects_short_headers() {
-        let header = br#"{"tab":"t1","width":1280,"height":800}"#;
-        let mut frame = (header.len() as u32).to_be_bytes().to_vec();
-        frame.extend(header);
-        frame.extend([0xff, 0xd8, 0xff]);
-        let (json, data) = split(&frame).unwrap();
-        assert_eq!(json["tab"], "t1");
-        assert_eq!(data, &[0xff, 0xd8, 0xff]);
-        for invalid in [
-            &frame[..3],
-            &frame[..6],
-            &[255, 255, 255, 255],
-            &[0, 0, 0, 1, b'{'],
-        ] {
-            assert!(split(invalid).is_none());
-        }
-        assert!(Picture::decode(&frame).is_none());
-    }
 
     #[test]
     fn keyboard_uses_browser_codes_and_cdp_modifiers() {
