@@ -53,6 +53,12 @@ pub(super) fn destination(input: &str) -> String {
 fn tab_letter(title: &str, url: &str) -> String {
     let text = if title.is_empty() {
         url.split_once("://")
+            .filter(|(scheme, _)| {
+                !scheme.is_empty()
+                    && scheme
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+            })
             .map_or(url, |(_, host)| host.strip_prefix("www.").unwrap_or(host))
     } else {
         title
@@ -427,6 +433,8 @@ mod tests {
     fn page_initial_prefers_the_title_then_the_host() {
         assert_eq!(tab_letter("ёж", "https://example.org"), "Ё");
         assert_eq!(tab_letter("", "https://www.example.org"), "E");
+        assert_eq!(tab_letter("", "about:blank"), "A");
+        assert_eq!(tab_letter("", "chrome-extension://example.org"), "C");
         assert_eq!(tab_letter("", ""), "·");
     }
 
