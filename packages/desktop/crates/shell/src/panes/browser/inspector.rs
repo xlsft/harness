@@ -68,9 +68,27 @@ impl Browser {
         self.state.as_ref().is_some_and(|state| !state.real_chrome) && self.tab().is_some()
     }
 
-    pub(super) fn inspect(&mut self, cx: &mut Context<Self>) {
-        if self.can_inspect() {
-            self.send(json!({"type":"devTools"}), cx);
+    pub(super) fn inspect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.can_inspect() {
+            return;
+        }
+        // A shortcut bypasses menu activation. Dismiss that popup without stealing editor focus.
+        if self
+            .settings_focus
+            .as_ref()
+            .and_then(gpui::WeakFocusHandle::upgrade)
+            .is_some_and(|focus| focus.is_focused(window))
+        {
+            self.focus_content(window, cx);
+        }
+        self.send(json!({"type":"devTools"}), cx);
+    }
+
+    fn focus_content(&self, window: &mut Window, cx: &App) {
+        if self.blank() || self.surface.dimensions().is_none() {
+            self.address.focus_handle(cx).focus(window);
+        } else {
+            self.focus.focus(window);
         }
     }
 
@@ -99,11 +117,7 @@ impl Browser {
         if let Some(mut previous) = self.inspector.take() {
             self.backlog.remove_inspector(&previous.tab);
             if previous.focus.is_focused(window) && self.confirmation.is_none() {
-                if self.blank() || self.surface.dimensions().is_none() {
-                    self.address.focus_handle(cx).focus(window);
-                } else {
-                    self.focus.focus(window);
-                }
+                self.focus_content(window, cx);
             }
             previous.surface.clear(Some(window), cx);
         }

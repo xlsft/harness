@@ -44,6 +44,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             ctx,
             address,
             focus: cx.focus_handle().tab_stop(true),
+            settings_focus: None,
             preview: None,
             reader: None,
             input: None,
@@ -101,6 +102,7 @@ struct Browser {
     ctx: PaneContext,
     address: Entity<TextInput>,
     focus: FocusHandle,
+    settings_focus: Option<gpui::WeakFocusHandle>,
     preview: Option<Entity<Preview>>,
     reader: Option<Task<()>>,
     input: Option<async_channel::Sender<Frame>>,
@@ -290,7 +292,7 @@ impl Render for Browser {
                 if this.captures_inspector_shortcut(&event.keystroke, window, cx) {
                     cx.stop_propagation();
                     if !event.is_held {
-                        this.inspect(cx);
+                        this.inspect(window, cx);
                     }
                 }
             }))

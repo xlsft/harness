@@ -394,6 +394,9 @@ impl Browser {
             cx.notify();
         }));
         let settings = pane::workspace_menu("browser-settings", tt("browser.settings.title"))
+            .on_open(cx.listener(|this, _, window, cx| {
+                this.settings_focus = window.focused(cx).map(|focus| focus.downgrade());
+            }))
             .disabled(busy || state.is_none())
             .item(
                 menu_item(tt("browser.address.copy"))
@@ -415,9 +418,8 @@ impl Browser {
             )
             .items((!real_chrome).then(|| {
                 menu_item(tt("browser.action.devTools"))
-                    .selected(self.inspector.is_some())
                     .disabled(!self.can_inspect())
-                    .on_click(cx.listener(|this, _, _, cx| this.inspect(cx)))
+                    .on_click(cx.listener(|this, _, window, cx| this.inspect(window, cx)))
             }))
             .item(
                 menu_item(tt("browser.action.clearData"))

@@ -1676,7 +1676,7 @@ fn clear_confirmation_blocks_inspector_shortcuts_without_discarding_dock_updates
                 cx,
             ));
             assert!(!browser.can_inspect());
-            browser.inspect(cx);
+            browser.inspect(window, cx);
             // Chrome can publish new dock geometry while the confirmation owns focus.
             let changed = json!({
                 "id": "tools", "x": 0, "y": 0, "width": 600, "height": 500,
@@ -2385,6 +2385,75 @@ fn dragging_inspector_splitter_over_page_preserves_target_and_coordinates(cx: &m
             assert!((command["x"].as_f64().unwrap() - 200.).abs() < 1.);
         }
     }
+}
+
+fn activate_settings_item(cx: &mut gpui::VisualTestContext) {
+    // The focused GPUI menu trigger clicks on release. simulate_keystrokes sends only key down.
+    cx.simulate_keystrokes("enter");
+    cx.simulate_event(gpui::KeyUpEvent {
+        keystroke: gpui::Keystroke::parse("enter").unwrap(),
+    });
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn inspector_shortcut_dismisses_settings_and_reopening_starts_at_copy(cx: &mut TestAppContext) {
+    let (pane, cx, commands) = docked_browser(cx, 16);
+    // GPUI reports focus paths to popup dismissal listeners only for active windows.
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    let settings = cx
+        .debug_bounds("menu-trigger-browser-settings")
+        .unwrap()
+        .center();
+    cx.simulate_click(settings, Default::default());
+    cx.run_until_parked();
+    let menu_focused = |window: &gpui::Window, cx: &gpui::App| {
+        pane.read(cx)
+            .settings_focus
+            .as_ref()
+            .and_then(gpui::WeakFocusHandle::upgrade)
+            .is_some_and(|focus| focus.is_focused(window))
+    };
+    cx.update(|window, cx| assert!(menu_focused(window, cx)));
+    assert_inspector_shortcut(cx, &commands);
+    cx.update(|window, cx| assert!(pane.read(cx).focus.is_focused(window)));
+
+    // Reopen before Chrome has reported the undock. DevTools is an action, not a selection.
+    cx.simulate_click(settings, Default::default());
+    cx.run_until_parked();
+    cx.update(|window, cx| assert!(menu_focused(window, cx)));
+    activate_settings_item(cx);
+    cx.update(|_, cx| {
+        assert_eq!(
+            cx.read_from_clipboard()
+                .and_then(|item| item.text())
+                .as_deref(),
+            Some("https://example.org")
+        );
+    });
+}
+
+#[gpui::test]
+fn inspector_shortcut_keeps_working_before_the_page_frame(cx: &mut TestAppContext) {
+    use gpui::Focusable;
+    let (pane, cx, commands) = docked_browser(cx, 16);
+    cx.update(|window, cx| {
+        pane.update(cx, |browser, cx| {
+            browser.surface.clear(Some(window), cx);
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    let settings = cx
+        .debug_bounds("menu-trigger-browser-settings")
+        .unwrap()
+        .center();
+    cx.simulate_click(settings, Default::default());
+    cx.run_until_parked();
+    assert_inspector_shortcut(cx, &commands);
+    cx.update(|window, cx| assert!(pane.read(cx).address.focus_handle(cx).is_focused(window)));
+    assert_inspector_shortcut(cx, &commands);
 }
 
 #[gpui::test]
