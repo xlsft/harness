@@ -234,6 +234,57 @@ fn toolbar_reserves_the_address_without_accepting_input_before_startup(cx: &mut 
 }
 
 #[gpui::test]
+fn recording_failure_does_not_consume_a_pending_key_release(cx: &mut TestAppContext) {
+    use gpui::{KeyUpEvent, Keystroke};
+    use harness_actions::{Command, Query};
+
+    let (pane, cx, commands) = docked_browser(cx, 2);
+    let (send, requests) = async_channel::bounded(4);
+    pane.update(cx, |browser, cx| {
+        browser.preview = None;
+        browser.ctx.service = Service::new(send);
+        browser.state.as_mut().unwrap().recording = true;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let page = cx.debug_bounds("browser-page").unwrap();
+    cx.simulate_click(page.center(), Default::default());
+    assert_eq!(drag_events(&commands).len(), 2);
+    cx.simulate_keystrokes("a");
+    pane.update(cx, |browser, cx| {
+        assert_eq!(browser.held_keys(), 1);
+        browser.record(cx);
+    });
+    cx.run_until_parked();
+    let Command::Query(Query::RecordBrowser(call)) = requests.try_recv().unwrap() else {
+        panic!("expected a recording request")
+    };
+    assert!(!call.request.on);
+    assert!(pane.read_with(cx, |browser, _| browser.recording_target().is_none()));
+    call.reply.try_send(Err("offline".into())).unwrap();
+    cx.run_until_parked();
+    pane.read_with(cx, |browser, _| {
+        assert!(browser.recording.error().is_some());
+        assert_eq!(browser.recording_target(), Some(false));
+    });
+    assert!(cx.debug_bounds("browser-record-saved").is_none());
+    cx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("a").unwrap(),
+    });
+    assert_eq!(pane.read_with(cx, |browser, _| browser.held_keys()), 0);
+    for event in ["down", "up"] {
+        let Frame::Text(text) = commands.try_recv().unwrap() else {
+            panic!("expected a key command")
+        };
+        let command: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(command["type"], "key");
+        assert_eq!(command["event"], event);
+        assert_eq!(command["code"], "KeyA");
+    }
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
 fn recording_keeps_page_input_live_and_only_shows_the_published_path(cx: &mut TestAppContext) {
     use gpui::{point, px};
     use harness_actions::{Command, Query};
