@@ -128,7 +128,6 @@ impl Replay {
                     String::new()
                 },
                 event: Some(event),
-                ..Default::default()
             }),
             ..Default::default()
         });
