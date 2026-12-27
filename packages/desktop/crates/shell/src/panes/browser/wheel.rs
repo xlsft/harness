@@ -56,8 +56,17 @@ impl Backlog {
         self.pending.retain(|(cmd, _)| cmd["tab"] != id);
     }
 
-    pub(super) fn cancel_wheels(&mut self) {
-        self.pending.retain(|(cmd, _)| !wheel(cmd));
+    pub(super) fn hide(&mut self) -> bool {
+        // A queued down may be the first press or a repeat of a key already
+        // held by Chrome. Only socket cleanup can release it without replay.
+        if self.pending.iter().any(|(cmd, _)| cmd["event"] == "down") {
+            self.cancel();
+            return false;
+        }
+        self.pending
+            .retain(|(cmd, _)| !wheel(cmd) && cmd["event"] != "move");
+        // A pending tab selection shares this retry even after the last wheel is dropped.
+        true
     }
 
     fn enqueue(&mut self, command: &Value, reserved: usize) -> bool {

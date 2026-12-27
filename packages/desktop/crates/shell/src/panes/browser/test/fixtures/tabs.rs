@@ -271,11 +271,14 @@ fn hiding_a_drag_after_wheel_releases_both_inputs_without_replaying_motion(
     cx.update(|window, cx| assert!(pane.read(cx).focus.is_focused(window)));
     assert_eq!(commands.len(), 3);
     // The only remaining slots belong to the key and mouse releases.
+    cx.simulate_event(wheel());
     cx.simulate_mouse_move(
         at + point(px(3.), px(2.)),
         MouseButton::Left,
         Default::default(),
     );
+    // Force the pending drag move into the saturated wheel queue.
+    cx.simulate_event(wheel());
     shell.update_in(cx, |shell, window, cx| {
         shell.open_pane(Pane::Inbox, window, cx)
     });
@@ -296,6 +299,7 @@ fn hiding_a_drag_after_wheel_releases_both_inputs_without_replaying_motion(
         assert_eq!(command["event"], "down");
     }
     assert_eq!(next_wheel(&commands)["deltaY"], 1.5);
+    advance_input(cx);
     let releases = [read(), read()];
     for kind in ["mouse", "key"] {
         assert!(
@@ -318,6 +322,124 @@ fn hiding_a_drag_after_wheel_releases_both_inputs_without_replaying_motion(
         let command = read();
         assert_eq!(command["type"], "viewport", "unexpected replay {command}");
     }
+}
+
+#[gpui::test]
+fn hidden_browser_drops_a_deferred_wheel_without_pointer_capture(cx: &mut TestAppContext) {
+    use crate::panes::Pane;
+    let (shell, pane, _requests, commands, cx) = mounted_page(cx, 2);
+    pane.update(cx, |browser, cx| {
+        for _ in 0..3 {
+            assert!(browser.send(scroll_delta(1.), cx));
+        }
+    });
+    shell.update_in(cx, |shell, window, cx| {
+        shell.open_pane(Pane::Inbox, window, cx)
+    });
+    cx.run_until_parked();
+    for _ in 0..2 {
+        next_wheel(&commands);
+    }
+    advance_input(cx);
+    assert!(commands.is_empty());
+    assert!(
+        !commands.is_closed(),
+        "wheel cancellation keeps the viewer connected"
+    );
+}
+
+#[gpui::test]
+fn hiding_the_page_discards_its_wheel_but_retries_a_waiting_tab_selection(cx: &mut TestAppContext) {
+    use crate::panes::Pane;
+    let (shell, pane, _requests, commands, cx) = mounted_page(cx, 2);
+    let switch = json!({"type":"switchTab","tab":"other"});
+    pane.update(cx, |browser, cx| {
+        for _ in 0..3 {
+            assert!(browser.send(scroll_delta(1.), cx));
+        }
+        assert!(browser.send(switch.clone(), cx));
+    });
+    shell.update_in(cx, |shell, window, cx| {
+        shell.open_pane(Pane::Inbox, window, cx)
+    });
+    cx.run_until_parked();
+    for _ in 0..2 {
+        next_wheel(&commands);
+    }
+    advance_input(cx);
+    let Frame::Text(text) = commands.try_recv().unwrap() else {
+        panic!("expected waiting tab selection")
+    };
+    assert_eq!(serde_json::from_str::<Value>(&text).unwrap(), switch);
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
+fn hidden_browser_keeps_only_the_release_of_a_delivered_key(cx: &mut TestAppContext) {
+    use crate::panes::Pane;
+    let (shell, pane, _requests, commands, cx) = mounted_page(cx, 3);
+    cx.update(|window, _| window.activate_window());
+    pane.update_in(cx, |browser, window, _| browser.focus.focus(window));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("a");
+    pane.update(cx, |browser, cx| {
+        assert_eq!(browser.held_keys(), 1);
+        for _ in 0..2 {
+            assert!(browser.send(scroll_delta(1.), cx));
+        }
+    });
+    shell.update_in(cx, |shell, window, cx| {
+        shell.open_pane(Pane::Inbox, window, cx)
+    });
+    cx.run_until_parked();
+    let read_key = |edge: &str| {
+        let Frame::Text(text) = commands.try_recv().unwrap() else {
+            panic!("expected key")
+        };
+        let event: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(event["type"], "key");
+        assert_eq!(event["event"], edge);
+    };
+    read_key("down");
+    next_wheel(&commands);
+    advance_input(cx);
+    read_key("up");
+    assert!(commands.is_empty());
+    assert!(!commands.is_closed());
+}
+
+#[gpui::test]
+fn hidden_browser_never_replays_an_undelivered_press(cx: &mut TestAppContext) {
+    use crate::panes::Pane;
+    use gpui::MouseButton;
+    let (shell, pane, _requests, commands, cx) = mounted_page(cx, 3);
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    pane.update(cx, |browser, cx| {
+        for _ in 0..4 {
+            assert!(browser.send(scroll_delta(1.), cx));
+        }
+    });
+    let at = cx.debug_bounds("browser-page").unwrap().center();
+    cx.simulate_mouse_down(at, MouseButton::Left, Default::default());
+    cx.simulate_keystrokes("a");
+    pane.read_with(cx, |browser, _| {
+        assert!(browser.pointer_captured());
+        assert_eq!(browser.held_keys(), 1);
+    });
+    shell.update_in(cx, |shell, window, cx| {
+        shell.open_pane(Pane::Inbox, window, cx)
+    });
+    cx.run_until_parked();
+    for _ in 0..3 {
+        next_wheel(&commands);
+    }
+    advance_input(cx);
+    pane.read_with(cx, |browser, _| {
+        assert!(!browser.pointer_captured());
+        assert_eq!(browser.held_keys(), 0);
+    });
+    assert!(commands.is_empty(), "no deferred press or orphaned release");
 }
 
 #[gpui::test]

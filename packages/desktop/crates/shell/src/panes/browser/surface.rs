@@ -35,9 +35,6 @@ type Motion = Cell<Option<gpui::MouseMoveEvent>>;
 struct Capture {
     button: MouseButton,
     release: Value,
-    _host: Option<gpui::Subscription>,
-    _activation: gpui::Subscription,
-    _bounds: gpui::Subscription,
 }
 
 #[derive(Default)]
@@ -289,7 +286,7 @@ impl Layer {
         if Self::visible(browser, window, cx) {
             self.flush_move(browser, cx);
         } else {
-            self.cancel_capture(browser, cx);
+            browser.hide_input(cx);
         }
     }
 
@@ -309,35 +306,17 @@ impl Layer {
         // A move waiting for the next paint must not follow the release.
         surface.motion.take();
         if let Some(capture) = surface.capture.take() {
-            browser.backlog.cancel_wheels();
             self.dispatch(browser, capture.release, cx);
         }
     }
 
-    fn watch_capture(
-        self,
-        browser: &Browser,
-        button: MouseButton,
-        mut release: Value,
-        window: &mut Window,
-        cx: &mut Context<Browser>,
-    ) -> Capture {
-        release["event"] = "up".into();
-        let check = move |pane: &mut Browser, window: &mut Window, cx: &mut Context<Browser>| {
-            if !Self::visible(pane, window, cx) {
-                self.cancel_capture(pane, cx);
+    fn release_keys(self, browser: &mut Browser, cx: &mut Context<Browser>) {
+        if let Some(surface) = self.surface_mut(browser) {
+            for stroke in std::mem::take(&mut surface.held).into_values() {
+                if let Some(up) = key_event(&stroke, "up") {
+                    self.dispatch(browser, up, cx);
+                }
             }
-        };
-        Capture {
-            button,
-            release,
-            _host: browser.ctx.shell.upgrade().map(|host| {
-                cx.observe_in(&host, window, move |pane, _, window, cx| {
-                    check(pane, window, cx)
-                })
-            }),
-            _activation: cx.observe_window_activation(window, check),
-            _bounds: cx.observe_window_bounds(window, check),
         }
     }
 
@@ -374,7 +353,6 @@ impl Layer {
         mut message: Value,
         button: MouseButton,
         count: usize,
-        window: &mut Window,
         cx: &mut Context<Browser>,
     ) {
         let down = message["event"] == "down";
@@ -402,8 +380,10 @@ impl Layer {
         let release = down.then(|| message.clone());
         let sent = self.send(browser, message, cx);
         if sent || !down {
-            let capture =
-                release.map(|message| self.watch_capture(browser, button, message, window, cx));
+            let capture = release.map(|mut release| {
+                release["event"] = "up".into();
+                Capture { button, release }
+            });
             if let Some(surface) = self.surface_mut(browser) {
                 surface.capture = capture;
             }
@@ -426,13 +406,7 @@ impl Layer {
         };
         surface.blur.get_or_insert_with(|| {
             cx.on_blur(focus, window, move |browser, _, cx| {
-                if let Some(surface) = self.surface_mut(browser) {
-                    for stroke in std::mem::take(&mut surface.held).into_values() {
-                        if let Some(up) = key_event(&stroke, "up") {
-                            self.dispatch(browser, up, cx);
-                        }
-                    }
-                }
+                self.release_keys(browser, cx);
             })
         });
         let code = command["code"].as_str().unwrap_or_default().to_owned();
@@ -530,12 +504,12 @@ impl Layer {
             }));
         for button in [MouseButton::Left, MouseButton::Middle, MouseButton::Right] {
             let up = || {
-                cx.listener(move |this, event: &gpui::MouseUpEvent, window, cx| {
+                cx.listener(move |this, event: &gpui::MouseUpEvent, _, cx| {
                     if let Some(message) = self
                         .surface(this)
                         .and_then(|surface| surface.pointer(event.position, event.modifiers, "up"))
                     {
-                        self.click(this, message, event.button, event.click_count, window, cx);
+                        self.click(this, message, event.button, event.click_count, cx);
                     }
                 })
             };
@@ -548,7 +522,7 @@ impl Layer {
                             surface.pointer(event.position, event.modifiers, "down")
                         }) {
                             focus.focus(window);
-                            self.click(this, message, event.button, event.click_count, window, cx);
+                            self.click(this, message, event.button, event.click_count, cx);
                         }
                     }),
                 )
@@ -560,6 +534,42 @@ impl Layer {
 }
 
 impl Browser {
+    // A delayed wheel can outlive both pointer capture and keyboard focus.
+    pub(super) fn observe_input(
+        ctx: &super::PaneContext,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<gpui::Subscription> {
+        let Some(host) = ctx.shell.upgrade() else {
+            return Vec::new();
+        };
+        let check = |pane: &mut Browser, window: &mut Window, cx: &mut Context<Browser>| {
+            if (pane.pointer_captured() || pane.held_keys() > 0 || !pane.backlog.is_empty())
+                && !Layer::visible(pane, window, cx)
+            {
+                pane.hide_input(cx);
+            }
+        };
+        vec![
+            cx.observe_in(&host, window, move |pane, _, window, cx| {
+                check(pane, window, cx)
+            }),
+            cx.observe_window_activation(window, check),
+            cx.observe_window_bounds(window, check),
+        ]
+    }
+
+    fn hide_input(&mut self, cx: &mut Context<Self>) {
+        if !self.backlog.hide() {
+            self.input = None;
+            self.switching = None;
+        }
+        for layer in [Layer::Page, Layer::Inspector] {
+            layer.cancel_capture(self, cx);
+            layer.release_keys(self, cx);
+        }
+    }
+
     pub(super) fn held_keys(&self) -> usize {
         self.surface.held.len()
             + self

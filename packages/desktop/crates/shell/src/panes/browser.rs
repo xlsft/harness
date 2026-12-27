@@ -48,6 +48,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
         })
         .detach();
         let mut browser = Browser {
+            _input_visibility: Browser::observe_input(&ctx, window, cx),
             ctx,
             address,
             focus: cx.focus_handle().tab_stop(true),
@@ -112,6 +113,7 @@ struct Browser {
     reader: Option<Task<()>>,
     input: Option<async_channel::Sender<Frame>>,
     backlog: wheel::Backlog,
+    _input_visibility: Vec<gpui::Subscription>,
     state: Option<BrowserState>,
     switching: Option<live::Switch>,
     tabs: pane::TabMenu<String>,
