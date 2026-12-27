@@ -242,13 +242,24 @@ fn browser_stage_stays_aligned_across_the_compact_breakpoint_and_theme_changes(
         browser.preview = None;
         cx.notify();
     });
-    for (width, theme) in [(319., "dark"), (320., "light"), (720., "dark")] {
+    for (width, theme) in [
+        (319., "dark"),
+        (320., "light"),
+        (720., "dark"),
+        (768., "light"),
+        (1440., "dark"),
+    ] {
         cx.update(|_, cx| Theme::apply(theme, cx));
         cx.simulate_resize(size(px(width), px(481.)));
         cx.run_until_parked();
         let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
         let mark = cx.debug_bounds("pane-opening-mark").unwrap();
         assert_eq!(toolbar.top(), px(44.));
+        assert_eq!(toolbar.size, size(px(width), px(44.)));
+        let address = cx.debug_bounds("browser-address").unwrap();
+        assert_eq!(address.left(), px(110.));
+        assert_eq!(address.right(), px(width - 76.));
+        assert_eq!(address.size.height, px(32.));
         assert_eq!(mark.size, size(px(28.), px(19.)));
         assert!((mark.center().x - toolbar.center().x).abs() <= px(0.5));
         assert!((mark.center().y * 2. - toolbar.bottom() - px(481.)).abs() <= px(1.));
@@ -267,6 +278,8 @@ fn browser_stage_stays_aligned_across_the_compact_breakpoint_and_theme_changes(
         (319., "light", 80.),
         (320., "dark", 44.),
         (720., "light", 44.),
+        (768., "dark", 44.),
+        (1440., "light", 44.),
     ] {
         cx.update(|_, cx| Theme::apply(theme, cx));
         cx.simulate_resize(size(px(width), px(481.)));
@@ -276,6 +289,8 @@ fn browser_stage_stays_aligned_across_the_compact_breakpoint_and_theme_changes(
         let saved = cx.debug_bounds("browser-record-saved").unwrap();
         let detail = cx.debug_bounds("empty-description").unwrap();
         assert_eq!(toolbar.top(), px(top));
+        assert_eq!(toolbar.size, size(px(width), px(44.)));
+        assert_eq!(address.left(), px(110.));
         assert_eq!(address.size, size(px(width - 186.), px(32.)));
         assert_eq!(saved.top(), toolbar.bottom());
         assert_eq!(saved.size, size(px(width), px(27.)));
@@ -284,6 +299,71 @@ fn browser_stage_stays_aligned_across_the_compact_breakpoint_and_theme_changes(
         assert!((detail.center().x - toolbar.center().x).abs() <= px(0.5));
     }
     cx.update(|_, cx| Theme::apply(mode, cx));
+}
+
+#[gpui::test]
+fn narrow_browser_strip_keeps_both_ends_of_a_long_selected_tab_reachable(cx: &mut TestAppContext) {
+    use super::super::Phase;
+    use gpui::{ScrollDelta, ScrollWheelEvent, point, px, size};
+
+    let (pane, cx) = toolbar_fixture(cx);
+    cx.simulate_resize(size(px(768.), px(481.)));
+    pane.update(cx, |browser, cx| {
+        browser.preview = None;
+        browser.phase = Phase::Watching;
+        browser.state = Some(BrowserState {
+            session_id: "s".into(),
+            running: true,
+            active_tab_id: "long".into(),
+            tabs: vec![BrowserTab {
+                tab_id: "long".into(),
+                title: "Long page title ".repeat(32),
+                url: "https://example.org".into(),
+                console_errors: 12,
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let tab = "menu-trigger-browser-menu-long";
+    let wide = cx.debug_bounds(tab).unwrap();
+    assert_eq!(wide.size.width, px(208.));
+    assert_eq!(wide.left(), px(0.));
+    assert_eq!(
+        wide.right(),
+        cx.debug_bounds("workspace-new").unwrap().left()
+    );
+
+    cx.simulate_resize(size(px(320.), px(481.)));
+    cx.run_until_parked();
+    let add = cx.debug_bounds("workspace-new").unwrap();
+    let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
+    assert_eq!(add.left(), px(184.));
+    assert_eq!(add.size.width, px(36.));
+    assert_eq!(toolbar.top(), px(44.));
+    let clipped = cx.debug_bounds(tab).unwrap();
+    assert_eq!(clipped.left(), px(-24.));
+    assert_eq!(clipped.right(), add.left());
+
+    for (delta, left) in [(24., 0.), (-24., -24.)] {
+        cx.simulate_event(ScrollWheelEvent {
+            position: point(px(92.), add.center().y),
+            delta: ScrollDelta::Pixels(point(px(delta), px(0.))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        pane.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds(tab).unwrap().left(), px(left));
+        assert_eq!(cx.debug_bounds("workspace-new"), Some(add));
+        assert_eq!(cx.debug_bounds("browser-toolbar"), Some(toolbar));
+    }
+
+    cx.simulate_resize(size(px(1440.), px(481.)));
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds(tab), Some(wide));
 }
 
 #[gpui::test]
