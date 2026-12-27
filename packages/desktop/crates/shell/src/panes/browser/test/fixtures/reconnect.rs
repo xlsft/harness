@@ -10,15 +10,11 @@ use harness_wire::harness::agent::v1::{
 use serde_json::json;
 use std::time::Duration;
 
-#[gpui::test]
-fn ticket_and_handshake_retries_retain_launch_options_only_until_open(cx: &mut TestAppContext) {
+pub(super) fn restart(view: &mut Viewer<'_>) {
     let Viewer {
-        pane,
-        cx,
-        requests,
-        out: _old,
-        commands: _commands,
-    } = viewer(cx, 4);
+        pane, cx, requests, ..
+    } = view;
+    let cx = &mut **cx;
     cx.run_until_parked();
     pane.update_in(cx, |browser, window, cx| {
         browser.pick_viewport(Preset::Mobile, cx);
@@ -38,8 +34,21 @@ fn ticket_and_handshake_retries_retain_launch_options_only_until_open(cx: &mut T
         }))
         .unwrap();
     cx.run_until_parked();
+}
+
+#[gpui::test]
+fn ticket_and_handshake_retries_retain_launch_options_only_until_open(cx: &mut TestAppContext) {
+    let mut view = viewer(cx, 4);
+    restart(&mut view);
+    let Viewer {
+        pane,
+        cx,
+        requests,
+        out: _old,
+        commands: _commands,
+    } = view;
     let open = || {
-        let Command::Query(Query::OpenBrowser(call)) = requests.try_recv().unwrap() else {
+        let Command::Query(Query::OpenSessionBrowser(call)) = requests.try_recv().unwrap() else {
             panic!("expected ticket request")
         };
         call
@@ -81,10 +90,10 @@ fn ticket_and_handshake_retries_retain_launch_options_only_until_open(cx: &mut T
             }
         );
         next.reply
-            .try_send(Ok(OpenBrowserResponse {
+            .try_send(Ok(Some(OpenBrowserResponse {
                 ticket: ticket.into(),
                 state: Some(state("a", "https://example.org/a")),
-            }))
+            })))
             .unwrap();
         cx.run_until_parked();
         let handshake = socket();

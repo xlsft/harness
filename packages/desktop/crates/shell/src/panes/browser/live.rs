@@ -12,6 +12,7 @@ use serde_json::Value;
 use std::{
     future::poll_fn,
     pin::{Pin, pin},
+    sync::Arc,
     task::Poll,
 };
 
@@ -315,6 +316,7 @@ async fn watch(
     installing: bool,
     mut viewport: Option<BrowserViewport>,
 ) -> Result<Phase, String> {
+    let hosted = ctx.shell.upgrade().is_some();
     if installing {
         let mut stream = ctx
             .service
@@ -354,12 +356,61 @@ async fn watch(
     {
         return Ok(Phase::Unavailable(available.availability));
     }
+    let current = |cx: &mut AsyncWindowContext| {
+        pane.update(cx, |pane, cx| {
+            let Some(owner) = ctx.session.as_ref() else {
+                return false;
+            };
+            !pane.stop.loading()
+                && pane.local()
+                && pane.ctx.session_id == ctx.session_id
+                && pane
+                    .ctx
+                    .session
+                    .as_ref()
+                    .is_some_and(|session| Arc::ptr_eq(session, owner))
+                && ctx.shell.upgrade().map_or(!hosted, |host| {
+                    let shell = host.read(cx);
+                    shell.selected.as_ref() == Some(&ctx.session_id)
+                        && shell
+                            .active
+                            .as_ref()
+                            .is_some_and(|active| Arc::ptr_eq(active, owner))
+                })
+        })
+        .unwrap_or(false)
+    };
+    // Only the initial viewer can resume a closed session, once its normal
+    // retries have run out. Losing an established stream only renews its ticket.
+    let mut can_resume = true;
     let mut attempt = 0;
-    loop {
+    while current(cx) {
         match connect(ctx, pane, cx, &mut viewport).await {
             Ok(true) => return Ok(Phase::Stopped),
-            Ok(false) => attempt = 0,
-            Err(error) if retry_delay(attempt).is_none() => return Err(error),
+            Ok(false) => {
+                can_resume = false;
+                attempt = 0;
+            }
+            Err(ConnectError::Snapshot) => can_resume = false,
+            Err(ConnectError::Request(error)) if retry_delay(attempt).is_none() => {
+                return Err(error);
+            }
+            Err(ConnectError::NotOpen) if can_resume && retry_delay(attempt).is_none() => {
+                if !current(cx) {
+                    return Ok(Phase::Stopped);
+                }
+                let result = ctx
+                    .service
+                    .resume_browser_session(ctx.session_id.clone())
+                    .await;
+                if !current(cx) {
+                    return Ok(Phase::Stopped);
+                }
+                result?;
+                can_resume = false;
+                attempt = 0;
+                continue;
+            }
             Err(_) => {}
         }
         let Some(delay) = retry_delay(attempt) else {
@@ -372,14 +423,16 @@ async fn watch(
             return Ok(Phase::Stopped);
         }
         cx.background_executor().timer(delay).await;
-        if !pane
-            .update(cx, |pane, _| pane.local() && !pane.stop.loading())
-            .unwrap_or(false)
-        {
-            return Ok(Phase::Stopped);
-        }
         attempt += 1;
     }
+    Ok(Phase::Stopped)
+}
+
+#[derive(Debug)]
+enum ConnectError {
+    NotOpen,
+    Request(String),
+    Snapshot,
 }
 
 // Only an explicit close ends the browser. A dropped transport may be reconnected.
@@ -388,19 +441,25 @@ async fn connect(
     pane: &WeakEntity<Browser>,
     cx: &mut AsyncWindowContext,
     viewport: &mut Option<BrowserViewport>,
-) -> Result<bool, String> {
+) -> Result<bool, ConnectError> {
     let response = ctx
         .service
-        .open_browser(OpenBrowserRequest {
+        .open_session_browser(OpenBrowserRequest {
             session_id: ctx.session_id.clone(),
             viewport: *viewport,
             ..Default::default()
         })
-        .await?;
+        .await
+        .map_err(ConnectError::Request)?
+        .ok_or(ConnectError::NotOpen)?;
     // An unsuccessful open did not establish launch settings. Once the RPC
     // succeeds every subsequent dial renews just the single-use ticket.
     *viewport = None;
-    let socket = ctx.service.socket(Host::Browser, response.ticket).await?;
+    let socket = ctx
+        .service
+        .socket(Host::Browser, response.ticket)
+        .await
+        .map_err(ConnectError::Request)?;
     if pane
         .update_in(cx, |pane, window, cx| {
             pane.switching = None;
@@ -439,7 +498,7 @@ async fn connect(
                         continue;
                     }
                     if refresh.retried {
-                        return Err(tt("browser.status.disconnected").into());
+                        return Err(ConnectError::Snapshot);
                     }
                     refresh.retried = true;
                     refresh.invalidate(ctx);

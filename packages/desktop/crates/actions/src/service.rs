@@ -422,6 +422,10 @@ macro_rules! define_service {
     ($($package:ident::$service:ident { $($method:ident $path:ident $variant:ident $request:ident $response:ident;)* })*) => {
         /// A generated request and its matching typed reply, consumed by the runtime.
         pub enum Query {
+            /// Reopen only the selected browser session without changing window selection.
+            ResumeBrowserSession(Box<Call<String, ()>>),
+            /// Distinguish a closed local session when opening the browser stream.
+            OpenSessionBrowser(Box<Call<agent::v1::OpenBrowserRequest, Option<agent::v1::OpenBrowserResponse>>>),
             /// Retrieve the file on the same connection that issued its ticket.
             ArtifactContent(Box<Call<library::v1::GetArtifactRequest, Vec<u8>>>),
             /// Read the page screenshot without opening the page.
@@ -433,6 +437,16 @@ macro_rules! define_service {
         }
 
         impl Service {
+            /// Resume the selected local session using the connection's own working directory.
+            pub async fn resume_browser_session(&self, id: String) -> Result<(), String> {
+                self.request(id, |call| Command::Query(Query::ResumeBrowserSession(call))).await
+            }
+
+            /// Return None only when the selected local session needs reopening.
+            pub async fn open_session_browser(&self, request: agent::v1::OpenBrowserRequest) -> Result<Option<agent::v1::OpenBrowserResponse>, String> {
+                self.request(request, |call| Command::Query(Query::OpenSessionBrowser(call))).await
+            }
+
             /// Read an artifact version from the current sidecar.
             pub async fn artifact_content(&self, request: library::v1::GetArtifactRequest) -> Result<Vec<u8>, String> {
                 self.request(request, |call| Command::Query(Query::ArtifactContent(call))).await

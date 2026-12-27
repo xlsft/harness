@@ -1,3 +1,5 @@
+mod browser;
+
 use super::Connection;
 use crate::describe;
 use harness_actions::{Call, Query};
@@ -42,6 +44,15 @@ macro_rules! define_dispatch {
                 let allowed = queries.len() < QUERY_LIMIT && self.permits(&query);
                 let client = self.client.clone();
                 match query {
+                    Query::ResumeBrowserSession(call) => {
+                        let active = self.active.clone();
+                        enqueue(queries, connected, allowed, *call, move |id| async move {
+                            browser::resume(&client, active.as_ref(), &id).await
+                        });
+                    }
+                    Query::OpenSessionBrowser(call) => enqueue(queries, connected, allowed, *call, move |request| async move {
+                        browser::browser_ticket(client.unary(agent::v1::agent_service::OPEN_BROWSER, request).await)
+                    }),
                     Query::ArtifactContent(call) => enqueue(queries, connected, allowed, *call, move |request| async move {
                         client.artifact_content(request).await
                     }),
@@ -124,6 +135,13 @@ impl Connection {
             Query::CreateTerminal(call) => {
                 call.request.session_id.is_empty() || self.selected(&call.request.session_id)
             }
+            Query::OpenSessionBrowser(call) => {
+                call.request.url.is_empty()
+                    && browser::eligible(self.active.as_ref(), &call.request.session_id)
+            }
+            Query::ResumeBrowserSession(call) => {
+                browser::eligible(self.active.as_ref(), &call.request)
+            }
             Query::OpenBrowser(call) => self.selected(&call.request.session_id),
             Query::CloseBrowser(call) => self.selected(&call.request.session_id),
             Query::ClearBrowserData(call) => self.selected(&call.request.session_id),
@@ -194,6 +212,40 @@ mod tests {
         assert_eq!(result.connections[0].host_id, "dev");
         assert!(result.connections[0].token.is_empty());
         assert!(result.connections[0].url.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_stale_browser_call_does_not_signal_a_closed_session() {
+        let (sender, commands) = async_channel::bounded(1);
+        let service = Service::new(sender);
+        let mut queries = JoinSet::new();
+        let connected = Instant::now();
+        let operation = service.open_session_browser(agent::v1::OpenBrowserRequest {
+            session_id: "stale".into(),
+            ..Default::default()
+        });
+        let worker = async {
+            let Command::Query(query @ Query::OpenSessionBrowser(_)) =
+                commands.recv().await.unwrap()
+            else {
+                panic!("expected an initial browser dial")
+            };
+            connection().dispatch(query, connected, &mut queries);
+        };
+        let (reply, ()) = tokio::join!(operation, worker);
+        assert!(reply.is_err());
+        let resume = service.resume_browser_session("stale".into());
+        let worker = async {
+            let Command::Query(query @ Query::ResumeBrowserSession(_)) =
+                commands.recv().await.unwrap()
+            else {
+                panic!("expected a scoped session resume")
+            };
+            connection().dispatch(query, connected, &mut queries);
+        };
+        let (reply, ()) = tokio::join!(resume, worker);
+        assert!(reply.is_err());
+        assert!(queries.is_empty());
     }
 
     fn connection() -> Connection {

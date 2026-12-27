@@ -1228,14 +1228,14 @@ fn recording_retry_reopens_the_browser_and_socket_loss_cancels_a_pending_save(
         }))
         .unwrap();
     cx.run_until_parked();
-    let Command::Query(Query::OpenBrowser(open)) = requests.try_recv().unwrap() else {
+    let Command::Query(Query::OpenSessionBrowser(open)) = requests.try_recv().unwrap() else {
         panic!("expected browser open")
     };
     open.reply
-        .try_send(Ok(OpenBrowserResponse {
+        .try_send(Ok(Some(OpenBrowserResponse {
             state: Some(state()),
             ticket: "once".into(),
-        }))
+        })))
         .unwrap();
     cx.run_until_parked();
     let Command::Socket(socket) = requests.try_recv().unwrap() else {

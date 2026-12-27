@@ -9,6 +9,8 @@ use std::task::Waker;
 mod pressure;
 #[path = "reconnect.rs"]
 mod reconnect;
+#[path = "resume.rs"]
+mod resume;
 
 fn fixture() -> (PaneContext, async_channel::Receiver<Command>) {
     let (tx, requests) = async_channel::bounded(4);
@@ -134,14 +136,14 @@ fn attach_viewer(
         })
     });
     cx.run_until_parked();
-    let Command::Query(Query::OpenBrowser(open)) = requests.try_recv().unwrap() else {
+    let Command::Query(Query::OpenSessionBrowser(open)) = requests.try_recv().unwrap() else {
         panic!("expected browser open")
     };
     open.reply
-        .try_send(Ok(OpenBrowserResponse {
+        .try_send(Ok(Some(OpenBrowserResponse {
             state: Some(state("a", "https://example.org/a")),
             ticket: "once".into(),
-        }))
+        })))
         .unwrap();
     cx.run_until_parked();
     let Command::Socket(socket) = requests.try_recv().unwrap() else {
