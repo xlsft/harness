@@ -39,6 +39,11 @@ impl Preferences {
         Self::resolve("groups.json")
     }
 
+    /// Preferred history grouping, independent of the active connection.
+    pub fn sidebar_grouping() -> io::Result<Self> {
+        Self::resolve("sidebar-grouping.json")
+    }
+
     /// Manual order of pinned and regular sidebar groups, scoped by account and view.
     pub fn sidebar_order() -> io::Result<Self> {
         Self::resolve("sidebar-order.json")

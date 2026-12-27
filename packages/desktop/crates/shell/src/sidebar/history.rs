@@ -155,6 +155,17 @@ impl Shell {
             )
     }
 
+    /// Current view choice for the device preference store.
+    pub fn sidebar_grouping(&self) -> String {
+        self.sidebar.grouping.name().to_owned()
+    }
+
+    /// Restore before connecting so project mode can load its catalog.
+    pub fn set_sidebar_grouping(&mut self, saved: String) {
+        self.sidebar.grouping = Grouping::from_name(&saved);
+        self.sidebar.history.invalidate();
+    }
+
     fn group_header(&self, section: Section<'_>, path: &str, cx: &mut Context<Self>) -> Div {
         let theme = Theme::current();
         let key = section.key();

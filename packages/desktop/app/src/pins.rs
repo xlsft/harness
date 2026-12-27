@@ -28,6 +28,13 @@ pub(super) fn install(window: WindowHandle<Shell>, cx: &mut App) {
             bind(
                 shell,
                 cx,
+                Preferences::sidebar_grouping(),
+                Shell::set_sidebar_grouping,
+                Shell::sidebar_grouping,
+            );
+            bind(
+                shell,
+                cx,
                 Preferences::sidebar_order(),
                 Shell::set_sidebar_order,
                 Shell::sidebar_order,

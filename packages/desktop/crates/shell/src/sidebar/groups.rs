@@ -15,6 +15,24 @@ pub(super) enum Grouping {
     Flat,
 }
 
+impl Grouping {
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Directory => "directory",
+            Self::Project => "project",
+            Self::Flat => "none",
+        }
+    }
+
+    pub(super) fn from_name(value: &str) -> Self {
+        match value {
+            "project" => Self::Project,
+            "none" => Self::Flat,
+            _ => Self::default(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Section<'a> {
     Pinned,

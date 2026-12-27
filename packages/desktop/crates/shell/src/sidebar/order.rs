@@ -27,11 +27,7 @@ fn partition(pinned: bool) -> &'static str {
 
 impl Order {
     fn scope(&self, mode: Grouping, section: &str) -> String {
-        let name = match mode {
-            Grouping::Directory => "directory",
-            Grouping::Project => "project",
-            Grouping::Flat => "none",
-        };
+        let name = mode.name();
         match self.account {
             Some(account) => account.key("sidebar-order", &[name, section]),
             None => format!("{name}:{section}"),
@@ -196,7 +192,10 @@ impl Sidebar {
 
     pub(crate) fn reset_account(&mut self) {
         let saved = std::mem::take(&mut self.order.saved);
-        *self = Self::default();
+        *self = Self {
+            grouping: self.grouping,
+            ..Self::default()
+        };
         self.order.saved = saved;
     }
 }
@@ -241,6 +240,19 @@ impl Shell {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn grouping_is_a_device_choice_across_account_resets() {
+        for mode in [Grouping::Directory, Grouping::Project, Grouping::Flat] {
+            let mut sidebar = Sidebar {
+                grouping: Grouping::from_name(mode.name()),
+                ..Sidebar::default()
+            };
+            sidebar.reset_account();
+            assert!(sidebar.grouping == mode);
+        }
+        assert!(Grouping::from_name("unknown") == Grouping::Directory);
+    }
 
     fn account(server: &str) -> Option<AccountScope> {
         AccountScope::resolve(
