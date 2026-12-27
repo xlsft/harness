@@ -155,7 +155,7 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
         }
     }
 
-    /// Mark pinned tabs consistently in the strip and tooltip.
+    /// Mark pinned tabs in the visible label.
     pub fn label(&self, id: &Id, title: &str) -> String {
         if self.pinned(id) {
             format!("• {title}")

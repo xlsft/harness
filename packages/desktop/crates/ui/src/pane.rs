@@ -259,15 +259,31 @@ pub fn field(label: impl Into<SharedString>, control: impl IntoElement) -> Div {
         .child(control)
 }
 
+/// The text shown in a tab and the detail revealed on hover.
+pub struct TabLabel {
+    pub text: SharedString,
+    pub hint: SharedString,
+}
+
+impl<T: Into<SharedString>> From<T> for TabLabel {
+    fn from(title: T) -> Self {
+        let text = title.into();
+        Self {
+            hint: text.clone(),
+            text,
+        }
+    }
+}
+
 fn tab_label(
     id: impl Into<ElementId>,
     leading: Option<gpui::AnyElement>,
-    title: impl Into<SharedString>,
+    title: impl Into<TabLabel>,
     selected: bool,
 ) -> Stateful<Div> {
     let theme = Theme::current();
 
-    let title = title.into();
+    let TabLabel { text, hint } = title.into();
     row()
         .id(id)
         .cursor_pointer()
@@ -280,9 +296,9 @@ fn tab_label(
         .gap(px(8.))
         .text_size(px(12.))
         .text_color(if selected { theme.strong } else { theme.muted })
-        .tooltip(tooltip(title.clone()))
+        .when(!hint.is_empty(), |tab| tab.tooltip(tooltip(hint)))
         .children(leading)
-        .child(div().min_w_0().truncate().child(title))
+        .child(div().min_w_0().truncate().child(text))
 }
 
 /// Arrange filter choices in a wrapping group instead of scrolling the pane.
@@ -354,7 +370,7 @@ pub fn tab(
 /// Place an optional icon, progress indicator or page initial before a workspace tab label.
 pub fn workspace_tab(
     id: impl Into<ElementId>,
-    title: impl Into<SharedString>,
+    title: impl Into<TabLabel>,
     selected: bool,
     leading: Option<gpui::AnyElement>,
 ) -> Stateful<Div> {

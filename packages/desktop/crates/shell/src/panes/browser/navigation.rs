@@ -60,6 +60,20 @@ fn tab_letter(title: &str, url: &str) -> String {
     text.chars().next().unwrap_or('·').to_uppercase().collect()
 }
 
+fn tab_label(tabs: &pane::TabMenu<String>, tab: &BrowserTab) -> pane::TabLabel {
+    let title = if !tab.title.is_empty() {
+        &tab.title
+    } else if !tab.url.is_empty() {
+        &tab.url
+    } else {
+        tt("browser.tab.untitled")
+    };
+    pane::TabLabel {
+        text: tabs.label(&tab.tab_id, title).into(),
+        hint: tab.url.clone().into(),
+    }
+}
+
 impl Browser {
     fn tab_command(&mut self, command: &pane::TabCommand<String>, cx: &mut Context<Self>) {
         let Some(state) = self.state.as_ref().filter(|_| !self.busy()) else {
@@ -108,13 +122,6 @@ impl Browser {
     ) -> harness_ui::Menu {
         let theme = Theme::current();
 
-        let title = if !tab.title.is_empty() {
-            &tab.title
-        } else if !tab.url.is_empty() && tab.url != "about:blank" {
-            &tab.url
-        } else {
-            tt("browser.tab.untitled")
-        };
         let id = tab.tab_id.clone();
         let selected = self.tab().is_some_and(|current| current.tab_id == id);
         let close = pane::TabCommand::Close(vec![id.clone()]);
@@ -134,7 +141,7 @@ impl Browser {
         };
         let tab = pane::workspace_tab(
             ("browser-tab", index),
-            self.tabs.label(&id, title),
+            tab_label(&self.tabs, tab),
             selected,
             Some(leading),
         )
@@ -394,6 +401,27 @@ impl Browser {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pinned_browser_tab_keeps_the_original_address_on_hover() {
+        let mut tabs = pane::TabMenu::<String>::default();
+        let mut tab = BrowserTab {
+            tab_id: "a".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            tab_label(&tabs, &tab).text.as_str(),
+            tt("browser.tab.untitled")
+        );
+        tab.url = "about:blank".into();
+        assert_eq!(tab_label(&tabs, &tab).text.as_str(), "about:blank");
+        tab.title = "Example".into();
+        tab.url = "https://example.org/path".into();
+        tabs.set_pinned(tab.tab_id.clone(), true);
+        let label = tab_label(&tabs, &tab);
+        assert_eq!(label.text.as_str(), "• Example");
+        assert_eq!(label.hint.as_str(), tab.url);
+    }
 
     #[test]
     fn page_initial_prefers_the_title_then_the_host() {
