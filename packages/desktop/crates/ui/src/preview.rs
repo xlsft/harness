@@ -232,18 +232,24 @@ mod tests {
         struct View(Vec<u8>, u64);
         impl Render for View {
             fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-                div().child(Previews::for_revision(self.1).render(
-                    0,
-                    "image/png",
-                    &self.0,
-                    window,
-                    cx,
-                ))
+                // GPUI retains selector bounds, so each revision gets a distinct origin.
+                div()
+                    .pt(px(self.1 as f32))
+                    .child(Previews::for_revision(self.1).render(
+                        0,
+                        "image/png",
+                        &self.0,
+                        window,
+                        cx,
+                    ))
             }
         }
         let (view, cx) = cx.add_window_view(|_, _| View(png(8), 1));
         cx.run_until_parked();
-        assert!(cx.debug_bounds("inline-preview").is_some());
+        assert_eq!(
+            cx.debug_bounds("inline-preview").map(|bounds| bounds.top()),
+            Some(px(1.))
+        );
         view.update(cx, |view, cx| {
             // Keep the allocation, MIME and size identical while replacing the content.
             view.0.fill(0);
@@ -251,21 +257,30 @@ mod tests {
             cx.notify();
         });
         cx.run_until_parked();
-        assert!(cx.debug_bounds("inline-preview").is_none());
+        assert_ne!(
+            cx.debug_bounds("inline-preview").map(|bounds| bounds.top()),
+            Some(px(2.))
+        );
         view.update(cx, |view, cx| {
             view.0 = png(8);
             view.1 += 1;
             cx.notify();
         });
         cx.run_until_parked();
-        assert!(cx.debug_bounds("inline-preview").is_some());
+        assert_eq!(
+            cx.debug_bounds("inline-preview").map(|bounds| bounds.top()),
+            Some(px(3.))
+        );
         view.update(cx, |view, cx| {
             view.0.clear();
             view.1 += 1;
             cx.notify();
         });
         cx.run_until_parked();
-        assert!(cx.debug_bounds("inline-preview").is_none());
+        assert_ne!(
+            cx.debug_bounds("inline-preview").map(|bounds| bounds.top()),
+            Some(px(4.))
+        );
     }
 
     #[test]
