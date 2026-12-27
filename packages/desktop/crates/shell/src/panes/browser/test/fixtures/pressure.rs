@@ -12,6 +12,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[path = "decode.rs"]
+mod decode;
+
 const WIDTH: u32 = 1280;
 const HEIGHT: u32 = 800;
 const SCALE: u32 = 2;
@@ -21,7 +24,11 @@ const COUNT: usize = 120;
 // Keep the viewport fixed. Encode a unique ID into eight aligned grayscale blocks,
 // then read it from the decoded raster immediately before surface replacement.
 fn jpeg(id: u8) -> Vec<u8> {
-    let raster = RgbImage::from_fn(WIDTH * SCALE, HEIGHT * SCALE, |x, y| {
+    sample(id, WIDTH * SCALE, HEIGHT * SCALE, false)
+}
+
+fn sample(id: u8, width: u32, height: u32, grayscale: bool) -> Vec<u8> {
+    let raster = RgbImage::from_fn(width, height, |x, y| {
         if y < 16 && x < 128 {
             return Rgb([if id & (1 << (x / 16)) == 0 { 16 } else { 240 }; 3]);
         }
@@ -30,9 +37,14 @@ fn jpeg(id: u8) -> Vec<u8> {
         Rgb([shade, (x / 8) as u8, (row / 4) as u8])
     });
     let mut jpeg = Vec::new();
-    JpegEncoder::new_with_quality(&mut jpeg, 85)
-        .encode_image(&raster)
-        .unwrap();
+    let mut encoder = JpegEncoder::new_with_quality(&mut jpeg, 85);
+    if grayscale {
+        encoder
+            .encode_image(&image::imageops::grayscale(&raster))
+            .unwrap();
+    } else {
+        encoder.encode_image(&raster).unwrap();
+    }
     jpeg
 }
 
