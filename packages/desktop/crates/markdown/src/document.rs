@@ -1,6 +1,8 @@
-use std::ops::Range;
+use std::{cell::OnceCell, fmt::Write, ops::Range};
 
-use gpui::{FontStyle, FontWeight, HighlightStyle, StrikethroughStyle, StyledText, px};
+use gpui::{
+    FontStyle, FontWeight, HighlightStyle, SharedString, StrikethroughStyle, StyledText, px,
+};
 use harness_ui::Theme;
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
@@ -63,9 +65,24 @@ pub(super) struct Document {
     pub text: String,
     pub highlights: Vec<(Range<usize>, Style)>,
     line_breaks: usize,
+    line_numbers: OnceCell<SharedString>,
 }
 
 impl Document {
+    // A prepared block is immutable. Its gutter survives scrolling until the revision changes.
+    pub(super) fn line_numbers(&self) -> &SharedString {
+        self.line_numbers.get_or_init(|| {
+            let mut numbers = String::new();
+            for (index, _) in self.text.split_terminator('\n').enumerate() {
+                if index > 0 {
+                    numbers.push('\n');
+                }
+                write!(numbers, "{}", index + 1).expect("writing to a string cannot fail");
+            }
+            numbers.into()
+        })
+    }
+
     pub fn styled(&self) -> StyledText {
         StyledText::new(self.text.clone()).with_highlights(
             self.highlights

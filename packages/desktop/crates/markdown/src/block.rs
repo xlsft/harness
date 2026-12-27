@@ -130,16 +130,12 @@ fn code_panel(
         .px(px(14.))
         .gap(px(14.));
     if !shell && !empty {
-        let numbers = (1..=display.split('\n').count())
-            .map(|line| line.to_string())
-            .collect::<Vec<_>>()
-            .join("\n");
         body = body.child(
             div()
                 .flex_none()
                 .text_right()
                 .text_color(theme.muted)
-                .child(numbers),
+                .child(document.0[index].line_numbers().clone()),
         );
     }
     body = body.child(

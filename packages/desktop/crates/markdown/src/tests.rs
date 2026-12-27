@@ -147,3 +147,16 @@ fn prepared_frames_share_semantics_and_own_their_elements() {
     drop(frame);
     owned(prepared.render("next", None));
 }
+
+#[test]
+fn code_gutters_are_reused_by_clones_and_rebuilt_for_new_revisions() {
+    let prepared = super::Prepared::new("```rs\na\n\nb\n```");
+    let numbers = prepared.0[0].line_numbers();
+    assert_eq!(numbers.as_ref(), "1\n2\n3");
+    let frame = prepared.clone();
+    assert!(std::ptr::eq(numbers, frame.0[0].line_numbers()));
+
+    let revised = super::Prepared::new("```rs\na b\n```");
+    assert_eq!(revised.0[0].line_numbers().as_ref(), "1");
+    assert_eq!(prepared.0[0].text, "a\n\nb\n");
+}
