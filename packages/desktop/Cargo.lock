@@ -2451,6 +2451,7 @@ dependencies = [
  "harness-locales",
  "harness-session",
  "harness-wire",
+ "serde",
 ]
 
 [[package]]

@@ -1,9 +1,5 @@
 //! Native authentication through harness-client. Credentials stay in the sidecar.
 
-mod accounts;
-
-pub use accounts::{RecentAccount, RecentAccounts};
-
 use serde::{Deserialize, de::DeserializeOwned};
 use std::{path::PathBuf, process::Stdio};
 use tokio::{

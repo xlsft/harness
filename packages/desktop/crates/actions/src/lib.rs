@@ -14,6 +14,17 @@ use harness_wire::harness::agent::v1::{
 };
 use std::sync::{Arc, RwLock};
 
+/// Identity for the account picker. Never persist a full authentication response.
+#[derive(Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct RecentAccount {
+    pub server: String,
+    pub email: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alias: Option<String>,
+}
+
 /// User intents handled by the app's connected service.
 pub enum Command {
     /// Run a feature operation without blocking command dispatch.

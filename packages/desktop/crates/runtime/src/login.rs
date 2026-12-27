@@ -1,6 +1,9 @@
+mod accounts;
+
+use accounts::RecentAccounts;
 use async_channel::{Receiver, Sender};
-use harness_actions::{Command, Update};
-use harness_auth::{Auth, Error, RecentAccounts, Upgrade, server_hint};
+use harness_actions::{Command, RecentAccount, Update};
+use harness_auth::{Auth, Error, Upgrade, server_hint};
 use harness_locales::{format_tt, tt};
 use harness_platform::Preferences;
 
@@ -62,11 +65,11 @@ pub(super) async fn authenticate(
     if status.signed_in {
         // A missing or unwritable local history must never block the active session.
         if let Ok(file) = Preferences::recent_accounts(auth.isolated_home())
-            && let Ok(previous) = file.read::<RecentAccounts>()
+            && let Ok(previous) = file.read::<Vec<RecentAccount>>()
         {
-            let mut accounts = previous.unwrap_or_default();
+            let mut accounts = RecentAccounts(previous.unwrap_or_default());
             if accounts.remember(&status, None) {
-                let _ = file.write(&accounts);
+                let _ = file.write(&accounts.0);
             }
         }
         return Ok(Outcome::Ready);
@@ -240,16 +243,16 @@ mod tests {
         auth.logout().await.unwrap();
         let accounts = Preferences::recent_accounts(auth.isolated_home())
             .unwrap()
-            .read::<RecentAccounts>()
+            .read::<Vec<RecentAccount>>()
             .unwrap()
             .unwrap();
-        assert_eq!(accounts.entries().len(), 1);
-        assert_eq!(accounts.entries()[0].server, "https://managed.test");
-        assert_eq!(accounts.entries()[0].email, "user@example.org");
+        assert_eq!(accounts.len(), 1);
+        assert_eq!(accounts[0].server, "https://managed.test");
+        assert_eq!(accounts[0].email, "user@example.org");
         assert!(
             Preferences::recent_accounts(other.isolated_home())
                 .unwrap()
-                .read::<RecentAccounts>()
+                .read::<Vec<RecentAccount>>()
                 .unwrap()
                 .is_none()
         );

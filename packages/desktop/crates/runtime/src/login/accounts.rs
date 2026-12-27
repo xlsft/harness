@@ -1,29 +1,17 @@
 //! Device-local display metadata, independent of the current sidecar credentials.
 
-use crate::{Status, server_hint};
-use serde::{Deserialize, Serialize};
+use harness_actions::RecentAccount;
+use harness_auth::{Status, server_hint};
 
 const ACCOUNT_LIMIT: usize = 6;
 
-/// Identity for the account picker. Never persist a full authentication response.
-#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct RecentAccount {
-    pub server: String,
-    pub email: String,
-    #[serde(default)]
-    pub name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub alias: Option<String>,
-}
-
 /// Recent desktop identities, newest first. The server alone cannot distinguish accounts.
-#[derive(Default, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct RecentAccounts(Vec<RecentAccount>);
+#[derive(Default)]
+pub(super) struct RecentAccounts(pub(super) Vec<RecentAccount>);
 
 impl RecentAccounts {
     /// Update the device history after sign-in. Return whether the file needs rewriting.
-    pub fn remember(&mut self, status: &Status, alias: Option<&str>) -> bool {
+    pub(super) fn remember(&mut self, status: &Status, alias: Option<&str>) -> bool {
         if !status.signed_in || status.incompatible.is_some() {
             return false;
         }
@@ -73,11 +61,6 @@ impl RecentAccounts {
         }
         self.0 != previous
     }
-
-    /// Return recent identities in picker order.
-    pub fn entries(&self) -> &[RecentAccount] {
-        &self.0
-    }
 }
 
 #[cfg(test)]
@@ -109,12 +92,12 @@ mod tests {
         let first = status("https://team.test/path", "user1@example.org");
         assert!(accounts.remember(&first, None));
         assert!(!accounts.remember(&first, None));
-        assert_eq!(accounts.entries().len(), 6);
-        assert_eq!(accounts.entries()[0].email, "user1@example.org");
-        assert_eq!(accounts.entries()[1].email, "user6@example.org");
+        assert_eq!(accounts.0.len(), 6);
+        assert_eq!(accounts.0[0].email, "user1@example.org");
+        assert_eq!(accounts.0[1].email, "user6@example.org");
         assert!(
             accounts
-                .entries()
+                .0
                 .iter()
                 .all(|item| item.email != "user0@example.org")
         );
@@ -129,10 +112,10 @@ mod tests {
         accounts.remember(&first, Some("Studio"));
         accounts.remember(&other, Some("Office"));
         accounts.remember(&second, None);
-        assert_eq!(accounts.entries()[0].alias.as_deref(), Some("Studio"));
+        assert_eq!(accounts.0[0].alias.as_deref(), Some("Studio"));
         accounts.remember(&first, Some(""));
         let aliases = accounts
-            .entries()
+            .0
             .iter()
             .map(|item| item.alias.as_deref())
             .collect::<Vec<_>>();
@@ -153,12 +136,18 @@ mod tests {
         let mut account = status("https://example.org", "a@example.org");
         account.signed_in = false;
         assert!(!accounts.remember(&account, None));
-        assert!(accounts.entries().is_empty());
+        assert!(accounts.0.is_empty());
         account.signed_in = true;
         accounts.remember(&account, None);
-        assert_eq!(
-            serde_json::to_value(&accounts).unwrap(),
-            serde_json::json!([{"server": "https://example.org", "email": "a@example.org", "name": "Example"}])
-        );
+        let home = tempfile::tempdir().unwrap();
+        let file = harness_platform::Preferences::recent_accounts(Some(home.path())).unwrap();
+        file.write(&accounts.0).unwrap();
+        let saved = file.read::<Vec<RecentAccount>>().unwrap().unwrap();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].email, "a@example.org");
+        let json =
+            std::fs::read_to_string(home.path().join("desktop/recent-accounts.json")).unwrap();
+        assert!(!json.contains("private device"));
+        assert!(!json.contains("admin"));
     }
 }
