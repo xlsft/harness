@@ -248,6 +248,7 @@ fn log_failures_stay_between_the_filter_and_the_last_successful_output(cx: &mut 
         };
         call.reply.try_send(result).unwrap();
     };
+    let pending = cx.debug_bounds("preview-log-output").unwrap();
     reply(Ok(GetPreviewLogsResponse {
         lines: vec!["previous".into()],
         truncated: false,
@@ -256,6 +257,7 @@ fn log_failures_stay_between_the_filter_and_the_last_successful_output(cx: &mut 
     let filter = cx.debug_bounds("preview-filter").unwrap();
     let clean = cx.debug_bounds("preview-log-output").unwrap();
     assert_eq!(clean.top(), filter.bottom());
+    assert_eq!(pending, clean);
 
     preview.update(cx, |pane, cx| pane.read_logs(cx));
     cx.run_until_parked();

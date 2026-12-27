@@ -341,14 +341,7 @@ impl Render for Preview {
                                 .child(text.clone())
                         }))
                         .when(self.log_rows.is_empty(), |view| {
-                            if self.logs.loading() && self.logs.data().is_none() {
-                                view.child(harness_ui::loading_row(
-                                    "preview-logs-loading",
-                                    tt("common.status.loading"),
-                                ))
-                            } else {
-                                view.child(tt("browser.preview.emptyLogs"))
-                            }
+                            view.child(tt("browser.preview.emptyLogs"))
                         }),
                 );
         }
