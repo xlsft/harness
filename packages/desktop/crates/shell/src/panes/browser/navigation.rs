@@ -229,7 +229,9 @@ impl Browser {
                     .px(px(7.))
                     .py(px(0.))
                     .text_size(px(11.))
-                    .line_height(px(17.6))
+                    // Match the 30pt viewport row measured in Tauri. GPUI rounds
+                    // 17.6 up, which otherwise shifts the browser image down by 1pt.
+                    .line_height(px(17.))
                     .on_click(cx.listener(move |this, _, _, cx| this.pick_viewport(preset, cx)))
             }))
             .when_some(self.surface.dimensions(), |bar, size| {

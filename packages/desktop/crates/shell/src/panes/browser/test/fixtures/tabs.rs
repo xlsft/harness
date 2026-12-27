@@ -671,6 +671,45 @@ fn recording_retry_reopens_the_browser_and_socket_loss_cancels_a_pending_save(
 }
 
 #[gpui::test]
+fn compact_browser_chrome_ends_at_the_tauri_viewport_boundary(cx: &mut TestAppContext) {
+    use gpui::{point, px, size};
+
+    let (pane, cx) = toolbar_fixture(cx);
+    cx.simulate_resize(size(px(256.), px(481.)));
+    pane.update(cx, |browser, cx| {
+        browser.preview = None;
+        browser.phase = super::super::Phase::Watching;
+        browser.state = Some(BrowserState {
+            session_id: "s".into(),
+            running: true,
+            active_tab_id: "page".into(),
+            tabs: vec![BrowserTab {
+                tab_id: "page".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let strip = cx.debug_bounds("workspace-new").unwrap();
+    let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
+    assert_eq!((strip.top(), strip.bottom()), (px(44.), px(79.)));
+    assert_eq!((toolbar.top(), toolbar.bottom()), (px(80.), px(124.)));
+    let phone = point(toolbar.right() - px(23.), toolbar.center().y);
+    cx.simulate_click(phone, Default::default());
+    cx.run_until_parked();
+    let bar = cx.debug_bounds("browser-viewport-bar").unwrap();
+    assert_eq!(bar.top(), toolbar.bottom());
+    assert_eq!(bar.bottom(), px(154.));
+    let packet = frame_packet("page", 390, 844);
+    cx.update(|window, cx| pane.update(cx, |browser, cx| browser.receive(packet, window, cx)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("viewport-size-390x844").is_some());
+    assert_eq!(cx.debug_bounds("browser-viewport-bar"), Some(bar));
+}
+
+#[gpui::test]
 fn viewport_row_tracks_the_painted_page_and_sends_presets(cx: &mut TestAppContext) {
     use super::Preset;
     use gpui::{point, px};
