@@ -177,7 +177,13 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
         let on_command = Rc::new(on_command);
         let dispatch = |command| {
             let on_command = on_command.clone();
+            let focus = self.focus.get().cloned();
             move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
+                if matches!(&command, TabCommand::Close(_))
+                    && let Some(focus) = &focus
+                {
+                    focus.focus(window);
+                }
                 on_command(&command, window, cx)
             }
         };
@@ -344,20 +350,25 @@ mod tests {
 
     #[derive(Default)]
     struct Example {
+        tabs: TabMenu<u32>,
         commands: Vec<TabCommand<u32>>,
         selected: bool,
     }
 
     impl Render for Example {
         fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            let mut tabs = TabMenu::default();
+            let tabs = &mut self.tabs;
             tabs.set_pinned(2, true);
             let order = tabs.order(1..=4);
-            let trigger = div()
-                .id("tab")
-                .debug_selector(|| "tab".into())
-                .child("Tab")
-                .on_click(cx.listener(|this, _, _, _| this.selected = true));
+            tabs.reveal(&order, Some(&3));
+            let trigger = div().id("tab").debug_selector(|| "tab".into()).child("Tab");
+            let trigger = tabs.activate(
+                trigger,
+                3,
+                &order,
+                cx,
+                cx.listener(|this, _, _, _| this.selected = true),
+            );
             crate::column().child(tabs.menu(
                 "menu",
                 trigger,
@@ -395,5 +406,13 @@ mod tests {
         view.read_with(cx, |view, _| {
             assert_eq!(view.commands, [TabCommand::Close(vec![1, 4])])
         });
+        view.update_in(cx, |this, window, _| {
+            assert!(this.tabs.focus.get().unwrap().is_focused(window));
+        });
+        // GPUI retains old selector bounds. The dismissed item must no longer take clicks.
+        let former_pin = cx.debug_bounds("menu-item-0").unwrap().center();
+        cx.simulate_click(former_pin, Default::default());
+        cx.run_until_parked();
+        view.read_with(cx, |view, _| assert_eq!(view.commands.len(), 1));
     }
 }
