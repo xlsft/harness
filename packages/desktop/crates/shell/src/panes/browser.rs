@@ -58,6 +58,7 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             surface: Surface::default(),
             inspector: None,
             viewport: viewport::Viewport::default(),
+            viewport_bar: false,
             phase: Phase::Opening,
             notice: None,
             stop: Resource::default(),
@@ -107,6 +108,7 @@ struct Browser {
     surface: Surface,
     inspector: Option<inspector::Inspector>,
     viewport: viewport::Viewport,
+    viewport_bar: bool,
     phase: Phase,
     notice: Option<&'static str>,
     stop: Resource<CloseBrowserResponse>,
@@ -263,6 +265,9 @@ impl Render for Browser {
                     )
                 },
             )
+            .when(self.viewport_bar && self.confirmation.is_none(), |frame| {
+                frame.child(self.viewport_controls(cx))
+            })
             .when_some(
                 self.stop
                     .error()

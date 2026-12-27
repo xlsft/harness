@@ -27,6 +27,10 @@ pub(super) struct Surface {
 }
 
 impl Surface {
+    pub(super) fn dimensions(&self) -> Option<Size<f32>> {
+        self.frame.ready().then_some(self.css)
+    }
+
     pub(super) fn clear(&mut self, window: Option<&mut Window>, cx: &mut App) {
         self.reset_cursor();
         self.decoder = None;

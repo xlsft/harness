@@ -149,9 +149,10 @@ fn closing_the_last_tab_dismisses_the_browser_only_after_a_successful_stop(
     }
 }
 
-#[gpui::test]
-fn toolbar_reserves_the_address_without_accepting_input_before_startup(cx: &mut TestAppContext) {
-    use gpui::{Context, Entity, Focusable, IntoElement, Render, Window, px, size};
+fn toolbar_fixture(
+    cx: &mut TestAppContext,
+) -> (gpui::Entity<Browser>, &mut gpui::VisualTestContext) {
+    use gpui::{Context, Entity, IntoElement, Render, Window, px, size};
 
     struct Host(Entity<Browser>);
     impl Render for Host {
@@ -180,6 +181,15 @@ fn toolbar_reserves_the_address_without_accepting_input_before_startup(cx: &mut 
     cx.simulate_resize(size(px(720.), px(480.)));
     cx.run_until_parked();
     let pane = host.read_with(cx, |host, _| host.0.clone());
+    pane.update(cx, |browser, _| browser.reader = None);
+    (pane, cx)
+}
+
+#[gpui::test]
+fn toolbar_reserves_the_address_without_accepting_input_before_startup(cx: &mut TestAppContext) {
+    use gpui::{Focusable, px};
+
+    let (pane, cx) = toolbar_fixture(cx);
     let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
     let address = cx.debug_bounds("browser-address").unwrap();
     assert_eq!(toolbar.size.height, px(44.));
@@ -220,5 +230,72 @@ fn toolbar_reserves_the_address_without_accepting_input_before_startup(cx: &mut 
                 .focus_handle(cx)
                 .is_focused(window)
         );
+    });
+}
+
+#[gpui::test]
+fn viewport_row_tracks_the_painted_page_and_sends_presets(cx: &mut TestAppContext) {
+    use super::Preset;
+    use gpui::{point, px};
+
+    let (pane, cx) = toolbar_fixture(cx);
+    let (sender, commands) = async_channel::bounded(4);
+    pane.update(cx, |browser, cx| {
+        browser.input = Some(sender);
+        browser.state = Some(BrowserState {
+            session_id: "s".into(),
+            running: true,
+            active_tab_id: "page".into(),
+            tabs: vec![BrowserTab {
+                tab_id: "page".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
+    let phone = point(toolbar.right() - px(8. + 15.), toolbar.center().y);
+    assert!(cx.debug_bounds("browser-viewport-bar").is_none());
+    cx.simulate_click(phone, Default::default());
+    cx.run_until_parked();
+    let bar = cx.debug_bounds("browser-viewport-bar").unwrap();
+    assert!(bar.top() >= toolbar.bottom());
+    assert!(cx.debug_bounds("menu-panel").is_none());
+    assert!(cx.debug_bounds("viewport-size-390x844").is_none());
+    for (id, preset) in [("viewport-tablet", "tablet"), ("viewport-phone", "mobile")] {
+        let target = cx.debug_bounds(id).unwrap();
+        cx.simulate_click(target.center(), Default::default());
+        cx.run_until_parked();
+        let Frame::Text(command) = commands.try_recv().unwrap() else {
+            panic!("expected viewport command")
+        };
+        assert_eq!(
+            serde_json::from_str::<Value>(&command).unwrap(),
+            json!({"type":"viewport", "preset": preset})
+        );
+    }
+    // The stream can downsample its bitmap independently of the page CSS dimensions.
+    let header = br#"{"tab":"page","mime":"image/png","width":390,"height":844}"#;
+    let mut packet = (header.len() as u32).to_be_bytes().to_vec();
+    packet.extend(header);
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::new(1, 1)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    packet.extend(png.into_inner());
+    cx.update(|window, cx| pane.update(cx, |browser, cx| browser.receive(packet, window, cx)));
+    cx.run_until_parked();
+    let size = cx.debug_bounds("viewport-size-390x844").unwrap();
+    assert!(size.left() > cx.debug_bounds("viewport-phone").unwrap().right());
+    let fit = cx.debug_bounds("viewport-fit").unwrap();
+    cx.simulate_click(fit.center(), Default::default());
+    cx.run_until_parked();
+    cx.simulate_click(phone, Default::default());
+    cx.run_until_parked();
+    pane.read_with(cx, |browser, _| {
+        assert!(!browser.viewport_bar);
+        assert_eq!(browser.viewport.preset(), Preset::Custom);
     });
 }

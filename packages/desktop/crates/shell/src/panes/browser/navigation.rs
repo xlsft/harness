@@ -1,9 +1,7 @@
 use super::Browser;
 use gpui::{Context, Div, div, prelude::*, px};
 use harness_locales::tt;
-use harness_ui::{
-    LoaderSize, Theme, column, icon, icon_button, loading_mark, menu, menu_item, pane, row, tooltip,
-};
+use harness_ui::{LoaderSize, Theme, column, icon_button, loading_mark, menu_item, pane, row};
 use harness_wire::harness::agent::v1::{BrowserTab, browser_viewport::Preset};
 use serde_json::json;
 use std::{fmt::Write, net::IpAddr};
@@ -167,9 +165,60 @@ impl Browser {
             .disabled(self.busy())
     }
 
-    pub(super) fn navigation(&mut self, cx: &Context<Self>) -> Div {
+    pub(super) fn viewport_controls(&self, cx: &Context<Self>) -> Div {
         let theme = Theme::current();
+        let presets = [
+            ("viewport-fit", Preset::Custom, tt("browser.viewport.fit")),
+            (
+                "viewport-tablet",
+                Preset::Tablet,
+                tt("browser.viewport.tablet"),
+            ),
+            (
+                "viewport-phone",
+                Preset::Mobile,
+                tt("browser.viewport.phone"),
+            ),
+        ];
+        row()
+            .debug_selector(|| "browser-viewport-bar".into())
+            .flex_none()
+            .min_w_0()
+            .justify_center()
+            .gap(px(4.))
+            .border_b_1()
+            .border_color(theme.line)
+            .px(px(12.))
+            .py(px(5.))
+            .text_size(px(11.5))
+            .text_color(theme.muted)
+            .children(presets.map(|(id, preset, label)| {
+                pane::filter_tab(id, label, self.viewport.preset() == preset)
+                    .debug_selector(|| id.into())
+                    .flex_none()
+                    .tab_stop(true)
+                    .rounded(theme.control_radius)
+                    .border_color(gpui::transparent_black())
+                    .px(px(7.))
+                    .py(px(0.))
+                    .text_size(px(11.))
+                    .line_height(px(17.6))
+                    .on_click(cx.listener(move |this, _, _, cx| this.pick_viewport(preset, cx)))
+            }))
+            .when_some(self.surface.dimensions(), |bar, size| {
+                let mut label = div()
+                    .debug_selector(|| format!("viewport-size-{}x{}", size.width, size.height))
+                    .ml(px(8.))
+                    .line_height(px(17.25))
+                    .whitespace_nowrap()
+                    .child(format!("{} × {}", size.width, size.height));
+                label.text_style().get_or_insert_default().font_features =
+                    Some(gpui::FontFeatures(vec![("tnum".into(), 1)].into()));
+                bar.child(label)
+            })
+    }
 
+    pub(super) fn navigation(&mut self, cx: &Context<Self>) -> Div {
         let state = self.state.as_ref();
         let recording = state.is_some_and(|state| state.recording);
         let real_chrome = state.is_some_and(|state| state.real_chrome);
@@ -201,37 +250,18 @@ impl Browser {
                 )
             },
         ];
-        let viewport_disabled = busy || state.is_none() || real_chrome;
-        let viewport = menu(
-            "viewport",
-            row()
-                .id("browser-viewport-trigger")
-                .size(px(30.))
-                .justify_center()
-                .tooltip(tooltip(tt("browser.viewport.title")))
-                .child(icon(
-                    "phone",
-                    15.,
-                    if viewport_disabled {
-                        theme.disabled
-                    } else {
-                        theme.muted
-                    },
-                )),
+        let viewport = icon_button(
+            "browser-viewport-trigger",
+            "phone",
+            tt("browser.viewport.title"),
         )
-        .disabled(viewport_disabled)
-        .items(
-            [
-                (Preset::Custom, tt("browser.viewport.fit")),
-                (Preset::Tablet, tt("browser.viewport.tablet")),
-                (Preset::Mobile, tt("browser.viewport.phone")),
-            ]
-            .map(|(preset, label)| {
-                menu_item(label)
-                    .selected(self.viewport.preset() == preset)
-                    .on_click(cx.listener(move |this, _, _, cx| this.pick_viewport(preset, cx)))
-            }),
-        );
+        .hit_size(30.)
+        .selected(self.viewport_bar)
+        .disabled(busy || state.is_none() || real_chrome)
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.viewport_bar = !this.viewport_bar;
+            cx.notify();
+        }));
         let settings = pane::workspace_menu("browser-settings", tt("browser.settings.title"))
             .disabled(busy || state.is_none())
             .item(
