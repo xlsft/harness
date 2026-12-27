@@ -4,7 +4,11 @@ use harness_wire::harness::{
     llm::v1::Effort,
 };
 
-pub fn connected() -> [Update; 3] {
+pub fn connected() -> [Update; 4] {
+    connected_as("https://team.test", "test@example.com")
+}
+
+pub fn connected_as(server: &str, email: &str) -> [Update; 4] {
     let folders = ["alpha", "beta", "gamma"]
         .into_iter()
         .map(|name| RecentFolder {
@@ -26,8 +30,20 @@ pub fn connected() -> [Update; 3] {
         })
         .collect();
     [
+        Update::Accounts {
+            recent: (!server.is_empty())
+                .then(|| harness_actions::RecentAccount {
+                    server: server.into(),
+                    email: email.into(),
+                    name: String::new(),
+                    alias: None,
+                })
+                .into_iter()
+                .collect(),
+            managed: false,
+        },
         Update::Profile(Box::new(InitializeResponse {
-            user_email: "test@example.com".into(),
+            user_email: email.into(),
             default_model: "local".into(),
             model_ids: models.iter().map(|model| model.id.clone()).collect(),
             models,

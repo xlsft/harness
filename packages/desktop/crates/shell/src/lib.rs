@@ -77,6 +77,7 @@ pub struct Shell {
     host_label: Option<String>,
     profile: Option<Arc<InitializeResponse>>,
     scope: Option<scope::AccountScope>,
+    resume_scope: Option<scope::AccountScope>,
     controls: controls::Models,
     preferences: Option<preferences::Preferences>,
     settings: Option<gpui::AnyView>,
@@ -219,6 +220,7 @@ impl Shell {
             host_label: None,
             profile: None,
             scope: None,
+            resume_scope: None,
             controls: controls::Models::new(window, cx),
             preferences: None,
             settings: None,
@@ -364,6 +366,18 @@ impl Shell {
         self.refresh_slash(cx);
     }
 
+    fn clear_account(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.resume_scope = None;
+        self.sessions = Catalog::default();
+        self.sidebar.reset_account();
+        self.folder.reset();
+        self.editor
+            .update(cx, |input, cx| input.set_value("", window, cx));
+        self.linked.clear();
+        self.linked_draft = false;
+        self.drafts = Drafts::default();
+    }
+
     fn apply(&mut self, update: Update, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(
             update,
@@ -373,7 +387,16 @@ impl Shell {
             self.reset_preferences(cx);
             self.sidebar.disconnect();
             self.slash = Default::default();
-            self.profile = None;
+            // Offline may be followed by several Connecting updates before the next profile.
+            // Only a verified account can carry drafts across that interval.
+            let had_profile = self.profile.take().is_some();
+            if matches!(update, Update::Host(_) | Update::SignedOut { .. })
+                || (had_profile && self.scope.is_none())
+            {
+                self.clear_account(window, cx);
+            } else if had_profile {
+                self.resume_scope = self.scope;
+            }
             self.scope = None;
             self.controls.disconnect(window, cx);
             self.panes.clear();
@@ -385,16 +408,6 @@ impl Shell {
             self.show_sidebar = false;
             self.error = None;
             self.drafts.disconnect();
-        }
-        if matches!(update, Update::Host(_) | Update::SignedOut { .. }) {
-            self.sessions = Catalog::default();
-            self.sidebar.reset_account();
-            self.folder.reset();
-            self.editor
-                .update(cx, |input, cx| input.set_value("", window, cx));
-            self.linked.clear();
-            self.linked_draft = false;
-            self.drafts = Drafts::default();
         }
         match update {
             Update::Host(host) => {
@@ -421,11 +434,19 @@ impl Shell {
             }
             Update::Accounts { recent, managed } => self.set_accounts(recent, managed, window, cx),
             Update::Profile(profile) => {
-                self.scope = scope::AccountScope::resolve(
+                let next = scope::AccountScope::resolve(
                     self.active_account(),
                     &profile,
                     self.active_host.as_deref(),
                 );
+                if self
+                    .resume_scope
+                    .take()
+                    .is_some_and(|previous| Some(previous) != next)
+                {
+                    self.clear_account(window, cx);
+                }
+                self.scope = next;
                 self.sidebar.select_account(self.scope);
                 self.profile = Some(Arc::from(profile));
             }

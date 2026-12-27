@@ -192,7 +192,10 @@ impl Sidebar {
 
     pub(crate) fn reset_account(&mut self) {
         let saved = std::mem::take(&mut self.order.saved);
+        // The worker publishes the new account picker before the new agent profile.
+        let accounts = self.accounts.take();
         *self = Self {
+            accounts,
             grouping: self.grouping,
             ..Self::default()
         };

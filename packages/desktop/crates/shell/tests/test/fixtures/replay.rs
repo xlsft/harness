@@ -93,6 +93,14 @@ impl Replay {
         cx.run_until_parked();
     }
 
+    pub fn reconnect_as(&self, server: &str, email: &str, cx: &mut VisualTestContext) {
+        self.connecting(cx);
+        for update in super::profile::connected_as(server, email) {
+            self.events.try_send(update).unwrap();
+        }
+        cx.run_until_parked();
+    }
+
     pub fn reconnect(&self, cx: &mut VisualTestContext) {
         self.connecting(cx);
         for update in super::profile::connected() {

@@ -18,6 +18,64 @@ fn text(request: &SendUserMessageRequest) -> &str {
 }
 
 #[gpui::test]
+fn reconnecting_as_another_user_never_submits_the_prior_draft(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    app.reconnect_as("https://team.test", "first@example.test", cx);
+    cx.simulate_keystrokes("p r i v a t e");
+    app.connecting(cx);
+    app.reconnect_as("https://team.test", "second@example.test", cx);
+    cx.simulate_keystrokes("enter");
+    assert!(app.commands.is_empty());
+    cx.simulate_keystrokes("n e w enter");
+    assert!(matches!(app.commands.try_recv(), Ok(Command::Create(_))));
+    app.open(cx);
+    app.finish(cx);
+    assert!(matches!(
+        app.commands.try_recv(),
+        Ok(Command::Send(request)) if text(&request) == "new"
+    ));
+}
+
+#[gpui::test]
+fn same_email_at_a_different_server_does_not_inherit_drafts(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    app.reconnect_as("https://first.test", "user@example.test", cx);
+    cx.simulate_keystrokes("p r i v a t e");
+    app.reconnect_as("https://second.test", "user@example.test", cx);
+    cx.simulate_keystrokes("enter");
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
+fn incomplete_identity_cannot_restore_or_retain_a_draft(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_keystrokes("a");
+    app.reconnect_as("", "test@example.com", cx);
+    cx.simulate_keystrokes("enter");
+    assert!(app.commands.is_empty());
+    cx.simulate_keystrokes("b");
+    app.reconnect(cx);
+    cx.simulate_keystrokes("enter");
+    assert!(app.commands.is_empty());
+}
+
+#[gpui::test]
+fn verified_same_account_reconnect_keeps_the_unsent_draft(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    app.reconnect_as("https://team.test", "user@example.test", cx);
+    cx.simulate_keystrokes("h i");
+    app.reconnect_as("https://team.test", "user@example.test", cx);
+    cx.simulate_keystrokes("enter");
+    assert!(matches!(app.commands.try_recv(), Ok(Command::Create(_))));
+    app.open(cx);
+    app.finish(cx);
+    assert!(matches!(
+        app.commands.try_recv(),
+        Ok(Command::Send(request)) if text(&request) == "hi"
+    ));
+}
+
+#[gpui::test]
 fn first_submit_waits_for_replay_then_retries_with_the_same_uuid(cx: &mut TestAppContext) {
     let (app, cx) = Replay::start(cx);
     cx.simulate_keystrokes("h i shift-enter o k");
