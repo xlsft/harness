@@ -136,6 +136,7 @@ impl Browser {
         }
         // The old snapshot retires on announcement, before the typed reply arrives.
         if let (Some(id), Some(pending)) = (selection, &mut self.switching) {
+            self.backlog.closing.clear();
             pending.next = (pending.target != id).then(|| id.to_owned());
             return true;
         }
@@ -149,6 +150,7 @@ impl Browser {
             if self.pointer_captured() || self.held_keys() > 0 {
                 return false;
             }
+            self.backlog.closing.clear();
             self.switching = Some(Switch::queued(id.to_owned()));
             return self.flush_switch(cx);
         } else if self.switching.is_some()

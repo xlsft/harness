@@ -7,7 +7,11 @@ use harness_ui::{
 };
 use harness_wire::harness::agent::v1::{BrowserTab, browser_viewport::Preset};
 use serde_json::json;
-use std::{collections::HashMap, fmt::Write, net::Ipv6Addr};
+use std::{
+    collections::{HashMap, HashSet},
+    fmt::Write,
+    net::Ipv6Addr,
+};
 
 // The address bar classifies literals before the browser validates them. Even
 // a padded IPv4 address or incomplete bracketed IP must not become a search.
@@ -188,26 +192,86 @@ impl Browser {
                     self.send(json!({"type":"newTab","url":tab.url}), cx);
                 }
             }
+            pane::TabCommand::Close(ids) if ids.len() > 1 => {
+                self.backlog.closing = ids.iter().cloned().collect();
+                self.flush_group(cx);
+            }
             pane::TabCommand::Close(ids) => {
-                for id in ids {
-                    let Some(state) = self.state.as_ref() else {
-                        break;
-                    };
-                    if !state.tabs.iter().any(|tab| &tab.tab_id == id)
-                        || (ids.len() > 1 && self.tabs.pinned(id))
-                    {
-                        continue;
-                    }
-                    if state.tabs.len() == 1 {
-                        self.stop(cx);
-                        break;
-                    }
-                    if !self.send(json!({"type":"closeTab","tab":id}), cx) {
-                        break;
-                    }
-                    self.tab_closing(id);
+                let Some(id) = ids
+                    .first()
+                    .filter(|id| state.tabs.iter().any(|tab| &tab.tab_id == *id))
+                else {
+                    return;
+                };
+                if state.tabs.len() == 1 {
+                    self.stop(cx);
+                } else {
+                    self.close_tab(id, cx);
                 }
             }
+        }
+    }
+
+    fn close_tab(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
+        if !self.send(json!({"type":"closeTab","tab":id}), cx) {
+            return false;
+        }
+        self.tab_closing(id);
+        true
+    }
+
+    pub(super) fn flush_group(&mut self, cx: &mut Context<Self>) {
+        if self.backlog.closing.is_empty() {
+            return;
+        }
+        let Some(input) = self.input.as_ref().filter(|input| !input.is_closed()) else {
+            self.backlog.closing.clear();
+            self.report_input_failure(cx);
+            return;
+        };
+        let reserved = self.held_keys() + usize::from(self.pointer_captured());
+        let slots = input
+            .capacity()
+            .unwrap_or(usize::MAX)
+            .saturating_sub(input.len() + reserved);
+        if slots == 0 || !self.backlog.is_empty() {
+            self.schedule_input(cx);
+            return;
+        }
+        let Some(state) = self.state.as_ref().filter(|state| state.tabs.len() > 1) else {
+            self.backlog.closing.clear();
+            return;
+        };
+        let mut live: HashSet<_> = state.tabs.iter().map(|tab| tab.tab_id.as_str()).collect();
+        self.backlog
+            .closing
+            .retain(|id| !self.tabs.pinned(id) && live.remove(id.as_str()));
+        if live.is_empty() {
+            self.backlog.closing.clear();
+            return;
+        }
+        // Closing the active page retires its surface and cancels pending input.
+        if let Some(active) = Self::selected_tab(state)
+            && let Some(index) = self
+                .backlog
+                .closing
+                .iter()
+                .position(|id| *id == active.tab_id)
+            && let Some(id) = self.backlog.closing.remove(index)
+        {
+            self.backlog.closing.push_back(id);
+        }
+        for _ in 0..slots {
+            let Some(id) = self.backlog.closing.pop_front() else {
+                return;
+            };
+            if !self.close_tab(&id, cx) {
+                self.backlog.closing.clear();
+                return;
+            }
+        }
+        if !self.backlog.closing.is_empty() {
+            self.schedule_input(cx);
         }
     }
 

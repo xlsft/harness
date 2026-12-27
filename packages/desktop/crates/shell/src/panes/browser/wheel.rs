@@ -12,6 +12,8 @@ const RETRY: Duration = Duration::from_millis(8);
 #[derive(Default)]
 pub(super) struct Backlog {
     pending: VecDeque<(Value, usize)>,
+    // One confirmed group, bounded by the live strip. Never enqueue a frame per tab.
+    pub(super) closing: VecDeque<String>,
     retry: Option<Task<()>>,
     transient: Option<&'static str>,
 }
@@ -50,6 +52,7 @@ impl Backlog {
     pub(super) fn cancel(&mut self) {
         self.retry = None;
         self.pending.clear();
+        self.closing.clear();
     }
 
     pub(super) fn remove_inspector(&mut self, id: &str) {
@@ -199,5 +202,6 @@ impl Browser {
         }
         self.recovered_input(cx);
         self.flush_switch(cx);
+        self.flush_group(cx);
     }
 }

@@ -2816,6 +2816,47 @@ fn advance_input(cx: &mut gpui::VisualTestContext) {
 }
 
 #[gpui::test]
+fn group_close_retries_only_live_unpinned_targets_until_selection_changes(cx: &mut TestAppContext) {
+    let (pane, cx, commands) = docked_browser(cx, 1);
+    let targets = ["first", "pinned", "gone", "second", "third"].map(String::from);
+    pane.update(cx, |browser, cx| {
+        browser
+            .state
+            .as_mut()
+            .unwrap()
+            .tabs
+            .extend(targets.iter().map(|id| BrowserTab {
+                tab_id: id.clone(),
+                ..Default::default()
+            }));
+        browser.tab_command(&TabCommand::Close(targets.into()), cx);
+        assert!(commands.is_full());
+        browser.tab_command(&TabCommand::Pin("pinned".into(), true), cx);
+        browser
+            .state
+            .as_mut()
+            .unwrap()
+            .tabs
+            .retain(|tab| tab.tab_id != "gone");
+    });
+    let receive = || {
+        let Frame::Text(text) = commands.try_recv().unwrap() else {
+            panic!("expected tab command")
+        };
+        serde_json::from_str::<Value>(&text).unwrap()
+    };
+    assert_eq!(receive(), json!({"type":"closeTab","tab":"first"}));
+    advance_input(cx);
+    assert_eq!(receive(), json!({"type":"closeTab","tab":"second"}));
+    pane.update(cx, |browser, cx| {
+        assert!(browser.send(json!({"type":"switchTab","tab":"third"}), cx));
+    });
+    assert_eq!(receive(), json!({"type":"switchTab","tab":"third"}));
+    advance_input(cx);
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
 fn full_channel_preserves_wheel_totals_targets_and_the_last_fraction(cx: &mut TestAppContext) {
     let (pane, cx, commands) = docked_browser(cx, 2);
     pane.update(cx, |browser, cx| {
