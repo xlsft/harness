@@ -89,17 +89,18 @@ impl Shell {
                 column()
                     .gap(px(6.))
                     .child(tt("common.label.server"))
-                    .when(managed || pending, |field| {
-                        field.child(
-                            self.server
-                                .read(cx)
-                                .read_only_view(cx)
-                                .text_color(theme.text),
-                        )
-                    })
-                    .when(!managed && !pending, |field| {
-                        field.child(self.server.clone())
-                    })
+                    .child(column().debug_selector(|| "login-server".into()).when_else(
+                        managed || pending,
+                        |field| {
+                            field.child(
+                                self.server
+                                    .read(cx)
+                                    .read_only_view(cx)
+                                    .text_color(theme.text),
+                            )
+                        },
+                        |field| field.child(self.server.clone()),
+                    ))
                     .when(managed, |field| {
                         field.child(
                             div()

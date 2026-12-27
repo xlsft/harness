@@ -25,6 +25,21 @@ fn assert_transition(cx: &mut VisualTestContext, previous: &'static str, current
 }
 
 #[gpui::test]
+fn editable_and_managed_endpoints_have_the_same_form_dimensions(cx: &mut TestAppContext) {
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.run_until_parked();
+    for managed in [false, true] {
+        app.signed_out("https://example.test", managed, cx);
+        let field = cx.debug_bounds("login-server").unwrap();
+        let submit = cx.debug_bounds("login-submit").unwrap();
+        assert_eq!(field.size, size(px(420.), px(36.)));
+        assert_eq!(submit.size, field.size);
+        assert_eq!(field.left(), submit.left());
+    }
+}
+
+#[gpui::test]
 fn switched_account_accepts_the_automatic_code_without_a_second_login(cx: &mut TestAppContext) {
     let (app, cx) = Replay::start(cx);
     app.login_form("https://other.test", false, true, cx);
