@@ -1,7 +1,7 @@
 //! Dev servers publish no events, so the visible preview bar owns their refresh cycle.
 
 use super::{PaneContext, Resource};
-use gpui::{App, Context, Entity, Render, Task, Timer, Window, div, prelude::*, px};
+use gpui::{App, Context, Entity, Render, ScrollHandle, Task, Timer, Window, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Theme, button, column, mono, pane, row, tooltip};
 use harness_wire::harness::agent::v1::{
@@ -12,12 +12,14 @@ use harness_wire::harness::agent::v1::{
 use std::{collections::HashMap, time::Duration};
 
 const PREVIEW_REFRESH: Duration = Duration::from_secs(3);
+const PREVIEW_FOLLOW_DISTANCE: f32 = 8.;
 
 pub(super) struct Preview {
     ctx: PaneContext,
     list: Resource<ListPreviewServersResponse>,
     stops: HashMap<String, Resource<StopPreviewServerResponse>>,
     logs: Resource<GetPreviewLogsResponse>,
+    output: ScrollHandle,
     filter: GetPreviewLogsRequest,
     _refresh: Task<()>,
 }
@@ -42,6 +44,7 @@ impl Preview {
                 list: Resource::default(),
                 stops: HashMap::new(),
                 logs: Resource::default(),
+                output: ScrollHandle::new(),
                 _refresh: cx.spawn(async |pane, cx| {
                     loop {
                         Timer::after(PREVIEW_REFRESH).await;
@@ -100,15 +103,26 @@ impl Preview {
         if !self.logs.loading() {
             let service = self.ctx.service.clone();
             let request = self.filter.clone();
-            self.logs.refresh(cx, |this| &mut this.logs, async move {
-                service.get_preview_logs(request).await
-            });
+            self.logs.refresh_then(
+                cx,
+                |this| &mut this.logs,
+                async move { service.get_preview_logs(request).await },
+                |this, _| {
+                    // Inspect the previous layout at delivery time. The reader may have
+                    // scrolled up while the request was in flight.
+                    let remaining = this.output.max_offset().height + this.output.offset().y;
+                    if remaining < px(PREVIEW_FOLLOW_DISTANCE) {
+                        this.output.scroll_to_bottom();
+                    }
+                },
+            );
         }
     }
 
     fn select(&mut self, id: String, errors_only: bool, cx: &mut Context<Self>) {
         self.filter.server_id = id;
         self.filter.errors_only = errors_only;
+        self.output = ScrollHandle::new();
         self.logs.clear();
         self.read_logs(cx);
         cx.notify();
@@ -267,6 +281,7 @@ impl Render for Preview {
                         .id("preview-logs")
                         .max_h(px(200.))
                         .overflow_y_scroll()
+                        .track_scroll(&self.output)
                         .px(px(12.))
                         .pb(px(8.))
                         .font_family(mono(cx))

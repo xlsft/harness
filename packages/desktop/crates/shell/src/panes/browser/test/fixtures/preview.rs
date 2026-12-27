@@ -134,3 +134,57 @@ fn stops_are_direct_independent_and_keep_failures_on_the_requested_server(cx: &m
     assert_eq!(retry.request.server_id, "b");
     assert!(requests.is_empty());
 }
+
+#[gpui::test]
+fn logs_follow_changes_only_within_eight_pixels_of_the_end(cx: &mut TestAppContext) {
+    use harness_wire::harness::agent::v1::GetPreviewLogsResponse;
+
+    let (preview, requests, cx) = fixture(cx);
+    let deliver = |count: usize, errors_only: bool| {
+        let Command::Query(Query::GetPreviewLogs(call)) = requests.try_recv().unwrap() else {
+            panic!("expected preview log request")
+        };
+        assert_eq!(call.request.server_id, "a");
+        assert_eq!(call.request.errors_only, errors_only);
+        call.reply
+            .try_send(Ok(GetPreviewLogsResponse {
+                lines: (0..count).map(|line| format!("log {line}")).collect(),
+                truncated: false,
+            }))
+            .unwrap();
+    };
+    preview.update(cx, |pane, cx| pane.select("a".into(), false, cx));
+    cx.run_until_parked();
+    deliver(40, false);
+    cx.run_until_parked();
+    let output = preview.read_with(cx, |pane, _| pane.output.clone());
+    let end = output.max_offset().height;
+    assert!(end > px(8.));
+    assert_eq!(output.offset().y, -end);
+
+    preview.update(cx, |pane, cx| pane.read_logs(cx));
+    cx.run_until_parked();
+    let reading = -end + px(8.);
+    output.set_offset(point(px(0.), reading));
+    deliver(60, false);
+    cx.run_until_parked();
+    assert!(output.max_offset().height > end);
+    assert_eq!(output.offset().y, reading);
+
+    preview.update(cx, |pane, cx| pane.read_logs(cx));
+    cx.run_until_parked();
+    output.set_offset(point(px(0.), -output.max_offset().height + px(7.)));
+    deliver(80, false);
+    cx.run_until_parked();
+    assert_eq!(output.offset().y, -output.max_offset().height);
+
+    output.set_offset(point(px(0.), px(0.)));
+    preview.update(cx, |pane, cx| pane.select("a".into(), true, cx));
+    cx.run_until_parked();
+    deliver(30, true);
+    cx.run_until_parked();
+    preview.read_with(cx, |pane, _| {
+        assert!(pane.output.max_offset().height > px(0.));
+        assert_eq!(pane.output.offset().y, -pane.output.max_offset().height);
+    });
+}
