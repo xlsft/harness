@@ -103,9 +103,14 @@ impl Browser {
                     if pane
                         .update_in(cx, |pane, window, cx| {
                             if let Some(surface) = pane.target_surface(&tab) {
+                                let resized = surface.dimensions() != Some(css);
                                 surface.css = css;
                                 surface.frame.replace(image, Some(window), cx);
-                                cx.notify();
+                                if resized {
+                                    cx.notify();
+                                } else {
+                                    gpui::App::notify(cx, pane.stage.entity_id());
+                                }
                             }
                         })
                         .is_err()

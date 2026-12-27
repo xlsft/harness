@@ -56,6 +56,11 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             switching: None,
             state: None,
             tabs: pane::TabMenu::default().with_duplicate(),
+            stage: {
+                let pane = cx.weak_entity();
+                cx.new(|_| surface::Stage(pane))
+            },
+            strip: navigation::Strip::new(cx),
             surface: Surface::default(),
             inspector: None,
             viewport: viewport::Viewport::default(),
@@ -107,6 +112,8 @@ struct Browser {
     state: Option<BrowserState>,
     switching: Option<live::Switch>,
     tabs: pane::TabMenu<String>,
+    stage: Entity<surface::Stage>,
+    strip: Entity<navigation::Strip>,
     surface: Surface,
     inspector: Option<inspector::Inspector>,
     viewport: viewport::Viewport,
@@ -423,7 +430,7 @@ impl Render for Browser {
                     cx,
                 ))
             }
-            Phase::Watching => frame.child(self.viewport(self.stage(cx), cx)),
+            Phase::Watching => frame.child(self.stage.clone()),
         }
     }
 }

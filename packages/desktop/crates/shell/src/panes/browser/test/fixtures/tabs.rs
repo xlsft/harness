@@ -814,6 +814,40 @@ fn docked_browser(
 }
 
 #[gpui::test]
+fn steady_page_and_inspector_frames_only_invalidate_the_stage(cx: &mut TestAppContext) {
+    use std::{cell::Cell, rc::Rc};
+    let (pane, cx, _commands) = docked_browser(cx, 16);
+    let stage = pane.read_with(cx, |browser, _| browser.stage.clone());
+    let paints = Rc::new(Cell::new(0));
+    let redraws = Rc::new(Cell::new(0));
+    let _watches = cx.update(|_, cx| {
+        let frames = paints.clone();
+        let controls = redraws.clone();
+        (
+            cx.observe(&stage, move |_, _| frames.set(frames.get() + 1)),
+            cx.observe(&pane, move |_, _| controls.set(controls.get() + 1)),
+        )
+    });
+    for (id, width) in [("page", 400), ("tools", 800)] {
+        pane.update_in(cx, |browser, window, cx| {
+            browser.receive(frame_packet(id, width, 500), window, cx);
+        });
+        cx.run_until_parked();
+    }
+    assert_eq!(paints.get(), 2);
+    assert_eq!(redraws.get(), 0);
+    pane.update_in(cx, |browser, window, cx| {
+        browser.receive(frame_packet("page", 480, 500), window, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(redraws.get(), 1);
+    assert_eq!(
+        pane.read_with(cx, |browser, _| browser.surface.dimensions()),
+        Some(gpui::size(480., 500.))
+    );
+}
+
+#[gpui::test]
 fn clear_confirmation_blocks_inspector_shortcuts_without_discarding_dock_updates(
     cx: &mut TestAppContext,
 ) {

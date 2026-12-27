@@ -80,7 +80,59 @@ fn tab_label(tabs: &pane::TabMenu<String>, tab: &BrowserTab) -> pane::TabLabel {
     }
 }
 
+// Frame paints re-enter ancestor renders. Reuse the strip unless browser state
+// or the strip's own geometry, interactions or animations change.
+pub(super) struct Strip {
+    browser: gpui::WeakEntity<Browser>,
+    _watch: gpui::Subscription,
+}
+
+impl Strip {
+    pub(super) fn new(cx: &mut Context<Browser>) -> gpui::Entity<Self> {
+        let browser = cx.entity();
+        cx.new(|cx| Self {
+            browser: browser.downgrade(),
+            _watch: cx.observe(&browser, |_, _, cx| cx.notify()),
+        })
+    }
+}
+
+impl Render for Strip {
+    fn render(&mut self, _: &mut gpui::Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.browser
+            .update(cx, |browser, cx| browser.tab_strip(cx))
+            .unwrap_or_else(|_| div())
+    }
+}
+
 impl Browser {
+    fn tab_strip(&mut self, cx: &Context<Self>) -> Div {
+        let Some(state) = self.state.as_ref() else {
+            return div();
+        };
+        let ordered = self
+            .tabs
+            .order(state.tabs.iter().map(|tab| tab.tab_id.clone()));
+        let selected = Self::selected_tab(state).map(|tab| &tab.tab_id);
+        let scroll = self.tabs.reveal(&ordered, selected);
+        let menus = self.tabs.menus(&ordered);
+        let by_id: HashMap<_, _> = state.tabs.iter().map(|tab| (&tab.tab_id, tab)).collect();
+        let tabs = ordered.iter().enumerate().map(|(index, id)| {
+            self.tab_item(by_id[id], index, &ordered, &menus, selected == Some(id), cx)
+        });
+        pane::workspace_strip(
+            "browser-tabs",
+            &scroll,
+            tabs,
+            tt("browser.tab.create"),
+            self.busy(),
+            cx.listener(|this, _, _, cx| {
+                this.send(json!({"type":"newTab"}), cx);
+            }),
+        )
+        .w_full()
+    }
+
     fn tab_command(&mut self, command: &pane::TabCommand<String>, cx: &mut Context<Self>) {
         let Some(state) = self.state.as_ref().filter(|_| !self.busy()) else {
             return;
@@ -338,27 +390,11 @@ impl Browser {
                     .on_click(cx.listener(|this, _, _, cx| this.stop(cx))),
             );
         let mut header = pane::workspace_header(None);
-        if let Some(state) = state {
-            let ordered = self
-                .tabs
-                .order(state.tabs.iter().map(|tab| tab.tab_id.clone()));
-            let selected = tab.map(|tab| &tab.tab_id);
-            let scroll = self.tabs.reveal(&ordered, selected);
-            let menus = self.tabs.menus(&ordered);
-            let by_id: HashMap<_, _> = state.tabs.iter().map(|tab| (&tab.tab_id, tab)).collect();
-            let tabs = ordered.iter().enumerate().map(|(index, id)| {
-                self.tab_item(by_id[id], index, &ordered, &menus, selected == Some(id), cx)
-            });
-            header = header.strip(pane::workspace_strip(
-                "browser-tabs",
-                &scroll,
-                tabs,
-                tt("browser.tab.create"),
-                busy,
-                cx.listener(|this, _, _, cx| {
-                    this.send(json!({"type":"newTab"}), cx);
-                }),
-            ));
+        if state.is_some() {
+            header = header.strip(
+                gpui::AnyView::from(self.strip.clone())
+                    .cached(gpui::StyleRefinement::default().h_full().min_w_0().flex_1()),
+            );
         }
         let header = header
             .when(busy, |view| {

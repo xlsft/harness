@@ -19,6 +19,17 @@ pub(super) mod stream;
 #[path = "test/fixtures/packet.rs"]
 pub(super) mod fixtures;
 
+// Give pixel-only updates a view identity distinct from the browser controls.
+pub(super) struct Stage(pub(super) gpui::WeakEntity<Browser>);
+
+impl Render for Stage {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.0
+            .update(cx, |browser, cx| browser.viewport(browser.stage(cx), cx))
+            .unwrap_or_else(|_| div())
+    }
+}
+
 type Motion = Cell<Option<gpui::MouseMoveEvent>>;
 
 #[derive(Default)]
@@ -486,7 +497,7 @@ impl Browser {
         }
     }
 
-    pub(super) fn stage(&self, cx: &Context<Self>) -> Div {
+    fn stage(&self, cx: &Context<Self>) -> Div {
         let parent = div()
             .relative()
             .flex_1()
