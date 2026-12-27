@@ -234,10 +234,7 @@ impl Render for Browser {
 
         let frame = pane::frame()
             .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-                if inspector::shortcut(&event.keystroke)
-                    && this.can_inspect()
-                    && !this.address.read(cx).composing()
-                {
+                if this.captures_inspector_shortcut(&event.keystroke, cx) {
                     cx.stop_propagation();
                     if !event.is_held {
                         this.inspect(cx);
@@ -245,7 +242,7 @@ impl Render for Browser {
                 }
             }))
             .capture_key_up(cx.listener(|this, event: &gpui::KeyUpEvent, _, cx| {
-                if inspector::shortcut(&event.keystroke) && this.can_inspect() {
+                if this.captures_inspector_shortcut(&event.keystroke, cx) {
                     cx.stop_propagation();
                 }
             }));

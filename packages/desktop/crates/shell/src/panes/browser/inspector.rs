@@ -36,7 +36,10 @@ fn slot(dock: &Value) -> Option<(Bounds<f32>, gpui::Size<f32>)> {
     ))
 }
 
-pub(super) fn shortcut(stroke: &Keystroke) -> bool {
+fn shortcut(stroke: &Keystroke, composing: bool) -> bool {
+    if composing {
+        return false;
+    }
     let m = stroke.modifiers;
     stroke.key == "f12"
         || stroke.key == "i"
@@ -45,6 +48,10 @@ pub(super) fn shortcut(stroke: &Keystroke) -> bool {
 }
 
 impl Browser {
+    pub(super) fn captures_inspector_shortcut(&self, stroke: &Keystroke, cx: &App) -> bool {
+        shortcut(stroke, self.address.read(cx).composing()) && self.can_inspect()
+    }
+
     pub(super) fn can_inspect(&self) -> bool {
         self.supports_inspection() && self.confirmation.is_none()
     }
@@ -133,22 +140,25 @@ mod tests {
             key_char: None,
             modifiers: Modifiers::default(),
         };
-        assert!(!shortcut(&key));
+        assert!(!shortcut(&key, false));
         key.modifiers = Modifiers {
             platform: true,
             alt: true,
             ..Default::default()
         };
-        assert!(shortcut(&key));
+        assert!(shortcut(&key, false));
+        assert!(!shortcut(&key, true));
         key.modifiers = Modifiers {
             control: true,
             shift: true,
             ..Default::default()
         };
-        assert!(shortcut(&key));
+        assert!(shortcut(&key, false));
+        assert!(!shortcut(&key, true));
         key.modifiers.alt = true;
-        assert!(!shortcut(&key));
+        assert!(!shortcut(&key, false));
         key.key = "f12".into();
-        assert!(shortcut(&key));
+        assert!(shortcut(&key, false));
+        assert!(!shortcut(&key, true));
     }
 }
