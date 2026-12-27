@@ -1,6 +1,6 @@
 use async_channel::{Receiver, Sender};
 use harness_actions::{Command, Update};
-use harness_auth::{Auth, Error, Upgrade, server_hint};
+use harness_auth::{Auth, Error, RecentAccounts, Upgrade, server_hint};
 use harness_locales::{format_tt, tt};
 use harness_platform::Preferences;
 
@@ -24,6 +24,15 @@ pub(super) async fn authenticate(
         return Ok(require_upgrade(upgrade, commands, updates).await);
     }
     if status.signed_in {
+        // A missing or unwritable local history must never block the active session.
+        if let Ok(file) = Preferences::recent_accounts(auth.isolated_home())
+            && let Ok(previous) = file.read::<RecentAccounts>()
+        {
+            let mut accounts = previous.unwrap_or_default();
+            if accounts.remember(&status, None) {
+                let _ = file.write(&accounts);
+            }
+        }
         return Ok(Outcome::Ready);
     }
     // Unavailable or malformed preferences must not block manual sign-in.
@@ -171,6 +180,35 @@ mod tests {
         fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).unwrap();
         let auth = Auth::new(script, "1.1.0").with_home(home.path());
         (home, auth)
+    }
+
+    #[tokio::test]
+    async fn successful_identity_stays_in_its_profile_after_logout() {
+        let (home, auth) = profile();
+        let (_other_home, other) = profile();
+        let (_commands, requests) = async_channel::bounded(1);
+        let (events, _updates) = async_channel::bounded(1);
+        fs::write(home.path().join("signed_in"), "").unwrap();
+        assert!(matches!(
+            authenticate(&auth, &requests, &events).await,
+            Ok(Outcome::Ready)
+        ));
+        auth.logout().await.unwrap();
+        let accounts = Preferences::recent_accounts(auth.isolated_home())
+            .unwrap()
+            .read::<RecentAccounts>()
+            .unwrap()
+            .unwrap();
+        assert_eq!(accounts.entries().len(), 1);
+        assert_eq!(accounts.entries()[0].server, "https://managed.test");
+        assert_eq!(accounts.entries()[0].email, "user@example.org");
+        assert!(
+            Preferences::recent_accounts(other.isolated_home())
+                .unwrap()
+                .read::<RecentAccounts>()
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[tokio::test]

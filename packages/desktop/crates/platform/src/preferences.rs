@@ -16,10 +16,18 @@ impl Preferences {
 
     /// Last submitted sign-in endpoint, isolated alongside the sidecar profile.
     pub fn login_server(home: Option<&std::path::Path>) -> io::Result<Self> {
-        const FILE: &str = "login-server.json";
+        Self::resolve_in(home, "login-server.json")
+    }
+
+    /// Recent identity metadata belongs to the same profile as the sign-in form.
+    pub fn recent_accounts(home: Option<&std::path::Path>) -> io::Result<Self> {
+        Self::resolve_in(home, "recent-accounts.json")
+    }
+
+    fn resolve_in(home: Option<&std::path::Path>, file: &str) -> io::Result<Self> {
         match home {
-            Some(home) => Ok(Self(home.join("desktop").join(FILE))),
-            None => Self::resolve(FILE),
+            Some(home) => Ok(Self(home.join("desktop").join(file))),
+            None => Self::resolve(file),
         }
     }
 
