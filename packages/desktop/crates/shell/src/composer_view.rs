@@ -187,17 +187,26 @@ impl Shell {
             field = field.child(self.dictation_button(cx));
         }
         if running.is_none() || !empty {
-            field = field.child(
-                icon_button("send", if sending { "loading" } else { "up" }, label)
-                    .primary()
-                    .disabled(!enabled)
-                    .on_click(cx.listener(|this, _, _, cx| this.send(cx))),
-            );
+            let mut send = icon_button("send", if sending { "loading" } else { "up" }, label)
+                .primary()
+                .disabled(!enabled)
+                .on_click(cx.listener(|this, _, _, cx| this.send(cx)));
+            if running.is_none()
+                && let Some(fill) = self.drafts.mode.color()
+            {
+                send = send.primary_fill(fill);
+                if self.drafts.mode.shell() {
+                    send = send.color(gpui::black().into());
+                }
+            }
+            field = field.child(send);
         }
         if let Some(active) = running {
             let id = active.id().to_owned();
             field = field.child(
                 icon_button("interrupt", "stop", tt("session.turn.interrupt"))
+                    .size(13.)
+                    .color(theme.strong)
                     .disabled(self.busy())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.resolve(Command::Interrupt(id.clone()), cx)

@@ -30,7 +30,7 @@ enum Variant {
     Outline,
     Ghost,
     Primary,
-    PrimaryIcon,
+    PrimaryIcon(Option<Rgba>),
 }
 
 /// A labeled or icon-only action with shared pointer, focus and keyboard behavior.
@@ -139,8 +139,16 @@ impl Button {
         self.variant = match self.content {
             Content::Label => Variant::Primary,
             Content::Switch(_) => Variant::Ghost,
-            Content::Icon(_) => Variant::PrimaryIcon,
+            Content::Icon(_) => Variant::PrimaryIcon(None),
         };
+        self
+    }
+
+    /// Use a mode-specific fill for an enabled primary icon.
+    pub fn primary_fill(mut self, fill: Rgba) -> Self {
+        if matches!(self.content, Content::Icon(_)) {
+            self.variant = Variant::PrimaryIcon(Some(fill));
+        }
         self
     }
 
@@ -175,9 +183,10 @@ impl Button {
             };
         }
         let (fill, tint) = match (self.variant, enabled) {
-            (Variant::PrimaryIcon, false) => (theme.raised, theme.disabled),
+            (Variant::PrimaryIcon(_), false) => (theme.raised, theme.disabled),
             (_, false) => (clear, theme.disabled),
-            (Variant::PrimaryIcon | Variant::Primary, true) => (theme.accent, theme.on_accent),
+            (Variant::PrimaryIcon(fill), true) => (fill.unwrap_or(theme.accent), theme.on_accent),
+            (Variant::Primary, true) => (theme.accent, theme.on_accent),
             (_, true) if self.selected => (theme.raised, theme.strong),
             (Variant::Ghost, true) => (clear, theme.muted),
             (Variant::Outline, true) => (clear, theme.strong),
@@ -248,7 +257,7 @@ impl RenderOnce for Button {
                         if handler.is_none() {
                             return glyph.into_any_element();
                         }
-                        if matches!(self.variant, Variant::PrimaryIcon) {
+                        if matches!(self.variant, Variant::PrimaryIcon(_)) {
                             return glyph
                                 .id("glyph")
                                 .group_hover(ICON_GROUP, |s| {
@@ -293,7 +302,7 @@ impl RenderOnce for Button {
                 .border_color(theme.accent)
                 .hover(|s| s.bg(theme.accent_hover))
                 .active(|s| s.bg(theme.strong).text_color(theme.ground)),
-            Variant::PrimaryIcon => control
+            Variant::PrimaryIcon(_) => control
                 .hover(|s| s.bg(brightness(fill, PRIMARY_HOVER)))
                 .active(|s| s.bg(brightness(fill, PRIMARY_ACTIVE))),
             Variant::Outline | Variant::Ghost => control
@@ -348,6 +357,19 @@ mod tests {
         );
         assert_eq!(control.hover_colors(), (theme.hover, theme.strong));
         assert_eq!(control.active(false).colors(true).1, theme.muted);
+    }
+
+    #[test]
+    fn mode_specific_send_colors_apply_only_when_enabled() {
+        let theme = Theme::current();
+        let control = icon_button("send", "up", "Run")
+            .primary_fill(theme.orange)
+            .color(gpui::black().into());
+        assert_eq!(control.colors(true), (theme.orange, gpui::black().into()));
+        assert_eq!(
+            control.disabled(true).colors(false),
+            (theme.raised, theme.disabled)
+        );
     }
 
     #[test]
