@@ -3,10 +3,26 @@ mod profile;
 #[path = "test/fixtures/replay.rs"]
 pub mod replay;
 
-use gpui::TestAppContext;
+use gpui::{Bounds, TestAppContext, VisualTestContext, point, px, size};
 use harness_input::Edit;
 use harness_shell::Command;
 use replay::{Replay, click};
+
+#[track_caller]
+fn assert_transition(cx: &mut VisualTestContext, previous: &'static str, current: &'static str) {
+    // GPUI retains past bounds. Only mounted elements follow a fresh window center.
+    let mut viewport = cx.update(|window, _| window.viewport_size());
+    viewport.width += px(128.);
+    cx.simulate_resize(viewport);
+    cx.run_until_parked();
+    let center = viewport.width / 2.;
+    assert_eq!(cx.debug_bounds(current).unwrap().center().x, center);
+    assert!(
+        cx.debug_bounds(previous)
+            .is_none_or(|bounds| bounds.center().x != center),
+        "{previous} still visible after switching to {current}"
+    );
+}
 
 #[gpui::test]
 fn starts_once_and_ignores_late_codes_after_cancel(cx: &mut TestAppContext) {
@@ -26,7 +42,7 @@ fn starts_once_and_ignores_late_codes_after_cancel(cx: &mut TestAppContext) {
     assert!(matches!(app.commands.try_recv(), Ok(Command::CancelLogin)));
     app.verify("https://example.test/late", cx);
     assert_eq!(cx.opened_url().as_deref(), Some(uri));
-    assert!(cx.debug_bounds("verification").is_none());
+    assert_transition(cx, "verification", "application-loading");
     app.signed_out("https://managed.test", true, cx);
     click(cx, "login-submit");
     assert!(
@@ -47,12 +63,11 @@ fn validation_and_failed_attempts_leave_the_server_editable(cx: &mut TestAppCont
     assert!(
         matches!(app.commands.try_recv(), Ok(Command::Login(url)) if url == "https://example.test")
     );
-    assert!(cx.debug_bounds("login-error").is_none());
+    assert_transition(cx, "login-error", "login-submit");
     app.verify("https://example.test/device", cx);
     app.signed_out("https://example.test", false, cx);
     app.fail(cx);
-    assert!(cx.debug_bounds("verification").is_none());
-    assert!(cx.debug_bounds("login-error").is_some());
+    assert_transition(cx, "verification", "login-error");
     cx.simulate_keystrokes("enter");
     assert!(
         matches!(app.commands.try_recv(), Ok(Command::Login(url)) if url == "https://example.test")
@@ -61,7 +76,6 @@ fn validation_and_failed_attempts_leave_the_server_editable(cx: &mut TestAppCont
 
 #[gpui::test]
 fn startup_mark_is_centered_and_replaced_by_the_login_form(cx: &mut TestAppContext) {
-    use gpui::{Bounds, point, px, size};
     let (app, cx) = Replay::start(cx);
     cx.simulate_resize(size(px(1440.), px(900.)));
     app.connecting(cx);
@@ -74,6 +88,5 @@ fn startup_mark_is_centered_and_replaced_by_the_login_form(cx: &mut TestAppConte
     );
     assert!(cx.debug_bounds("login-submit").is_none());
     app.signed_out("", false, cx);
-    assert!(cx.debug_bounds("application-loading").is_none());
-    assert!(cx.debug_bounds("login-submit").is_some());
+    assert_transition(cx, "application-loading", "login-submit");
 }
