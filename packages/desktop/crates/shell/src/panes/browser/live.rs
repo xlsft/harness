@@ -50,15 +50,21 @@ impl Browser {
         self.clear_surfaces(Some(window), cx);
     }
 
+    fn detach(&mut self) {
+        self.input = None;
+        self.switching = None;
+        self.confirmation = None;
+        self.state = None;
+        // Only a fresh browser snapshot can describe a recording after a disconnect.
+        self.recording.clear();
+    }
+
     pub(super) fn begin_reconnect(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if !self.local() || self.stop.loading() {
             return false;
         }
         self.change_page(window, cx);
-        self.input = None;
-        self.switching = None;
-        self.confirmation = None;
-        self.state = None;
+        self.detach();
         self.phase = Phase::Reconnecting;
         cx.notify();
         true
@@ -74,14 +80,10 @@ impl Browser {
         if self.busy() || !self.local() {
             return;
         }
-        self.switching = None;
         self.reader = None;
-        self.input = None;
-        self.state = None;
+        self.detach();
         self.stop.clear();
         self.clear.clear();
-        self.recording.clear();
-        self.confirmation = None;
         self.notice = None;
         self.clear_surfaces(Some(window), cx);
         let viewport = self.viewport.opening();
@@ -95,10 +97,7 @@ impl Browser {
             };
             let _ = pane.update_in(cx, |pane, window, cx| {
                 pane.phase = phase;
-                pane.input = None;
-                pane.switching = None;
-                pane.confirmation = None;
-                pane.state = None;
+                pane.detach();
                 pane.clear_surfaces(Some(window), cx);
                 cx.notify();
             });

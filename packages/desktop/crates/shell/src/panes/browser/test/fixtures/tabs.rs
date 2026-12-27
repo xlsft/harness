@@ -583,6 +583,94 @@ fn editing_follows_the_visible_tab_even_when_the_snapshot_omits_the_active_id(
 }
 
 #[gpui::test]
+fn recording_retry_reopens_the_browser_and_socket_loss_cancels_a_pending_save(
+    cx: &mut TestAppContext,
+) {
+    use super::super::Phase;
+    use gpui::{point, px};
+    use harness_actions::{Command, Query, socket::Socket};
+    use harness_wire::harness::agent::v1::{
+        BrowserAvailability, GetBrowserAvailabilityResponse, OpenBrowserResponse,
+    };
+
+    let (pane, cx) = toolbar_fixture(cx);
+    let (send, requests) = async_channel::bounded(4);
+    let state = || BrowserState {
+        session_id: "s".into(),
+        running: true,
+        recording: true,
+        ..Default::default()
+    };
+    pane.update(cx, |browser, cx| {
+        browser.preview = None;
+        browser.ctx.service = Service::new(send);
+        browser.phase = Phase::Watching;
+        browser.state = Some(state());
+        browser.record(cx);
+    });
+    cx.run_until_parked();
+    let Command::Query(Query::RecordBrowser(save)) = requests.try_recv().unwrap() else {
+        panic!("expected to stop recording")
+    };
+    assert!(!save.request.on);
+    save.reply.try_send(Err("could not save".into())).unwrap();
+    cx.run_until_parked();
+    let error = cx.debug_bounds("browser-error").unwrap();
+    assert!(cx.debug_bounds("browser-record-saved").is_none());
+    cx.simulate_click(
+        point(error.right() - px(24.), error.center().y),
+        Default::default(),
+    );
+    cx.run_until_parked();
+    pane.update(cx, |browser, cx| assert!(browser.status_bar(cx).is_none()));
+    let Command::Query(Query::GetBrowserAvailability(check)) = requests.try_recv().unwrap() else {
+        panic!("retry must open the browser without replaying the recording command")
+    };
+    check
+        .reply
+        .try_send(Ok(GetBrowserAvailabilityResponse {
+            availability: Some(BrowserAvailability {
+                available: true,
+                ..Default::default()
+            }),
+        }))
+        .unwrap();
+    cx.run_until_parked();
+    let Command::Query(Query::OpenBrowser(open)) = requests.try_recv().unwrap() else {
+        panic!("expected browser open")
+    };
+    open.reply
+        .try_send(Ok(OpenBrowserResponse {
+            state: Some(state()),
+            ticket: "once".into(),
+        }))
+        .unwrap();
+    cx.run_until_parked();
+    let Command::Socket(socket) = requests.try_recv().unwrap() else {
+        panic!("expected browser socket")
+    };
+    let (input, _commands) = async_channel::bounded(4);
+    let (out, output) = async_channel::bounded(4);
+    assert!(socket.reply.try_send(Ok(Socket { input, output })).is_ok());
+    cx.run_until_parked();
+    pane.update(cx, |browser, cx| browser.record(cx));
+    cx.run_until_parked();
+    let Command::Query(Query::RecordBrowser(pending)) = requests.try_recv().unwrap() else {
+        panic!("expected another recording request")
+    };
+    drop(out);
+    cx.run_until_parked();
+    assert!(pending.reply.is_closed());
+    assert!(cx.debug_bounds("browser-reconnect").is_some());
+    pane.read_with(cx, |browser, _| {
+        assert!(matches!(browser.phase, Phase::Reconnecting));
+        assert!(browser.state.is_none());
+        assert!(!browser.recording.loading());
+        assert!(browser.recording.error().is_none());
+    });
+}
+
+#[gpui::test]
 fn viewport_row_tracks_the_painted_page_and_sends_presets(cx: &mut TestAppContext) {
     use super::Preset;
     use gpui::{point, px};
