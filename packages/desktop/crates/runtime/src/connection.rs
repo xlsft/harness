@@ -344,10 +344,8 @@ impl Connection {
 fn pending_control(commands: &Receiver<Command>) -> Option<Command> {
     for _ in 0..commands.len() {
         let command = commands.try_recv().ok()?;
-        if matches!(
-            command,
-            Command::Logout | Command::Retry | Command::SwitchHost(_)
-        ) {
+        // Before publication, account actions belong to the previous connection.
+        if matches!(command, Command::Retry | Command::SwitchHost(_)) {
             return Some(command);
         }
     }
@@ -365,6 +363,14 @@ mod tests {
             .try_send(Command::SwitchAccount("https://other.test".into()))
             .unwrap();
         assert!(pending_control(&commands).is_none());
+    }
+
+    #[test]
+    fn a_logout_from_the_previous_connection_cannot_end_a_new_session() {
+        let (sender, commands) = async_channel::bounded(1);
+        sender.try_send(Command::Logout).unwrap();
+        assert!(pending_control(&commands).is_none());
+        assert!(commands.is_empty());
     }
 
     #[test]

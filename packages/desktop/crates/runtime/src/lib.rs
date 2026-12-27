@@ -44,10 +44,7 @@ impl Desktop {
         let mut intent = None;
         loop {
             let result = if let Some(message) = failure.take() {
-                if updates.send(Update::Offline(message)).await.is_err() {
-                    return;
-                }
-                Ok(offline(commands).await)
+                Ok(prompt(commands, updates, Update::Offline(message)).await)
             } else {
                 if updates.send(Update::Connecting).await.is_err() {
                     return;
@@ -133,12 +130,38 @@ impl Desktop {
     }
 }
 
-async fn offline(commands: &Receiver<Command>) -> Option<Command> {
+/// Only a command issued after the prompt was published may revoke the saved device.
+/// Drain stale actions even while a full window queue blocks publication.
+async fn prompt(
+    commands: &Receiver<Command>,
+    updates: &Sender<Update>,
+    update: Update,
+) -> Option<Command> {
+    let offline = matches!(update, Update::Offline(_));
+    let navigation =
+        |command: &Command| offline && matches!(command, Command::Retry | Command::SwitchHost(_));
+    let publish = updates.send(update);
+    tokio::pin!(publish);
+    let mut pending = None;
+    loop {
+        tokio::select! {
+            biased;
+            Ok(command) = commands.recv() => {
+                if pending.is_none() && navigation(&command) {
+                    pending = Some(command);
+                }
+            }
+            result = &mut publish => {
+                result.ok()?;
+                break;
+            }
+        }
+    }
+    if pending.is_some() {
+        return pending;
+    }
     while let Ok(command) = commands.recv().await {
-        if matches!(
-            command,
-            Command::Retry | Command::SwitchHost(_) | Command::Logout
-        ) {
+        if matches!(command, Command::Logout) || navigation(&command) {
             return Some(command);
         }
     }

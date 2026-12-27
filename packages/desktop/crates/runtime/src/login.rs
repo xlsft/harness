@@ -176,20 +176,12 @@ async fn require_upgrade(
         "auth.upgrade.reason",
         &[&upgrade.server_version, &upgrade.minimum, &upgrade.current],
     );
-    if updates.send(Update::Upgrade(reason)).await.is_err() {
-        return Outcome::Closed;
+    match crate::prompt(commands, updates, Update::Upgrade(reason)).await {
+        // An incompatible new server has no authority over a previously saved device.
+        Some(Command::Logout) if upgrade.saved => Outcome::Logout,
+        Some(Command::Logout) => Outcome::Recheck,
+        _ => Outcome::Closed,
     }
-    while let Ok(command) = commands.recv().await {
-        if matches!(command, Command::Logout) {
-            // An incompatible new server has no authority over a previously saved device.
-            return if upgrade.saved {
-                Outcome::Logout
-            } else {
-                Outcome::Recheck
-            };
-        }
-    }
-    Outcome::Closed
 }
 
 async fn verify(auth: &Auth, server: &str, updates: &Sender<Update>) -> Result<(), Error> {
@@ -544,6 +536,68 @@ mod tests {
             authenticate(&auth, &requests, &events, None).await,
             Ok(Outcome::Ready)
         ));
+    }
+
+    #[tokio::test]
+    async fn retry_never_authorizes_a_queued_logout_on_a_saved_upgrade() {
+        let (home, auth) = profile();
+        fs::write(home.path().join("upgrade"), "").unwrap();
+        let (commands, requests) = async_channel::bounded(2);
+        let (events, updates) = async_channel::bounded(2);
+        let retry = async {
+            assert!(matches!(updates.recv().await, Ok(Update::Offline(_))));
+            commands.try_send(Command::Retry).unwrap();
+            commands.try_send(Command::Logout).unwrap();
+            commands.close();
+        };
+        let (command, ()) = tokio::join!(
+            crate::prompt(&requests, &events, Update::Offline("offline".into())),
+            retry
+        );
+        assert!(matches!(command, Some(Command::Retry)));
+        let result = authenticate(&auth, &requests, &events, None).await;
+        assert!(matches!(updates.try_recv(), Ok(Update::Upgrade(_))));
+        assert!(matches!(result, Ok(Outcome::Closed)));
+    }
+
+    #[tokio::test]
+    async fn stale_logout_during_backpressure_cannot_revoke_a_device() {
+        for prompt in [
+            Update::Offline("offline".into()),
+            Update::Upgrade("upgrade".into()),
+        ] {
+            let (commands, requests) = async_channel::bounded(1);
+            let (events, updates) = async_channel::bounded(1);
+            events.try_send(Update::Connecting).unwrap();
+            let window = async {
+                commands.try_send(Command::Logout).unwrap();
+                commands.close();
+                assert!(matches!(updates.recv().await, Ok(Update::Connecting)));
+                assert!(matches!(
+                    updates.recv().await,
+                    Ok(Update::Offline(_) | Update::Upgrade(_))
+                ));
+            };
+            let (command, ()) =
+                tokio::join!(biased; crate::prompt(&requests, &events, prompt), window);
+            assert!(command.is_none());
+        }
+    }
+
+    #[tokio::test]
+    async fn offline_logout_can_be_retried_after_publication() {
+        let (commands, requests) = async_channel::bounded(1);
+        let (events, updates) = async_channel::bounded(1);
+        let window = async {
+            assert!(matches!(updates.recv().await, Ok(Update::Offline(_))));
+            commands.try_send(Command::Logout).unwrap();
+            commands.close();
+        };
+        let (command, ()) = tokio::join!(
+            crate::prompt(&requests, &events, Update::Offline("offline".into())),
+            window
+        );
+        assert!(matches!(command, Some(Command::Logout)));
     }
 
     #[tokio::test]
