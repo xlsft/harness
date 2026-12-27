@@ -5,6 +5,9 @@ use harness_wire::harness::agent::v1::{BrowserViewport, browser_viewport::Preset
 use serde_json::json;
 use std::time::Duration;
 
+mod transition;
+pub(super) use transition::Projection;
+
 const FIT_DELAY: Duration = Duration::from_millis(90);
 const MIN_WIDTH: u32 = 320;
 const MIN_HEIGHT: u32 = 240;

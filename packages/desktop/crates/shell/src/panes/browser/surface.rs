@@ -40,6 +40,7 @@ struct Capture {
 #[derive(Default)]
 pub(super) struct Surface {
     frame: harness_ui::Surface,
+    projection: super::viewport::Projection,
     cursor: CursorStyle,
     css: Size<f32>,
     capture: Option<Capture>,
@@ -69,6 +70,7 @@ impl Surface {
         self.reset_cursor();
         self.decoder = None;
         self.frame.clear(window, cx);
+        self.projection = Default::default();
         self.capture = None;
         self.held.clear();
         self.blur = None;
@@ -633,10 +635,11 @@ impl Browser {
             (self.surface.css, page)
         };
         let pane = cx.weak_entity();
+        let projection = self.surface.projection.clone();
         parent.child(
             gpui::canvas(
                 move |bounds, window, cx| {
-                    let drawn = super::viewport::drawn(bounds, image, custom);
+                    let drawn = projection.project(bounds, image, custom, window, cx);
                     let mut layers = layers.into_any_element();
                     layers.prepaint_as_root(drawn.origin, drawn.size.into(), window, cx);
                     layers
