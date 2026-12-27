@@ -703,10 +703,11 @@ fn installation_keeps_the_missing_browser_card_through_unknown_and_known_totals(
     });
     cx.simulate_resize(size(px(880.), px(540.)));
     cx.run_until_parked();
-    let card = cx.debug_bounds("browser-install-card").unwrap();
+    let mut card = cx.debug_bounds("browser-install-card").unwrap();
     assert!(cx.debug_bounds("browser-install-progress").is_none());
     assert!(cx.debug_bounds("pane-opening-mark").is_none());
-    for (downloaded_bytes, total_bytes) in [(0, 0), (1, 4), (4, 4)] {
+    // A retained progress selector from a previous paint cannot follow a new width.
+    for (downloaded_bytes, total_bytes, width) in [(0, 0, 880.), (1, 4, 840.), (4, 4, 800.)] {
         pane.update(cx, |browser, cx| {
             browser.phase = Phase::Installing(InstallBrowserResponse {
                 downloaded_bytes,
@@ -715,6 +716,8 @@ fn installation_keeps_the_missing_browser_card_through_unknown_and_known_totals(
             });
             cx.notify();
         });
+        card.size.width = px(width);
+        cx.simulate_resize(size(px(width), px(540.)));
         cx.run_until_parked();
         let progress = cx.debug_bounds("browser-install-progress").unwrap();
         assert_eq!(cx.debug_bounds("browser-install-card"), Some(card));
@@ -761,12 +764,12 @@ fn failed_stop_suppresses_the_opening_mark_during_reconnect(cx: &mut TestAppCont
     pane.update_in(cx, |browser, window, cx| {
         assert!(browser.begin_reconnect(window, cx));
     });
+    cx.simulate_resize(gpui::size(gpui::px(640.), gpui::px(480.)));
     cx.run_until_parked();
     let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
-    assert_eq!(
-        cx.debug_bounds("browser-error").unwrap().top(),
-        toolbar.bottom()
-    );
+    let error = cx.debug_bounds("browser-error").unwrap();
+    assert_eq!(error.top(), toolbar.bottom());
+    assert_eq!(error.size.width, gpui::px(640.));
     assert!(cx.debug_bounds("browser-reconnect").is_none());
     assert!(cx.debug_bounds("pane-opening-mark").is_none());
 }
@@ -788,8 +791,11 @@ fn browser_notices_live_under_the_toolbar_and_retry_reopens_the_stage(cx: &mut T
     let warning = cx.debug_bounds("browser-reconnect").unwrap();
     assert_eq!(warning.top(), toolbar.bottom());
     assert_eq!(warning.size.width, toolbar.size.width);
-    assert!(cx.debug_bounds("pane-opening-mark").unwrap().top() > warning.bottom());
-    for message in ["Offline ".repeat(200), "Offline".to_owned()] {
+    let mark = cx.debug_bounds("pane-opening-mark").unwrap();
+    assert!(mark.top() > warning.bottom());
+    assert_eq!(mark.center().x, warning.center().x);
+    assert!((mark.center().y * 2. - warning.bottom() - px(360.)).abs() <= px(1.));
+    for (message, height) in [("Offline ".repeat(200), 180.), ("Offline".to_owned(), 35.)] {
         pane.update(cx, |browser, cx| {
             browser.phase = Phase::Failed(message);
             cx.notify();
@@ -799,9 +805,9 @@ fn browser_notices_live_under_the_toolbar_and_retry_reopens_the_stage(cx: &mut T
         assert_eq!(error.top(), toolbar.bottom());
         assert_eq!(error.size.width, toolbar.size.width);
         assert!(error.size.height <= px(180.));
+        assert!((error.size.height - px(height)).abs() <= px(1.));
     }
     let error = cx.debug_bounds("browser-error").unwrap();
-    assert!((error.size.height - px(35.)).abs() <= px(1.));
     let (sender, _pending) = async_channel::bounded(1);
     pane.update(cx, |browser, _| browser.ctx.service = Service::new(sender));
     cx.simulate_click(
