@@ -7,14 +7,21 @@ use gpui::{
 };
 use harness_ui::pane;
 use serde_json::{Value, json};
+use std::{
+    cell::Cell,
+    rc::{Rc, Weak},
+};
 
 mod stream;
+
+type Motion = Cell<Option<gpui::MouseMoveEvent>>;
 
 #[derive(Default)]
 pub(super) struct Surface {
     frame: harness_ui::Surface,
     css: Size<f32>,
     pressed: Option<MouseButton>,
+    motion: Rc<Motion>,
     decoder: Option<stream::Decoder>,
 }
 
@@ -23,6 +30,21 @@ impl Surface {
         self.decoder = None;
         self.frame.clear(window, cx);
         self.pressed = None;
+        self.motion = Rc::default();
+    }
+
+    fn queue_move(&self, event: &gpui::MouseMoveEvent) -> Option<Weak<Motion>> {
+        self.motion
+            .replace(Some(event.clone()))
+            .is_none()
+            .then(|| Rc::downgrade(&self.motion))
+    }
+
+    fn take_move(&self) -> Option<Value> {
+        let event = self.motion.take()?;
+        let mut message = self.pointer(event.position, event.modifiers, "move")?;
+        message["button"] = if event.dragging() { "left" } else { "none" }.into();
+        Some(message)
     }
 
     fn pointer(&self, position: Point<Pixels>, modifiers: Modifiers, event: &str) -> Option<Value> {
@@ -106,7 +128,24 @@ impl Layer {
         }
     }
 
-    fn send(self, browser: &mut Browser, mut command: Value, cx: &mut Context<Browser>) -> bool {
+    fn flush_move(self, browser: &mut Browser, cx: &mut Context<Browser>) {
+        if let Some(message) = self.surface(browser).and_then(Surface::take_move) {
+            self.dispatch(browser, message, cx);
+        }
+    }
+
+    fn send(self, browser: &mut Browser, command: Value, cx: &mut Context<Browser>) -> bool {
+        // A pending drag must reach Chrome before its button release.
+        self.flush_move(browser, cx);
+        self.dispatch(browser, command, cx)
+    }
+
+    fn dispatch(
+        self,
+        browser: &mut Browser,
+        mut command: Value,
+        cx: &mut Context<Browser>,
+    ) -> bool {
         if matches!(self, Self::Inspector) {
             let Some(tools) = &browser.inspector else {
                 return false;
@@ -168,12 +207,19 @@ impl Layer {
             .stage(id, focus)
             .occlude()
             .on_mouse_move(
-                cx.listener(move |this, event: &gpui::MouseMoveEvent, _, cx| {
-                    if let Some(message) = self.surface(this).and_then(|surface| {
-                        surface.pointer(event.position, event.modifiers, "move")
-                    }) {
-                        self.send(this, message, cx);
-                    }
+                cx.listener(move |this, event: &gpui::MouseMoveEvent, window, cx| {
+                    let Some(motion) = self
+                        .surface(this)
+                        .and_then(|surface| surface.queue_move(event))
+                    else {
+                        return;
+                    };
+                    let pane = cx.weak_entity();
+                    window.on_next_frame(move |_, cx| {
+                        if motion.upgrade().is_some() {
+                            let _ = pane.update(cx, |pane, cx| self.flush_move(pane, cx));
+                        }
+                    });
                 }),
             )
             .on_scroll_wheel(
@@ -269,6 +315,34 @@ impl Browser {
 #[cfg(test)]
 mod input_tests {
     use super::*;
+
+    #[gpui::test]
+    fn pointer_bursts_keep_the_latest_move_per_surface_and_cancel_on_clear(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let mut page = Surface::default();
+        let tools = Surface::default();
+        let mut event = gpui::MouseMoveEvent::default();
+        let pending = page.queue_move(&event).unwrap();
+        let inspector = tools.queue_move(&event).unwrap();
+        for x in 1..=100 {
+            event.position.x = px(x as f32);
+            event.pressed_button = Some(MouseButton::Left);
+            event.modifiers.shift = true;
+            assert!(page.queue_move(&event).is_none());
+        }
+        let last = pending.upgrade().unwrap().take().unwrap();
+        assert_eq!(last.position.x, px(100.));
+        assert!(last.dragging() && last.modifiers.shift);
+        assert_eq!(
+            inspector.upgrade().unwrap().take().unwrap().position.x,
+            px(0.)
+        );
+        let stale = page.queue_move(&event).unwrap();
+        cx.update(|cx| page.clear(None, cx));
+        assert!(stale.upgrade().is_none());
+        assert!(page.queue_move(&event).is_some());
+    }
 
     #[test]
     fn keyboard_uses_browser_codes_and_cdp_modifiers() {
