@@ -79,3 +79,86 @@ fn dialog_escapes_clipping_traps_focus_and_restores_trigger(cx: &mut gpui::TestA
     cx.run_until_parked();
     cx.update(|_, cx| assert!(!example.read(cx).open));
 }
+
+#[gpui::test]
+fn nested_dialogs_restore_focus_and_accept_menu_clicks_beyond_their_edges(
+    cx: &mut gpui::TestAppContext,
+) {
+    struct Stack {
+        depth: usize,
+        triggers: [FocusHandle; 3],
+        picked: Option<usize>,
+    }
+
+    impl Stack {
+        fn dialog(&self, level: usize, cx: &gpui::Context<Self>) -> Modal {
+            let field = div()
+                .id("next")
+                .track_focus(&self.triggers[level])
+                .debug_selector(|| format!("open-{level}"))
+                .h(px(24.))
+                .child("Open");
+            let dialog = modal(("dialog", level), "Details")
+                .initial_focus(self.triggers[level].clone())
+                .on_dismiss(cx.listener(move |this, _, _, cx| {
+                    this.depth = level;
+                    cx.notify();
+                }));
+            if level + 1 == self.triggers.len() {
+                return dialog.child(crate::menu("choice", field).items((0..3).map(|index| {
+                    crate::menu_item(format!("Option {index}"))
+                        .on_click(cx.listener(move |this, _, _, _| this.picked = Some(index)))
+                })));
+            }
+            let field = field.on_click(cx.listener(move |this, _, _, cx| {
+                this.depth = level + 2;
+                cx.notify();
+            }));
+            dialog.child(field).when(self.depth > level + 1, |dialog| {
+                dialog.child(self.dialog(level + 1, cx))
+            })
+        }
+    }
+
+    impl Render for Stack {
+        fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+            column()
+                .size(px(80.))
+                .overflow_hidden()
+                .when(self.depth > 0, |root| root.child(self.dialog(0, cx)))
+        }
+    }
+
+    let (stack, cx) = cx.add_window_view(|_, cx| Stack {
+        depth: 1,
+        triggers: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
+        picked: None,
+    });
+    cx.simulate_resize(gpui::size(px(800.), px(600.)));
+    cx.run_until_parked();
+    for selector in ["open-0", "open-1", "menu-trigger-choice"] {
+        let target = cx.debug_bounds(selector).unwrap().center();
+        cx.simulate_mouse_move(target, None, Default::default());
+        cx.simulate_click(target, Default::default());
+        cx.run_until_parked();
+    }
+    let dialog = cx.debug_bounds("modal-dialog").unwrap();
+    let item = cx.debug_bounds("menu-item-2").unwrap();
+    assert!(item.top() > dialog.bottom());
+    assert!(item.bottom() <= px(600.));
+    cx.simulate_mouse_move(item.center(), None, Default::default());
+    cx.simulate_click(item.center(), Default::default());
+    cx.run_until_parked();
+    stack.read_with(cx, |view, _| assert_eq!(view.picked, Some(2)));
+    for depth in [2, 1, 0] {
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            let view = stack.read(cx);
+            assert_eq!(view.depth, depth);
+            if depth > 0 {
+                assert!(view.triggers[depth - 1].is_focused(window));
+            }
+        });
+    }
+}

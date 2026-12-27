@@ -172,3 +172,57 @@ fn settings_reveals_saved_palettes_in_independent_horizontal_rows(cx: &mut TestA
         Theme::set_palette("dark", dark, cx);
     });
 }
+
+#[gpui::test]
+fn appearance_menu_changes_mode_inside_settings(cx: &mut TestAppContext) {
+    use harness_actions::Query;
+    use harness_wire::harness::agent::v1::{
+        DeviceSettings, GetDeviceSettingsResponse, UpdateDeviceSettingsResponse,
+    };
+
+    let previous = Theme::mode();
+    let (app, cx) = Replay::start(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.run_until_parked();
+    click(cx, "account-trigger");
+    click(cx, "account-settings");
+    let Ok(Command::Query(Query::GetDeviceSettings(read))) = app.commands.try_recv() else {
+        panic!("expected settings to load")
+    };
+    read.reply
+        .try_send(Ok(GetDeviceSettingsResponse {
+            settings: Some(DeviceSettings {
+                theme: "light".into(),
+                ..Default::default()
+            }),
+        }))
+        .unwrap();
+    cx.run_until_parked();
+    click(cx, "menu-trigger-appearance-mode");
+    click(cx, "menu-item-2");
+    let Ok(Command::Query(Query::UpdateDeviceSettings(write))) = app.commands.try_recv() else {
+        panic!("expected a theme change")
+    };
+    assert_eq!(write.request.theme.as_deref(), Some("dark"));
+    assert_eq!(Theme::mode(), "dark");
+    write
+        .reply
+        .try_send(Ok(UpdateDeviceSettingsResponse {
+            settings: Some(DeviceSettings {
+                theme: "dark".into(),
+                ..Default::default()
+            }),
+        }))
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(Theme::mode(), "dark");
+    click(cx, "menu-trigger-appearance-mode");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    click(cx, "settings-section-sessions");
+    assert!(matches!(
+        app.commands.try_recv(),
+        Ok(Command::Query(Query::GetUserPreferences(_)))
+    ));
+    Theme::set_mode(previous);
+}
