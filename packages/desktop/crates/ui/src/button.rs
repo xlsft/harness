@@ -105,6 +105,18 @@ impl Button {
         self
     }
 
+    /// Outline the icon of an open pane independently of its pressed state.
+    pub fn active(mut self, active: bool) -> Self {
+        if matches!(self.content, Content::Icon(_)) {
+            self.variant = if active {
+                Variant::Outline
+            } else {
+                Variant::Ghost
+            };
+        }
+        self
+    }
+
     /// Keep the current selection visible when the pointer leaves.
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
@@ -209,7 +221,11 @@ impl RenderOnce for Button {
                 .when(handler.is_none(), |s| s.opacity(0.5))
                 .child(gpui::div().size(px(12.)).bg(tint)),
             Content::Icon(name) => control
-                .border_color(transparent_black())
+                .border_color(if matches!(self.variant, Variant::Outline) {
+                    theme.line
+                } else {
+                    transparent_black().into()
+                })
                 .w(px(self.hit_size))
                 .tooltip(tooltip(self.label))
                 .when(handler.is_some(), |s| s.group(ICON_GROUP))
@@ -298,6 +314,19 @@ mod tests {
             control.colors(false),
             (transparent_black().into(), theme.disabled)
         );
+    }
+
+    #[test]
+    fn open_pane_icon_has_a_border_without_a_pressed_fill() {
+        let theme = Theme::current();
+        let control = icon_button("pane", "phone", "Viewport").active(true);
+        assert!(matches!(control.variant, Variant::Outline));
+        assert_eq!(
+            control.colors(true),
+            (transparent_black().into(), theme.strong)
+        );
+        assert_eq!(control.hover_colors(), (theme.hover, theme.strong));
+        assert_eq!(control.active(false).colors(true).1, theme.muted);
     }
 
     #[test]

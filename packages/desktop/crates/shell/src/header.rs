@@ -78,7 +78,7 @@ impl Shell {
                     .debug_selector(move || format!("tool-{pane:?}"))
                     .child(
                         icon_button(("tool", pane as usize), pane.icon(), pane.title())
-                            .selected(self.panes.is_open(pane))
+                            .active(self.panes.is_open(pane))
                             .disabled(!self.pane_available(pane))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.toggle_pane(pane, window, cx)
