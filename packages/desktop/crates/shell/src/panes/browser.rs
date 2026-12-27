@@ -343,7 +343,7 @@ impl Render for Browser {
             );
         }
         match &self.phase {
-            Phase::Opening => frame.child(pane::loading()),
+            Phase::Opening => frame.child(pane::opening()),
             Phase::Reconnecting => {
                 frame.child(pane::loading_status(tt("browser.connection.reconnecting")))
             }

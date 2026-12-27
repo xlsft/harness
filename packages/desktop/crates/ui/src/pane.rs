@@ -413,6 +413,14 @@ fn status() -> Div {
         .p(px(16.))
 }
 
+/// Center only the brand mark in the available pane, without a visible caption.
+pub fn opening() -> Div {
+    status().child(
+        loading_mark("pane-loading", LoaderSize::Pane)
+            .debug_selector(|| "pane-opening-mark".into()),
+    )
+}
+
 /// Indicate an initial load without replacing an existing pane toolbar.
 pub fn loading() -> Div {
     loading_status(tt("common.status.loading"))
@@ -421,9 +429,7 @@ pub fn loading() -> Div {
 /// Display the first-load mark with a domain-specific status message.
 pub fn loading_status(label: impl Into<SharedString>) -> Div {
     let label = label.into();
-    status()
-        .child(loading_mark("pane-loading", LoaderSize::Pane))
-        .child(label)
+    opening().child(label)
 }
 
 /// Explain an empty pane. An empty glyph or description omits the corresponding slot.
@@ -519,6 +525,24 @@ pub fn retry(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui::test]
+    fn opening_centers_the_mark_without_reserving_caption_space(cx: &mut gpui::TestAppContext) {
+        struct Example;
+        impl Render for Example {
+            fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+                frame().child(opening())
+            }
+        }
+        let (_, cx) = cx.add_window_view(|_, _| Example);
+        for (width, height) in [(320., 241.), (768., 511.)] {
+            cx.simulate_resize(gpui::size(px(width), px(height)));
+            cx.run_until_parked();
+            let mark = cx.debug_bounds("pane-opening-mark").unwrap();
+            assert_eq!(mark.size, gpui::size(px(28.), px(19.)));
+            assert_eq!(mark.center(), gpui::point(px(width / 2.), px(height / 2.)));
+        }
+    }
 
     #[gpui::test]
     fn workspace_add_follows_the_tabs_and_leaves_the_controls_at_the_edge(
