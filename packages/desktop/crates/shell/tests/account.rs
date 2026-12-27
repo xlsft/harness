@@ -243,7 +243,12 @@ fn appearance_menu_changes_mode_inside_settings(cx: &mut TestAppContext) {
         }))
         .unwrap();
     cx.run_until_parked();
+    let mode = cx.debug_bounds("menu-trigger-appearance-mode").unwrap();
+    assert_eq!(mode.size, size(px(200.), px(32.)));
     click(cx, "menu-trigger-appearance-mode");
+    let panel = cx.debug_bounds("menu-panel").unwrap();
+    assert_eq!(panel.size.width, px(220.));
+    assert_eq!(panel.left(), mode.left());
     click(cx, "menu-item-2");
     let Ok(Command::Query(Query::UpdateDeviceSettings(write))) = app.commands.try_recv() else {
         panic!("expected a theme change")

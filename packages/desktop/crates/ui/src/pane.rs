@@ -177,6 +177,16 @@ pub fn caption(title: impl Into<SharedString>, detail: impl Into<SharedString>) 
         })
 }
 
+/// Draw a section heading in the settings editor.
+pub fn setting_heading(title: impl Into<SharedString>) -> Div {
+    div()
+        .flex_none()
+        .text_size(px(15.))
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .text_color(Theme::current().strong)
+        .child(title.into())
+}
+
 /// Align a control to the right of its visible setting label.
 pub fn setting(label: impl Into<SharedString>, control: impl IntoElement) -> Div {
     setting_detail(label, "", control)
@@ -204,7 +214,7 @@ pub fn setting_detail(
         .gap(px(16.))
         .py(px(13.))
         .px(px(15.))
-        .rounded(px(10.))
+        .rounded(theme.box_radius)
         .bg(surface)
         .child(
             column()

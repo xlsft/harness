@@ -1123,6 +1123,7 @@
   "settings.about.title": "About",
   "settings.account.title": "Account",
   "settings.appearance.loadError": "Could not load device settings.",
+  "settings.appearance.summary": "Choose a theme and make code and conversations easier to read.",
   "settings.appearance.theme.dark": "Dark",
   "settings.appearance.theme.hint": "Light, dark, or the same as the system.",
   "settings.appearance.theme.label": "Mode",

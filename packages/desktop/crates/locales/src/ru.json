@@ -1123,6 +1123,7 @@
   "settings.about.title": "О программе",
   "settings.account.title": "Аккаунт",
   "settings.appearance.loadError": "Не удалось загрузить настройки устройства.",
+  "settings.appearance.summary": "Выберите тему и настройте отображение кода и переписки.",
   "settings.appearance.theme.dark": "Тёмный",
   "settings.appearance.theme.hint": "Светлый, тёмный или как в системе.",
   "settings.appearance.theme.label": "Режим",

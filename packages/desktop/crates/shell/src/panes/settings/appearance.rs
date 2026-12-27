@@ -50,7 +50,7 @@ impl Settings {
             };
             let enabled = device.notifications;
             return body
-                .child(pane::section(tt("settings.sessions.defaults")))
+                .child(pane::setting_heading(tt("settings.sessions.defaults")))
                 .child(pane::setting(
                     tt("settings.notifications.title"),
                     pane::switch("notifications", tt("settings.notifications.title"), enabled)
@@ -89,16 +89,26 @@ impl Settings {
                     }
                 }))
         });
-        body.child(pane::section(tt("settings.appearance.title")))
-            .child(pane::setting(
-                tt("settings.appearance.theme.label"),
-                pane::select_menu("appearance-mode", label).items(options),
-            ))
-            .child(
-                div()
-                    .text_color(theme.muted)
-                    .child(tt("settings.appearance.theme.hint")),
-            )
-            .children(failure)
+        body.child(
+            column()
+                .flex_none()
+                .gap(px(4.))
+                .mb(px(4.))
+                .child(pane::setting_heading(tt("settings.appearance.title")))
+                .child(
+                    div()
+                        .text_size(px(12.5))
+                        .text_color(theme.muted)
+                        .child(tt("settings.appearance.summary")),
+                ),
+        )
+        .child(pane::setting_detail(
+            tt("settings.appearance.theme.label"),
+            tt("settings.appearance.theme.hint"),
+            pane::select_menu("appearance-mode", label)
+                .field(px(200.))
+                .items(options),
+        ))
+        .children(failure)
     }
 }

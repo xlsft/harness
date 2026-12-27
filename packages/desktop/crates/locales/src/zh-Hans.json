@@ -1123,6 +1123,7 @@
   "settings.about.title": "关于",
   "settings.account.title": "账户",
   "settings.appearance.loadError": "无法加载设备设置。",
+  "settings.appearance.summary": "选择主题，让代码和对话更易阅读。",
   "settings.appearance.theme.dark": "深色",
   "settings.appearance.theme.hint": "浅色、深色或跟随系统。",
   "settings.appearance.theme.label": "模式",
