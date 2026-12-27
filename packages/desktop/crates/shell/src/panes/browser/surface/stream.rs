@@ -51,6 +51,13 @@ impl Packet {
     }
 }
 
+#[cfg(test)]
+pub(in super::super) struct Probe {
+    pub(in super::super) offered: usize,
+    pub(in super::super) displaced: usize,
+    pub(in super::super) commit: Box<dyn FnMut(&RenderImage)>,
+}
+
 pub(super) struct Decoder {
     latest: Sender<Packet>,
     _worker: Task<()>,
@@ -65,7 +72,12 @@ impl Surface {
                 _worker: start(frames),
             }
         });
-        let _ = decoder.latest.force_send(packet);
+        let _result = decoder.latest.force_send(packet);
+        #[cfg(test)]
+        if let Some(probe) = &mut self.probe {
+            probe.offered += 1;
+            probe.displaced += usize::from(_result.unwrap().is_some());
+        }
     }
 }
 
@@ -103,6 +115,10 @@ impl Browser {
                     if pane
                         .update_in(cx, |pane, window, cx| {
                             if let Some(surface) = pane.target_surface(&tab) {
+                                #[cfg(test)]
+                                if let Some(probe) = &mut surface.probe {
+                                    (probe.commit)(&image);
+                                }
                                 let resized = surface.dimensions() != Some(css);
                                 surface.css = css;
                                 surface.frame.replace(image, Some(window), cx);

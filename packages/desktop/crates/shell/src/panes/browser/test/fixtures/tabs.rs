@@ -863,6 +863,78 @@ fn viewport_row_tracks_the_painted_page_and_sends_presets(cx: &mut TestAppContex
     });
 }
 
+// Compare the cost of invalidating the whole mounted browser with a frame replacement.
+// Keep PNG decode deliberately tiny to isolate tab construction. No network or GPU timing.
+#[gpui::test(seed = 14)]
+#[ignore = "release-only browser redraw measurement"]
+fn browser_framebench_mounted_tabs(cx: &mut TestAppContext) {
+    use std::time::Instant;
+
+    const SAMPLES: usize = 60;
+    let (pane, cx) = toolbar_fixture(cx);
+    for count in [1, 16, 64] {
+        let state = BrowserState {
+            session_id: "s".into(),
+            active_tab_id: format!("tab-{count}"),
+            running: true,
+            real_chrome: true,
+            tabs: (1..=count)
+                .map(|id| BrowserTab {
+                    tab_id: format!("tab-{id}"),
+                    title: format!("Static tab {id}"),
+                    url: format!("https://example.org/{id}"),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let active = state.active_tab_id.clone();
+        cx.update(|window, cx| {
+            pane.update(cx, |browser, cx| {
+                browser.phase = super::super::Phase::Watching;
+                browser.accept(state, window, cx);
+                browser.receive(frame_packet(&active, 720, 320), window, cx);
+            });
+        });
+        cx.run_until_parked();
+        let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
+        for live in [false, true] {
+            let mut times = Vec::with_capacity(SAMPLES);
+            let committed = std::rc::Rc::new(std::cell::Cell::new(0));
+            pane.update(cx, |browser, _| {
+                let committed = committed.clone();
+                browser.surface.probe = Some(super::super::surface::stream::Probe {
+                    offered: 0,
+                    displaced: 0,
+                    commit: Box::new(move |_| committed.set(committed.get() + 1)),
+                });
+            });
+            for _ in 0..SAMPLES {
+                let packet = live.then(|| frame_packet(&active, 720, 320));
+                let start = Instant::now();
+                cx.update(|window, cx| {
+                    pane.update(cx, |browser, cx| match packet {
+                        Some(packet) => browser.receive(packet, window, cx),
+                        None => cx.notify(),
+                    });
+                });
+                cx.run_until_parked();
+                times.push(start.elapsed());
+            }
+            assert_eq!(committed.get(), if live { SAMPLES } else { 0 });
+            assert_eq!(cx.debug_bounds("browser-toolbar"), Some(toolbar));
+            times.sort_unstable();
+            let us = |p: usize| times[(SAMPLES * p).div_ceil(100) - 1].as_micros();
+            println!(
+                "browser_framebench_mounted_tabs tabs={count} live={live} samples={SAMPLES} drain_p50_us={} drain_p95_us={} worst_us={}",
+                us(50),
+                us(95),
+                us(100)
+            );
+        }
+    }
+}
+
 fn frame_packet(tab: &str, width: u32, height: u32) -> super::super::surface::stream::Packet {
     use super::super::surface::{fixtures::encoded, stream::Packet};
     Packet::parse(encoded(tab, width, height)).unwrap()

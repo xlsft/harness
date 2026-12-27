@@ -5,6 +5,9 @@ use harness_wire::harness::agent::v1::BrowserTab;
 use serde_json::json;
 use std::task::Waker;
 
+#[path = "pressure.rs"]
+mod pressure;
+
 fn fixture() -> (PaneContext, async_channel::Receiver<Command>) {
     let (tx, requests) = async_channel::bounded(4);
     (
@@ -458,161 +461,32 @@ fn queued_messages_can_delay_an_error_only_once() {
     ));
 }
 
-// Headless socket-to-surface throughput. Wall time includes dispatch, decode and
-// replacement, excluding JPEG creation, networking, GPU upload and presentation.
-// cargo test --release --locked -p harness-shell --lib browser_framebench -- --ignored --nocapture --test-threads=1
-#[gpui::test(seed = 14)]
-#[ignore = "release-only browser stream measurement"]
-fn browser_framebench(cx: &mut TestAppContext) {
-    use super::super::surface::fixtures::envelope;
-    use image::codecs::jpeg::JpegEncoder;
-    use std::{cell::RefCell, rc::Rc, time::Instant};
-
-    const CAPACITY: usize = 4;
-    const SAMPLES: usize = 120;
-    let Viewer {
-        pane,
-        cx,
-        requests,
-        out,
-        commands: _commands,
-    } = viewer(cx, CAPACITY);
-    cx.run_until_parked();
-    // One more tag than socket slots distinguishes the last frame of consecutive bursts.
-    const WIDTH: u32 = 1280;
-    const HEIGHT: u32 = 800;
-    const SCALE: u32 = 2;
-    let width = |index: usize| WIDTH + (index % (CAPACITY + 1)) as u32;
-    let images: Vec<_> = (0..=CAPACITY)
-        .map(|index| {
-            let raster = image::RgbImage::from_fn(width(index) * SCALE, HEIGHT * SCALE, |x, y| {
-                let shade = if y % 24 < 3 || x % 96 < 2 { 172 } else { 31 };
-                image::Rgb([shade, (x / 8) as u8, (y / 4) as u8])
-            });
-            let mut jpeg = Vec::new();
-            JpegEncoder::new_with_quality(&mut jpeg, 85)
-                .encode_image(&raster)
-                .unwrap();
-            jpeg
-        })
-        .collect();
-    let packet = |tab: &str, index: usize| {
-        Frame::Binary(envelope(
-            tab,
-            width(index),
-            HEIGHT,
-            "image/jpeg",
-            &images[index % images.len()],
-        ))
-    };
-    let accepted = Rc::new(RefCell::new(Vec::<(u32, Instant)>::new()));
-    let _subscription = cx.update(|_, cx| {
-        let accepted = accepted.clone();
-        cx.observe(&pane, move |pane, cx| {
-            if let Some(css) = pane.read(cx).surface.dimensions() {
-                let mut seen = accepted.borrow_mut();
-                let width = css.width as u32;
-                if seen.last().is_none_or(|(previous, _)| *previous != width) {
-                    seen.push((width, Instant::now()));
-                }
-            }
-        })
-    });
-    let push = |frame| assert!(out.try_send(frame).is_ok());
-    let expect = |index: usize, count: usize, start: Instant, cx: &gpui::VisualTestContext| {
-        assert!(out.is_empty());
-        assert_eq!(
-            pane.read_with(cx, |pane, _| pane.surface.dimensions()),
-            Some(gpui::size(width(index) as f32, HEIGHT as f32))
-        );
-        let observed = accepted.borrow();
-        assert_eq!(observed.len(), count);
-        let (tag, observed_at) = observed.last().unwrap();
-        assert_eq!(*tag, width(index));
-        observed_at.checked_duration_since(start).unwrap()
-    };
-
-    let first = packet("a", CAPACITY);
-    let start = Instant::now();
-    push(first);
-    cx.run_until_parked();
-    let first_us = expect(CAPACITY, 1, start, cx).as_micros();
-    println!(
-        "browser_framebench first_raster={}x{} scale={SCALE} jpeg_quality=85 bytes={} first_static_us={first_us}",
-        width(CAPACITY) * SCALE,
-        HEIGHT * SCALE,
-        images[CAPACITY].len()
-    );
-
-    for run in 1..=3 {
-        for burst in [1, CAPACITY] {
-            accepted.borrow_mut().clear();
-            let mut times = Vec::with_capacity(SAMPLES);
-            let mut elapsed = std::time::Duration::ZERO;
-            for sample in 0..SAMPLES {
-                let first = sample * burst;
-                let frames: Vec<_> = (0..burst)
-                    .map(|offset| packet("a", first + offset))
-                    .collect();
-                let start = Instant::now();
-                for frame in frames {
-                    push(frame);
-                }
-                assert_eq!(out.len(), burst);
-                cx.run_until_parked();
-                elapsed += start.elapsed();
-                times.push(expect(first + burst - 1, sample + 1, start, cx));
-            }
-            times.sort_unstable();
-            let us = |p: usize| times[(SAMPLES * p).div_ceil(100) - 1].as_micros();
-            println!(
-                "browser_framebench run={run} burst={burst} submitted={} observed={} queued_per_batch={burst} batches_per_second={:.2} enqueue_to_observer_p50_us={} enqueue_to_observer_p95_us={} enqueue_to_observer_p99_us={} enqueue_to_observer_worst_us={}",
-                SAMPLES * burst,
-                accepted.borrow().len(),
-                SAMPLES as f64 / elapsed.as_secs_f64(),
-                us(50),
-                us(95),
-                us(99),
-                us(100)
-            );
-        }
-    }
-
-    accepted.borrow_mut().clear();
-    push(packet("a", 0));
-    push(Frame::Text(
-        json!({"type":"state","state":{"sessionId":"s","activeTabId":"b"}}).to_string(),
-    ));
-    push(packet("a", 1));
-    push(packet("b", 2));
-    cx.run_until_parked();
-    assert!(accepted.borrow().is_empty());
-    let Command::Query(Query::ListBrowserTabs(call)) = requests.try_recv().unwrap() else {
-        panic!("expected one active tab lookup");
-    };
-    let mut stale_drain = std::time::Duration::ZERO;
-    for _ in 0..SAMPLES / CAPACITY {
-        let frames: Vec<_> = (0..CAPACITY).map(|i| packet("a", i % 2)).collect();
-        let start = Instant::now();
-        for frame in frames {
-            push(frame);
-        }
-        assert_eq!(out.len(), CAPACITY);
-        cx.run_until_parked();
-        stale_drain += start.elapsed();
-        assert!(out.is_empty());
-    }
-    let stale_us = stale_drain.as_micros();
-    assert!(accepted.borrow().is_empty());
-    assert!(requests.is_empty());
-    let snapshot = ListBrowserTabsResponse {
+#[test]
+fn a_ready_snapshot_advances_while_the_socket_producer_is_blocked() {
+    let (ctx, _requests) = fixture();
+    let (tx, frames) = async_channel::bounded(1);
+    let mut cx = std::task::Context::from_waker(Waker::noop());
+    let reply = ListBrowserTabsResponse {
         state: Some(state("b", "https://example.org/b")),
     };
-    let start = Instant::now();
-    call.reply.try_send(Ok(snapshot)).unwrap();
-    cx.run_until_parked();
-    let switch_us = expect(2, 1, start, cx).as_micros();
-    println!(
-        "browser_framebench stale_submitted={SAMPLES} stale_observed=0 stale_drain_us={stale_us} approval_to_static_us={switch_us}"
-    );
+    let mut refresh = Refresh {
+        read: Some(Box::pin(std::future::ready(Ok(reply)))),
+        ..Default::default()
+    };
+    assert!(tx.try_send(frame("a", 320)).is_ok());
+    let mut producer = pin!(tx.send(frame("a", 321)));
+    assert!(producer.as_mut().poll(&mut cx).is_pending());
+    assert!(matches!(
+        pin!(refresh.next(&ctx, &frames)).poll(&mut cx),
+        Poll::Ready(Some(Incoming::Snapshot(Ok(_))))
+    ));
+    assert!(producer.as_mut().poll(&mut cx).is_pending());
+    assert!(matches!(
+        pin!(refresh.next(&ctx, &frames)).poll(&mut cx),
+        Poll::Ready(Some(Incoming::Socket(Frame::Binary(_))))
+    ));
+    assert!(matches!(
+        producer.as_mut().poll(&mut cx),
+        Poll::Ready(Ok(()))
+    ));
 }

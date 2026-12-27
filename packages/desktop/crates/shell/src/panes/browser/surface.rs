@@ -51,6 +51,8 @@ pub(super) struct Surface {
     blur: Option<gpui::Subscription>,
     motion: Rc<Motion>,
     decoder: Option<stream::Decoder>,
+    #[cfg(test)]
+    pub(super) probe: Option<stream::Probe>,
 }
 
 impl Surface {
