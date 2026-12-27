@@ -6,11 +6,31 @@ use harness_ui::{
 };
 use harness_wire::harness::agent::v1::{BrowserTab, browser_viewport::Preset};
 use serde_json::json;
-use std::{collections::HashMap, fmt::Write, net::IpAddr};
+use std::{collections::HashMap, fmt::Write, net::Ipv6Addr};
+
+// The address bar classifies literals before the browser validates them. Even
+// a padded IPv4 address or incomplete bracketed IP must not become a search.
+fn ip_literal(host: &str) -> bool {
+    if let Some(inner) = host.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+        return !inner.is_empty()
+            && (inner.bytes().all(|c| c.is_ascii_hexdigit() || c == b':')
+                || inner.parse::<Ipv6Addr>().is_ok());
+    }
+    let mut parts = host.split('.');
+    (0..4).all(|_| {
+        parts
+            .next()
+            .is_some_and(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_digit()))
+    }) && parts.next().is_none()
+}
 
 pub(super) fn destination(input: &str) -> String {
-    let value = input.trim();
+    let value = input.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
     let authority = value.split(['/', '?', '#']).next().unwrap_or_default();
+    // Preserve a bare IPv6 host as an address, including a private path or query.
+    if authority.contains(':') && authority.parse::<Ipv6Addr>().is_ok() {
+        return format!("http://[{authority}]{}", &value[authority.len()..]);
+    }
     let host = authority
         .rsplit_once(':')
         .filter(|(_, port)| !port.is_empty() && port.bytes().all(|c| c.is_ascii_digit()))
@@ -34,7 +54,7 @@ pub(super) fn destination(input: &str) -> String {
     }
     if host.eq_ignore_ascii_case("localhost")
         || host.to_ascii_lowercase().ends_with(".localhost")
-        || host.trim_matches(['[', ']']).parse::<IpAddr>().is_ok()
+        || ip_literal(host)
     {
         return format!("http://{value}");
     }
@@ -494,6 +514,19 @@ mod tests {
             ("dev.localhost:8080/x", "http://dev.localhost:8080/x"),
             ("127.0.0.1:3000", "http://127.0.0.1:3000"),
             ("[::1]:9000", "http://[::1]:9000"),
+            ("127.0.0.01:8080", "http://127.0.0.01:8080"),
+            ("::1", "http://[::1]"),
+            ("127.000.0.1:8080/a b", "http://127.000.0.1:8080/a b"),
+            ("999.1.2.3", "http://999.1.2.3"),
+            ("1.2.3", "https://1.2.3"),
+            ("1..2.3", "https://1..2.3"),
+            ("1.2.3.4.5", "https://1.2.3.4.5"),
+            ("[abcd:]:42/x", "http://[abcd:]:42/x"),
+            ("[FE80::1]/a b", "http://[FE80::1]/a b"),
+            ("[::ffff:127.0.0.1]", "http://[::ffff:127.0.0.1]"),
+            ("::1/private?q=test", "http://[::1]/private?q=test"),
+            ("\u{feff}localhost:3000/a b", "http://localhost:3000/a b"),
+            ("https://127.0.0.1/a b", "https://127.0.0.1/a b"),
             ("example.org", "https://example.org"),
             ("foo:8080", "https://foo:8080"),
             ("dev-1:4000?q=тест", "https://dev-1:4000?q=тест"),
