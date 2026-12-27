@@ -170,7 +170,6 @@
   "browser.install.pending": "正在下载 Chrome for Testing…",
   "browser.install.supported": "请安装 Chrome、Chromium、Edge 或 Brave。",
   "browser.navigation.reload": "重新加载",
-  "browser.preview.confirmStop": "停止服务器？再次点击确认",
   "browser.preview.emptyLogs": "没有输出。",
   "browser.preview.errorsOnly": "仅显示错误",
   "browser.preview.exitCode": "已退出，退出码 {0}",

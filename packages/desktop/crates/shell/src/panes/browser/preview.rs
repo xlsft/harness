@@ -3,23 +3,20 @@
 use super::{PaneContext, Resource};
 use gpui::{App, Context, Entity, Render, Task, Timer, Window, div, prelude::*, px};
 use harness_locales::{format_tt, tt};
-use harness_ui::{
-    LoaderSize, Theme, button, column, icon, loading_mark, menu, menu_item, mono, pane, row,
-    tooltip,
-};
+use harness_ui::{Theme, button, column, mono, pane, row, tooltip};
 use harness_wire::harness::agent::v1::{
     GetPreviewLogsRequest, GetPreviewLogsResponse, ListPreviewServersRequest,
     ListPreviewServersResponse, PreviewServer, StopPreviewServerRequest, StopPreviewServerResponse,
     preview_server::Status,
 };
-use std::time::Duration;
+use std::{collections::HashMap, time::Duration};
 
 const PREVIEW_REFRESH: Duration = Duration::from_secs(3);
 
 pub(super) struct Preview {
     ctx: PaneContext,
     list: Resource<ListPreviewServersResponse>,
-    stop: Resource<StopPreviewServerResponse>,
+    stops: HashMap<String, Resource<StopPreviewServerResponse>>,
     logs: Resource<GetPreviewLogsResponse>,
     filter: GetPreviewLogsRequest,
     _refresh: Task<()>,
@@ -27,6 +24,10 @@ pub(super) struct Preview {
 
 fn visible(server: &PreviewServer) -> bool {
     !matches!(server.status(), Status::Stopped | Status::Unspecified)
+}
+
+fn stoppable(server: &PreviewServer) -> bool {
+    matches!(server.status(), Status::Running | Status::Starting)
 }
 
 impl Preview {
@@ -39,7 +40,7 @@ impl Preview {
                 },
                 ctx,
                 list: Resource::default(),
-                stop: Resource::default(),
+                stops: HashMap::new(),
                 logs: Resource::default(),
                 _refresh: cx.spawn(async |pane, cx| {
                     loop {
@@ -56,7 +57,7 @@ impl Preview {
     }
 
     fn refresh(&mut self, cx: &mut Context<Self>) {
-        if self.list.loading() || self.stop.loading() {
+        if self.list.loading() {
             return;
         }
         let ctx = self.ctx.clone();
@@ -70,7 +71,16 @@ impl Preview {
                     })
                     .await
             },
-            |this, cx| this.read_logs(cx),
+            |this, cx| {
+                if let Some(list) = this.list.data() {
+                    this.stops.retain(|id, _| {
+                        list.servers
+                            .iter()
+                            .any(|server| &server.server_id == id && stoppable(server))
+                    });
+                }
+                this.read_logs(cx);
+            },
         );
     }
 
@@ -105,27 +115,40 @@ impl Preview {
     }
 
     fn stop(&mut self, server_id: String, cx: &mut Context<Self>) {
-        if self.stop.loading() {
+        if self.stops.get(&server_id).is_some_and(Resource::loading)
+            || !self.list.data().is_some_and(|list| {
+                list.servers
+                    .iter()
+                    .any(|server| server.server_id == server_id && stoppable(server))
+            })
+        {
             return;
         }
-        let ctx = self.ctx.clone();
-        self.list.cancel();
-        self.stop.load_then(
-            cx,
-            |this| &mut this.stop,
-            async move {
-                ctx.service
-                    .stop_preview_server(StopPreviewServerRequest {
-                        session_id: ctx.session_id,
-                        server_id,
-                    })
-                    .await
-            },
-            |this, cx| this.refresh(cx),
-        );
+        let service = self.ctx.service.clone();
+        let request = StopPreviewServerRequest {
+            session_id: self.ctx.session_id.clone(),
+            server_id: server_id.clone(),
+        };
+        let slot = server_id.clone();
+        self.stops
+            .entry(server_id.clone())
+            .or_default()
+            .load_finally(
+                cx,
+                move |this| this.stops.entry(slot).or_default(),
+                async move { service.stop_preview_server(request).await },
+                move |this, cx| {
+                    if this.stops[&server_id].error().is_none() {
+                        this.stops.remove(&server_id);
+                    }
+                    // A poll started before this stop may still report an obsolete process.
+                    this.list.cancel();
+                    this.refresh(cx);
+                },
+            );
     }
 
-    fn server(&self, index: usize, server: &PreviewServer, cx: &Context<Self>) -> impl IntoElement {
+    fn server(&self, server: &PreviewServer, cx: &Context<Self>) -> impl IntoElement {
         let theme = Theme::current();
 
         let id = server.server_id.clone();
@@ -138,9 +161,17 @@ impl Preview {
                 format_tt("browser.preview.exitCode", &[&server.exit_code]),
             ),
         };
-        pane::item(("preview", index))
+        let stop = self.stops.get(&id);
+        row()
+            .id(gpui::SharedString::from(format!("preview-{id}")))
+            .debug_selector(|| format!("preview-server-{id}"))
+            .flex_none()
+            .min_w_0()
+            .gap(px(8.))
+            .px(px(12.))
+            .py(px(4.))
             .tooltip(tooltip(server.command_line.clone()))
-            .child(icon("term", 13., color))
+            .child(div().flex_none().size(px(6.)).bg(color))
             .child(
                 div()
                     .min_w_0()
@@ -149,9 +180,20 @@ impl Preview {
                     .child(server.name.clone()),
             )
             .child(format!(":{}", server.port))
-            .child(div().flex_1().truncate().child(label))
+            .when(!label.is_empty(), |view| view.child(label))
+            .child(div().flex_1())
+            .when_some(stop.and_then(Resource::error), |view, error| {
+                view.child(
+                    div()
+                        .min_w_0()
+                        .text_color(theme.bad)
+                        .child(error.to_owned()),
+                )
+            })
             .child(
-                button(("logs", index), tt("browser.preview.logs"))
+                button("logs", tt("browser.preview.logs"))
+                    .size(11.)
+                    .hit_size(22.)
                     .selected(active)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.select(
@@ -161,26 +203,17 @@ impl Preview {
                         )
                     })),
             )
-            .when(
-                matches!(server.status(), Status::Running | Status::Starting),
-                |view| {
-                    let id = server.server_id.clone();
-                    view.child(
-                        menu(
-                            ("stop-preview", index),
-                            div().text_color(theme.bad).child(tt("common.action.stop")),
-                        )
-                        .disabled(self.stop.loading())
-                        .item(
-                            menu_item(tt("browser.preview.confirmStop"))
-                                .danger()
-                                .on_click(
-                                    cx.listener(move |this, _, _, cx| this.stop(id.clone(), cx)),
-                                ),
-                        ),
-                    )
-                },
-            )
+            .when(stoppable(server), |view| {
+                let id = server.server_id.clone();
+                view.child(
+                    button("stop-preview", tt("common.action.stop"))
+                        .size(11.)
+                        .hit_size(22.)
+                        .color(theme.bad)
+                        .disabled(stop.is_some_and(Resource::loading))
+                        .on_click(cx.listener(move |this, _, _, cx| this.stop(id.clone(), cx))),
+                )
+            })
     }
 }
 
@@ -192,14 +225,13 @@ impl Render for Preview {
             .list
             .data()
             .map_or(&[][..], |response| &response.servers[..]);
-        let error = self
-            .stop
-            .error()
-            .or(self.logs.error())
-            .or(self.list.error());
+        let error = self.logs.error().or(self.list.error());
         let mut bar = column()
             .flex_none()
             .min_w_0()
+            .when(servers.iter().any(visible), |view| {
+                view.border_b_1().border_color(theme.line)
+            })
             .bg(theme.surface)
             .text_size(px(12.))
             .text_color(theme.muted)
@@ -207,12 +239,8 @@ impl Render for Preview {
                 servers
                     .iter()
                     .filter(|s| visible(s))
-                    .enumerate()
-                    .map(|(index, server)| self.server(index, server, cx)),
+                    .map(|server| self.server(server, cx)),
             )
-            .when(self.stop.loading(), |bar| {
-                bar.child(loading_mark("stopping-preview", LoaderSize::Inline))
-            })
             .when_some(error, |bar, error| bar.child(pane::error(error.to_owned())));
         if !self.filter.server_id.is_empty() {
             let lines = self
@@ -283,3 +311,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "test/fixtures/preview.rs"]
+mod flow;

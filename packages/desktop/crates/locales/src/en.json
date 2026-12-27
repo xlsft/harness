@@ -170,7 +170,6 @@
   "browser.install.pending": "Downloading Chrome for Testing…",
   "browser.install.supported": "Install Chrome, Chromium, Edge or Brave.",
   "browser.navigation.reload": "Reload",
-  "browser.preview.confirmStop": "Stop server? Click again",
   "browser.preview.emptyLogs": "No output.",
   "browser.preview.errorsOnly": "Errors only",
   "browser.preview.exitCode": "Exited {0}",

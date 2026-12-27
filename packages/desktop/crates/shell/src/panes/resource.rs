@@ -123,6 +123,39 @@ impl<T: 'static> Resource<T> {
         changed: impl FnOnce(&T) -> bool + 'static,
         success: impl FnOnce(&mut V, &mut Context<V>) + 'static,
     ) {
+        self.start(cx, select, request, changed, move |owner, cx, succeeded| {
+            if succeeded {
+                success(owner, cx);
+            }
+        });
+    }
+
+    /// Reconcile the owner after either outcome, excluding cancelled or replaced requests.
+    pub(crate) fn load_finally<V: 'static>(
+        &mut self,
+        cx: &mut Context<V>,
+        select: impl FnOnce(&mut V) -> &mut Self + 'static,
+        request: impl Future<Output = Result<T, String>> + 'static,
+        complete: impl FnOnce(&mut V, &mut Context<V>) + 'static,
+    ) {
+        self.clear();
+        self.start(
+            cx,
+            select,
+            request,
+            |_| true,
+            move |owner, cx, _| complete(owner, cx),
+        );
+    }
+
+    fn start<V: 'static>(
+        &mut self,
+        cx: &mut Context<V>,
+        select: impl FnOnce(&mut V) -> &mut Self + 'static,
+        request: impl Future<Output = Result<T, String>> + 'static,
+        changed: impl FnOnce(&T) -> bool + 'static,
+        complete: impl FnOnce(&mut V, &mut Context<V>, bool) + 'static,
+    ) {
         self.cancel();
         self.error = None;
         let token = Rc::new(());
@@ -144,16 +177,17 @@ impl<T: 'static> Resource<T> {
                     return;
                 }
                 resource.pending = None;
+                let succeeded = result.is_ok();
                 match result {
                     Ok(response) => {
                         if changed(&response) {
                             resource.revision = resource.revision.wrapping_add(1);
                             resource.data = Some(response);
                         }
-                        success(owner, cx);
                     }
                     Err(error) => resource.error = Some(error),
                 }
+                complete(owner, cx, succeeded);
                 cx.notify();
             });
         });
