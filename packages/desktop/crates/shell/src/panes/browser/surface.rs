@@ -1,4 +1,4 @@
-//! Frame decoding and input mapping share GPUI's contain geometry.
+//! Frame painting and input mapping share one browser viewport.
 
 use super::Browser;
 use gpui::{
@@ -280,7 +280,7 @@ impl Layer {
         }
         let mut stage = surface
             .frame
-            .stage(id, focus)
+            .fill_stage(id, focus)
             .cursor(surface.cursor)
             .occlude()
             .on_mouse_move(
@@ -384,16 +384,39 @@ impl Browser {
             .min_w_0()
             .overflow_hidden();
         let page = Layer::Page.render(self, cx);
-        let Some(inspector) = &self.inspector else {
-            return parent.child(page);
+        let custom = self.viewport.preset()
+            == harness_wire::harness::agent::v1::browser_viewport::Preset::Custom
+            && self.state.as_ref().is_some_and(|state| !state.real_chrome);
+        let (image, layers) = if let Some(inspector) = &self.inspector {
+            let slot = inspector.slot;
+            (
+                inspector.outer,
+                div()
+                    .relative()
+                    .size_full()
+                    .child(Layer::Inspector.render(self, cx))
+                    .child(
+                        page.absolute()
+                            .left(gpui::relative(slot.origin.x))
+                            .top(gpui::relative(slot.origin.y))
+                            .w(gpui::relative(slot.size.width))
+                            .h(gpui::relative(slot.size.height)),
+                    ),
+            )
+        } else {
+            (self.surface.css, page)
         };
-        let slot = inspector.slot;
-        parent.child(Layer::Inspector.render(self, cx)).child(
-            page.absolute()
-                .left(gpui::relative(slot.origin.x))
-                .top(gpui::relative(slot.origin.y))
-                .w(gpui::relative(slot.size.width))
-                .h(gpui::relative(slot.size.height)),
+        parent.child(
+            gpui::canvas(
+                move |bounds, window, cx| {
+                    let drawn = super::viewport::drawn(bounds, image, custom);
+                    let mut layers = layers.into_any_element();
+                    layers.prepaint_as_root(drawn.origin, drawn.size.into(), window, cx);
+                    layers
+                },
+                |_, mut layers, window, cx| layers.paint(window, cx),
+            )
+            .size_full(),
         )
     }
 }

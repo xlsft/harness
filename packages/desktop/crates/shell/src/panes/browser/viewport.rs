@@ -18,6 +18,27 @@ pub(super) struct Viewport {
     refitted: bool,
 }
 
+// The inspector and page share one top-aligned CSS viewport. Only Fit follows
+// a live splitter immediately, before Chrome delivers its resized frame.
+pub(super) fn drawn(
+    mut area: gpui::Bounds<Pixels>,
+    image: Size<f32>,
+    custom: bool,
+) -> gpui::Bounds<Pixels> {
+    let width = f32::from(area.size.width);
+    let height = f32::from(area.size.height);
+    if image.width <= 0.
+        || image.height <= 0.
+        || (custom && width >= MIN_WIDTH as f32 && height >= MIN_HEIGHT as f32)
+    {
+        return area;
+    }
+    let scale = 1_f32.min(width / image.width).min(height / image.height);
+    area.origin.x += gpui::px((width - image.width * scale) / 2.);
+    area.size = image.map(|extent| gpui::px(extent * scale));
+    area
+}
+
 fn fit(size: Size<Pixels>, scale: f32) -> BrowserViewport {
     BrowserViewport {
         preset: Preset::Custom as i32,
@@ -203,6 +224,23 @@ mod tests {
         assert_eq!(viewport.correction(stale), None);
         viewport.measured = Some(target);
         assert_eq!(viewport.correction(stale), Some(target));
+    }
+
+    #[test]
+    fn dock_fits_once_at_the_top_center_without_upscaling() {
+        let area = gpui::Bounds {
+            origin: gpui::point(px(20.), px(30.)),
+            size: size(px(800.), px(600.)),
+        };
+        let portrait = size(400., 800.);
+        let mobile = drawn(area, portrait, false);
+        assert_eq!(mobile.origin, gpui::point(px(270.), px(30.)));
+        assert_eq!(mobile.size, size(px(300.), px(600.)));
+        assert_eq!(drawn(area, portrait, true), area);
+        let small = drawn(area, size(200., 200.), false);
+        assert_eq!(small.origin, gpui::point(px(320.), px(30.)));
+        assert_eq!(small.size, size(px(200.), px(200.)));
+        assert_eq!(drawn(small, portrait, true).size, size(px(100.), px(200.)));
     }
 
     #[test]

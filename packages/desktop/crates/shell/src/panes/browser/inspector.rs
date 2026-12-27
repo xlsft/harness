@@ -6,11 +6,12 @@ use serde_json::{Value, json};
 pub(super) struct Inspector {
     pub tab: String,
     pub slot: Bounds<f32>,
+    pub outer: gpui::Size<f32>,
     pub surface: Surface,
     pub focus: FocusHandle,
 }
 
-fn slot(dock: &Value) -> Option<Bounds<f32>> {
+fn slot(dock: &Value) -> Option<(Bounds<f32>, gpui::Size<f32>)> {
     let axis = |offset: &str, length: &str, extent: &str| {
         let outer = dock[extent].as_u64()?;
         let start = dock[offset].as_u64()?;
@@ -18,14 +19,21 @@ fn slot(dock: &Value) -> Option<Bounds<f32>> {
         if span == 0 || start.checked_add(span)? > outer {
             return None;
         }
-        Some((start as f32 / outer as f32, span as f32 / outer as f32))
+        Some((
+            start as f32 / outer as f32,
+            span as f32 / outer as f32,
+            outer as f32,
+        ))
     };
-    let (x, width) = axis("x", "width", "outerWidth")?;
-    let (y, height) = axis("y", "height", "outerHeight")?;
-    Some(Bounds {
-        origin: point(x, y),
-        size: size(width, height),
-    })
+    let (x, width, outer_width) = axis("x", "width", "outerWidth")?;
+    let (y, height, outer_height) = axis("y", "height", "outerHeight")?;
+    Some((
+        Bounds {
+            origin: point(x, y),
+            size: size(width, height),
+        },
+        size(outer_width, outer_height),
+    ))
 }
 
 pub(super) fn shortcut(stroke: &Keystroke) -> bool {
@@ -62,17 +70,19 @@ impl Browser {
             .as_str()
             .filter(|id| !id.is_empty() && self.can_inspect())
             .zip(slot(dock));
-        if let Some((id, bounds)) = next
+        if let Some((id, (bounds, outer))) = next
             && let Some(current) = &mut self.inspector
             && current.tab == id
         {
             current.slot = bounds;
+            current.outer = outer;
             return;
         }
         if let Some(mut previous) = self.inspector.take() {
             previous.surface.clear(Some(window), cx);
         }
-        self.inspector = next.map(|(id, bounds)| Inspector {
+        self.inspector = next.map(|(id, (bounds, outer))| Inspector {
+            outer,
             tab: id.to_owned(),
             slot: bounds,
             surface: Surface::default(),
@@ -92,10 +102,13 @@ mod tests {
             json!({"x":100,"y":0,"width":600,"height":300,"outerWidth":1000,"outerHeight":600});
         assert_eq!(
             slot(&dock).unwrap(),
-            Bounds {
-                origin: point(0.1, 0.),
-                size: size(0.6, 0.5)
-            }
+            (
+                Bounds {
+                    origin: point(0.1, 0.),
+                    size: size(0.6, 0.5)
+                },
+                size(1000., 600.)
+            )
         );
         dock["outerHeight"] = 0.into();
         assert!(slot(&dock).is_none());

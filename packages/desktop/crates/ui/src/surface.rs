@@ -36,31 +36,58 @@ impl Surface {
     /// Resolve relative coordinates within the actual image, excluding its letterbox.
     /// A drag begun inside the image may clamp a release that lands outside.
     pub fn fraction(&self, position: Point<Pixels>, clamp: bool) -> Option<Point<f32>> {
-        let bounds = ObjectFit::Contain.get_bounds(self.bounds.get(), self.image.as_ref()?.size(0));
-        fraction(bounds, position, clamp)
+        self.image.as_ref()?;
+        fraction(self.bounds.get(), position, clamp)
     }
 
     /// Paint the frame and share its measured bounds with the input adapter.
     pub fn stage(&self, id: impl Into<ElementId>, focus: &FocusHandle) -> Stateful<Div> {
-        let theme = Theme::current();
+        self.render_stage(id, focus, false)
+    }
 
+    /// Fill an externally sized viewport, projecting input onto the very same rectangle.
+    pub fn fill_stage(&self, id: impl Into<ElementId>, focus: &FocusHandle) -> Stateful<Div> {
+        self.render_stage(id, focus, true)
+    }
+
+    fn render_stage(
+        &self,
+        id: impl Into<ElementId>,
+        focus: &FocusHandle,
+        fill: bool,
+    ) -> Stateful<Div> {
+        let theme = Theme::current();
         let bounds = self.bounds.clone();
         div()
             .id(id)
             .size_full()
             .relative()
             .track_focus(focus)
-            .border_1()
-            .border_color(gpui::transparent_black())
-            .focus(|style| style.border_color(theme.accent))
-            .when_some(self.image.clone(), |stage, image| {
-                stage.child(img(image).size_full())
+            .when(!fill, |stage| {
+                stage
+                    .border_1()
+                    .border_color(gpui::transparent_black())
+                    .focus(|style| style.border_color(theme.accent))
             })
-            .child(
-                canvas(move |area, _, _| bounds.set(area), |_, _, _, _| {})
+            .when_some(self.image.clone(), |stage, image| {
+                let fit = || {
+                    if fill {
+                        ObjectFit::Fill
+                    } else {
+                        ObjectFit::Contain
+                    }
+                };
+                let size = image.size(0);
+                let projection = fit();
+                stage.child(img(image).object_fit(fit()).size_full()).child(
+                    canvas(
+                        move |area, _, _| bounds.set(projection.get_bounds(area, size)),
+                        |_, _, _, _| {},
+                    )
                     .absolute()
                     .size_full(),
-            )
+                )
+            })
     }
 }
 
