@@ -108,6 +108,26 @@ fn paste(stroke: &Keystroke) -> bool {
         && !modifiers.shift
 }
 
+// GPUI folds Shift into a punctuation key on macOS. Keep the text produced by
+// the active layout and recover the physical key independently for CDP.
+fn symbol(key: &str) -> Option<(&'static str, u8, bool)> {
+    let (physical, code, shifted) = match key {
+        "-" | "_" => ("Minus", 189, "_"),
+        "=" | "+" => ("Equal", 187, "+"),
+        "," | "<" => ("Comma", 188, "<"),
+        "." | ">" => ("Period", 190, ">"),
+        "/" | "?" => ("Slash", 191, "?"),
+        ";" | ":" => ("Semicolon", 186, ":"),
+        "'" | "\"" => ("Quote", 222, "\""),
+        "[" | "{" => ("BracketLeft", 219, "{"),
+        "]" | "}" => ("BracketRight", 221, "}"),
+        "\\" | "|" => ("Backslash", 220, "|"),
+        "`" | "~" => ("Backquote", 192, "~"),
+        _ => return None,
+    };
+    Some((physical, code, key == shifted))
+}
+
 fn key_event(stroke: &Keystroke, event: &str) -> Option<Value> {
     // System shortcuts stay with the host. Paste sends the actual clipboard once.
     if stroke.modifiers.platform || paste(stroke) {
@@ -118,34 +138,52 @@ fn key_event(stroke: &Keystroke, event: &str) -> Option<Value> {
         .as_deref()
         .filter(|text| text.chars().count() == 1 && !text.contains(char::is_control))
         .unwrap_or_default();
-    let (key, code) = match stroke.key.as_str() {
-        "backspace" => ("Backspace", 8),
-        "tab" => ("Tab", 9),
-        "enter" => ("Enter", 13),
-        "escape" => ("Escape", 27),
-        "space" => (" ", 32),
-        "pageup" => ("PageUp", 33),
-        "pagedown" => ("PageDown", 34),
-        "end" => ("End", 35),
-        "home" => ("Home", 36),
-        "left" => ("ArrowLeft", 37),
-        "up" => ("ArrowUp", 38),
-        "right" => ("ArrowRight", 39),
-        "down" => ("ArrowDown", 40),
-        "delete" => ("Delete", 46),
-        value if value.len() == 1 => (
-            if text.is_empty() { value } else { text },
-            value.as_bytes()[0].to_ascii_uppercase(),
-        ),
-        value => (value, 0),
+    let mut modifiers = stroke.modifiers;
+    let raw = stroke.key.as_str();
+    let printed = if text.is_empty() { raw } else { text };
+    let function;
+    let (key, physical, code) = if let Some((physical, code, shifted)) = symbol(raw) {
+        modifiers.shift |= shifted;
+        (printed, physical.to_owned(), code)
+    } else if let Some(number) = raw
+        .strip_prefix('f')
+        .and_then(|value| value.parse::<u8>().ok())
+        .filter(|n| (1..=24).contains(n))
+    {
+        function = raw.to_ascii_uppercase();
+        (function.as_str(), function.clone(), 111 + number)
+    } else if raw.len() == 1 && raw.as_bytes()[0].is_ascii_alphabetic() {
+        let code = raw.as_bytes()[0].to_ascii_uppercase();
+        (printed, format!("Key{}", char::from(code)), code)
+    } else if raw.len() == 1
+        && let Some(index) = "0123456789)!@#$%^&*(".find(raw)
+    {
+        modifiers.shift |= index >= 10;
+        let digit = index % 10;
+        (printed, format!("Digit{digit}"), b'0' + digit as u8)
+    } else {
+        let (key, code) = match raw {
+            "backspace" => ("Backspace", 8),
+            "tab" => ("Tab", 9),
+            "enter" => ("Enter", 13),
+            "escape" => ("Escape", 27),
+            "space" => (" ", 32),
+            "pageup" => ("PageUp", 33),
+            "pagedown" => ("PageDown", 34),
+            "end" => ("End", 35),
+            "home" => ("Home", 36),
+            "left" => ("ArrowLeft", 37),
+            "up" => ("ArrowUp", 38),
+            "right" => ("ArrowRight", 39),
+            "down" => ("ArrowDown", 40),
+            "insert" => ("Insert", 45),
+            "delete" => ("Delete", 46),
+            _ => (printed, 0),
+        };
+        let physical = if code == 32 { "Space" } else { key };
+        (key, physical.to_owned(), code)
     };
-    let physical = match code {
-        b'A'..=b'Z' => format!("Key{}", char::from(code)),
-        b'0'..=b'9' => format!("Digit{}", char::from(code)),
-        32 => "Space".into(),
-        _ => key.to_owned(),
-    };
-    let mut message = json!({"type":"key","event":event,"key":key,"code":physical,"keyCode":code,"modifiers":mask(stroke.modifiers)});
+    let mut message = json!({"type":"key","event":event,"key":key,"code":physical,"keyCode":code,"modifiers":mask(modifiers)});
     if event == "down" && key.chars().count() == 1 {
         message["text"] = key.into();
     }
@@ -433,6 +471,56 @@ mod input_tests {
         assert_eq!(message["modifiers"], 10);
         assert_eq!(message["key"], "ArrowLeft");
         assert_eq!(message["keyCode"], 37);
+    }
+
+    #[test]
+    fn punctuation_and_digits_preserve_key_identity_on_both_edges() {
+        for (key, physical, code, shift) in [
+            (".", "Period", 190, false),
+            ("?", "Slash", 191, true),
+            ("}", "BracketRight", 221, true),
+            ("+", "Equal", 187, true),
+            ("0", "Digit0", 48, false),
+            ("!", "Digit1", 49, true),
+        ] {
+            let stroke = Keystroke {
+                key: key.into(),
+                key_char: Some(key.into()),
+                modifiers: Modifiers::default(),
+            };
+            for event in ["down", "up"] {
+                let message = key_event(&stroke, event).unwrap();
+                assert_eq!(message["key"], key);
+                assert_eq!(message["code"], physical);
+                assert_eq!(message["keyCode"], code);
+                assert_eq!(message["modifiers"], if shift { 8 } else { 0 });
+                assert_eq!(
+                    message.get("text").and_then(Value::as_str),
+                    (event == "down").then_some(key)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn function_and_insert_keys_have_browser_names_without_text() {
+        for (key, name, code) in [
+            ("f1", "F1", 112),
+            ("f5", "F5", 116),
+            ("f24", "F24", 135),
+            ("insert", "Insert", 45),
+        ] {
+            let stroke = Keystroke {
+                key: key.into(),
+                key_char: None,
+                modifiers: Modifiers::default(),
+            };
+            let message = key_event(&stroke, "down").unwrap();
+            assert_eq!(message["key"], name);
+            assert_eq!(message["code"], name);
+            assert_eq!(message["keyCode"], code);
+            assert!(message.get("text").is_none());
+        }
     }
 
     #[test]
