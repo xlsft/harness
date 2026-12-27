@@ -57,6 +57,13 @@ impl Placeholder {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FieldSize {
+    Compact,
+    Regular,
+    Medium,
+}
+
 /// Native text control with a UTF-8 value and platform UTF-16 input support.
 pub struct TextInput {
     focus: FocusHandle,
@@ -65,7 +72,7 @@ pub struct TextInput {
     placeholder: Placeholder,
     multiline: bool,
     leading_icon: Option<&'static str>,
-    regular: bool,
+    size: FieldSize,
     menu_search: bool,
     submit_on_modifier: bool,
     masked: bool,
@@ -102,7 +109,7 @@ impl TextInput {
             placeholder: placeholder.into(),
             multiline: true,
             leading_icon: None,
-            regular: false,
+            size: FieldSize::Compact,
             menu_search: false,
             submit_on_modifier: false,
             masked: false,
@@ -153,7 +160,17 @@ impl TextInput {
 
     /// Use the regular 32px single-line field instead of the compact 28px size.
     pub fn regular(mut self) -> Self {
-        self.regular = !self.multiline;
+        if !self.multiline {
+            self.size = FieldSize::Regular;
+        }
+        self
+    }
+
+    /// Use the 36px medium single-line field with a larger label and icon.
+    pub fn medium(mut self) -> Self {
+        if !self.multiline {
+            self.size = FieldSize::Medium;
+        }
         self
     }
 
@@ -410,16 +427,23 @@ impl Render for TextInput {
                         theme.line
                     })
             })
-            .when(self.regular, |field| {
+            .when(self.size == FieldSize::Regular, |field| {
                 field.h(px(32.)).text_size(px(12.5)).py(px(7.))
+            })
+            .when(self.size == FieldSize::Medium, |field| {
+                field.h(px(36.)).text_size(px(14.)).px(px(12.)).py(px(9.))
             })
             .when(self.embedded, |field| field.py(px(3.)))
             .when_some(self.leading_icon, |field, name| {
-                field
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(icon(name, 13., theme.muted))
+                field.flex().items_center().gap(px(8.)).child(icon(
+                    name,
+                    if self.size == FieldSize::Medium {
+                        15.
+                    } else {
+                        13.
+                    },
+                    theme.muted,
+                ))
             })
             .on_action(cx.listener(Self::edit))
             .on_action(cx.listener(Self::key))
@@ -537,6 +561,23 @@ mod tests {
             assert_eq!(field.display_text(), "new好");
             field.edit(&Edit::Undo, window, cx);
             assert_eq!(field.display_text(), "new");
+        });
+    }
+
+    #[gpui::test]
+    fn medium_search_preserves_the_icon_and_text_insets(cx: &mut TestAppContext) {
+        let (input, cx) = cx.add_window_view(|window, cx| {
+            TextInput::single_line("", window, cx)
+                .medium()
+                .leading_icon("search")
+        });
+        cx.simulate_resize(size(px(175.), px(80.)));
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let bounds = input.read(cx).scroll.bounds();
+            assert_eq!(bounds.left(), px(36.));
+            assert_eq!(bounds.top(), px(10.));
+            assert_eq!(bounds.right(), px(162.));
         });
     }
 
