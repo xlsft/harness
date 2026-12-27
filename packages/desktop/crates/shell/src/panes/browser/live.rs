@@ -59,10 +59,21 @@ impl Browser {
         let Some(input) = self.input.as_ref() else {
             return false;
         };
-        if self.busy() || !self.local() {
+        let pointer = command["type"] == "mouse";
+        let release = pointer && command["event"] == "up";
+        if !self.local() || (self.busy() && !release) {
             return false;
         }
-        if input.try_send(Frame::Text(command.to_string())).is_err() {
+        // This viewer is the only producer. Reserve one slot from press to
+        // release so even a full burst of drag moves cannot strand a button.
+        let reserve =
+            !release && (self.pointer_captured() || (pointer && command["event"] == "down"));
+        if (reserve
+            && input
+                .capacity()
+                .is_some_and(|limit| input.len() + 1 >= limit))
+            || input.try_send(Frame::Text(command.to_string())).is_err()
+        {
             if command["event"] != "move" {
                 self.notice = Some(tt("browser.connection.updateFailed"));
                 cx.notify();

@@ -277,14 +277,7 @@ fn viewport_row_tracks_the_painted_page_and_sends_presets(cx: &mut TestAppContex
         );
     }
     // The stream can downsample its bitmap independently of the page CSS dimensions.
-    let header = br#"{"tab":"page","mime":"image/png","width":390,"height":844}"#;
-    let mut packet = (header.len() as u32).to_be_bytes().to_vec();
-    packet.extend(header);
-    let mut png = std::io::Cursor::new(Vec::new());
-    image::RgbaImage::new(1, 1)
-        .write_to(&mut png, image::ImageFormat::Png)
-        .unwrap();
-    packet.extend(png.into_inner());
+    let packet = frame_packet("page", 390, 844);
     cx.update(|window, cx| pane.update(cx, |browser, cx| browser.receive(packet, window, cx)));
     cx.run_until_parked();
     let size = cx.debug_bounds("viewport-size-390x844").unwrap();
@@ -298,4 +291,123 @@ fn viewport_row_tracks_the_painted_page_and_sends_presets(cx: &mut TestAppContex
         assert!(!browser.viewport_bar);
         assert_eq!(browser.viewport.preset(), Preset::Custom);
     });
+}
+
+fn frame_packet(tab: &str, width: u32, height: u32) -> Vec<u8> {
+    let header = json!({"tab":tab, "width":width, "height":height, "mime":"image/png"}).to_string();
+    let mut packet = (header.len() as u32).to_be_bytes().to_vec();
+    packet.extend(header.as_bytes());
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::new(1, 1)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    packet.extend(png.into_inner());
+    packet
+}
+
+fn docked_browser(
+    cx: &mut TestAppContext,
+    capacity: usize,
+) -> (
+    gpui::Entity<Browser>,
+    &mut gpui::VisualTestContext,
+    async_channel::Receiver<Frame>,
+) {
+    let (pane, cx) = toolbar_fixture(cx);
+    let (input, commands) = async_channel::bounded(capacity);
+    cx.update(|window, cx| pane.update(cx, |browser, cx| {
+        browser.input = Some(input);
+        browser.phase = super::super::Phase::Watching;
+        browser.state = Some(BrowserState {
+            session_id: "s".into(),
+            active_tab_id: "page".into(),
+            running: true,
+            tabs: vec![BrowserTab { tab_id: "page".into(), url:"https://example.org".into(), ..Default::default() }],
+            ..Default::default()
+        });
+        browser.dock(&json!({"id":"tools","x":0,"y":0,"width":400,"height":500,"outerWidth":800,"outerHeight":500}), window, cx);
+        browser.receive(frame_packet("tools",800,500), window, cx);
+        browser.receive(frame_packet("page",400,500), window, cx);
+        cx.notify();
+    }));
+    cx.run_until_parked();
+    (pane, cx, commands)
+}
+
+fn drag_events(commands: &async_channel::Receiver<Frame>) -> Vec<Value> {
+    std::iter::from_fn(|| commands.try_recv().ok())
+        .filter_map(|frame| match frame {
+            Frame::Text(text) => Some(serde_json::from_str::<Value>(&text).unwrap()),
+            _ => None,
+        })
+        .filter(|value| value["type"] == "mouse")
+        .skip_while(|value| value["event"] != "down")
+        .collect()
+}
+
+#[gpui::test]
+fn dragging_inspector_splitter_over_page_preserves_target_and_coordinates(cx: &mut TestAppContext) {
+    use gpui::{MouseButton, point, px};
+    let (_pane, cx, commands) = docked_browser(cx, 16);
+    let inspector = cx.debug_bounds("browser-inspector").unwrap();
+    let page = cx.debug_bounds("browser-page").unwrap();
+    let start = point(inspector.center().x + px(4.), inspector.center().y);
+    let end = page.center();
+    assert!(!page.contains(&start));
+    cx.simulate_mouse_move(start, None, Default::default());
+    cx.simulate_mouse_down(start, MouseButton::Left, Default::default());
+    cx.simulate_mouse_move(end, MouseButton::Left, Default::default());
+    cx.simulate_mouse_up(end, MouseButton::Left, Default::default());
+    cx.run_until_parked();
+    let events = drag_events(&commands);
+    assert_eq!(events.len(), 3, "{events:?}");
+    for (command, kind) in events.iter().zip(["down", "move", "up"]) {
+        assert_eq!(command["tab"], "tools");
+        assert_eq!(command["event"], kind);
+        if kind != "down" {
+            assert!((command["x"].as_f64().unwrap() - 200.).abs() < 1.);
+        }
+    }
+}
+
+#[gpui::test]
+fn inspector_drag_reserves_the_last_slot_for_release(cx: &mut TestAppContext) {
+    use gpui::{MouseButton, point, px};
+    let (pane, cx, commands) = docked_browser(cx, 2);
+    let inspector = cx.debug_bounds("browser-inspector").unwrap();
+    let page = cx.debug_bounds("browser-page").unwrap();
+    let start = point(inspector.center().x + px(4.), inspector.center().y);
+    cx.simulate_mouse_down(start, MouseButton::Left, Default::default());
+    cx.simulate_mouse_move(page.center(), MouseButton::Left, Default::default());
+    cx.simulate_mouse_up(page.center(), MouseButton::Left, Default::default());
+    for kind in ["down", "up"] {
+        let Frame::Text(text) = commands.try_recv().unwrap() else {
+            panic!("expected pointer command")
+        };
+        let command: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(command["tab"], "tools");
+        assert_eq!(command["event"], kind);
+    }
+    assert!(!pane.read_with(cx, |browser, _| browser.pointer_captured()));
+}
+
+#[gpui::test]
+fn page_hover_does_not_turn_into_a_drag_after_inspector_press(cx: &mut TestAppContext) {
+    use gpui::{MouseButton, ScrollWheelEvent, point, px};
+    let (_pane, cx, commands) = docked_browser(cx, 16);
+    let inspector = cx.debug_bounds("browser-inspector").unwrap();
+    let page = cx.debug_bounds("browser-page").unwrap();
+    let start = point(inspector.center().x + px(4.), inspector.center().y);
+    cx.simulate_mouse_move(page.center(), None, Default::default());
+    cx.simulate_mouse_down(start, MouseButton::Left, Default::default());
+    // GPUI test windows do not run frame callbacks. A wheel event also flushes pending motion.
+    cx.simulate_event(ScrollWheelEvent {
+        position: page.center(),
+        ..Default::default()
+    });
+    cx.simulate_mouse_up(start, MouseButton::Left, Default::default());
+    let events = drag_events(&commands);
+    assert_eq!(events.len(), 3, "{events:?}");
+    assert_eq!(events[1]["event"], "wheel");
+    assert_eq!(events[2]["event"], "up");
 }

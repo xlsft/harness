@@ -208,6 +208,27 @@ impl Layer {
         }
     }
 
+    fn schedule_move(
+        self,
+        this: &Browser,
+        event: &gpui::MouseMoveEvent,
+        window: &Window,
+        cx: &Context<Browser>,
+    ) {
+        let Some(motion) = self
+            .surface(this)
+            .and_then(|surface| surface.queue_move(event))
+        else {
+            return;
+        };
+        let pane = cx.weak_entity();
+        window.on_next_frame(move |_, cx| {
+            if motion.upgrade().is_some() {
+                let _ = pane.update(cx, |pane, cx| self.flush_move(pane, cx));
+            }
+        });
+    }
+
     fn flush_move(self, browser: &mut Browser, cx: &mut Context<Browser>) {
         if let Some(message) = self.surface(browser).and_then(Surface::take_move) {
             self.dispatch(browser, message, cx);
@@ -244,7 +265,17 @@ impl Layer {
         cx: &mut Context<Browser>,
     ) {
         let down = message["event"] == "down";
-        if !down && self.surface(browser).and_then(|s| s.pressed) != Some(button) {
+        if down {
+            if browser.pointer_captured() {
+                return;
+            }
+            // The viewer shares button state across the page and DevTools.
+            // A hover queued on either layer must not become a drag after down.
+            browser.surface.motion.take();
+            if let Some(tools) = &browser.inspector {
+                tools.surface.motion.take();
+            }
+        } else if self.surface(browser).and_then(|s| s.pressed) != Some(button) {
             return;
         }
         message["button"] = match button {
@@ -255,7 +286,8 @@ impl Layer {
         }
         .into();
         message["clickCount"] = count.into();
-        if self.send(browser, message, cx) {
+        let sent = self.send(browser, message, cx);
+        if sent || !down {
             let surface = match self {
                 Self::Page => &mut browser.surface,
                 Self::Inspector => {
@@ -285,22 +317,12 @@ impl Layer {
         let mut stage = surface
             .frame
             .fill_stage(id, focus)
+            .debug_selector(move || id.into())
             .cursor(surface.cursor)
             .occlude()
             .on_mouse_move(
                 cx.listener(move |this, event: &gpui::MouseMoveEvent, window, cx| {
-                    let Some(motion) = self
-                        .surface(this)
-                        .and_then(|surface| surface.queue_move(event))
-                    else {
-                        return;
-                    };
-                    let pane = cx.weak_entity();
-                    window.on_next_frame(move |_, cx| {
-                        if motion.upgrade().is_some() {
-                            let _ = pane.update(cx, |pane, cx| self.flush_move(pane, cx));
-                        }
-                    });
+                    self.schedule_move(this, event, window, cx);
                 }),
             )
             .on_scroll_wheel(
@@ -371,6 +393,14 @@ impl Layer {
 }
 
 impl Browser {
+    pub(super) fn pointer_captured(&self) -> bool {
+        self.surface.pressed.is_some()
+            || self
+                .inspector
+                .as_ref()
+                .is_some_and(|tools| tools.surface.pressed.is_some())
+    }
+
     pub(super) fn update_cursor(&mut self, tab: &str, keyword: &str, cx: &mut Context<Self>) {
         if !tab.is_empty()
             && let Some(surface) = self.target_surface(tab)
@@ -410,6 +440,7 @@ impl Browser {
         } else {
             (self.surface.css, page)
         };
+        let capture = self.inspector.as_ref().map(|_| cx.entity());
         parent.child(
             gpui::canvas(
                 move |bounds, window, cx| {
@@ -418,7 +449,28 @@ impl Browser {
                     layers.prepaint_as_root(drawn.origin, drawn.size.into(), window, cx);
                     layers
                 },
-                |_, mut layers, window, cx| layers.paint(window, cx),
+                move |_, mut layers, window, cx| {
+                    if let Some(pane) = capture {
+                        // Chrome owns the splitter until release, even over the occluding page.
+                        window.on_mouse_event(
+                            move |event: &gpui::MouseMoveEvent, phase, window, cx| {
+                                if phase.capture()
+                                    && let Some(button) = event.pressed_button
+                                    && Layer::Inspector
+                                        .surface(pane.read(cx))
+                                        .and_then(|surface| surface.pressed)
+                                        == Some(button)
+                                {
+                                    cx.stop_propagation();
+                                    pane.update(cx, |browser, cx| {
+                                        Layer::Inspector.schedule_move(browser, event, window, cx);
+                                    });
+                                }
+                            },
+                        );
+                    }
+                    layers.paint(window, cx);
+                },
             )
             .size_full(),
         )
