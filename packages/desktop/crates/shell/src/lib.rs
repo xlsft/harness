@@ -21,6 +21,7 @@ pub(crate) use panes::resource;
 mod pet;
 pub mod playback;
 mod preferences;
+mod scope;
 mod search;
 mod sidebar;
 mod slash;
@@ -65,6 +66,7 @@ pub struct Shell {
     active_host: Option<String>,
     host_label: Option<String>,
     profile: Option<Arc<InitializeResponse>>,
+    scope: Option<scope::AccountScope>,
     controls: controls::Models,
     preferences: Option<preferences::Preferences>,
     settings: Option<gpui::AnyView>,
@@ -206,6 +208,7 @@ impl Shell {
             active_host: None,
             host_label: None,
             profile: None,
+            scope: None,
             controls: controls::Models::new(window, cx),
             preferences: None,
             settings: None,
@@ -360,6 +363,7 @@ impl Shell {
             self.sidebar.disconnect();
             self.slash = Default::default();
             self.profile = None;
+            self.scope = None;
             self.controls.disconnect(window, cx);
             self.panes.clear();
             self.folder.recent.clear();
@@ -400,7 +404,10 @@ impl Shell {
                 self.error = None;
                 self.screen = Screen::Connecting;
             }
-            Update::Profile(profile) => self.profile = Some(Arc::from(profile)),
+            Update::Profile(profile) => {
+                self.scope = scope::AccountScope::resolve(&profile, self.active_host.as_deref());
+                self.profile = Some(Arc::from(profile));
+            }
             Update::Folders(folders) => self.folder.recent = folders,
             Update::Catalog(sessions) => {
                 let removed = sessions.len() < self.sessions.len();
