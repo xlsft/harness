@@ -82,6 +82,10 @@ fn labels(account: &RecentAccount) -> (&str, String) {
 }
 
 impl Shell {
+    pub(crate) fn active_account(&self) -> Option<&RecentAccount> {
+        self.sidebar.accounts.as_ref()?.recent.first()
+    }
+
     pub(crate) fn set_accounts(
         &mut self,
         recent: Vec<RecentAccount>,
@@ -123,7 +127,7 @@ impl Shell {
         let theme = Theme::current();
 
         let accounts = self.sidebar.accounts.as_ref();
-        let active = accounts.and_then(|accounts| accounts.recent.first());
+        let active = self.active_account();
         let email = active
             .map(|account| account.email.as_str())
             .unwrap_or_else(|| {

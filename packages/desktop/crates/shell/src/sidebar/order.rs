@@ -255,14 +255,7 @@ mod tests {
     }
 
     fn account(server: &str) -> Option<AccountScope> {
-        AccountScope::resolve(
-            &harness_wire::harness::agent::v1::InitializeResponse {
-                web_url: server.into(),
-                user_email: "test@example.test".into(),
-                ..Default::default()
-            },
-            None,
-        )
+        AccountScope::fixture(server, "test@example.test", None)
     }
 
     #[test]

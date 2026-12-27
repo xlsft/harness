@@ -105,20 +105,16 @@ impl Tree {
 mod tests {
     use super::*;
     use gpui::px;
-    use harness_wire::harness::agent::v1::InitializeResponse;
 
     #[gpui::test]
     fn restart_preserves_active_and_background_layouts_only_for_their_owner(
         cx: &mut gpui::TestAppContext,
     ) {
         cx.update(|cx| {
-            let profile = InitializeResponse {
-                web_url: "https://example.test".into(),
-                user_email: "alice@example.test".into(),
-                ..Default::default()
-            };
+            let server = "https://example.test";
+            let email = "alice@example.test";
             let mut host = Host::new(cx);
-            let scope = AccountScope::resolve(&profile, None);
+            let scope = AccountScope::fixture(server, email, None);
             assert!(scope.is_some());
             host.layout.show(Pane::Browser, px(950.), &host.widths);
             host.layout.show(Pane::Files, px(950.), &host.widths);
@@ -132,15 +128,10 @@ mod tests {
 
             let mut reopened = Host::new(cx);
             reopened.sessions = serde_json::from_str(&snapshot).unwrap();
-            let remote = AccountScope::resolve(&profile, Some("another-host"));
-            let other = AccountScope::resolve(
-                &InitializeResponse {
-                    user_email: "other@example.test".into(),
-                    ..profile.clone()
-                },
-                None,
-            );
-            for identity in [None, remote, other] {
+            let remote = AccountScope::fixture(server, email, Some("another-host"));
+            let other = AccountScope::fixture(server, "other@example.test", None);
+            let same_user = AccountScope::fixture("https://other.test", email, None);
+            for identity in [None, remote, other, same_user] {
                 assert!(reopened.recall("private-session", identity).is_none());
             }
             reopened.switch(None, Some("private-session"), scope);
@@ -189,14 +180,7 @@ mod tests {
     ) {
         cx.update(|cx| {
             let mut host = Host::new(cx);
-            let scope = AccountScope::resolve(
-                &InitializeResponse {
-                    web_url: "https://example.test".into(),
-                    user_email: "alice@example.test".into(),
-                    ..Default::default()
-                },
-                None,
-            );
+            let scope = AccountScope::fixture("https://example.test", "alice@example.test", None);
             // Two columns fit in the first layout. Stack the third below Files.
             host.widths.insert(Pane::Tasks, px(700.));
             host.widths.insert(Pane::Files, px(700.));

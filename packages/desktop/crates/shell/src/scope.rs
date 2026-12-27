@@ -1,4 +1,5 @@
 //! Opaque local preference keys. Never serialize a user's email, endpoint or paths.
+use harness_actions::RecentAccount;
 use harness_wire::harness::agent::v1::InitializeResponse;
 use sha2::{Digest, Sha256};
 
@@ -6,24 +7,46 @@ use sha2::{Digest, Sha256};
 pub(crate) struct AccountScope([u8; 32]);
 
 impl AccountScope {
-    pub(crate) fn resolve(profile: &InitializeResponse, host: Option<&str>) -> Option<Self> {
-        if profile.web_url.trim().is_empty()
-            || profile.user_email.trim().is_empty()
+    // The runtime validates the active account server in RecentAccounts::remember.
+    // A profile's optional web URL may be shared by otherwise unrelated servers.
+    pub(crate) fn resolve(
+        account: Option<&RecentAccount>,
+        profile: &InitializeResponse,
+        host: Option<&str>,
+    ) -> Option<Self> {
+        let account = account?;
+        if account.server.trim().is_empty()
+            || account.email.trim().is_empty()
+            || profile.user_email != account.email
             || host.is_some_and(|id| id.trim().is_empty())
         {
             return None;
         }
         Some(Self(
             digest(
-                b"harness.desktop.account.v1",
-                &[
-                    profile.web_url.as_str(),
-                    profile.user_email.as_str(),
-                    host.unwrap_or_default(),
-                ],
+                b"harness.desktop.account.v2",
+                &[&account.server, &account.email, host.unwrap_or_default()],
             )
             .into(),
         ))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fixture(server: &str, email: &str, host: Option<&str>) -> Option<Self> {
+        let account = RecentAccount {
+            server: server.into(),
+            email: email.into(),
+            name: String::new(),
+            alias: None,
+        };
+        Self::resolve(
+            Some(&account),
+            &InitializeResponse {
+                user_email: email.into(),
+                ..Default::default()
+            },
+            host,
+        )
     }
 
     pub(crate) fn key(&self, domain: &str, fields: &[&str]) -> String {
@@ -48,25 +71,44 @@ mod tests {
 
     #[test]
     fn unknown_account_or_host_has_no_persistent_partition() {
-        let mut profile = InitializeResponse::default();
-        assert!(AccountScope::resolve(&profile, None).is_none());
-        profile.web_url = "https://example.test".into();
-        assert!(AccountScope::resolve(&profile, None).is_none());
-        profile.user_email = "user@example.test".into();
-        assert!(AccountScope::resolve(&profile, Some(" ")).is_none());
+        let profile = InitializeResponse {
+            user_email: "alice@example.test".into(),
+            web_url: "https://ui.test".into(),
+            ..Default::default()
+        };
+        assert!(AccountScope::resolve(None, &profile, None).is_none());
+        assert!(AccountScope::fixture(" ", "alice", None).is_none());
+        assert!(AccountScope::fixture("https://one.test", " ", None).is_none());
+        assert!(AccountScope::fixture("https://one.test", "alice", Some(" ")).is_none());
+    }
+
+    #[test]
+    fn a_shared_or_missing_frontend_never_selects_another_servers_partition() {
+        let mut profile = InitializeResponse {
+            user_email: "alice@example.test".into(),
+            web_url: "https://ui.test".into(),
+            ..Default::default()
+        };
+        let mut account = RecentAccount {
+            server: "https://one.test".into(),
+            email: profile.user_email.clone(),
+            name: String::new(),
+            alias: None,
+        };
+        let first = AccountScope::resolve(Some(&account), &profile, None).unwrap();
+        account.server = "https://two.test".into();
+        let second = AccountScope::resolve(Some(&account), &profile, None).unwrap();
+        assert!(first != second);
         profile.web_url.clear();
-        assert!(AccountScope::resolve(&profile, Some("host")).is_none());
+        assert!(AccountScope::resolve(Some(&account), &profile, None) == Some(second));
+        profile.user_email = "bob@example.test".into();
+        assert!(AccountScope::resolve(Some(&account), &profile, None).is_none());
     }
 
     #[test]
     fn partitions_are_stable_opaque_and_distinct() {
         let key = |url: &str, email: &str, host: Option<&str>, domain: &str, parts: &[&str]| {
-            let profile = InitializeResponse {
-                web_url: url.into(),
-                user_email: email.into(),
-                ..Default::default()
-            };
-            AccountScope::resolve(&profile, host)
+            AccountScope::fixture(url, email, host)
                 .unwrap()
                 .key(domain, parts)
         };

@@ -421,7 +421,11 @@ impl Shell {
             }
             Update::Accounts { recent, managed } => self.set_accounts(recent, managed, window, cx),
             Update::Profile(profile) => {
-                self.scope = scope::AccountScope::resolve(&profile, self.active_host.as_deref());
+                self.scope = scope::AccountScope::resolve(
+                    self.active_account(),
+                    &profile,
+                    self.active_host.as_deref(),
+                );
                 self.sidebar.select_account(self.scope);
                 self.profile = Some(Arc::from(profile));
             }
