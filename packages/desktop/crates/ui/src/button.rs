@@ -292,6 +292,12 @@ impl RenderOnce for Button {
         let control = control
             .cursor_pointer()
             .tab_index(0)
+            // Inline actions leave pointer focus with their owner until activation.
+            .when(self.inline, |button| {
+                button.on_mouse_down(gpui::MouseButton::Left, |_, window, _| {
+                    window.prevent_default()
+                })
+            })
             .on_click(handler)
             .when_some(self.hover_group, |button, group| {
                 button

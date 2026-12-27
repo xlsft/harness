@@ -1920,6 +1920,63 @@ fn address_composition_waits_for_commit_and_navigation_restores_page_focus(
 }
 
 #[gpui::test]
+fn closing_a_background_tab_preserves_the_active_address_composition(cx: &mut TestAppContext) {
+    use gpui::{EntityInputHandler, Focusable, MouseButton, point, px};
+    let (pane, cx, commands) = docked_browser(cx, 16);
+    let address = pane.read_with(cx, |browser, _| browser.address.clone());
+    let original = pane.read_with(cx, |browser, _| browser.state.clone().unwrap());
+    pane.update_in(cx, |browser, window, cx| {
+        let mut snapshot = original.clone();
+        snapshot.tabs.push(BrowserTab {
+            tab_id: "background".into(),
+            title: "Background".into(),
+            ..Default::default()
+        });
+        browser.accept(snapshot, window, cx);
+        address.focus_handle(cx).focus(window);
+    });
+    cx.run_until_parked();
+    cx.dispatch_action(harness_input::Edit::SelectAll);
+    address.update_in(cx, |input, window, cx| {
+        input.replace_and_mark_text_in_range(None, "поиск", Some(1..4), window, cx);
+    });
+    let verify = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, cx| {
+            let field = address.read(cx);
+            assert!(field.focus_handle(cx).is_focused(window));
+            assert!(field.composing());
+            assert_eq!(field.value(), "поиск");
+            assert_eq!(field.selection(), 2..8);
+        });
+    };
+    let tab = cx
+        .debug_bounds("menu-trigger-browser-menu-background")
+        .unwrap();
+    let close = point(tab.right() - px(13.5), tab.center().y);
+    cx.simulate_mouse_move(close, None, Default::default());
+    cx.simulate_mouse_down(close, MouseButton::Left, Default::default());
+    cx.run_until_parked();
+    verify(cx);
+    cx.simulate_mouse_up(close, MouseButton::Left, Default::default());
+    cx.run_until_parked();
+    verify(cx);
+    let Frame::Text(text) = commands.try_recv().unwrap() else {
+        panic!("expected closeTab")
+    };
+    assert_eq!(
+        serde_json::from_str::<Value>(&text).unwrap(),
+        json!({"type":"closeTab","tab":"background"})
+    );
+    pane.update_in(cx, |browser, window, cx| {
+        browser.accept(original, window, cx)
+    });
+    cx.run_until_parked();
+    verify(cx);
+    cx.simulate_keystrokes("f12");
+    assert!(commands.is_empty());
+}
+
+#[gpui::test]
 fn address_composition_belongs_to_one_tab_even_when_the_urls_match(cx: &mut TestAppContext) {
     use gpui::{EntityInputHandler, Focusable};
     let (pane, cx, commands) = docked_browser(cx, 16);

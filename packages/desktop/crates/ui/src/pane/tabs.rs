@@ -180,7 +180,9 @@ impl<Id: Clone + Eq + Hash + 'static> TabMenu<Id> {
     ) -> Stateful<Div> {
         let focus = self.focus.get().cloned().filter(|_| self.order.len() > 1);
         super::closable_tab(tab, selected, disabled, move |event, window, cx| {
-            if let Some(focus) = &focus {
+            if (selected || matches!(event, gpui::ClickEvent::Keyboard(_)))
+                && let Some(focus) = &focus
+            {
                 focus.focus(window);
             }
             close(event, window, cx)
