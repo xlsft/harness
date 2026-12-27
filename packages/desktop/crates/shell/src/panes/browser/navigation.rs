@@ -1,5 +1,6 @@
 use super::Browser;
 use gpui::{Context, Div, div, prelude::*, px};
+use harness_input::Key;
 use harness_locales::tt;
 use harness_ui::{
     LoaderSize, Theme, column, icon_button, loading_mark, menu_item, pane, row, status_icon,
@@ -24,7 +25,7 @@ fn ip_literal(host: &str) -> bool {
     }) && parts.next().is_none()
 }
 
-pub(super) fn destination(input: &str) -> String {
+fn destination(input: &str) -> String {
     let value = input.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
     let authority = value.split(['/', '?', '#']).next().unwrap_or_default();
     // Preserve a bare IPv6 host as an address, including a private path or query.
@@ -128,6 +129,22 @@ impl Render for Strip {
 }
 
 impl Browser {
+    fn address_key(&mut self, action: &Key, window: &mut gpui::Window, cx: &mut Context<Self>) {
+        // The single-line address submits on Enter even when Shift is held.
+        if !matches!(action, Key::Submit | Key::Newline) {
+            return;
+        }
+        cx.stop_propagation();
+        let field = self.address.read(cx);
+        if field.composing() {
+            return;
+        }
+        let url = destination(field.value());
+        if !url.is_empty() && self.send(json!({"type":"navigate","url":url}), cx) {
+            self.focus.focus(window);
+        }
+    }
+
     fn tab_strip(&mut self, cx: &Context<Self>) -> Div {
         let Some(state) = self.state.as_ref() else {
             return div();
@@ -460,7 +477,11 @@ impl Browser {
                             .min_w_0()
                             .when_else(
                                 state.is_some(),
-                                |field| field.child(self.address.clone()),
+                                |field| {
+                                    field
+                                        .capture_action(cx.listener(Self::address_key))
+                                        .child(self.address.clone())
+                                },
                                 |field| field.child(self.address.read(cx).disabled_view(cx)),
                             ),
                     )

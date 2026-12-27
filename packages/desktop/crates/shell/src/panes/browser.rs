@@ -10,7 +10,7 @@ mod wheel;
 
 use gpui::{AnyView, App, Context, Entity, FocusHandle, Render, Task, Window, div, prelude::*, px};
 use harness_actions::socket::Frame;
-use harness_input::{Confirmation, Placeholder, Submit, TextInput};
+use harness_input::{Confirmation, Placeholder, TextInput};
 use harness_locales::{format_tt, tt};
 use harness_ui::{Theme, button, column, pane, row};
 use harness_wire::harness::agent::v1::{
@@ -18,7 +18,6 @@ use harness_wire::harness::agent::v1::{
     ClearBrowserDataResponse, CloseBrowserRequest, CloseBrowserResponse, InstallBrowserResponse,
     RecordBrowserRequest, RecordBrowserResponse,
 };
-use serde_json::json;
 
 use super::{PaneContext, resource::Resource};
 use preview::Preview;
@@ -36,13 +35,6 @@ pub(super) fn open(ctx: PaneContext, window: &mut Window, cx: &mut App) -> AnyVi
             .filled()
             .leading_icon("globe")
         });
-        cx.subscribe_in(&address, window, |pane, field, _: &Submit, window, cx| {
-            let url = navigation::destination(field.read(cx).value());
-            if !url.is_empty() && pane.send(json!({"type":"navigate","url":url}), cx) {
-                pane.focus.focus(window);
-            }
-        })
-        .detach();
         cx.on_release_in(window, |pane, window, cx| {
             pane.clear_surfaces(Some(window), cx)
         })

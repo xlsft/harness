@@ -1966,6 +1966,38 @@ fn address_composition_only_suppresses_inspection_while_focused(cx: &mut TestApp
 }
 
 #[gpui::test]
+fn shift_enter_submits_the_committed_address_once(cx: &mut TestAppContext) {
+    use gpui::{EntityInputHandler, Focusable};
+
+    let (pane, cx, commands) = docked_browser(cx, 8);
+    let address = pane.read_with(cx, |browser, _| browser.address.clone());
+    address.update_in(cx, |input, window, cx| {
+        input.focus_handle(cx).focus(window);
+        input.set_value("", window, cx);
+        input.replace_and_mark_text_in_range(None, "localhost:8080", None, window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("shift-enter");
+    assert!(commands.is_empty());
+    address.update_in(cx, |input, window, cx| {
+        assert!(input.focus_handle(cx).is_focused(window));
+        assert!(input.composing());
+        input.unmark_text(window, cx);
+    });
+    cx.simulate_keystrokes("shift-enter");
+    cx.run_until_parked();
+    let Frame::Text(text) = commands.try_recv().unwrap() else {
+        panic!("expected navigation");
+    };
+    assert_eq!(
+        serde_json::from_str::<Value>(&text).unwrap(),
+        json!({"type":"navigate", "url":"http://localhost:8080"})
+    );
+    assert!(commands.is_empty());
+    cx.update(|window, cx| assert!(pane.read(cx).focus.is_focused(window)));
+}
+
+#[gpui::test]
 fn address_paste_stays_local_and_a_full_queue_keeps_the_draft(cx: &mut TestAppContext) {
     use gpui::{ClipboardItem, Focusable};
     let (pane, cx, commands) = docked_browser(cx, 2);
