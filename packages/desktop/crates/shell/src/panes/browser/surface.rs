@@ -5,7 +5,6 @@ use gpui::{
     App, Context, CursorStyle, Div, Keystroke, Modifiers, MouseButton, Pixels, Point, Size, Window,
     div, prelude::*, px,
 };
-use harness_ui::pane;
 use serde_json::{Value, json};
 use std::{
     cell::Cell,
@@ -465,7 +464,7 @@ impl Layer {
             }
         };
         if !surface.frame.ready() {
-            return pane::loading();
+            return div().size_full();
         }
         let key_focus = focus.clone();
         let mut stage = surface
@@ -584,6 +583,11 @@ impl Browser {
             .min_h_0()
             .min_w_0()
             .overflow_hidden();
+        // The viewport still measures this stage before the first frame, but neither
+        // the page nor a docked inspector may capture input until the page is visible.
+        if !self.surface.frame.ready() {
+            return parent.debug_selector(|| "browser-await-frame".into());
+        }
         let page = Layer::Page.render(self, cx);
         let custom = self.viewport.preset()
             == harness_wire::harness::agent::v1::browser_viewport::Preset::Custom

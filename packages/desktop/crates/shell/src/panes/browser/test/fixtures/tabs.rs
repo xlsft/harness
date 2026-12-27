@@ -365,6 +365,83 @@ fn toolbar_fixture(
 }
 
 #[gpui::test]
+fn browser_first_frame_wait_preserves_the_stage_without_a_second_loader(cx: &mut TestAppContext) {
+    use super::super::Phase;
+    use gpui::{px, size};
+
+    let (pane, cx) = toolbar_fixture(cx);
+    let opening = cx.debug_bounds("pane-opening-mark").unwrap();
+    pane.update(cx, |browser, cx| {
+        browser.preview = None;
+        browser.phase = Phase::Watching;
+        browser.state = Some(BrowserState {
+            session_id: "s".into(),
+            running: true,
+            tabs: vec![BrowserTab {
+                tab_id: "a".into(),
+                url: "https://example.test/".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        cx.notify();
+    });
+    cx.simulate_resize(size(px(880.), px(540.)));
+    cx.run_until_parked();
+    let stage = cx.debug_bounds("browser-await-frame").unwrap();
+    let toolbar = cx.debug_bounds("browser-toolbar").unwrap();
+    assert_eq!(stage.top(), toolbar.bottom());
+    assert_eq!(stage.bottom(), px(540.));
+    assert_eq!(stage.size.width, px(880.));
+    // GPUI retains old selector bounds. A remounted opening mark would recenter.
+    assert_eq!(cx.debug_bounds("pane-opening-mark"), Some(opening));
+    assert!(cx.debug_bounds("browser-page").is_none());
+    assert!(cx.debug_bounds("browser-inspector").is_none());
+}
+
+#[gpui::test]
+fn installation_keeps_the_missing_browser_card_through_unknown_and_known_totals(
+    cx: &mut TestAppContext,
+) {
+    use super::super::{BrowserAvailability, InstallBrowserResponse, Phase};
+    use gpui::{px, size};
+    let (pane, cx) = toolbar_fixture(cx);
+    pane.update(cx, |browser, cx| {
+        browser.preview = None;
+        browser.phase = Phase::Unavailable(Some(BrowserAvailability {
+            downloadable: true,
+            download_version: "145".into(),
+            ..Default::default()
+        }));
+        cx.notify();
+    });
+    cx.simulate_resize(size(px(880.), px(540.)));
+    cx.run_until_parked();
+    let card = cx.debug_bounds("browser-install-card").unwrap();
+    assert!(cx.debug_bounds("browser-install-progress").is_none());
+    for (downloaded_bytes, total_bytes) in [(0, 0), (1, 4), (4, 4)] {
+        pane.update(cx, |browser, cx| {
+            browser.phase = Phase::Installing(InstallBrowserResponse {
+                downloaded_bytes,
+                total_bytes,
+                ..Default::default()
+            });
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let progress = cx.debug_bounds("browser-install-progress").unwrap();
+        assert_eq!(cx.debug_bounds("browser-install-card"), Some(card));
+        assert_eq!(progress.center().x, card.center().x);
+        assert_eq!(progress.size.width, px(220.));
+        assert!(progress.top() > card.center().y && progress.bottom() < card.bottom());
+        assert!(
+            cx.debug_bounds("pane-opening-mark")
+                .is_none_or(|mark| mark.center().x != card.center().x)
+        );
+    }
+}
+
+#[gpui::test]
 fn browser_notices_live_under_the_toolbar_and_retry_reopens_the_stage(cx: &mut TestAppContext) {
     use super::super::Phase;
     use gpui::{point, px, size};

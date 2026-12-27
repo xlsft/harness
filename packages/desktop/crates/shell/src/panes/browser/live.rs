@@ -252,17 +252,22 @@ async fn watch(
             let Some(progress) = stream.next().await? else {
                 return Err(tt("connection.error.closed").into());
             };
-            if progress.done {
-                break;
-            }
+            let done = progress.done;
             if pane
                 .update(cx, |pane, cx| {
-                    pane.phase = Phase::Installing(progress);
+                    pane.phase = if done {
+                        Phase::Opening
+                    } else {
+                        Phase::Installing(progress)
+                    };
                     cx.notify();
                 })
                 .is_err()
             {
                 return Ok(Phase::Stopped);
+            }
+            if done {
+                break;
             }
         }
     }

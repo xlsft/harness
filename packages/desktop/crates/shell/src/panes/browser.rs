@@ -383,36 +383,39 @@ impl Render for Browser {
         match &self.phase {
             Phase::Opening | Phase::Reconnecting => frame.child(pane::opening()),
             Phase::Watching if self.state.is_none() => frame.child(pane::opening()),
-            Phase::Unavailable(_) => frame.child(
-                pane::empty(
+            Phase::Unavailable(_) | Phase::Installing(_) => {
+                let card = pane::empty(
                     "globe",
                     tt("browser.install.missing"),
                     tt("browser.install.supported"),
                 )
-                .when_some(self.phase.download_version(), |card, version| {
-                    card.child(
-                        button(
-                            "download-browser",
-                            format_tt("browser.install.download", &[&version]),
+                .debug_selector(|| "browser-install-card".into());
+                let card = match &self.phase {
+                    Phase::Installing(progress) => {
+                        let percent = harness_ui::download_percent(
+                            progress.downloaded_bytes,
+                            progress.total_bytes,
                         )
-                        .primary()
-                        .on_click(cx.listener(|this, _, window, cx| this.install(window, cx))),
-                    )
-                })
-                .child(
-                    button("check-browser", tt("common.action.retry"))
-                        .on_click(cx.listener(|this, _, window, cx| this.start(window, cx))),
-                ),
-            ),
-            Phase::Installing(frame_data) => frame.child(
-                pane::loading_status(tt("browser.install.pending")).when_some(
-                    harness_ui::download_percent(
-                        frame_data.downloaded_bytes,
-                        frame_data.total_bytes,
-                    ),
-                    |card, percent| card.child(harness_ui::download_progress(percent)),
-                ),
-            ),
+                        .unwrap_or(0);
+                        card.child(
+                            harness_ui::download_progress(percent)
+                                .mt(px(4.))
+                                .debug_selector(|| "browser-install-progress".into()),
+                        )
+                    }
+                    _ => card.when_some(self.phase.download_version(), |card, version| {
+                        card.child(
+                            button(
+                                "download-browser",
+                                format_tt("browser.install.download", &[&version]),
+                            )
+                            .primary()
+                            .on_click(cx.listener(|this, _, window, cx| this.install(window, cx))),
+                        )
+                    }),
+                };
+                frame.child(card)
+            }
             Phase::Failed(_) => frame,
             Phase::Stopped => frame.child(
                 pane::empty("globe", tt("browser.status.disconnected"), "").child(
