@@ -483,6 +483,58 @@ fn dragging_inspector_splitter_over_page_preserves_target_and_coordinates(cx: &m
 }
 
 #[gpui::test]
+fn closing_focused_inspector_routes_shortcuts_back_to_page(cx: &mut TestAppContext) {
+    let (pane, cx, commands) = docked_browser(cx, 16);
+    cx.update(|window, cx| {
+        pane.update(cx, |browser, cx| {
+            browser.inspector.as_ref().unwrap().focus.focus(window);
+            browser.dock(&Value::Null, window, cx);
+            assert!(browser.focus.is_focused(window));
+            cx.notify();
+        })
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("f12");
+    cx.run_until_parked();
+    let events: Vec<_> = std::iter::from_fn(|| commands.try_recv().ok())
+        .filter_map(|frame| match frame {
+            Frame::Text(text) => Some(serde_json::from_str::<Value>(&text).unwrap()),
+            _ => None,
+        })
+        .filter(|event| matches!(event["type"].as_str(), Some("devTools" | "key")))
+        .collect();
+    assert_eq!(events, [json!({"type":"devTools"})]);
+}
+
+#[gpui::test]
+fn closing_inspector_preserves_address_focus(cx: &mut TestAppContext) {
+    use gpui::Focusable;
+    let (pane, cx, _) = docked_browser(cx, 16);
+    cx.update(|window, cx| {
+        pane.update(cx, |browser, cx| {
+            let address = browser.address.focus_handle(cx);
+            address.focus(window);
+            browser.dock(&Value::Null, window, cx);
+            assert!(address.is_focused(window));
+        })
+    });
+}
+
+#[gpui::test]
+fn closing_focused_inspector_on_blank_page_focuses_address(cx: &mut TestAppContext) {
+    use gpui::Focusable;
+    let (pane, cx, _) = docked_browser(cx, 16);
+    cx.update(|window, cx| {
+        pane.update(cx, |browser, cx| {
+            browser.state.as_mut().unwrap().tabs[0].url = "about:blank".into();
+            browser.inspector.as_ref().unwrap().focus.focus(window);
+            browser.dock(&Value::Null, window, cx);
+            assert!(browser.address.focus_handle(cx).is_focused(window));
+        })
+    });
+}
+
+#[gpui::test]
 fn inspector_drag_reserves_the_last_slot_for_release(cx: &mut TestAppContext) {
     use gpui::{MouseButton, point, px};
     let (pane, cx, commands) = docked_browser(cx, 2);

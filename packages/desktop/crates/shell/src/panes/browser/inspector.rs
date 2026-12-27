@@ -1,6 +1,6 @@
 //! Chrome publishes the inspected page slot in the same units as the inspector viewport.
 use super::{Browser, surface::Surface};
-use gpui::{App, Bounds, Context, FocusHandle, Keystroke, Window, point, size};
+use gpui::{App, Bounds, Context, FocusHandle, Focusable, Keystroke, Window, point, size};
 use serde_json::{Value, json};
 
 pub(super) struct Inspector {
@@ -81,6 +81,13 @@ impl Browser {
             return;
         }
         if let Some(mut previous) = self.inspector.take() {
+            if previous.focus.is_focused(window) && self.confirmation.is_none() {
+                if self.blank() || self.surface.dimensions().is_none() {
+                    self.address.focus_handle(cx).focus(window);
+                } else {
+                    self.focus.focus(window);
+                }
+            }
             previous.surface.clear(Some(window), cx);
         }
         self.inspector = next.map(|(id, (bounds, outer))| Inspector {

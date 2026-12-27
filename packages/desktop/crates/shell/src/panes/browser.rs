@@ -133,6 +133,11 @@ impl Browser {
             .or_else(|| state.tabs.first())
     }
 
+    fn blank(&self) -> bool {
+        self.tab()
+            .is_none_or(|tab| matches!(tab.url.as_str(), "" | "about:blank"))
+    }
+
     fn busy(&self) -> bool {
         self.stop.loading() || self.clear.loading()
     }
@@ -382,12 +387,7 @@ impl Render for Browser {
                         .on_click(cx.listener(|this, _, window, cx| this.start(window, cx))),
                 ),
             ),
-            Phase::Watching
-                if self.inspector.is_none()
-                    && self
-                        .tab()
-                        .is_none_or(|tab| matches!(tab.url.as_str(), "" | "about:blank")) =>
-            {
+            Phase::Watching if self.inspector.is_none() && self.blank() => {
                 frame.child(self.viewport(
                     pane::empty(
                         "globe",
