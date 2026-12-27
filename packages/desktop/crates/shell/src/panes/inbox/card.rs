@@ -85,7 +85,7 @@ impl Inbox {
         column()
             .id(SharedString::from(item.session_id.clone()))
             .rounded(theme.box_radius)
-            .mb(px(8.))
+            .debug_selector(|| format!("inbox-card-{}", item.session_id))
             .gap(px(8.))
             .px(px(16.))
             .py(px(12.))

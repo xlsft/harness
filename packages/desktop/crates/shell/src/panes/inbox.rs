@@ -18,7 +18,7 @@ use gpui::{
     list, prelude::*, px,
 };
 use harness_locales::{format_tt, tt};
-use harness_ui::{LoaderSize, Theme, button, icon, icon_button, loading_mark, pane, row};
+use harness_ui::{LoaderSize, Theme, button, column, icon, icon_button, loading_mark, pane, row};
 use harness_wire::harness::agent::v1::{InboxGroup, ListInboxRequest, ListInboxResponse};
 
 use super::{PaneContext, resource::Resource};
@@ -140,7 +140,12 @@ impl Inbox {
             return div().into_any_element();
         };
         if let Some(item) = item {
-            return self.card(item, cx).into_any_element();
+            // A virtual list advances by the measured root height, excluding its margins.
+            return column()
+                .w_full()
+                .pb(px(8.))
+                .child(self.card(item, cx))
+                .into_any_element();
         }
         let (total, unread) = self.pages.count(group);
         let (glyph, tint) = match group {
@@ -150,6 +155,7 @@ impl Inbox {
             _ => ("clock", theme.accent),
         };
         row()
+            .w_full()
             .gap(px(8.))
             .pb(px(8.))
             .pt(px(if index == 0 { 0. } else { 16. }))
@@ -260,7 +266,8 @@ impl Render for Inbox {
                 )
                 .flex_1()
                 .min_h_0()
-                .p(px(12.)),
+                .mx(px(12.))
+                .py(px(12.)),
             )
             .when(self.pages.next(self.filter).is_some(), |frame| {
                 frame.child(
